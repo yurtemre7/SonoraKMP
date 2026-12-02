@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Now playing background picker and live preview (Appearance) -->
+    <string name="settings_backdrop_title">Background</string>
+    <string name="backdrop_tint">Tint</string>
+    <string name="backdrop_blur">Blur</string>
+    <string name="backdrop_poster">Poster</string>
+    <string name="backdrop_mesh">Mesh</string>
+    <string name="backdrop_aurora">Aurora</string>
+    <string name="backdrop_duotone">Duotone</string>
+    <string name="backdrop_tint_desc">A calm wash of the artwork colour.</string>
+    <string name="backdrop_blur_desc">The cover, blurred behind everything.</string>
+    <string name="backdrop_poster_desc">The cover as a bold, enlarged poster.</string>
+    <string name="backdrop_mesh_desc">Soft colour blobs picked from the cover.</string>
+    <string name="backdrop_aurora_desc">Slowly drifting light in the cover\'s colours.</string>
+    <string name="backdrop_duotone_desc">The cover in two bold colours.</string>
+    <string name="settings_backdrop_simplified">Simplified on Android 11 and below</string>
+    <string name="settings_backdrop_hint">Applies to now playing and lyrics. Shown with your current song.</string>
+    <string name="np_preview_cd">Preview: %1$s backdrop, %2$s player, %3$s title</string>
+    <string name="np_preview_demo">Play a song to preview with its artwork.</string>
+    <string name="badge_new">New</string>
+</resources>

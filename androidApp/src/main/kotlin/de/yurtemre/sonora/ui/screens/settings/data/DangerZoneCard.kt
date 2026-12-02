@@ -1,4 +1,4 @@
-package de.yurtemre.sonora.ui.screens.settings.info
+package de.yurtemre.sonora.ui.screens.settings.data
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable

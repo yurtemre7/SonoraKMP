@@ -68,6 +68,9 @@ object SettingsWhitelist {
     // `jam_speaker_delay_ms` and `jam_warm_discovery`. The speaker delay depends on this phone's speaker or
     // headphones, and the background search on this phone's battery and network, so restoring them on another device
     // would be wrong.
+    // `player_backdrop` is likewise absent: it is KMP-only and per device, so it is not in backups. The legacy
+    // `blurred_backgrounds` flag (which is whitelisted) is mirrored by `setPlayerBackdrop` (true for any non-Tint
+    // backdrop), so a Flutter or older backup still carries "image backdrop on or off".
 
     /** Keys KMP writes on export (backup types); Flutter ignores the KMP-only [THEME_COLOR_SOURCE], [UPDATE_CHANNEL], [SMART_SHUFFLE] and [START_ON_HOME] as unknown. */
     val exportKeys: Map<String, PrefType> =

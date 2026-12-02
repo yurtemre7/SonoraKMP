@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import de.yurtemre.sonora.playback.api.PlaybackConnection
 import de.yurtemre.sonora.playback.api.PlayerUiState
 import de.yurtemre.sonora.shared.model.NowPlayingStyle
+import de.yurtemre.sonora.shared.model.PlayerBackdrop
 import de.yurtemre.sonora.shared.model.TitleStyle
 import de.yurtemre.sonora.shared.repo.api.FavoritesRepository
 import de.yurtemre.sonora.shared.settings.SettingsRepository
@@ -45,8 +46,8 @@ class NowPlayingViewModel(
     val titleStyle: StateFlow<TitleStyle> = settings.settings.map { it.titleStyle }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), TitleStyle.Hybrid)
 
-    val blurredBackgrounds: StateFlow<Boolean> = settings.settings.map { it.blurredBackgrounds }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), false)
+    val backdrop: StateFlow<PlayerBackdrop> = settings.settings.map { it.playerBackdrop }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), PlayerBackdrop.Tint)
 
     val showVisualizer: StateFlow<Boolean> = settings.settings.map { it.showVisualizer }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), false)

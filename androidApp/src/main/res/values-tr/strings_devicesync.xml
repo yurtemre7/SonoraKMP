@@ -27,7 +27,7 @@
     <string name="devicesync_code_title">Diğer telefon için kod</string>
     <string name="devicesync_code_a11y">Kod %1$s</string>
     <string name="devicesync_code_expires">%1$s sonra yeni kod</string>
-    <string name="devicesync_sender_instructions">Diğer telefonda Ayarlar › Cihaz eşitleme › Bu telefona al yolunu aç ve bu kodu gir.</string>
+    <string name="devicesync_sender_instructions">Diğer telefonda Ayarlar › Bağlan ve paylaş › Cihaz eşitleme › Bu telefona al yolunu aç ve bu kodu gir.</string>
     <string name="devicesync_sender_waiting">Diğer telefon bekleniyor…</string>
     <string name="devicesync_sender_paired">%1$s ile bağlandı. Neyi kopyalayacağını seçiyor…</string>
     <string name="devicesync_sender_sending">Gönderiliyor · %1$s / %2$s</string>

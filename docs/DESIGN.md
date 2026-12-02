@@ -149,6 +149,23 @@ The one bold element. Everything around it stays quiet.
    cover's dominant colour. One colour, no blur. The "Blurred backgrounds"
    setting keeps parity: API 31+ only, blur of the sleeve at 40% behind a flat
    88% surface overlay.
+   **Backdrops (revised).** The background is now one of six, chosen in Settings →
+   Appearance → Now Playing, each with a live preview that renders the real backdrop
+   on the current cover: *Tint* (default, the flat tinted surface above), *Blur* (the
+   blurred sleeve above), *Poster* (the cover scaled up to fill, under a scrim),
+   *Mesh* (a bilinear blend of the cover's four corner colours), *Aurora* (soft
+   moving glows in the corner colours; still with reduce motion) and *Duotone* (the
+   cover mapped onto two tones). Key `player_backdrop` (`tint`, `blur`, `poster`,
+   `mesh`, `aurora`, `duotone`), KMP only, per device, not in backups. Legacy mapping:
+   when nothing is stored, `blurred_backgrounds = true` reads as Blur and false as
+   Tint; choosing a backdrop writes `blurred_backgrounds = !Tint` so backups still say
+   whether an image backdrop is on. *Corner palette*: the average of a 15% square at
+   each cover corner (pixels with alpha < 16 ignored; a transparent corner takes the
+   average of the others). When the four corners are nearly equal (within 24 per
+   channel) the theme colour is mixed 35% into the two bottom corners so a flat
+   border still gets some depth. Every image backdrop sits under a surface scrim
+   whose alpha (0.35 to 0.92) is the smallest that keeps the text at 4.5:1 against
+   the palette's average and each corner.
 4. **Mini player** — a flat `surfaceContainerHigh` bar docked above the
    navigation bar (not floating), 2 dp Cobalt progress line on its top edge;
    swipe up = open, down = close (with undo), left/right = skip.
@@ -180,6 +197,22 @@ follows the record-collection idea instead:
    total time as tabular figures beside it; below it one connected button group:
    Search · Sort · Shuffle. Search expands in place into a field (shared-axis motion); pulling the
    list down also opens it.
+
+## 6c. Settings map
+
+The root is a hub of focused sub pages (icon + one live line each), grouped under three small headers:
+
+- **Music**: Library (folder and sync card, Title formatting, Statistics); Playback hub with Sound (volume levelling,
+  skip silence, fade), Queue and resume (smart shuffle, keep playing when closed, remember last song), Headphones and
+  interruptions (disconnect/connect, Bluetooth patch, pause for notifications) and Sleep timer; Connect and share
+  (Device sync, Jam, find Jams in the background, speaker delay).
+- **App**: Appearance (theme, Now Playing with a live preview and the background picker, colours, display, Home);
+  General (language, start page); Privacy and data (permissions, Backup and restore, Danger zone).
+- **About**: Updates (check, automatic checks, channel, changelog); Info and support (version, licenses, community).
+  Developer tools appear in debug builds only.
+
+A setting lives where its subject is, not where it was first built: start page is General, Jam options are under
+Connect and share, the reset lives with data, not with the version info.
 
 ## 7. Layout
 

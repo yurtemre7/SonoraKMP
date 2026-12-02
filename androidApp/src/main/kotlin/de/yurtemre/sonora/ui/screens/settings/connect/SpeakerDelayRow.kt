@@ -1,4 +1,4 @@
-package de.yurtemre.sonora.ui.screens.settings.playback
+package de.yurtemre.sonora.ui.screens.settings.connect
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row

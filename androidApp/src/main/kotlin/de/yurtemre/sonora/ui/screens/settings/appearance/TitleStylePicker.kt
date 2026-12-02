@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -26,6 +27,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import de.yurtemre.sonora.R
+import de.yurtemre.sonora.shared.model.PlayerBackdrop
 import de.yurtemre.sonora.shared.model.TitleStyle
 import de.yurtemre.sonora.ui.screens.nowplaying.Spine
 import de.yurtemre.sonora.ui.screens.nowplaying.rememberSpineFits
@@ -39,7 +41,12 @@ import de.yurtemre.sonora.ui.screens.settings.SettingsRow
  * (scaled down, with a long sample title), so what you pick is what you get. The marquee preview keeps scrolling.
  */
 @Composable
-internal fun TitleStylePicker(selected: TitleStyle, onSelect: (TitleStyle) -> Unit) {
+internal fun TitleStylePicker(
+    selected: TitleStyle,
+    backdrop: PlayerBackdrop,
+    art: PreviewArt,
+    onSelect: (TitleStyle) -> Unit,
+) {
     Column(Modifier.fillMaxWidth()) {
         SettingsRow(stringResource(R.string.settings_title_style_title), icon = Icons.Rounded.Title)
         val sample = stringResource(R.string.settings_title_style_sample)
@@ -50,7 +57,7 @@ internal fun TitleStylePicker(selected: TitleStyle, onSelect: (TitleStyle) -> Un
         ) {
             items(TitleStyle.entries, key = { it.storageName }) { style ->
                 PreviewCard(stringResource(style.labelRes), selected = style == selected, onClick = { onSelect(style) }) {
-                    TitleStyleMock(style, sample)
+                    TitleStyleMock(style, sample, backdrop, art)
                 }
             }
         }
@@ -62,16 +69,17 @@ internal fun TitleStylePicker(selected: TitleStyle, onSelect: (TitleStyle) -> Un
 
 /** A miniature of the Now Playing artwork area at design size: the real Spine beside a cover, or the Classic title. */
 @Composable
-private fun TitleStyleMock(style: TitleStyle, title: String) {
+private fun TitleStyleMock(style: TitleStyle, title: String, backdrop: PlayerBackdrop, art: PreviewArt) {
     val cs = MaterialTheme.colorScheme
     val fits = rememberSpineFits(title)
-    Column(Modifier.size(PREVIEW_WIDTH, PREVIEW_HEIGHT).padding(PREVIEW_PAD).clearAndSetSemantics { }) {
+    PreviewBackdrop(backdrop, art) {
+    Column(Modifier.fillMaxSize().padding(PREVIEW_PAD).clearAndSetSemantics { }) {
         Row {
             if (style.usesSpine) {
                 Spine(title, Modifier.height(PREVIEW_COVER).widthIn(max = style.spineWidth), style = style, loopMarquee = true)
                 Spacer(Modifier.width(8.dp))
             }
-            PreviewCover(Modifier.size(PREVIEW_COVER))
+            PreviewCover(Modifier.size(PREVIEW_COVER), art.artworkPath)
         }
         val caption = style == TitleStyle.Hybrid && !fits(PREVIEW_COVER)
         if (caption || !style.usesSpine) {
@@ -84,6 +92,7 @@ private fun TitleStyleMock(style: TitleStyle, title: String) {
                 modifier = Modifier.padding(start = if (style.usesSpine) style.spineWidth + 8.dp else 0.dp, top = 8.dp),
             )
         }
+    }
     }
 }
 

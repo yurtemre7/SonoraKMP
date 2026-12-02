@@ -36,6 +36,7 @@ class SettingsTest {
             check("defaultThemeColor", 0xFF112233L, ::setDefaultThemeColor) { it.defaultThemeColor }
             check("amoledDark", true, ::setAmoledDark) { it.amoledDark }
             check("blurredBackgrounds", true, ::setBlurredBackgrounds) { it.blurredBackgrounds }
+            check("playerBackdrop", PlayerBackdrop.Aurora, ::setPlayerBackdrop) { it.playerBackdrop }
             check("nowPlayingStyle", NowPlayingStyle.entries.last(), ::setNowPlayingStyle) { it.nowPlayingStyle }
             check("titleStyle", TitleStyle.entries.last(), ::setTitleStyle) { it.titleStyle }
             check("preferLocalArtistImages", false, ::setPreferLocalArtistImages) { it.preferLocalArtistImages }
@@ -114,6 +115,21 @@ class SettingsTest {
                 assertEquals(src, s.themeColorSource, "colorSource $src")
                 assertEquals(SettingsRepository.legacyMirror(src), s.useMaterialYou to s.useDynamicTheme, "mirror $src")
             }
+        }
+        // Backdrop: nothing stored + legacy flag reads as Blur; the setter mirrors the legacy flag.
+        val legacyBlur = newRepo()
+        assertEquals(PlayerBackdrop.Tint, legacyBlur.settings.first().playerBackdrop)
+        legacyBlur.setBlurredBackgrounds(true)
+        assertEquals(PlayerBackdrop.Blur, legacyBlur.settings.first().playerBackdrop)
+        legacyBlur.setPlayerBackdrop(PlayerBackdrop.Poster)
+        legacyBlur.settings.first().let {
+            assertEquals(PlayerBackdrop.Poster, it.playerBackdrop)
+            assertEquals(true, it.blurredBackgrounds)
+        }
+        legacyBlur.setPlayerBackdrop(PlayerBackdrop.Tint)
+        legacyBlur.settings.first().let {
+            assertEquals(PlayerBackdrop.Tint, it.playerBackdrop)
+            assertEquals(false, it.blurredBackgrounds)
         }
         // Legacy-only store (Flutter restore): source derived from the mirrors.
         val legacy = newRepo()

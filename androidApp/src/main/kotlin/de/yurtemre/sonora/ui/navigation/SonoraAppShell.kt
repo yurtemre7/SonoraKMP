@@ -96,6 +96,15 @@ import de.yurtemre.sonora.ui.screens.settings.backup.SettingsBackupRoute
 import de.yurtemre.sonora.ui.screens.settings.formatting.SettingsFormattingRoute
 import de.yurtemre.sonora.ui.screens.settings.info.SettingsInfoRoute
 import de.yurtemre.sonora.ui.screens.settings.playback.SettingsPlaybackRoute
+import de.yurtemre.sonora.ui.screens.settings.playback.SettingsInterruptionsRoute
+import de.yurtemre.sonora.ui.screens.settings.playback.SettingsQueueRoute
+import de.yurtemre.sonora.ui.screens.settings.playback.SettingsSleepTimerRoute
+import de.yurtemre.sonora.ui.screens.settings.playback.SettingsSoundRoute
+import de.yurtemre.sonora.ui.screens.settings.connect.SettingsConnectRoute
+import de.yurtemre.sonora.ui.screens.settings.data.SettingsDataRoute
+import de.yurtemre.sonora.ui.screens.settings.general.SettingsGeneralRoute
+import de.yurtemre.sonora.ui.screens.settings.info.SettingsUpdatesRoute
+import de.yurtemre.sonora.ui.screens.settings.library.SettingsLibraryRoute
 import de.yurtemre.sonora.ui.screens.settings.privacy.SettingsPrivacyRoute
 import de.yurtemre.sonora.ui.screens.stats.StatsRoute
 
@@ -228,11 +237,20 @@ fun SonoraAppShell(
                 entry<SmartList> { SmartListRoute(it.kind, goBack, navigate) }
                 entry<WeeklyMix> { WeeklyMixRoute(goBack, navigate) }
                 entry<Stats> { StatsRoute(goBack, navigate) }
-                entry<Settings> { TextWidth { SettingsRoute(goBack, navigate, onOpenUpdates = { navigate(SettingsInfo) }) } }
+                entry<Settings> { TextWidth { SettingsRoute(goBack, navigate, onOpenUpdates = { navigate(SettingsUpdates) }) } }
                 entry<SettingsAppearance> { TextWidth { SettingsAppearanceRoute(goBack, onOpenHomeLayout = { navigate(SettingsHomeLayout) }) } }
                 entry<SettingsHomeLayout> { TextWidth { SettingsHomeLayoutRoute(goBack) } }
                 entry<SettingsFormatting> { TextWidth { SettingsFormattingRoute(goBack) } }
-                entry<SettingsPlayback> { TextWidth { SettingsPlaybackRoute(goBack) } }
+                entry<SettingsPlayback> { TextWidth { SettingsPlaybackRoute(goBack, navigate) } }
+                entry<SettingsSound> { TextWidth { SettingsSoundRoute(goBack) } }
+                entry<SettingsQueue> { TextWidth { SettingsQueueRoute(goBack) } }
+                entry<SettingsInterruptions> { TextWidth { SettingsInterruptionsRoute(goBack) } }
+                entry<SettingsSleepTimer> { TextWidth { SettingsSleepTimerRoute(goBack) } }
+                entry<SettingsLibrary> { TextWidth { SettingsLibraryRoute(goBack, navigate) } }
+                entry<SettingsGeneral> { TextWidth { SettingsGeneralRoute(goBack) } }
+                entry<SettingsConnect> { TextWidth { SettingsConnectRoute(goBack, navigate) } }
+                entry<SettingsData> { TextWidth { SettingsDataRoute(goBack, navigate) } }
+                entry<SettingsUpdates> { TextWidth { SettingsUpdatesRoute(goBack, navigate) } }
                 entry<SettingsPrivacy> { TextWidth { SettingsPrivacyRoute(goBack) } }
                 entry<SettingsBackup> { TextWidth { SettingsBackupRoute(goBack) } }
                 entry<SettingsDeviceSync> { TextWidth { DeviceSyncRoute(goBack) } }

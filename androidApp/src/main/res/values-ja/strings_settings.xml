@@ -33,7 +33,6 @@
     <string name="settings_updates_title">アップデート</string>
     <string name="settings_updates_subtitle">新しいバージョンの確認とチャンネルの選択</string>
     <string name="settings_info_title">情報とサポート</string>
-    <string name="settings_info_subtitle">アプリ情報、リンク、更新履歴、データの初期化</string>
     <string name="settings_debug_title">デバッグ用キャッシュ</string>
     <string name="settings_debug_subtitle">キャッシュの生データ、アーティスト画像、同期の状態</string>
 
@@ -57,9 +56,6 @@
     <string name="settings_section_display">表示</string>
     <string name="settings_amoled_title">真っ黒なダークテーマ</string>
     <string name="settings_amoled_subtitle">ダークモードの背景を純粋な黒にします。有機ELの画面に最適です。</string>
-    <string name="settings_blur_title">ぼかし背景</string>
-    <string name="settings_blur_subtitle">再生画面と歌詞の背景に、ぼかしたアートワークを使います</string>
-    <string name="settings_requires_android_12">Android 12以降が必要です</string>
     <string name="settings_section_now_playing">再生画面</string>
     <string name="settings_title_style_title">タイトルのスタイル</string>
     <string name="settings_title_style_sample">Everything In Its Right Place (Live From The Basement)</string>
@@ -159,7 +155,7 @@
     <string name="settings_perm_install_title">アップデートのインストール</string>
     <string name="settings_perm_install_body">ダウンロードしたアップデートをAndroidのインストーラーに渡します。あなたの確認なしにインストールされることはありません。</string>
     <string name="settings_privacy_delete_title">すべてを削除</string>
-    <string name="settings_privacy_delete_body">設定、プレイリスト、お気に入り、統計、キャッシュは「情報とサポート」のデータ初期化からいつでも消去できます。</string>
+    <string name="settings_privacy_delete_body">設定、プレイリスト、お気に入り、統計、キャッシュは「プライバシーとデータ」の危険ゾーンからいつでも消去できます。</string>
 
     <string name="settings_backup_export_title">バックアップを書き出す</string>
     <string name="settings_backup_export_body">好きな場所にバックアップファイルを保存します</string>
@@ -175,7 +171,6 @@
     <string name="settings_about_version">バージョン%1$s（%2$d）</string>
     <string name="settings_about_description">KotlinとMaterial 3 Expressiveでネイティブに作られた、Android向けのローカル音楽プレーヤーです。</string>
     <string name="settings_about_made_with">yurtemreが心を込めて開発</string>
-    <string name="settings_section_updates">アップデート</string>
     <string name="settings_auto_updates">自動で確認</string>
     <string name="settings_auto_updates_subtitle">起動時にGitHubで新しいバージョンを確認します</string>
     <string name="settings_changelog">更新履歴</string>

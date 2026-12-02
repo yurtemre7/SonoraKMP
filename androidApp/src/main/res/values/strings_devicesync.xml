@@ -30,7 +30,7 @@
     <string name="devicesync_code_title">Code for the other phone</string>
     <string name="devicesync_code_a11y">Code %1$s</string>
     <string name="devicesync_code_expires">New code in %1$s</string>
-    <string name="devicesync_sender_instructions">On the other phone, open Settings › Device sync › Receive on this phone and enter this code.</string>
+    <string name="devicesync_sender_instructions">On the other phone, open Settings › Connect and share › Device sync › Receive on this phone and enter this code.</string>
     <string name="devicesync_sender_waiting">Waiting for the other phone…</string>
     <string name="devicesync_sender_paired">Connected to %1$s. It is choosing what to copy…</string>
     <string name="devicesync_sender_sending">Sending · %1$s of %2$s</string>

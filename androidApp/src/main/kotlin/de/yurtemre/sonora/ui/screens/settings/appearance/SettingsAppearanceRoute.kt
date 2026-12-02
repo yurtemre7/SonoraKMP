@@ -8,7 +8,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountBox
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.rounded.BarChart
-import androidx.compose.material.icons.rounded.BlurOn
 import androidx.compose.material.icons.rounded.BrightnessAuto
 import androidx.compose.material.icons.rounded.Colorize
 import androidx.compose.material.icons.rounded.DarkMode
@@ -41,7 +40,7 @@ import org.koin.compose.koinInject
 private val DynamicColorSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 private const val EMBER = 0xFFE5573B.toInt()
 
-/** SET-02 / UI-33: theme mode, colour source + swatches, AMOLED, blur, now playing look, greeting. */
+/** SET-02 / UI-33: theme mode, now playing look (live preview, background, styles), colour source + swatches, AMOLED. */
 @Composable
 fun SettingsAppearanceRoute(onBack: () -> Unit, onOpenHomeLayout: () -> Unit) {
     val repo: SettingsRepository = koinInject()
@@ -58,6 +57,8 @@ fun SettingsAppearanceRoute(onBack: () -> Unit, onOpenHomeLayout: () -> Unit) {
         if (selectedSeed in base) base else base + selectedSeed
     }
 
+    val art = rememberPreviewArt()
+
     SettingsScaffold(stringResource(R.string.settings_appearance_title), onBack) {
         settingsHeader("theme") { stringResource(R.string.settings_section_theme) }
         item(key = "theme_mode") {
@@ -67,6 +68,27 @@ fun SettingsAppearanceRoute(onBack: () -> Unit, onOpenHomeLayout: () -> Unit) {
                 onSelect = { save { setThemeMode(it) } },
                 label = { stringResource(it.labelRes) },
                 icon = { it.icon },
+            )
+        }
+
+        settingsHeader("now_playing") { stringResource(R.string.settings_section_now_playing) }
+        item(key = "np_preview") {
+            NowPlayingLivePreview(settings.playerBackdrop, settings.nowPlayingStyle, settings.titleStyle, settings.showVisualizer, art)
+        }
+        item(key = "np_backdrop") {
+            BackdropPicker(settings.playerBackdrop, art, onSelect = { save { setPlayerBackdrop(it) } })
+        }
+        item(key = "np_style") {
+            PlayerStylePicker(settings.nowPlayingStyle, settings.playerBackdrop, art, onSelect = { save { setNowPlayingStyle(it) } })
+        }
+        item(key = "title_style") {
+            TitleStylePicker(settings.titleStyle, settings.playerBackdrop, art, onSelect = { save { setTitleStyle(it) } })
+        }
+        item(key = "visualizer") {
+            SwitchRow(
+                stringResource(R.string.settings_visualizer), settings.showVisualizer,
+                { save { setShowVisualizer(it) } }, icon = Icons.Rounded.BarChart,
+                subtitle = stringResource(R.string.settings_visualizer_subtitle),
             )
         }
 
@@ -111,16 +133,11 @@ fun SettingsAppearanceRoute(onBack: () -> Unit, onOpenHomeLayout: () -> Unit) {
                 icon = Icons.Outlined.DarkMode, subtitle = stringResource(R.string.settings_amoled_subtitle),
             )
         }
-        item(key = "blur") {
+        item(key = "local_images") {
             SwitchRow(
-                stringResource(R.string.settings_blur_title),
-                settings.blurredBackgrounds && DynamicColorSupported,
-                { save { setBlurredBackgrounds(it) } },
-                icon = Icons.Rounded.BlurOn,
-                subtitle = stringResource(
-                    if (DynamicColorSupported) R.string.settings_blur_subtitle else R.string.settings_requires_android_12,
-                ),
-                enabled = DynamicColorSupported,
+                stringResource(R.string.settings_local_artist_images), settings.preferLocalArtistImages,
+                { save { setPreferLocalArtistImages(it) } }, icon = Icons.Outlined.AccountBox,
+                subtitle = stringResource(R.string.settings_local_artist_images_subtitle),
             )
         }
 
@@ -132,28 +149,6 @@ fun SettingsAppearanceRoute(onBack: () -> Unit, onOpenHomeLayout: () -> Unit) {
                 subtitle = stringResource(R.string.home_layout_row_subtitle),
                 chevron = true,
                 onClick = onOpenHomeLayout,
-            )
-        }
-
-        settingsHeader("now_playing") { stringResource(R.string.settings_section_now_playing) }
-        item(key = "np_style") {
-            PlayerStylePicker(settings.nowPlayingStyle, onSelect = { save { setNowPlayingStyle(it) } })
-        }
-        item(key = "title_style") {
-            TitleStylePicker(settings.titleStyle, onSelect = { save { setTitleStyle(it) } })
-        }
-        item(key = "local_images") {
-            SwitchRow(
-                stringResource(R.string.settings_local_artist_images), settings.preferLocalArtistImages,
-                { save { setPreferLocalArtistImages(it) } }, icon = Icons.Outlined.AccountBox,
-                subtitle = stringResource(R.string.settings_local_artist_images_subtitle),
-            )
-        }
-        item(key = "visualizer") {
-            SwitchRow(
-                stringResource(R.string.settings_visualizer), settings.showVisualizer,
-                { save { setShowVisualizer(it) } }, icon = Icons.Rounded.BarChart,
-                subtitle = stringResource(R.string.settings_visualizer_subtitle),
             )
         }
     }
