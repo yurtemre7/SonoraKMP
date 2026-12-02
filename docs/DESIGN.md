@@ -135,6 +135,10 @@ The one bold element. Everything around it stays quiet.
   Shuffle and Scan, so the Shuffle tile sits lower and is within thumb reach. A long press on a section on Home
   picks it up for dragging; the settings screen has handles and switches for the same. There is no Recently
   played row on Home (Jump back in covers it); the screen stays reachable from the Library.
+- Home search: a "Search your songs" pill under the greeting, or pulling the dashboard down past its top, opens a
+  full-screen search layer (same field as the Library). It lists every song by title while the query is blank, then
+  the matches (title, artist, album); tapping a song, Play or Shuffle starts a session from the listed songs. Back or
+  the close button leaves it and clears the query.
 
 ## 6. Other components
 

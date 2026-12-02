@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_search_cta">Search your songs</string>
+    <string name="home_search_no_results">No songs found</string>
+    <string name="home_search_play">Play</string>
+    <string name="home_search_shuffle">Shuffle</string>
+    <plurals name="home_search_count">
+        <item quantity="one">%d song</item>
+        <item quantity="other">%d songs</item>
+    </plurals>
+</resources>
