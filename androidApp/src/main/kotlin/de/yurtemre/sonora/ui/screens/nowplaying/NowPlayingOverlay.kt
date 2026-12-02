@@ -35,9 +35,9 @@ import de.yurtemre.sonora.shared.model.NowPlayingStyle
 import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.ui.components.MfxBadge
 import de.yurtemre.sonora.ui.components.SleepTimerBadge
-import de.yurtemre.sonora.ui.components.TintedBackdrop
 import de.yurtemre.sonora.ui.components.Visualizer
 import de.yurtemre.sonora.ui.components.WavySeekBar
+import de.yurtemre.sonora.ui.components.backdrop.PlayerBackdropView
 import de.yurtemre.sonora.ui.screens.nowplaying.sheets.EffectsSheet
 import de.yurtemre.sonora.ui.screens.nowplaying.sheets.SleepTimerSheet
 import de.yurtemre.sonora.ui.sheets.SongInfoSheet
@@ -91,7 +91,7 @@ fun NowPlayingOverlay(
     val immersive by vm.immersive.collectAsStateWithLifecycle()
     val style by vm.style.collectAsStateWithLifecycle()
     val titleStyle by vm.titleStyle.collectAsStateWithLifecycle()
-    val blurred by vm.blurredBackgrounds.collectAsStateWithLifecycle()
+    val backdrop by vm.backdrop.collectAsStateWithLifecycle()
     val showVisualizer by vm.showVisualizer.collectAsStateWithLifecycle()
     var view by rememberSaveable { mutableStateOf(NowPlayingView.Player) }
     // Lyrics over the cover, the first step of the three-tap Lyrics button.
@@ -126,12 +126,13 @@ fun NowPlayingOverlay(
     BackHandler(enabled = view != NowPlayingView.Player || lyricsOnArt) { view = NowPlayingView.Player; lyricsOnArt = false }
 
     val song = state.currentSong
-    TintedBackdrop(
-        song?.seedColor?.let { Color(it) },
-        modifier.fillMaxSize(),
-        blurModel = if (blurred) song?.artworkPath else null,
+    PlayerBackdropView(
+        backdrop = backdrop,
+        artworkPath = song?.artworkPath,
+        seed = song?.seedColor?.let { Color(it) },
+        modifier = modifier.fillMaxSize(),
     ) {
-        // TintedBackdrop is not a Surface, so icons would default to black in dark theme.
+        // The backdrop is not a Surface, so icons would default to black in dark theme.
         androidx.compose.runtime.CompositionLocalProvider(
             androidx.compose.material3.LocalContentColor provides androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
         ) {

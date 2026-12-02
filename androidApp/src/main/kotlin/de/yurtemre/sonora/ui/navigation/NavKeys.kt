@@ -37,6 +37,16 @@ enum class LibraryTab { Songs, Albums, Artists, Playlists;
 @Serializable data object SettingsBackup : NavKey
 @Serializable data object SettingsDeviceSync : NavKey
 @Serializable data object SettingsInfo : NavKey
+/** Settings sub pages of the hub (SET-01 rework): library, playback pages, general, connect, data, updates. */
+@Serializable data object SettingsLibrary : NavKey
+@Serializable data object SettingsSound : NavKey
+@Serializable data object SettingsQueue : NavKey
+@Serializable data object SettingsInterruptions : NavKey
+@Serializable data object SettingsSleepTimer : NavKey
+@Serializable data object SettingsGeneral : NavKey
+@Serializable data object SettingsConnect : NavKey
+@Serializable data object SettingsData : NavKey
+@Serializable data object SettingsUpdates : NavKey
 /**
  * The Jam screens. [join] opens the join form; [host] starts hosting once with these guest permissions (the caller
  * already played the queue to share).

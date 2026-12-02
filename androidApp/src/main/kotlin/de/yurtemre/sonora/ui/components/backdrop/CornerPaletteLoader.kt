@@ -1,0 +1,98 @@
+package de.yurtemre.sonora.ui.components.backdrop
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.util.LruCache
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import de.yurtemre.sonora.shared.model.CornerColors
+import de.yurtemre.sonora.shared.model.CornerPalette
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.InputStream
+
+/** Corner colours of [DEMO_COVER] (teal, violet, amber, rose); [DemoCover] paints the same four. */
+internal val DemoPalette = CornerPalette(
+    topStart = 0xFF2A9D8F.toInt(),
+    topEnd = 0xFF7B5CD6.toInt(),
+    bottomStart = 0xFFF2B24B.toInt(),
+    bottomEnd = 0xFFE5677F.toInt(),
+)
+
+/** Result of loading [path]'s palette: [palette] is null when the cover could not be read. */
+internal data class PaletteLoad(val path: String?, val palette: CornerPalette?)
+
+/** Raw (un-accented) corner palettes by artwork path; covers are tiny so 64 entries cost next to nothing. */
+private val paletteCache = LruCache<String, CornerPalette>(64)
+
+private const val DECODE_PX = 48
+
+/**
+ * The four corner colours of the cover at [artworkPath] (accented with [seed] for flat-bordered covers), or null
+ * while it loads, when there is no artwork or when it cannot be decoded.
+ */
+@Composable
+fun rememberCornerPalette(artworkPath: String?, seed: Int?): CornerPalette? =
+    rememberPaletteLoad(artworkPath, seed)?.palette
+
+/**
+ * Like [rememberCornerPalette] but tells "still loading" (null) apart from "loaded, no palette" ([PaletteLoad] with a
+ * null palette). The returned value always belongs to [artworkPath]; a cache hit is returned in the same frame.
+ */
+@Composable
+internal fun rememberPaletteLoad(artworkPath: String?, seed: Int?): PaletteLoad? {
+    val context = LocalContext.current.applicationContext
+    val immediate = remember(artworkPath) { immediateLoad(artworkPath) }
+    val produced by produceState<PaletteLoad?>(initialValue = immediate, artworkPath) {
+        if (artworkPath == null) return@produceState
+        value = immediateLoad(artworkPath)
+            ?: PaletteLoad(artworkPath, withContext(Dispatchers.Default) { decodePalette(context, artworkPath) })
+    }
+    val raw = immediate ?: produced?.takeIf { it.path == artworkPath }
+    return remember(raw, seed) {
+        raw?.let { r ->
+            val p = r.palette
+            if (p == null || r.path == DEMO_COVER) r else r.copy(palette = runCatching { CornerColors.withAccent(p, seed) }.getOrDefault(p))
+        }
+    }
+}
+
+private fun immediateLoad(path: String?): PaletteLoad? = when (path) {
+    null -> PaletteLoad(null, null)
+    DEMO_COVER -> PaletteLoad(DEMO_COVER, DemoPalette)
+    else -> paletteCache.get(path)?.let { PaletteLoad(path, it) }
+}
+
+/** Decodes [path] (file path, file:// or content:// uri) to ~[DECODE_PX] px and extracts its corners; null on failure. */
+private fun decodePalette(context: Context, path: String): CornerPalette? = try {
+    fun open(): InputStream? = when {
+        path.startsWith("content://") -> context.contentResolver.openInputStream(Uri.parse(path))
+        path.startsWith("file://") -> Uri.parse(path).path?.let { p -> File(p).takeIf { it.isFile }?.inputStream() }
+        else -> File(path).takeIf { it.isFile }?.inputStream()
+    }
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    open()?.use { BitmapFactory.decodeStream(it, null, bounds) }
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) null else {
+        var sample = 1
+        while (bounds.outWidth / (sample * 2) >= DECODE_PX && bounds.outHeight / (sample * 2) >= DECODE_PX) sample *= 2
+        val opts = BitmapFactory.Options().apply { inSampleSize = sample; inPreferredConfig = Bitmap.Config.ARGB_8888 }
+        val bmp = open()?.use { BitmapFactory.decodeStream(it, null, opts) }
+        if (bmp == null) null else try {
+            val w = bmp.width
+            val h = bmp.height
+            val pixels = IntArray(w * h)
+            bmp.getPixels(pixels, 0, w, 0, 0, w, h)
+            CornerColors.extract(pixels, w, h)?.also { paletteCache.put(path, it) }
+        } finally {
+            bmp.recycle()
+        }
+    }
+} catch (_: Throwable) {
+    null
+}
