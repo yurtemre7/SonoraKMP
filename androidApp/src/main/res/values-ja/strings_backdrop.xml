@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Now playing background picker and live preview (Appearance) -->
+    <string name="settings_backdrop_title">背景</string>
+    <string name="backdrop_tint">ティント</string>
+    <string name="backdrop_blur">ぼかし</string>
+    <string name="backdrop_poster">ポスター</string>
+    <string name="backdrop_mesh">メッシュ</string>
+    <string name="backdrop_aurora">オーロラ</string>
+    <string name="backdrop_duotone">デュオトーン</string>
+    <string name="backdrop_tint_desc">アートワークの色をやさしく重ねます。</string>
+    <string name="backdrop_blur_desc">ぼかしたジャケットを全面に敷きます。</string>
+    <string name="backdrop_poster_desc">ジャケットを大きなポスターのように表示します。</string>
+    <string name="backdrop_mesh_desc">ジャケットから拾った色のやわらかなグラデーションです。</string>
+    <string name="backdrop_aurora_desc">ジャケットの色の光がゆっくり揺らめきます。</string>
+    <string name="backdrop_duotone_desc">ジャケットを2色で力強く染めます。</string>
+    <string name="settings_backdrop_simplified">Android 11以前では簡易表示になります</string>
+    <string name="settings_backdrop_hint">再生画面と歌詞に適用されます。現在の曲で表示します。</string>
+    <string name="np_preview_cd">プレビュー：背景は%1$s、プレーヤーは%2$s、タイトルは%3$s</string>
+    <string name="np_preview_demo">曲を再生すると、そのアートワークでプレビューできます。</string>
+    <string name="badge_new">新着</string>
+</resources>

@@ -58,9 +58,6 @@
     <string name="settings_section_display">Ekran</string>
     <string name="settings_amoled_title">Simsiyah koyu tema</string>
     <string name="settings_amoled_subtitle">Koyu modda saf siyah yüzeyler, OLED ekranlarda daha rahat</string>
-    <string name="settings_blur_title">Bulanık arka plan</string>
-    <string name="settings_blur_subtitle">Çalan şarkı ve sözlerin arkasında bulanık kapak kullan</string>
-    <string name="settings_requires_android_12">Android 12 veya üzeri gerekir</string>
     <string name="settings_section_now_playing">Çalan şarkı</string>
     <string name="settings_title_style_title">Başlık stili</string>
     <string name="settings_title_style_sample">Everything In Its Right Place (Live From The Basement)</string>

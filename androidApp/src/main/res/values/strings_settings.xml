@@ -64,9 +64,6 @@
     <string name="settings_section_display">Display</string>
     <string name="settings_amoled_title">Pitch black dark theme</string>
     <string name="settings_amoled_subtitle">Pure black surfaces in dark mode, easier on OLED screens</string>
-    <string name="settings_blur_title">Blurred backgrounds</string>
-    <string name="settings_blur_subtitle">Use blurred artwork behind now playing and lyrics</string>
-    <string name="settings_requires_android_12">Needs Android 12 or newer</string>
     <string name="settings_section_now_playing">Now playing</string>
     <string name="settings_title_style_title">Title style</string>
     <string name="settings_title_style_sample">Everything In Its Right Place (Live From The Basement)</string>

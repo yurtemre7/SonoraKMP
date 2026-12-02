@@ -57,9 +57,6 @@
     <string name="settings_section_display">表示</string>
     <string name="settings_amoled_title">真っ黒なダークテーマ</string>
     <string name="settings_amoled_subtitle">ダークモードの背景を純粋な黒にします。有機ELの画面に最適です。</string>
-    <string name="settings_blur_title">ぼかし背景</string>
-    <string name="settings_blur_subtitle">再生画面と歌詞の背景に、ぼかしたアートワークを使います</string>
-    <string name="settings_requires_android_12">Android 12以降が必要です</string>
     <string name="settings_section_now_playing">再生画面</string>
     <string name="settings_title_style_title">タイトルのスタイル</string>
     <string name="settings_title_style_sample">Everything In Its Right Place (Live From The Basement)</string>

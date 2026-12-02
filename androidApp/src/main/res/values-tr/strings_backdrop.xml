@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Now playing background picker and live preview (Appearance) -->
+    <string name="settings_backdrop_title">Arka plan</string>
+    <string name="backdrop_tint">Ton</string>
+    <string name="backdrop_blur">Bulanık</string>
+    <string name="backdrop_poster">Poster</string>
+    <string name="backdrop_mesh">Ağ</string>
+    <string name="backdrop_aurora">Aurora</string>
+    <string name="backdrop_duotone">İki ton</string>
+    <string name="backdrop_tint_desc">Kapak renginde sakin bir yıkama.</string>
+    <string name="backdrop_blur_desc">Her şeyin arkasında bulanık kapak.</string>
+    <string name="backdrop_poster_desc">Kapak, iddialı büyük bir poster olarak.</string>
+    <string name="backdrop_mesh_desc">Kapaktan seçilen yumuşak renk lekeleri.</string>
+    <string name="backdrop_aurora_desc">Kapağın renklerinde yavaşça süzülen ışık.</string>
+    <string name="backdrop_duotone_desc">Kapak, iki cesur renkle.</string>
+    <string name="settings_backdrop_simplified">Android 11 ve altında sadeleştirilir</string>
+    <string name="settings_backdrop_hint">Çalan şarkı ve sözler ekranına uygulanır. Şu anki şarkınla gösterilir.</string>
+    <string name="np_preview_cd">Önizleme: %1$s arka plan, %2$s oynatıcı, %3$s başlık</string>
+    <string name="np_preview_demo">Kapağıyla önizlemek için bir şarkı çal.</string>
+    <string name="badge_new">Yeni</string>
+</resources>
