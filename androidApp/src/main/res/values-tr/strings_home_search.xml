@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_search_cta">Şarkılarında ara</string>
+    <string name="home_search_no_results">Şarkı bulunamadı</string>
+    <string name="home_search_play">Çal</string>
+    <string name="home_search_shuffle">Karıştır</string>
+    <plurals name="home_search_count">
+        <item quantity="one">%d şarkı</item>
+        <item quantity="other">%d şarkı</item>
+    </plurals>
+</resources>

@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import de.yurtemre.sonora.shared.library.AlbumGrouper
 import de.yurtemre.sonora.shared.library.JumpBackIn
 import de.yurtemre.sonora.shared.library.JumpBackItem
+import de.yurtemre.sonora.shared.library.LibrarySearchIndex
 import de.yurtemre.sonora.shared.library.Recommendations
 import de.yurtemre.sonora.shared.library.TimeOfDayMix
 import de.yurtemre.sonora.shared.model.Song
@@ -15,11 +16,13 @@ import de.yurtemre.sonora.shared.repo.api.PlaylistRepository
 import de.yurtemre.sonora.shared.repo.api.StatsRepository
 import de.yurtemre.sonora.shared.stats.HomeGlance
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.TimeZone
@@ -38,6 +41,22 @@ class HomeDashboardViewModel(
     private val playlists: PlaylistRepository,
     favorites: FavoritesRepository,
 ) : ViewModel() {
+    private val _query = MutableStateFlow("")
+    /** The text in the Home search field. */
+    val query: StateFlow<String> = _query
+    fun setQuery(q: String) { _query.value = q }
+
+    /** Songs matching [query] (title, artist, album); every song, by title, while the query is blank. */
+    val searchResults: StateFlow<List<Song>> = combine(library.songs, _query) { songs, q -> songs to q }
+        .let { flow ->
+            var index: LibrarySearchIndex? = null
+            var indexed: List<Song>? = null
+            flow.map { (songs, q) ->
+                val idx = if (indexed === songs && index != null) index!! else LibrarySearchIndex(songs).also { index = it; indexed = songs }
+                idx.searchSongs(q)
+            }
+        }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     /** Favourite songs, most recently favourited first. */
     val favoriteSongs: StateFlow<List<Song>> = combine(library.songs, favorites.favoriteSongs) { songs, favs ->
         songs.filter { it.id in favs }.sortedByDescending { favs[it.id] ?: 0L }

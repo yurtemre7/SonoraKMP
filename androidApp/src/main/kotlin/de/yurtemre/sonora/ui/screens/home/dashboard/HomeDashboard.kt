@@ -1,6 +1,11 @@
 package de.yurtemre.sonora.ui.screens.home.dashboard
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.LaunchedEffect
@@ -120,6 +125,9 @@ fun HomeDashboard(
     val favoritesRepo = koinInject<FavoritesRepository>()
     val vm = viewModel { HomeDashboardViewModel(library, stats, clock, playlistRepo, favoritesRepo) }
     val favoriteSongs by vm.favoriteSongs.collectAsStateWithLifecycle()
+    val searchQuery by vm.query.collectAsStateWithLifecycle()
+    val searchResults by vm.searchResults.collectAsStateWithLifecycle()
+    var searchOpen by rememberSaveable { mutableStateOf(false) }
     val settingsRepo = koinInject<SettingsRepository>()
     val stored by remember(settingsRepo) { settingsRepo.settings.map { it.homeLayout }.distinctUntilChanged() }
         .collectAsStateWithLifecycle(null)
@@ -148,6 +156,13 @@ fun HomeDashboard(
         }
     }
 
+    val pullDown = remember(threshold) {
+        PullDownToSearch(threshold) {
+            haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+            searchOpen = true
+        }
+    }
+
     val listState = rememberLazyListState()
     val reorderState = rememberReorderableLazyListState(listState) { from, to ->
         // Only sections move; the header and the end spacer are not reorderable. Hidden or empty sections add no
@@ -171,13 +186,15 @@ fun HomeDashboard(
         }
     }
 
-    Box(modifier.fillMaxSize().windowInsetsPadding(SonoraInsets.horizontal).nestedScroll(swipeUp)) {
+    Box(modifier.fillMaxSize().windowInsetsPadding(SonoraInsets.horizontal)) {
+    Box(Modifier.fillMaxSize().nestedScroll(swipeUp).nestedScroll(pullDown)) {
         LazyColumn(Modifier.fillMaxSize(), state = listState, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item(key = "header") {
                 DashboardHeader(
                     userName = userName,
                     onEditName = { nameDialog = true },
                     onSettings = { onNavigate(Settings) },
+                    onSearch = { searchOpen = true },
                     modifier = Modifier.windowInsetsPadding(SonoraInsets.top),
                 )
             }
@@ -265,6 +282,17 @@ fun HomeDashboard(
             item(key = "end") { Spacer(Modifier.height(16.dp)) }
         }
     }
+    // Outside the nested-scroll box above so scrolling the results never triggers the swipe up or pull down shortcuts.
+    AnimatedVisibility(searchOpen, enter = fadeIn() + slideInVertically { -it / 8 }, exit = fadeOut() + slideOutVertically { -it / 8 }) {
+        HomeSearchPanel(
+            query = searchQuery,
+            results = searchResults,
+            playback = playback,
+            onQueryChange = vm::setQuery,
+            onClose = { searchOpen = false; vm.setQuery("") },
+        )
+    }
+    }
     if (nameDialog) NameEditDialog(userName, onDismiss = { nameDialog = false })
 }
 
@@ -294,6 +322,7 @@ private fun DashboardHeader(
     userName: String,
     onEditName: () -> Unit,
     onSettings: () -> Unit,
+    onSearch: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.fillMaxWidth()) {
@@ -333,6 +362,7 @@ private fun DashboardHeader(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
         )
+        SearchCta(onSearch, Modifier.padding(top = 10.dp))
     }
 }
 
