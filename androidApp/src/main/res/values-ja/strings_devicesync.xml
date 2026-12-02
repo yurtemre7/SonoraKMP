@@ -29,7 +29,7 @@
     <string name="devicesync_code_title">相手のスマートフォン用のコード</string>
     <string name="devicesync_code_a11y">コード %1$s</string>
     <string name="devicesync_code_expires">%1$s 後に新しいコードになります</string>
-    <string name="devicesync_sender_instructions">相手のスマートフォンで「設定 › デバイス同期 › このスマートフォンで受信」を開き、このコードを入力してください。</string>
+    <string name="devicesync_sender_instructions">相手のスマートフォンで「設定 › 接続と共有 › デバイス同期 › このスマートフォンで受信」を開き、このコードを入力してください。</string>
     <string name="devicesync_sender_waiting">相手のスマートフォンを待っています…</string>
     <string name="devicesync_sender_paired">%1$s に接続しました。コピーする内容を選んでいます…</string>
     <string name="devicesync_sender_sending">送信中 · %2$s 中 %1$s</string>

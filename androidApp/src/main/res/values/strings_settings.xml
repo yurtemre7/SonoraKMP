@@ -39,7 +39,6 @@
     <string name="settings_updates_title">Updates</string>
     <string name="settings_updates_subtitle">Check for a new version, pick a channel</string>
     <string name="settings_info_title">Info and support</string>
-    <string name="settings_info_subtitle">About, links, changelog, danger zone</string>
     <string name="settings_debug_title">Debug caches</string>
     <string name="settings_debug_subtitle">Raw cache data, artist images and sync state</string>
 
@@ -168,7 +167,7 @@
     <string name="settings_perm_install_title">Install updates</string>
     <string name="settings_perm_install_body">Lets SonoraKMP hand a downloaded update to the Android installer. Nothing is installed without your confirmation.</string>
     <string name="settings_privacy_delete_title">Delete everything</string>
-    <string name="settings_privacy_delete_body">You can wipe all settings, playlists, favorites, stats and caches at any time from the danger zone in Info and support.</string>
+    <string name="settings_privacy_delete_body">You can wipe all settings, playlists, favorites, stats and caches at any time from the danger zone in Privacy and data.</string>
 
     <!-- Backup (SET-06, BAK-06) -->
     <string name="settings_backup_export_title">Export a backup</string>
@@ -187,7 +186,6 @@
     <string name="settings_about_description">A local music player for Android, built natively with Kotlin and Material 3 Expressive.</string>
     <string name="settings_about_made_with">Made with love by yurtemre</string>
     <string name="settings_about_tech" translatable="false">Kotlin • Material 3 Expressive</string>
-    <string name="settings_section_updates">Updates</string>
     <string name="settings_auto_updates">Check automatically</string>
     <string name="settings_auto_updates_subtitle">Look for a new version on GitHub when the app opens</string>
     <string name="settings_changelog">Changelog</string>

@@ -198,6 +198,22 @@ follows the record-collection idea instead:
    Search · Sort · Shuffle. Search expands in place into a field (shared-axis motion); pulling the
    list down also opens it.
 
+## 6c. Settings map
+
+The root is a hub of focused sub pages (icon + one live line each), grouped under three small headers:
+
+- **Music**: Library (folder and sync card, Title formatting, Statistics); Playback hub with Sound (volume levelling,
+  skip silence, fade), Queue and resume (smart shuffle, keep playing when closed, remember last song), Headphones and
+  interruptions (disconnect/connect, Bluetooth patch, pause for notifications) and Sleep timer; Connect and share
+  (Device sync, Jam, find Jams in the background, speaker delay).
+- **App**: Appearance (theme, Now Playing with a live preview and the background picker, colours, display, Home);
+  General (language, start page); Privacy and data (permissions, Backup and restore, Danger zone).
+- **About**: Updates (check, automatic checks, channel, changelog); Info and support (version, licenses, community).
+  Developer tools appear in debug builds only.
+
+A setting lives where its subject is, not where it was first built: start page is General, Jam options are under
+Connect and share, the reset lives with data, not with the version info.
+
 ## 7. Layout
 
 * Edge-to-edge with inset padding; transparent system bars.
