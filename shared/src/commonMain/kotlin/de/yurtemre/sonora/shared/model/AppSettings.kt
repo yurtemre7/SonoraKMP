@@ -12,6 +12,7 @@ data class AppSettings(
     val defaultThemeColor: Long = 0xFFE5573BL,
     val amoledDark: Boolean = false,
     val blurredBackgrounds: Boolean = false,
+    val playerBackdrop: PlayerBackdrop = PlayerBackdrop.Tint,
     val nowPlayingStyle: NowPlayingStyle = NowPlayingStyle.Modern,
     val titleStyle: TitleStyle = TitleStyle.Hybrid,
     val preferLocalArtistImages: Boolean = true,

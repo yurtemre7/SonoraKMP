@@ -30,6 +30,11 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
     suspend fun setDefaultThemeColor(argb: Long) = put { it[K.DEFAULT_THEME_COLOR] = argb }
     suspend fun setAmoledDark(v: Boolean) = put { it[K.AMOLED_DARK] = v }
     suspend fun setBlurredBackgrounds(v: Boolean) = put { it[K.BLURRED_BACKGROUNDS] = v }
+    /** Also mirrors "some image backdrop is on" into the legacy `blurred_backgrounds` flag that backups carry. */
+    suspend fun setPlayerBackdrop(v: PlayerBackdrop) = put {
+        it[K.PLAYER_BACKDROP] = v.storageName
+        it[K.BLURRED_BACKGROUNDS] = v != PlayerBackdrop.Tint
+    }
     suspend fun setNowPlayingStyle(v: NowPlayingStyle) = put { it[K.NOW_PLAYING_STYLE] = v.storageName }
     suspend fun setTitleStyle(v: TitleStyle) = put { it[K.TITLE_STYLE] = v.storageName }
     suspend fun setPreferLocalArtistImages(v: Boolean) = put { it[K.PREFER_LOCAL_ARTIST_IMAGES] = v }
@@ -164,6 +169,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
                 defaultThemeColor = p[K.DEFAULT_THEME_COLOR] ?: d.defaultThemeColor,
                 amoledDark = p[K.AMOLED_DARK] ?: d.amoledDark,
                 blurredBackgrounds = p[K.BLURRED_BACKGROUNDS] ?: d.blurredBackgrounds,
+                playerBackdrop = PlayerBackdrop.fromStorage(p[K.PLAYER_BACKDROP], p[K.BLURRED_BACKGROUNDS] ?: d.blurredBackgrounds),
                 nowPlayingStyle = NowPlayingStyle.fromStorage(p[K.NOW_PLAYING_STYLE]),
                 titleStyle = TitleStyle.fromStorage(p[K.TITLE_STYLE]),
                 preferLocalArtistImages = p[K.PREFER_LOCAL_ARTIST_IMAGES] ?: d.preferLocalArtistImages,

@@ -18,6 +18,7 @@ object SettingsKeys {
     val DEFAULT_THEME_COLOR = longPreferencesKey("default_theme_color")
     val AMOLED_DARK = booleanPreferencesKey("amoled_dark")
     val BLURRED_BACKGROUNDS = booleanPreferencesKey("blurred_backgrounds")
+    val PLAYER_BACKDROP = stringPreferencesKey("player_backdrop")
     val NOW_PLAYING_STYLE = stringPreferencesKey("now_playing_style")
     val TITLE_STYLE = stringPreferencesKey("title_style")
     val PREFER_LOCAL_ARTIST_IMAGES = booleanPreferencesKey("prefer_local_artist_images")

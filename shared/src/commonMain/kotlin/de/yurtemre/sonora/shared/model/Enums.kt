@@ -28,6 +28,19 @@ enum class NowPlayingStyle(override val storageName: String) : StorageEnum {
 }
 
 /**
+ * Now Playing backdrop (KMP-only key `player_backdrop`, per device, not in backups). [fromStorage] maps the legacy
+ * `blurred_backgrounds` switch: no stored value and the switch on means [Blur], otherwise [Tint].
+ */
+enum class PlayerBackdrop(override val storageName: String) : StorageEnum {
+    Tint("tint"), Blur("blur"), Poster("poster"), Mesh("mesh"), Aurora("aurora"), Duotone("duotone");
+
+    companion object {
+        fun fromStorage(value: String?, legacyBlur: Boolean): PlayerBackdrop =
+            entries.firstOrNull { it.storageName == value } ?: if (legacyBlur) Blur else Tint
+    }
+}
+
+/**
  * How the song title is shown on Now Playing, in every [NowPlayingStyle] (KMP-only key `title_style`, not in backups).
  * The first four keep the Spine (title along the sleeve) and differ in how a title that is too long is handled.
  */
