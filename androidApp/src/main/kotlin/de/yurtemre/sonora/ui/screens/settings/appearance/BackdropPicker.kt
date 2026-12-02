@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
@@ -48,7 +49,7 @@ internal fun BackdropPicker(selected: PlayerBackdrop, art: PreviewArt, onSelect:
                     caption = if (!BlurSupported && backdrop.needsBlur) simplified else null,
                 ) {
                     PreviewBackdrop(backdrop, art) {
-                        Box(Modifier.fillMaxWidth().size(PREVIEW_HEIGHT).clearAndSetSemantics { }, contentAlignment = Alignment.Center) {
+                        Box(Modifier.fillMaxSize().clearAndSetSemantics { }, contentAlignment = Alignment.Center) {
                             PreviewCover(Modifier.size(PREVIEW_COVER), art.artworkPath)
                         }
                     }
