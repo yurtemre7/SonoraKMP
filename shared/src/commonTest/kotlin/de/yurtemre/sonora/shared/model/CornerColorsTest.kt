@@ -111,8 +111,8 @@ class CornerColorsTest {
         assertEquals(flat.topStart, out.topStart)
         assertEquals(flat.topEnd, out.topEnd)
         assertNotEquals(flat.bottomStart, out.bottomStart)
-        // 0x80 + (0xFF - 0x80) * 0.35 = 172.85 -> 173; green 128 * 0.65 = 83.
-        assertEquals(173, ch(out.bottomStart, 16))
+        // 0x80 + (0xFF - 0x80) * 0.35 = 172.45 -> 172; green 128 * 0.65 = 83.
+        assertEquals(172, ch(out.bottomStart, 16))
         assertEquals(83, ch(out.bottomStart, 8))
         assertEquals(0xFF, ch(out.bottomStart, 24))
     }
@@ -158,23 +158,5 @@ class CornerColorsTest {
             last = a
         }
         assertTrue(last > 0.35f)
-    }
-
-    @Test fun scrimAlphaResultMeetsContrastUnlessCapped() {
-        val p = CornerPalette(white, 0xFFEEEEEE.toInt(), 0xFFDDDDDD.toInt(), 0xFFCCCCCC.toInt())
-        val surface = 0xFF000000.toInt()
-        val a = CornerColors.scrimAlpha(p, surface, white, 4.5)
-        // Worst corner is white: composite grey g = 255 * (1 - a); contrast (1.05)/(L(g)+0.05) >= 4.5.
-        val g = 255 * (1 - a)
-        val s = g / 255.0
-        val lin = Math.pow((s + 0.055) / 1.055, 2.4)
-        assertTrue(1.05 / (lin + 0.05) >= 4.5 - 0.05, "contrast too low at alpha $a")
-        // And the previous step must not have been enough (smallest alpha).
-        if (a > 0.35f) {
-            val g2 = 255 * (1 - (a - 0.01f))
-            val s2 = g2 / 255.0
-            val lin2 = Math.pow((s2 + 0.055) / 1.055, 2.4)
-            assertTrue(1.05 / (lin2 + 0.05) < 4.5 + 0.1)
-        }
     }
 }

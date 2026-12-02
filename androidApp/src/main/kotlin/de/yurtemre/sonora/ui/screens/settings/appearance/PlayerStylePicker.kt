@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -26,28 +27,35 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import de.yurtemre.sonora.R
 import de.yurtemre.sonora.shared.model.NowPlayingStyle
+import de.yurtemre.sonora.shared.model.PlayerBackdrop
 import de.yurtemre.sonora.shared.model.TitleStyle
 import de.yurtemre.sonora.ui.screens.nowplaying.Record
 import de.yurtemre.sonora.ui.screens.nowplaying.Spine
 import de.yurtemre.sonora.ui.screens.nowplaying.spineWidth
 import de.yurtemre.sonora.ui.screens.settings.SettingsNote
 import de.yurtemre.sonora.ui.screens.settings.SettingsRow
-import de.yurtemre.sonora.ui.theme.SleeveShape
 
 /**
  * Player style setting: a preview card per style (a miniature of the real layout, the Vinyl record really turns),
  * and a line saying what the selected one is.
  */
 @Composable
-internal fun PlayerStylePicker(selected: NowPlayingStyle, onSelect: (NowPlayingStyle) -> Unit) {
+internal fun PlayerStylePicker(
+    selected: NowPlayingStyle,
+    backdrop: PlayerBackdrop,
+    art: PreviewArt,
+    onSelect: (NowPlayingStyle) -> Unit,
+) {
     Column(Modifier.fillMaxWidth()) {
         SettingsRow(stringResource(R.string.settings_np_style_title), icon = Icons.Rounded.ArtTrack)
-        val sample = stringResource(R.string.settings_player_style_sample)
-        val artist = stringResource(R.string.settings_player_style_artist)
+        val sample = art.title ?: stringResource(R.string.settings_player_style_sample)
+        val artist = art.artist ?: stringResource(R.string.settings_player_style_artist)
         LazyRow(
             modifier = Modifier.selectableGroup(),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
@@ -55,7 +63,7 @@ internal fun PlayerStylePicker(selected: NowPlayingStyle, onSelect: (NowPlayingS
         ) {
             items(NowPlayingStyle.entries, key = { it.storageName }) { style ->
                 PreviewCard(stringResource(style.labelRes), selected = style == selected, onClick = { onSelect(style) }) {
-                    PlayerStyleMock(style, sample, artist)
+                    PlayerStyleMock(style, sample, artist, backdrop, art)
                 }
             }
         }
@@ -66,33 +74,50 @@ internal fun PlayerStylePicker(selected: NowPlayingStyle, onSelect: (NowPlayingS
 }
 
 @Composable
-private fun PlayerStyleMock(style: NowPlayingStyle, title: String, artist: String) {
+private fun PlayerStyleMock(style: NowPlayingStyle, title: String, artist: String, backdrop: PlayerBackdrop, art: PreviewArt) {
+    PreviewBackdrop(backdrop, art) {
+        Column(
+            Modifier.fillMaxSize().padding(PREVIEW_PAD).clearAndSetSemantics { },
+            verticalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(Modifier.height(PREVIEW_COVER)) {
+                Spine(title, Modifier.height(PREVIEW_COVER).widthIn(max = TitleStyle.Hybrid.spineWidth), style = TitleStyle.Hybrid)
+                Spacer(Modifier.width(8.dp))
+                StyleArtwork(style, PREVIEW_COVER, art.artworkPath, "2:41", artist, MaterialTheme.typography.displayMedium)
+            }
+            PreviewControls(Modifier.padding(top = 8.dp))
+        }
+    }
+}
+
+/**
+ * The artwork slot of a Now Playing style at [size]: the sleeve (Modern), a sleeve sliding out of a turning record
+ * (Vinyl), or no artwork but the time and artist (Minimalist). Shared by the picker cards and the live preview.
+ */
+@Composable
+internal fun StyleArtwork(
+    style: NowPlayingStyle,
+    size: Dp,
+    artworkPath: String?,
+    time: String,
+    artist: String,
+    timeStyle: TextStyle,
+) {
     val cs = MaterialTheme.colorScheme
-    Column(
-        Modifier.size(PREVIEW_WIDTH, PREVIEW_HEIGHT).padding(PREVIEW_PAD).clearAndSetSemantics { },
-        verticalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Row(Modifier.height(PREVIEW_COVER)) {
-            Spine(title, Modifier.height(PREVIEW_COVER).widthIn(max = TitleStyle.Hybrid.spineWidth), style = TitleStyle.Hybrid)
-            Spacer(Modifier.width(8.dp))
-            when (style) {
-                NowPlayingStyle.Modern -> PreviewCover(Modifier.size(PREVIEW_COVER))
-                NowPlayingStyle.Vinyl -> {
-                    // The sleeve slides half out to the left of a turning record, as in the real Vinyl layout.
-                    val side = PREVIEW_COVER * 0.7f
-                    Box(Modifier.size(PREVIEW_COVER)) {
-                        Record(cs.primary, isPlaying = true, modifier = Modifier.align(Alignment.CenterStart).offset(x = PREVIEW_COVER - side).size(side))
-                        PreviewCover(Modifier.align(Alignment.CenterStart).size(side))
-                    }
-                }
-                // No artwork at all: the time takes its place, big, with the artist under it.
-                NowPlayingStyle.Minimalist -> Column(Modifier.height(PREVIEW_COVER), verticalArrangement = Arrangement.Bottom) {
-                    Text("2:41", style = MaterialTheme.typography.displayMedium, color = cs.onSurface)
-                    Text(artist, style = MaterialTheme.typography.titleMedium, color = cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
+    when (style) {
+        NowPlayingStyle.Modern -> PreviewCover(Modifier.size(size), artworkPath)
+        NowPlayingStyle.Vinyl -> {
+            // The sleeve slides half out to the left of a turning record, as in the real Vinyl layout.
+            val side = size * 0.7f
+            Box(Modifier.size(size)) {
+                Record(cs.primary, isPlaying = true, modifier = Modifier.align(Alignment.CenterStart).offset(x = size - side).size(side))
+                PreviewCover(Modifier.align(Alignment.CenterStart).size(side), artworkPath)
             }
         }
-        PreviewControls(Modifier.padding(top = 8.dp))
+        NowPlayingStyle.Minimalist -> Column(Modifier.height(size), verticalArrangement = Arrangement.Bottom) {
+            Text(time, style = timeStyle, color = cs.onSurface)
+            Text(artist, style = MaterialTheme.typography.titleMedium, color = cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
     }
 }
 

@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,10 +21,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.Role
@@ -31,7 +35,16 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import de.yurtemre.sonora.playback.api.PlaybackConnection
+import de.yurtemre.sonora.shared.model.PlayerBackdrop
+import de.yurtemre.sonora.ui.components.ArtSize
+import de.yurtemre.sonora.ui.components.AlbumArt
+import de.yurtemre.sonora.ui.components.backdrop.DEMO_COVER
+import de.yurtemre.sonora.ui.components.backdrop.PlayerBackdropView
+import de.yurtemre.sonora.ui.components.displayTitle
 import de.yurtemre.sonora.ui.theme.SleeveShape
+import org.koin.compose.koinInject
 import kotlin.math.roundToInt
 
 /*
@@ -46,8 +59,46 @@ internal val PREVIEW_PAD = 12.dp
 internal val PREVIEW_WIDTH = 236.dp
 internal val PREVIEW_HEIGHT = 208.dp
 
+/** The artwork the previews are drawn over: the current song's, or null (the built-in demo cover) when idle. */
+internal data class PreviewArt(val artworkPath: String?, val seed: Color?, val title: String?, val artist: String?) {
+    val hasSong: Boolean get() = artworkPath != null || title != null
+    /** What [PlayerBackdropView] takes as `artworkPath`. */
+    val backdropPath: String get() = artworkPath ?: DEMO_COVER
+}
+
 @Composable
-internal fun PreviewCard(label: String, selected: Boolean, onClick: () -> Unit, content: @Composable () -> Unit) {
+internal fun rememberPreviewArt(): PreviewArt {
+    val playback = koinInject<PlaybackConnection>()
+    val state by playback.player.collectAsStateWithLifecycle()
+    val song = state.currentSong
+    val title = song?.displayTitle()
+    return remember(song?.artworkPath, song?.seedColor, title, song?.artist) {
+        PreviewArt(song?.artworkPath, song?.seedColor?.let { Color(it) }, title, song?.artist)
+    }
+}
+
+/** The real backdrop at design size ([PREVIEW_WIDTH] x [PREVIEW_HEIGHT]) with a still frame, for the pickers. */
+@Composable
+internal fun PreviewBackdrop(backdrop: PlayerBackdrop, art: PreviewArt, content: @Composable BoxScope.() -> Unit) {
+    PlayerBackdropView(
+        backdrop = backdrop,
+        artworkPath = art.backdropPath,
+        seed = art.seed,
+        modifier = Modifier.size(PREVIEW_WIDTH, PREVIEW_HEIGHT),
+        animate = false,
+        content = content,
+    )
+}
+
+@Composable
+internal fun PreviewCard(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    badge: String? = null,
+    caption: String? = null,
+    content: @Composable () -> Unit,
+) {
     val cs = MaterialTheme.colorScheme
     Surface(
         modifier = Modifier.width(PREVIEW_CARD_WIDTH).selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
@@ -56,22 +107,45 @@ internal fun PreviewCard(label: String, selected: Boolean, onClick: () -> Unit, 
         border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) cs.primary else cs.outlineVariant),
     ) {
         Column {
-            Box(Modifier.clipToBounds().scaledTo(PREVIEW_WIDTH, PREVIEW_HEIGHT, PREVIEW_CARD_WIDTH)) { content() }
+            Box {
+                Box(Modifier.clipToBounds().scaledTo(PREVIEW_WIDTH, PREVIEW_HEIGHT, PREVIEW_CARD_WIDTH)) { content() }
+                if (badge != null) {
+                    Text(
+                        badge,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = cs.onTertiaryContainer,
+                        modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).clip(CircleShape)
+                            .background(cs.tertiaryContainer).padding(horizontal = 8.dp, vertical = 2.dp),
+                    )
+                }
+            }
             Text(
                 label,
                 style = MaterialTheme.typography.labelLarge,
                 color = if (selected) cs.primary else cs.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = if (caption == null) 8.dp else 0.dp),
             )
+            if (caption != null) {
+                Text(
+                    caption,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = cs.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 8.dp),
+                )
+            }
         }
     }
 }
 
-/** A flat stand-in for album art. */
+/** The current song's cover, or a flat stand-in when [artworkPath] is null. */
 @Composable
-internal fun PreviewCover(modifier: Modifier = Modifier) {
+internal fun PreviewCover(modifier: Modifier = Modifier, artworkPath: String? = null) {
+    if (artworkPath != null) {
+        AlbumArt(artworkPath, "", modifier, size = ArtSize.Medium, shape = SleeveShape, decorative = true)
+        return
+    }
     val cs = MaterialTheme.colorScheme
     Box(modifier.clip(SleeveShape).background(cs.primaryContainer), contentAlignment = Alignment.Center) {
         Icon(Icons.Rounded.MusicNote, null, tint = cs.onPrimaryContainer, modifier = Modifier.size(48.dp))
