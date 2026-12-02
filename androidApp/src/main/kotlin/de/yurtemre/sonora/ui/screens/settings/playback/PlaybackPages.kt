@@ -143,7 +143,7 @@ fun SettingsInterruptionsRoute(onBack: () -> Unit) {
             )
         }
 
-        settingsHeader("other_apps") { stringResource(R.string.settings_hub_section_other_apps) }
+        settingsHeader("playing") { stringResource(R.string.settings_section_while_playing) }
         item(key = "pause_on_duck") {
             SwitchRow(
                 stringResource(R.string.settings_pause_on_duck), s.pauseOnDuck, { save { setPauseOnDuck(it) } },

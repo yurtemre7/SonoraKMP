@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_hub_section_music">Müzik</string>
+    <string name="settings_hub_section_app">Uygulama</string>
+    <string name="settings_hub_connect_title">Bağlan ve paylaş</string>
+    <string name="settings_hub_connect_subtitle">Wi-Fi üzerinden cihaz eşitleme ve Jam</string>
+    <string name="settings_hub_data_title">Gizlilik ve veriler</string>
+    <string name="settings_hub_data_subtitle">İzinler, yedekleme ve uygulamayı sıfırlama</string>
+    <string name="settings_hub_about_subtitle">Sürüm, lisanslar ve topluluk</string>
+    <string name="settings_hub_sound_title">Ses</string>
+    <string name="settings_hub_queue_title">Sıra ve kaldığı yerden devam</string>
+    <string name="settings_hub_interruptions_title">Kulaklık ve kesintiler</string>
+    <string name="settings_hub_all_off">Hepsi kapalı</string>
+    <string name="settings_hub_value">%1$s: %2$s</string>
+</resources>

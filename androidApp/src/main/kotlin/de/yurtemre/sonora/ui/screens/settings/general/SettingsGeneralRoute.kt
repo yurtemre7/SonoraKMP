@@ -22,6 +22,7 @@ import de.yurtemre.sonora.ui.screens.settings.LanguageDialog
 import de.yurtemre.sonora.ui.screens.settings.SettingsRow
 import de.yurtemre.sonora.ui.screens.settings.SettingsScaffold
 import de.yurtemre.sonora.ui.screens.settings.languageLabel
+import de.yurtemre.sonora.ui.screens.settings.settingsHeader
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
@@ -43,6 +44,7 @@ fun SettingsGeneralRoute(onBack: () -> Unit) {
                 onClick = { showLanguage = true },
             )
         }
+        settingsHeader("startup") { stringResource(R.string.settings_section_startup) }
         item(key = "start_page") {
             ChoiceRow(
                 title = stringResource(R.string.settings_start_page),

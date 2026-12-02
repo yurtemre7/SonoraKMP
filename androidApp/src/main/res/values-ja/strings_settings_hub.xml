@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_hub_section_music">音楽</string>
+    <string name="settings_hub_section_app">アプリ</string>
+    <string name="settings_hub_connect_title">接続と共有</string>
+    <string name="settings_hub_connect_subtitle">Wi-Fi でのデバイス同期と Jam</string>
+    <string name="settings_hub_data_title">プライバシーとデータ</string>
+    <string name="settings_hub_data_subtitle">権限、バックアップ、アプリの初期化</string>
+    <string name="settings_hub_about_subtitle">バージョン、ライセンス、コミュニティ</string>
+    <string name="settings_hub_sound_title">サウンド</string>
+    <string name="settings_hub_queue_title">キューと再開</string>
+    <string name="settings_hub_interruptions_title">ヘッドホンと割り込み</string>
+    <string name="settings_hub_all_off">すべてオフ</string>
+    <string name="settings_hub_value">%1$s：%2$s</string>
+</resources>
