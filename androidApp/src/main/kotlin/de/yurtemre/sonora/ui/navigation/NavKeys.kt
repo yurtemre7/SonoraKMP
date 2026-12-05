@@ -47,6 +47,7 @@ enum class LibraryTab { Songs, Albums, Artists, Playlists;
 @Serializable data object SettingsConnect : NavKey
 @Serializable data object SettingsData : NavKey
 @Serializable data object SettingsUpdates : NavKey
+@Serializable data object SettingsOnline : NavKey
 /**
  * The Jam screens. [join] opens the join form; [host] starts hosting once with these guest permissions (the caller
  * already played the queue to share).

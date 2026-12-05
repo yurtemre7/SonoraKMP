@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="online_title">Online features</string>
+    <string name="online_hub_subtitle_off">Off, nothing is sent</string>
+    <string name="online_hub_subtitle_on">On, %1$d extras enabled</string>
+    <string name="online_global_title">Allow online features</string>
+    <string name="online_global_subtitle">Lets the extras below contact the services named. Off by default.</string>
+    <string name="online_disclosure">SonoraKMP works fully offline. Online features are off until you turn them on. Each one sends only what is listed below, to the service named, and nothing else. Your music files are never uploaded.</string>
+    <string name="online_confirm_title">Turn on online features?</string>
+    <string name="online_confirm_turn_on">Turn on</string>
+    <string name="online_section_extras">Extras</string>
+    <string name="online_needs_global">Turn on online features above to use these switches.</string>
+    <string name="online_not_yet">These extras arrive in later updates. Their switches do nothing until the feature ships.</string>
+    <string name="online_updates_title">Update check</string>
+    <string name="online_updates_sent">Asks api.github.com for the latest release of this app. It has its own switch under Updates and does not depend on the switch above.</string>
+    <string name="online_lyrics_title">Lyrics</string>
+    <string name="online_lyrics_sent">Title, artist, album and duration of the song are sent to lrclib.net.</string>
+    <string name="online_metadata_title">Metadata lookup</string>
+    <string name="online_metadata_sent">Artist, album and title of the songs you look up are sent to MusicBrainz (MetaBrainz Foundation).</string>
+    <string name="online_cover_art_title">Cover art</string>
+    <string name="online_cover_art_sent">The release ID is sent to the Cover Art Archive; the image is downloaded from archive.org.</string>
+    <string name="online_listenbrainz_title">ListenBrainz scrobbling</string>
+    <string name="online_listenbrainz_sent">When you finish a song, its title, artist, album and time are sent to your ListenBrainz account.</string>
+</resources>

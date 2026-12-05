@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
+import de.yurtemre.sonora.shared.net.OnlineFeature
 
 /** Every DataStore key of SPEC §5.3 (file `sonora_settings`), names identical to Flutter where they exist. */
 object SettingsKeys {
@@ -57,6 +58,20 @@ object SettingsKeys {
     val FILTER_TITLE_VIDEO_TAGS = booleanPreferencesKey("filter_title_video_tags")
     val AUTO_CHECK_UPDATES = booleanPreferencesKey("auto_check_updates")
     val UPDATE_CHANNEL = stringPreferencesKey("update_channel")
+
+    /**
+     * Global "Online features" switch (ROADMAP §3.2), default off. Per device and deliberately NOT in backups or Device
+     * sync (see `SettingsWhitelist`): restoring a backup must never switch network access on.
+     */
+    val ONLINE_FEATURES_ENABLED = booleanPreferencesKey("online_features_enabled")
+
+    /**
+     * A feature's own switch. [OnlineFeature.UpdateCheck] keeps its existing [AUTO_CHECK_UPDATES] key; every other
+     * feature gets `online_feature_<name>`. Same backup rule as [ONLINE_FEATURES_ENABLED].
+     */
+    fun onlineFeature(feature: OnlineFeature) =
+        if (feature == OnlineFeature.UpdateCheck) AUTO_CHECK_UPDATES
+        else booleanPreferencesKey("online_feature_${feature.storageName}")
 
     /** Legacy (≤ 1.28) boolean; read only to migrate to [UPDATE_CHANNEL]. */
     val INCLUDE_PRERELEASES = booleanPreferencesKey("include_prereleases")

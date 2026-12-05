@@ -29,7 +29,7 @@ class UpdateCheckerTest {
     """.trimIndent()
 
     private fun checker(local: String, online: Boolean = true, handler: suspend io.ktor.client.engine.mock.MockRequestHandleScope.(io.ktor.client.request.HttpRequestData) -> io.ktor.client.request.HttpResponseData): UpdateChecker {
-        val engine = MockEngine { req -> lastPath = req.url.encodedPath + "?" + req.url.encodedQuery; assertEquals("Sonora-Android", req.headers[HttpHeaders.UserAgent]); handler(req) }
+        val engine = MockEngine { req -> lastPath = req.url.encodedPath + "?" + req.url.encodedQuery; assertEquals("SonoraKMP/dev ( https://github.com/yurtemre7/SonoraKMP )", req.headers[HttpHeaders.UserAgent]); handler(req) }
         return UpdateChecker(GitHubReleasesClient(HttpClient(engine), clock), clock, local) { online }
     }
 

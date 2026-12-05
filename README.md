@@ -3,8 +3,9 @@
 [![CI](https://github.com/yurtemre7/SonoraKMP/actions/workflows/ci.yml/badge.svg)](https://github.com/yurtemre7/SonoraKMP/actions/workflows/ci.yml)
 [![Release](https://github.com/yurtemre7/SonoraKMP/actions/workflows/release.yml/badge.svg)](https://github.com/yurtemre7/SonoraKMP/actions/workflows/release.yml)
 
-A private music player for the music files you own. No account, no analytics,
-no uploads. SonoraKMP reads your folders, plays them well, and keeps your
+A private music player for the music files you own. No account, no analytics.
+Your music never leaves your phone. Optional online extras (lyrics, artwork, scrobbling) are off unless you
+turn them on. SonoraKMP reads your folders, plays them well, and keeps your
 playlists, favourites and listening stats on your phone.
 
 This is the native Kotlin rewrite of the [Flutter version of Sonora](https://github.com/yurtemre7/sonora),
@@ -54,7 +55,7 @@ components. See [docs/DESIGN.md](docs/DESIGN.md).
 ## Permissions
 
 SonoraKMP asks only for what it uses: audio files (the folder you pick), notifications for playback controls,
-the internet for update checks, and (only when you update) permission to hand the download to Android's installer. **Jam** and **Device sync** talk to other phones on your Wi-Fi, so on Android 17 and
+the internet for update checks and the optional online features (both off or user-initiated, see Privacy), and (only when you update) permission to hand the download to Android's installer. **Jam** and **Device sync** talk to other phones on your Wi-Fi, so on Android 17 and
 later they ask for **local network access** before they start (Wi-Fi multicast is used for discovery on every
 version). Without it neither feature runs; music playback is unaffected. Nothing leaves your Wi-Fi. The full list is
 in *Settings → Privacy*.
@@ -170,10 +171,22 @@ migrations must pass before a release. See
 
 ## Privacy
 
-SonoraKMP never uploads your music or data. The only network requests check
-GitHub for new releases and download an update when you ask for it. There is no account and no
-analytics. Any optional online extras added later will be off by default and say what they send before you
-turn them on.
+SonoraKMP never uploads your music files. There is no account and no analytics. Network requests are limited to:
+
+- **Update check** (on by default, own switch in *Settings → Updates*): asks `api.github.com` for the latest
+  release of this project and downloads an update when you ask for it. Sends nothing about you or your music.
+- **Online features** (all **off by default**; one global switch plus one switch per feature in
+  *Settings → Online features*). Each one sends only what is listed here, to the service named, and nothing else:
+  - Lyrics: title, artist, album and duration of a song, to `lrclib.net`.
+  - Metadata lookup: artist, album and title, to `musicbrainz.org` (MetaBrainz Foundation).
+  - Cover art: a release ID to `coverartarchive.org`; the image is downloaded from `archive.org`.
+  - Scrobbling: title, artist, album and time of finished songs, to your own ListenBrainz account
+    (`api.listenbrainz.org`).
+
+  Every request carries the user agent `SonoraKMP/<version> ( https://github.com/yurtemre7/SonoraKMP )` and is
+  rate limited per host. With the global switch off, no online feature can open a connection. These switches are
+  not part of backups, so a restored backup never turns them on. Some of these features are still being built;
+  a switch only does something once its feature ships.
 
 ## License
 

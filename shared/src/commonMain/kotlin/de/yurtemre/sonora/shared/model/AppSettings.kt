@@ -2,6 +2,7 @@ package de.yurtemre.sonora.shared.model
 
 import de.yurtemre.sonora.shared.library.ArtistSplitRules
 import de.yurtemre.sonora.shared.library.GenreSplitRules
+import de.yurtemre.sonora.shared.net.OnlineFeature
 
 /**
  * Every DataStore setting of SPEC §5.3 with its default (audit/settings §1).
@@ -63,6 +64,10 @@ data class AppSettings(
     val filterTitleArtist: Boolean = false,
     val filterTitleVideoTags: Boolean = false,
     val autoCheckUpdates: Boolean = true,
+    /** Global "Online features" switch, off by default (per device, not in backups). */
+    val onlineFeaturesEnabled: Boolean = false,
+    /** Each online feature's own switch (per device, not in backups); see [onlineFeatureEnabled]. */
+    val onlineFeatureFlags: Map<OnlineFeature, Boolean> = OnlineFeature.entries.associateWith { it.defaultEnabled },
     val updateChannel: UpdateChannel = UpdateChannel.Stable,
     val songSortBy: SongSort = SongSort.Title,
     val songSortAscending: Boolean = true,
@@ -110,6 +115,9 @@ data class AppSettings(
 ) {
     val artistSplitRules: ArtistSplitRules get() = ArtistSplitRules(artistDelimiters, artistExceptions)
     val genreSplitRules: GenreSplitRules get() = GenreSplitRules(genreSplitEnabled, genreDelimiters)
+
+    /** The feature's own switch only; see `allowsOnline` for the full gate including the global switch. */
+    fun onlineFeatureEnabled(feature: OnlineFeature): Boolean = onlineFeatureFlags[feature] ?: feature.defaultEnabled
 
     companion object {
         /** Choices for [minTrackLengthSeconds] (0 = off). */

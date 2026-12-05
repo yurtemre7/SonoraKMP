@@ -1,0 +1,225 @@
+package de.yurtemre.sonora.shared.net
+
+import de.yurtemre.sonora.shared.repo.api.Clock
+import io.ktor.client.HttpClient
+import io.ktor.client.request.header
+import io.ktor.client.request.request
+import io.ktor.client.request.setBody
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
+import io.ktor.http.Url
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.io.IOException
+import kotlin.random.Random
+
+/**
+ * Minimum spacing between request starts for a host. Hosts with the same [group] share one budget and one queue
+ * (MusicBrainz and the Cover Art Archive share 1 req/s, ROADMAP §3.2).
+ */
+data class HostPolicy(val group: String, val minIntervalMs: Long)
+
+data class RetryPolicy(
+    /** Total attempts per call, including the first. */
+    val maxAttempts: Int = 5,
+    val baseDelayMs: Long = 2_000,
+    val maxDelayMs: Long = 5 * 60_000,
+    /** Jitter adds up to this fraction of the computed delay. */
+    val jitterFraction: Double = 0.25,
+    /** After a call exhausts its attempts the host group is refused for this long. */
+    val pauseAfterFailureMs: Long = 60 * 60_000,
+)
+
+data class OnlineResponse(
+    val status: Int,
+    val body: String,
+    val headers: Map<String, List<String>>,
+    val fromCache: Boolean = false,
+) {
+    val isSuccess: Boolean get() = status in 200..299
+}
+
+/**
+ * The only way online features reach the network (ROADMAP §3.2). It
+ *  - refuses every request, before anything else happens and without opening a socket, unless [gate] allows the
+ *    feature (global *Online features* switch and the feature's own switch);
+ *  - sends the shared `User-Agent`;
+ *  - serializes requests per host group and keeps [HostPolicy.minIntervalMs] between their starts;
+ *  - retries 429/503 (and I/O errors) with exponential backoff plus jitter, honouring `Retry-After`;
+ *  - optionally caches successful responses (and, if asked, 404s) in [cache].
+ *
+ * [delayFn] and [clock] are injected so tests do not wait; in tests [delayFn] must advance [clock].
+ */
+class OnlineClient(
+    private val http: HttpClient,
+    private val gate: OnlineGate,
+    private val clock: Clock,
+    versionName: String,
+    private val cache: ResponseCache? = null,
+    private val hostPolicies: Map<String, HostPolicy> = DEFAULT_HOST_POLICIES,
+    private val retry: RetryPolicy = RetryPolicy(),
+    private val random: Random = Random.Default,
+    private val delayFn: suspend (Long) -> Unit = { delay(it) },
+) {
+    val userAgent: String = userAgent(versionName)
+
+    private class HostState {
+        val lock = Mutex()
+        var nextAllowedMs = 0L
+        var pausedUntilMs = 0L
+    }
+
+    private val states = HashMap<String, HostState>()
+    private val statesLock = Mutex()
+
+    /**
+     * GET [url]. [cacheTtlMs] (null = do not cache) applies to 2xx answers, [negativeTtlMs] to 404.
+     * @throws OnlineDisabledException when a switch is off, [OnlineHostPausedException] while the host is paused.
+     */
+    suspend fun get(
+        feature: OnlineFeature,
+        url: String,
+        headers: Map<String, String> = emptyMap(),
+        cacheTtlMs: Long? = null,
+        negativeTtlMs: Long? = null,
+    ): OnlineResponse = execute(feature, HttpMethod.Get, url, headers, null, cacheTtlMs, negativeTtlMs)
+
+    /** POST a JSON [body] (never cached). */
+    suspend fun postJson(
+        feature: OnlineFeature,
+        url: String,
+        body: String,
+        headers: Map<String, String> = emptyMap(),
+    ): OnlineResponse = execute(feature, HttpMethod.Post, url, headers, body, null, null)
+
+    private suspend fun execute(
+        feature: OnlineFeature,
+        method: HttpMethod,
+        url: String,
+        headers: Map<String, String>,
+        body: String?,
+        cacheTtlMs: Long?,
+        negativeTtlMs: Long?,
+    ): OnlineResponse {
+        // Hard gate: first thing, before cache, limiter or engine.
+        if (!gate.isAllowed(feature)) throw OnlineDisabledException(feature)
+
+        val host = Url(url).host.lowercase()
+        val cacheKey = if (method == HttpMethod.Get && cache != null) "GET $url" else null
+        if (cacheKey != null) {
+            cache?.get(cacheKey, clock.nowMs())?.let {
+                return OnlineResponse(it.status, it.body, emptyMap(), fromCache = true)
+            }
+        }
+
+        val policy = hostPolicies[host] ?: HostPolicy(host, DEFAULT_MIN_INTERVAL_MS)
+        val state = statesLock.withLock { states.getOrPut(policy.group) { HostState() } }
+        val response = state.lock.withLock {
+            if (clock.nowMs() < state.pausedUntilMs) throw OnlineHostPausedException(host, state.pausedUntilMs)
+            attempt(state, policy, method, url, headers, body)
+        }
+
+        if (cacheKey != null) {
+            val ttl = when {
+                response.isSuccess -> cacheTtlMs
+                response.status == 404 -> negativeTtlMs
+                else -> null
+            }
+            if (ttl != null && ttl > 0) {
+                cache?.put(cacheKey, CachedResponse(response.status, response.body, clock.nowMs() + ttl))
+            }
+        }
+        return response
+    }
+
+    private suspend fun attempt(
+        state: HostState,
+        policy: HostPolicy,
+        method: HttpMethod,
+        url: String,
+        headers: Map<String, String>,
+        body: String?,
+    ): OnlineResponse {
+        var n = 0
+        while (true) {
+            n++
+            val wait = state.nextAllowedMs - clock.nowMs()
+            if (wait > 0) delayFn(wait)
+            state.nextAllowedMs = clock.nowMs() + policy.minIntervalMs
+
+            var throttled: OnlineResponse? = null
+            try {
+                val resp = http.request(url) {
+                    this.method = method
+                    header(HttpHeaders.UserAgent, userAgent)
+                    headers.forEach { (k, v) -> header(k, v) }
+                    if (body != null) {
+                        header(HttpHeaders.ContentType, ContentType.Application.Json.toString())
+                        setBody(body)
+                    }
+                }
+                val out = OnlineResponse(
+                    status = resp.status.value,
+                    body = resp.bodyAsText(),
+                    headers = resp.headers.entries().associate { it.key to it.value },
+                )
+                if (out.status != 429 && out.status != 503) return out
+                throttled = out
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: IOException) {
+                if (n >= retry.maxAttempts) {
+                    pause(state)
+                    throw e
+                }
+            }
+
+            val retryAfterMs = throttled?.let { retryAfterMs(it.headers) }
+            if (n >= retry.maxAttempts || (retryAfterMs != null && retryAfterMs > retry.maxDelayMs)) {
+                pause(state)
+                return throttled ?: error("unreachable: I/O failures rethrow on the last attempt")
+            }
+            val backoff = retryAfterMs ?: backoffMs(n)
+            state.nextAllowedMs = maxOf(state.nextAllowedMs, clock.nowMs() + backoff)
+        }
+    }
+
+    private fun pause(state: HostState) {
+        state.pausedUntilMs = clock.nowMs() + retry.pauseAfterFailureMs
+    }
+
+    /** 2 s, 4 s, 8 s ... capped at [RetryPolicy.maxDelayMs], plus up to [RetryPolicy.jitterFraction] jitter. */
+    private fun backoffMs(attempt: Int): Long {
+        val shift = (attempt - 1).coerceIn(0, 30)
+        val base = (retry.baseDelayMs shl shift).coerceIn(0, retry.maxDelayMs)
+        return base + (base * retry.jitterFraction * random.nextDouble()).toLong()
+    }
+
+    /** Numeric `Retry-After` (seconds) only; an HTTP-date falls back to the exponential backoff. */
+    private fun retryAfterMs(headers: Map<String, List<String>>): Long? {
+        val v = headers.entries.firstOrNull { it.key.equals("Retry-After", ignoreCase = true) }?.value?.firstOrNull()
+        return v?.trim()?.toLongOrNull()?.takeIf { it >= 0 }?.times(1000)
+    }
+
+    companion object {
+        const val PROJECT_URL = "https://github.com/yurtemre7/SonoraKMP"
+        const val DEFAULT_MIN_INTERVAL_MS = 1_000L
+
+        /** `SonoraKMP/<version> ( https://github.com/yurtemre7/SonoraKMP )`; build metadata (`+code`) is dropped. */
+        fun userAgent(versionName: String): String = "SonoraKMP/${versionName.substringBefore('+')} ( $PROJECT_URL )"
+
+        private val musicBrainz = HostPolicy("musicbrainz", 1_000)
+
+        /** ROADMAP §3.2: MusicBrainz and the Cover Art Archive share a 1 req/s budget; the others self-limit to 1 req/s. */
+        val DEFAULT_HOST_POLICIES: Map<String, HostPolicy> = mapOf(
+            "musicbrainz.org" to musicBrainz,
+            "coverartarchive.org" to musicBrainz,
+            "lrclib.net" to HostPolicy("lrclib.net", 1_000),
+            "api.listenbrainz.org" to HostPolicy("api.listenbrainz.org", 1_000),
+        )
+    }
+}
