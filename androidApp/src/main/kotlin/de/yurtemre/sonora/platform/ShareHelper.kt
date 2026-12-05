@@ -57,5 +57,5 @@ object ShareHelper {
     }
 
     private fun isInside(dir: File, file: File): Boolean =
-        file.canonicalFile.toPath().startsWith(dir.canonicalFile.toPath())
+        file.canonicalPath.startsWith(dir.canonicalPath + File.separator)
 }
