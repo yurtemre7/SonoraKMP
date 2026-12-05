@@ -12,6 +12,7 @@ val RAW_PLAYBACK = named("rawPlayback")
 /** P4-12: MediaController-backed [PlaybackConnection]; the app gets it behind the Jam guest guard. */
 val playbackModule = module {
     single { QueueStateBus() }
+    single { DecoderInfoBus() }
     single<PlaybackConnection>(RAW_PLAYBACK) { PlaybackConnectionImpl(androidContext(), get(), get(), get()) }
     single<PlaybackConnection> { JamGuardedPlayback(get(RAW_PLAYBACK), get()) }
     // "Play as record": which side is playing, and the flip when Side A ends.
