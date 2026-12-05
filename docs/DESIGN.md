@@ -262,6 +262,14 @@ shows up to four 88 dp square thumbnails with 8 dp corners (a sleeve, never roun
 one-line note and a *Don't use it* text button. The line "Data from MusicBrainz / Cover Art Archive" closes the section
 in the small label style. With the switches off the section shows a muted explanation and a text button to Settings.
 
+## 6c-3. ListenBrainz account
+
+A block under the ListenBrainz switch on Settings → Online features, no card: a status line ("Linked as <name>" or, when
+the token was refused, a muted-red prompt to paste a new one), the number of listens waiting to be sent, then either
+*Send queued now* and a *Disconnect* text button, or a masked single-line token field with *Validate and link* and a
+*Get my token* text button. Results are one plain line under the buttons. The block ends with a small muted note listing
+exactly what is sent. Fields are disabled, not hidden, while a switch is off.
+
 ## 6d. Collector's ledger
 
 A read-only library health report, opened from Settings → Library (under Statistics). Plain settings-style list, no
