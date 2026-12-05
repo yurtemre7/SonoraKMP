@@ -57,7 +57,9 @@ internal fun JamGuestScreen(state: JamUiState.Joined, onOpenPlayer: () -> Unit, 
             )
         }
         item(key = "body") { SettingsNote(stringResource(R.string.jam_guest_body)) }
-        if (!state.canControl) {
+        if (state.hasAux) {
+            item(key = "has_aux") { SettingsNote(stringResource(R.string.jam_guest_has_aux)) }
+        } else if (!state.canControl) {
             item(key = "host_only") { SettingsNote(stringResource(R.string.jam_guest_controls_host_only)) }
         }
         item(key = "actions") {

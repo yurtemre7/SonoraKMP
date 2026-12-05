@@ -9,6 +9,8 @@ import de.yurtemre.sonora.shared.jam.JamEnd
 import de.yurtemre.sonora.shared.jam.JamError
 import de.yurtemre.sonora.shared.jam.JamException
 import de.yurtemre.sonora.shared.jam.JamFrame
+import de.yurtemre.sonora.shared.jam.JamRecap
+import de.yurtemre.sonora.shared.jam.JamRecapTracker
 import de.yurtemre.sonora.shared.jam.JamServer
 import de.yurtemre.sonora.shared.jam.JamState
 import de.yurtemre.sonora.shared.jam.JamStateFrame
@@ -57,6 +59,17 @@ internal class JamGuestSession(
     /** Set when this side ends the connection on purpose (the network changed). */
     private var closing: JamEndReason? = null
     private var left = false
+    /** Who was there and what played, kept in memory for the recap (never sent anywhere). */
+    private val recap = JamRecapTracker(env.nowMs()).also {
+        it.person("host", target.hostName, isHost = true)
+        it.person("me", name, isYou = true)
+    }
+
+    /** The host handed this phone the aux in [s]: it may add and control whatever the host's settings say. */
+    private fun hasAux(s: JamState): Boolean = s.auxGuestId != null && s.auxGuestId == link.guestId
+
+    /** The recap as of now. */
+    fun recap(): JamRecap = recap.recap(env.nowMs())
 
     fun start() {
         publishJoined()
@@ -94,7 +107,7 @@ internal class JamGuestSession(
     /** Guest transport request; only sent when the host lets guests control. Next counts as this guest's skip. */
     fun request(action: JamAction) {
         val s = state ?: return
-        if (!s.guestsCanControl || left || closing != null || sync == JamSyncState.Ending) return
+        if (!(s.guestsCanControl || hasAux(s)) || left || closing != null || sync == JamSyncState.Ending) return
         if (action == JamAction.Next && s.index < s.queue.lastIndex) {
             val current = playback.player.value.currentSong
             val jamCurrent = s.queue.getOrNull(s.index)?.let(library::match)
@@ -110,7 +123,7 @@ internal class JamGuestSession(
      */
     fun requestAdd(songs: List<Song>): Int {
         val s = state ?: return 0
-        if (!s.guestsCanAdd || left || closing != null) return 0
+        if (!(s.guestsCanAdd || hasAux(s)) || left || closing != null) return 0
         val room = (MAX_JAM_QUEUE - s.queue.size).coerceAtLeast(0)
         var sent = 0
         for (frame in jamAddRequests(songs.take(room).map { it.toJamSong() })) {
@@ -201,6 +214,7 @@ internal class JamGuestSession(
 
     private fun onState(s: JamState) {
         state = s
+        recap.observe(s)
         sync = clockState()
         publishJoined()
         if (sync == JamSyncState.Syncing) {
@@ -272,12 +286,13 @@ internal class JamGuestSession(
                 queue = s?.queue?.map { JamQueueItem(it, library.match(it) != null) }.orEmpty(),
                 index = s?.index ?: 0,
                 playing = s?.playing ?: false,
-                canAdd = s?.guestsCanAdd ?: false,
-                canControl = s?.guestsCanControl ?: false,
+                canAdd = s?.let { it.guestsCanAdd || hasAux(it) } ?: false,
+                canControl = s?.let { it.guestsCanControl || hasAux(it) } ?: false,
                 sync = sync,
                 pausedBySystem = player.pausedBySystem,
                 speed = s?.speed ?: 1f,
                 pitch = s?.pitch ?: 1f,
+                hasAux = s?.let(::hasAux) ?: false,
             ),
         )
     }

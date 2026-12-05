@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.PersonRemove
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Smartphone
@@ -54,6 +55,8 @@ import kotlinx.coroutines.withContext
 internal fun JamHostScreen(
     state: JamUiState.Hosting,
     onKick: (JamGuestUi) -> Unit,
+    onPassAux: (JamGuestUi) -> Unit,
+    onTakeAux: () -> Unit,
     onCanAdd: (Boolean) -> Unit,
     onCanControl: (Boolean) -> Unit,
     onNewCode: () -> Unit,
@@ -90,12 +93,24 @@ internal fun JamHostScreen(
         if (state.guests.isEmpty()) {
             item(key = "no_guests") { SettingsNote(stringResource(R.string.jam_no_guests)) }
         }
+        if (state.guests.isNotEmpty()) {
+            item(key = "aux_hint") { SettingsNote(stringResource(R.string.jam_aux_hint)) }
+        }
         state.guests.forEach { guest ->
+            val hasAux = guest.id == state.auxGuestId
             item(key = "guest_${guest.id}") {
                 SettingsRow(
                     guest.name,
                     icon = Icons.Rounded.Smartphone,
+                    subtitle = if (hasAux) stringResource(R.string.jam_aux_holder) else null,
                     trailing = {
+                        IconButton(onClick = { if (hasAux) onTakeAux() else onPassAux(guest) }) {
+                            Icon(
+                                Icons.Rounded.Headphones,
+                                stringResource(if (hasAux) R.string.jam_aux_take_back else R.string.jam_aux_pass, guest.name),
+                                tint = if (hasAux) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                         IconButton(onClick = { onKick(guest) }) {
                             Icon(Icons.Rounded.PersonRemove, stringResource(R.string.jam_remove_guest, guest.name))
                         }

@@ -25,6 +25,7 @@ abstract class JamControllerTestBase {
     protected val logs = mutableListOf<String>()
     protected var speakerDelay = 0
     protected var codes = 0
+    protected val playlists = mutableListOf<Pair<String, List<Long>>>()
     protected val joinedHosts = mutableListOf<Triple<String, Int, String>>()
     protected val skipSilence = MutableStateFlow(false)
     protected lateinit var playback: RecordingPlayback
@@ -46,6 +47,7 @@ abstract class JamControllerTestBase {
                 debugLog = { logs += it },
                 skipSilence = skipSilence,
                 onJoined = { h, p, n -> joinedHosts += Triple(h, p, n) },
+                createPlaylist = { name, ids -> playlists += name to ids },
             ),
         )
     }

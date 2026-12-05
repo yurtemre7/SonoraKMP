@@ -258,6 +258,8 @@ The root is a hub of focused sub pages (icon + one live line each), grouped unde
 - **About**: Updates (check, automatic checks, channel, changelog); Info and support (version, licenses, community).
   Developer tools appear in debug builds only.
 
+Jam recap sheet (modal bottom sheet over any screen when a Jam ends): title, one summary line (duration, song count), "Who was there" (names, with Host / You tags), "Songs played" (numbered title and artist), a note that it stays on this phone, then *Save as playlist* (hidden once saved; the result is a line of text) and *Close*. Pass the aux: on the host Jam screen each guest row has a headphones icon button (primary tint and a "Has the aux" subtitle for the holder) that passes or takes back the aux; a guest holding it sees a note replacing "only the host controls".
+
 QR joining (Jam host screen, device sync sender screen, and a "Scan QR code" button on both join screens): the host
 shows a QR card (black modules on a white square with a quiet zone in every theme, 220 dp, one-line caption) between the
 code and the address note; it changes with the code and is hidden once the code is used up. The scanner is a plain

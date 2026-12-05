@@ -50,6 +50,15 @@ data class JamHostState(
     /** Null when [id] may join (a known id may always reconnect); [JamError.Full] otherwise. */
     fun canJoin(id: String): JamError? = if (id !in guests && guests.size >= MAX_GUESTS) JamError.Full else null
 
+    /** The guest that holds the aux and is connected right now (a dropped holder keeps it for its reconnect), else null. */
+    val auxHolder: String? get() = state.auxGuestId?.takeIf { it in guests }
+
+    /** Guest [id] may add songs: the host allows it for everyone, or [id] holds the aux. */
+    fun mayAdd(id: String): Boolean = id in guests && (settings.guestsCanAdd || id == state.auxGuestId)
+
+    /** Guest [id] may play, pause and skip: the host allows it for everyone, or [id] holds the aux. */
+    fun mayControl(id: String): Boolean = id in guests && (settings.guestsCanControl || id == state.auxGuestId)
+
     companion object {
         fun initial(settings: JamSettings = JamSettings()) = JamHostState(
             guests = emptyMap(),
@@ -69,6 +78,15 @@ sealed interface HostAction {
     data class SetSettings(val settings: JamSettings) : HostAction
     data class AddSong(val song: JamSong) : HostAction
     data class SetRepeat(val repeat: JamRepeat) : HostAction
+
+    /**
+     * Hand "the aux" (queue control: add songs, play, pause, skip) to [guestId]; at most one guest holds it, so this
+     * takes it from the previous holder. Ignored for an id that is not a guest.
+     */
+    data class PassAux(val guestId: String) : HostAction
+
+    /** Take the aux back: only the host (and the guests the settings allow) control the queue again. */
+    data object TakeAux : HostAction
 
     /** The host jumped to [positionMs] inside the current song (playing or paused). */
     data class Seek(val positionMs: Long, val hostTimeMs: Long) : HostAction
@@ -109,7 +127,7 @@ private fun JamHostState.withState(s: JamState) = copy(state = s)
 /** A guest's songs are appended when guests may add, up to [MAX_JAM_QUEUE] songs in the queue (the first that fit). */
 private fun JamHostState.guestAdd(id: String, songs: List<JamSong>): JamHostState {
     val room = MAX_JAM_QUEUE - state.queue.size
-    if (id !in guests || !settings.guestsCanAdd || room <= 0 || songs.isEmpty()) return this
+    if (!mayAdd(id) || room <= 0 || songs.isEmpty()) return this
     return withState(state.copy(queue = state.queue + songs.take(room)))
 }
 
@@ -121,7 +139,7 @@ fun JamHostState.apply(event: JamEvent): JamHostState = when (event) {
     is JamEvent.AddRequest -> guestAdd(event.id, listOf(event.song))
     is JamEvent.AddManyRequest -> guestAdd(event.id, event.songs)
     is JamEvent.Control ->
-        if (event.id !in guests || !settings.guestsCanControl) this
+        if (!mayControl(event.id)) this
         else withState(state.perform(event.action, event.hostTimeMs))
     is JamEvent.HostAction -> when (val a = event.action) {
         is HostAction.SetQueue -> withState(
@@ -137,6 +155,9 @@ fun JamHostState.apply(event: JamEvent): JamHostState = when (event) {
         )
         is HostAction.AddSong -> withState(state.copy(queue = state.queue + a.song))
         is HostAction.SetRepeat -> withState(state.copy(repeat = a.repeat))
+        is HostAction.PassAux ->
+            if (a.guestId !in guests || state.auxGuestId == a.guestId) this else withState(state.copy(auxGuestId = a.guestId))
+        HostAction.TakeAux -> if (state.auxGuestId == null) this else withState(state.copy(auxGuestId = null))
         is HostAction.Seek -> withState(
             state.copy(positionMs = a.positionMs, hostTimeMs = a.hostTimeMs, seekCount = state.seekCount + 1),
         )

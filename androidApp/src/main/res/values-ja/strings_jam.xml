@@ -133,4 +133,35 @@
     <string name="jam_own_stay">このまま参加</string>
     <string name="jam_guests_header">ゲスト（%1$d / 7）</string>
     <string name="jam_ended_with_queue">%1$s 自分のキューに戻りました。</string>
+
+    <!-- Pass the aux -->
+    <string name="jam_aux_hint">ゲストに AUX を渡すと、下の設定に関係なく、そのゲストが曲を追加したり再生を操作したりできます。いつでも取り戻せます。</string>
+    <string name="jam_aux_holder">AUX を持っています</string>
+    <string name="jam_aux_pass">%1$s に AUX を渡す</string>
+    <string name="jam_aux_take_back">%1$s から AUX を取り戻す</string>
+    <string name="jam_guest_has_aux">ホストから AUX を渡されました。曲の追加と再生の操作ができます。</string>
+    <!-- Jam recap -->
+    <string name="jam_recap_title">Jam のまとめ</string>
+    <string name="jam_recap_summary">%1$s · %2$s</string>
+    <string name="jam_recap_duration_under_minute">1 分未満</string>
+    <string name="jam_recap_duration_minutes">%1$d 分</string>
+    <string name="jam_recap_duration_hours">%1$d 時間 %2$d 分</string>
+    <plurals name="jam_recap_songs">
+        <item quantity="other">%1$d 曲を再生</item>
+    </plurals>
+    <string name="jam_recap_people_header">参加した人</string>
+    <string name="jam_recap_role_host">ホスト</string>
+    <string name="jam_recap_role_you">あなた</string>
+    <string name="jam_recap_unnamed">名前のないスマートフォン</string>
+    <string name="jam_recap_songs_header">再生した曲</string>
+    <string name="jam_recap_no_songs">再生した曲はありません。</string>
+    <string name="jam_recap_local_note">この内容はこのスマートフォンにだけ残ります。アップロードはされず、閉じると消えます。</string>
+    <string name="jam_recap_save">プレイリストとして保存</string>
+    <string name="jam_recap_close">閉じる</string>
+    <string name="jam_recap_playlist_name">Jam %1$s</string>
+    <plurals name="jam_recap_saved">
+        <item quantity="other">%1$d 曲をプレイリストとして保存しました</item>
+    </plurals>
+    <string name="jam_recap_save_none">これらの曲はこのスマートフォンにありません。</string>
+    <string name="jam_recap_save_failed">プレイリストを保存できませんでした。</string>
 </resources>

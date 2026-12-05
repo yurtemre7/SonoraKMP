@@ -312,6 +312,8 @@ class JamViewModel(
     fun setGuestsCanAdd(allowed: Boolean) = jam.setGuestsCanAdd(allowed)
     fun setGuestsCanControl(allowed: Boolean) = jam.setGuestsCanControl(allowed)
     fun newCode() = jam.newCode()
+    fun passAux(guest: JamGuestUi) = jam.passAux(guest.id)
+    fun takeAux() = jam.takeAux()
 
     fun requestKick(guest: JamGuestUi) { _confirm.value = JamConfirm.Kick(guest) }
     fun requestEnd() { _confirm.value = JamConfirm.End }

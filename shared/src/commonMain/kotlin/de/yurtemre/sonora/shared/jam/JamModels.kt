@@ -26,6 +26,10 @@ enum class JamRepeat { Off, All, One }
  * runs [speed] times faster than the clock. [seekCount] goes up by one for every seek the host makes (seekbar, lyric
  * tap, ...): a guest that sees a new count jumps to the host's position even in the middle of a song, which a mere
  * drift never does. Frames without these fields (older builds) decode as normal speed and no seek.
+ *
+ * [auxGuestId] is the guest the host handed "the aux" to (see [JamHostState]): that guest may add songs and control
+ * playback whatever [guestsCanAdd] and [guestsCanControl] say. Additive (protocol stays 1): a build that does not know
+ * the field ignores it (its guest simply gets no extra rights), and a frame without it means nobody holds the aux.
  */
 @Serializable
 data class JamState(
@@ -40,6 +44,7 @@ data class JamState(
     val speed: Float = 1f,
     val pitch: Float = 1f,
     val seekCount: Int = 0,
+    val auxGuestId: String? = null,
 )
 
 @Serializable
