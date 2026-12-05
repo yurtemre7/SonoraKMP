@@ -18,6 +18,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Album
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Edit
@@ -70,6 +71,8 @@ fun SongActionsSheet(
     onGoToAlbum: (() -> Unit)? = null,
     onGoToArtist: (() -> Unit)? = null,
     extraActions: List<SongSheetAction> = emptyList(),
+    /** Why this song was picked (weekly mix etc.); adds a "Why this?" row when set. */
+    whyThis: String? = null,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
@@ -113,6 +116,7 @@ fun SongActionsSheet(
                     }
                 }
             }
+            if (whyThis != null) InfoRow(Icons.Rounded.AutoAwesome, stringResource(R.string.why_this_title), whyThis)
             ActionRow(Icons.AutoMirrored.Rounded.PlaylistAdd, stringResource(R.string.sheets_actions_add_to_playlist), onClick = onAddToPlaylist)
             if (onGoToAlbum != null) ActionRow(Icons.Rounded.Album, stringResource(R.string.sheets_actions_go_to_album)) { onDismiss(); onGoToAlbum() }
             if (onGoToArtist != null) ActionRow(Icons.Rounded.Person, stringResource(R.string.sheets_actions_go_to_artist)) { onDismiss(); onGoToArtist() }
@@ -138,6 +142,22 @@ private fun QuickAction(icon: ImageVector, label: Int, modifier: Modifier, onCli
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(icon, null)
             Text(stringResource(label), style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+/** Non-interactive row: [label] with a supporting [text] line. */
+@Composable
+private fun InfoRow(icon: ImageVector, label: String, text: String) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 24.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(20.dp),
+    ) {
+        Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column {
+            Text(label, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+            Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

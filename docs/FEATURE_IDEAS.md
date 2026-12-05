@@ -13,6 +13,7 @@ Status: **Planned** · **Done** · Idea (not requested yet) · Not planned (deci
 | Embedded lyrics (ID3 `USLT`, Vorbis `LYRICS`) as a fallback to `.lrc`/`.txt` sidecars | Done | #20 |
 | Smart lists: recently added, never played, most played | Done | #22 |
 | Weekly mix (auto-generated every Monday from what you play, saveable as a playlist) | Done | Playlists tab card |
+| "Why this?" reason on weekly mix picks ("favourite, not played for 3 months", "you often play this in the evening", ...) | Done | secondary line on weekly mix rows and a "Why this?" row in the song action sheet; computed locally from play stats (`PickReasons`), no network. Recommended row and smart shuffle do not show it yet |
 | Folder browsing (file-tree view next to Songs/Albums/Artists) | Idea | |
 | Genre and year browsing | Idea | `genre` and `year` are already on `Song` |
 | Configurable artist delimiters, never-split names and genre splitting | Done | Settings > Library > Artists and genres; applied at grouping time (no rescan, no schema change), defaults match the old built-in splitting |
