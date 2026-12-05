@@ -98,7 +98,7 @@ class OnlineClientTest {
 
     @Test fun musicBrainzAndCoverArtArchiveShareOneBudget() = runTest {
         val c = client(AppSettings(onlineFeaturesEnabled = true).let {
-            it.copy(onlineFeatureFlags = it.onlineFeatureFlags + (OnlineFeature.MetadataLookup to true) + (OnlineFeature.CoverArt to true))
+            it.copy(onlineFeatureFlags = it.onlineFeatureFlags + (OnlineFeature.MetadataLookup to true) + (OnlineFeature.CoverArt to true) + (OnlineFeature.Lyrics to true))
         })
         c.get(OnlineFeature.MetadataLookup, "https://musicbrainz.org/ws/2/recording?query=a&fmt=json")
         c.get(OnlineFeature.CoverArt, "https://coverartarchive.org/release/abc/front-500")
