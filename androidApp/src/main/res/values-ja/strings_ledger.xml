@@ -34,4 +34,8 @@
     <plurals name="ledger_ignored_count">
         <item quantity="other">無視した項目: %d件</item>
     </plurals>
+    <string name="ledger_computed_title">計算されたラウドネス</string>
+    <plurals name="ledger_computed_value">
+        <item quantity="other">%d曲は ReplayGain タグがなく、この端末で測定したラウドネスを使用しています</item>
+    </plurals>
 </resources>

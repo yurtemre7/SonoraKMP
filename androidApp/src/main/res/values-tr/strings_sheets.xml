@@ -24,6 +24,9 @@
     <string name="sheets_info_rg_album_label">Albüm kazancı</string>
     <string name="sheets_info_rg_track_peak_label">Parça tepe değeri</string>
     <string name="sheets_info_rg_album_peak_label">Albüm tepe değeri</string>
+    <string name="sheets_info_rg_source_label">Kazanç kaynağı</string>
+    <string name="sheets_info_rg_source_tag">Dosya etiketi</string>
+    <string name="sheets_info_rg_source_computed">Hesaplanan</string>
     <string name="sheets_info_bitrate_value">%1$d kbps</string>
     <string name="sheets_info_sample_rate_value">%1$s kHz</string>
     <string name="sheets_info_gain_value">%1$s dB</string>

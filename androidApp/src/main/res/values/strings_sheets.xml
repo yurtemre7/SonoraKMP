@@ -25,6 +25,9 @@
     <string name="sheets_info_rg_album_label">Album gain</string>
     <string name="sheets_info_rg_track_peak_label">Track peak</string>
     <string name="sheets_info_rg_album_peak_label">Album peak</string>
+    <string name="sheets_info_rg_source_label">Gain source</string>
+    <string name="sheets_info_rg_source_tag">File tag</string>
+    <string name="sheets_info_rg_source_computed">Computed</string>
     <string name="sheets_info_bitrate_value">%1$d kbps</string>
     <string name="sheets_info_sample_rate_value">%1$s kHz</string>
     <string name="sheets_info_gain_value">%1$s dB</string>

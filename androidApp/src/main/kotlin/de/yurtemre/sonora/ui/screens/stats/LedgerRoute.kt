@@ -104,6 +104,13 @@ fun LedgerRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {}) {
                         icon = Icons.Rounded.FactCheck,
                     )
                 }
+                if (report.computedGainCount > 0) item(key = "computed_gain") {
+                    SettingsRow(
+                        title = stringResource(R.string.ledger_computed_title),
+                        subtitle = pluralStringResource(R.plurals.ledger_computed_value, report.computedGainCount, report.computedGainCount),
+                        icon = Icons.Rounded.FactCheck,
+                    )
+                }
                 if (report.total == 0) item(key = "clean") {
                     EmptyState(
                         icon = Icons.Rounded.FactCheck,

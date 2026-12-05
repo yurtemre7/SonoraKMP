@@ -36,4 +36,9 @@
         <item quantity="one">%d bulgu yok sayıldı</item>
         <item quantity="other">%d bulgu yok sayıldı</item>
     </plurals>
+    <string name="ledger_computed_title">Hesaplanan ses seviyesi</string>
+    <plurals name="ledger_computed_value">
+        <item quantity="one">%d şarkının ReplayGain etiketi yok ve bu telefonda ölçülen ses seviyesini kullanıyor</item>
+        <item quantity="other">%d şarkının ReplayGain etiketi yok ve bu telefonda ölçülen ses seviyesini kullanıyor</item>
+    </plurals>
 </resources>

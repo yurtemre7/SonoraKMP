@@ -3,6 +3,7 @@ package de.yurtemre.sonora.shared.repo.impl
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
 import de.yurtemre.sonora.shared.audio.Mp3Duration
+import de.yurtemre.sonora.shared.audio.ReplayGainMath
 import de.yurtemre.sonora.shared.audio.replaygain.ReplayGainReader
 import kotlin.math.abs
 import de.yurtemre.sonora.shared.db.ArtistImageEntity
@@ -75,7 +76,8 @@ class LibraryRepositoryImpl(
     /** D1: one hot upstream (DB join + entity mapping on [Dispatchers.Default]) shared by every collector; replay = 1. */
     override val songs: SharedFlow<List<Song>> = combine(songDao.observeAll(), db.favoritesDao().observeSongs()) { rows, favs ->
         val byId = favs.associateBy { it.songId }
-        rows.map { it.toModel(byId[it.id]) }
+        // Tag first, else the computed loudness (R128 scan): playback, SongInfo and the ledger all read `replayGain`.
+        ReplayGainMath.withComputed(rows.map { it.toModel(byId[it.id]) })
     }.flowOn(Dispatchers.Default).shareHot(scope)
     override val artistImages: Flow<Map<String, String>> =
         db.artistImageDao().observeAll().map { l -> l.associate { it.artistKey to it.path } }
@@ -118,7 +120,8 @@ class LibraryRepositoryImpl(
     }
 
     override suspend fun getSong(id: Long): Song? = songDao.getById(id)?.let { e ->
-        e.toModel(db.favoritesDao().getSongs().firstOrNull { it.songId == id })
+        // Alone, a song only gets its track gain from computed loudness (the album gain needs the whole album).
+        ReplayGainMath.withComputed(listOf(e.toModel(db.favoritesDao().getSongs().firstOrNull { it.songId == id }))).single()
     }
     override suspend fun getSongByPath(filePath: String): Song? = songDao.getByPath(filePath)?.let { getSong(it.id) }
 
