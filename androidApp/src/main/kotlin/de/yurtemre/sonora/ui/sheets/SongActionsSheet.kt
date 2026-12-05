@@ -1,5 +1,6 @@
 package de.yurtemre.sonora.ui.sheets
 
+import de.yurtemre.sonora.ui.components.displayArtist
 import androidx.compose.foundation.clickable
 import de.yurtemre.sonora.ui.components.displayTitle
 import androidx.compose.foundation.layout.Arrangement
@@ -82,7 +83,7 @@ fun SongActionsSheet(
                 Column(Modifier.weight(1f)) {
                     Text(song.displayTitle(), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
-                        song.artist, style = MaterialTheme.typography.bodyMedium, maxLines = 1,
+                        displayArtist(song.artist), style = MaterialTheme.typography.bodyMedium, maxLines = 1,
                         overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }

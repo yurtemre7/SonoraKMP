@@ -462,4 +462,7 @@
     <string name="widget_pause">一時停止</string>
     <string name="widget_previous">前の曲</string>
     <string name="widget_next">次の曲</string>
+    <string name="unknown_artist">不明なアーティスト</string>
+    <string name="unknown_album">不明なアルバム</string>
+    <string name="default_user_name">ユーザー</string>
 </resources>

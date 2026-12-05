@@ -1,5 +1,6 @@
 package de.yurtemre.sonora.ui.screens.home.dashboard
 
+import de.yurtemre.sonora.ui.components.displayArtist
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
@@ -497,7 +498,7 @@ private fun SongCard(song: Song, onClick: () -> Unit) {
         AlbumArt(song.artworkPath, song.album, Modifier.size(128.dp), shape = SleeveShape, decorative = true, artist = song.artist)
         Text(song.displayTitle(), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(
-            song.artist,
+            displayArtist(song.artist),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,

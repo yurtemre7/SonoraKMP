@@ -6,11 +6,11 @@ package de.yurtemre.sonora.shared.library
  * never-split exceptions are configurable ([ArtistSplitRules]); the defaults reproduce the original behaviour.
  */
 object ArtistParser {
-    const val UNKNOWN_ARTIST = "Unknown Artist"
+    const val UNKNOWN_ARTIST = Placeholders.UNKNOWN_ARTIST
 
     fun parse(artist: String, rules: ArtistSplitRules = SplitRules.artist.value): List<String> {
         val trimmed = artist.trim()
-        if (trimmed.isEmpty()) return listOf(UNKNOWN_ARTIST)
+        if (Placeholders.isUnknownArtist(trimmed)) return listOf(UNKNOWN_ARTIST)
         val seen = HashSet<String>()
         val result = ArrayList<String>()
         for (raw in rules.split(trimmed)) {

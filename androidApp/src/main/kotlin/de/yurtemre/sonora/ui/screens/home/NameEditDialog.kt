@@ -14,13 +14,14 @@ import org.koin.compose.koinInject
 fun NameEditDialog(current: String, onDismiss: () -> Unit) {
     val settings = koinInject<SettingsRepository>()
     val scope = rememberCoroutineScope()
+    val defaultName = stringResource(R.string.default_user_name)
     TextInputDialog(
         title = stringResource(R.string.settings_name_dialog_title),
         label = stringResource(R.string.settings_name),
         confirmLabel = stringResource(R.string.save),
         onSubmit = { name ->
             scope.launch {
-                settings.setUserName(name.trim().ifEmpty { DEFAULT_NAME })
+                settings.setUserName(name.trim().takeUnless { it.isEmpty() || it == defaultName } ?: "")
                 settings.setUseGreetingTitle(true)
             }
         },

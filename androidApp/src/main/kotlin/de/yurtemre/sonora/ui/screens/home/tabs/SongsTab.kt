@@ -1,5 +1,6 @@
 package de.yurtemre.sonora.ui.screens.home.tabs
 
+import de.yurtemre.sonora.ui.components.displayArtist
 import de.yurtemre.sonora.jam.ranNow
 import androidx.compose.foundation.layout.Arrangement
 import de.yurtemre.sonora.ui.components.displayTitle
@@ -153,8 +154,8 @@ fun SongsTab(
                                     song = song,
                                     subtitle = if (sort == SongSort.Plays) {
                                         val n = state.playCounts[song.id] ?: 0
-                                        "${song.artist} · ${res.getQuantityString(R.plurals.songs_listens_count, n, n)}"
-                                    } else song.artist,
+                                        "${displayArtist(song.artist)} · ${res.getQuantityString(R.plurals.songs_listens_count, n, n)}"
+                                    } else displayArtist(song.artist),
                                     isPlaying = player.currentSong?.id == song.id,
                                     selected = selection.isSelected(song.id),
                                     selectionActive = selection.active,

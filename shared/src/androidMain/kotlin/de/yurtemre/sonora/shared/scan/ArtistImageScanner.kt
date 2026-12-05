@@ -1,6 +1,7 @@
 package de.yurtemre.sonora.shared.scan
 
 import de.yurtemre.sonora.shared.library.ArtistParser
+import de.yurtemre.sonora.shared.library.Placeholders
 import java.io.File
 
 /**
@@ -27,7 +28,7 @@ class ArtistImageScanner(rootFolderPath: String?, private val index: TreeSidecar
         val songFile = File(filePath)
         for (name in ArtistParser.parse(artist)) {
             val lower = name.lowercase().trim()
-            if (lower.isEmpty() || lower == "unknown artist" || !searched.add(lower)) continue
+            if (lower.isEmpty() || lower == Placeholders.UNKNOWN_ARTIST.lowercase() || !searched.add(lower)) continue
             resolve(songFile, lower)?.let { result[lower] = it }
         }
     }

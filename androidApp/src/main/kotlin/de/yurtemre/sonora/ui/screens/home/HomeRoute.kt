@@ -1,5 +1,7 @@
 package de.yurtemre.sonora.ui.screens.home
 
+import androidx.compose.ui.res.stringResource
+import de.yurtemre.sonora.R
 import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.material3.SnackbarHostState
@@ -87,7 +89,7 @@ fun HomeRoute(
         holder.SaveableStateProvider(v.name) {
             when (v) {
                 RootView.Home -> HomeDashboard(
-                    userName = header.userName ?: DEFAULT_NAME,
+                    userName = header.userName ?: stringResource(R.string.default_user_name),
                     isSyncing = header.isSyncing,
                     onScanLibrary = vm::scanLibrary,
                     onOpenTab = { t -> onOpenTab(t); onViewChange(RootView.Library) },

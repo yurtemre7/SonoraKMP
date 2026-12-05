@@ -19,7 +19,7 @@ class SettingsTest {
         // SPEC §5.3 defaults (spot-checked literally, then the full data-class default).
         assertEquals(ThemeColorSource.Afterglow, fresh.themeColorSource)
         assertEquals(0xFFE5573BL, fresh.defaultThemeColor)
-        assertEquals("User", fresh.userName)
+        assertEquals("", fresh.userName)
         assertEquals(5, fresh.sleepTimerDefaultMinutes)
         assertEquals(10, fresh.sleepTimerFadeOutSeconds)
         assertEquals(UpdateChannel.Stable, fresh.updateChannel)

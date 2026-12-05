@@ -303,8 +303,8 @@ class AndroidLibraryScanner(
             Song(
                 id = r.id,
                 title = r.title.trim().ifEmpty { File(r.filePath).nameWithoutExtension },
-                artist = r.artist.trim().ifEmpty { "Unknown Artist" },
-                album = r.album.trim().ifEmpty { "Unknown Album" },
+                artist = r.artist.trim(),
+                album = r.album.trim(),
                 durationMs = r.durationMs,
                 filePath = r.filePath,
                 artworkPath = art[r.albumId],

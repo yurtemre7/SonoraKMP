@@ -1,5 +1,7 @@
 package de.yurtemre.sonora.ui.screens.artist
 
+import de.yurtemre.sonora.ui.components.displayArtist
+import de.yurtemre.sonora.ui.components.displayAlbum
 import de.yurtemre.sonora.jam.ranNow
 import androidx.navigation3.runtime.NavKey
 import de.yurtemre.sonora.ui.components.preferredArtistImage
@@ -120,7 +122,7 @@ fun ArtistRoute(
     var favOverride by remember(actualFav) { mutableStateOf<Boolean?>(null) }
 
     DetailScaffold(
-        title = d?.artist?.name ?: name,
+        title = displayArtist(d?.artist?.name ?: name),
         showTitle = showTitle,
         onBack = onBack,
         snackbar = snackbar,
@@ -143,7 +145,7 @@ fun ArtistRoute(
                         rememberTotalDurationText(tracks.sumOf { it.durationMs } / 1000),
                     ).joinToString(" · ")
                     SpineHeader(
-                        title = a.name,
+                        title = displayArtist(a.name),
                         subtitle = null,
                         meta = meta,
                         favorite = favOverride ?: actualFav,
@@ -171,7 +173,7 @@ fun ArtistRoute(
                     item(key = "top-header") { SectionHeader(stringResource(R.string.library_artist_top_songs)) }
                     items(top, key = { "top-${it.id}" }) { song ->
                         DetailSongRow(
-                            song = song, subtitle = song.album, showArtwork = true,
+                            song = song, subtitle = displayAlbum(song.album), showArtwork = true,
                             isPlaying = player.currentSong?.id == song.id,
                             selected = selection.isSelected(song.id),
                             onClick = { if (!selection.onTap(song.id)) playback.playSong(song, top) },
@@ -188,7 +190,7 @@ fun ArtistRoute(
                 item(key = "all-header") { SectionHeader(stringResource(R.string.library_artist_all_songs), count = tracks.size) }
                 items(tracks, key = { it.id }) { song ->
                     DetailSongRow(
-                        song = song, subtitle = song.album, showArtwork = true,
+                        song = song, subtitle = displayAlbum(song.album), showArtwork = true,
                         isPlaying = player.currentSong?.id == song.id,
                         selected = selection.isSelected(song.id),
                         onClick = { if (!selection.onTap(song.id)) playback.playSong(song, tracks) },
@@ -219,7 +221,7 @@ private fun AlbumCard(album: AlbumGroup, onClick: () -> Unit) {
         Modifier.width(140.dp).combinedClickable(role = Role.Button, onClick = onClick),
     ) {
         AlbumArt(album.songs.firstNotNullOfOrNull { it.artworkPath }, album.name, Modifier.size(140.dp), ArtSize.Medium, artist = album.artist, decorative = true)
-        Text(album.name, Modifier.fillMaxWidth().padding(top = 8.dp), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(displayAlbum(album.name), Modifier.fillMaxWidth().padding(top = 8.dp), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(
             pluralStringResource(R.plurals.track_count, album.songs.size, album.songs.size),
             style = MaterialTheme.typography.bodySmall,

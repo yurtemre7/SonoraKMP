@@ -3,6 +3,7 @@ package de.yurtemre.sonora.shared.scan
 import android.content.Context
 import android.net.Uri
 import de.yurtemre.sonora.shared.library.LibraryFilter
+import de.yurtemre.sonora.shared.library.Placeholders
 import de.yurtemre.sonora.shared.model.Song
 import java.io.File
 
@@ -122,11 +123,11 @@ class DirectoryScanner(private val context: Context) {
 
         val title = tags.title ?: name.substringBeforeLast('.')
         var artist = (tags.artist ?: tags.albumArtist)?.trim()
-        if (artist.isNullOrEmpty() || artist == "Unknown Artist") {
+        if (Placeholders.isUnknownArtist(artist)) {
             artist = if (grandDir.startsWith(root) && grandName.isNotEmpty() && grandName != "music" && grandName != "Download")
-                grandName else "Unknown Artist"
+                grandName else ""
         }
-        val album = tags.album?.takeIf { it.isNotEmpty() && it != "Unknown Album" } ?: parentName.ifEmpty { "Unknown Album" }
+        val album = tags.album?.takeIf { !Placeholders.isUnknownAlbum(it) } ?: parentName
         val track = tags.trackNumber ?: TRACK_RE.find(name)?.groupValues?.get(1)?.toIntOrNull()
 
         val art = tags.picture?.let { bytes ->
