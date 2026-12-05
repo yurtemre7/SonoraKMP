@@ -1,5 +1,6 @@
 package de.yurtemre.sonora.ui.screens.stats
 
+import de.yurtemre.sonora.ui.components.displayAlbum
 import de.yurtemre.sonora.ui.components.displayArtist
 import androidx.compose.foundation.background
 import de.yurtemre.sonora.ui.components.preferredArtistImage
