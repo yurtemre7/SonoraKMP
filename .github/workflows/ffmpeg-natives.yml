@@ -90,9 +90,16 @@ jobs:
           name: media3-ffmpeg-decoder-${{ inputs.media3_tag }}
           path: ${{ env.AAR }}
 
-      - name: Attach to release
+      - name: Publish to release (with checksum)
         if: inputs.release_tag != ''
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.release_tag }}
-        run: gh release upload "$TAG" "$AAR" --clobber
+        run: |
+          set -euo pipefail
+          cp "$AAR" lib-decoder-ffmpeg-release.aar
+          sha256sum lib-decoder-ffmpeg-release.aar | tee lib-decoder-ffmpeg-release.aar.sha256
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --prerelease \
+            --title "FFmpeg decoder natives $TAG" \
+            --notes "Media3 ${{ inputs.media3_tag }} FFmpeg decoder AAR, FFmpeg ${{ inputs.ffmpeg_branch }} @ $FFMPEG_SHA, LGPL only (no GPL/nonfree). Built by ffmpeg-natives.yml."
+          gh release upload "$TAG" lib-decoder-ffmpeg-release.aar lib-decoder-ffmpeg-release.aar.sha256 --clobber
