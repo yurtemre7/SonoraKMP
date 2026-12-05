@@ -24,6 +24,7 @@ import de.yurtemre.sonora.ui.navigation.LibraryTab
 import de.yurtemre.sonora.ui.navigation.RecentlyPlayed
 import de.yurtemre.sonora.ui.navigation.Settings
 import de.yurtemre.sonora.ui.navigation.SmartList
+import de.yurtemre.sonora.ui.navigation.SmartRuleList
 import de.yurtemre.sonora.ui.navigation.WeeklyMix
 import org.koin.compose.koinInject
 import androidx.compose.animation.AnimatedContent
@@ -119,6 +120,7 @@ fun HomeRoute(
                     s, snackbar,
                     onOpen = { onNavigate(Playlist(it.id)) },
                     onOpenSmartList = { onNavigate(SmartList(it.key)) },
+                    onOpenSmartRuleList = { onNavigate(SmartRuleList(it)) },
                     onOpenWeeklyMix = { onNavigate(WeeklyMix) },
                 )
             }

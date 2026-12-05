@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rules_section_title">Your smart playlists</string>
+    <string name="rules_new">New smart playlist</string>
+    <string name="rules_edit">Edit rules</string>
+    <string name="rules_editor_title_new">New smart playlist</string>
+    <string name="rules_editor_title_edit">Edit smart playlist</string>
+    <string name="rules_name_label">Name</string>
+    <string name="rules_match_all">Match all rules</string>
+    <string name="rules_match_any">Match any rule</string>
+    <string name="rules_add_rule">Add rule</string>
+    <string name="rules_remove_rule">Remove rule</string>
+    <string name="rules_incomplete">Fill in every rule to save.</string>
+    <string name="rules_delete_title">Delete smart playlist?</string>
+    <string name="rules_delete_message">%1$s will be removed. Your songs are not affected.</string>
+    <string name="rules_empty_subtitle">No songs match these rules right now.</string>
+
+    <string name="rule_field_artist">Artist</string>
+    <string name="rule_field_genre">Genre</string>
+    <string name="rule_field_format">Format</string>
+    <string name="rule_field_year">Year</string>
+    <string name="rule_field_rating">Rating</string>
+    <string name="rule_field_play_count">Play count</string>
+    <string name="rule_field_sample_rate">Sample rate</string>
+    <string name="rule_field_last_played">Last played</string>
+    <string name="rule_field_added">Date added</string>
+    <string name="rule_field_favorite">Favorite</string>
+
+    <string name="rule_op_is">is</string>
+    <string name="rule_op_is_not">is not</string>
+    <string name="rule_op_contains">contains</string>
+    <string name="rule_op_between">between</string>
+    <string name="rule_op_at_least">at least</string>
+    <string name="rule_op_at_most">at most</string>
+    <string name="rule_op_older_than_days">older than</string>
+    <string name="rule_op_within_days">within the last</string>
+
+    <string name="rule_value_label">Value</string>
+    <string name="rule_year_from">From</string>
+    <string name="rule_year_to">To</string>
+    <string name="rule_unit_days">days</string>
+    <string name="rule_unit_hz">Hz</string>
+    <string name="rule_hint_rating">0 = unrated, 5 = best</string>
+    <string name="rule_yes">Yes</string>
+    <string name="rule_no">No</string>
+
+    <string name="rating_label">Rating</string>
+    <string name="rating_star_cd">Rate %1$d of 5 stars</string>
+</resources>
