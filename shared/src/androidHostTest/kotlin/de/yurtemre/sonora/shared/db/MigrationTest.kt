@@ -16,7 +16,7 @@ import kotlin.test.assertEquals
 /**
  * Builds a v1 database from the exported schema (Room's MigrationTestHelper is instrumentation-only on
  * Android), fills user data, then opens it with Room at the current version: Room runs the migrations
- * and validates the result against the v5 schema.
+ * and validates the result against the v6 schema.
  */
 class MigrationTest {
     @Test
@@ -49,14 +49,14 @@ class MigrationTest {
         }
     }
 
-    /** Only the 3 to 4 (and 4 to 5) steps run: v3 song_stats rows keep their data and gain zeroed slot counters. */
+    /** Only the 3 to 4 (then 4 to 5 and 5 to 6) steps run: v3 song_stats rows keep their data and gain zeroed slot counters. */
     @Test
     fun v3StatsGainSlotColumnsViaMigration3To4() = runBlocking {
         val file = File.createTempFile("sonora-migration-v3", ".db").also { it.delete() }
         try {
             createFromSchema(file, 3)
             val db = Room.databaseBuilder<SonoraDatabase>(HostContext, file.path)
-                .addMigrations(MIGRATION_3_4, MIGRATION_4_5)
+                .addMigrations(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                 .setDriver(BundledSQLiteDriver())
                 .setQueryCoroutineContext(Dispatchers.IO)
                 .build()
@@ -77,14 +77,14 @@ class MigrationTest {
         }
     }
 
-    /** Only the 4 to 5 step runs: user data survives and `play_events` is usable (Room validates the table and indices). */
+    /** Only the 4 to 5 (then 5 to 6) steps run: user data survives and `play_events` is usable (Room validates the table and indices). */
     @Test
     fun v4GainsPlayEventsViaMigration4To5() = runBlocking {
         val file = File.createTempFile("sonora-migration-v4", ".db").also { it.delete() }
         try {
             createFromSchema(file, 4)
             val db = Room.databaseBuilder<SonoraDatabase>(HostContext, file.path)
-                .addMigrations(MIGRATION_4_5)
+                .addMigrations(MIGRATION_4_5, MIGRATION_5_6)
                 .setDriver(BundledSQLiteDriver())
                 .setQueryCoroutineContext(Dispatchers.IO)
                 .build()
@@ -98,6 +98,44 @@ class MigrationTest {
                 assertEquals(1L, row.id)
                 assertEquals(1, row.reason)
                 assertEquals(95L, row.endPositionMs)
+            } finally {
+                db.close()
+            }
+        } finally {
+            file.delete()
+            File(file.path + "-wal").delete()
+            File(file.path + "-shm").delete()
+        }
+    }
+
+    /** Only the 5 to 6 step runs: user data survives and the new rating and smart playlist tables are usable. */
+    @Test
+    fun v5GainsRatingsAndSmartPlaylistsViaMigration5To6() = runBlocking {
+        val file = File.createTempFile("sonora-migration-v5", ".db").also { it.delete() }
+        try {
+            createFromSchema(file, 5)
+            val db = Room.databaseBuilder<SonoraDatabase>(HostContext, file.path)
+                .addMigrations(MIGRATION_5_6)
+                .setDriver(BundledSQLiteDriver())
+                .setQueryCoroutineContext(Dispatchers.IO)
+                .build()
+            try {
+                assertEquals("Road trip", db.playlistDao().getPlaylists().single().name)
+                assertEquals(7L, db.favoritesDao().getSongs().single().songId)
+                assertEquals(12, db.statsDao().getSongStats(7)!!.plays)
+                assertEquals("Song", db.songDao().getById(7)!!.title)
+
+                val ratings = db.ratingDao()
+                assertEquals(0, ratings.getAll().size)
+                ratings.upsert(SongRatingEntity(songId = 7, filePath = "/music/song.mp3", rating = 4))
+                assertEquals(4, ratings.getAll().single().rating)
+
+                val smart = db.smartPlaylistDao()
+                smart.upsert(SmartPlaylistEntity("s1", "Fresh", matchAll = true, rulesJson = "[]", createdAtMs = 5, position = 0))
+                val row = smart.get("s1")!!
+                assertEquals("Fresh", row.name)
+                assertEquals(true, row.matchAll)
+                assertEquals(0, smart.maxPosition())
             } finally {
                 db.close()
             }

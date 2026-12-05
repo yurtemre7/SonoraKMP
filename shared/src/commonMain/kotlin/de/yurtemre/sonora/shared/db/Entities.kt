@@ -149,6 +149,28 @@ data class PlayEventEntity(
     val reason: Int,
 )
 
+/**
+ * Star rating (1..5) of a song; unrated songs have no row. Keyed like favourites: by song id plus file path so the
+ * rating survives a MediaStore id change (D-26/D-49 relink). Not part of backup v1 (SPEC §5.5).
+ */
+@Entity(tableName = "song_ratings", indices = [Index("file_path")])
+data class SongRatingEntity(
+    @PrimaryKey @ColumnInfo(name = "song_id") val songId: Long,
+    @ColumnInfo(name = "file_path") val filePath: String,
+    val rating: Int,
+)
+
+/** A user-defined rule-based playlist; [rulesJson] is `SmartRulesJson`. Not part of backup v1. */
+@Entity(tableName = "smart_playlists")
+data class SmartPlaylistEntity(
+    @PrimaryKey val id: String,
+    val name: String,
+    @ColumnInfo(name = "match_all") val matchAll: Boolean,
+    @ColumnInfo(name = "rules_json") val rulesJson: String,
+    @ColumnInfo(name = "created_at_ms") val createdAtMs: Long,
+    val position: Int,
+)
+
 /** Relink projection: old id → current id for the same path. */
 data class IdRelink(
     @ColumnInfo(name = "old_id") val oldId: Long,
