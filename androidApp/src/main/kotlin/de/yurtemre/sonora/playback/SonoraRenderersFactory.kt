@@ -116,9 +116,9 @@ internal class GainAwareAudioRenderer(
         gains.applyAtBoundary(uid)
     }
 
-    override fun onPositionReset(positionUs: Long, joining: Boolean) {
+    override fun onPositionReset(positionUs: Long, joining: Boolean, sampleStreamIsResetToKeyFrame: Boolean) {
         pending.clear()
-        super.onPositionReset(positionUs, joining)
+        super.onPositionReset(positionUs, joining, sampleStreamIsResetToKeyFrame)
     }
 
     override fun onDisabled() {
