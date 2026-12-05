@@ -18,6 +18,7 @@ import java.io.EOFException
 import kotlin.math.roundToInt
 
 /** Parsed 'COMM' chunk of an AIFF/AIFC file. */
+@OptIn(UnstableApi::class)
 internal data class AiffFormat(
     val channels: Int,
     val frames: Long,
@@ -39,6 +40,7 @@ internal data class AiffFormat(
         }
 }
 
+@OptIn(UnstableApi::class)
 internal object AiffParsing {
     /** Decodes an IEEE 754 80-bit extended float (big-endian) at [offset]. */
     fun parseExtended(b: ByteArray, offset: Int): Double {
