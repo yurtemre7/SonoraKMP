@@ -1,5 +1,9 @@
 package de.yurtemre.sonora.shared.di
 
+import de.yurtemre.sonora.shared.audio.loudness.AndroidPcmDecoder
+import de.yurtemre.sonora.shared.audio.loudness.LoudnessScanRunner
+import de.yurtemre.sonora.shared.audio.loudness.PcmDecoder
+import de.yurtemre.sonora.shared.db.DaoLoudnessStore
 import de.yurtemre.sonora.shared.db.SonoraDatabase
 import de.yurtemre.sonora.shared.library.DataStoreWeeklyMixStore
 import de.yurtemre.sonora.shared.library.WeeklyMixRepository
@@ -55,6 +59,8 @@ val sharedModule = module {
     single { get<SonoraDatabase>().artistImageDao() }
     single { get<SonoraDatabase>().statsDao() }
     single { get<SonoraDatabase>().relinkDao() }
+    single<PcmDecoder> { AndroidPcmDecoder() }
+    factory { LoudnessScanRunner(DaoLoudnessStore(get()), get(), nowMs = { System.currentTimeMillis() }) }
 
     single { createSettingsDataStore(get<Context>()) }
     single { SettingsRepository(get()) }

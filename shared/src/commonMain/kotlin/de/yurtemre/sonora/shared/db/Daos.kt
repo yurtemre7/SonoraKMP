@@ -57,6 +57,11 @@ interface SongDao {
     )
     suspend fun countPendingR128(): Int
 
+    @Query(
+        "SELECT COUNT(*) FROM songs WHERE r128_state = 0 AND rg_scanned = 1 AND rg_track_gain IS NULL AND rg_album_gain IS NULL",
+    )
+    fun observePendingR128Count(): Flow<Int>
+
     /** Guarded by path (a sync may have given this id to another file) and by signature (the file changed since the decode began). */
     @Query(
         "UPDATE songs SET r128_track_lufs = :lufs, r128_peak = :peak, r128_blocks = :blocks, r128_state = :state, " +

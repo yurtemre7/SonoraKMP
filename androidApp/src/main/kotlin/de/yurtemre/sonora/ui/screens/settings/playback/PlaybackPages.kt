@@ -11,16 +11,23 @@ import androidx.compose.material.icons.rounded.HeadsetOff
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.NotificationsPaused
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.VolumeDown
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.yurtemre.sonora.R
+import de.yurtemre.sonora.loudness.R128Scheduling
+import de.yurtemre.sonora.shared.db.SongDao
 import de.yurtemre.sonora.shared.audio.TransitionFade
 import de.yurtemre.sonora.shared.model.AppSettings
 import de.yurtemre.sonora.shared.model.ReplayGainMode
@@ -44,11 +51,16 @@ import org.koin.compose.koinInject
 @Composable
 fun SettingsSoundRoute(onBack: () -> Unit) {
     val repo: SettingsRepository = koinInject()
+    val songDao: SongDao = koinInject()
     val s by repo.settings.collectAsStateWithLifecycle(AppSettings())
+    val waiting by songDao.observePendingR128Count().collectAsStateWithLifecycle(0)
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val snackbar = remember { SnackbarHostState() }
+    val queuedMessage = stringResource(R.string.settings_loudness_now_queued)
     fun save(block: suspend SettingsRepository.() -> Unit) { scope.launch { repo.block() } }
 
-    SettingsScaffold(stringResource(R.string.settings_hub_sound_title), onBack) {
+    SettingsScaffold(stringResource(R.string.settings_hub_sound_title), onBack, snackbar) {
         item(key = "replay_gain") {
             SettingsRow(
                 stringResource(R.string.settings_replay_gain), icon = Icons.Rounded.GraphicEq,
@@ -61,6 +73,26 @@ fun SettingsSoundRoute(onBack: () -> Unit) {
                 selected = s.replayGainMode,
                 onSelect = { save { setReplayGainMode(it) } },
                 label = { replayGainLabel(it) },
+            )
+        }
+        item(key = "scan_loudness") {
+            SwitchRow(
+                stringResource(R.string.settings_loudness_scan_title), s.scanLoudness, { save { setScanLoudness(it) } },
+                icon = Icons.Rounded.Speed, subtitle = stringResource(R.string.settings_loudness_scan_subtitle),
+            )
+        }
+        item(key = "scan_loudness_now") {
+            SettingsRow(
+                stringResource(R.string.settings_loudness_now_title), icon = Icons.Rounded.PlayArrow,
+                subtitle = if (waiting > 0) stringResource(R.string.settings_loudness_now_subtitle, waiting)
+                else stringResource(R.string.settings_loudness_now_none),
+                enabled = s.scanLoudness && waiting > 0,
+                onClick = if (s.scanLoudness && waiting > 0) {
+                    {
+                        R128Scheduling.scanNow(context)
+                        scope.launch { snackbar.currentSnackbarData?.dismiss(); snackbar.showSnackbar(queuedMessage) }
+                    }
+                } else null,
             )
         }
         item(key = "skip_silence") {

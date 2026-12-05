@@ -74,6 +74,7 @@ object SettingsWhitelist {
     // headphones, and the background search on this phone's battery and network, so restoring them on another device
     // would be wrong.
     // `record_flip_pause` (record mode's pause when Side A ends) is absent as well: KMP-only and per device.
+    // `scan_loudness` is absent as well: KMP-only and per device (it depends on this phone's charging habits).
     // `excluded_folders`, `min_track_length_seconds` and `honour_nomedia` are absent too: the excluded paths belong to this
     // device's storage layout, and the Flutter backup format has no such keys.
     // `artist_delimiters`, `artist_exceptions`, `genre_split_enabled` and `genre_delimiters` are absent as well: they are
