@@ -35,6 +35,7 @@ Status: **Planned** · **Done** · Idea (not requested yet) · Not planned (deci
 | Jam: host seek mirrored mid-song | Idea | guests correct at the next pause or song change, by design (sound quality over sync) |
 | Remember position for long files (audiobooks, podcasts) | Idea | |
 | Sleep timer by number of songs (2, 3, 5, 10) | Done | #23 |
+| Output switcher on Now Playing | Done | system picker on Android 14+, volume panel on 10 to 13, hidden below (ROADMAP rank 27) |
 | Sleep timer until the end of the album | Idea | "finish this song" and song counts exist |
 | Android Auto / media-browser service | Not planned | dropped on purpose (D-52); not wanted |
 | Chromecast / casting | Not planned | decided against: needs Google Play services and the network |

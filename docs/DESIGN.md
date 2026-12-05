@@ -184,6 +184,11 @@ The one bold element. Everything around it stays quiet.
 8. **Loading** — expressive `LoadingIndicator` for scans and downloads.
 9. **Badges** — Label yellow fill with Ink text, used sparingly (new version,
    selection count).
+9a. **Output switcher** (Now Playing secondary row, between sound effects and the sleep
+    timer) — a plain 48 dp `IconButton` with the Speaker icon in `onSurfaceVariant`, no
+    state tint because the system sheet owns the state. It opens the system output
+    picker (Android 14+) or the volume panel (Android 10 to 13) and is hidden on older
+    versions where neither exists.
 10. **Listening diary** (Stats → Overview → Listening diary) — a year heat grid
     of 12 dp cells with 3 dp gaps, GitHub-style, one column per week (week start
     follows the locale). Level 0 is `surfaceContainerHighest`; levels 1 to 4 blend

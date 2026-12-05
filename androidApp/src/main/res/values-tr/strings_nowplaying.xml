@@ -20,4 +20,5 @@
     <string name="np_open_album">Albüm: %1$s</string>
     <string name="np_immersive_enter">Kontrolleri gizle</string>
     <string name="np_immersive_exit">Kontrolleri göster</string>
+    <string name="np_output_switcher">Ses çıkışı</string>
 </resources>
