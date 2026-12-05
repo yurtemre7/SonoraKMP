@@ -277,6 +277,7 @@ private fun OverviewPage(ui: StatsUi, contentPadding: PaddingValues, onOpenRecen
         val tiles = listOf(
             R.string.stats_songs_played to ui.uniqueSongs,
             R.string.stats_albums_heard to ui.albumsHeard,
+            R.string.stats_albums_finished to ui.albumsFinished,
             R.string.stats_artists_heard to ui.artistsHeard,
             R.string.stats_playlists_played to ui.playlistsPlayed,
             R.string.stats_shuffle_sessions to ui.shuffleSessions,

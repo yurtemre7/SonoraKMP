@@ -29,10 +29,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.yurtemre.sonora.R
 import de.yurtemre.sonora.platform.ShareHelper
+import de.yurtemre.sonora.playback.RecordModeController
 import de.yurtemre.sonora.playback.api.PlaybackConnection
 import de.yurtemre.sonora.shared.library.AlbumGrouper
 import de.yurtemre.sonora.shared.library.TrackNumbers
@@ -40,6 +42,8 @@ import de.yurtemre.sonora.shared.model.AlbumGroup
 import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.shared.repo.api.FavoritesRepository
 import de.yurtemre.sonora.shared.repo.api.LibraryRepository
+import de.yurtemre.sonora.shared.repo.api.StatsRepository
+import de.yurtemre.sonora.shared.stats.AlbumPlaythroughs
 import de.yurtemre.sonora.ui.components.AlbumArt
 import de.yurtemre.sonora.ui.components.ArtSize
 import de.yurtemre.sonora.ui.components.EmptyState
@@ -48,6 +52,9 @@ import de.yurtemre.sonora.ui.components.SectionHeader
 import de.yurtemre.sonora.ui.components.SelectionState
 import de.yurtemre.sonora.ui.components.rememberSelectionState
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
@@ -59,6 +66,8 @@ fun AlbumRoute(name: String, artist: String, onBack: () -> Unit, onNavigate: (Na
     val library = koinInject<LibraryRepository>()
     val favorites = koinInject<FavoritesRepository>()
     val playback = koinInject<PlaybackConnection>()
+    val recordMode = koinInject<RecordModeController>()
+    val stats = koinInject<StatsRepository>()
     val songs by library.songs.collectAsStateWithLifecycle(null)
     val favAlbums by favorites.favoriteAlbums.collectAsStateWithLifecycle(emptyMap())
     val player by playback.player.collectAsStateWithLifecycle()
@@ -78,6 +87,14 @@ fun AlbumRoute(name: String, artist: String, onBack: () -> Unit, onNavigate: (Na
 
     val a = album
     val tracks = a?.songs.orEmpty()
+    // "Albums heard start to finish", derived from play_events (every track Completed within one session).
+    val trackIds = remember(tracks) { tracks.map { it.id } }
+    val heardTimes by remember(trackIds) {
+        stats.observePlayTraces()
+            .map { AlbumPlaythroughs.count(it, trackIds.associateWith { _ -> "album" })["album"] ?: 0 }
+            .distinctUntilChanged()
+            .flowOn(Dispatchers.Default)
+    }.collectAsStateWithLifecycle(0)
     fun snack(id: Int) = scope.launch { snackbar.currentSnackbarData?.dismiss(); snackbar.showSnackbar(res.getString(id)) }
 
     // Optimistic favourite: flips locally at once, reconciles when the repository emits.
@@ -115,6 +132,8 @@ fun AlbumRoute(name: String, artist: String, onBack: () -> Unit, onNavigate: (Na
                             },
                             onPlay = { playback.playSong(tracks.first(), tracks) },
                             onShuffle = { playback.playShuffled(tracks) },
+                            onPlayAsRecord = if (tracks.size >= 2) ({ recordMode.playAsRecord(tracks) }) else null,
+                            badge = if (heardTimes > 0) pluralStringResource(R.plurals.record_heard_badge, heardTimes, heardTimes) else null,
                             art = { m ->
                                 AlbumArt(tracks.firstNotNullOfOrNull { it.artworkPath }, a.name, m.aspectRatio(1f), ArtSize.Large, artist = a.artist)
                             },

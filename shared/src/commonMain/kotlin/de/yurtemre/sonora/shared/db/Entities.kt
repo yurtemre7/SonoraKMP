@@ -149,6 +149,14 @@ data class PlayEventEntity(
     val reason: Int,
 )
 
+/** Query projection of `play_events` for the albums-heard-start-to-finish stat (not an entity). */
+data class PlayTraceRow(
+    @ColumnInfo(name = "song_id") val songId: Long,
+    @ColumnInfo(name = "started_at_ms") val startedAtMs: Long,
+    @ColumnInfo(name = "ended_at_ms") val endedAtMs: Long,
+    val reason: Int,
+)
+
 /** Relink projection: old id → current id for the same path. */
 data class IdRelink(
     @ColumnInfo(name = "old_id") val oldId: Long,

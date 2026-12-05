@@ -44,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import de.yurtemre.sonora.R
+import de.yurtemre.sonora.playback.RecordModeController
 import de.yurtemre.sonora.playback.api.PlaybackConnection
 import de.yurtemre.sonora.playback.api.QueueItemUi
 import de.yurtemre.sonora.shared.repo.api.PlaylistRepository
@@ -67,6 +68,7 @@ fun UpNextView(
     modifier: Modifier = Modifier,
     connection: PlaybackConnection = koinInject(),
     playlists: PlaylistRepository = koinInject(),
+    recordMode: RecordModeController = koinInject(),
 ) {
     val queue by connection.queue.collectAsState()
     val player by connection.player.collectAsState()
@@ -77,6 +79,10 @@ fun UpNextView(
     var items by remember { mutableStateOf(queue.items) }
     LaunchedEffect(queue.items) { items = queue.items }
     val currentUid = queue.items.getOrNull(queue.currentIndex)?.entryUid ?: player.currentEntryUid
+    // "Play as record": rows carry their side while the queue is that album (RecordModeController tells which).
+    val record by recordMode.view.collectAsState()
+    val sideA = stringResource(R.string.record_side_a)
+    val sideB = stringResource(R.string.record_side_b)
 
     // Only one played song is shown above the current one, so the current song sits second and is in view
     // without scrolling. The full history stays in the queue; [offset] maps list rows to queue positions.
@@ -198,6 +204,7 @@ fun UpNextView(
                                 artwork = item.song.artworkPath,
                                 showArtwork = true,
                                 isPlaying = isCurrent,
+                                supportingText = record?.let { if (index < it.sideACount) sideA else sideB },
                                 accessibilityActions = buildList {
                                     add(SongRowAction(removeLabel) { remove(item, index) })
                                     if (index > 0) add(SongRowAction(upLabel) {

@@ -68,6 +68,7 @@ class SettingsTest {
             setSleepTimerFadeOutSeconds(5); assertEquals(0, settings.first().sleepTimerFadeOutSeconds, "fade snaps")
             check("sleepTimerFinishSong", true, ::setSleepTimerFinishSong) { it.sleepTimerFinishSong }
             check("skipSilence", true, ::setSkipSilence) { it.skipSilence }
+            check("recordFlipPause", true, ::setRecordFlipPause) { it.recordFlipPause }
             check("smartShuffle", true, ::setSmartShuffle) { it.smartShuffle }
             check("fadeBetweenSongsSeconds", 8, ::setFadeBetweenSongsSeconds) { it.fadeBetweenSongsSeconds }
             setFadeBetweenSongsSeconds(5); assertEquals(4, settings.first().fadeBetweenSongsSeconds, "fade snaps")

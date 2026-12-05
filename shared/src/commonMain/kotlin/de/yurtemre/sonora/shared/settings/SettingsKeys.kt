@@ -43,6 +43,8 @@ object SettingsKeys {
     val SLEEP_TIMER_FINISH_SONG = booleanPreferencesKey("sleep_timer_finish_song")
     /** Native-only. */
     val SKIP_SILENCE = booleanPreferencesKey("skip_silence")
+    /** Native-only and per device: never in backups. */
+    val RECORD_FLIP_PAUSE = booleanPreferencesKey("record_flip_pause")
     val SMART_SHUFFLE = booleanPreferencesKey("smart_shuffle")
     /** Native-only and per device (not in backups): months of `play_events` kept, 0 = forever. */
     val PLAY_EVENT_RETENTION_MONTHS = intPreferencesKey("play_event_retention_months")

@@ -14,4 +14,6 @@ val playbackModule = module {
     single { QueueStateBus() }
     single<PlaybackConnection>(RAW_PLAYBACK) { PlaybackConnectionImpl(androidContext(), get(), get(), get()) }
     single<PlaybackConnection> { JamGuardedPlayback(get(RAW_PLAYBACK), get()) }
+    // "Play as record": which side is playing, and the flip when Side A ends.
+    single { RecordModeController(get(), get()) }
 }

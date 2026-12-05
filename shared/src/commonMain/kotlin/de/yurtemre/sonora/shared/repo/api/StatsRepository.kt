@@ -1,6 +1,7 @@
 package de.yurtemre.sonora.shared.repo.api
 
 import de.yurtemre.sonora.shared.stats.PlayEndReason
+import de.yurtemre.sonora.shared.stats.PlayTrace
 import kotlinx.coroutines.flow.Flow
 
 /** Listening stats in Room (STAT-01..07); every event is one transaction (STAT-07, D-29). */
@@ -24,6 +25,8 @@ interface StatsRepository {
     fun observePlayEventStarts(limit: Int = DIARY_START_LIMIT): Flow<List<Long>>
     /** Events with `fromMs <= startedAtMs < toMs`, oldest first, at most [limit]. */
     suspend fun playEventsBetween(fromMs: Long, toMs: Long, limit: Int = DIARY_DAY_LIMIT): List<PlayEventRecord>
+    /** Every event as a [PlayTrace], oldest first; re-emits when events change. Feeds "albums heard start to finish". */
+    fun observePlayTraces(): Flow<List<PlayTrace>>
     /** Start instant of the oldest event, or null when there are none. */
     suspend fun earliestPlayEventMs(): Long?
     /** Export paging: events with `id > afterId` in id order, at most [limit]. */

@@ -300,6 +300,10 @@ interface PlayEventDao {
 
     @Query("SELECT MIN(started_at_ms) FROM play_events") suspend fun earliestStartMs(): Long?
 
+    /** Albums heard start to finish: every event reduced to four columns, oldest first. Emits on every table change. */
+    @Query("SELECT song_id, started_at_ms, ended_at_ms, reason FROM play_events ORDER BY started_at_ms ASC, id ASC")
+    fun observeTraces(): Flow<List<PlayTraceRow>>
+
     /** Keyset page for export: rows with `id > afterId`, at most [limit]. */
     @Query("SELECT * FROM play_events WHERE id > :afterId ORDER BY id LIMIT :limit")
     suspend fun pageAfter(afterId: Long, limit: Int): List<PlayEventEntity>

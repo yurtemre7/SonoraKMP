@@ -12,6 +12,9 @@ import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.shared.repo.api.LibraryRepository
 import de.yurtemre.sonora.shared.repo.api.PlaylistRepository
 import de.yurtemre.sonora.shared.repo.api.SongStats
+import de.yurtemre.sonora.shared.repo.api.StatsSnapshot
+import de.yurtemre.sonora.shared.stats.AlbumPlaythroughs
+import de.yurtemre.sonora.shared.stats.PlayTrace
 import de.yurtemre.sonora.shared.repo.api.StatsRepository
 import de.yurtemre.sonora.shared.stats.Ranked
 import de.yurtemre.sonora.shared.stats.StatsAggregates
@@ -28,6 +31,8 @@ data class StatsUi(
     val completeListens: Int = 0,
     val uniqueSongs: Int = 0,
     val albumsHeard: Int = 0,
+    /** Albums heard start to finish at least once (every track Completed within one session, from play_events). */
+    val albumsFinished: Int = 0,
     val artistsHeard: Int = 0,
     val playlistsPlayed: Int = 0,
     val shuffleSessions: Int = 0,
@@ -57,8 +62,17 @@ class StatsViewModel(
     private val stats: StatsRepository,
 ) : ViewModel() {
     val ui: StateFlow<StatsUi> = combine(
-        library.songs, library.artistImages, playlists.playlists, stats.snapshot, SplitRules.artist,
-    ) { songs, images, lists, s, _ ->
+        library.songs, library.artistImages, playlists.playlists, stats.snapshot, SplitRules.artist, stats.observePlayTraces(),
+    ) { values ->
+        @Suppress("UNCHECKED_CAST")
+        val songs = values[0] as List<Song>
+        @Suppress("UNCHECKED_CAST")
+        val images = values[1] as Map<String, String>
+        @Suppress("UNCHECKED_CAST")
+        val lists = values[2] as List<Playlist>
+        val s = values[3] as StatsSnapshot
+        @Suppress("UNCHECKED_CAST")
+        val traces = values[5] as List<PlayTrace>
         val albums = AlbumGrouper.build(songs)
         val artists = ArtistGrouper.build(songs, albums, images)
         val byId = songs.associateBy { it.id }
@@ -69,6 +83,10 @@ class StatsViewModel(
             completeListens = s.completeListens,
             uniqueSongs = StatsAggregates.uniqueSongsPlayed(s),
             albumsHeard = StatsAggregates.albumListenCount(s, albums),
+            albumsFinished = AlbumPlaythroughs.albumsHeard(AlbumPlaythroughs.count(
+                traces,
+                buildMap { albums.forEach { a -> a.songs.forEach { put(it.id, a.key()) } } },
+            )),
             artistsHeard = StatsAggregates.artistListenCount(s, artists),
             playlistsPlayed = StatsAggregates.playlistsWithPlays(s),
             shuffleSessions = s.shuffleSessions,
