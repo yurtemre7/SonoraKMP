@@ -29,6 +29,7 @@ import de.yurtemre.sonora.MainActivity
 import de.yurtemre.sonora.R
 import de.yurtemre.sonora.platform.MediaVolume
 import de.yurtemre.sonora.playback.SessionCommands as C
+import de.yurtemre.sonora.playback.api.SleepTimerUiState
 import de.yurtemre.sonora.playback.sleep.SleepTimer
 import de.yurtemre.sonora.playback.sleep.SleepTimerHost
 import de.yurtemre.sonora.playback.sleep.SleepTimerNotifier
@@ -113,6 +114,7 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
     private lateinit var crossfeed: CrossfeedController
     private lateinit var outputs: OutputProfileController
     private lateinit var fader: TransitionFader
+    private lateinit var crossfade: CrossfadeController
     private lateinit var focus: AudioFocusController
     private lateinit var noisy: NoisyAndReconnectHandler
     private lateinit var recorder: ListenStatsRecorder
@@ -258,6 +260,28 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
         ).also { it.start() }
         widget = WidgetUpdater(this, player)
         sleepTimer = SleepTimer(scope, host, SleepTimerNotifier(this, ComponentName(this, SonoraPlaybackService::class.java)))
+        // EXPERIMENTAL overlap (D-86): idle unless the setting is on; see CrossfadeController.
+        crossfade = CrossfadeController(
+            this, exo, player.volumes, fader, scope,
+            songOf = { item ->
+                item.mediaId.removePrefix(QueueController.ID_PREFIX).toLongOrNull()
+                    ?.let { uid -> queue.state.value.entries.firstOrNull { it.uid == uid }?.songId }
+                    ?.let(queue::cachedSong)
+            },
+            gainOf = { item -> queue.gainFor(item).linear },
+            conditions = {
+                CrossfadeConditions(
+                    jamGuest = mirroring,
+                    sleepTimerRemainingMs = when (val s = sleepTimer.uiState.value) {
+                        is SleepTimerUiState.Countdown -> s.remainingMs
+                        is SleepTimerUiState.FinishSong -> 0L
+                        is SleepTimerUiState.Tracks -> if (s.remaining <= 1) 0L else null
+                        SleepTimerUiState.Inactive -> null
+                    },
+                )
+            },
+            onEarlyTransition = { recorder.expectEarlyCompletion(it) },
+        )
 
         exo.addListener(playerListener)
         exo.addAnalyticsListener(object : AnalyticsListener {
@@ -308,6 +332,7 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
                 // queue.preampDb (user preamp) is driven by the output profile controller; 0 dB without a profile.
                 mirrorMode.userSkipSilence = it.skipSilence // stays off while a Jam mirror is loaded
                 fader.setFadeSeconds(it.fadeBetweenSongsSeconds)
+                crossfade.configure(it.overlapCrossfade, it.fadeBetweenSongsSeconds)
             }
         }
         scope.launch { queue.state.collect { queueBus.state.value = it } }
@@ -364,6 +389,7 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
         widget.markStopped()
         sleepTimer.release()
         recorder.release()
+        crossfade.release()
         fader.stop()
         effects.stop()
         crossfeed.stop()

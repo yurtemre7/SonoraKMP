@@ -41,6 +41,7 @@ class ListenStatsRecorder(
     private var current: Pair<Long, ScrobbleTrack>? = null
     private var nowPlayingSent = false
     private var nowPlayingJob: Job? = null
+    private var earlyCompletion = false
 
     private val tracker = ListenSessionTracker(clock, ::schedule, ::forward)
 
@@ -62,6 +63,13 @@ class ListenStatsRecorder(
     fun onPrevious() = tracker.onPrevious(player.currentPosition)
     fun onShuffleSessionStarted() = tracker.onShuffleSessionStarted()
 
+    /**
+     * The overlapping crossfade is about to move the player on to the next item early (a seek in Media3's eyes). Set
+     * before that transition so the track left counts as completed; [expect] false withdraws it (the crossfade was
+     * aborted before the transition came).
+     */
+    fun expectEarlyCompletion(expect: Boolean = true) { earlyCompletion = expect }
+
     override fun onIsPlayingChanged(isPlaying: Boolean) {
         tracker.onPlayingChanged(isPlaying, player.currentPosition)
         announceNowPlaying(isPlaying)
@@ -71,7 +79,9 @@ class ListenStatsRecorder(
         tracker.onSpeedChanged(params.speed, player.currentPosition)
 
     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-        val natural = reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO || reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT
+        val early = earlyCompletion && reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK
+        if (early) earlyCompletion = false
+        val natural = early || reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO || reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT
         itemStarted(mediaItem, player.currentPosition, natural)
         tracker.onPlayingChanged(player.isPlaying, player.currentPosition)
     }
