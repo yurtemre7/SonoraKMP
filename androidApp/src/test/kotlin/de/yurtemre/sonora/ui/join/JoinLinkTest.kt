@@ -1,6 +1,6 @@
 package de.yurtemre.sonora.ui.join
 
-import kotlin.test.Test
+import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
