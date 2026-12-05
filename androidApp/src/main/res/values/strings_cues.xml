@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sheets_cue_group">Cue points</string>
+    <string name="sheets_cue_start_label">Start</string>
+    <string name="sheets_cue_end_label">End</string>
+    <string name="sheets_cue_unset">Not set</string>
+    <string name="sheets_cue_set_here">Use current position</string>
+    <string name="sheets_cue_clear">Clear</string>
+    <string name="sheets_cue_set_action">Set %1$s to the current position</string>
+    <string name="sheets_cue_clear_action">Clear %1$s</string>
+    <string name="sheets_cue_hint_play">Play this song and pause where you want the cue, then set it here.</string>
+    <string name="sheets_cue_hint_jam">Cue points are ignored during a Jam.</string>
+    <string name="sheets_cue_applies">Changes apply the next time the song starts. The file itself is never changed.</string>
+    <string name="sheets_cue_invalid">That position does not fit the other cue point: a clip must be at least 1 second long.</string>
+    <string name="sheets_cue_saved">Cue point saved</string>
+</resources>

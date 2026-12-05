@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sheets_cue_group">キューポイント</string>
+    <string name="sheets_cue_start_label">開始</string>
+    <string name="sheets_cue_end_label">終了</string>
+    <string name="sheets_cue_unset">未設定</string>
+    <string name="sheets_cue_set_here">現在位置を使う</string>
+    <string name="sheets_cue_clear">クリア</string>
+    <string name="sheets_cue_set_action">%1$sを現在位置に設定</string>
+    <string name="sheets_cue_clear_action">%1$sをクリア</string>
+    <string name="sheets_cue_hint_play">この曲を再生し、キューにしたい位置で一時停止してから、ここで設定します。</string>
+    <string name="sheets_cue_hint_jam">Jam中はキューポイントは無視されます。</string>
+    <string name="sheets_cue_applies">変更は次にこの曲が始まるときに反映されます。ファイル自体は変更されません。</string>
+    <string name="sheets_cue_invalid">その位置はもう一方のキューポイントと合いません。クリップは1秒以上必要です。</string>
+    <string name="sheets_cue_saved">キューポイントを保存しました</string>
+</resources>

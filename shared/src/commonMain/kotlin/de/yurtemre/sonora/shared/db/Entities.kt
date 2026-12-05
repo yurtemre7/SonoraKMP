@@ -178,6 +178,20 @@ data class SongRatingEntity(
     val rating: Int,
 )
 
+/**
+ * Cue points of a song (roadmap rank 42): playback starts at [startMs] and ends at [endMs] (null = the end of the
+ * file). [source] is `user` (set by hand) or `suggested` (from skip history, later PR); only `user` cues clip
+ * playback. Keyed like ratings: song id plus file path for the D-49 relink. Not part of backup v1.
+ */
+@Entity(tableName = "song_cues", indices = [Index("file_path")])
+data class SongCueEntity(
+    @PrimaryKey @ColumnInfo(name = "song_id") val songId: Long,
+    @ColumnInfo(name = "file_path") val filePath: String,
+    @ColumnInfo(name = "start_ms") val startMs: Long,
+    @ColumnInfo(name = "end_ms") val endMs: Long?,
+    val source: String,
+)
+
 /** A user-defined rule-based playlist; [rulesJson] is `SmartRulesJson`. Not part of backup v1. */
 @Entity(tableName = "smart_playlists")
 data class SmartPlaylistEntity(

@@ -16,7 +16,7 @@ import kotlin.test.assertEquals
 /**
  * Builds a v1 database from the exported schema (Room's MigrationTestHelper is instrumentation-only on
  * Android), fills user data, then opens it with Room at the current version: Room runs the migrations
- * and validates the result against the v7 schema.
+ * and validates the result against the v8 schema.
  */
 class MigrationTest {
     @Test
@@ -49,14 +49,14 @@ class MigrationTest {
         }
     }
 
-    /** Only the 3 to 4 (then 4 to 5, 5 to 6 and 6 to 7) steps run: v3 song_stats rows keep their data and gain zeroed slot counters. */
+    /** Only the 3 to 4 (then 4 to 5, 5 to 6, 6 to 7 and 7 to 8) steps run: v3 song_stats rows keep their data and gain zeroed slot counters. */
     @Test
     fun v3StatsGainSlotColumnsViaMigration3To4() = runBlocking {
         val file = File.createTempFile("sonora-migration-v3", ".db").also { it.delete() }
         try {
             createFromSchema(file, 3)
             val db = Room.databaseBuilder<SonoraDatabase>(HostContext, file.path)
-                .addMigrations(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+                .addMigrations(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
                 .setDriver(BundledSQLiteDriver())
                 .setQueryCoroutineContext(Dispatchers.IO)
                 .build()
@@ -84,7 +84,7 @@ class MigrationTest {
         try {
             createFromSchema(file, 4)
             val db = Room.databaseBuilder<SonoraDatabase>(HostContext, file.path)
-                .addMigrations(MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+                .addMigrations(MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
                 .setDriver(BundledSQLiteDriver())
                 .setQueryCoroutineContext(Dispatchers.IO)
                 .build()
@@ -115,7 +115,7 @@ class MigrationTest {
         try {
             createFromSchema(file, 5)
             val db = Room.databaseBuilder<SonoraDatabase>(HostContext, file.path)
-                .addMigrations(MIGRATION_5_6, MIGRATION_6_7)
+                .addMigrations(MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
                 .setDriver(BundledSQLiteDriver())
                 .setQueryCoroutineContext(Dispatchers.IO)
                 .build()
@@ -153,7 +153,7 @@ class MigrationTest {
         try {
             createFromSchema(file, 6)
             val db = Room.databaseBuilder<SonoraDatabase>(HostContext, file.path)
-                .addMigrations(MIGRATION_6_7)
+                .addMigrations(MIGRATION_6_7, MIGRATION_7_8)
                 .setDriver(BundledSQLiteDriver())
                 .setQueryCoroutineContext(Dispatchers.IO)
                 .build()
@@ -171,6 +171,46 @@ class MigrationTest {
                 val done = db.songDao().getById(7)!!
                 assertEquals(-14.5, done.r128TrackLufs)
                 assertEquals(1, done.r128State)
+            } finally {
+                db.close()
+            }
+        } finally {
+            file.delete()
+            File(file.path + "-wal").delete()
+            File(file.path + "-shm").delete()
+        }
+    }
+
+    /** Only the 7 to 8 step runs: user data survives and the new `song_cues` table works (upsert, query, relink). */
+    @Test
+    fun v7GainsCuePointsViaMigration7To8() = runBlocking {
+        val file = File.createTempFile("sonora-migration-v7", ".db").also { it.delete() }
+        try {
+            createFromSchema(file, 7)
+            val db = Room.databaseBuilder<SonoraDatabase>(HostContext, file.path)
+                .addMigrations(MIGRATION_7_8)
+                .setDriver(BundledSQLiteDriver())
+                .setQueryCoroutineContext(Dispatchers.IO)
+                .build()
+            try {
+                assertEquals("Road trip", db.playlistDao().getPlaylists().single().name)
+                assertEquals(12, db.statsDao().getSongStats(7)!!.plays)
+                assertEquals("Song", db.songDao().getById(7)!!.title)
+                val cues = db.cueDao()
+                assertEquals(null, cues.get(7))
+                cues.upsert(SongCueEntity(7, "/music/song.mp3", 12_000, null, "user"))
+                cues.upsert(SongCueEntity(7, "/music/song.mp3", 12_000, 150_000, "user"))
+                val row = cues.get(7)!!
+                assertEquals(12_000L, row.startMs)
+                assertEquals(150_000L, row.endMs)
+                assertEquals("user", row.source)
+                assertEquals(listOf(7L), cues.getByIds(listOf(7, 8)).map { it.songId })
+                // The id of the file changed (rescan): the relink by path moves the cue along.
+                val old = db.songDao().getById(7)!!
+                db.songDao().deleteByIds(listOf(7))
+                db.songDao().upsertAll(listOf(old.copy(id = 70)))
+                db.relinkDao().relinkAll()
+                assertEquals(70L, cues.getByIds(listOf(70)).single().songId)
             } finally {
                 db.close()
             }

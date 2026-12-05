@@ -35,6 +35,8 @@ import de.yurtemre.sonora.playback.sleep.SleepTimerNotifier
 import de.yurtemre.sonora.shared.library.TitleFormatter
 import de.yurtemre.sonora.shared.audio.EqGains
 import de.yurtemre.sonora.shared.audio.SpeedPresets
+import de.yurtemre.sonora.shared.library.cue.CuePoints
+import de.yurtemre.sonora.shared.library.cue.CueRange
 import de.yurtemre.sonora.shared.model.AppSettings
 import de.yurtemre.sonora.shared.model.EqPreset
 import de.yurtemre.sonora.shared.model.MfxPreset
@@ -56,6 +58,7 @@ import de.yurtemre.sonora.shared.queue.removeByUid
 import de.yurtemre.sonora.shared.queue.SmartShuffle
 import de.yurtemre.sonora.shared.queue.skipTo
 import de.yurtemre.sonora.shared.queue.toggleShuffle
+import de.yurtemre.sonora.shared.repo.api.CueRepository
 import de.yurtemre.sonora.shared.repo.api.LibraryRepository
 import de.yurtemre.sonora.shared.repo.api.SongStats
 import de.yurtemre.sonora.shared.repo.api.StatsRepository
@@ -93,6 +96,7 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
     private val settingsRepo: SettingsRepository by inject()
     private val library: LibraryRepository by inject()
     private val stats: StatsRepository by inject()
+    private val cueRepo: CueRepository by inject()
     private val scrobbler: ListenBrainzScrobbler by inject()
     private val stateStore: PlaybackStateStore by inject()
     private val positionStore: RememberedPositionStore by inject()
@@ -134,7 +138,7 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
         override val currentEntryId: Long? get() = queue.state.value.currentEntry?.uid
         override val positionMs: Long get() = exo.currentPosition
         override val durationMs: Long
-            get() = exo.duration.takeIf { it > 0 } ?: currentSongId?.let(queue::cachedSong)?.durationMs ?: 0L
+            get() = exo.duration.takeIf { it > 0 } ?: currentSongId?.let(queue::cachedSong)?.playbackDurationMs ?: 0L
         override val userVolume: Double get() = player.volumes.userVolume
         override fun applyVolume(volume: Double) { player.volumes.userVolume = volume }
         override fun pauseImmediate() = player.pauseImmediately()
@@ -172,7 +176,15 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
         statsState = stats.snapshot.map { it.songs }.flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.Eagerly, null)
         queue = QueueController(player, scope, songs = { ids ->
             val index = songIndex.filterNotNull().first()
-            buildMap { ids.forEach { id -> index[id]?.let { put(id, it) } } }
+            // User cue points clip playback (D-82), except in a Jam: guests mirror the host's unclipped timeline.
+            val cues = if (JamClipPolicy.jamActive || mirroring) emptyMap<Long, CueRange>() else cueRepo.userCues(ids)
+            buildMap {
+                ids.forEach { id ->
+                    val song = index[id] ?: return@forEach
+                    val clip = CuePoints.clipOf(cues[id], song.durationMs)
+                    put(id, if (clip == null) song else song.copy(clipStartMs = clip.startMs.takeIf { it > 0 }, clipEndMs = clip.endMs))
+                }
+            }
         }, displayTitle = { // LIB-14: notification, lock screen and Auto show the filtered title
             TitleFormatter.displayTitle(
                 it.title,
@@ -182,12 +194,20 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
                 settings.filterTitleVideoTags,
             )
         })
+        // A changed cue point reaches the queue's song cache; it clips the song the next time it is loaded.
+        scope.launch {
+            var before: Map<Long, CueRange>? = null
+            cueRepo.userCues.collect { now ->
+                before?.let { queue.refreshSongs(CuePoints.changedIds(it, now)) }
+                before = now
+            }
+        }
         queue.gains = AudioChain.shared.gains
         recorder = ListenStatsRecorder(player, stats, scope, songIdOf = { item ->
             item.mediaId.removePrefix(QueueController.ID_PREFIX).toLongOrNull()
                 ?.let { uid -> queue.state.value.entries.firstOrNull { it.uid == uid }?.songId }
         }, scrobbler = scrobbler, trackOf = { id ->
-            queue.cachedSong(id)?.let { ScrobbleTrack.of(it.artist, it.title, it.album, it.durationMs) }
+            queue.cachedSong(id)?.let { ScrobbleTrack.of(it.artist, it.title, it.album, it.playbackDurationMs) }
         }, onListenQueued = { ListenBrainzFlushWorker.schedule(applicationContext) })
         // All transport routes (UI, notification, Bluetooth, widget) record skip/restart stats.
         player.navigator = object : QueueNavigator {
