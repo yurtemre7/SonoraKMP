@@ -3,7 +3,7 @@
     <string name="output_profiles_title">Çıkış profilleri</string>
     <string name="output_profiles_subtitle">Her kulaklık, hoparlör veya Bluetooth cihazı için ekolayzır, çapraz besleme, ön yükseltme ve ses sınırını hatırlar.</string>
     <string name="output_profiles_note">Profil, cihazı etkin çıkış olduğu sürece uygulanır. Profil yoksa normal ayarlarınız kullanılır.</string>
-    <string name="output_profiles_empty">Henüz çıkış görülmedi. Sonora çalarken bir kulaklık veya hoparlör bağlayın, burada görünür.</string>
+    <string name="output_profiles_empty">Henüz çıkış görülmedi. SonoraKMP çalarken bir kulaklık veya hoparlör bağlayın, burada görünür.</string>
     <string name="output_profiles_unnamed">Adsız çıkış</string>
     <string name="output_profiles_use_title">Bu çıkış için profil kullan</string>
     <string name="output_profiles_eq_title">Parametrik EQ</string>

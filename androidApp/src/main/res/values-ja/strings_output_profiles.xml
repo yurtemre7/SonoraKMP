@@ -3,7 +3,7 @@
     <string name="output_profiles_title">出力プロファイル</string>
     <string name="output_profiles_subtitle">ヘッドホン、スピーカー、Bluetooth機器ごとにイコライザー、クロスフィード、プリアンプ、音量上限を記憶します。</string>
     <string name="output_profiles_note">プロファイルは、その機器が現在の出力のときに適用されます。プロファイルがない場合は通常の設定が使われます。</string>
-    <string name="output_profiles_empty">まだ出力が検出されていません。Sonoraの再生中にヘッドホンやスピーカーを接続すると、ここに表示されます。</string>
+    <string name="output_profiles_empty">まだ出力が検出されていません。SonoraKMPの再生中にヘッドホンやスピーカーを接続すると、ここに表示されます。</string>
     <string name="output_profiles_unnamed">名前のない出力</string>
     <string name="output_profiles_use_title">この出力のプロファイルを使う</string>
     <string name="output_profiles_eq_title">パラメトリックEQ</string>

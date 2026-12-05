@@ -3,7 +3,7 @@
     <string name="output_profiles_title">Output profiles</string>
     <string name="output_profiles_subtitle">Remember equalizer, crossfeed, preamp and a volume cap for each headphone, speaker or Bluetooth device.</string>
     <string name="output_profiles_note">A profile applies while its device is the active output. With no profile, your normal settings are used.</string>
-    <string name="output_profiles_empty">No outputs seen yet. Connect headphones or a speaker while Sonora is playing and it shows up here.</string>
+    <string name="output_profiles_empty">No outputs seen yet. Connect headphones or a speaker while SonoraKMP is playing and it shows up here.</string>
     <string name="output_profiles_unnamed">Unnamed output</string>
     <string name="output_profiles_use_title">Use a profile for this output</string>
     <string name="output_profiles_eq_title">Parametric EQ</string>
