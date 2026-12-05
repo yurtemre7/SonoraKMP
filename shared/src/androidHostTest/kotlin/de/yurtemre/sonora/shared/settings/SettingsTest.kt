@@ -19,7 +19,7 @@ class SettingsTest {
         // SPEC §5.3 defaults (spot-checked literally, then the full data-class default).
         assertEquals(ThemeColorSource.Afterglow, fresh.themeColorSource)
         assertEquals(0xFFE5573BL, fresh.defaultThemeColor)
-        assertEquals("User", fresh.userName)
+        assertEquals("", fresh.userName)
         assertEquals(5, fresh.sleepTimerDefaultMinutes)
         assertEquals(10, fresh.sleepTimerFadeOutSeconds)
         assertEquals(UpdateChannel.Stable, fresh.updateChannel)
@@ -100,6 +100,10 @@ class SettingsTest {
             check("songActivityView", SongActivityView.entries.last(), ::setSongActivityView) { it.songActivityView }
             addColorlessArtworkPath("/a"); addColorlessArtworkPath("/b")
             assertEquals(setOf("/a", "/b"), settings.first().colorlessArtworkPaths)
+            addLedgerIgnored("dup:a"); addLedgerIgnored("art:/b")
+            assertEquals(setOf("dup:a", "art:/b"), settings.first().ledgerIgnored)
+            clearLedgerIgnored()
+            assertEquals(emptySet(), settings.first().ledgerIgnored)
             check("scanFolder", "/music" to "content://x", { setScanFolder(it.first, it.second) }) { it.scanFolderPath to it.scanFolderUri }
             check("postponeSync", 777L, ::setPostponeSyncUntil) { it.postponeSyncUntilMs }
             recordSync(1_000L, 50L)
@@ -139,5 +143,22 @@ class SettingsTest {
         assertEquals(ThemeColorSource.AlbumArt, legacy.settings.first().themeColorSource)
         legacy.edit { it[SettingsKeys.USE_MATERIAL_YOU] = true }
         assertEquals(ThemeColorSource.System, legacy.settings.first().themeColorSource)
+    }
+
+    @Test fun onlineSwitchesDefaultOffAndRoundTrip() = runBlocking {
+        val repo = newRepo()
+        val fresh = repo.settings.first()
+        assertEquals(false, fresh.onlineFeaturesEnabled)
+        assertEquals(true, fresh.onlineFeatureEnabled(de.yurtemre.sonora.shared.net.OnlineFeature.UpdateCheck))
+        assertEquals(false, fresh.onlineFeatureEnabled(de.yurtemre.sonora.shared.net.OnlineFeature.Lyrics))
+        repo.setOnlineFeaturesEnabled(true)
+        repo.setOnlineFeatureEnabled(de.yurtemre.sonora.shared.net.OnlineFeature.Lyrics, true)
+        repo.setOnlineFeatureEnabled(de.yurtemre.sonora.shared.net.OnlineFeature.UpdateCheck, false)
+        repo.settings.first().let {
+            assertEquals(true, it.onlineFeaturesEnabled)
+            assertEquals(true, it.onlineFeatureEnabled(de.yurtemre.sonora.shared.net.OnlineFeature.Lyrics))
+            assertEquals(false, it.onlineFeatureEnabled(de.yurtemre.sonora.shared.net.OnlineFeature.CoverArt))
+            assertEquals(false, it.autoCheckUpdates) // the update check keeps its existing key
+        }
     }
 }

@@ -1,5 +1,7 @@
 package de.yurtemre.sonora.ui.screens.stats
 
+import de.yurtemre.sonora.ui.components.displayAlbum
+import de.yurtemre.sonora.ui.components.displayArtist
 import androidx.compose.foundation.background
 import de.yurtemre.sonora.ui.components.preferredArtistImage
 import de.yurtemre.sonora.ui.components.displayTitle
@@ -184,8 +186,8 @@ fun StatsRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {}) {
                                 RankedEntry(
                                     key = r.item.id.toString(), title = r.item.title,
                                     subtitle = if (d != null) stringResource(
-                                        R.string.stats_song_detail, r.item.artist, fmt(d.skips), fmt(d.restarts),
-                                    ) else r.item.artist,
+                                        R.string.stats_song_detail, displayArtist(r.item.artist), fmt(d.skips), fmt(d.restarts),
+                                    ) else displayArtist(r.item.artist),
                                     plays = r.plays, art = r.item.artworkPath, artist = r.item.artist,
                                     onClick = { playback.playSong(r.item, ui.topSongs.map { it.item }) },
                                 )
@@ -197,7 +199,7 @@ fun StatsRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {}) {
                             empty = stringResource(R.string.stats_page_empty),
                             entries = ui.topAlbums.map { r ->
                                 RankedEntry(
-                                    key = r.item.key(), title = r.item.name, subtitle = r.item.artist, plays = r.plays,
+                                    key = r.item.key(), title = displayAlbum(r.item.name), subtitle = displayArtist(r.item.artist), plays = r.plays,
                                     art = r.item.songs.firstOrNull { it.artworkPath != null }?.artworkPath, artist = r.item.artist,
                                     onClick = { onNavigate(Album(r.item.name, r.item.artist)) },
                                 )

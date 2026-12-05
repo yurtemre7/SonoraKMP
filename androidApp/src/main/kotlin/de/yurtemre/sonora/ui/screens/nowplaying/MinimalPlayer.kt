@@ -1,5 +1,6 @@
 package de.yurtemre.sonora.ui.screens.nowplaying
 
+import de.yurtemre.sonora.ui.components.displayArtist
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import de.yurtemre.sonora.ui.components.displayTitle
 import androidx.compose.foundation.layout.Arrangement
@@ -91,7 +92,7 @@ internal fun MinimalPlayer(
             Spine(song.displayTitle(), Modifier.fillMaxWidth(), horizontal = true, style = ts, centered = centered)
             elapsed()
             Text(
-                song.artist,
+                displayArtist(song.artist),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = if (centered) TextAlign.Center else TextAlign.Unspecified,
@@ -127,7 +128,7 @@ internal fun MinimalPlayer(
                 if (horizontalSpine) Spine(song.displayTitle(), Modifier.fillMaxWidth(), horizontal = true, style = ts, centered = centered)
                 elapsed()
                 Text(
-                    song.artist,
+                    displayArtist(song.artist),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = if (centered) TextAlign.Center else TextAlign.Unspecified,

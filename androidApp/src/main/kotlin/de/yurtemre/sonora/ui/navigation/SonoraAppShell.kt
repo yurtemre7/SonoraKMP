@@ -104,10 +104,12 @@ import de.yurtemre.sonora.ui.screens.settings.connect.SettingsConnectRoute
 import de.yurtemre.sonora.ui.screens.settings.data.SettingsDataRoute
 import de.yurtemre.sonora.ui.screens.settings.general.SettingsGeneralRoute
 import de.yurtemre.sonora.ui.screens.settings.info.SettingsUpdatesRoute
+import de.yurtemre.sonora.ui.screens.settings.online.SettingsOnlineRoute
 import de.yurtemre.sonora.ui.screens.settings.library.SettingsLibraryRoute
 import de.yurtemre.sonora.ui.screens.settings.privacy.SettingsPrivacyRoute
 import de.yurtemre.sonora.ui.screens.stats.DiaryRoute
 import de.yurtemre.sonora.ui.screens.stats.StatsRoute
+import de.yurtemre.sonora.ui.screens.stats.LedgerRoute
 
 /** Pops everything above the root `Library` entry (tab selection itself is state, not navigation; SPEC §6). */
 private fun NavBackStack<NavKey>.popToLibrary() {
@@ -239,6 +241,7 @@ fun SonoraAppShell(
                 entry<WeeklyMix> { WeeklyMixRoute(goBack, navigate) }
                 entry<Stats> { StatsRoute(goBack, navigate) }
                 entry<Diary> { DiaryRoute(goBack) }
+                entry<Ledger> { TextWidth { LedgerRoute(goBack, navigate) } }
                 entry<Settings> { TextWidth { SettingsRoute(goBack, navigate, onOpenUpdates = { navigate(SettingsUpdates) }) } }
                 entry<SettingsAppearance> { TextWidth { SettingsAppearanceRoute(goBack, onOpenHomeLayout = { navigate(SettingsHomeLayout) }) } }
                 entry<SettingsHomeLayout> { TextWidth { SettingsHomeLayoutRoute(goBack) } }
@@ -252,6 +255,7 @@ fun SonoraAppShell(
                 entry<SettingsGeneral> { TextWidth { SettingsGeneralRoute(goBack) } }
                 entry<SettingsConnect> { TextWidth { SettingsConnectRoute(goBack, navigate) } }
                 entry<SettingsData> { TextWidth { SettingsDataRoute(goBack, navigate) } }
+                entry<SettingsOnline> { TextWidth { SettingsOnlineRoute(goBack, navigate) } }
                 entry<SettingsUpdates> { TextWidth { SettingsUpdatesRoute(goBack, navigate) } }
                 entry<SettingsPrivacy> { TextWidth { SettingsPrivacyRoute(goBack) } }
                 entry<SettingsBackup> { TextWidth { SettingsBackupRoute(goBack) } }

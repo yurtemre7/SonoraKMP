@@ -1,5 +1,7 @@
 package de.yurtemre.sonora.ui.sheets
 
+import de.yurtemre.sonora.ui.components.displayAlbum
+import de.yurtemre.sonora.ui.components.displayArtist
 import android.content.ClipData
 import de.yurtemre.sonora.ui.components.displayTitle
 import androidx.compose.foundation.clickable
@@ -97,8 +99,8 @@ fun SongInfoSheet(song: Song, onDismiss: () -> Unit) {
 
     val metadata = buildList {
         add(InfoRow(stringResource(R.string.sheets_info_title_label), song.title))
-        add(InfoRow(stringResource(R.string.sheets_info_artist_label), song.artist))
-        add(InfoRow(stringResource(R.string.sheets_info_album_label), song.album))
+        add(InfoRow(stringResource(R.string.sheets_info_artist_label), displayArtist(song.artist)))
+        add(InfoRow(stringResource(R.string.sheets_info_album_label), displayAlbum(song.album)))
         song.albumArtist?.takeIf { it.isNotBlank() }?.let { add(InfoRow(stringResource(R.string.sheets_info_album_artist_label), it)) }
         song.trackNumber?.takeIf { it > 0 }?.let { add(InfoRow(stringResource(R.string.sheets_info_track_label), it.toString())) }
         song.discNumber?.takeIf { it > 0 }?.let { add(InfoRow(stringResource(R.string.sheets_info_disc_label), it.toString())) }

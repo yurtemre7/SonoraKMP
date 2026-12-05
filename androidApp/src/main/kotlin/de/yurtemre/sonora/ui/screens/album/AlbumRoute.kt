@@ -1,5 +1,7 @@
 package de.yurtemre.sonora.ui.screens.album
 
+import de.yurtemre.sonora.ui.components.displayArtist
+import de.yurtemre.sonora.ui.components.displayAlbum
 import de.yurtemre.sonora.jam.ranNow
 import androidx.navigation3.runtime.NavKey
 import de.yurtemre.sonora.ui.navigation.artistKeyOf
@@ -102,8 +104,8 @@ fun AlbumRoute(name: String, artist: String, onBack: () -> Unit, onNavigate: (Na
                 LazyColumn(state = listState, modifier = modifier.fillMaxSize()) {
                     item(key = "header") {
                         SpineHeader(
-                            title = a.name,
-                            subtitle = a.artist,
+                            title = displayAlbum(a.name),
+                            subtitle = displayArtist(a.artist),
                             meta = countAndDuration(tracks.size, tracks.sumOf { it.durationMs }),
                             favorite = favOverride ?: actualFav,
                             favoriteDescription = stringResource(R.string.library_cd_favorite_album),
@@ -125,7 +127,7 @@ fun AlbumRoute(name: String, artist: String, onBack: () -> Unit, onNavigate: (Na
                         items(discTracks, key = { it.id }) { song ->
                             DetailSongRow(
                                 song = song,
-                                subtitle = song.artist,
+                                subtitle = displayArtist(song.artist),
                                 trackNumber = TrackNumbers.split(song.trackNumber).second,
                                 isPlaying = player.currentSong?.id == song.id,
                                 selected = selection.isSelected(song.id),

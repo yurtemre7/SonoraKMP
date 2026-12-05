@@ -8,20 +8,20 @@ import de.yurtemre.sonora.shared.model.Song
  * artist), and songs with an unknown artist keep their album name instead of being folded away.
  */
 object AlbumGrouper {
-    const val UNKNOWN_ALBUM = "Unknown Album"
+    const val UNKNOWN_ALBUM = Placeholders.UNKNOWN_ALBUM
 
     /** Display artist that owns [song]'s album: the album-artist tag, else the primary parsed artist. */
     fun albumArtistOf(song: Song): String =
-        song.albumArtist?.trim()?.takeIf { it.isNotEmpty() } ?: ArtistParser.parse(song.artist).first()
+        song.albumArtist?.trim()?.takeIf { !Placeholders.isUnknownArtist(it) } ?: ArtistParser.parse(song.artist).first()
 
     fun build(songs: List<Song>): List<AlbumGroup> {
         val buckets = LinkedHashMap<Pair<String, String>, MutableList<Song>>()
         for (song in songs) {
-            val name = song.album.trim().ifEmpty { UNKNOWN_ALBUM }
+            val name = Placeholders.albumKey(song.album)
             buckets.getOrPut(name.lowercase() to albumArtistOf(song).lowercase()) { ArrayList() }.add(song)
         }
         return buckets.values
-            .map { AlbumGroup(it.first().album.trim().ifEmpty { UNKNOWN_ALBUM }, albumArtistOf(it.first()), sortTracks(it)) }
+            .map { AlbumGroup(Placeholders.albumKey(it.first().album), albumArtistOf(it.first()), sortTracks(it)) }
             .sortedBy { it.name.lowercase() }
     }
 
@@ -38,7 +38,7 @@ object AlbumGrouper {
     /** `buildAlbumGroup(name, artist, songs)` lookup (audit/data §5.3). */
     fun find(name: String, artist: String, songs: List<Song>): AlbumGroup {
         val albums = build(songs)
-        val nameLower = name.trim().lowercase()
+        val nameLower = Placeholders.albumKey(name).lowercase()
         val artistLower = artist.trim().lowercase()
         return albums.firstOrNull { album ->
             album.name.lowercase() == nameLower && (album.artist.lowercase() == artistLower ||

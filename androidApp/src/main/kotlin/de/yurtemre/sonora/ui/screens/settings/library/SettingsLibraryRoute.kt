@@ -6,6 +6,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Analytics
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CreateNewFolder
+import androidx.compose.material.icons.rounded.FactCheck
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Title
@@ -34,6 +35,7 @@ import de.yurtemre.sonora.shared.repo.api.LibraryRepository
 import de.yurtemre.sonora.shared.repo.api.SyncOutcome
 import de.yurtemre.sonora.shared.settings.SettingsRepository
 import de.yurtemre.sonora.ui.navigation.SettingsFormatting
+import de.yurtemre.sonora.ui.navigation.Ledger
 import de.yurtemre.sonora.ui.navigation.Stats
 import de.yurtemre.sonora.shared.platform.TreeUriPaths
 import de.yurtemre.sonora.ui.screens.settings.ChoiceRow
@@ -207,6 +209,15 @@ fun SettingsLibraryRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {}) 
                 icon = Icons.Outlined.Analytics,
                 chevron = true,
                 onClick = { onNavigate(Stats) },
+            )
+        }
+        item(key = "ledger") {
+            SettingsRow(
+                title = stringResource(R.string.ledger_title),
+                subtitle = stringResource(R.string.ledger_settings_subtitle),
+                icon = Icons.Rounded.FactCheck,
+                chevron = true,
+                onClick = { onNavigate(Ledger) },
             )
         }
     }

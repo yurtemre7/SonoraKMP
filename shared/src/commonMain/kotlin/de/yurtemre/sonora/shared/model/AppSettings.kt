@@ -2,6 +2,7 @@ package de.yurtemre.sonora.shared.model
 
 import de.yurtemre.sonora.shared.library.ArtistSplitRules
 import de.yurtemre.sonora.shared.library.GenreSplitRules
+import de.yurtemre.sonora.shared.net.OnlineFeature
 
 /**
  * Every DataStore setting of SPEC §5.3 with its default (audit/settings §1).
@@ -22,7 +23,8 @@ data class AppSettings(
     val showVisualizer: Boolean = false,
     val immersiveMode: Boolean = false,
     val useGreetingTitle: Boolean = false,
-    val userName: String = "User",
+    /** Empty = default; the UI shows the localized default name (legacy "User" is treated the same). */
+    val userName: String = "",
     val appLocale: AppLocale = AppLocale.System,
     /** 0..3 */
     val defaultStartPage: Int = 0,
@@ -63,6 +65,10 @@ data class AppSettings(
     val filterTitleArtist: Boolean = false,
     val filterTitleVideoTags: Boolean = false,
     val autoCheckUpdates: Boolean = true,
+    /** Global "Online features" switch, off by default (per device, not in backups). */
+    val onlineFeaturesEnabled: Boolean = false,
+    /** Each online feature's own switch (per device, not in backups); see [onlineFeatureEnabled]. */
+    val onlineFeatureFlags: Map<OnlineFeature, Boolean> = OnlineFeature.entries.associateWith { it.defaultEnabled },
     val updateChannel: UpdateChannel = UpdateChannel.Stable,
     val songSortBy: SongSort = SongSort.Title,
     val songSortAscending: Boolean = true,
@@ -105,11 +111,16 @@ data class AppSettings(
     /** Split genre tags such as `Rock; Pop` into several genres. */
     val genreSplitEnabled: Boolean = false,
     val genreDelimiters: Set<String> = GenreSplitRules.DEFAULT_DELIMITERS,
+    /** Collector's ledger findings the user chose to ignore (finding keys; per device, never synced). */
+    val ledgerIgnored: Set<String> = emptySet(),
     val lastUpdateCheckMs: Long = 0,
     val updateRateLimitResetMs: Long = 0,
 ) {
     val artistSplitRules: ArtistSplitRules get() = ArtistSplitRules(artistDelimiters, artistExceptions)
     val genreSplitRules: GenreSplitRules get() = GenreSplitRules(genreSplitEnabled, genreDelimiters)
+
+    /** The feature's own switch only; see `allowsOnline` for the full gate including the global switch. */
+    fun onlineFeatureEnabled(feature: OnlineFeature): Boolean = onlineFeatureFlags[feature] ?: feature.defaultEnabled
 
     companion object {
         /** Choices for [minTrackLengthSeconds] (0 = off). */

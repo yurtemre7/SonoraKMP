@@ -49,10 +49,10 @@ data class TagEdit(
     private fun positiveOrNull(s: String): Int? = s.trim().toIntOrNull()?.takeIf { it > 0 }
 
     companion object {
-        private fun visible(value: String, placeholder: String) = if (value == placeholder) "" else value
+        private fun visible(value: String, placeholder: String) = if (value.isBlank() || value == placeholder) "" else value
 
-        const val UNKNOWN_ARTIST = "Unknown Artist"
-        const val UNKNOWN_ALBUM = "Unknown Album"
+        const val UNKNOWN_ARTIST = Placeholders.UNKNOWN_ARTIST
+        const val UNKNOWN_ALBUM = Placeholders.UNKNOWN_ALBUM
 
         fun from(song: Song, lyrics: String = "") = TagEdit(
             title = song.title,

@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
+import de.yurtemre.sonora.shared.net.OnlineFeature
 
 /** Every DataStore key of SPEC §5.3 (file `sonora_settings`), names identical to Flutter where they exist. */
 object SettingsKeys {
@@ -58,6 +59,20 @@ object SettingsKeys {
     val AUTO_CHECK_UPDATES = booleanPreferencesKey("auto_check_updates")
     val UPDATE_CHANNEL = stringPreferencesKey("update_channel")
 
+    /**
+     * Global "Online features" switch (ROADMAP §3.2), default off. Per device and deliberately NOT in backups or Device
+     * sync (see `SettingsWhitelist`): restoring a backup must never switch network access on.
+     */
+    val ONLINE_FEATURES_ENABLED = booleanPreferencesKey("online_features_enabled")
+
+    /**
+     * A feature's own switch. [OnlineFeature.UpdateCheck] keeps its existing [AUTO_CHECK_UPDATES] key; every other
+     * feature gets `online_feature_<name>`. Same backup rule as [ONLINE_FEATURES_ENABLED].
+     */
+    fun onlineFeature(feature: OnlineFeature) =
+        if (feature == OnlineFeature.UpdateCheck) AUTO_CHECK_UPDATES
+        else booleanPreferencesKey("online_feature_${feature.storageName}")
+
     /** Legacy (≤ 1.28) boolean; read only to migrate to [UPDATE_CHANNEL]. */
     val INCLUDE_PRERELEASES = booleanPreferencesKey("include_prereleases")
     val SONG_SORT_BY = stringPreferencesKey("song_sort_by")
@@ -109,6 +124,8 @@ object SettingsKeys {
     val ARTIST_EXCEPTIONS = stringSetPreferencesKey("artist_exceptions")
     val GENRE_SPLIT_ENABLED = booleanPreferencesKey("genre_split_enabled")
     val GENRE_DELIMITERS = stringSetPreferencesKey("genre_delimiters")
+    /** Collector's ledger: finding keys the user ignored (per device, not synced). */
+    val LEDGER_IGNORED = stringSetPreferencesKey("ledger_ignored")
     val COLORLESS_ARTWORK_PATHS = stringSetPreferencesKey("colorless_artwork_paths")
     val LAST_UPDATE_CHECK_MS = longPreferencesKey("last_update_check_ms")
     val UPDATE_RATE_LIMIT_RESET_MS = longPreferencesKey("update_rate_limit_reset_ms")

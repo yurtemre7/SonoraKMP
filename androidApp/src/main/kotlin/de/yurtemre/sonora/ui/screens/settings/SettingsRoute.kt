@@ -6,6 +6,7 @@ import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material.icons.outlined.PrivacyTip
 import androidx.compose.material.icons.rounded.BugReport
+import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.LibraryMusic
@@ -28,9 +29,11 @@ import de.yurtemre.sonora.ui.navigation.SettingsData
 import de.yurtemre.sonora.ui.navigation.SettingsGeneral
 import de.yurtemre.sonora.ui.navigation.SettingsInfo
 import de.yurtemre.sonora.ui.navigation.SettingsLibrary
+import de.yurtemre.sonora.ui.navigation.SettingsOnline
 import de.yurtemre.sonora.ui.navigation.SettingsPlayback
 import de.yurtemre.sonora.ui.navigation.SettingsUpdates
 import de.yurtemre.sonora.ui.screens.settings.general.startPageLabel
+import de.yurtemre.sonora.ui.screens.settings.online.enabledOnlineExtras
 import org.koin.compose.koinInject
 
 /**
@@ -73,6 +76,14 @@ fun SettingsRoute(
                 stringResource(R.string.settings_hub_connect_title), icon = Icons.Rounded.Devices,
                 subtitle = stringResource(R.string.settings_hub_connect_subtitle), chevron = true,
                 onClick = { onNavigate(SettingsConnect) },
+            )
+        }
+        item(key = "online") {
+            SettingsRow(
+                stringResource(R.string.online_title), icon = Icons.Rounded.Cloud,
+                subtitle = if (!settings.onlineFeaturesEnabled) stringResource(R.string.online_hub_subtitle_off)
+                else stringResource(R.string.online_hub_subtitle_on, settings.enabledOnlineExtras()),
+                chevron = true, onClick = { onNavigate(SettingsOnline) },
             )
         }
 

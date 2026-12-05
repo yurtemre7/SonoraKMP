@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import de.yurtemre.sonora.shared.audio.TransitionFade
 import de.yurtemre.sonora.shared.model.*
+import de.yurtemre.sonora.shared.net.OnlineFeature
 import de.yurtemre.sonora.shared.settings.SettingsKeys as K
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -127,6 +128,8 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
     suspend fun setArtistExceptions(v: Set<String>) = put { it[K.ARTIST_EXCEPTIONS] = v }
     suspend fun setGenreSplitEnabled(v: Boolean) = put { it[K.GENRE_SPLIT_ENABLED] = v }
     suspend fun setGenreDelimiters(v: Set<String>) = put { it[K.GENRE_DELIMITERS] = v }
+    suspend fun addLedgerIgnored(key: String) = put { it[K.LEDGER_IGNORED] = (it[K.LEDGER_IGNORED] ?: emptySet()) + key }
+    suspend fun clearLedgerIgnored() = put { it.remove(K.LEDGER_IGNORED) }
     suspend fun resetArtistSplitting() = put {
         it.remove(K.ARTIST_DELIMITERS)
         it.remove(K.ARTIST_EXCEPTIONS)
@@ -144,6 +147,8 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
     suspend fun setPostponeSyncUntil(ms: Long) = put { it[K.POSTPONE_SYNC_UNTIL] = ms }
     suspend fun setOnboardingCompleted(v: Boolean) = put { it[K.ONBOARDING_COMPLETED] = v }
     suspend fun setAutoCheckUpdates(v: Boolean) = put { it[K.AUTO_CHECK_UPDATES] = v }
+    suspend fun setOnlineFeaturesEnabled(v: Boolean) = put { it[K.ONLINE_FEATURES_ENABLED] = v }
+    suspend fun setOnlineFeatureEnabled(feature: OnlineFeature, v: Boolean) = put { it[K.onlineFeature(feature)] = v }
     suspend fun setUpdateChannel(v: UpdateChannel) = put { it[K.UPDATE_CHANNEL] = v.storageName; it.remove(K.INCLUDE_PRERELEASES) }
     suspend fun setLastUpdateCheckMs(v: Long) = put { it[K.LAST_UPDATE_CHECK_MS] = v }
     suspend fun setUpdateRateLimitResetMs(v: Long) = put { it[K.UPDATE_RATE_LIMIT_RESET_MS] = v }
@@ -225,6 +230,8 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
                 filterTitleArtist = p[K.FILTER_TITLE_ARTIST] ?: d.filterTitleArtist,
                 filterTitleVideoTags = p[K.FILTER_TITLE_VIDEO_TAGS] ?: d.filterTitleVideoTags,
                 autoCheckUpdates = p[K.AUTO_CHECK_UPDATES] ?: d.autoCheckUpdates,
+                onlineFeaturesEnabled = p[K.ONLINE_FEATURES_ENABLED] ?: d.onlineFeaturesEnabled,
+                onlineFeatureFlags = OnlineFeature.entries.associateWith { p[K.onlineFeature(it)] ?: it.defaultEnabled },
                 updateChannel = UpdateChannel.fromStored(p[K.UPDATE_CHANNEL], p[K.INCLUDE_PRERELEASES]),
                 songSortBy = SongSort.fromStorage(p[K.SONG_SORT_BY]),
                 songSortAscending = p[K.SONG_SORT_ASCENDING] ?: d.songSortAscending,
@@ -256,6 +263,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
                 onboardingCompleted = p[K.ONBOARDING_COMPLETED] ?: d.onboardingCompleted,
                 colorlessArtworkPaths = p[K.COLORLESS_ARTWORK_PATHS] ?: d.colorlessArtworkPaths,
                 excludedFolders = p[K.EXCLUDED_FOLDERS] ?: d.excludedFolders,
+                ledgerIgnored = p[K.LEDGER_IGNORED] ?: d.ledgerIgnored,
                 minTrackLengthSeconds = (p[K.MIN_TRACK_LENGTH_SECONDS] ?: d.minTrackLengthSeconds).coerceAtLeast(0),
                 honourNomedia = p[K.HONOUR_NOMEDIA] ?: d.honourNomedia,
                 artistDelimiters = p[K.ARTIST_DELIMITERS] ?: d.artistDelimiters,

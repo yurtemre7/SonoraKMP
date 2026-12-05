@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ledger_title">Koleksiyoncu defteri</string>
+    <string name="ledger_settings_subtitle">Kopyalar, eksik parçalar ve eksik kapak görselleri</string>
+    <string name="ledger_empty_title">Henüz şarkı yok</string>
+    <string name="ledger_empty_subtitle">Müzik klasörünü tara, defter dolsun.</string>
+    <string name="ledger_clean_title">Düzeltilecek bir şey yok</string>
+    <string name="ledger_clean_subtitle">Kitaplığın derli toplu görünüyor.</string>
+    <string name="ledger_lyrics_title">Söz kapsamı</string>
+    <string name="ledger_lyrics_value">Şarkıların %%%1$d’inde söz var (%3$d şarkıdan %2$d)</string>
+    <string name="ledger_dup_title">Kopyalar</string>
+    <string name="ledger_dup_hint">Başlık ve sanatçı aynı, süreler 2 saniye içinde.</string>
+    <string name="ledger_split_title">Bölünmüş albümler</string>
+    <string name="ledger_split_hint">Tek albüm adı birkaç albüm olarak görünüyor.</string>
+    <string name="ledger_gap_title">Parça numarası boşlukları</string>
+    <string name="ledger_gap_hint">Parça numaralarını atlayan albümler.</string>
+    <string name="ledger_art_title">Eksik kapak görseli</string>
+    <string name="ledger_art_hint">Kapak görseli olmayan şarkılar.</string>
+    <string name="ledger_bitrate_title">Düşük bit hızı</string>
+    <string name="ledger_bitrate_hint">128 kbps altında.</string>
+    <string name="ledger_rg_title">ReplayGain etiketi yok</string>
+    <string name="ledger_rg_hint">Taranmış ama kazanç etiketi olmayan şarkılar.</string>
+    <plurals name="ledger_dup_sub">
+        <item quantity="one">%1$s, %2$d kopya</item>
+        <item quantity="other">%1$s, %2$d kopya</item>
+    </plurals>
+    <string name="ledger_split_sub_artists">Albüm sanatçıları: %1$s</string>
+    <string name="ledger_split_sub_folders">Klasörler: %1$s</string>
+    <string name="ledger_gap_sub">%1$s, eksik: %2$s</string>
+    <string name="ledger_bitrate_sub">%1$s, bit hızı %2$s kbps</string>
+    <string name="ledger_show_desc">%1$s öğesini göster</string>
+    <string name="ledger_ignore_desc">%1$s öğesini yok say</string>
+    <string name="ledger_ignored_done">Yok sayıldı</string>
+    <string name="ledger_restore">Geri al</string>
+    <plurals name="ledger_ignored_count">
+        <item quantity="one">%d bulgu yok sayıldı</item>
+        <item quantity="other">%d bulgu yok sayıldı</item>
+    </plurals>
+</resources>

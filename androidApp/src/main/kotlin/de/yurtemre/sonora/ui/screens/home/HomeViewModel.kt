@@ -14,6 +14,7 @@ import de.yurtemre.sonora.shared.model.ArtistGroup
 import de.yurtemre.sonora.shared.model.ArtistSort
 import de.yurtemre.sonora.shared.model.Playlist
 import de.yurtemre.sonora.shared.model.PlaylistSort
+import de.yurtemre.sonora.shared.library.Placeholders
 import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.shared.model.SongActivityView
 import de.yurtemre.sonora.shared.model.SongSort
@@ -69,8 +70,6 @@ data class HomeTabState(
     val totalDurationMs: Long get() = songs.sumOf { it.durationMs }
 }
 
-const val DEFAULT_NAME = "User"
-
 data class HomeHeaderState(val userName: String? = null, val isSyncing: Boolean = false)
 
 class HomeViewModel(
@@ -86,7 +85,7 @@ class HomeViewModel(
     private val settings = settingsRepo.settings.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     val header: StateFlow<HomeHeaderState> = combine(settingsRepo.settings, library.isSyncing) { s, syncing ->
-        HomeHeaderState(s.userName.trim().ifEmpty { DEFAULT_NAME }, syncing)
+        HomeHeaderState(s.userName.trim().takeUnless { Placeholders.isDefaultUserName(it) }, syncing)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeHeaderState())
 
     private data class Lib(val songs: List<Song>, val albums: List<AlbumGroup>, val artists: List<ArtistGroup>, val index: LibrarySearchIndex)

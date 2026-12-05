@@ -1,5 +1,6 @@
 package de.yurtemre.sonora.ui.screens.nowplaying
 
+import de.yurtemre.sonora.ui.components.displayAlbum
 import androidx.compose.foundation.layout.fillMaxSize
 import de.yurtemre.sonora.ui.components.displayTitle
 import androidx.compose.foundation.lazy.LazyColumn
@@ -82,7 +83,7 @@ fun RelatedView(
             }
             items(artist, key = { "r-${it.id}" }) { s ->
                 SongRow(
-                    title = s.displayTitle(), artist = s.album, durationMs = s.durationMs, artwork = s.artworkPath, showArtwork = true,
+                    title = s.displayTitle(), artist = displayAlbum(s.album), durationMs = s.durationMs, artwork = s.artworkPath, showArtwork = true,
                     onClick = { haptics.performHapticFeedback(HapticFeedbackType.ContextClick); onPlay(s, artist) },
                     swipeActions = de.yurtemre.sonora.ui.components.rememberQueueSwipeActions(s, null),
                     modifier = Modifier.animateItem(),

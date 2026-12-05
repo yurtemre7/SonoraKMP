@@ -1,5 +1,6 @@
 package de.yurtemre.sonora.shared.update
 
+import de.yurtemre.sonora.shared.net.OnlineClient
 import de.yurtemre.sonora.shared.repo.api.Clock
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
@@ -25,6 +26,8 @@ class GitHubReleasesClient(
     private val clock: Clock,
     val repo: String = DEFAULT_REPO,
     private val baseUrl: String = "https://api.github.com",
+    /** The shared online User-Agent, `OnlineClient.userAgent(version)`. */
+    private val userAgent: String = OnlineClient.userAgent("dev"),
 ) {
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
 
@@ -50,7 +53,7 @@ class GitHubReleasesClient(
         val resp: HttpResponse = http.get(url) {
             header(HttpHeaders.Accept, accept)
             header("X-GitHub-Api-Version", "2022-11-28")
-            header(HttpHeaders.UserAgent, USER_AGENT)
+            header(HttpHeaders.UserAgent, userAgent)
             if (perPage != null) parameter("per_page", perPage)
         }
         val reset = RateLimit.resetAtMs(resp.status, resp.headers, clock.nowMs())
@@ -75,7 +78,6 @@ class GitHubReleasesClient(
 
     companion object {
         const val DEFAULT_REPO = "yurtemre7/SonoraKMP"
-        const val USER_AGENT = "Sonora-Android"
         const val NIGHTLY_TAG = "nightly"
     }
 }
