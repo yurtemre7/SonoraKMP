@@ -250,6 +250,20 @@ class JamViewModel(
         viewModelScope.launch { jam.join(address.host, address.port, f.code, name) }
     }
 
+    /** A scanned QR code: joins that host with its code, like typing the address and the 6th digit. */
+    fun joinFromQr(link: de.yurtemre.sonora.ui.join.JoinLink.Jam) {
+        form = form.copy(
+            selectedName = null,
+            manualText = "${link.host}:${link.port}",
+            manualToggled = true,
+            addressInvalid = false,
+            needJam = false,
+            rejoin = null,
+            code = link.code,
+        )
+        submit()
+    }
+
     /** After a Wi-Fi change: back to the join screen, aimed at the same host; the code is needed again. */
     fun rejoin() {
         val target = (jam.state.value as? JamUiState.Ended)?.rejoin ?: return

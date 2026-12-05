@@ -217,6 +217,14 @@ The root is a hub of focused sub pages (icon + one live line each), grouped unde
 - **About**: Updates (check, automatic checks, channel, changelog); Info and support (version, licenses, community).
   Developer tools appear in debug builds only.
 
+QR joining (Jam host screen, device sync sender screen, and a "Scan QR code" button on both join screens): the host
+shows a QR card (black modules on a white square with a quiet zone in every theme, 220 dp, one-line caption) between the
+code and the address note; it changes with the code and is hidden once the code is used up. The scanner is a plain
+settings-style screen: first an explanation of why the camera is needed ("used only to scan a join code, never to take
+or save photos") with *Allow camera* and *Enter code instead*; once allowed a square camera preview, a hint and
+errors for a wrong or unknown code in the error card. Denied: an explanation with *Open settings* and *Enter code
+instead*. Buttons are at least 48 dp; the camera runs only while the scanner is open.
+
 A setting lives where its subject is, not where it was first built: start page is General, Jam options are under
 Connect and share, the reset lives with data, not with the version info.
 

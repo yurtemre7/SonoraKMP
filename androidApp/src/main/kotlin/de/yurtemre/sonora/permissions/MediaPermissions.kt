@@ -28,6 +28,9 @@ object MediaPermissions {
 
     fun hasLocalNetwork(context: Context): Boolean = localNetwork?.let { granted(context, it) } ?: true
 
+    /** QR join (camera only while the scanner is open); denied → the 6-digit code is typed instead. */
+    fun hasCamera(context: Context): Boolean = granted(context, Manifest.permission.CAMERA)
+
     fun hasAudio(context: Context): Boolean = granted(context, audio)
 
     /** Below API 33 notifications need no runtime grant. */
