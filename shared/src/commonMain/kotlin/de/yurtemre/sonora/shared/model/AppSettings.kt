@@ -103,6 +103,10 @@ data class AppSettings(
     val mfxCustomEqEnabled: Boolean = false,
     /** null = unset (`mfx_customEqGains`). */
     val mfxCustomEqGains: List<Double>? = null,
+    /** Parametric EQ on (KMP-only key `parametric_eq_enabled`). */
+    val parametricEqEnabled: Boolean = false,
+    /** Parametric EQ profile as AutoEQ `ParametricEQ.txt` text (KMP-only key `parametric_eq_profile`); null = unset. */
+    val parametricEqProfile: String? = null,
     val scanFolderPath: String? = null,
     val scanFolderUri: String? = null,
     val lastSyncTimestampMs: Long? = null,

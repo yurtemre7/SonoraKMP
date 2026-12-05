@@ -102,6 +102,11 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
     suspend fun setMfxCustomEqGains(v: List<Double>?) = put {
         if (v == null) it.remove(K.MFX_CUSTOM_EQ_GAINS) else it[K.MFX_CUSTOM_EQ_GAINS] = json.encodeToString(v)
     }
+    suspend fun setParametricEqEnabled(v: Boolean) = put { it[K.PARAMETRIC_EQ_ENABLED] = v }
+    /** Stores the profile as AutoEQ text (null clears it). */
+    suspend fun setParametricEqProfile(v: String?) = put {
+        if (v == null) it.remove(K.PARAMETRIC_EQ_PROFILE) else it[K.PARAMETRIC_EQ_PROFILE] = v
+    }
 
     // ---- Library / display ----
     suspend fun setFilterTitleFeatures(v: Boolean) = put { it[K.FILTER_TITLE_FEATURES] = v }
@@ -276,6 +281,8 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
                 mfxCustomEqGains = p[K.MFX_CUSTOM_EQ_GAINS]?.let {
                     runCatching { json.decodeFromString<List<Double>>(it) }.getOrNull()
                 },
+                parametricEqEnabled = p[K.PARAMETRIC_EQ_ENABLED] ?: d.parametricEqEnabled,
+                parametricEqProfile = p[K.PARAMETRIC_EQ_PROFILE],
                 scanFolderPath = p[K.SCAN_FOLDER_PATH],
                 scanFolderUri = p[K.SCAN_FOLDER_URI],
                 lastSyncTimestampMs = p[K.LAST_SYNC_TIMESTAMP],
