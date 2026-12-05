@@ -141,6 +141,9 @@ object SettingsKeys {
     val SCAN_LOUDNESS = booleanPreferencesKey("scan_loudness")
     /** KMP-only, per device (not in backups): relative paths in M3U export. */
     val M3U_RELATIVE_PATHS = booleanPreferencesKey("m3u_relative_paths")
+    /** KMP-only, per device (not in backups): CUE sheet discovery and virtual tracks (off by default). */
+    val CUE_SCAN = booleanPreferencesKey("cue_scan")
+    val CUE_SINGLE_FILE = booleanPreferencesKey("cue_single_file")
     /** Artist and genre splitting rules (KMP-only, not in backups). An absent key means the built-in defaults. */
     val ARTIST_DELIMITERS = stringSetPreferencesKey("artist_delimiters")
     val ARTIST_EXCEPTIONS = stringSetPreferencesKey("artist_exceptions")

@@ -144,6 +144,8 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
     suspend fun setHonourNomedia(v: Boolean) = put { it[K.HONOUR_NOMEDIA] = v }
     suspend fun setScanLoudness(v: Boolean) = put { it[K.SCAN_LOUDNESS] = v }
     suspend fun setM3uRelativePaths(v: Boolean) = put { it[K.M3U_RELATIVE_PATHS] = v }
+    suspend fun setCueScan(v: Boolean) = put { it[K.CUE_SCAN] = v }
+    suspend fun setCueSingleFile(v: Boolean) = put { it[K.CUE_SINGLE_FILE] = v }
 
     /** The folder an exported M3U is assumed to be saved in (the music root) when relative paths are on, else null. */
     suspend fun m3uExportBase(): String? = settings.first().let { if (it.m3uRelativePaths) it.scanFolderPath else null }
@@ -301,6 +303,8 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
                 honourNomedia = p[K.HONOUR_NOMEDIA] ?: d.honourNomedia,
                 scanLoudness = p[K.SCAN_LOUDNESS] ?: d.scanLoudness,
                 m3uRelativePaths = p[K.M3U_RELATIVE_PATHS] ?: d.m3uRelativePaths,
+                cueScan = p[K.CUE_SCAN] ?: d.cueScan,
+                cueSingleFile = p[K.CUE_SINGLE_FILE] ?: d.cueSingleFile,
                 artistDelimiters = p[K.ARTIST_DELIMITERS] ?: d.artistDelimiters,
                 artistExceptions = p[K.ARTIST_EXCEPTIONS] ?: d.artistExceptions,
                 genreSplitEnabled = p[K.GENRE_SPLIT_ENABLED] ?: d.genreSplitEnabled,

@@ -192,6 +192,29 @@ data class SongCueEntity(
     val source: String,
 )
 
+/**
+ * One virtual track of a CUE sheet (roadmap rank 46): a slice [startMs]..[endMs] (null = end of file) of the audio
+ * file [filePath]. [virtualId] is negative (own id space, see `CueVirtualSongs.virtualId`) and the row replaces the
+ * parent file in the library while the CUE sheets setting is on. [source] is `cue` (chapters may reuse the table).
+ * Rebuilt from the sheets on every sync; not part of backup v1.
+ */
+@Entity(tableName = "cue_tracks", indices = [Index("file_path")])
+data class CueTrackEntity(
+    @PrimaryKey @ColumnInfo(name = "virtual_id") val virtualId: Long,
+    @ColumnInfo(name = "file_path") val filePath: String,
+    @ColumnInfo(name = "cue_path") val cuePath: String,
+    @ColumnInfo(name = "track_no") val trackNo: Int,
+    val title: String?,
+    val artist: String?,
+    val album: String?,
+    @ColumnInfo(name = "album_artist") val albumArtist: String?,
+    val genre: String?,
+    val year: Int?,
+    @ColumnInfo(name = "start_ms") val startMs: Long,
+    @ColumnInfo(name = "end_ms") val endMs: Long?,
+    val source: String,
+)
+
 /** A user-defined rule-based playlist; [rulesJson] is `SmartRulesJson`. Not part of backup v1. */
 @Entity(tableName = "smart_playlists")
 data class SmartPlaylistEntity(

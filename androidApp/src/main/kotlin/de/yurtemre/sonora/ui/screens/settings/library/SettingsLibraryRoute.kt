@@ -6,6 +6,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Analytics
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CreateNewFolder
+import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.FactCheck
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.FileDownload
@@ -199,6 +200,33 @@ fun SettingsLibraryRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {}) 
                 onCheckedChange = { v -> scope.launch { settingsRepository.setM3uRelativePaths(v) } },
                 icon = Icons.Rounded.FileDownload,
                 subtitle = stringResource(R.string.settings_library_m3u_relative_sub),
+            )
+        }
+        // CUE sheets: only a folder picked with the folder picker (SAF) can be read; off by default.
+        item(key = "cue_scan") {
+            SwitchRow(
+                title = stringResource(R.string.settings_library_cue_scan),
+                checked = settings.cueScan,
+                onCheckedChange = { v ->
+                    scope.launch {
+                        settingsRepository.setCueScan(v)
+                        if (v) runSync()
+                    }
+                },
+                icon = Icons.Rounded.Album,
+                subtitle = stringResource(
+                    if (settings.scanFolderUri == null) R.string.settings_library_cue_scan_needs_folder else R.string.settings_library_cue_scan_sub,
+                ),
+            )
+        }
+        item(key = "cue_single_file") {
+            SwitchRow(
+                title = stringResource(R.string.settings_library_cue_single_file),
+                checked = settings.cueSingleFile,
+                onCheckedChange = { v -> scope.launch { settingsRepository.setCueSingleFile(v) } },
+                icon = Icons.Rounded.Album,
+                subtitle = stringResource(R.string.settings_library_cue_single_file_sub),
+                enabled = settings.cueScan,
             )
         }
         artistSplittingSection(

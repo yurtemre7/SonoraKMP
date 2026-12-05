@@ -216,54 +216,57 @@ fun SongInfoSheet(song: Song, onDismiss: () -> Unit) {
                     item(key = "g_audio") { GroupTitle(stringResource(R.string.sheets_info_group_audio)) }
                     audio.forEach { row -> item(key = "a_${row.label}") { ValueRow(row) { copy(row.value) } } }
                 }
-                item(key = "g_cue") { GroupTitle(stringResource(R.string.sheets_cue_group)) }
-                suggestion?.let { start ->
-                    item(key = "cue_suggestion") {
-                        SuggestionRow(
-                            text = stringResource(R.string.sheets_cue_suggested, DurationFormat.clockMs(start)),
-                            onAccept = {
-                                suggestion = null
-                                scope.launch(NonCancellable) { cueRepo.acceptSuggestion(song.id, song.filePath) }
-                                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                                snack(cueSaved)
-                            },
-                            onDismiss = {
-                                suggestion = null
-                                scope.launch(NonCancellable) { cueRepo.dismissSuggestion(song.id, song.filePath) }
-                            },
+                // CUE virtual tracks (negative id) are slices of a file already; the cue editor is for whole files.
+                if (song.id >= 0) {
+                    item(key = "g_cue") { GroupTitle(stringResource(R.string.sheets_cue_group)) }
+                    suggestion?.let { start ->
+                        item(key = "cue_suggestion") {
+                            SuggestionRow(
+                                text = stringResource(R.string.sheets_cue_suggested, DurationFormat.clockMs(start)),
+                                onAccept = {
+                                    suggestion = null
+                                    scope.launch(NonCancellable) { cueRepo.acceptSuggestion(song.id, song.filePath) }
+                                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                                    snack(cueSaved)
+                                },
+                                onDismiss = {
+                                    suggestion = null
+                                    scope.launch(NonCancellable) { cueRepo.dismissSuggestion(song.id, song.filePath) }
+                                },
+                            )
+                        }
+                    }
+                    item(key = "cue_start") {
+                        CueRow(
+                            label = stringResource(R.string.sheets_cue_start_label),
+                            value = cue?.startMs?.takeIf { it > 0 }?.let(::cueTime),
+                            canSet = playingThis,
+                            onSet = { applyCue(CuePoints.withStart(cue, currentFileMs(), song.durationMs)) },
+                            onClear = { clearCue(CuePoints.clearStart(cue)) },
                         )
                     }
-                }
-                item(key = "cue_start") {
-                    CueRow(
-                        label = stringResource(R.string.sheets_cue_start_label),
-                        value = cue?.startMs?.takeIf { it > 0 }?.let(::cueTime),
-                        canSet = playingThis,
-                        onSet = { applyCue(CuePoints.withStart(cue, currentFileMs(), song.durationMs)) },
-                        onClear = { clearCue(CuePoints.clearStart(cue)) },
-                    )
-                }
-                item(key = "cue_end") {
-                    CueRow(
-                        label = stringResource(R.string.sheets_cue_end_label),
-                        value = cue?.endMs?.let(::cueTime),
-                        canSet = playingThis,
-                        onSet = { applyCue(CuePoints.withEnd(cue, currentFileMs(), song.durationMs)) },
-                        onClear = { clearCue(CuePoints.clearEnd(cue)) },
-                    )
-                }
-                item(key = "cue_hint") {
-                    val hint = when {
-                        JamClipPolicy.jamActive -> R.string.sheets_cue_hint_jam
-                        !playingThis -> R.string.sheets_cue_hint_play
-                        else -> R.string.sheets_cue_applies
+                    item(key = "cue_end") {
+                        CueRow(
+                            label = stringResource(R.string.sheets_cue_end_label),
+                            value = cue?.endMs?.let(::cueTime),
+                            canSet = playingThis,
+                            onSet = { applyCue(CuePoints.withEnd(cue, currentFileMs(), song.durationMs)) },
+                            onClear = { clearCue(CuePoints.clearEnd(cue)) },
+                        )
                     }
-                    Text(
-                        stringResource(hint),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
-                    )
+                    item(key = "cue_hint") {
+                        val hint = when {
+                            JamClipPolicy.jamActive -> R.string.sheets_cue_hint_jam
+                            !playingThis -> R.string.sheets_cue_hint_play
+                            else -> R.string.sheets_cue_applies
+                        }
+                        Text(
+                            stringResource(hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
+                        )
+                    }
                 }
                 item(key = "bottom") { Spacer(Modifier.navigationBarsPadding().padding(bottom = 16.dp)) }
             }

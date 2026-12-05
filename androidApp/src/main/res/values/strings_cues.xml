@@ -16,4 +16,9 @@
     <string name="sheets_cue_suggested">Suggested start: %1$s</string>
     <string name="sheets_cue_accept">Accept</string>
     <string name="sheets_cue_dismiss">Dismiss</string>
+    <string name="settings_library_cue_scan">CUE sheets</string>
+    <string name="settings_library_cue_scan_sub">Read .cue files in the folder you picked. Each track replaces its album file in the library.</string>
+    <string name="settings_library_cue_scan_needs_folder">Needs a music folder picked with the folder picker.</string>
+    <string name="settings_library_cue_single_file">Show as single file</string>
+    <string name="settings_library_cue_single_file_sub">Keep a CUE album as one song instead of its tracks.</string>
 </resources>

@@ -16,4 +16,9 @@
     <string name="sheets_cue_suggested">Önerilen başlangıç: %1$s</string>
     <string name="sheets_cue_accept">Kabul et</string>
     <string name="sheets_cue_dismiss">Reddet</string>
+    <string name="settings_library_cue_scan">CUE dosyaları</string>
+    <string name="settings_library_cue_scan_sub">Seçtiğiniz klasördeki .cue dosyalarını okur. Her parça, kitaplıkta albüm dosyasının yerini alır.</string>
+    <string name="settings_library_cue_scan_needs_folder">Klasör seçiciyle seçilmiş bir müzik klasörü gerekir.</string>
+    <string name="settings_library_cue_single_file">Tek dosya olarak göster</string>
+    <string name="settings_library_cue_single_file_sub">CUE albümünü parçalara bölmeden tek şarkı olarak tutar.</string>
 </resources>
