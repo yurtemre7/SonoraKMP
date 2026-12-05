@@ -323,6 +323,10 @@ interface PlayEventDao {
     @Query("SELECT * FROM play_events ORDER BY id") suspend fun getAll(): List<PlayEventEntity>
     @Query("SELECT COUNT(*) FROM play_events") suspend fun count(): Int
 
+    /** Where the song was left through "next" (cue suggestions), newest first, bounded by [limit]. */
+    @Query("SELECT end_position_ms FROM play_events WHERE song_id = :songId AND reason = :reason ORDER BY id DESC LIMIT :limit")
+    suspend fun endPositions(songId: Long, reason: Int, limit: Int): List<Long>
+
     /** Bounded delete (index on `started_at_ms`): at most [limit] rows older than [cutoffMs]; returns the rows removed. */
     @Query("DELETE FROM play_events WHERE id IN (SELECT id FROM play_events WHERE started_at_ms < :cutoffMs LIMIT :limit)")
     suspend fun deleteOlderThan(cutoffMs: Long, limit: Int): Int

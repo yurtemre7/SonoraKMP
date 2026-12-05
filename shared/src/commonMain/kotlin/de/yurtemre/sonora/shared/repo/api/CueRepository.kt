@@ -14,5 +14,17 @@ interface CueRepository {
     /** Stores [range] as the user's cue of the song; null clears it. [filePath] enables the D-49 relink. */
     suspend fun setUserCue(songId: Long, filePath: String, range: CueRange?)
 
+    /**
+     * Start offset (file ms) suggested from skip history, or null. Computed on demand (never on the playback path):
+     * stores a `suggested` row when the rule fires and the song has no user cue and no dismissal.
+     */
+    suspend fun suggestedStart(songId: Long, filePath: String, durationMs: Long): Long?
+
+    /** Turns the stored suggestion into the user's start cue. */
+    suspend fun acceptSuggestion(songId: Long, filePath: String)
+
+    /** Drops the suggestion and remembers the dismissal so it is not suggested again. */
+    suspend fun dismissSuggestion(songId: Long, filePath: String)
+
     suspend fun clearAll()
 }
