@@ -209,6 +209,8 @@ class FakeLink(offsetMs: Long? = null) : JamGuestLink {
     override val frames: Flow<JamFrame> = channel.receiveAsFlow()
     override val clock = ClockSync().apply { offsetMs?.let { addSample(sentMs = 0, hostMs = it, receivedMs = 0) } }
     val sent = mutableListOf<JamFrame>()
+    /** This guest's id in the Jam (what the host's `auxGuestId` names). */
+    override var guestId: String = ""
     var closed = false
     /** Frames the outbox still takes (null: all); a refused frame is not recorded in [sent]. */
     var accepts: Int? = null

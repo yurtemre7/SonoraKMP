@@ -3,6 +3,7 @@ package de.yurtemre.sonora.ui.screens.jam
 import de.yurtemre.sonora.jam.HostSession
 import de.yurtemre.sonora.jam.JamControls
 import de.yurtemre.sonora.jam.JamUiState
+import de.yurtemre.sonora.shared.jam.JamRecap
 import de.yurtemre.sonora.shared.jam.JamSettings
 import de.yurtemre.sonora.shared.model.Song
 import java.io.IOException
@@ -11,6 +12,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 /** Records every call; the test drives [state] like the real controller would. */
 class FakeJamControls : JamControls {
     override val state = MutableStateFlow<JamUiState>(JamUiState.Idle)
+    override val recap = MutableStateFlow<JamRecap?>(null)
     val calls = mutableListOf<String>()
     val joins = mutableListOf<List<Any>>()
     val hosts = mutableListOf<JamSettings>()
@@ -42,6 +44,10 @@ class FakeJamControls : JamControls {
     override fun setGuestsCanControl(allowed: Boolean) { calls += "canControl=$allowed" }
     override fun kick(guestId: String) { calls += "kick=$guestId" }
     override fun newCode() { calls += "newCode" }
+    override fun passAux(guestId: String) { calls += "passAux=$guestId" }
+    override fun takeAux() { calls += "takeAux" }
+    override fun dismissRecap() { calls += "dismissRecap"; recap.value = null }
+    override suspend fun saveRecapAsPlaylist(name: String): Int { calls += "saveRecap=$name"; return 0 }
     override fun resumeAfterSystemPause() { calls += "resume" }
     override fun requestPlay() { calls += "play" }
     override fun requestPause() { calls += "pause" }

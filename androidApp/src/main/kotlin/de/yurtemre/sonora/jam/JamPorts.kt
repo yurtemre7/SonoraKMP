@@ -28,6 +28,9 @@ interface JamGuestLink {
     /** Owned by the connection's ping loop: read it inside `synchronized(clock)`. */
     val clock: ClockSync
 
+    /** This guest's id in the Jam (the host's `auxGuestId` names it); blank when a link does not know it. */
+    val guestId: String get() = ""
+
     /** Queues [frame]; false when it was not queued (closed, or a burst filled the outbox: never a disconnect). */
     fun send(frame: JamFrame): Boolean
 
@@ -63,6 +66,7 @@ class ClientGuestConnector(private val client: JamClient) : JamGuestConnector {
     private class Link(val connection: JamConnection) : JamGuestLink {
         override val frames get() = connection.frames
         override val clock get() = connection.clockSync
+        override val guestId get() = connection.guestId
         override fun send(frame: JamFrame) = connection.send(frame)
         override fun close() = connection.close()
     }

@@ -167,6 +167,8 @@ fun JamRoute(join: Boolean, host: JamSettings?, onBack: () -> Unit, onOpenPlayer
             JamHostScreen(
                 s,
                 onKick = vm::requestKick,
+                onPassAux = vm::passAux,
+                onTakeAux = vm::takeAux,
                 onCanAdd = vm::setGuestsCanAdd,
                 onCanControl = vm::setGuestsCanControl,
                 onNewCode = vm::newCode,
