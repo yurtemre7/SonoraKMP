@@ -31,7 +31,23 @@ internal data class PaletteLoad(val path: String?, val palette: CornerPalette?)
 /** Raw (un-accented) corner palettes by artwork path; covers are tiny so 64 entries cost next to nothing. */
 private val paletteCache = LruCache<String, CornerPalette>(64)
 
+/** Paths whose cover could not be decoded, with the time of the failure; retried after [FAILURE_TTL_MS]. */
+private val failureCache = LruCache<String, Long>(64)
+
+private const val FAILURE_TTL_MS = 60_000L
+
 private const val DECODE_PX = 48
+
+private const val DISK_DIR = "corner_palettes"
+
+@Volatile
+private var diskCache: PaletteDiskCache? = null
+
+private fun diskCache(context: Context): PaletteDiskCache =
+    diskCache ?: PaletteDiskCache(File(context.cacheDir, DISK_DIR)).also { diskCache = it }
+
+private fun recentlyFailed(path: String): Boolean =
+    failureCache.get(path)?.let { System.currentTimeMillis() - it < FAILURE_TTL_MS } == true
 
 /**
  * The four corner colours of the cover at [artworkPath] (accented with [seed] for flat-bordered covers), or null
@@ -52,7 +68,7 @@ internal fun rememberPaletteLoad(artworkPath: String?, seed: Int?): PaletteLoad?
     val produced by produceState<PaletteLoad?>(initialValue = immediate, artworkPath) {
         if (artworkPath == null) return@produceState
         value = immediateLoad(artworkPath)
-            ?: PaletteLoad(artworkPath, withContext(Dispatchers.Default) { decodePalette(context, artworkPath) })
+            ?: PaletteLoad(artworkPath, withContext(Dispatchers.Default) { loadPalette(context, artworkPath) })
     }
     val raw = immediate ?: produced?.takeIf { it.path == artworkPath }
     return remember(raw, seed) {
@@ -67,6 +83,38 @@ private fun immediateLoad(path: String?): PaletteLoad? = when (path) {
     null -> PaletteLoad(null, null)
     DEMO_COVER -> PaletteLoad(DEMO_COVER, DemoPalette)
     else -> paletteCache.get(path)?.let { PaletteLoad(path, it) }
+        ?: if (recentlyFailed(path)) PaletteLoad(path, null) else null
+}
+
+/** Modification time of a plain file artwork path or file:// uri; null for content:// and missing files. */
+private fun artworkMtime(path: String): Long? = try {
+    val file = when {
+        path.startsWith("content://") -> null
+        path.startsWith("file://") -> Uri.parse(path).path?.let(::File)
+        else -> File(path)
+    }
+    file?.takeIf { it.isFile }?.lastModified()
+} catch (_: Throwable) {
+    null
+}
+
+/** Memory, then disk, then a real decode; stores the outcome (failures only briefly) in every layer. */
+private fun loadPalette(context: Context, path: String): CornerPalette? {
+    paletteCache.get(path)?.let { return it }
+    if (recentlyFailed(path)) return null
+    val mtime = artworkMtime(path)
+    val disk = if (mtime != null) diskCache(context) else null
+    if (disk != null && mtime != null) {
+        disk.read(path, mtime)?.let { paletteCache.put(path, it); return it }
+    }
+    val decoded = decodePalette(context, path)
+    if (decoded != null) {
+        paletteCache.put(path, decoded)
+        if (disk != null && mtime != null) disk.write(path, mtime, decoded)
+    } else {
+        failureCache.put(path, System.currentTimeMillis())
+    }
+    return decoded
 }
 
 /** Decodes [path] (file path, file:// or content:// uri) to ~[DECODE_PX] px and extracts its corners; null on failure. */
@@ -88,7 +136,7 @@ private fun decodePalette(context: Context, path: String): CornerPalette? = try 
             val h = bmp.height
             val pixels = IntArray(w * h)
             bmp.getPixels(pixels, 0, w, 0, 0, w, h)
-            CornerColors.extract(pixels, w, h)?.also { paletteCache.put(path, it) }
+            CornerColors.extract(pixels, w, h)
         } finally {
             bmp.recycle()
         }
