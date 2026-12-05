@@ -21,3 +21,8 @@ class ArtistGroup(
 ) {
     fun key(): String = name.lowercase()
 }
+
+/** Genre grouping; a song tagged `Rock; Pop` can sit in several groups when genre splitting is on. */
+class GenreGroup(val name: String, val songs: List<Song>) {
+    fun key(): String = name.lowercase()
+}

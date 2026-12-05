@@ -70,6 +70,8 @@ object SettingsWhitelist {
     // would be wrong.
     // `excluded_folders`, `min_track_length_seconds` and `honour_nomedia` are absent too: the excluded paths belong to this
     // device's storage layout, and the Flutter backup format has no such keys.
+    // `artist_delimiters`, `artist_exceptions`, `genre_split_enabled` and `genre_delimiters` are absent as well: they are
+    // KMP-only and the Flutter backup format has no such keys.
     // `player_backdrop` is likewise absent: it is KMP-only and per device, so it is not in backups. The legacy
     // `blurred_backgrounds` flag (which is whitelisted) is mirrored by `setPlayerBackdrop` (true for any non-Tint
     // backdrop), so a Flutter or older backup still carries "image backdrop on or off".

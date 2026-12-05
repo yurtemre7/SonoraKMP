@@ -102,6 +102,11 @@ object SettingsKeys {
     val EXCLUDED_FOLDERS = stringSetPreferencesKey("excluded_folders")
     val MIN_TRACK_LENGTH_SECONDS = intPreferencesKey("min_track_length_seconds")
     val HONOUR_NOMEDIA = booleanPreferencesKey("honour_nomedia")
+    /** Artist and genre splitting rules (KMP-only, not in backups). An absent key means the built-in defaults. */
+    val ARTIST_DELIMITERS = stringSetPreferencesKey("artist_delimiters")
+    val ARTIST_EXCEPTIONS = stringSetPreferencesKey("artist_exceptions")
+    val GENRE_SPLIT_ENABLED = booleanPreferencesKey("genre_split_enabled")
+    val GENRE_DELIMITERS = stringSetPreferencesKey("genre_delimiters")
     val COLORLESS_ARTWORK_PATHS = stringSetPreferencesKey("colorless_artwork_paths")
     val LAST_UPDATE_CHECK_MS = longPreferencesKey("last_update_check_ms")
     val UPDATE_RATE_LIMIT_RESET_MS = longPreferencesKey("update_rate_limit_reset_ms")

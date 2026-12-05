@@ -113,6 +113,14 @@ fun SettingsLibraryRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {}) 
         }
     }
 
+    var showDelimiterDialog by remember { mutableStateOf(false) }
+    var showExceptionDialog by remember { mutableStateOf(false) }
+    ArtistSplittingDialogs(
+        showDelimiter = showDelimiterDialog, showException = showExceptionDialog,
+        settings = settings, repo = settingsRepository, scope = scope,
+        onDismiss = { showDelimiterDialog = false; showExceptionDialog = false },
+    )
+
     SettingsScaffold(stringResource(R.string.settings_section_library), onBack, snackbar) {
         item(key = "library_card") {
             LibrarySyncCard(
@@ -181,6 +189,10 @@ fun SettingsLibraryRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {}) 
                 subtitle = stringResource(R.string.settings_library_nomedia_sub),
             )
         }
+        artistSplittingSection(
+            settings, settingsRepository, scope,
+            onAddDelimiter = { showDelimiterDialog = true }, onAddException = { showExceptionDialog = true },
+        )
         item(key = "formatting") {
             SettingsRow(
                 stringResource(R.string.settings_formatting_title), icon = Icons.Rounded.Title,

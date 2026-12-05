@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import de.yurtemre.sonora.shared.library.AlbumGrouper
 import de.yurtemre.sonora.shared.library.ArtistGrouper
+import de.yurtemre.sonora.shared.library.SplitRules
 import de.yurtemre.sonora.shared.model.AlbumGroup
 import de.yurtemre.sonora.shared.model.ArtistGroup
 import de.yurtemre.sonora.shared.model.Playlist
@@ -56,8 +57,8 @@ class StatsViewModel(
     private val stats: StatsRepository,
 ) : ViewModel() {
     val ui: StateFlow<StatsUi> = combine(
-        library.songs, library.artistImages, playlists.playlists, stats.snapshot,
-    ) { songs, images, lists, s ->
+        library.songs, library.artistImages, playlists.playlists, stats.snapshot, SplitRules.artist,
+    ) { songs, images, lists, s, _ ->
         val albums = AlbumGrouper.build(songs)
         val artists = ArtistGrouper.build(songs, albums, images)
         val byId = songs.associateBy { it.id }

@@ -15,6 +15,7 @@ Status: **Planned** · **Done** · Idea (not requested yet) · Not planned (deci
 | Weekly mix (auto-generated every Monday from what you play, saveable as a playlist) | Done | Playlists tab card |
 | Folder browsing (file-tree view next to Songs/Albums/Artists) | Idea | |
 | Genre and year browsing | Idea | `genre` and `year` are already on `Song` |
+| Configurable artist delimiters, never-split names and genre splitting | Done | Settings > Library > Artists and genres; applied at grouping time (no rescan, no schema change), defaults match the old built-in splitting |
 | Exclude folders and a minimum track length | Done | Settings > Library > Exclusions: excluded folders, minimum length (off/15/30/60 s), `.nomedia` switch; applied in both scanners, stats are kept |
 | Per-song ignore/hide | Idea | |
 | Search history / recent searches | Idea | |

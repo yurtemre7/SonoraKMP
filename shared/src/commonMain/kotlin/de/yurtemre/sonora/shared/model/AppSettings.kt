@@ -1,5 +1,8 @@
 package de.yurtemre.sonora.shared.model
 
+import de.yurtemre.sonora.shared.library.ArtistSplitRules
+import de.yurtemre.sonora.shared.library.GenreSplitRules
+
 /**
  * Every DataStore setting of SPEC §5.3 with its default (audit/settings §1).
  * Playback-state keys (`last_played_*`) live in `PlaybackStateStore`, not here.
@@ -93,9 +96,19 @@ data class AppSettings(
     val minTrackLengthSeconds: Int = 0,
     /** Leave out folders that hold a `.nomedia` file (and everything below them). */
     val honourNomedia: Boolean = true,
+    /** Literals that cut a combined artist tag into artists, applied when grouping (no rescan). */
+    val artistDelimiters: Set<String> = ArtistSplitRules.DEFAULT_DELIMITERS,
+    /** Artist names never cut by [artistDelimiters], such as `AC/DC`. */
+    val artistExceptions: Set<String> = ArtistSplitRules.DEFAULT_EXCEPTIONS,
+    /** Split genre tags such as `Rock; Pop` into several genres. */
+    val genreSplitEnabled: Boolean = false,
+    val genreDelimiters: Set<String> = GenreSplitRules.DEFAULT_DELIMITERS,
     val lastUpdateCheckMs: Long = 0,
     val updateRateLimitResetMs: Long = 0,
 ) {
+    val artistSplitRules: ArtistSplitRules get() = ArtistSplitRules(artistDelimiters, artistExceptions)
+    val genreSplitRules: GenreSplitRules get() = GenreSplitRules(genreSplitEnabled, genreDelimiters)
+
     companion object {
         /** Choices for [minTrackLengthSeconds] (0 = off). */
         val MIN_TRACK_LENGTH_OPTIONS = listOf(0, 15, 30, 60)

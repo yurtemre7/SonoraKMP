@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import de.yurtemre.sonora.shared.library.AlbumGrouper
 import de.yurtemre.sonora.shared.library.ArtistGrouper
+import de.yurtemre.sonora.shared.library.SplitRules
 import de.yurtemre.sonora.shared.model.AlbumGroup
 import de.yurtemre.sonora.shared.model.ArtistGroup
 import de.yurtemre.sonora.shared.model.FavoritesSort
@@ -52,6 +53,7 @@ class FavoritesViewModel(
     val ui: StateFlow<FavoritesUi> = combine(
         library.songs, library.artistImages, favorites.favoriteSongs, favorites.favoriteAlbums, favorites.favoriteArtists,
     ) { songs, images, favSongs, favAlbums, favArtists -> Raw(songs, images, favSongs, favAlbums, favArtists) }
+        .combine(SplitRules.artist) { raw, _ -> raw } // regroup when the artist split rules change
         .combine(sortState) { raw, sort -> raw to sort }
         .combine(hidden) { (raw, sort), hide -> build(raw, sort.first, sort.second, hide) }
         .flowOn(Dispatchers.Default)

@@ -4,6 +4,15 @@ import android.app.Application
 import de.yurtemre.sonora.di.appModule
 import de.yurtemre.sonora.playback.playbackModule
 import de.yurtemre.sonora.shared.di.sharedModule
+import de.yurtemre.sonora.shared.library.SplitRules
+import de.yurtemre.sonora.shared.settings.SettingsRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import org.koin.android.ext.android.inject
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.context.startKoin
 
@@ -13,6 +22,13 @@ class SonoraApplication : Application() {
         startKoin {
             androidContext(this@SonoraApplication)
             modules(sharedModule, appModule, playbackModule)
+        }
+        // Artist and genre splitting is applied while grouping: feed the saved rules to the groupers, which regroup
+        // (no rescan) whenever they change.
+        val settings: SettingsRepository by inject()
+        CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
+            settings.settings.map { it.artistSplitRules to it.genreSplitRules }.distinctUntilChanged()
+                .collect { (artist, genre) -> SplitRules.update(artist, genre) }
         }
     }
 }

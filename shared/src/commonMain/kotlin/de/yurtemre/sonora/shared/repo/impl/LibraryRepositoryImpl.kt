@@ -11,6 +11,7 @@ import de.yurtemre.sonora.shared.db.toEntity
 import de.yurtemre.sonora.shared.db.toModel
 import de.yurtemre.sonora.shared.library.AlbumGrouper
 import de.yurtemre.sonora.shared.library.ArtistGrouper
+import de.yurtemre.sonora.shared.library.SplitRules
 import de.yurtemre.sonora.shared.library.LibrarySearchIndex
 import de.yurtemre.sonora.shared.library.shareHot
 import de.yurtemre.sonora.shared.library.TagEdit
@@ -97,8 +98,10 @@ class LibraryRepositoryImpl(
         activeWork.update { m -> m + (stage to BackgroundWork(stage, ((m[stage]?.done ?: 0) + 1).coerceAtMost(total), total)) }
     private fun finish(vararg stages: Stage) = activeWork.update { it - stages.toSet() }
 
-    val albums: Flow<List<AlbumGroup>> = songs.map { AlbumGrouper.build(it) }
-    val artists: Flow<List<ArtistGroup>> = combine(songs, artistImages) { s, img -> ArtistGrouper.build(s, AlbumGrouper.build(s), img) }
+    // Grouping reads the artist split rules; a rules change re-emits from here (one regroup, no rescan).
+    val albums: Flow<List<AlbumGroup>> = combine(songs, SplitRules.artist) { s, _ -> AlbumGrouper.build(s) }
+    val artists: Flow<List<ArtistGroup>> =
+        combine(songs, artistImages, SplitRules.artist) { s, img, _ -> ArtistGrouper.build(s, AlbumGrouper.build(s), img) }
     val searchIndex: Flow<LibrarySearchIndex> = songs.map { LibrarySearchIndex(it) }
 
     init {
