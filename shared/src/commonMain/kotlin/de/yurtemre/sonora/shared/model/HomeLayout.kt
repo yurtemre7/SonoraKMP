@@ -11,6 +11,7 @@ enum class HomeSection(val key: String) {
     Recommended("recommended"),
     TimeMix("time_mix"),
     Weekly("weekly"),
+    DustOff("dust_off"),
 }
 
 /** One row of the Home layout: a [section] and whether it is shown. */

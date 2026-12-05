@@ -6,6 +6,8 @@
     <string name="home_mix_night">深夜のミックス</string>
     <string name="home_mix_play_cd">%1$sを再生</string>
     <string name="home_jump_back_in">続きから聴く</string>
+    <string name="home_dust_off">ほこりを払う</string>
+    <string name="home_dust_off_subtitle">しばらく聴いていないお気に入りの曲</string>
     <string name="home_jump_play_cd">%1$sを再生</string>
     <string name="home_tile_shuffle_songs">全曲をシャッフル</string>
     <string name="home_tile_shuffle_album">アルバムをランダムにシャッフル</string>

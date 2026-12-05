@@ -28,6 +28,15 @@ import de.yurtemre.sonora.R
 import de.yurtemre.sonora.ui.theme.LocalSleeveExtras
 import de.yurtemre.sonora.ui.theme.SleeveShape
 
+/** Section title with a one-line explanation, for rows that have no full list to open. */
+@Composable
+fun PlainSectionHeader(title: String, subtitle: String, modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxWidth().padding(horizontal = 16.dp).semantics(mergeDescendants = true) { heading() }) {
+        Text(title, style = LocalSleeveExtras.current.sectionHeader, color = MaterialTheme.colorScheme.onSurface)
+        Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
 /** Section title that opens the full list: the whole row is the tap target, the chevron says so. */
 @Composable
 fun LinkedSectionHeader(title: String, onClick: () -> Unit, modifier: Modifier = Modifier) {

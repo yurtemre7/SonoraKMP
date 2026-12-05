@@ -7,6 +7,8 @@
     <!-- %1$s is the mix name, e.g. "Evening mix". -->
     <string name="home_mix_play_cd">Play %1$s</string>
     <string name="home_jump_back_in">Jump back in</string>
+    <string name="home_dust_off">Dust off</string>
+    <string name="home_dust_off_subtitle">Songs you loved but have not played in a while</string>
     <!-- %1$s is the album name. -->
     <string name="home_jump_play_cd">Play %1$s</string>
     <string name="home_tile_shuffle_songs">Shuffle all songs</string>
