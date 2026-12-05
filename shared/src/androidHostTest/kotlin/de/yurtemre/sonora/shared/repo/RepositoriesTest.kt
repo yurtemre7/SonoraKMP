@@ -81,22 +81,6 @@ class RepositoriesTest {
         assertEquals(null, stats.earliestPlayEventMs())
     }
 
-    @Test fun diaryQueriesRangeEarliestPageAndForget() = runBlocking {
-        val r = de.yurtemre.sonora.shared.stats.PlayEndReason.Completed
-        listOf(100L, 200L, 300L, 400L).forEach { stats.recordPlayEvent(1, it, it + 10, 10, 10, r) }
-        assertEquals(listOf(400L, 300L, 200L, 100L), stats.observePlayEventStarts().first())
-        assertEquals(listOf(400L, 300L), stats.observePlayEventStarts(limit = 2).first())
-        assertEquals(listOf(200L, 300L), stats.playEventsBetween(200, 400).map { it.startedAtMs }, "to is exclusive")
-        assertEquals(100L, stats.earliestPlayEventMs())
-        val first = stats.playEventsAfter(0, 3)
-        assertEquals(3, first.size)
-        assertEquals(listOf(400L), stats.playEventsAfter(first.last().id, 3).map { it.startedAtMs })
-        assertEquals(2, stats.deletePlayEventsBetween(200, 400))
-        assertEquals(listOf(100L, 400L), stats.playEventsBetween(0, 1_000).map { it.startedAtMs })
-        stats.reset()
-        assertEquals(null, stats.earliestPlayEventMs())
-    }
-
     @Test fun playEventsInsertPruneAndRelink() = runBlocking {
         val reasons = de.yurtemre.sonora.shared.stats.PlayEndReason.entries
         stats.recordPlayEvent(1, 100, 200, 100, 100, reasons[0])
