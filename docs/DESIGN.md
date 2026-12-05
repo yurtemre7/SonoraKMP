@@ -299,6 +299,19 @@ buttons: Show (opens the song's album) and Ignore (hides the finding; remembered
 (`CollectorsLedger`, pure, in shared) runs on `Dispatchers.Default` only while the screen is open; nothing runs in the
 background.
 
+## 6e. Smart playlists and ratings
+
+Rule-based playlists sit under the three built-in smart list chips on the Playlists tab: a small "Your smart playlists"
+header with a plus button, then one plain list row per playlist (sparkle icon in the primary colour, name, live song
+count, overflow menu with Edit rules and Delete). Opening one shows the usual song list with Shuffle and Save as playlist
+plus a Tune button for the rules. The editor is a full-height modal sheet: name field, two filter chips (match all rules /
+match any rule), then one block per rule separated by hairlines. A block is two outlined dropdown buttons (field,
+operator), a remove button and the value input fitted to the field (text, two year fields, a number with a unit suffix,
+or Yes/No chips). Save stays disabled until the name is set and every rule is complete; an error-coloured line explains why.
+
+The rating is five 48 dp star buttons in a row under the quick actions of the song menu, label on the left. Filled stars use
+the theme primary, empty ones `onSurfaceVariant`; tapping the current rating clears it.
+
 ## 7. Layout
 
 * Edge-to-edge with inset padding; transparent system bars.

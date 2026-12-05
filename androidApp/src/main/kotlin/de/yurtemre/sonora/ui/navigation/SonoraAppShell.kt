@@ -88,6 +88,7 @@ import de.yurtemre.sonora.ui.screens.recent.RecentlyPlayedRoute
 import de.yurtemre.sonora.ui.screens.recent.RecommendedRoute
 import de.yurtemre.sonora.ui.screens.recent.JumpBackRoute
 import de.yurtemre.sonora.ui.screens.smartlist.SmartListRoute
+import de.yurtemre.sonora.ui.screens.smartlist.SmartRuleListRoute
 import de.yurtemre.sonora.ui.screens.weekly.WeeklyMixRoute
 import de.yurtemre.sonora.ui.screens.settings.SettingsRoute
 import de.yurtemre.sonora.ui.screens.settings.appearance.SettingsAppearanceRoute
@@ -239,6 +240,7 @@ fun SonoraAppShell(
                 entry<Recommended> { RecommendedRoute(goBack, navigate) }
                 entry<JumpBack> { JumpBackRoute(goBack, navigate) }
                 entry<SmartList> { SmartListRoute(it.kind, goBack, navigate) }
+                entry<SmartRuleList> { SmartRuleListRoute(it.id, goBack, navigate) }
                 entry<WeeklyMix> { WeeklyMixRoute(goBack, navigate) }
                 entry<Stats> { StatsRoute(goBack, navigate) }
                 entry<Diary> { DiaryRoute(goBack) }

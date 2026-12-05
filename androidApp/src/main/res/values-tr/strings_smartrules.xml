@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rules_section_title">Akıllı listelerin</string>
+    <string name="rules_new">Yeni akıllı liste</string>
+    <string name="rules_edit">Kuralları düzenle</string>
+    <string name="rules_editor_title_new">Yeni akıllı liste</string>
+    <string name="rules_editor_title_edit">Akıllı listeyi düzenle</string>
+    <string name="rules_name_label">Ad</string>
+    <string name="rules_match_all">Tüm kurallara uy</string>
+    <string name="rules_match_any">Herhangi bir kurala uy</string>
+    <string name="rules_add_rule">Kural ekle</string>
+    <string name="rules_remove_rule">Kuralı kaldır</string>
+    <string name="rules_incomplete">Kaydetmek için her kuralı doldur.</string>
+    <string name="rules_delete_title">Akıllı liste silinsin mi?</string>
+    <string name="rules_delete_message">%1$s kaldırılacak. Şarkıların etkilenmez.</string>
+    <string name="rules_empty_subtitle">Şu anda bu kurallara uyan şarkı yok.</string>
+
+    <string name="rule_field_artist">Sanatçı</string>
+    <string name="rule_field_genre">Tür</string>
+    <string name="rule_field_format">Biçim</string>
+    <string name="rule_field_year">Yıl</string>
+    <string name="rule_field_rating">Puan</string>
+    <string name="rule_field_play_count">Çalma sayısı</string>
+    <string name="rule_field_sample_rate">Örnekleme hızı</string>
+    <string name="rule_field_last_played">Son çalınma</string>
+    <string name="rule_field_added">Eklenme tarihi</string>
+    <string name="rule_field_favorite">Favori</string>
+
+    <string name="rule_op_is">şuna eşit</string>
+    <string name="rule_op_is_not">şuna eşit değil</string>
+    <string name="rule_op_contains">şunu içeriyor</string>
+    <string name="rule_op_between">şu aralıkta</string>
+    <string name="rule_op_at_least">en az</string>
+    <string name="rule_op_at_most">en fazla</string>
+    <string name="rule_op_older_than_days">şundan eski</string>
+    <string name="rule_op_within_days">son</string>
+
+    <string name="rule_value_label">Değer</string>
+    <string name="rule_year_from">Başlangıç</string>
+    <string name="rule_year_to">Bitiş</string>
+    <string name="rule_unit_days">gün</string>
+    <string name="rule_unit_hz">Hz</string>
+    <string name="rule_hint_rating">0 = puansız, 5 = en iyi</string>
+    <string name="rule_yes">Evet</string>
+    <string name="rule_no">Hayır</string>
+
+    <string name="rating_label">Puan</string>
+    <string name="rating_star_cd">5 yıldız üzerinden %1$d yıldız ver</string>
+</resources>
