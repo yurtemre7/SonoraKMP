@@ -40,4 +40,9 @@ enum class EqPreset(override val storageName: String, val fractions: List<Double
 }
 
 /** Effective equalizer mode derived from MFX toggles (audit/playback, PLAY-13..15). Not persisted. */
-enum class EqMode { Off, Custom, BassBoost, Warmth, LoFi }
+enum class EqMode {
+    Off, Custom, BassBoost, Warmth, LoFi,
+
+    /** Parametric EQ audio processor; sits above every audiofx mode and disables the platform Equalizer. */
+    Parametric,
+}

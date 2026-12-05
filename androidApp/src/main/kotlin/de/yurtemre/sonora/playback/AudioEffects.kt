@@ -9,6 +9,8 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import de.yurtemre.sonora.shared.audio.EqGains
 import de.yurtemre.sonora.shared.audio.SpeedPresets
+import de.yurtemre.sonora.shared.audio.eq.AutoEqParser
+import de.yurtemre.sonora.shared.audio.eq.EqProfile
 import de.yurtemre.sonora.shared.model.AppSettings
 import de.yurtemre.sonora.shared.model.EqMode
 import kotlinx.coroutines.CoroutineScope
@@ -28,6 +30,7 @@ class AudioEffects(
     private val player: ExoPlayer,
     private val settings: Flow<AppSettings>,
     private val scope: CoroutineScope,
+    private val parametric: ParametricEqProcessor = ParametricEqProcessor.shared,
 ) {
     private val _isEqualizerSupported = MutableStateFlow(true)
     val isEqualizerSupported: StateFlow<Boolean> = _isEqualizerSupported.asStateFlow()
@@ -63,6 +66,7 @@ class AudioEffects(
     fun stop() {
         job?.cancel(); job = null
         player.removeAnalyticsListener(analyticsListener)
+        parametric.profile = EqProfile()
         releaseEq()
     }
 
@@ -103,7 +107,13 @@ class AudioEffects(
     private fun apply(s: AppSettings) {
         current = s
         applySpeed(s)
+        applyParametric(s)
         applyEq(s)
+    }
+
+    /** Pushes the stored AutoEQ profile to the processor; an off switch or empty profile is a flat profile (inactive). */
+    private fun applyParametric(s: AppSettings) {
+        parametric.profile = if (s.parametricEqEnabled) AutoEqParser.parse(s.parametricEqProfile.orEmpty()) else EqProfile()
     }
 
     private fun applySpeed(s: AppSettings) {
@@ -119,8 +129,11 @@ class AudioEffects(
     private fun applyEq(s: AppSettings) {
         val eq = equalizer ?: return
         try {
-            val mode = EqGains.mode(s.mfxLofiEnabled, s.mfxReverbEnabled, s.mfxBassBoostEnabled, s.mfxCustomEqEnabled)
-            if (mode == EqMode.Off) { eq.enabled = false; return }
+            val mode = EqGains.mode(
+                s.mfxLofiEnabled, s.mfxReverbEnabled, s.mfxBassBoostEnabled, s.mfxCustomEqEnabled, s.parametricEqEnabled,
+            )
+            // Parametric wins: the platform Equalizer is switched off so the two never stack.
+            if (mode == EqMode.Off || mode == EqMode.Parametric) { eq.enabled = false; return }
             val range = eq.bandLevelRange
             val min = range[0] / 100.0
             val max = range[1] / 100.0
