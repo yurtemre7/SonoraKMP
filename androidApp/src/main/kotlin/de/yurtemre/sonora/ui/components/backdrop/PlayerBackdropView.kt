@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -77,6 +78,12 @@ private const val BACKDROP_TINT = 0.12f
 
 /** Opacity of the flat tint laid over the blurred sleeve (DESIGN §6.3). */
 private const val BLUR_OVERLAY_ALPHA = 0.88f
+
+/** Opacity of the flat band behind the Poster top bar (DESIGN: overlays are surface at 88%). */
+private const val POSTER_TOP_SCRIM_ALPHA = 0.88f
+
+/** Height of the Poster top band: status bar plus the top-bar icon row. */
+private val POSTER_TOP_SCRIM_HEIGHT = 112.dp
 
 /** Decode size of the cover for the fake blur below API 31; Coil's bilinear upscale does the blurring. */
 private const val FAKE_BLUR_PX = 32
@@ -213,6 +220,14 @@ private fun BoxScope.PosterLayer(path: String, palette: CornerPalette) {
                 1f to surface.copy(alpha = scrim),
             ),
         ),
+    )
+    // Flat band behind the top-bar icons: text and icons never sit on artwork (DESIGN §3), even on bright covers.
+    Spacer(
+        Modifier
+            .fillMaxWidth()
+            .height(POSTER_TOP_SCRIM_HEIGHT)
+            .align(Alignment.TopCenter)
+            .background(surface.copy(alpha = max(POSTER_TOP_SCRIM_ALPHA, scrim))),
     )
 }
 
