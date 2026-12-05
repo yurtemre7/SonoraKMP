@@ -2,6 +2,7 @@ package de.yurtemre.sonora.shared.repo.impl
 
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
+import de.yurtemre.sonora.shared.db.PlayEventEntity
 import de.yurtemre.sonora.shared.db.PlaylistStatsEntity
 import de.yurtemre.sonora.shared.db.SongStatsEntity
 import de.yurtemre.sonora.shared.db.SonoraDatabase
@@ -14,6 +15,7 @@ import de.yurtemre.sonora.shared.repo.api.SlotPlays
 import de.yurtemre.sonora.shared.repo.api.SongStats
 import de.yurtemre.sonora.shared.repo.api.StatsRepository
 import de.yurtemre.sonora.shared.repo.api.StatsSnapshot
+import de.yurtemre.sonora.shared.stats.PlayEndReason
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -28,6 +30,7 @@ import kotlin.concurrent.atomics.ExperimentalAtomicApi
 class StatsRepositoryImpl(private val db: SonoraDatabase) : StatsRepository {
     private val dao = db.statsDao()
     private val songs = db.songDao()
+    private val playEvents = db.playEventDao()
     private val pauseDepth = AtomicInt(0)
 
     override val snapshot: Flow<StatsSnapshot> = combine(
@@ -85,6 +88,26 @@ class StatsRepositoryImpl(private val db: SonoraDatabase) : StatsRepository {
         dao.upsertSummary(sum.copy(shuffleSessionStarts = sum.shuffleSessionStarts + 1))
     }
 
+    override suspend fun recordPlayEvent(
+        songId: Long, startedAtMs: Long, endedAtMs: Long, playedMs: Long, endPositionMs: Long, reason: PlayEndReason,
+    ) {
+        if (paused) return
+        playEvents.insert(PlayEventEntity(
+            songId = songId, startedAtMs = startedAtMs, endedAtMs = endedAtMs,
+            playedMs = playedMs, endPositionMs = endPositionMs, reason = reason.code,
+        ))
+    }
+
+    override suspend fun prunePlayEvents(cutoffMs: Long): Int {
+        var total = 0
+        repeat(PRUNE_MAX_BATCHES) {
+            val n = playEvents.deleteOlderThan(cutoffMs, PRUNE_BATCH)
+            total += n
+            if (n < PRUNE_BATCH) return total
+        }
+        return total
+    }
+
     override fun pauseRecording() { pauseDepth.fetchAndAdd(1) }
     override fun resumeRecording() {
         while (true) {
@@ -93,7 +116,7 @@ class StatsRepositoryImpl(private val db: SonoraDatabase) : StatsRepository {
         }
     }
 
-    override suspend fun reset() = dao.clearAll()
+    override suspend fun reset() { dao.clearAll(); playEvents.clearAll() }
 
     override suspend fun replaceAll(snapshot: StatsSnapshot) {
         db.useWriterConnection { c ->
@@ -149,7 +172,15 @@ class StatsRepositoryImpl(private val db: SonoraDatabase) : StatsRepository {
 
     override suspend fun relinkSongIds(idRemap: Map<Long, Long>) {
         if (idRemap.isEmpty()) return
-        db.useWriterConnection { c -> c.immediateTransaction { dao.moveSongStats(idRemap) } }
+        db.useWriterConnection { c -> c.immediateTransaction {
+            dao.moveSongStats(idRemap)
+            idRemap.forEach { (old, new) -> if (old != new) playEvents.remapSong(old, new) }
+        } }
+    }
+
+    private companion object {
+        const val PRUNE_BATCH = 1_000
+        const val PRUNE_MAX_BATCHES = 50
     }
 
     private fun encodeDate(d: String): Long? = d.replace("-", "").toLongOrNull()

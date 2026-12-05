@@ -16,7 +16,7 @@ import kotlin.test.assertEquals
 /**
  * Builds a v1 database from the exported schema (Room's MigrationTestHelper is instrumentation-only on
  * Android), fills user data, then opens it with Room at the current version: Room runs the migrations
- * and validates the result against the v4 schema.
+ * and validates the result against the v5 schema.
  */
 class MigrationTest {
     @Test
@@ -49,14 +49,14 @@ class MigrationTest {
         }
     }
 
-    /** Only the 3 to 4 step runs: v3 song_stats rows keep their data and gain zeroed slot counters. */
+    /** Only the 3 to 4 (and 4 to 5) steps run: v3 song_stats rows keep their data and gain zeroed slot counters. */
     @Test
     fun v3StatsGainSlotColumnsViaMigration3To4() = runBlocking {
         val file = File.createTempFile("sonora-migration-v3", ".db").also { it.delete() }
         try {
             createFromSchema(file, 3)
             val db = Room.databaseBuilder<SonoraDatabase>(HostContext, file.path)
-                .addMigrations(MIGRATION_3_4)
+                .addMigrations(MIGRATION_3_4, MIGRATION_4_5)
                 .setDriver(BundledSQLiteDriver())
                 .setQueryCoroutineContext(Dispatchers.IO)
                 .build()
@@ -67,6 +67,37 @@ class MigrationTest {
                 assertEquals(0, stats.playsMorning + stats.playsAfternoon + stats.playsEvening + stats.playsNight)
                 assertEquals("Song", db.songDao().getById(7)!!.title)
                 assertEquals(7L, db.favoritesDao().getSongs().single().songId)
+            } finally {
+                db.close()
+            }
+        } finally {
+            file.delete()
+            File(file.path + "-wal").delete()
+            File(file.path + "-shm").delete()
+        }
+    }
+
+    /** Only the 4 to 5 step runs: user data survives and `play_events` is usable (Room validates the table and indices). */
+    @Test
+    fun v4GainsPlayEventsViaMigration4To5() = runBlocking {
+        val file = File.createTempFile("sonora-migration-v4", ".db").also { it.delete() }
+        try {
+            createFromSchema(file, 4)
+            val db = Room.databaseBuilder<SonoraDatabase>(HostContext, file.path)
+                .addMigrations(MIGRATION_4_5)
+                .setDriver(BundledSQLiteDriver())
+                .setQueryCoroutineContext(Dispatchers.IO)
+                .build()
+            try {
+                assertEquals(12, db.statsDao().getSongStats(7)!!.plays)
+                assertEquals("Song", db.songDao().getById(7)!!.title)
+                val events = db.playEventDao()
+                assertEquals(0, events.count())
+                events.insert(PlayEventEntity(songId = 7, startedAtMs = 100, endedAtMs = 200, playedMs = 90, endPositionMs = 95, reason = 1))
+                val row = events.getAll().single()
+                assertEquals(1L, row.id)
+                assertEquals(1, row.reason)
+                assertEquals(95L, row.endPositionMs)
             } finally {
                 db.close()
             }

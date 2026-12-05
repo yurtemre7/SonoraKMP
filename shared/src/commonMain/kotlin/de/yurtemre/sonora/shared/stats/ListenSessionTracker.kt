@@ -8,9 +8,26 @@ sealed interface StatsEvent {
     data class RecordRecent(val songId: Long, val atMs: Long) : StatsEvent
     /** Weekday / local date are derived from [atMs] by the recorder. */
     data class RecordComplete(val songId: Long, val atMs: Long, val playlistId: String?) : StatsEvent
-    data class RecordSkip(val songId: Long) : StatsEvent
+    /** [positionMs] is where the track was left. */
+    data class RecordSkip(val songId: Long, val positionMs: Long = 0) : StatsEvent
+    /** One per track end (play_events row). [playedMs] = listened media time, [endPositionMs] = where it ended. */
+    data class RecordPlayEnd(
+        val songId: Long, val startedAtMs: Long, val endedAtMs: Long,
+        val playedMs: Long, val endPositionMs: Long, val reason: PlayEndReason,
+    ) : StatsEvent
     data class RecordRestart(val songId: Long) : StatsEvent
     data object RecordShuffleSession : StatsEvent
+}
+
+/**
+ * Why a track ended. [code] is the stable value stored in `play_events.reason`; never renumber.
+ * [Completed]: played to its end (auto-advance, repeat loop, end of queue). [Skipped]: left through "next".
+ * [Seeked]: left early any other way (previous, jump in the queue, a new song picked).
+ */
+enum class PlayEndReason(val code: Int) {
+    Completed(0), Skipped(1), Seeked(2);
+
+    companion object { fun fromCode(code: Int): PlayEndReason? = entries.firstOrNull { it.code == code } }
 }
 
 /**
@@ -36,6 +53,10 @@ class ListenSessionTracker(
     private var recentDone = false
     private var completeDone = false
     private var pauseDepth = 0
+    private var startedAtMs = 0L
+    private var skipPending = false
+    /** True from [onItemStarted] until the track's end event was emitted. */
+    private var open = false
 
     /** Nesting counter: while > 0 nothing is emitted (restore). */
     fun pauseRecording() { pauseDepth++ }
@@ -43,8 +64,11 @@ class ListenSessionTracker(
     val isRecordingPaused: Boolean get() = pauseDepth > 0
 
     /** New item, auto-advance or repeat-one loop: fresh playthrough. */
-    fun onItemStarted(songId: Long?, durationMs: Long, playlistId: String?, positionMs: Long = 0) {
-        this.songId = songId; this.durationMs = durationMs; this.playlistId = playlistId
+    fun onItemStarted(
+        songId: Long?, durationMs: Long, playlistId: String?, positionMs: Long = 0, previousEndedNaturally: Boolean = false,
+    ) {
+        endTrack(if (previousEndedNaturally) PlayEndReason.Completed else null)
+        this.songId = songId; open = songId != null; startedAtMs = clock.nowMs(); this.durationMs = durationMs; this.playlistId = playlistId
         this.positionMs = positionMs; resetSession(); rearm()
     }
 
@@ -61,8 +85,19 @@ class ListenSessionTracker(
         check()
     }
 
-    /** UI "next": skip unless on the last queue item. */
-    fun onSkipNext(isLastItem: Boolean) { if (!isLastItem) record { StatsEvent.RecordSkip(it) } }
+    /** The player moved on from the current item at [positionMs] (call before [onItemStarted] for the next one). */
+    fun onLeaving(positionMs: Long) = advance(positionMs)
+
+    /** The queue ran out: the current track completed and nothing follows. */
+    fun onPlaybackEnded() = endTrack(PlayEndReason.Completed)
+
+    /** UI "next": skip unless on the last queue item. [positionMs] is where the track is left. */
+    fun onSkipNext(isLastItem: Boolean, positionMs: Long = this.positionMs) {
+        if (isLastItem) return
+        advance(positionMs)
+        skipPending = true
+        record { StatsEvent.RecordSkip(it, positionMs) }
+    }
 
     /** UI "previous" with position > 3 s → restart. */
     fun onPrevious(positionMs: Long) { if (positionMs > RESTART_MS) record { StatsEvent.RecordRestart(it) } }
@@ -77,6 +112,19 @@ class ListenSessionTracker(
     private fun advance(toMs: Long) {
         if (playing && toMs > positionMs) listened += toMs - positionMs
         positionMs = toMs
+    }
+
+    /** Emits the play_events row for the open track. [forced] null = the skip flag decides, else seeked. */
+    private fun endTrack(forced: PlayEndReason?) {
+        val id = songId
+        if (open && id != null) {
+            val reason = forced ?: if (skipPending) PlayEndReason.Skipped else PlayEndReason.Seeked
+            val end = if (reason == PlayEndReason.Completed && durationMs > 0) durationMs else positionMs
+            if (pauseDepth == 0) {
+                emit(StatsEvent.RecordPlayEnd(id, startedAtMs, clock.nowMs(), listened, end, reason))
+            }
+        }
+        open = false; skipPending = false
     }
 
     private fun resetSession() { recentDone = false; completeDone = false; listened = 0 }
@@ -118,4 +166,12 @@ class ListenSessionTracker(
             (durationMs * 0.25).roundToLong().coerceIn(10_000L, 30_000L).coerceAtMost(durationMs)
         fun completeMilestone(durationMs: Long): Long = (durationMs * 0.8).roundToLong()
     }
+}
+
+/** Retention window for `play_events` (see AppSettings.playEventRetentionMonths). */
+object PlayEventRetention {
+    private const val MONTH_MS = 2_629_800_000L // 30.4375 days
+
+    /** Events that started before the returned instant may be pruned; null = keep forever. */
+    fun cutoffMs(nowMs: Long, months: Int): Long? = if (months <= 0) null else nowMs - months * MONTH_MS
 }

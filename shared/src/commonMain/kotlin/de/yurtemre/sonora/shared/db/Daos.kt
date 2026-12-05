@@ -279,6 +279,21 @@ interface StatsDao {
     }
 }
 
+@Dao
+interface PlayEventDao {
+    @Insert suspend fun insert(event: PlayEventEntity)
+
+    @Query("SELECT * FROM play_events ORDER BY id") suspend fun getAll(): List<PlayEventEntity>
+    @Query("SELECT COUNT(*) FROM play_events") suspend fun count(): Int
+
+    /** Bounded delete (index on `started_at_ms`): at most [limit] rows older than [cutoffMs]; returns the rows removed. */
+    @Query("DELETE FROM play_events WHERE id IN (SELECT id FROM play_events WHERE started_at_ms < :cutoffMs LIMIT :limit)")
+    suspend fun deleteOlderThan(cutoffMs: Long, limit: Int): Int
+
+    @Query("UPDATE play_events SET song_id = :newId WHERE song_id = :oldId") suspend fun remapSong(oldId: Long, newId: Long)
+    @Query("DELETE FROM play_events") suspend fun clearAll()
+}
+
 /** D-26/D-49: re-points favorites, playlist entries and stats to new song ids by file path. */
 @Dao
 interface RelinkDao {

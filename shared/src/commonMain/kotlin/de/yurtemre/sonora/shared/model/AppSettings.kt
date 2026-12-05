@@ -56,6 +56,8 @@ data class AppSettings(
      * lists them at once. Per device (native-only, deliberately not in backups).
      */
     val jamWarmDiscovery: Boolean = true,
+    /** Months of play history (`play_events`) kept, one of [PLAY_EVENT_RETENTION_OPTIONS]; 0 = forever (native-only, not in backups). */
+    val playEventRetentionMonths: Int = 12,
     val repeatMode: RepeatMode = RepeatMode.Off,
     val filterTitleFeatures: Boolean = false,
     val filterTitleArtist: Boolean = false,
@@ -112,6 +114,9 @@ data class AppSettings(
     companion object {
         /** Choices for [minTrackLengthSeconds] (0 = off). */
         val MIN_TRACK_LENGTH_OPTIONS = listOf(0, 15, 30, 60)
+
+        /** Choices for [playEventRetentionMonths] (0 = forever). */
+        val PLAY_EVENT_RETENTION_OPTIONS = listOf(3, 12, 36, 0)
 
         /** Allowed [jamSpeakerDelayMs] values. */
         val JAM_SPEAKER_DELAY_RANGE_MS = -500..500

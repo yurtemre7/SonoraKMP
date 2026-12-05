@@ -43,6 +43,8 @@ object SettingsKeys {
     /** Native-only. */
     val SKIP_SILENCE = booleanPreferencesKey("skip_silence")
     val SMART_SHUFFLE = booleanPreferencesKey("smart_shuffle")
+    /** Native-only and per device (not in backups): months of `play_events` kept, 0 = forever. */
+    val PLAY_EVENT_RETENTION_MONTHS = intPreferencesKey("play_event_retention_months")
     /** Native-only. */
     val FADE_BETWEEN_SONGS_SECONDS = intPreferencesKey("fade_between_songs_seconds")
     /** Native-only and per device: never in backups (see `SettingsWhitelist`). */

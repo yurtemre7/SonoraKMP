@@ -66,6 +66,8 @@ class WeeklyMixRepositoryTest {
         override suspend fun recordSkip(songId: Long) = TODO()
         override suspend fun recordRestart(songId: Long) = TODO()
         override suspend fun recordShuffleSession() = TODO()
+        override suspend fun recordPlayEvent(songId: Long, startedAtMs: Long, endedAtMs: Long, playedMs: Long, endPositionMs: Long, reason: de.yurtemre.sonora.shared.stats.PlayEndReason) = TODO()
+        override suspend fun prunePlayEvents(cutoffMs: Long): Int = TODO()
         override fun pauseRecording() = TODO()
         override fun resumeRecording() = TODO()
         override suspend fun reset() = TODO()
