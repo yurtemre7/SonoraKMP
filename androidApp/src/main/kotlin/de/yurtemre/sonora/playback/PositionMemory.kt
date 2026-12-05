@@ -1,7 +1,9 @@
 package de.yurtemre.sonora.playback
 
+import androidx.annotation.OptIn
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
 import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.shared.queue.PositionDecision
 import de.yurtemre.sonora.shared.queue.ResumeRule
@@ -14,6 +16,7 @@ import kotlinx.coroutines.launch
  * resumes there when that song starts again. The rules live in [ResumeRule]; this only feeds them from the player.
  * Writes are in-memory and debounced by [RememberedPositionStore]. All calls on the player's application thread.
  */
+@OptIn(UnstableApi::class)
 class PositionMemory(
     private val player: Player,
     private val store: RememberedPositionStore,
