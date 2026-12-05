@@ -15,9 +15,11 @@ import de.yurtemre.sonora.playback.extractor.AiffExtractorsFactory
 object PlayerFactory {
     /**
      * @param handleAudioFocus false when P4-04's custom focus controller (pause-on-duck) owns focus.
+     * @param chain the custom audio processors. A processor instance must serve one player only, so the short-lived
+     * crossfade tail player passes its own [AudioChain].
      */
     @OptIn(UnstableApi::class)
-    fun create(context: Context, handleAudioFocus: Boolean = false): ExoPlayer {
+    fun create(context: Context, handleAudioFocus: Boolean = false, chain: AudioChain = AudioChain.shared): ExoPlayer {
         // Index seeking makes VBR MP3s without a Xing/VBRI header seek and report duration exactly
         // instead of estimating from the first frame's bitrate.
         val extractors = AiffExtractorsFactory(
@@ -25,7 +27,7 @@ object PlayerFactory {
                 .setMp3ExtractorFlags(Mp3Extractor.FLAG_ENABLE_INDEX_SEEKING)
                 .setConstantBitrateSeekingEnabled(true),
         )
-        return ExoPlayer.Builder(context, SonoraRenderersFactory(context))
+        return ExoPlayer.Builder(context, SonoraRenderersFactory(context, chain))
             .setMediaSourceFactory(DefaultMediaSourceFactory(context, extractors))
             .setAudioAttributes(
                 AudioAttributes.Builder()

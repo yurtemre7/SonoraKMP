@@ -22,6 +22,13 @@ class TransitionFader(
     private var fadeMs = 0L
     private var job: Job? = null
 
+    /** True while the overlapping crossfade owns [VolumeComposer.transition]; ticks then leave it alone. */
+    var suspended = false
+        set(value) {
+            field = value
+            if (!value && job?.isActive == true) update()
+        }
+
     /** 0 turns the fade off. */
     fun setFadeSeconds(seconds: Int) {
         fadeMs = seconds.coerceAtLeast(0) * 1000L
@@ -44,6 +51,7 @@ class TransitionFader(
     }
 
     private fun update() {
+        if (suspended) return
         val duration = player.duration
         if (duration == C.TIME_UNSET || duration <= 0L) { volumes.transition = 1.0; return }
         val followed = player.hasNextMediaItem() || player.repeatMode != Player.REPEAT_MODE_OFF
