@@ -121,7 +121,7 @@ Effort: S (≤ 2 days), M (≤ 1-2 weeks), L (multi-week, risky). Perm/online li
 | 54 | B On-device BPM / energy analysis for mood queues and smarter shuffle | Later | L | 3 | 4 | 2 | 10 | - | **Only charging + idle**, resumable, per-song cache | Fully offline "radio" quality |
 | 55 | B Native / bit-perfect output (AAudio exclusive where supported, sample-rate switching) | Maybe | L | 3 | 3 | 1 | 8 | - | Higher sample rates cost power | Android mixer resamples; real gain only with USB DACs |
 | 56 | B USB DAC driver (USB host audio class 2, DSD via DoP) | Maybe | L | 3 | 3 | 1 | 8 | USB device grant dialog (no manifest permission) | DAC draws phone power | Custom userspace driver is a project of its own |
-| 57 | B Wear OS companion (remote + downloads to watch) | Maybe | L | 2 | 3 | 1 | 7 | Wear module, Data Layer needs Play services | Watch battery | Data Layer API requires Google Play services (conflicts with D-70) |
+| 57 | ~~Wear OS companion~~ | Rejected | - | - | - | - | - | - | - | Owner decision 2026-12-05: no Wear OS |
 
 ### 2.5 Online opt-ins (C) — all off by default, see [§3](#3-online-features-rules-of-engagement)
 
@@ -259,7 +259,7 @@ README).
 | DLNA/UPnP renderers, Subsonic/Jellyfin/Plex/streaming clients | SonoraKMP plays files you own on the phone; streaming is out of scope (SPEC §1). Jam covers "play together". |
 | Discogs | Duplicates MusicBrainz/CAA (open data, no token); Discogs needs a per-user token for images, 60 req/min per IP authenticated (25 unauthenticated), and its data/image terms restrict reuse; no gain worth the extra account. |
 | Cloud sync / any owner-run server or account | Owner constraint; Device sync (LAN, one-way, D-69) is the sync story. |
-| Wear OS via Data Layer | Kept as Maybe only: Data Layer needs Google Play services (D-70 avoids them); revisit with a Play-free transport. |
+| Wear OS | Owner decision 2026-12-05: not planned (also needs Google Play services, conflicting with D-70). |
 | Spotify/Apple Music/YouTube metadata | Commercial APIs with keys and terms that forbid this use or need accounts. |
 | Scraping lyric sites (Genius, Musixmatch HTML) | Violates terms; LRCLIB is the only lyrics source. |
 
@@ -272,6 +272,7 @@ songs, Jam mid-song seek) stay in that backlog unchanged; they are small and can
 
 ## Owner decisions (2026-12-05)
 
+- No Wear OS.
 - Update check stays on by default and keeps its own switch.
 - No Last.fm feature. ListenBrainz is the only scrobbling target.
 - Lyrics: personal display only, credit LRCLIB, never share whole lyrics.
