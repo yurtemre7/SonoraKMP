@@ -70,6 +70,11 @@ import kotlinx.coroutines.flow.map
 import de.yurtemre.sonora.R
 import de.yurtemre.sonora.shared.library.ScrollSection
 import de.yurtemre.sonora.shared.library.SmartListKind
+import de.yurtemre.sonora.shared.library.SmartPlaylist
+import de.yurtemre.sonora.shared.repo.api.SmartPlaylistRepository
+import de.yurtemre.sonora.ui.screens.smartlist.SmartPlaylistEditorSheet
+import de.yurtemre.sonora.ui.screens.smartlist.SmartRuleListsViewModel
+import de.yurtemre.sonora.ui.screens.smartlist.rememberSmartRuleEvaluator
 import de.yurtemre.sonora.shared.model.Playlist
 import de.yurtemre.sonora.shared.repo.api.LibraryRepository
 import de.yurtemre.sonora.shared.repo.api.PlaylistRepository
@@ -92,6 +97,11 @@ import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import java.io.File
 
+private sealed interface SmartEditorTarget {
+    data object New : SmartEditorTarget
+    data class Edit(val list: SmartPlaylist) : SmartEditorTarget
+}
+
 private sealed interface PlaylistDialog {
     data object Create : PlaylistDialog
     data class Rename(val p: Playlist) : PlaylistDialog
@@ -106,6 +116,7 @@ fun PlaylistsTab(
     snackbar: SnackbarHostState,
     onOpen: (Playlist) -> Unit,
     onOpenSmartList: (SmartListKind) -> Unit,
+    onOpenSmartRuleList: (String) -> Unit,
     onOpenWeeklyMix: () -> Unit,
 ) {
     val repo = koinInject<PlaylistRepository>()
@@ -116,9 +127,22 @@ fun PlaylistsTab(
     val weeklyVm = viewModel { WeeklyMixViewModel(weeklyRepo, library.songs.map { it.isNotEmpty() }, clock) }
     val weekly by weeklyVm.ui.collectAsStateWithLifecycle()
     LifecycleResumeEffect(weeklyVm) { weeklyVm.onResume(); onPauseOrDispose { } }
+    val smartRepo = koinInject<SmartPlaylistRepository>()
+    val evaluator = rememberSmartRuleEvaluator()
+    val smartVm = viewModel { SmartRuleListsViewModel(evaluator) }
+    val smartRules by smartVm.items.collectAsStateWithLifecycle()
+    var smartEditor by remember { mutableStateOf<SmartEditorTarget?>(null) }
+    var smartDelete by remember { mutableStateOf<SmartPlaylist?>(null) }
     val top: @Composable () -> Unit = {
         WeeklyMixCard(weekly, onOpenWeeklyMix)
         SmartListsRow(onOpenSmartList)
+        SmartRulesSection(
+            items = smartRules,
+            onOpen = { onOpenSmartRuleList(it.id) },
+            onNew = { smartEditor = SmartEditorTarget.New },
+            onEdit = { smartEditor = SmartEditorTarget.Edit(it) },
+            onDelete = { smartDelete = it },
+        )
     }
     val artById = remember(songs) { songs.associate { it.id to it.artworkPath } }
     val context = LocalContext.current
@@ -245,6 +269,28 @@ fun PlaylistsTab(
             }
             FastScroller(listState, labels, starts, Modifier.align(Alignment.CenterEnd))
         }
+    }
+
+    when (val e = smartEditor) {
+        null -> Unit
+        else -> SmartPlaylistEditorSheet(
+            initial = (e as? SmartEditorTarget.Edit)?.list,
+            onDismiss = { smartEditor = null },
+            onSave = { list -> scope.launch { smartRepo.save(list) } },
+        )
+    }
+    smartDelete?.let { list ->
+        ConfirmDialog(
+            title = stringResource(R.string.rules_delete_title),
+            message = stringResource(R.string.rules_delete_message, list.name),
+            confirmLabel = stringResource(R.string.library_delete),
+            destructive = true,
+            onConfirm = {
+                smartDelete = null
+                scope.launch { smartRepo.delete(list.id) }
+            },
+            onDismiss = { smartDelete = null },
+        )
     }
 
     when (val d = dialog) {

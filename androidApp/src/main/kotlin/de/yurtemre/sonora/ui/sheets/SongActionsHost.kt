@@ -20,6 +20,7 @@ import de.yurtemre.sonora.platform.ShareHelper
 import de.yurtemre.sonora.playback.api.PlaybackConnection
 import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.shared.repo.api.FavoritesRepository
+import de.yurtemre.sonora.shared.repo.api.RatingsRepository
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
@@ -93,6 +94,9 @@ fun SongActionsHost(
         snackbarHostState.currentSnackbarData?.dismiss()
         snackbarHostState.showSnackbar(msg)
     }
+    val ratingsRepo: RatingsRepository = koinInject()
+    val ratingMap by ratingsRepo.ratings.collectAsState(initial = emptyMap())
+    var ratingOverride by remember(song.id, ratingMap) { mutableStateOf<Int?>(null) }
     // Optimistic favourite state; resynced when the repository emits.
     var favOverride by remember(song.id, favMap) { mutableStateOf<Boolean?>(null) }
     val isFavorite = favOverride ?: favMap?.containsKey(song.id) ?: song.isFavorite
@@ -132,6 +136,12 @@ fun SongActionsHost(
             onGoToAlbum = onGoToAlbum?.let { { it(song) } },
             onGoToArtist = onGoToArtist?.let { { it(song) } },
             whyThis = whyThis(song),
+            rating = ratingOverride ?: ratingMap[song.id] ?: 0,
+            onRate = { stars ->
+                ratingOverride = stars
+                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                scope.launch(NonCancellable) { ratingsRepo.setRating(song.id, song.filePath, stars) }
+            },
             extraActions = onSelect?.let { sel ->
                 listOf(SongSheetAction(selectLabel, androidx.compose.material.icons.Icons.Rounded.CheckCircle) { sel(song) })
             }.orEmpty() + extraActions(song),
