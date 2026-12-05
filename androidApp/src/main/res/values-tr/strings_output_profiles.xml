@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="output_profiles_title">Çıkış profilleri</string>
+    <string name="output_profiles_subtitle">Her kulaklık, hoparlör veya Bluetooth cihazı için ekolayzır, çapraz besleme, ön yükseltme ve ses sınırını hatırlar.</string>
+    <string name="output_profiles_note">Profil, cihazı etkin çıkış olduğu sürece uygulanır. Profil yoksa normal ayarlarınız kullanılır.</string>
+    <string name="output_profiles_empty">Henüz çıkış görülmedi. Sonora çalarken bir kulaklık veya hoparlör bağlayın, burada görünür.</string>
+    <string name="output_profiles_unnamed">Adsız çıkış</string>
+    <string name="output_profiles_use_title">Bu çıkış için profil kullan</string>
+    <string name="output_profiles_eq_title">Parametrik EQ</string>
+    <string name="output_profiles_preamp_title">Ön yükseltme</string>
+    <string name="output_profiles_preamp_value">%1$+d dB</string>
+    <string name="output_profiles_cap_title">Ses sınırı</string>
+    <string name="output_profiles_cap_none">Sınır yok</string>
+    <string name="output_profiles_cap_value">%%%1$d</string>
+    <string name="output_profiles_use_current">Bu çıkış için mevcut ayarları kullan</string>
+    <string name="output_profiles_use_current_subtitle">Şu an ayarlı parametrik EQ ve çapraz beslemeyi kopyalar.</string>
+    <string name="output_profiles_kind_bluetooth">Bluetooth</string>
+    <string name="output_profiles_kind_usb">USB</string>
+    <string name="output_profiles_kind_wired">Kablolu</string>
+    <string name="output_profiles_kind_hdmi">HDMI</string>
+    <string name="output_profiles_kind_speaker">Dahili hoparlör</string>
+</resources>

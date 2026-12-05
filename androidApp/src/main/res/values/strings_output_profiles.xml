@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="output_profiles_title">Output profiles</string>
+    <string name="output_profiles_subtitle">Remember equalizer, crossfeed, preamp and a volume cap for each headphone, speaker or Bluetooth device.</string>
+    <string name="output_profiles_note">A profile applies while its device is the active output. With no profile, your normal settings are used.</string>
+    <string name="output_profiles_empty">No outputs seen yet. Connect headphones or a speaker while Sonora is playing and it shows up here.</string>
+    <string name="output_profiles_unnamed">Unnamed output</string>
+    <string name="output_profiles_use_title">Use a profile for this output</string>
+    <string name="output_profiles_eq_title">Parametric EQ</string>
+    <string name="output_profiles_preamp_title">Preamp</string>
+    <string name="output_profiles_preamp_value">%1$+d dB</string>
+    <string name="output_profiles_cap_title">Volume cap</string>
+    <string name="output_profiles_cap_none">No cap</string>
+    <string name="output_profiles_cap_value">%1$d%%</string>
+    <string name="output_profiles_use_current">Use current settings for this output</string>
+    <string name="output_profiles_use_current_subtitle">Copies the parametric EQ and crossfeed you have set now.</string>
+    <string name="output_profiles_kind_bluetooth">Bluetooth</string>
+    <string name="output_profiles_kind_usb">USB</string>
+    <string name="output_profiles_kind_wired">Wired</string>
+    <string name="output_profiles_kind_hdmi">HDMI</string>
+    <string name="output_profiles_kind_speaker">Built-in speaker</string>
+</resources>

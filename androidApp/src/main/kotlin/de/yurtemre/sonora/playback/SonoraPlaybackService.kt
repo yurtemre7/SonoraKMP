@@ -62,6 +62,7 @@ import de.yurtemre.sonora.shared.repo.api.CueRepository
 import de.yurtemre.sonora.shared.repo.api.LibraryRepository
 import de.yurtemre.sonora.shared.repo.api.SongStats
 import de.yurtemre.sonora.shared.repo.api.StatsRepository
+import de.yurtemre.sonora.shared.audio.output.OutputProfileRepository
 import de.yurtemre.sonora.shared.settings.PlaybackStateStore
 import de.yurtemre.sonora.shared.settings.RememberedPositionStore
 import de.yurtemre.sonora.shared.stats.PlayEventRetention
@@ -99,6 +100,7 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
     private val cueRepo: CueRepository by inject()
     private val scrobbler: ListenBrainzScrobbler by inject()
     private val stateStore: PlaybackStateStore by inject()
+    private val outputRepo: OutputProfileRepository by inject()
     private val positionStore: RememberedPositionStore by inject()
     private val queueBus: QueueStateBus by inject()
     private val decoderBus: DecoderInfoBus by inject()
@@ -109,6 +111,7 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
     private lateinit var queue: QueueController
     private lateinit var effects: AudioEffects
     private lateinit var crossfeed: CrossfeedController
+    private lateinit var outputs: OutputProfileController
     private lateinit var fader: TransitionFader
     private lateinit var focus: AudioFocusController
     private lateinit var noisy: NoisyAndReconnectHandler
@@ -240,8 +243,13 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
             active = { !mirroring },
         )
         fader = TransitionFader(exo, player.volumes, scope)
-        effects = AudioEffects(exo, settingsRepo.settings, scope).also { it.start() }
-        crossfeed = CrossfeedController(this, settingsRepo.settings, scope).also { it.start() }
+        // Output profiles overlay the global settings; effects and crossfeed follow the overlaid flow.
+        outputs = OutputProfileController(
+            this, settingsRepo.settings, outputRepo, scope,
+            onResolved = { queue.preampDb = it.preampDb; player.volumes.volumeCap = it.volumeCap },
+        )
+        effects = AudioEffects(exo, outputs.settings, scope).also { it.start() }
+        crossfeed = CrossfeedController(this, outputs.settings, scope).also { it.start() }
         mirrorMode = JamMirrorMode(persistence, applyRate = { speed, pitch -> effects.mirrorRate = if (speed == null || pitch == null) null else speed to pitch }, setSkipSilence = { exo.skipSilenceEnabled = it })
         focus = AudioFocusController(this, exo, settingsRepo.settings, scope, onPermanentLoss = ::onSystemPause)
             .also { it.start() }
@@ -297,7 +305,7 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
             settingsRepo.settings.collect {
                 settings = it
                 queue.replayGainMode = it.replayGainMode
-                // No user preamp setting yet: queue.preampDb stays 0 dB until the UI lands.
+                // queue.preampDb (user preamp) is driven by the output profile controller; 0 dB without a profile.
                 mirrorMode.userSkipSilence = it.skipSilence // stays off while a Jam mirror is loaded
                 fader.setFadeSeconds(it.fadeBetweenSongsSeconds)
             }
@@ -307,6 +315,7 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
         scope.launch { queue.state.map { it.currentEntry?.uid }.distinctUntilChanged().collect { sleepTimer.onEntryChanged() } }
         scope.launch { effects.eqInfo.collect { publishExtras() } }
         scope.launch { effects.isEqualizerSupported.collect { publishExtras() } }
+        outputs.start()
         restoreJob = scope.launch { restore() }
     }
 
@@ -358,6 +367,7 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
         fader.stop()
         effects.stop()
         crossfeed.stop()
+        outputs.stop()
         focus.stop()
         noisy.stop()
         queue.release()

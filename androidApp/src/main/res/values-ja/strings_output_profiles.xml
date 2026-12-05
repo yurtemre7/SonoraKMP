@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="output_profiles_title">出力プロファイル</string>
+    <string name="output_profiles_subtitle">ヘッドホン、スピーカー、Bluetooth機器ごとにイコライザー、クロスフィード、プリアンプ、音量上限を記憶します。</string>
+    <string name="output_profiles_note">プロファイルは、その機器が現在の出力のときに適用されます。プロファイルがない場合は通常の設定が使われます。</string>
+    <string name="output_profiles_empty">まだ出力が検出されていません。Sonoraの再生中にヘッドホンやスピーカーを接続すると、ここに表示されます。</string>
+    <string name="output_profiles_unnamed">名前のない出力</string>
+    <string name="output_profiles_use_title">この出力のプロファイルを使う</string>
+    <string name="output_profiles_eq_title">パラメトリックEQ</string>
+    <string name="output_profiles_preamp_title">プリアンプ</string>
+    <string name="output_profiles_preamp_value">%1$+d dB</string>
+    <string name="output_profiles_cap_title">音量の上限</string>
+    <string name="output_profiles_cap_none">上限なし</string>
+    <string name="output_profiles_cap_value">%1$d%%</string>
+    <string name="output_profiles_use_current">現在の設定をこの出力に使う</string>
+    <string name="output_profiles_use_current_subtitle">今設定しているパラメトリックEQとクロスフィードをコピーします。</string>
+    <string name="output_profiles_kind_bluetooth">Bluetooth</string>
+    <string name="output_profiles_kind_usb">USB</string>
+    <string name="output_profiles_kind_wired">有線</string>
+    <string name="output_profiles_kind_hdmi">HDMI</string>
+    <string name="output_profiles_kind_speaker">内蔵スピーカー</string>
+</resources>

@@ -1,0 +1,105 @@
+package de.yurtemre.sonora.shared.audio.output
+
+import de.yurtemre.sonora.shared.model.AppSettings
+import de.yurtemre.sonora.shared.model.CrossfeedStrength
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class OutputProfilesTest {
+    private val speaker = OutputDevice(2, "Pixel 8", OutputKind.Speaker)
+    private val bt = OutputDevice(8, "WH-1000XM5", OutputKind.Bluetooth)
+    private val wired = OutputDevice(3, "", OutputKind.Wired)
+
+    @Test fun keyIsTypePlusTrimmedName() {
+        assertEquals("8|WH-1000XM5", OutputDevice(8, " WH-1000XM5 ", OutputKind.Bluetooth).key)
+        assertEquals("3|", wired.key)
+    }
+
+    @Test fun externalOutputBeatsBuiltInSpeaker() {
+        assertEquals(bt, OutputProfiles.primary(listOf(speaker, bt)))
+        assertEquals(wired, OutputProfiles.primary(listOf(speaker, wired)))
+        assertNull(OutputProfiles.primary(emptyList()))
+    }
+
+    @Test fun tieKeepsFirstReportedDevice() {
+        val other = OutputDevice(8, "Other", OutputKind.Bluetooth)
+        assertEquals(bt, OutputProfiles.primary(listOf(bt, other)))
+    }
+
+    @Test fun matchesOnlyEnabledProfileOfPrimary() {
+        val p = OutputProfile(bt.key, crossfeed = CrossfeedStrength.High)
+        val state = OutputProfilesState(profiles = listOf(p, OutputProfile(speaker.key)))
+        assertEquals(p, OutputProfiles.match(listOf(speaker, bt), state))
+        assertNull(OutputProfiles.match(listOf(speaker, bt), OutputProfilesState(listOf(p.copy(enabled = false)))))
+        // The speaker has a profile but the wired headphones win and have none.
+        assertNull(OutputProfiles.match(listOf(speaker, wired), state))
+        assertNull(OutputProfiles.match(emptyList(), state))
+    }
+
+    @Test fun noProfileRestoresGlobals() {
+        val g = AppSettings(parametricEqEnabled = true, parametricEqProfile = "Preamp: -3 dB", crossfeedStrength = CrossfeedStrength.Low)
+        val r = OutputProfiles.resolve(g, null)
+        assertEquals(g, r.settings)
+        assertEquals(0.0, r.preampDb)
+        assertEquals(1.0, r.volumeCap)
+    }
+
+    @Test fun profileOverlaysSettings() {
+        val g = AppSettings(parametricEqEnabled = false, parametricEqProfile = "global", crossfeedHeadphonesOnly = true)
+        val p = OutputProfile("k", eqEnabled = true, eqProfile = null, crossfeed = CrossfeedStrength.Medium, preampDb = 2.5, volumeCap = 0.6)
+        val r = OutputProfiles.resolve(g, p)
+        assertTrue(r.settings.parametricEqEnabled)
+        assertEquals("global", r.settings.parametricEqProfile) // null keeps the global text
+        assertEquals(CrossfeedStrength.Medium, r.settings.crossfeedStrength)
+        assertEquals(false, r.settings.crossfeedHeadphonesOnly)
+        assertEquals(2.5, r.preampDb)
+        assertEquals(0.6, r.volumeCap)
+        assertEquals("own", OutputProfiles.resolve(g, p.copy(eqProfile = "own")).settings.parametricEqProfile)
+    }
+
+    @Test fun valuesAreClamped() {
+        val r = OutputProfiles.resolve(AppSettings(), OutputProfile("k", preampDb = 99.0, volumeCap = 0.0))
+        assertEquals(12.0, r.preampDb)
+        assertEquals(0.1, r.volumeCap)
+        assertEquals(0.0, OutputProfiles.clampPreamp(Double.NaN))
+        assertEquals(1.0, OutputProfiles.clampCap(Double.POSITIVE_INFINITY))
+    }
+
+    @Test fun fromSettingsCapturesCurrentSound() {
+        val g = AppSettings(parametricEqEnabled = true, parametricEqProfile = "txt", crossfeedStrength = CrossfeedStrength.High)
+        val p = OutputProfiles.fromSettings("k", g)
+        assertEquals(OutputProfile("k", eqEnabled = true, eqProfile = "txt", crossfeed = CrossfeedStrength.High), p)
+    }
+
+    @Test fun rememberUpdatesAndCaps() {
+        val first = OutputProfiles.remember(emptyList(), listOf(speaker, bt), 100)
+        assertEquals(2, first.size)
+        val again = OutputProfiles.remember(first, listOf(bt), 200)
+        assertEquals(200, again.first { it.key == bt.key }.lastSeenMs)
+        assertEquals(100, again.first { it.key == speaker.key }.lastSeenMs)
+        assertEquals(bt.key, again.first().key)
+        val many = (1..50).map { OutputDevice(8, "d$it", OutputKind.Bluetooth) }
+        assertEquals(OutputProfiles.MAX_KNOWN, OutputProfiles.remember(emptyList(), many, 1).size)
+        assertEquals(first, OutputProfiles.remember(first, emptyList(), 5))
+    }
+
+    @Test fun upsertReplacesSameKey() {
+        val s = OutputProfiles.upsert(OutputProfilesState(), OutputProfile("a", preampDb = 1.0))
+        val s2 = OutputProfiles.upsert(s, OutputProfile("a", preampDb = 2.0))
+        assertEquals(1, s2.profiles.size)
+        assertEquals(2.0, s2.profileFor("a")?.preampDb)
+    }
+
+    @Test fun jsonRoundTripAndCorruption() {
+        val s = OutputProfilesState(
+            listOf(OutputProfile("8|X", eqEnabled = true, eqProfile = "Preamp: -1 dB", crossfeed = CrossfeedStrength.Low, preampDb = -1.5, volumeCap = 0.7)),
+            listOf(KnownOutput("8|X", 8, "X", 5)),
+        )
+        assertEquals(s, OutputProfiles.decode(OutputProfiles.encode(s)))
+        assertEquals(OutputProfilesState(), OutputProfiles.decode("{not json"))
+        assertEquals(OutputProfilesState(), OutputProfiles.decode(null))
+        assertEquals(OutputProfilesState(), OutputProfiles.decode("{}"))
+    }
+}
