@@ -133,4 +133,5 @@ internal val HomeSection.labelRes: Int get() = when (this) {
     HomeSection.Recommended -> R.string.home_recommended
     HomeSection.TimeMix -> R.string.home_layout_time_mix
     HomeSection.Weekly -> R.string.home_layout_weekly
+    HomeSection.DustOff -> R.string.home_dust_off
 }

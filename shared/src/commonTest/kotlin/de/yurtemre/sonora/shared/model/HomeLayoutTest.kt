@@ -21,6 +21,13 @@ class HomeLayoutTest {
         assertEquals(layout, HomeLayout.parse(HomeLayout.serialize(layout)))
     }
 
+    @Test fun dustOffParsesAndAnOldLayoutGetsItAppendedVisible() {
+        assertEquals(HomeSection.DustOff to false, HomeLayout.parse("dust_off:0").first().let { it.section to it.visible })
+        val old = HomeLayout.parse("weekly:1,glance:0")
+        assertEquals(HomeSection.DustOff to true, old.last().let { it.section to it.visible })
+        assertEquals(HomeLayout.default.size, HomeLayout.parse("future_thing:1,dust_off:1").size)
+    }
+
     @Test fun unknownAndRepeatedKeysAreDroppedAndMissingOnesAppended() {
         val parsed = HomeLayout.parse("weekly:0,nope:1,recent:1,weekly:1,glance:1")
         assertEquals(HomeSection.Weekly to false, parsed[0].section to parsed[0].visible)

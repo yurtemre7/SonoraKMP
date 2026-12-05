@@ -3,6 +3,7 @@ package de.yurtemre.sonora.ui.screens.home.dashboard
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import de.yurtemre.sonora.shared.library.AlbumGrouper
+import de.yurtemre.sonora.shared.library.DustOff
 import de.yurtemre.sonora.shared.library.JumpBackIn
 import de.yurtemre.sonora.shared.library.JumpBackItem
 import de.yurtemre.sonora.shared.library.LibrarySearchIndex
@@ -118,6 +119,11 @@ class HomeDashboardViewModel(
     /** Up to three recently played albums for "Jump back in". */
     val jumpBack: StateFlow<List<JumpBackItem>> = combine(library.songs, stats.snapshot) { songs, snap ->
         JumpBackIn.recentAlbums(songs, snap, 3)
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Once-loved songs unplayed for 90+ days for "Dust off"; empty hides the section. */
+    val dustOff: StateFlow<List<Song>> = combine(library.songs, stats.snapshot, favorites.favoriteSongs) { songs, snap, favs ->
+        DustOff.songs(songs, snap, favs.keys, clock.nowMs())
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     /** True when at least one playlist resolves to a library song (enables the Playlists quick action). */

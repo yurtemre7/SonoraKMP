@@ -136,6 +136,10 @@ The one bold element. Everything around it stays quiet.
   reorder mode: every section shows a drag handle (a long press on tiles keeps opening their own menus) and TalkBack
   gets "Move up" / "Move down" custom actions on it; the settings screen has handles and switches for the same. There is no Recently
   played row on Home (Jump back in covers it); the screen stays reachable from the Library.
+- Dust off (Home section `dust_off`, last in the default order): a carousel of up to 12 songs once loved (a favourite,
+  or 5+ plays) but not played for 90+ days, most-played first. Pure selection in shared `DustOff`; a song with no
+  recorded last play is skipped; the section is hidden when nothing qualifies. Tapping a card plays it with the row as
+  the queue. No See all card (there is no list screen behind it).
 - Home search: a "Search your songs" pill under the greeting, or pulling the dashboard down past its top, opens a
   full-screen search layer (same field as the Library). It lists every song by title while the query is blank, then
   the matches (title, artist, album); tapping a song, Play or Shuffle starts a session from the listed songs. Back or

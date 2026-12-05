@@ -6,6 +6,8 @@
     <string name="home_mix_night">Gece karışımı</string>
     <string name="home_mix_play_cd">%1$s çal</string>
     <string name="home_jump_back_in">Kaldığın yerden devam et</string>
+    <string name="home_dust_off">Tozunu al</string>
+    <string name="home_dust_off_subtitle">Sevdiğin ama bir süredir çalmadığın şarkılar</string>
     <string name="home_jump_play_cd">%1$s çal</string>
     <string name="home_tile_shuffle_songs">Tüm şarkıları karıştır</string>
     <string name="home_tile_shuffle_album">Rastgele albümü karıştır</string>

@@ -76,6 +76,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.NavKey
 import de.yurtemre.sonora.R
 import de.yurtemre.sonora.playback.api.PlaybackConnection
+import de.yurtemre.sonora.shared.library.DustOff
 import de.yurtemre.sonora.shared.library.WeeklyMixRepository
 import de.yurtemre.sonora.shared.model.HomeSection
 import de.yurtemre.sonora.shared.model.Song
@@ -137,6 +138,7 @@ fun HomeDashboard(
     val searchQuery by vm.query.collectAsStateWithLifecycle()
     val searchResults by vm.searchResults.collectAsStateWithLifecycle()
     var searchOpen by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(searchOpen) { vm.setSearchActive(searchOpen) }
     val settingsRepo = koinInject<SettingsRepository>()
     val stored by remember(settingsRepo) { settingsRepo.settings.map { it.homeLayout }.distinctUntilChanged() }
         .collectAsStateWithLifecycle(null)
@@ -150,6 +152,7 @@ fun HomeDashboard(
     val glance by vm.glance.collectAsStateWithLifecycle()
     val timeMix by vm.timeMix.collectAsStateWithLifecycle()
     val jumpBack by vm.jumpBack.collectAsStateWithLifecycle()
+    val dustOff by vm.dustOff.collectAsStateWithLifecycle()
     val hasPlaylistSongs by vm.hasPlayablePlaylist.collectAsStateWithLifecycle()
     val tasks by library.backgroundTasks.collectAsStateWithLifecycle()
     val weeklyVm = viewModel { WeeklyMixViewModel(weeklyRepo, library.songs.map { it.isNotEmpty() }, clock) }
@@ -227,6 +230,7 @@ fun HomeDashboard(
                 HomeSection.Recommended -> recommended.isNotEmpty() || hasSongs
                 HomeSection.TimeMix -> timeMix?.songs?.isNotEmpty() == true
                 HomeSection.Weekly -> weekly.loaded && weekly.songs.isNotEmpty()
+                HomeSection.DustOff -> dustOff.isNotEmpty()
             }
             val shown = layout.orEmpty().filter { it.visible && present(it.section) }.map { it.section }
             fun move(section: HomeSection, delta: Int) {
@@ -320,6 +324,12 @@ fun HomeDashboard(
                     }
                     HomeSection.Weekly -> if (weekly.loaded && weekly.songs.isNotEmpty()) sectionItem(section) {
                         WeeklyMixCard(weekly, onOpen = { onNavigate(WeeklyMix) }, modifier = Modifier)
+                    }
+                    HomeSection.DustOff -> if (dustOff.isNotEmpty()) sectionItem(section) {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            PlainSectionHeader(stringResource(R.string.home_dust_off), stringResource(R.string.home_dust_off_subtitle))
+                            SongCarousel(dustOff, playback, onSeeAll = null, limit = DustOff.DEFAULT_LIMIT)
+                        }
                     }
                 }
             }
@@ -471,13 +481,13 @@ private fun EmptyRowMessage(text: String) {
 
 /** Three song cards, then a See all card; tapping a song plays it with the whole list as the queue. */
 @Composable
-private fun SongCarousel(songs: List<Song>, playback: PlaybackConnection, onSeeAll: () -> Unit) {
+private fun SongCarousel(songs: List<Song>, playback: PlaybackConnection, onSeeAll: (() -> Unit)?, limit: Int = HOME_ROW_SONGS) {
     LazyRow(
         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        items(songs.take(HOME_ROW_SONGS), key = { it.id }) { song -> SongCard(song) { playback.playSong(song, songs) } }
-        item(key = "see_all") { SeeAllCard(onSeeAll) }
+        items(songs.take(limit), key = { it.id }) { song -> SongCard(song) { playback.playSong(song, songs) } }
+        if (onSeeAll != null) item(key = "see_all") { SeeAllCard(onSeeAll) }
     }
 }
 
