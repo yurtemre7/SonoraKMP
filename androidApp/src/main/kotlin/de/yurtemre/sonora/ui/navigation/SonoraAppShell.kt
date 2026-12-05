@@ -108,6 +108,7 @@ import de.yurtemre.sonora.ui.screens.settings.online.SettingsOnlineRoute
 import de.yurtemre.sonora.ui.screens.settings.library.SettingsLibraryRoute
 import de.yurtemre.sonora.ui.screens.settings.privacy.SettingsPrivacyRoute
 import de.yurtemre.sonora.ui.screens.stats.StatsRoute
+import de.yurtemre.sonora.ui.screens.stats.LedgerRoute
 
 /** Pops everything above the root `Library` entry (tab selection itself is state, not navigation; SPEC §6). */
 private fun NavBackStack<NavKey>.popToLibrary() {
@@ -238,6 +239,7 @@ fun SonoraAppShell(
                 entry<SmartList> { SmartListRoute(it.kind, goBack, navigate) }
                 entry<WeeklyMix> { WeeklyMixRoute(goBack, navigate) }
                 entry<Stats> { StatsRoute(goBack, navigate) }
+                entry<Ledger> { TextWidth { LedgerRoute(goBack, navigate) } }
                 entry<Settings> { TextWidth { SettingsRoute(goBack, navigate, onOpenUpdates = { navigate(SettingsUpdates) }) } }
                 entry<SettingsAppearance> { TextWidth { SettingsAppearanceRoute(goBack, onOpenHomeLayout = { navigate(SettingsHomeLayout) }) } }
                 entry<SettingsHomeLayout> { TextWidth { SettingsHomeLayoutRoute(goBack) } }

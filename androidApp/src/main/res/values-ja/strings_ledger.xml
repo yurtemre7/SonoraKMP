@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ledger_title">コレクターの台帳</string>
+    <string name="ledger_settings_subtitle">重複、欠番、アートワークの欠落を確認します</string>
+    <string name="ledger_empty_title">曲がありません</string>
+    <string name="ledger_empty_subtitle">音楽フォルダをスキャンすると台帳が作られます。</string>
+    <string name="ledger_clean_title">修正は不要です</string>
+    <string name="ledger_clean_subtitle">ライブラリはきれいに整っています。</string>
+    <string name="ledger_lyrics_title">歌詞の割合</string>
+    <string name="ledger_lyrics_value">%1$d%%の曲に歌詞があります（%3$d曲中%2$d曲）</string>
+    <string name="ledger_dup_title">重複</string>
+    <string name="ledger_dup_hint">タイトルとアーティストが同じで、長さの差が2秒以内。</string>
+    <string name="ledger_split_title">分かれたアルバム</string>
+    <string name="ledger_split_hint">同じアルバム名が複数のアルバムとして表示されています。</string>
+    <string name="ledger_gap_title">トラック番号の欠け</string>
+    <string name="ledger_gap_hint">トラック番号が飛んでいるアルバム。</string>
+    <string name="ledger_art_title">アートワークなし</string>
+    <string name="ledger_art_hint">カバーアートのない曲。</string>
+    <string name="ledger_bitrate_title">低ビットレート</string>
+    <string name="ledger_bitrate_hint">128 kbps未満。</string>
+    <string name="ledger_rg_title">ReplayGainタグなし</string>
+    <string name="ledger_rg_hint">スキャン済みでゲインタグがない曲。</string>
+    <plurals name="ledger_dup_sub">
+        <item quantity="other">%1$s、%2$d個のコピー</item>
+    </plurals>
+    <string name="ledger_split_sub_artists">アルバムアーティスト: %1$s</string>
+    <string name="ledger_split_sub_folders">フォルダ: %1$s</string>
+    <string name="ledger_gap_sub">%1$s、欠番: %2$s</string>
+    <string name="ledger_bitrate_sub">%1$s、%2$s kbps</string>
+    <string name="ledger_show_desc">%1$sを表示</string>
+    <string name="ledger_ignore_desc">%1$sを無視</string>
+    <string name="ledger_ignored_done">無視しました</string>
+    <string name="ledger_restore">元に戻す</string>
+    <plurals name="ledger_ignored_count">
+        <item quantity="other">無視した項目: %d件</item>
+    </plurals>
+</resources>

@@ -23,7 +23,8 @@ data class AppSettings(
     val showVisualizer: Boolean = false,
     val immersiveMode: Boolean = false,
     val useGreetingTitle: Boolean = false,
-    val userName: String = "User",
+    /** Empty = default; the UI shows the localized default name (legacy "User" is treated the same). */
+    val userName: String = "",
     val appLocale: AppLocale = AppLocale.System,
     /** 0..3 */
     val defaultStartPage: Int = 0,
@@ -110,6 +111,8 @@ data class AppSettings(
     /** Split genre tags such as `Rock; Pop` into several genres. */
     val genreSplitEnabled: Boolean = false,
     val genreDelimiters: Set<String> = GenreSplitRules.DEFAULT_DELIMITERS,
+    /** Collector's ledger findings the user chose to ignore (finding keys; per device, never synced). */
+    val ledgerIgnored: Set<String> = emptySet(),
     val lastUpdateCheckMs: Long = 0,
     val updateRateLimitResetMs: Long = 0,
 ) {

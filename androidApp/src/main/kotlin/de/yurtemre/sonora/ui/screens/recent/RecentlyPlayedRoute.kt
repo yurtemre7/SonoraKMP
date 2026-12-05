@@ -1,5 +1,6 @@
 package de.yurtemre.sonora.ui.screens.recent
 
+import de.yurtemre.sonora.ui.components.displayArtist
 import de.yurtemre.sonora.jam.ranNow
 import androidx.compose.runtime.mutableStateOf
 import de.yurtemre.sonora.ui.components.displayTitle
@@ -173,7 +174,7 @@ fun RecentlyPlayedRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {}) {
                         SongRow(
                             title = song.displayTitle(),
                             artist = stringResource(
-                                R.string.recent_row_artist, song.artist,
+                                R.string.recent_row_artist, displayArtist(song.artist),
                                 pluralStringResource(R.plurals.recent_plays, plays, plays),
                             ),
                             durationMs = song.durationMs,

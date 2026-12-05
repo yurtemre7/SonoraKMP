@@ -28,6 +28,8 @@ enum class LibraryTab { Songs, Albums, Artists, Playlists;
 /** The weekly mix: an auto-generated, weekly-refreshing song list. */
 @Serializable data object WeeklyMix : NavKey
 @Serializable data object Stats : NavKey
+/** Collector's ledger: read-only library health report. */
+@Serializable data object Ledger : NavKey
 @Serializable data object Settings : NavKey
 @Serializable data object SettingsAppearance : NavKey
 @Serializable data object SettingsHomeLayout : NavKey
@@ -69,7 +71,7 @@ enum class LibraryTab { Songs, Albums, Artists, Playlists;
 
 /** Album key for [song], matching what `AlbumGrouper.find` resolves (album artist, else first parsed artist). */
 fun albumKeyOf(song: de.yurtemre.sonora.shared.model.Song): Album =
-    Album(song.album, de.yurtemre.sonora.shared.library.AlbumGrouper.albumArtistOf(song))
+    Album(de.yurtemre.sonora.shared.library.Placeholders.albumKey(song.album), de.yurtemre.sonora.shared.library.AlbumGrouper.albumArtistOf(song))
 
 /** Artist key for [song]: its primary parsed artist, as `ArtistGrouper.find` expects. */
 fun artistKeyOf(song: de.yurtemre.sonora.shared.model.Song): Artist =

@@ -73,8 +73,8 @@ class MediaStoreScanner(private val resolver: ContentResolver) {
                     out += MediaStoreRow(
                         id = c.getLong(idCol),
                         title = rawTitle.ifEmpty { File(path).nameWithoutExtension },
-                        artist = if (rawArtist.isNotEmpty() && rawArtist != UNKNOWN) rawArtist else "Unknown Artist",
-                        album = if (rawAlbum.isNotEmpty() && rawAlbum != UNKNOWN) rawAlbum else "Unknown Album",
+                        artist = if (rawArtist.isNotEmpty() && rawArtist != UNKNOWN) rawArtist else "",
+                        album = if (rawAlbum.isNotEmpty() && rawAlbum != UNKNOWN) rawAlbum else "",
                         durationMs = c.getLong(durCol),
                         filePath = path,
                         albumId = c.getLong(albumIdCol),

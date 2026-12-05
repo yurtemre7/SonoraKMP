@@ -1,5 +1,6 @@
 package de.yurtemre.sonora.ui.screens.home.tabs
 
+import de.yurtemre.sonora.ui.components.displayArtist
 import androidx.compose.foundation.layout.Box
 import de.yurtemre.sonora.ui.components.preferredArtistImage
 import androidx.compose.foundation.layout.fillMaxSize
@@ -110,7 +111,7 @@ private fun ArtistRow(artist: ArtistGroup, onClick: () -> Unit) {
         leadingContent = {
             ArtistAvatar(preferredArtistImage(artist.localImagePath) ?: artist.songs.firstNotNullOfOrNull { it.artworkPath }, artist.name, Modifier.size(56.dp))
         },
-        headlineContent = { Text(artist.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        headlineContent = { Text(displayArtist(artist.name), maxLines = 1, overflow = TextOverflow.Ellipsis) },
         supportingContent = { Text(counts, maxLines = 1) },
         trailingContent = { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null) },
     )

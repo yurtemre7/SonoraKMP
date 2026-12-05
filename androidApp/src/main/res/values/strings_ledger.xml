@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ledger_title">Collector’s ledger</string>
+    <string name="ledger_settings_subtitle">Duplicates, gaps and missing artwork in your library</string>
+    <string name="ledger_empty_title">No songs yet</string>
+    <string name="ledger_empty_subtitle">Scan your music folder and the ledger fills in.</string>
+    <string name="ledger_clean_title">Nothing to fix</string>
+    <string name="ledger_clean_subtitle">Your library looks tidy.</string>
+    <string name="ledger_lyrics_title">Lyrics coverage</string>
+    <string name="ledger_lyrics_value">%1$d%% of songs have lyrics (%2$d of %3$d)</string>
+    <string name="ledger_dup_title">Duplicates</string>
+    <string name="ledger_dup_hint">Same title and artist, lengths within 2 seconds.</string>
+    <string name="ledger_split_title">Split albums</string>
+    <string name="ledger_split_hint">One album name shown as several albums.</string>
+    <string name="ledger_gap_title">Track number gaps</string>
+    <string name="ledger_gap_hint">Albums that skip track numbers.</string>
+    <string name="ledger_art_title">Missing artwork</string>
+    <string name="ledger_art_hint">Songs without cover art.</string>
+    <string name="ledger_bitrate_title">Low bitrate</string>
+    <string name="ledger_bitrate_hint">Below 128 kbps.</string>
+    <string name="ledger_rg_title">No ReplayGain tags</string>
+    <string name="ledger_rg_hint">Scanned songs that carry no gain tag.</string>
+    <plurals name="ledger_dup_sub">
+        <item quantity="one">%1$s, %2$d copy</item>
+        <item quantity="other">%1$s, %2$d copies</item>
+    </plurals>
+    <string name="ledger_split_sub_artists">Album artists: %1$s</string>
+    <string name="ledger_split_sub_folders">Folders: %1$s</string>
+    <string name="ledger_gap_sub">%1$s, missing %2$s</string>
+    <string name="ledger_bitrate_sub">%1$s, %2$s kbps</string>
+    <string name="ledger_show_desc">Show %1$s</string>
+    <string name="ledger_ignore_desc">Ignore %1$s</string>
+    <string name="ledger_ignored_done">Ignored</string>
+    <string name="ledger_restore">Restore</string>
+    <plurals name="ledger_ignored_count">
+        <item quantity="one">%d ignored finding</item>
+        <item quantity="other">%d ignored findings</item>
+    </plurals>
+</resources>

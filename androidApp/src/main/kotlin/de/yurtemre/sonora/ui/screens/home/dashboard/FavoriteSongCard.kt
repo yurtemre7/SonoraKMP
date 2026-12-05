@@ -1,5 +1,6 @@
 package de.yurtemre.sonora.ui.screens.home.dashboard
 
+import de.yurtemre.sonora.ui.components.displayArtist
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -58,7 +59,7 @@ fun FavoriteSongCard(song: Song, plays: Int, onPlay: () -> Unit, modifier: Modif
                 )
                 Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    song.artist,
+                    displayArtist(song.artist),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,

@@ -1,5 +1,7 @@
 package de.yurtemre.sonora.ui.screens.home.tabs
 
+import de.yurtemre.sonora.ui.components.displayArtist
+import de.yurtemre.sonora.ui.components.displayAlbum
 import de.yurtemre.sonora.jam.ranNow
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
@@ -197,14 +199,14 @@ private fun AlbumCell(
                 artist = album.artist,
             )
             Text(
-                album.name,
+                displayAlbum(album.name),
                 Modifier.padding(top = 8.dp),
                 style = MaterialTheme.typography.titleSmall,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                stringResource(R.string.library_count_separator, album.artist, count),
+                stringResource(R.string.library_count_separator, displayArtist(album.artist), count),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
