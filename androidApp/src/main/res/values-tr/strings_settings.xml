@@ -137,6 +137,9 @@
     <string name="settings_keep_playing_subtitle">Uygulamayı son uygulamalardan kaydırsan da müzik sürer</string>
     <string name="settings_restore_last">Son şarkıyı hatırla</string>
     <string name="settings_restore_last_subtitle">Uygulama açılınca son şarkıyı ve sırayı geri getir</string>
+    <string name="settings_remember_position">Konumu hatırla</string>
+    <string name="settings_remember_position_subtitle">Sesli kitap ve podcast gibi uzun şarkılar kaldığın yerden devam eder. Bu süre ve daha uzun şarkılar hatırlanır.</string>
+    <string name="settings_remember_position_never">Hiçbir zaman</string>
     <string name="settings_replay_gain">Ses dengeleme</string>
     <string name="settings_replay_gain_subtitle">ReplayGain etiketleriyle şarkıları benzer ses yüksekliğinde çalar</string>
     <string name="settings_replay_gain_off">Kapalı</string>

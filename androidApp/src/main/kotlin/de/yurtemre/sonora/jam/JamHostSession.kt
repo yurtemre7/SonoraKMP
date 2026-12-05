@@ -5,6 +5,8 @@ import de.yurtemre.sonora.shared.jam.HostAction
 import de.yurtemre.sonora.shared.jam.JamAction
 import de.yurtemre.sonora.shared.jam.JamEvent
 import de.yurtemre.sonora.shared.jam.JamHostState
+import de.yurtemre.sonora.shared.jam.JamRecap
+import de.yurtemre.sonora.shared.jam.JamRecapTracker
 import de.yurtemre.sonora.shared.jam.JamRepeat
 import de.yurtemre.sonora.shared.jam.JamSettings
 import de.yurtemre.sonora.shared.jam.JamSong
@@ -49,6 +51,8 @@ internal class JamHostSession(
     private var advertisement: AutoCloseable? = null
     private var lastBroadcastAtMs = 0L
     private var lastBroadcastUid: Long? = null
+    /** Who was there and what played, kept in memory for the recap (never sent anywhere). */
+    private val recap = JamRecapTracker(env.nowMs()).also { it.person(HOST_KEY, env.deviceName(), isHost = true, isYou = true) }
 
     private data class Snapshot(
         val queue: List<JamSong>, val index: Int, val entryUid: Long?, val playing: Boolean, val repeat: JamRepeat,
@@ -96,7 +100,34 @@ internal class JamHostSession(
 
     val settings: JamSettings get() = hostState.settings
 
-    fun kick(guestId: String) = transport.kick(guestId)
+    /** A guest that is removed takes its aux with it (its ticket is revoked: it cannot come back as the same guest). */
+    fun kick(guestId: String) {
+        if (hostState.state.auxGuestId == guestId) takeAux()
+        transport.kick(guestId)
+    }
+
+    /** Hands queue control to [guestId] (a guest in the Jam); the guests learn it with the next state frame. */
+    fun passAux(guestId: String) {
+        val next = hostState.apply(JamEvent.HostAction(HostAction.PassAux(guestId)))
+        if (next == hostState) return
+        hostState = next
+        broadcastState()
+        publishUi()
+    }
+
+    fun takeAux() {
+        val next = hostState.apply(JamEvent.HostAction(HostAction.TakeAux))
+        if (next == hostState) return
+        hostState = next
+        broadcastState()
+        publishUi()
+    }
+
+    /** The recap as of now (the player is read once more, so the song playing right now is in it). */
+    fun recap(): JamRecap {
+        recap.observe(synced().state)
+        return recap.recap(env.nowMs())
+    }
 
     /** A fresh code (after too many wrong codes): guests in the Jam stay. */
     fun newCode() {
@@ -166,12 +197,14 @@ internal class JamHostSession(
         hostState = synced()
         lastBroadcastAtMs = env.nowMs()
         lastBroadcastUid = playback.player.value.currentEntryUid
+        recap.observe(hostState.state)
         transport.broadcast(JamStateFrame(hostState.state))
     }
 
     private fun onEvent(event: JamEvent) {
         when (event) {
             is JamEvent.GuestJoined -> {
+                recap.person(event.id, event.name)
                 hostState = synced().apply(event)
                 // Only to this guest (a join or a reconnect): the others already have this state.
                 transport.sendTo(event.id, JamStateFrame(hostState.state))
@@ -214,6 +247,7 @@ internal class JamHostSession(
             settings = hostState.settings,
             codeExhausted = codeExhausted,
             hostSpeedEffectActive = timeEffectActive,
+            auxGuestId = hostState.auxHolder,
         ),
     )
 
@@ -224,6 +258,8 @@ internal class JamHostSession(
     }
 
     companion object {
+        private const val HOST_KEY = "host" // guest ids are hex, so they never collide with it
+
         /** How often the host checks for a seek (a position jump without a queue or transport change). */
         const val SEEK_CHECK_MS = 500L
         /** The current state is sent again this often, so a guest that missed a frame catches up. */

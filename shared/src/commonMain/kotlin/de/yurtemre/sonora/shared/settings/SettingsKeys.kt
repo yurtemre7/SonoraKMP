@@ -31,6 +31,8 @@ object SettingsKeys {
     val DEFAULT_START_PAGE = intPreferencesKey("default_start_page")
     val START_ON_HOME = booleanPreferencesKey("start_on_home")
     val HOME_LAYOUT = stringPreferencesKey("home_layout")
+    /** KMP-only, per device (not in backups): album grid columns 2..5, 0 = automatic. */
+    val GRID_COLUMNS = intPreferencesKey("grid_columns")
     val KEEP_PLAYING_ON_CLOSE = booleanPreferencesKey("keep_playing_on_close")
     val RESTORE_LAST_PLAYED_SONG = booleanPreferencesKey("restore_last_played_song")
     val REPLAY_GAIN_MODE = stringPreferencesKey("replay_gain_mode")
@@ -44,6 +46,8 @@ object SettingsKeys {
     /** Native-only. */
     val SKIP_SILENCE = booleanPreferencesKey("skip_silence")
     val SMART_SHUFFLE = booleanPreferencesKey("smart_shuffle")
+    /** Native-only and per device (not in backups): minutes a song must last to be resumed where it was left; 0 = never. */
+    val REMEMBER_POSITION_MINUTES = intPreferencesKey("remember_position_minutes")
     /** Native-only and per device (not in backups): months of `play_events` kept, 0 = forever. */
     val PLAY_EVENT_RETENTION_MONTHS = intPreferencesKey("play_event_retention_months")
     /** Native-only. */

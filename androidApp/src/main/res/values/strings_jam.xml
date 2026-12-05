@@ -136,4 +136,37 @@
     <string name="jam_own_stay">Stay</string>
     <string name="jam_guests_header">Guests (%1$d of 7)</string>
     <string name="jam_ended_with_queue">%1$s Your own queue is back.</string>
+
+    <!-- Pass the aux -->
+    <string name="jam_aux_hint">Pass the aux to a guest to let them add songs and control playback, whatever the options below say. Take it back any time.</string>
+    <string name="jam_aux_holder">Has the aux</string>
+    <string name="jam_aux_pass">Pass the aux to %1$s</string>
+    <string name="jam_aux_take_back">Take the aux back from %1$s</string>
+    <string name="jam_guest_has_aux">The host passed you the aux: you can add songs and control playback.</string>
+    <!-- Jam recap -->
+    <string name="jam_recap_title">Jam recap</string>
+    <string name="jam_recap_summary">%1$s · %2$s</string>
+    <string name="jam_recap_duration_under_minute">Under a minute</string>
+    <string name="jam_recap_duration_minutes">%1$d min</string>
+    <string name="jam_recap_duration_hours">%1$d h %2$d min</string>
+    <plurals name="jam_recap_songs">
+        <item quantity="one">%1$d song played</item>
+        <item quantity="other">%1$d songs played</item>
+    </plurals>
+    <string name="jam_recap_people_header">Who was there</string>
+    <string name="jam_recap_role_host">Host</string>
+    <string name="jam_recap_role_you">You</string>
+    <string name="jam_recap_unnamed">Unnamed phone</string>
+    <string name="jam_recap_songs_header">Songs played</string>
+    <string name="jam_recap_no_songs">No songs played.</string>
+    <string name="jam_recap_local_note">This stays on this phone: nothing is uploaded, and it is forgotten when you close it.</string>
+    <string name="jam_recap_save">Save as playlist</string>
+    <string name="jam_recap_close">Close</string>
+    <string name="jam_recap_playlist_name">Jam %1$s</string>
+    <plurals name="jam_recap_saved">
+        <item quantity="one">Saved %1$d song as a playlist</item>
+        <item quantity="other">Saved %1$d songs as a playlist</item>
+    </plurals>
+    <string name="jam_recap_save_none">None of these songs are on this phone.</string>
+    <string name="jam_recap_save_failed">Could not save the playlist.</string>
 </resources>

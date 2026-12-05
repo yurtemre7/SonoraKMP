@@ -55,6 +55,8 @@ class SettingsTest {
             setStartView(home = false, page = 9)
             assertEquals(3, settings.first().defaultStartPage, "setStartView clamp")
             check("homeLayout", HomeLayout.default.reversed().mapIndexed { i, st -> st.copy(visible = i % 2 == 0) }, ::setHomeLayout) { it.homeLayout }
+            check("gridColumns", 4, ::setGridColumns) { it.gridColumns }
+            setGridColumns(9); assertEquals(5, settings.first().gridColumns, "grid clamp")
             check("keepPlayingOnClose", true, ::setKeepPlayingOnClose) { it.keepPlayingOnClose }
             check("restoreLastPlayedSong", false, ::setRestoreLastPlayedSong) { it.restoreLastPlayedSong }
             check("replayGainMode", ReplayGainMode.entries.last(), ::setReplayGainMode) { it.replayGainMode }
@@ -78,6 +80,9 @@ class SettingsTest {
             setJamSpeakerDelayMs(-900); assertEquals(-500, settings.first().jamSpeakerDelayMs, "speaker delay clamps down")
             check("playEventRetentionMonths", 36, ::setPlayEventRetentionMonths) { it.playEventRetentionMonths }
             setPlayEventRetentionMonths(5); assertEquals(12, settings.first().playEventRetentionMonths, "unknown retention resets to default")
+            check("rememberPositionMinutes", 45, ::setRememberPositionMinutes) { it.rememberPositionMinutes }
+            check("rememberPositionMinutes never", 0, ::setRememberPositionMinutes) { it.rememberPositionMinutes }
+            setRememberPositionMinutes(7); assertEquals(20, settings.first().rememberPositionMinutes, "unknown threshold resets to default")
             check("repeatMode", RepeatMode.entries.last(), ::setRepeatMode) { it.repeatMode }
             check("volume", 0.4, ::setVolume) { it.volume }
             check("speed", 1.25, ::setSpeed) { it.speed }

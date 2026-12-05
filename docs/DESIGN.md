@@ -247,7 +247,7 @@ plural-aware strings in all three languages). A pick no reason applies to shows 
 The root is a hub of focused sub pages (icon + one live line each), grouped under three small headers:
 
 - **Music**: Library (folder and sync card, Exclusions: excluded folders, minimum track length, `.nomedia` switch; Artists and genres: artist delimiters, never-split names, genre splitting; Title formatting, Statistics, Collector's ledger; a switch for relative paths in M3U export, default on, KMP-only key `m3u_relative_paths`, not in backups: song paths are written relative to the music folder, on the assumption that the shared `.m3u` is saved there, and stay absolute for songs outside it or when no folder is set; the importer resolves relative entries by their folder tail, then by file name); Playback hub with Sound (volume levelling,
-  skip silence, fade), Queue and resume (smart shuffle, keep playing when closed, remember last song), Headphones and
+  skip silence, fade), Queue and resume (smart shuffle, keep playing when closed, remember last song, remember position of long songs: a connected choice row, 10 / 20 / 45 min or never), Headphones and
   interruptions (disconnect/connect, Bluetooth patch, pause for notifications), Sleep timer and Keep playback alive
   (battery-optimisation status with a button for the system exemption request, per-maker steps for Xiaomi, Samsung,
   OnePlus/Oppo/Realme and Huawei/Honor as bundled text, shortcut to app settings); Connect and share
@@ -257,6 +257,8 @@ The root is a hub of focused sub pages (icon + one live line each), grouped unde
   General (language, start page); Privacy and data (permissions, Backup and restore, Danger zone).
 - **About**: Updates (check, automatic checks, channel, changelog); Info and support (version, licenses, community).
   Developer tools appear in debug builds only.
+
+Jam recap sheet (modal bottom sheet over any screen when a Jam ends): title, one summary line (duration, song count), "Who was there" (names, with Host / You tags), "Songs played" (numbered title and artist), a note that it stays on this phone, then *Save as playlist* (hidden once saved; the result is a line of text) and *Close*. Pass the aux: on the host Jam screen each guest row has a headphones icon button (primary tint and a "Has the aux" subtitle for the holder) that passes or takes back the aux; a guest holding it sees a note replacing "only the host controls".
 
 QR joining (Jam host screen, device sync sender screen, and a "Scan QR code" button on both join screens): the host
 shows a QR card (black modules on a white square with a quiet zone in every theme, 220 dp, one-line caption) between the
@@ -316,7 +318,7 @@ the theme primary, empty ones `onSurfaceVariant`; tapping the current rating cle
 * Left-aligned content; titles align to the same 16 dp (compact) / 24 dp
   (medium+) margin as list text.
 * Compact: bottom `ShortNavigationBar`, docked mini player.
-* Medium: `NavigationRail`, album grid 3–4 columns.
+* Medium: `NavigationRail`, album grid 3–4 columns. On any width a two-finger pinch on the album grid sets 2–5 columns (spread = bigger sleeves, with a segment-tick haptic); the choice is KMP-only key `grid_columns`, per device, not in backups, and 0 (default) keeps the automatic 160 dp adaptive grid. One-finger scrolling and taps are untouched.
 * Expanded: `WideNavigationRail` + list-detail; Now Playing in the right pane
   with the Spine as the divider.
 * Settings and text screens max 720 dp wide.
