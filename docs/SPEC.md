@@ -42,7 +42,7 @@ Lowercasing is always `lowercase(Locale.ROOT)`-equivalent (`lowercase()` in comm
 | commonMain `library/` | `ArtistParser`, `AlbumGrouper`, `ArtistGrouper`, `LibrarySorter`, `LibrarySearchIndex`, `TitleFormatter`, `DurationFormat`, `ScrollSection`, `SeedColorBuckets` | pure, unit-tested |
 | commonMain `queue/` | `QueueState` (immutable) + `QueueEntry(uid, songId)` + operations | pure; no ExoPlayer types |
 | commonMain `audio/` | `ReplayGainReader` (ID3v2/FLAC/Ogg/Opus/MP4 over `ByteArray`/`ByteSource`), `ReplayGainMath`, `SpeedPresets`, `EqGains` (mode/BT patch/preset math), `FadeCurve`, `SleepTimerState` (pure reducer) | pure |
-| commonMain `lyrics/` | `LyricsParser` (LRC + plain) → `Lyrics(lines, isSynchronized)` | pure |
+| commonMain `lyrics/` | `LyricsParser` (LRC + plain) → `Lyrics(lines, isSynchronized)` (`LyricLine.words` for enhanced LRC) | pure |
 | commonMain `playlist/` | `M3uCodec` (encode/decode, matcher) | pure |
 | commonMain `stats/` | `ListenSessionTracker` (milestones), `StatsAggregates`, `ActivityView` | pure |
 | commonMain `backup/` | `BackupV1` schema (kotlinx.serialization), `BackupCodec` (parse/validate/encode), `SongMatcher` (3-pass), `RestorePlanner` → `RestorePlan`, `BackupError` enum | pure |
@@ -195,7 +195,7 @@ Format: **ID — feature**: behaviour (constants) → ✅ acceptance. "audit/x �
 | LIB-21 | **Sync reminder.** Show banner iff library non-empty ∧ `last_sync_timestamp` set ∧ `< now − 30 d` ∧ `now ≥ postpone_sync_until`; computed at startup; postpone = now + 30 d. | Clock-injected test of all 4 conditions. |
 | LIB-22 | **Seed colors.** Per-song seed from artwork via Palette (vibrant → dominant), cached in `songs.seed_color`; failures → `colorless_artwork_paths`; background pass 3 s after library load, 100 ms between images, batch DB write. Custom accent swatches: Cobalt first, then album-art seeds bucketed (sat < .15 ∨ L < .15 ∨ L > .85 → neutral, else 30° hue sector; first per bucket). audit/settings §9.3–9.4. | Red PNG → red-ish seed; transparent PNG → colorless set; bucket function unit-tested. |
 | LIB-23 | **Library refresh while playing.** Queue entries keep order; song objects swapped by `filePath`; current item metadata & ReplayGain refreshed. Nothing playing + first load → PLAY-24 restore. | Rescan during playback does not interrupt audio; changed gain applied. |
-| LIB-24 | **Lyrics.** Sidecar `<path-no-ext>.lrc` else `.txt` (exact case). LRC regex `\[(\d+):(\d+)(?:\.(\d+))?\]`; fraction = decimal fraction (`.5`=500 ms, `.05`=50 ms, `.123`=123 ms — FIX D-27); `[offset:±ms]` applied (FIX); multi-stamp lines duplicated; empty timed text dropped; sorted stable. Plain: non-empty lines minus `^\[(ti|ar|al|by|offset|re|ve|length):`. audit/data §8. | Parser tests: synced, multi-stamp, plain with `[Verse 1]`, offset. |
+| LIB-24 | **Lyrics.** Sidecar `<path-no-ext>.lrc` else `.txt` (exact case). LRC regex `\[(\d+):(\d+)(?:\.(\d+))?\]`; fraction = decimal fraction (`.5`=500 ms, `.05`=50 ms, `.123`=123 ms — FIX D-27); `[offset:±ms]` applied (FIX); multi-stamp lines duplicated; empty timed text dropped; sorted stable. Enhanced LRC `<mm:ss.xx>` word stamps on single-stamp lines are kept as `LyricLine.words` (texts concatenate to the line; start times non-decreasing); the synced view colours sung words and fades the current one (snaps under reduce-motion); no stamps → line-level. Plain: non-empty lines minus `^\[(ti|ar|al|by|offset|re|ve|length):`. audit/data §8. | Parser tests: synced, multi-stamp, plain with `[Verse 1]`, offset. |
 
 ### 4.2 Playback (PLAY)
 

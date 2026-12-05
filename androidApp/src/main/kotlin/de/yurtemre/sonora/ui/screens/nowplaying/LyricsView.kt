@@ -36,13 +36,21 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import de.yurtemre.sonora.R
+import de.yurtemre.sonora.shared.model.LyricLine
 import de.yurtemre.sonora.shared.model.Lyrics
 import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.shared.scan.LyricsLocator
 import de.yurtemre.sonora.ui.components.EmptyState
+import de.yurtemre.sonora.ui.theme.LocalReduceMotion
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -136,8 +144,15 @@ private fun SyncedLyrics(lyrics: Lyrics, positionMs: Long, onSeek: (Long) -> Uni
                 if (isActive) 1.06f else 1f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "lyricScale",
             )
             val seekLabel = stringResource(R.string.lyrics_line_seek)
+            val sung = MaterialTheme.colorScheme.primary
+            val upcoming = MaterialTheme.colorScheme.onSurfaceVariant
+            val reduce = LocalReduceMotion.current
+            val wordHighlight = isActive && line.words.isNotEmpty()
+            val text = if (wordHighlight) {
+                wordHighlightText(line, lines.getOrNull(i + 1)?.timeMs, positionMs, sung, upcoming, smooth = !reduce)
+            } else AnnotatedString(line.text)
             Text(
-                text = line.text,
+                text = text,
                 color = color,
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal,
@@ -153,6 +168,29 @@ private fun SyncedLyrics(lyrics: Lyrics, positionMs: Long, onSeek: (Long) -> Uni
             )
         }
     }
+    }
+}
+
+/**
+ * Enhanced-LRC karaoke text: sung words in [sung], upcoming in [upcoming]; the current word fades between them
+ * with its progress unless [smooth] is false (reduce motion), where it snaps to [sung] when it starts.
+ */
+private fun wordHighlightText(
+    line: LyricLine, nextLineMs: Long?, positionMs: Long, sung: Color, upcoming: Color, smooth: Boolean,
+): AnnotatedString = buildAnnotatedString {
+    val words = line.words
+    val current = words.indexOfLast { it.startMs <= positionMs }
+    words.forEachIndexed { i, w ->
+        val color = when {
+            i < current -> sung
+            i == current -> if (!smooth) sung else {
+                val end = words.getOrNull(i + 1)?.startMs ?: nextLineMs?.coerceAtMost(w.startMs + 5_000) ?: (w.startMs + 1_000)
+                val span = (end - w.startMs).coerceAtLeast(1)
+                lerp(upcoming, sung, ((positionMs - w.startMs).toFloat() / span).coerceIn(0f, 1f))
+            }
+            else -> upcoming
+        }
+        withStyle(SpanStyle(color = color)) { append(w.text) }
     }
 }
 
