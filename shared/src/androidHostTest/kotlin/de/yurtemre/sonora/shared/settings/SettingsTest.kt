@@ -79,6 +79,9 @@ class SettingsTest {
             setJamSpeakerDelayMs(-900); assertEquals(-500, settings.first().jamSpeakerDelayMs, "speaker delay clamps down")
             check("playEventRetentionMonths", 36, ::setPlayEventRetentionMonths) { it.playEventRetentionMonths }
             setPlayEventRetentionMonths(5); assertEquals(12, settings.first().playEventRetentionMonths, "unknown retention resets to default")
+            check("rememberPositionMinutes", 45, ::setRememberPositionMinutes) { it.rememberPositionMinutes }
+            check("rememberPositionMinutes never", 0, ::setRememberPositionMinutes) { it.rememberPositionMinutes }
+            setRememberPositionMinutes(7); assertEquals(20, settings.first().rememberPositionMinutes, "unknown threshold resets to default")
             check("repeatMode", RepeatMode.entries.last(), ::setRepeatMode) { it.repeatMode }
             check("volume", 0.4, ::setVolume) { it.volume }
             check("speed", 1.25, ::setSpeed) { it.speed }

@@ -20,6 +20,8 @@ class PlaybackPersistence(
     private val positionMs: () -> Long,
     /** "Restore last played song" setting. */
     private val restoreEnabled: suspend () -> Boolean,
+    /** Called with every periodic position save while playing (cheap, in-memory consumers only). */
+    private val onPeriodic: () -> Unit = {},
 ) {
     private var periodic: Job? = null
 
@@ -60,6 +62,7 @@ class PlaybackPersistence(
                     delay(PERIODIC_MS)
                     val pos = positionMs()
                     store.savePosition(pos)
+                    onPeriodic()
                 }
             }
         } else {

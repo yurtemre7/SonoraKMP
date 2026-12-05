@@ -58,6 +58,7 @@ import de.yurtemre.sonora.shared.repo.api.LibraryRepository
 import de.yurtemre.sonora.shared.repo.api.SongStats
 import de.yurtemre.sonora.shared.repo.api.StatsRepository
 import de.yurtemre.sonora.shared.settings.PlaybackStateStore
+import de.yurtemre.sonora.shared.settings.RememberedPositionStore
 import de.yurtemre.sonora.shared.stats.PlayEventRetention
 import de.yurtemre.sonora.shared.settings.SavedPlaybackState
 import de.yurtemre.sonora.shared.settings.SettingsRepository
@@ -92,6 +93,7 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
     private val stats: StatsRepository by inject()
     private val scrobbler: ListenBrainzScrobbler by inject()
     private val stateStore: PlaybackStateStore by inject()
+    private val positionStore: RememberedPositionStore by inject()
     private val queueBus: QueueStateBus by inject()
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -104,6 +106,7 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
     private lateinit var noisy: NoisyAndReconnectHandler
     private lateinit var recorder: ListenStatsRecorder
     private lateinit var persistence: PlaybackPersistence
+    private lateinit var positionMemory: PositionMemory
     private lateinit var widget: WidgetUpdater
     private lateinit var sleepTimer: SleepTimer
     private var session: MediaLibrarySession? = null
@@ -199,6 +202,17 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
         persistence = PlaybackPersistence(
             stateStore, scope, snapshot = ::snapshot, positionMs = { exo.currentPosition },
             restoreEnabled = { settingsRepo.settings.first().restoreLastPlayedSong },
+            onPeriodic = { positionMemory.rememberCurrent() },
+        )
+        positionMemory = PositionMemory(
+            exo, positionStore, scope,
+            songOf = { item ->
+                item.mediaId.removePrefix(QueueController.ID_PREFIX).toLongOrNull()
+                    ?.let { uid -> queue.state.value.entries.firstOrNull { it.uid == uid }?.songId }
+                    ?.let(queue::cachedSong)
+            },
+            thresholdMinutes = { settings.rememberPositionMinutes },
+            active = { !mirroring },
         )
         fader = TransitionFader(exo, player.volumes, scope)
         effects = AudioEffects(exo, settingsRepo.settings, scope).also { it.start() }
@@ -290,12 +304,15 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
             super.onTaskRemoved(rootIntent)
         } else {
             persistence.saveNow()
+            positionMemory.flush()
             pauseAllPlayersAndStopSelf()
         }
     }
 
     override fun onDestroy() {
         persistence.saveNow()
+        positionMemory.flush()
+        positionMemory.release()
         widget.markStopped()
         sleepTimer.release()
         recorder.release()

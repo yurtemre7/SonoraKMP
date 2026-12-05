@@ -247,7 +247,7 @@ plural-aware strings in all three languages). A pick no reason applies to shows 
 The root is a hub of focused sub pages (icon + one live line each), grouped under three small headers:
 
 - **Music**: Library (folder and sync card, Exclusions: excluded folders, minimum track length, `.nomedia` switch; Artists and genres: artist delimiters, never-split names, genre splitting; Title formatting, Statistics, Collector's ledger); Playback hub with Sound (volume levelling,
-  skip silence, fade), Queue and resume (smart shuffle, keep playing when closed, remember last song), Headphones and
+  skip silence, fade), Queue and resume (smart shuffle, keep playing when closed, remember last song, remember position of long songs: a connected choice row, 10 / 20 / 45 min or never), Headphones and
   interruptions (disconnect/connect, Bluetooth patch, pause for notifications), Sleep timer and Keep playback alive
   (battery-optimisation status with a button for the system exemption request, per-maker steps for Xiaomi, Samsung,
   OnePlus/Oppo/Realme and Huawei/Honor as bundled text, shortcut to app settings); Connect and share
