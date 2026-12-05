@@ -31,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -48,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import de.yurtemre.sonora.R
 import de.yurtemre.sonora.playback.api.PlaybackConnection
 import de.yurtemre.sonora.playback.api.SleepTimerUiState
+import de.yurtemre.sonora.shared.audio.SleepAlbumRun
 import de.yurtemre.sonora.shared.model.AppSettings
 import de.yurtemre.sonora.shared.settings.SettingsRepository
 import de.yurtemre.sonora.ui.format.DurationFormat
@@ -78,6 +80,10 @@ fun SleepTimerSheet(
     var selected by rememberSaveable { mutableStateOf<Int?>(null) }
     // Stop after this many songs (current one included); null = use the minutes selection instead.
     var selectedTracks by rememberSaveable { mutableStateOf<Int?>(null) }
+    // Stop at the end of the current album run in the queue (runs as a track-count timer).
+    var untilAlbum by rememberSaveable { mutableStateOfBool(false) }
+    val queue by connection.queue.collectAsState()
+    val albumLeft = remember(queue) { SleepAlbumRun.songsLeft(queue.items.map { it.song }, queue.currentIndex) }
     var customMin by rememberSaveable { mutableFloatStateOf(20f) }
     var defaultsApplied by rememberSaveable { mutableStateOfBool(false) }
     LaunchedEffect(Unit) {
@@ -99,7 +105,7 @@ fun SleepTimerSheet(
 
     fun start() {
         haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-        val tracks = selectedTracks
+        val tracks = if (untilAlbum && albumLeft > 0) albumLeft else selectedTracks
         if (tracks != null) connection.startSleepTimerTracks(tracks, fade)
         else connection.startSleepTimer((minutes ?: 0) * 60_000L, finishSong, fade)
     }
@@ -123,7 +129,7 @@ fun SleepTimerSheet(
                                     checked = selected == m,
                                     onCheckedChange = {
                                         selected = if (it) m else null
-                                        if (it) selectedTracks = null
+                                        if (it) { selectedTracks = null; untilAlbum = false }
                                         haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                                     },
                                     modifier = Modifier.weight(1f).height(56.dp),
@@ -140,6 +146,7 @@ fun SleepTimerSheet(
                             customMin = it
                             selected = -1
                             selectedTracks = null
+                            untilAlbum = false
                         },
                         valueRange = CustomRange.first.toFloat()..CustomRange.last.toFloat(),
                         steps = CustomRange.last - CustomRange.first - 1, // whole minutes
@@ -151,7 +158,7 @@ fun SleepTimerSheet(
                                 checked = selectedTracks == n,
                                 onCheckedChange = {
                                     selectedTracks = if (it) n else null
-                                    if (it) selected = null
+                                    if (it) { selected = null; untilAlbum = false }
                                     haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                                 },
                                 modifier = Modifier.weight(1f).height(48.dp),
@@ -174,6 +181,25 @@ fun SleepTimerSheet(
                         }
                         Switch(checked = finishSong, onCheckedChange = null)
                     }
+                    Row(
+                        Modifier.fillMaxWidth().height(56.dp)
+                            .toggleable(untilAlbum && albumLeft > 0, enabled = albumLeft > 0, role = Role.Switch) {
+                                untilAlbum = it
+                                if (it) { selected = null; selectedTracks = null }
+                            },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(stringResource(R.string.sleep_album_end), style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                if (albumLeft > 0) pluralStringResource(R.plurals.sleep_album_end_left, albumLeft, albumLeft)
+                                else stringResource(R.string.sleep_album_end_none),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Switch(checked = untilAlbum && albumLeft > 0, onCheckedChange = null, enabled = albumLeft > 0)
+                    }
                     Text(
                         if (fade == 0) stringResource(R.string.sleep_fade_off) else stringResource(R.string.sleep_fade_label, fade),
                         style = MaterialTheme.typography.titleSmall,
@@ -190,11 +216,12 @@ fun SleepTimerSheet(
                     }
                     Button(
                         onClick = { start(); onDismiss() },
-                        enabled = minutes != null || finishSong || selectedTracks != null,
+                        enabled = minutes != null || finishSong || selectedTracks != null || (untilAlbum && albumLeft > 0),
                         modifier = Modifier.fillMaxWidth().height(56.dp),
                     ) {
                         Text(
                             when {
+                                untilAlbum && albumLeft > 0 -> stringResource(R.string.sleep_album_end)
                                 selectedTracks != null -> stringResource(R.string.sleep_tracks_start, selectedTracks!!)
                                 minutes != null -> stringResource(R.string.sleep_custom_start, minutes)
                                 finishSong -> stringResource(R.string.sleep2_start_finish_only)

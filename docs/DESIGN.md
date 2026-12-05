@@ -200,6 +200,13 @@ The one bold element. Everything around it stays quiet.
     counters on the Statistics pages are not recomputed. Export (CSV or JSON) goes
     through the system document picker, so the file location is the user's choice
     and nothing is uploaded.
+11. **Sleep timer: end of album** — a second switch row under "Finish current song"
+    in the sleep sheet (same 56 dp row, `titleMedium` label, `bodySmall` helper line,
+    `Switch`). The helper line says how many songs are left on the album in the queue
+    and the row is disabled with a hint when the current song has no album. Turning it
+    on clears the minute and song-count choices; it starts a song-count timer for the
+    contiguous run of the current album, so the last song plays to its end (with the
+    chosen fade).
 
 ## 6b. Home (revised after the P5-27 identity check)
 

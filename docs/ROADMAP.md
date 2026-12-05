@@ -79,7 +79,7 @@ Effort: S (≤ 2 days), M (≤ 1-2 weeks), L (multi-week, risky). Perm/online li
 | 22 | A "Why this?" line on weekly mix / smart shuffle picks ("favourite, not played since May") | Next | S-M | 3 | 5 | 1 | 13 | - | - | Explainable, local recommendations; trust |
 | 23 | A Jam recap (who joined, songs played) + "pass the aux" (host hands queue control to a guest) | Next | S-M | 3 | 5 | 1 | 13 | - | - | Makes Jam social without any server |
 | 24 | A Lyric lines: save/share a synced line as a locally rendered Sleeve card; tap to replay from that moment | Next | S-M | 3 | 5 | 1 | 13 | - | - | Shareable, on-brand, no upload (share sheet only) |
-| 25 | B Sleep timer "until end of album" | Next | S | 3 | 4 | 1 | 13 | - | - | Natural next step after "finish this song" |
+| 25 | B Sleep timer "until end of album" | Done | S | 3 | 4 | 1 | 13 | - | - | Natural next step after "finish this song" |
 | 26 | B Quick Settings tile (play/pause, long-press opens app) | Next | S | 3 | 4 | 1 | 13 | - (service bind permission only) | - | System-level control without the widget |
 | 27 | B Output switcher button on Now Playing (`MediaRouter2` system output picker, API 30+) | Next | S | 3 | 4 | 1 | 13 | - | - | One tap to move to headphones/speaker |
 | 28 | B Configurable Now Playing action buttons + seekbar style choice (wavy / flat) | Next | S | 3 | 4 | 1 | 13 | - | Flat bar = no animation cost | Common request; stays within Sleeve components |

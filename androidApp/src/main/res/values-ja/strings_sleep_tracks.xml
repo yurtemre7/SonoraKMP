@@ -10,4 +10,9 @@
     <string name="sleep_tracks_option">%1$d</string>
     <string name="sleep_tracks_start">%1$d曲後に停止</string>
     <string name="sleep_tracks_extend">+1曲</string>
+    <string name="sleep_album_end">アルバムの終わりで停止</string>
+    <string name="sleep_album_end_none">アルバムの曲を再生すると使えます</string>
+    <plurals name="sleep_album_end_left">
+        <item quantity="other">このアルバムの残り%1$d曲</item>
+    </plurals>
 </resources>
