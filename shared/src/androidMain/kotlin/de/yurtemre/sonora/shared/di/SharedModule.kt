@@ -23,6 +23,9 @@ import de.yurtemre.sonora.shared.repo.impl.*
 import de.yurtemre.sonora.shared.scan.AndroidLibraryScanner
 import de.yurtemre.sonora.shared.scan.FileByteSource
 import de.yurtemre.sonora.shared.scan.SeedColorExtractor
+import de.yurtemre.sonora.shared.net.OnlineClient
+import de.yurtemre.sonora.shared.net.SettingsOnlineGate
+import de.yurtemre.sonora.shared.platform.FileResponseCache
 import de.yurtemre.sonora.shared.update.GitHubReleasesClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -54,7 +57,19 @@ val sharedModule = module {
     single<Clock> { SystemClock }
 
     single { HttpClient(OkHttp) { expectSuccess = false } }
-    single { GitHubReleasesClient(get(), get()) }
+    single {
+        GitHubReleasesClient(get(), get(), userAgent = OnlineClient.userAgent(get<AppInfo>().versionName))
+    }
+    // The one door for online features (lyrics, metadata, cover art, scrobbling). Gated by the Settings switches.
+    single {
+        OnlineClient(
+            http = get(),
+            gate = SettingsOnlineGate(get()),
+            clock = get(),
+            versionName = get<AppInfo>().versionName,
+            cache = FileResponseCache(File(get<Context>().cacheDir, "online_http")),
+        )
+    }
 
     single { AndroidLibraryScanner(get<Context>()) }
     single<LibraryScanner> { get<AndroidLibraryScanner>() }

@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import de.yurtemre.sonora.shared.audio.TransitionFade
 import de.yurtemre.sonora.shared.model.*
+import de.yurtemre.sonora.shared.net.OnlineFeature
 import de.yurtemre.sonora.shared.settings.SettingsKeys as K
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -144,6 +145,8 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
     suspend fun setPostponeSyncUntil(ms: Long) = put { it[K.POSTPONE_SYNC_UNTIL] = ms }
     suspend fun setOnboardingCompleted(v: Boolean) = put { it[K.ONBOARDING_COMPLETED] = v }
     suspend fun setAutoCheckUpdates(v: Boolean) = put { it[K.AUTO_CHECK_UPDATES] = v }
+    suspend fun setOnlineFeaturesEnabled(v: Boolean) = put { it[K.ONLINE_FEATURES_ENABLED] = v }
+    suspend fun setOnlineFeatureEnabled(feature: OnlineFeature, v: Boolean) = put { it[K.onlineFeature(feature)] = v }
     suspend fun setUpdateChannel(v: UpdateChannel) = put { it[K.UPDATE_CHANNEL] = v.storageName; it.remove(K.INCLUDE_PRERELEASES) }
     suspend fun setLastUpdateCheckMs(v: Long) = put { it[K.LAST_UPDATE_CHECK_MS] = v }
     suspend fun setUpdateRateLimitResetMs(v: Long) = put { it[K.UPDATE_RATE_LIMIT_RESET_MS] = v }
@@ -225,6 +228,8 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
                 filterTitleArtist = p[K.FILTER_TITLE_ARTIST] ?: d.filterTitleArtist,
                 filterTitleVideoTags = p[K.FILTER_TITLE_VIDEO_TAGS] ?: d.filterTitleVideoTags,
                 autoCheckUpdates = p[K.AUTO_CHECK_UPDATES] ?: d.autoCheckUpdates,
+                onlineFeaturesEnabled = p[K.ONLINE_FEATURES_ENABLED] ?: d.onlineFeaturesEnabled,
+                onlineFeatureFlags = OnlineFeature.entries.associateWith { p[K.onlineFeature(it)] ?: it.defaultEnabled },
                 updateChannel = UpdateChannel.fromStored(p[K.UPDATE_CHANNEL], p[K.INCLUDE_PRERELEASES]),
                 songSortBy = SongSort.fromStorage(p[K.SONG_SORT_BY]),
                 songSortAscending = p[K.SONG_SORT_ASCENDING] ?: d.songSortAscending,

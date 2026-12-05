@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="online_title">Çevrimiçi özellikler</string>
+    <string name="online_hub_subtitle_off">Kapalı, hiçbir şey gönderilmez</string>
+    <string name="online_hub_subtitle_on">Açık, %1$d ek özellik etkin</string>
+    <string name="online_global_title">Çevrimiçi özelliklere izin ver</string>
+    <string name="online_global_subtitle">Aşağıdaki eklentilerin adı geçen hizmetlerle iletişim kurmasına izin verir. Varsayılan olarak kapalıdır.</string>
+    <string name="online_disclosure">SonoraKMP tamamen çevrimdışı çalışır. Çevrimiçi özellikler siz açana kadar kapalıdır. Her biri yalnızca aşağıda listelenenleri, adı geçen hizmete gönderir, başka hiçbir şey göndermez. Müzik dosyalarınız asla yüklenmez.</string>
+    <string name="online_confirm_title">Çevrimiçi özellikler açılsın mı?</string>
+    <string name="online_confirm_turn_on">Aç</string>
+    <string name="online_section_extras">Ekstralar</string>
+    <string name="online_needs_global">Bu anahtarları kullanmak için yukarıdan çevrimiçi özellikleri açın.</string>
+    <string name="online_not_yet">Bu ekstralar sonraki güncellemelerle gelecek. Özellik yayınlanana kadar anahtarları bir şey yapmaz.</string>
+    <string name="online_updates_title">Güncelleme denetimi</string>
+    <string name="online_updates_sent">Bu uygulamanın en son sürümünü api.github.com\'dan sorar. Güncellemeler bölümünde kendi anahtarı vardır ve yukarıdaki anahtara bağlı değildir.</string>
+    <string name="online_lyrics_title">Şarkı sözleri</string>
+    <string name="online_lyrics_sent">Şarkının adı, sanatçısı, albümü ve süresi lrclib.net\'e gönderilir.</string>
+    <string name="online_metadata_title">Meta veri araması</string>
+    <string name="online_metadata_sent">Aradığınız şarkıların sanatçı, albüm ve adı MusicBrainz\'e (MetaBrainz Foundation) gönderilir.</string>
+    <string name="online_cover_art_title">Kapak resmi</string>
+    <string name="online_cover_art_sent">Sürüm kimliği Cover Art Archive\'a gönderilir; görsel archive.org\'dan indirilir.</string>
+    <string name="online_listenbrainz_title">ListenBrainz scrobble</string>
+    <string name="online_listenbrainz_sent">Bir şarkıyı bitirdiğinizde adı, sanatçısı, albümü ve zamanı ListenBrainz hesabınıza gönderilir.</string>
+</resources>

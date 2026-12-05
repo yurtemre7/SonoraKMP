@@ -140,4 +140,21 @@ class SettingsTest {
         legacy.edit { it[SettingsKeys.USE_MATERIAL_YOU] = true }
         assertEquals(ThemeColorSource.System, legacy.settings.first().themeColorSource)
     }
+
+    @Test fun onlineSwitchesDefaultOffAndRoundTrip() = runBlocking {
+        val repo = newRepo()
+        val fresh = repo.settings.first()
+        assertEquals(false, fresh.onlineFeaturesEnabled)
+        assertEquals(true, fresh.onlineFeatureEnabled(de.yurtemre.sonora.shared.net.OnlineFeature.UpdateCheck))
+        assertEquals(false, fresh.onlineFeatureEnabled(de.yurtemre.sonora.shared.net.OnlineFeature.Lyrics))
+        repo.setOnlineFeaturesEnabled(true)
+        repo.setOnlineFeatureEnabled(de.yurtemre.sonora.shared.net.OnlineFeature.Lyrics, true)
+        repo.setOnlineFeatureEnabled(de.yurtemre.sonora.shared.net.OnlineFeature.UpdateCheck, false)
+        repo.settings.first().let {
+            assertEquals(true, it.onlineFeaturesEnabled)
+            assertEquals(true, it.onlineFeatureEnabled(de.yurtemre.sonora.shared.net.OnlineFeature.Lyrics))
+            assertEquals(false, it.onlineFeatureEnabled(de.yurtemre.sonora.shared.net.OnlineFeature.CoverArt))
+            assertEquals(false, it.autoCheckUpdates) // the update check keeps its existing key
+        }
+    }
 }

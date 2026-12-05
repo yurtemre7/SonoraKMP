@@ -26,7 +26,7 @@ Lowercasing is always `lowercase(Locale.ROOT)`-equivalent (`lowercase()` in comm
 | Version | `sonora.versionName` / `sonora.versionCode` in `gradle.properties` (CI overrides versionCode = `git rev-list --count HEAD`). |
 | Data migration | **None in place.** Flutter prefs/files are not read. The migration path is: export a backup in the Flutter app (Settings › Backup) → import it in Sonora KMP. Backup format v1 (§5.5) must stay read- and write-compatible with Flutter 1.28.x. |
 | Identity | New visual design "Sleeve" (DESIGN.md). Behaviour parity with Flutter unless listed in §9. |
-| Out of scope | Streaming, cloud sync, iOS file import, Windows. Tag editing has shipped; online lyrics are planned as an opt-in extra (see ROADMAP). |
+| Out of scope | Streaming, cloud sync, iOS file import, Windows. Tag editing has shipped. Optional online extras (lyrics, artwork, scrobbling) are opt-in and described in §4.4 SET-11 and ROADMAP §3. |
 
 ---
 
@@ -287,6 +287,7 @@ Format: **ID — feature**: behaviour (constants) → ✅ acceptance. "audit/x �
 | SET-07 | **Info & support.** About (version `VERSION_NAME (VERSION_CODE)`, DEV badge, About dialog with app icon, description, made-with-love, "Kotlin • Material 3 Expressive"); Check for updates (UPD-07); Auto-check switch; Include pre-releases switch (UPD-03); Changelog; Licenses; thank-you card with heartbeat (1400 ms, 1.0→1.15→1.02→1.10→1.0, 40 % rest; static when reduce-motion), name variant iff name ≠ "user" (ci); links: source `https://github.com/yurtemre7/SonoraKMP`, developer `https://github.com/yurtemre7`, Telegram `https://t.me/emredev`. | |
 | SET-08 | **Danger zone.** Hold 3 s (progress fill, cancel on move > touch slop/lift, light haptic start, heavy at end) → confirm → **full wipe**: stop playback & clear session, DataStore clear, Room `clearAllTables`, delete `filesDir/{playlist_covers,embedded_art}`, `cacheDir/*`, widget state, Coil caches, revoke persisted URI permissions, reset per-app locale → onboarding; snackbar `reset_done` (FIX D-01). | After reset, re-onboarding shows no previous playlists/favorites/stats/covers. |
 | SET-09 | **Debug caches** (debug builds only): env, sync state, counts, artist-image map, songs list, root file listing; refresh; read-only. | Not present in release (R8 + `BuildConfig.DEBUG` gate). |
+| SET-11 | **Online features** (`SettingsOnlineFeatures`, hub row under Connect). Privacy wording: SonoraKMP works fully offline; online features are off until turned on; each one sends only what is listed, to the service named; music files are never uploaded. A disclosure card states this. Global switch `online_features_enabled` (default off) plus one switch per feature (`online_feature_<name>`, default off), disabled while the global switch is off; each with its "what is sent where" line. The update check keeps its own switch (`auto_check_updates`, default on) on *Updates*. None of these keys are in backups. All requests go through `OnlineClient` (shared UA, per-host rate limit, backoff, cache); with a switch off it throws before any socket opens. | Unit tests: UA, spacing, backoff, gate, cache. |
 | SET-10 | **Settings repository.** All keys §5.3 with defaults; Flows; invalid values → default; settings reload after restore without restart (except locale). | Defaults test (port of `settings_persistence_test`). |
 
 ### 4.5 Statistics (STAT)
@@ -571,6 +572,7 @@ state = Ready, then the shell. Now Playing is an overlay owned by the shell, not
 | `Stats` | – | Statistics | Settings |
 | `Settings` | – | Settings root | Home action |
 | `SettingsAppearance`, `SettingsFormatting`, `SettingsPlayback`, `SettingsPrivacy`, `SettingsBackup`, `SettingsInfo` | – | sub-screens | Settings |
+| `SettingsOnlineFeatures` | – | Online features | Settings (Music group, after Connect) |
 | `Changelog`, `Licenses` | – | | Info |
 | `DebugCaches` | – | debug only | Settings (debug) |
 | `Onboarding` (gate) | – | | GateHost |
@@ -601,7 +603,7 @@ Rules:
 ## 7. Auto-update (new design; replaces Flutter's ABI-split updater)
 
 **Source.** Repo `BuildConfig.GITHUB_REPO` = `yurtemre7/SonoraKMP`. Base `https://api.github.com`, header
-`Accept: application/vnd.github+json`, `X-GitHub-Api-Version: 2022-11-28`, `User-Agent: Sonora-Android` (no personal data), unauthenticated.
+`Accept: application/vnd.github+json`, `X-GitHub-Api-Version: 2022-11-28`, `User-Agent: SonoraKMP/<version> ( https://github.com/yurtemre7/SonoraKMP )` (the shared online user agent, `OnlineClient.userAgent`; no personal data), unauthenticated.
 
 | Mode | Endpoint | Selection |
 |---|---|---|
