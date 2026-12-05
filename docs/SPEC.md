@@ -439,7 +439,7 @@ data class Lyrics(val lines: List<LyricLine>, val isSynchronized: Boolean); data
 data class AppSettings(/* one field per key in §5.3 with defaults */)
 ```
 
-### 5.2 Room (`SonoraDatabase`, file `databases/sonora.db`, version 4, schemas exported to `shared/schemas`)
+### 5.2 Room (`SonoraDatabase`, file `databases/sonora.db`, version 6, schemas exported to `shared/schemas`)
 
 | Table | Columns (PK **bold**) | Indices / notes |
 |---|---|---|
@@ -453,6 +453,8 @@ data class AppSettings(/* one field per key in §5.3 with defaults */)
 | `song_stats` | **song_id**, plays, skips, restarts, last_played_at_ms? | |
 | `playlist_stats` | **playlist_id** S, plays | kept for deleted playlists (parity) |
 | `weekday_stats` | **day** (0=Sun..6), plays | |
+| `song_ratings` | **song_id**, file_path, rating (1..5; unrated = no row) | index(file_path); relinked by path like favorites/stats (D-49); not in backup v1 (D-77) |
+| `smart_playlists` | **id** S, name, match_all, rules_json, created_at_ms, position | rules as `SmartRulesJson`; songs are evaluated live, never stored; not in backup v1 (D-77) |
 | `stats_summary` | **id**=0, complete_song_listens, first_played_song_id (−1), first_played_date?, shuffle_session_starts | single row |
 
 DAOs: `SongDao`, `PlaylistDao`, `FavoritesDao`, `ArtistImageDao`, `StatsDao` (Flow queries + `@Transaction` writers).
@@ -831,6 +833,11 @@ kept only on the error gate. **DevBadge kept** (debug builds). **Debug caches sc
 - **D-55 (2026-11-10):** on API 30+ lyric sidecars and artist images (non-media files) are read through the user's picked folder (SAF tree URI index), since direct file access can't see them. Shared host tests load the bundled SQLite native for the build machine from `sqlite-bundled-jvm`.
 - **D-74 (2026-11-15):** no QR code for now, so the phone-hotspot fallback (DSYNC-14, phase 4) is deferred; same Wi-Fi + manual IP:port entry only. Superseded in part by D-76: QR joining exists; DSYNC-14 itself stays deferred but is no longer blocked on a QR code.
 - **D-76 (2026-12-05):** QR joining for Jam and device sync (ROADMAP rank 20). The host shows a QR next to the 6-digit code; the QR is `sonora://jam?h=<host>&p=<port>&c=<code>` or `sonora://sync?h=<host>&p=<port>&c=<code>` (strict parser: exact keys h/p/c, 6-digit code, valid address, at most 120 characters, anything else is rejected). It carries only what the screen already shows (address + the one-time code, which stays just the J-PAKE password, D-73; no key, no device id). Guests scan with CameraX + ZXing core (no ML Kit / Play services); a QR is encoded with ZXing core. `CAMERA` is requested with an in-app explanation ("used only to scan a join code, never to take or save photos"), only when the scanner opens, the camera runs only while the scanner is shown, no frame is stored; `uses-feature camera required=false`. Denied or no camera: the screen explains and falls back to typing the 6-digit code, which keeps working everywhere. Anyone who sees the QR can join like with the code, so it follows the code's lifetime (new code = new QR; hidden when the code is used up).
+- **D-77 (2026-12-05):** star ratings and rule-based smart playlists (roadmap rank 38), Room v6 (`song_ratings`, `smart_playlists`, `MIGRATION_5_6`, `MigrationTest` 5 to 6).
+  - **Rules** (`shared/library/SmartRules.kt`, pure): fields artist, genre, format, year (range, either end open), rating, play count, sample rate (at least / at most), last played and date added (older than / within N days), favorite (yes/no). A list matches **all** or **any** of its rules; the result is sorted by title. Artist matches the full artist, any credited artist (`ArtistParser`) and the album artist, case-insensitive. A song never played counts as "last played older than N days" and never as "within". A song with no known added date is in neither added bucket. Songs missing the value of a rule's field (no genre, year or sample rate) do not match it, except "is not". Invalid rules are skipped and a list without a valid rule matches nothing (never the whole library).
+  - **Live:** the playlists tab and the list screen re-evaluate over the shared songs flow, the stats snapshot, ratings and the list definitions; counts are therefore always current. The three built-in smart lists (recently added, never played, most played) are unchanged.
+  - **Ratings** are keyed by song id plus file path like favorites. They are shown and set as a star row in the song actions sheet (tap the current rating again to clear).
+  - **Backup:** neither ratings nor smart playlists are in backup v1 or device sync. A new optional backup field would be additive, but restore remapping, the golden export test and the sync merge rules need their own change; v1 files stay byte-compatible with Flutter 1.28.x meanwhile. Wipe (SET-08) clears both tables.
 - **D-75 (2026-11-15):** device sync as built, where it differs from or refines §4.12:
   - **Timeouts (DSYNC-02/04):** the sender's socket waits 10 s for pairing to start, 15 min idle between requests (the receiver is choosing files) and 30 s inside a request; the client uses 30 s.
   - **Choosing the sender (DSYNC-02):** the receiver lists discovered senders by name, the user picks one (automatic if only one), then types the code. The code is never tried on every sender, so wrong attempts cannot burn other phones' codes.

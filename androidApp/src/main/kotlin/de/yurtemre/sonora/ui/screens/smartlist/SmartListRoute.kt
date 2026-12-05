@@ -1,6 +1,7 @@
 package de.yurtemre.sonora.ui.screens.smartlist
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -26,6 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
@@ -74,25 +76,52 @@ class SmartListViewModel(kind: SmartListKind, library: LibraryRepository, stats:
 }
 
 /** A built-in smart list: recently added, never played or most played songs, with shuffle and the song actions. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SmartListRoute(kindKey: String, onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {}) {
     val kind = remember(kindKey) { SmartListKind.fromKey(kindKey) }
-    val actions = rememberSongActionsState()
-    val playback: PlaybackConnection = koinInject()
     val library: LibraryRepository = koinInject()
     val stats: StatsRepository = koinInject()
-    val playlists: PlaylistRepository = koinInject()
     val vm = viewModel(key = "smart_${kind.key}") { SmartListViewModel(kind, library, stats) }
     val ui by vm.ui.collectAsStateWithLifecycle()
+    SmartSongListScreen(
+        title = stringResource(kind.titleRes()),
+        loaded = ui.loaded,
+        songs = ui.songs,
+        emptyIcon = kind.icon(),
+        emptySubtitle = stringResource(kind.emptyRes()),
+        onBack = onBack,
+        onNavigate = onNavigate,
+    )
+}
+
+/**
+ * Shared screen for a computed song list (built-in smart lists and rule-based ones): shuffle, "save as playlist",
+ * the song actions, and an empty state. [extraActions] adds buttons to the top bar.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SmartSongListScreen(
+    title: String,
+    loaded: Boolean,
+    songs: List<Song>,
+    emptyIcon: ImageVector,
+    emptySubtitle: String,
+    onBack: () -> Unit,
+    onNavigate: (NavKey) -> Unit = {},
+    extraActions: @Composable RowScope.() -> Unit = {},
+) {
+    val actions = rememberSongActionsState()
+    val playback: PlaybackConnection = koinInject()
+    val playlists: PlaylistRepository = koinInject()
     val player by playback.player.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     var showSave by remember { mutableStateOf(false) }
-    val listTitle = stringResource(kind.titleRes())
+    val listTitle = title
     val savedText = stringResource(R.string.sheets_dialog_saved_queue, "%s")
     val saveFailedText = stringResource(R.string.sheets_dialog_save_queue_failed)
+    val ui = SmartListUi(loaded, songs)
 
     Scaffold(
         topBar = {
@@ -102,6 +131,7 @@ fun SmartListRoute(kindKey: String, onBack: () -> Unit, onNavigate: (NavKey) -> 
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.nav_back)) }
                 },
                 actions = {
+                    extraActions()
                     if (ui.songs.isNotEmpty()) IconButton(onClick = { showSave = true }) {
                         Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, stringResource(R.string.smart_list_save))
                     }
@@ -117,9 +147,9 @@ fun SmartListRoute(kindKey: String, onBack: () -> Unit, onNavigate: (NavKey) -> 
             !ui.loaded -> Box(Modifier.fillMaxSize().padding(padding))
             ui.songs.isEmpty() -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
                 EmptyState(
-                    icon = kind.icon(),
+                    icon = emptyIcon,
                     title = stringResource(R.string.smart_list_empty_title),
-                    subtitle = stringResource(kind.emptyRes()),
+                    subtitle = emptySubtitle,
                 )
             }
             else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {

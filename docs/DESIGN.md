@@ -297,7 +297,7 @@ buttons: Show (opens the song's album) and Ignore (hides the finding; remembered
 (`CollectorsLedger`, pure, in shared) runs on `Dispatchers.Default` only while the screen is open; nothing runs in the
 background.
 
-## 6e. Record mode
+## 6f. Record mode
 
 "Play as record" (album screen, outlined button under Play/Shuffle) lays an album out as a record: tracks in album order,
 split into **Side A** and **Side B** at the track boundary nearest half the total duration (ties go to the earlier cut;
@@ -311,6 +311,19 @@ seconds, the card offers "Play Side B now", and Side B starts by itself afterwar
 
 "Albums heard start to finish" is a tile on Stats > Overview and a small badge under the album's meta line (Label fill, Ink
 text; "Heard start to finish", with the count from the second time). It is computed from `play_events` on demand.
+
+## 6e. Smart playlists and ratings
+
+Rule-based playlists sit under the three built-in smart list chips on the Playlists tab: a small "Your smart playlists"
+header with a plus button, then one plain list row per playlist (sparkle icon in the primary colour, name, live song
+count, overflow menu with Edit rules and Delete). Opening one shows the usual song list with Shuffle and Save as playlist
+plus a Tune button for the rules. The editor is a full-height modal sheet: name field, two filter chips (match all rules /
+match any rule), then one block per rule separated by hairlines. A block is two outlined dropdown buttons (field,
+operator), a remove button and the value input fitted to the field (text, two year fields, a number with a unit suffix,
+or Yes/No chips). Save stays disabled until the name is set and every rule is complete; an error-coloured line explains why.
+
+The rating is five 48 dp star buttons in a row under the quick actions of the song menu, label on the left. Filled stars use
+the theme primary, empty ones `onSurfaceVariant`; tapping the current rating clears it.
 
 ## 7. Layout
 

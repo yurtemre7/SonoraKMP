@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import de.yurtemre.sonora.R
 import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.ui.components.AlbumArt
+import de.yurtemre.sonora.ui.components.RatingStars
 import de.yurtemre.sonora.ui.theme.SleeveShape
 
 /** Extra, screen-specific entry for [SongActionsSheet] (e.g. "Remove from playlist"). */
@@ -73,6 +74,9 @@ fun SongActionsSheet(
     extraActions: List<SongSheetAction> = emptyList(),
     /** Why this song was picked (weekly mix etc.); adds a "Why this?" row when set. */
     whyThis: String? = null,
+    /** Current star rating (0 = unrated); the star row shows when [onRate] is set. */
+    rating: Int = 0,
+    onRate: ((Int) -> Unit)? = null,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
@@ -114,6 +118,16 @@ fun SongActionsSheet(
                             style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
                     }
+                }
+            }
+            if (onRate != null) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(stringResource(R.string.rating_label), style = MaterialTheme.typography.bodyLarge)
+                    RatingStars(rating, onRate)
                 }
             }
             if (whyThis != null) InfoRow(Icons.Rounded.AutoAwesome, stringResource(R.string.why_this_title), whyThis)

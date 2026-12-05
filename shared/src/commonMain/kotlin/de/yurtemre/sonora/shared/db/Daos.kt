@@ -316,6 +316,28 @@ interface PlayEventDao {
     @Query("DELETE FROM play_events") suspend fun clearAll()
 }
 
+@Dao
+interface RatingDao {
+    @Query("SELECT * FROM song_ratings") fun observeAll(): Flow<List<SongRatingEntity>>
+    @Query("SELECT * FROM song_ratings") suspend fun getAll(): List<SongRatingEntity>
+    @Upsert suspend fun upsert(item: SongRatingEntity)
+    @Query("DELETE FROM song_ratings WHERE song_id = :songId") suspend fun delete(songId: Long)
+    @Query("DELETE FROM song_ratings WHERE song_id IN (:ids)") suspend fun deleteAll(ids: List<Long>)
+    @Query("DELETE FROM song_ratings") suspend fun clearAll()
+}
+
+@Dao
+interface SmartPlaylistDao {
+    @Query("SELECT * FROM smart_playlists ORDER BY position, created_at_ms")
+    fun observeAll(): Flow<List<SmartPlaylistEntity>>
+
+    @Query("SELECT * FROM smart_playlists WHERE id = :id") suspend fun get(id: String): SmartPlaylistEntity?
+    @Query("SELECT COALESCE(MAX(position), -1) FROM smart_playlists") suspend fun maxPosition(): Int
+    @Upsert suspend fun upsert(item: SmartPlaylistEntity)
+    @Query("DELETE FROM smart_playlists WHERE id = :id") suspend fun delete(id: String)
+    @Query("DELETE FROM smart_playlists") suspend fun clearAll()
+}
+
 /** D-26/D-49: re-points favorites, playlist entries and stats to new song ids by file path. */
 @Dao
 interface RelinkDao {
@@ -336,6 +358,12 @@ interface RelinkDao {
 
     @Query("UPDATE OR REPLACE song_stats SET song_id = :newId WHERE song_id = :oldId")
     suspend fun relinkStats(oldId: Long, newId: Long)
+
+    @Query("SELECT r.song_id AS old_id, s.id AS new_id FROM song_ratings r JOIN songs s ON s.file_path = r.file_path WHERE r.song_id != s.id")
+    suspend fun ratingRelinks(): List<IdRelink>
+
+    @Query("UPDATE OR REPLACE song_ratings SET song_id = :newId WHERE song_id = :oldId")
+    suspend fun relinkRating(oldId: Long, newId: Long)
 
     /** Sets the stored path of [ids]' favorites / playlist entries / stats to their library song's path (D-72). */
     @Query("UPDATE favorite_songs SET file_path = (SELECT file_path FROM songs WHERE songs.id = favorite_songs.song_id) WHERE song_id IN (:ids) AND song_id IN (SELECT id FROM songs)")
@@ -359,6 +387,7 @@ interface RelinkDao {
         favoriteRelinks().forEach { relinkFavorite(it.oldId, it.newId) }
         playlistRelinks().forEach { relinkPlaylistEntry(it.oldId, it.newId) }
         statsRelinks().forEach { relinkStats(it.oldId, it.newId) }
+        ratingRelinks().forEach { relinkRating(it.oldId, it.newId) }
         backfillPlaylistPaths()
         backfillStatsPaths()
     }

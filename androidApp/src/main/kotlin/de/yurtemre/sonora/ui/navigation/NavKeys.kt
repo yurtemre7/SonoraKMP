@@ -25,6 +25,8 @@ enum class LibraryTab { Songs, Albums, Artists, Playlists;
 @Serializable data object JumpBack : NavKey
 /** A built-in smart list; [kind] is a `SmartListKind.key`. */
 @Serializable data class SmartList(val kind: String) : NavKey
+/** A user-defined rule-based playlist; [id] is `SmartPlaylist.id`. */
+@Serializable data class SmartRuleList(val id: String) : NavKey
 /** The weekly mix: an auto-generated, weekly-refreshing song list. */
 @Serializable data object WeeklyMix : NavKey
 @Serializable data object Stats : NavKey

@@ -40,5 +40,22 @@ val MIGRATION_4_5: Migration = object : Migration(4, 5) {
     }
 }
 
+/** v6 adds `song_ratings` (star ratings) and `smart_playlists` (rule-based lists). Both new, so no existing row is touched. */
+val MIGRATION_5_6: Migration = object : Migration(5, 6) {
+    override fun migrate(connection: SQLiteConnection) {
+        connection.execSQL(
+            "CREATE TABLE IF NOT EXISTS `song_ratings` (`song_id` INTEGER NOT NULL, `file_path` TEXT NOT NULL, " +
+                "`rating` INTEGER NOT NULL, PRIMARY KEY(`song_id`))",
+        )
+        connection.execSQL("CREATE INDEX IF NOT EXISTS `index_song_ratings_file_path` ON `song_ratings` (`file_path`)")
+        connection.execSQL(
+            "CREATE TABLE IF NOT EXISTS `smart_playlists` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, " +
+                "`match_all` INTEGER NOT NULL, `rules_json` TEXT NOT NULL, `created_at_ms` INTEGER NOT NULL, " +
+                "`position` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        )
+    }
+}
+
 /** Every schema step since v1; playlists, favourites and stats are never dropped (D-68). */
-val SONORA_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+val SONORA_MIGRATIONS: Array<Migration> =
+    arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
