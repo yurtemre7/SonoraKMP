@@ -9,8 +9,10 @@ import de.yurtemre.sonora.ui.format.withAppLocale
 import androidx.annotation.OptIn
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
@@ -95,6 +97,7 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
     private val stateStore: PlaybackStateStore by inject()
     private val positionStore: RememberedPositionStore by inject()
     private val queueBus: QueueStateBus by inject()
+    private val decoderBus: DecoderInfoBus by inject()
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private lateinit var exo: ExoPlayer
@@ -226,6 +229,18 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
         sleepTimer = SleepTimer(scope, host, SleepTimerNotifier(this, ComponentName(this, SonoraPlaybackService::class.java)))
 
         exo.addListener(playerListener)
+        exo.addAnalyticsListener(object : AnalyticsListener {
+            override fun onAudioDecoderInitialized(
+                eventTime: AnalyticsListener.EventTime, decoderName: String, initializedTimestampMs: Long, initializationDurationMs: Long,
+            ) {
+                val timeline = eventTime.timeline
+                if (timeline.isEmpty || eventTime.windowIndex >= timeline.windowCount) return
+                val mediaId = timeline.getWindow(eventTime.windowIndex, Timeline.Window()).mediaItem.mediaId
+                val songId = mediaId.removePrefix(QueueController.ID_PREFIX).toLongOrNull()
+                    ?.let { uid -> queue.state.value.entries.firstOrNull { it.uid == uid }?.songId } ?: return
+                decoderBus.state.value = DecoderInfo.of(songId, decoderName)
+            }
+        })
         player.addListener(widget)
         queue.onCurrentChanged = { effects.reapplySpeed(); persistence.onTrackChanged() }
 
