@@ -42,6 +42,38 @@ interface SongDao {
     /** Guarded by path: if a sync gave this id to another file meanwhile, the stale result is dropped. */
     suspend fun updateReplayGain(id: Long, filePath: String, trackGain: Double?, albumGain: Double?, trackPeak: Double?, albumPeak: Double?, scanned: Boolean)
 
+    /**
+     * Untagged songs never scanned for loudness: ReplayGain already looked at the file (rg_scanned) and found no gain.
+     * Failed rows (state 2) stay out until the file changes and [resetR128IfFileChanged] clears them.
+     */
+    @Query(
+        "SELECT * FROM songs WHERE r128_state = 0 AND rg_scanned = 1 AND rg_track_gain IS NULL AND rg_album_gain IS NULL " +
+            "ORDER BY id LIMIT :limit",
+    )
+    suspend fun getPendingR128(limit: Int): List<SongEntity>
+
+    @Query(
+        "SELECT COUNT(*) FROM songs WHERE r128_state = 0 AND rg_scanned = 1 AND rg_track_gain IS NULL AND rg_album_gain IS NULL",
+    )
+    suspend fun countPendingR128(): Int
+
+    /** Guarded by path (a sync may have given this id to another file) and by signature (the file changed since the decode began). */
+    @Query(
+        "UPDATE songs SET r128_track_lufs = :lufs, r128_peak = :peak, r128_blocks = :blocks, r128_state = :state, " +
+            "r128_file_sig = :sig WHERE id = :id AND file_path = :filePath AND file_size IS :fileSize AND last_modified_ms IS :modifiedMs",
+    )
+    suspend fun writeR128Result(
+        id: Long, filePath: String, fileSize: Long?, modifiedMs: Long?,
+        lufs: Double?, peak: Double?, blocks: Int, state: Int, sig: String?,
+    ): Int
+
+    /** Drops a stored result whose signature no longer matches the file (size or mtime changed). */
+    @Query(
+        "UPDATE songs SET r128_track_lufs = NULL, r128_peak = NULL, r128_blocks = 0, r128_state = 0, r128_file_sig = NULL " +
+            "WHERE id = :id AND r128_state != 0 AND r128_file_sig IS NOT :sig",
+    )
+    suspend fun resetR128IfFileChanged(id: Long, sig: String?): Int
+
     @Query("UPDATE songs SET duration_ms = :durationMs, duration_verified = 1 WHERE id = :id")
     suspend fun updateVerifiedDuration(id: Long, durationMs: Long)
 

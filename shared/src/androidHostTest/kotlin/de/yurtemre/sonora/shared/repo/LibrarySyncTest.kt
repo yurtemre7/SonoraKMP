@@ -79,7 +79,7 @@ class LibrarySyncTest {
 
 }
 
-private object LibraryHostContext : android.content.ContextWrapper(null) {
+internal object LibraryHostContext : android.content.ContextWrapper(null) {
     override fun getApplicationContext(): android.content.Context = this
     override fun getSystemService(name: String): Any? = null
 }

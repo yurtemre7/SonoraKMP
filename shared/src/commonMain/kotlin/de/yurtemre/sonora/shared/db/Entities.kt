@@ -37,6 +37,16 @@ data class SongEntity(
     @ColumnInfo(name = "rg_scanned") val rgScanned: Boolean = false,
     /** Duration re-measured from the file (MP3 frame walk); reset when path/size/mtime change. */
     @ColumnInfo(name = "duration_verified", defaultValue = "0") val durationVerified: Boolean = false,
+    /** Computed EBU R128 integrated loudness (LUFS) of the file; null until [r128State] is 1. Never written to the file. */
+    @ColumnInfo(name = "r128_track_lufs") val r128TrackLufs: Double? = null,
+    /** Linear sample peak measured by the same scan. */
+    @ColumnInfo(name = "r128_peak") val r128Peak: Double? = null,
+    /** Gated 400 ms blocks behind [r128TrackLufs]; the weight for album energy-mean. */
+    @ColumnInfo(name = "r128_blocks", defaultValue = "0") val r128Blocks: Int = 0,
+    /** 0 never scanned, 1 done, 2 failed (retried only after the file changes). */
+    @ColumnInfo(name = "r128_state", defaultValue = "0") val r128State: Int = 0,
+    /** `size:mtime` of the file the values were computed from; a different signature invalidates them. */
+    @ColumnInfo(name = "r128_file_sig") val r128FileSig: String? = null,
 )
 
 /** Song favorite; [filePath] enables relink when MediaStore ids change (D-26/D-49). */

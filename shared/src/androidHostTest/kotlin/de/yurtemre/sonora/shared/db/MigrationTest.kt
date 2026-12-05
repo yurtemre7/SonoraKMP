@@ -16,7 +16,7 @@ import kotlin.test.assertEquals
 /**
  * Builds a v1 database from the exported schema (Room's MigrationTestHelper is instrumentation-only on
  * Android), fills user data, then opens it with Room at the current version: Room runs the migrations
- * and validates the result against the v6 schema.
+ * and validates the result against the v7 schema.
  */
 class MigrationTest {
     @Test
@@ -49,14 +49,14 @@ class MigrationTest {
         }
     }
 
-    /** Only the 3 to 4 (then 4 to 5 and 5 to 6) steps run: v3 song_stats rows keep their data and gain zeroed slot counters. */
+    /** Only the 3 to 4 (then 4 to 5, 5 to 6 and 6 to 7) steps run: v3 song_stats rows keep their data and gain zeroed slot counters. */
     @Test
     fun v3StatsGainSlotColumnsViaMigration3To4() = runBlocking {
         val file = File.createTempFile("sonora-migration-v3", ".db").also { it.delete() }
         try {
             createFromSchema(file, 3)
             val db = Room.databaseBuilder<SonoraDatabase>(HostContext, file.path)
-                .addMigrations(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+                .addMigrations(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
                 .setDriver(BundledSQLiteDriver())
                 .setQueryCoroutineContext(Dispatchers.IO)
                 .build()
@@ -77,14 +77,14 @@ class MigrationTest {
         }
     }
 
-    /** Only the 4 to 5 (then 5 to 6) steps run: user data survives and `play_events` is usable (Room validates the table and indices). */
+    /** Only the 4 to 5 (then 5 to 6 and 6 to 7) steps run: user data survives and `play_events` is usable (Room validates the table and indices). */
     @Test
     fun v4GainsPlayEventsViaMigration4To5() = runBlocking {
         val file = File.createTempFile("sonora-migration-v4", ".db").also { it.delete() }
         try {
             createFromSchema(file, 4)
             val db = Room.databaseBuilder<SonoraDatabase>(HostContext, file.path)
-                .addMigrations(MIGRATION_4_5, MIGRATION_5_6)
+                .addMigrations(MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
                 .setDriver(BundledSQLiteDriver())
                 .setQueryCoroutineContext(Dispatchers.IO)
                 .build()
@@ -108,14 +108,14 @@ class MigrationTest {
         }
     }
 
-    /** Only the 5 to 6 step runs: user data survives and the new rating and smart playlist tables are usable. */
+    /** Only the 5 to 6 (then 6 to 7) steps run: user data survives and the new rating and smart playlist tables are usable. */
     @Test
     fun v5GainsRatingsAndSmartPlaylistsViaMigration5To6() = runBlocking {
         val file = File.createTempFile("sonora-migration-v5", ".db").also { it.delete() }
         try {
             createFromSchema(file, 5)
             val db = Room.databaseBuilder<SonoraDatabase>(HostContext, file.path)
-                .addMigrations(MIGRATION_5_6)
+                .addMigrations(MIGRATION_5_6, MIGRATION_6_7)
                 .setDriver(BundledSQLiteDriver())
                 .setQueryCoroutineContext(Dispatchers.IO)
                 .build()
@@ -136,6 +136,41 @@ class MigrationTest {
                 assertEquals("Fresh", row.name)
                 assertEquals(true, row.matchAll)
                 assertEquals(0, smart.maxPosition())
+            } finally {
+                db.close()
+            }
+        } finally {
+            file.delete()
+            File(file.path + "-wal").delete()
+            File(file.path + "-shm").delete()
+        }
+    }
+
+    /** Only the 6 to 7 step runs: user data survives and the loudness columns default to "never scanned". */
+    @Test
+    fun v6GainsLoudnessColumnsViaMigration6To7() = runBlocking {
+        val file = File.createTempFile("sonora-migration-v6", ".db").also { it.delete() }
+        try {
+            createFromSchema(file, 6)
+            val db = Room.databaseBuilder<SonoraDatabase>(HostContext, file.path)
+                .addMigrations(MIGRATION_6_7)
+                .setDriver(BundledSQLiteDriver())
+                .setQueryCoroutineContext(Dispatchers.IO)
+                .build()
+            try {
+                assertEquals("Road trip", db.playlistDao().getPlaylists().single().name)
+                assertEquals(12, db.statsDao().getSongStats(7)!!.plays)
+                val song = db.songDao().getById(7)!!
+                assertEquals("Song", song.title)
+                assertEquals(null, song.r128TrackLufs)
+                assertEquals(null, song.r128Peak)
+                assertEquals(0, song.r128Blocks)
+                assertEquals(0, song.r128State)
+                assertEquals(null, song.r128FileSig)
+                db.songDao().writeR128Result(7, "/music/song.mp3", null, null, -14.5, 0.9, 120, 1, null)
+                val done = db.songDao().getById(7)!!
+                assertEquals(-14.5, done.r128TrackLufs)
+                assertEquals(1, done.r128State)
             } finally {
                 db.close()
             }

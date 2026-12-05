@@ -56,6 +56,17 @@ val MIGRATION_5_6: Migration = object : Migration(5, 6) {
     }
 }
 
+/** v7 adds the computed-loudness columns on `songs` (EBU R128 scan); existing rows start as "never scanned". */
+val MIGRATION_6_7: Migration = object : Migration(6, 7) {
+    override fun migrate(connection: SQLiteConnection) {
+        connection.execSQL("ALTER TABLE songs ADD COLUMN r128_track_lufs REAL")
+        connection.execSQL("ALTER TABLE songs ADD COLUMN r128_peak REAL")
+        connection.execSQL("ALTER TABLE songs ADD COLUMN r128_blocks INTEGER NOT NULL DEFAULT 0")
+        connection.execSQL("ALTER TABLE songs ADD COLUMN r128_state INTEGER NOT NULL DEFAULT 0")
+        connection.execSQL("ALTER TABLE songs ADD COLUMN r128_file_sig TEXT")
+    }
+}
+
 /** Every schema step since v1; playlists, favourites and stats are never dropped (D-68). */
 val SONORA_MIGRATIONS: Array<Migration> =
-    arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+    arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)

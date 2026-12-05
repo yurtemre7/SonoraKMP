@@ -1,6 +1,7 @@
 package de.yurtemre.sonora.shared.db
 
 import de.yurtemre.sonora.shared.model.Playlist
+import de.yurtemre.sonora.shared.model.R128Info
 import de.yurtemre.sonora.shared.model.ReplayGainInfo
 import de.yurtemre.sonora.shared.model.Song
 
@@ -13,6 +14,7 @@ fun SongEntity.toModel(favorite: FavoriteSongEntity? = null): Song = Song(
     else ReplayGainInfo(rgTrackGain, rgAlbumGain, rgTrackPeak, rgAlbumPeak),
     replayGainScanned = rgScanned,
     durationVerified = durationVerified,
+    r128 = R128Info(r128TrackLufs, r128Peak, r128Blocks, r128State, r128FileSig),
     isFavorite = favorite != null,
     favoriteDateMs = favorite?.favoritedAtMs,
 )
@@ -25,6 +27,8 @@ fun Song.toEntity(): SongEntity = SongEntity(
     rgTrackGain = replayGain?.trackGain, rgAlbumGain = replayGain?.albumGain,
     rgTrackPeak = replayGain?.trackPeak, rgAlbumPeak = replayGain?.albumPeak, rgScanned = replayGainScanned,
     durationVerified = durationVerified,
+    r128TrackLufs = r128.trackLufs, r128Peak = r128.peak, r128Blocks = r128.blocks,
+    r128State = r128.state, r128FileSig = r128.fileSig,
 )
 
 /** Entries must belong to this playlist; order by position. */
