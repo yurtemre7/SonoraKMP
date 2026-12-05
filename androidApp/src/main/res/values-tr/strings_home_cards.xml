@@ -14,4 +14,5 @@
     <string name="home_card_fav_title">Favorin</string>
     <string name="home_card_fav_plays" tools:ignore="PluralsCandidate">%1$d kez çalındı</string>
     <string name="home_card_fav_play">%1$s çal</string>
+    <string name="home_scan_count">%1$s / %2$s</string>
 </resources>

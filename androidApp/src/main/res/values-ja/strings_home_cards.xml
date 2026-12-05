@@ -14,4 +14,5 @@
     <string name="home_card_fav_title">いちばんのお気に入り</string>
     <string name="home_card_fav_plays" tools:ignore="PluralsCandidate">%1$d回再生</string>
     <string name="home_card_fav_play">%1$sを再生</string>
+    <string name="home_scan_count">%1$s / %2$s 件</string>
 </resources>

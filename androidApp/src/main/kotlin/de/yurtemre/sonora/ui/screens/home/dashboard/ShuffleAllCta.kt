@@ -35,6 +35,9 @@ import de.yurtemre.sonora.ui.theme.LocalReduceMotion
 
 internal val HomeCtaShape = RoundedCornerShape(24.dp)
 
+/** Both Home CTA tiles share this minimum height so the scan progress never makes the row grow. */
+internal val HOME_CTA_MIN_HEIGHT = 144.dp
+
 /** Prominent "Shuffle all" call to action: springs down while pressed, haptic tick on tap, inert when [enabled] is false. */
 @Composable
 fun ShuffleAllCta(enabled: Boolean, onShuffle: () -> Unit, modifier: Modifier = Modifier) {
@@ -64,7 +67,7 @@ fun ShuffleAllCta(enabled: Boolean, onShuffle: () -> Unit, modifier: Modifier = 
         contentColor = content,
     ) {
         Column(
-            Modifier.heightIn(min = 120.dp).padding(16.dp),
+            Modifier.heightIn(min = HOME_CTA_MIN_HEIGHT).padding(16.dp),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
             Icon(Icons.Rounded.Shuffle, null, Modifier.size(32.dp))
