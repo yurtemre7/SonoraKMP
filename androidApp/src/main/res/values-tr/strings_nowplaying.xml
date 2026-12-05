@@ -23,4 +23,5 @@
     <string name="tile_label">Oynat / duraklat</string>
     <string name="tile_state_playing">Çalıyor</string>
     <string name="tile_state_paused">Duraklatıldı</string>
+    <string name="np_output_switcher">Ses çıkışı</string>
 </resources>

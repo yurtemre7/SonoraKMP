@@ -28,6 +28,7 @@ Status: **Planned** · **Done** · Idea (not requested yet) · Not planned (deci
 | Save queue as playlist | Done | #21 |
 | Fade between songs (fade out and in, no overlap) | Done | settings → Playback; a true overlapping crossfade needs a second player and is still an idea |
 | Skip silence | Done | settings → Playback |
+| ListenBrainz scrobbling (opt-in) | Done | Settings → Online features: paste your user token, validate, `playing_now` and one listen per finished song (> 30 s, played half or 4 min), offline queue flushed in batches by WorkManager. No Last.fm (owner decision) |
 | Battery optimisation guidance (per-maker steps, optional exemption request) | Done | Settings > Playback > Keep playback alive; bundled text, optional `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`, nothing runs in the background |
 | Smart shuffle (weights skips, favourites and recency; avoids back-to-back artists) | Done | settings → Playback |
 | Jam: synchronized playback on up to 8 phones on the same Wi-Fi (6-digit code, each phone plays its own copy) | Done | settings → Jam, Now Playing menu, weekly mix; see [JAM.md](JAM.md) |
@@ -37,6 +38,7 @@ Status: **Planned** · **Done** · Idea (not requested yet) · Not planned (deci
 | Remember position for long files (audiobooks, podcasts) | Idea | |
 | Quick Settings tile for play/pause | Done | shows the song title while playing; opens the app when nothing is loaded (ROADMAP rank 26) |
 | Sleep timer by number of songs (2, 3, 5, 10) | Done | #23 |
+| Output switcher on Now Playing | Done | system picker on Android 14+, volume panel on 10 to 13, hidden below (ROADMAP rank 27) |
 | Sleep timer until the end of the album | Done | switch in the sleep sheet; counts the contiguous album run left in the queue and runs as a song-count timer |
 | Android Auto / media-browser service | Not planned | dropped on purpose (D-52); not wanted |
 | Chromecast / casting | Not planned | decided against: needs Google Play services and the network |

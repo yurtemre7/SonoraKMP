@@ -188,6 +188,11 @@ The one bold element. Everything around it stays quiet.
     white, the system tints it). Playing: tile on, the song title as label, the artist as
     subtitle. Paused: tile off, label "Play / pause", the song as subtitle. Nothing loaded:
     off, a tap opens the app. Long-press opens the system tile settings.
+9a. **Output switcher** (Now Playing secondary row, between sound effects and the sleep
+    timer) — a plain 48 dp `IconButton` with the Speaker icon in `onSurfaceVariant`, no
+    state tint because the system sheet owns the state. It opens the system output
+    picker (Android 14+) or the volume panel (Android 10 to 13) and is hidden on older
+    versions where neither exists.
 10. **Listening diary** (Stats → Overview → Listening diary) — a year heat grid
     of 12 dp cells with 3 dp gaps, GitHub-style, one column per week (week start
     follows the locale). Level 0 is `surfaceContainerHighest`; levels 1 to 4 blend
@@ -272,6 +277,14 @@ accent colour). Picking fills the fields above and nothing else. *Find cover* ap
 shows up to four 88 dp square thumbnails with 8 dp corners (a sleeve, never round); tapping one marks it as chosen with a
 one-line note and a *Don't use it* text button. The line "Data from MusicBrainz / Cover Art Archive" closes the section
 in the small label style. With the switches off the section shows a muted explanation and a text button to Settings.
+
+## 6c-3. ListenBrainz account
+
+A block under the ListenBrainz switch on Settings → Online features, no card: a status line ("Linked as <name>" or, when
+the token was refused, a muted-red prompt to paste a new one), the number of listens waiting to be sent, then either
+*Send queued now* and a *Disconnect* text button, or a masked single-line token field with *Validate and link* and a
+*Get my token* text button. Results are one plain line under the buttons. The block ends with a small muted note listing
+exactly what is sent. Fields are disabled, not hidden, while a switch is off.
 
 ## 6d. Collector's ledger
 

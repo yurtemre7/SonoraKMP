@@ -81,7 +81,7 @@ Effort: S (≤ 2 days), M (≤ 1-2 weeks), L (multi-week, risky). Perm/online li
 | 24 | A Lyric lines: save/share a synced line as a locally rendered Sleeve card; tap to replay from that moment | Next | S-M | 3 | 5 | 1 | 13 | - | - | Shareable, on-brand, no upload (share sheet only) |
 | 25 | B Sleep timer "until end of album" | Done | S | 3 | 4 | 1 | 13 | - | - | Natural next step after "finish this song" |
 | 26 | B Quick Settings tile (play/pause, long-press opens app) | Done (tap toggles; opens the app when nothing is loaded; long-press is the system default) | S | 3 | 4 | 1 | 13 | - (service bind permission only) | - | System-level control without the widget |
-| 27 | B Output switcher button on Now Playing (`MediaRouter2` system output picker, API 30+) | Next | S | 3 | 4 | 1 | 13 | - | - | One tap to move to headphones/speaker |
+| 27 | B Output switcher button on Now Playing (`MediaRouter2` system output picker, API 30+) | Done (API 34+ system switcher; API 29-33 volume panel; hidden below) | S | 3 | 4 | 1 | 13 | - | - | One tap to move to headphones/speaker |
 | 28 | B Configurable Now Playing action buttons + seekbar style choice (wavy / flat) | Next | S | 3 | 4 | 1 | 13 | - | Flat bar = no animation cost | Common request; stays within Sleeve components |
 | 29 | B Pinch-to-zoom album/artist grids (2-5 columns, persisted) | Next | S | 3 | 4 | 1 | 13 | - | - | Tablet/foldable friendliness |
 | 30 | B Relative-path M3U export (option, default on for files saved next to music) | Next | S | 3 | 4 | 1 | 13 | - | - | Playlists portable to PCs and other players |
@@ -131,7 +131,7 @@ Effort: S (≤ 2 days), M (≤ 1-2 weeks), L (multi-week, risky). Perm/online li
 | 59 | LRCLIB synced lyrics (on demand for the playing song; save as `.lrc` sidecar or DB cache) | Done (on tap; app-private store; no "save next to file" option yet) | S-M | 4 | 3 | 1 | 12 | lrclib.net | One request per song, cached forever | Biggest gap users feel; SPEC §1 "online lyrics out of scope" must be amended |
 | 60 | AutoEQ profile download (pick headphone, fetch one file) | Later | S | 2 | 3 | 1 | 11 | raw.githubusercontent.com | One-time | Only after rank 53; bundled snapshot covers offline |
 | 61 | MusicBrainz lookup + Cover Art Archive art (fix tags/missing art; save `folder.jpg` or embed) | Partly done (tag editor: on-tap lookup prefills fields, cover embedded on save; no album-level lookup, no `folder.jpg`, no batch) | M | 4 | 3 | 1 | 11 | musicbrainz.org, coverartarchive.org, archive.org | Batch only charging + unmetered, 1 req/s | Fixes what the ledger finds; open data |
-| 62 | ListenBrainz scrobbling (user token, offline queue, `playing_now` + `single`/`import`) | Later | M | 3 | 3 | 1 | 10 | api.listenbrainz.org | Batched flush, not per song when offline | Open, non-commercial; user's own account |
+| 62 | ListenBrainz scrobbling (user token, offline queue, `playing_now` + `single`/`import`) | Done (token in Keystore-encrypted file, file queue instead of Room, WorkManager flush) | M | 3 | 3 | 1 | 10 | api.listenbrainz.org | Batched flush, not per song when offline | Open, non-commercial; user's own account |
 | 63 | ~~Last.fm scrobbling~~ | Rejected | - | - | - | - | - | - | - | Owner decision 2026-12-05: no Last.fm feature (ListenBrainz covers scrobbling) |
 | 64 | Wikipedia / Wikimedia artist bio + image | Maybe | M | 2 | 2 | 1 | 8 | *.wikipedia.org, upload.wikimedia.org | Cached 30 days | Per-image licences and attribution make it heavy for small value |
 

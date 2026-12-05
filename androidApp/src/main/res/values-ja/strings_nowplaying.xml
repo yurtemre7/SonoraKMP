@@ -23,4 +23,5 @@
     <string name="tile_label">再生 / 一時停止</string>
     <string name="tile_state_playing">再生中</string>
     <string name="tile_state_paused">一時停止中</string>
+    <string name="np_output_switcher">オーディオ出力</string>
 </resources>
