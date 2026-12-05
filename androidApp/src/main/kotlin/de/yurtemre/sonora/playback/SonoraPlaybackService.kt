@@ -179,6 +179,7 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
                 settings.filterTitleVideoTags,
             )
         })
+        queue.gains = AudioChain.shared.gains
         recorder = ListenStatsRecorder(player, stats, scope, songIdOf = { item ->
             item.mediaId.removePrefix(QueueController.ID_PREFIX).toLongOrNull()
                 ?.let { uid -> queue.state.value.entries.firstOrNull { it.uid == uid }?.songId }
@@ -259,6 +260,7 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
             settingsRepo.settings.collect {
                 settings = it
                 queue.replayGainMode = it.replayGainMode
+                // No user preamp setting yet: queue.preampDb stays 0 dB until the UI lands.
                 mirrorMode.userSkipSilence = it.skipSilence // stays off while a Jam mirror is loaded
                 fader.setFadeSeconds(it.fadeBetweenSongsSeconds)
             }
