@@ -36,7 +36,17 @@ data class Song(
     val r128: R128Info = R128Info(),
     val isFavorite: Boolean = false,
     val favoriteDateMs: Long? = null,
+    /**
+     * Playback clip derived from the user's cue points (null = none). Set only on the songs the playback service
+     * builds queue items from, never stored with the song and never used for a Jam (D-83).
+     */
+    val clipStartMs: Long? = null,
+    val clipEndMs: Long? = null,
 ) {
+    /** Length the player sees: the clip when one applies, else the whole file. */
+    val playbackDurationMs: Long
+        get() = de.yurtemre.sonora.shared.library.cue.CuePoints.lengthMs(durationMs, clipStartMs, clipEndMs)
+
     val titleLower: String by lazy { title.lowercase() }
     val artistLower: String by lazy { de.yurtemre.sonora.shared.library.Placeholders.artistKey(artist).lowercase() }
     val albumLower: String by lazy { de.yurtemre.sonora.shared.library.Placeholders.albumKey(album).lowercase() }

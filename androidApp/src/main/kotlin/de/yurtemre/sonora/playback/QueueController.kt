@@ -321,6 +321,20 @@ class QueueController(
         }
     }
 
+    /**
+     * Re-reads [ids] into the song cache (their cue points changed). Items already in the player keep their clip; the
+     * new one applies the next time the song is loaded into the queue (a tap, a queue edit that rebuilds it).
+     */
+    fun refreshSongs(ids: Set<Long>) {
+        val known = ids.filter { it in songCache }
+        if (known.isEmpty()) return
+        scope.launch {
+            val fresh = songs(known)
+            known.forEach { songCache.remove(it) } // no suspension between remove and put: nothing sees the gap
+            songCache.putAll(fresh)
+        }
+    }
+
     /** Cached song for a song id (loaded by the last window build). */
     fun cachedSong(songId: Long): Song? = songCache[songId]
 
@@ -343,7 +357,7 @@ class QueueController(
             .setTitle(displayTitle(song))
             .setArtist(song.artist)
             .setAlbumTitle(song.album)
-            .setDurationMs(song.durationMs)
+            .setDurationMs(song.playbackDurationMs)
             .setTrackNumber(song.trackNumber)
             .setGenre(song.genre)
             .setRecordingYear(song.year)
@@ -355,7 +369,18 @@ class QueueController(
                 if (art != null) setArtworkUri(Uri.fromFile(art))
             }
             .build()
-        return MediaItem.Builder().setMediaId("$ID_PREFIX$uid").setUri(uri).setMediaMetadata(meta).build()
+        val item = MediaItem.Builder().setMediaId("$ID_PREFIX$uid").setUri(uri).setMediaMetadata(meta)
+        // User cue points (D-83): the player then reports positions, duration and transitions relative to the clip,
+        // so the seek bar, stats and scrobbles need no special case.
+        if (song.clipStartMs != null || song.clipEndMs != null) {
+            item.setClippingConfiguration(
+                MediaItem.ClippingConfiguration.Builder()
+                    .setStartPositionMs(song.clipStartMs ?: 0L)
+                    .apply { song.clipEndMs?.let { setEndPositionMs(it) } }
+                    .build(),
+            )
+        }
+        return item.build()
     }
 
     private fun RepeatMode.toPlayer() = when (this) {

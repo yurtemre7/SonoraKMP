@@ -29,6 +29,11 @@ data class PlayerUiState(
      * noisy) or audio focus lost for good. A Jam guest then stays paused until the user resumes.
      */
     val systemPauseId: Long = 0,
+    /**
+     * Start of the current item's cue clip in the file (0 = whole file). The reported position is relative to it, so
+     * the position in the file is `clipStartMs + position` (cue editor, D-83).
+     */
+    val clipStartMs: Long = 0,
 )
 
 data class QueueItemUi(val entryUid: Long, val song: Song)

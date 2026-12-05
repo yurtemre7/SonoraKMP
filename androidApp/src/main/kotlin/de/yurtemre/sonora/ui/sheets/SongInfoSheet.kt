@@ -28,10 +28,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -45,6 +48,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -53,6 +57,11 @@ import androidx.compose.ui.unit.dp
 import de.yurtemre.sonora.R
 import de.yurtemre.sonora.platform.FolderOpener
 import de.yurtemre.sonora.platform.ShareHelper
+import de.yurtemre.sonora.playback.JamClipPolicy
+import de.yurtemre.sonora.playback.api.PlaybackConnection
+import de.yurtemre.sonora.shared.library.cue.CuePoints
+import de.yurtemre.sonora.shared.library.cue.CueRange
+import de.yurtemre.sonora.shared.repo.api.CueRepository
 import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.ui.components.AlbumArt
 import de.yurtemre.sonora.ui.components.ArtSize
@@ -62,7 +71,9 @@ import de.yurtemre.sonora.ui.format.SizeFormat
 import de.yurtemre.sonora.ui.format.currentLocale
 import de.yurtemre.sonora.ui.theme.SleeveShape
 import de.yurtemre.sonora.ui.theme.tabular
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
+import org.koin.compose.koinInject
 import java.time.Instant
 import java.util.Locale
 
@@ -135,6 +146,31 @@ fun SongInfoSheet(song: Song, onDismiss: () -> Unit) {
         rg?.albumPeak?.let { add(InfoRow(stringResource(R.string.sheets_info_rg_album_peak_label), String.format(Locale.ROOT, "%.4f", it))) }
     }
 
+    val cueRepo: CueRepository = koinInject()
+    val playback: PlaybackConnection = koinInject()
+    val cues by cueRepo.userCues.collectAsState(initial = emptyMap())
+    val player by playback.player.collectAsState()
+    // A State, not delegated: the 200 ms ticker must not recompose the sheet; it is only read when a button is tapped.
+    val position = playback.positionMs.collectAsState(initial = 0L)
+    val cue = cues[song.id]
+    val cueInvalid = stringResource(R.string.sheets_cue_invalid)
+    val cueSaved = stringResource(R.string.sheets_cue_saved)
+    fun applyCue(edit: CuePoints.Edit) {
+        when (edit) {
+            CuePoints.Edit.Rejected -> snack(cueInvalid)
+            is CuePoints.Edit.Changed -> {
+                scope.launch(NonCancellable) { cueRepo.setUserCue(song.id, song.filePath, edit.range) }
+                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                snack(cueSaved)
+            }
+        }
+    }
+    fun clearCue(range: CueRange?) {
+        scope.launch(NonCancellable) { cueRepo.setUserCue(song.id, song.filePath, range) }
+    }
+    val playingThis = player.currentSong?.id == song.id
+    fun currentFileMs() = CuePoints.fileMs(player.clipStartMs, position.value)
+
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Box {
             LazyColumn(Modifier.fillMaxWidth().testTag("song_info_sheet")) {
@@ -161,9 +197,80 @@ fun SongInfoSheet(song: Song, onDismiss: () -> Unit) {
                     item(key = "g_audio") { GroupTitle(stringResource(R.string.sheets_info_group_audio)) }
                     audio.forEach { row -> item(key = "a_${row.label}") { ValueRow(row) { copy(row.value) } } }
                 }
+                item(key = "g_cue") { GroupTitle(stringResource(R.string.sheets_cue_group)) }
+                item(key = "cue_start") {
+                    CueRow(
+                        label = stringResource(R.string.sheets_cue_start_label),
+                        value = cue?.startMs?.takeIf { it > 0 }?.let(::cueTime),
+                        canSet = playingThis,
+                        onSet = { applyCue(CuePoints.withStart(cue, currentFileMs(), song.durationMs)) },
+                        onClear = { clearCue(CuePoints.clearStart(cue)) },
+                    )
+                }
+                item(key = "cue_end") {
+                    CueRow(
+                        label = stringResource(R.string.sheets_cue_end_label),
+                        value = cue?.endMs?.let(::cueTime),
+                        canSet = playingThis,
+                        onSet = { applyCue(CuePoints.withEnd(cue, currentFileMs(), song.durationMs)) },
+                        onClear = { clearCue(CuePoints.clearEnd(cue)) },
+                    )
+                }
+                item(key = "cue_hint") {
+                    val hint = when {
+                        JamClipPolicy.jamActive -> R.string.sheets_cue_hint_jam
+                        !playingThis -> R.string.sheets_cue_hint_play
+                        else -> R.string.sheets_cue_applies
+                    }
+                    Text(
+                        stringResource(hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
+                    )
+                }
                 item(key = "bottom") { Spacer(Modifier.navigationBarsPadding().padding(bottom = 16.dp)) }
             }
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
+        }
+    }
+}
+
+/** `m:ss.t`, the cue precision shown to the user (tenths of a second). */
+private fun cueTime(ms: Long): String = DurationFormat.clockMs(ms) + "." + (ms.coerceAtLeast(0) % 1000 / 100)
+
+/** One cue (start or end): its value, "use current position" (only while this song plays) and clear. */
+@Composable
+private fun CueRow(label: String, value: String?, canSet: Boolean, onSet: () -> Unit, onClear: () -> Unit) {
+    val setAction = stringResource(R.string.sheets_cue_set_action, label)
+    val clearAction = stringResource(R.string.sheets_cue_clear_action, label)
+    Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp)) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                label,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(0.4f),
+            )
+            Text(
+                value ?: stringResource(R.string.sheets_cue_unset),
+                style = MaterialTheme.typography.bodyLarge.tabular(),
+                modifier = Modifier.weight(0.6f),
+            )
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            FilledTonalButton(
+                onClick = onSet,
+                enabled = canSet,
+                modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = setAction },
+                shapes = ButtonDefaults.shapes(),
+                contentPadding = ButtonDefaults.SmallContentPadding,
+            ) { Text(stringResource(R.string.sheets_cue_set_here), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            TextButton(
+                onClick = onClear,
+                enabled = value != null,
+                modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = clearAction },
+            ) { Text(stringResource(R.string.sheets_cue_clear)) }
         }
     }
 }

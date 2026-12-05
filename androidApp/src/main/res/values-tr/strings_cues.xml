@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sheets_cue_group">Kesim noktaları</string>
+    <string name="sheets_cue_start_label">Başlangıç</string>
+    <string name="sheets_cue_end_label">Bitiş</string>
+    <string name="sheets_cue_unset">Ayarlanmadı</string>
+    <string name="sheets_cue_set_here">Geçerli konumu kullan</string>
+    <string name="sheets_cue_clear">Temizle</string>
+    <string name="sheets_cue_set_action">%1$s için geçerli konumu kullan</string>
+    <string name="sheets_cue_clear_action">%1$s noktasını temizle</string>
+    <string name="sheets_cue_hint_play">Bu şarkıyı çalın, kesim noktasını istediğiniz yerde duraklatın ve buradan ayarlayın.</string>
+    <string name="sheets_cue_hint_jam">Jam sırasında kesim noktaları yok sayılır.</string>
+    <string name="sheets_cue_applies">Değişiklikler şarkı bir sonraki başladığında geçerli olur. Dosyanın kendisi hiçbir zaman değiştirilmez.</string>
+    <string name="sheets_cue_invalid">Bu konum diğer kesim noktasına uymuyor: bir klip en az 1 saniye olmalı.</string>
+    <string name="sheets_cue_saved">Kesim noktası kaydedildi</string>
+</resources>

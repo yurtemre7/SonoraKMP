@@ -364,6 +364,16 @@ interface RatingDao {
 }
 
 @Dao
+interface CueDao {
+    @Query("SELECT * FROM song_cues") fun observeAll(): Flow<List<SongCueEntity>>
+    @Query("SELECT * FROM song_cues WHERE song_id IN (:ids)") suspend fun getByIds(ids: List<Long>): List<SongCueEntity>
+    @Query("SELECT * FROM song_cues WHERE song_id = :songId") suspend fun get(songId: Long): SongCueEntity?
+    @Upsert suspend fun upsert(item: SongCueEntity)
+    @Query("DELETE FROM song_cues WHERE song_id = :songId") suspend fun delete(songId: Long)
+    @Query("DELETE FROM song_cues") suspend fun clearAll()
+}
+
+@Dao
 interface SmartPlaylistDao {
     @Query("SELECT * FROM smart_playlists ORDER BY position, created_at_ms")
     fun observeAll(): Flow<List<SmartPlaylistEntity>>
@@ -402,6 +412,12 @@ interface RelinkDao {
     @Query("UPDATE OR REPLACE song_ratings SET song_id = :newId WHERE song_id = :oldId")
     suspend fun relinkRating(oldId: Long, newId: Long)
 
+    @Query("SELECT c.song_id AS old_id, s.id AS new_id FROM song_cues c JOIN songs s ON s.file_path = c.file_path WHERE c.song_id != s.id")
+    suspend fun cueRelinks(): List<IdRelink>
+
+    @Query("UPDATE OR REPLACE song_cues SET song_id = :newId WHERE song_id = :oldId")
+    suspend fun relinkCue(oldId: Long, newId: Long)
+
     /** Sets the stored path of [ids]' favorites / playlist entries / stats to their library song's path (D-72). */
     @Query("UPDATE favorite_songs SET file_path = (SELECT file_path FROM songs WHERE songs.id = favorite_songs.song_id) WHERE song_id IN (:ids) AND song_id IN (SELECT id FROM songs)")
     suspend fun refreshFavoritePaths(ids: List<Long>)
@@ -425,6 +441,7 @@ interface RelinkDao {
         playlistRelinks().forEach { relinkPlaylistEntry(it.oldId, it.newId) }
         statsRelinks().forEach { relinkStats(it.oldId, it.newId) }
         ratingRelinks().forEach { relinkRating(it.oldId, it.newId) }
+        cueRelinks().forEach { relinkCue(it.oldId, it.newId) }
         backfillPlaylistPaths()
         backfillStatsPaths()
     }

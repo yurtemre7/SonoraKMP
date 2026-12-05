@@ -41,7 +41,7 @@ fun SettingsDataRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {}) {
     var confirmReset by rememberSaveable { mutableStateOf(false) }
     var wiping by remember { mutableStateOf(false) }
     val wiper = AppWiper(
-        context, koinInject(), repo, koinInject(), koinInject(), koinInject(), koinInject(), koinInject(), koinInject(), koinInject(), koinInject(),
+        context, koinInject(), repo, koinInject(), koinInject(), koinInject(), koinInject(), koinInject(), koinInject(), koinInject(), koinInject(), koinInject(),
     )
 
     SettingsScaffold(stringResource(R.string.settings_hub_data_title), onBack, snackbar) {
