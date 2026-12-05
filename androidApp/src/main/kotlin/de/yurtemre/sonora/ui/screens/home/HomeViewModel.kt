@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import de.yurtemre.sonora.shared.library.AlbumGrouper
 import de.yurtemre.sonora.shared.library.ArtistGrouper
+import de.yurtemre.sonora.shared.library.SplitRules
 import de.yurtemre.sonora.shared.library.LibrarySearchIndex
 import de.yurtemre.sonora.shared.library.LibrarySorter
 import de.yurtemre.sonora.shared.model.AlbumGroup
@@ -93,7 +94,7 @@ class HomeViewModel(
     // Built once and kept for the life of the view model, not per tab and per subscription: every tab flow used to
     // re-run the grouping and build its own search index each time the tab was shown (and the first frame after a
     // switch had no data yet). Now the tabs just read the shared, already built library.
-    private val libState = combine(library.songs, library.artistImages) { songs, images ->
+    private val libState = combine(library.songs, library.artistImages, SplitRules.artist) { songs, images, _ ->
         val albums = AlbumGrouper.build(songs)
         Lib(songs, albums, ArtistGrouper.build(songs, albums, images), LibrarySearchIndex(songs))
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, null)

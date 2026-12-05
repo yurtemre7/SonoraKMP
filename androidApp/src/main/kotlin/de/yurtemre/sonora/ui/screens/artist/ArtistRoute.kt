@@ -47,6 +47,7 @@ import de.yurtemre.sonora.R
 import de.yurtemre.sonora.playback.api.PlaybackConnection
 import de.yurtemre.sonora.shared.library.AlbumGrouper
 import de.yurtemre.sonora.shared.library.ArtistGrouper
+import de.yurtemre.sonora.shared.library.SplitRules
 import de.yurtemre.sonora.shared.model.AlbumGroup
 import de.yurtemre.sonora.shared.model.ArtistGroup
 import de.yurtemre.sonora.shared.model.Song
@@ -88,11 +89,12 @@ fun ArtistRoute(
     val playback = koinInject<PlaybackConnection>()
     val stats = koinInject<StatsRepository>()
     val songs by library.songs.collectAsStateWithLifecycle(null)
+    val splitRules by SplitRules.artist.collectAsStateWithLifecycle()
     val images by library.artistImages.collectAsStateWithLifecycle(emptyMap())
     val favArtists by favorites.favoriteArtists.collectAsStateWithLifecycle(emptyMap())
     val snapshot by stats.snapshot.collectAsStateWithLifecycle(null)
     val player by playback.player.collectAsStateWithLifecycle()
-    val detail by produceState<ArtistDetail?>(null, songs, images, name) {
+    val detail by produceState<ArtistDetail?>(null, songs, images, name, splitRules) {
         val all = songs ?: return@produceState
         value = withContext(Dispatchers.Default) {
             val g = ArtistGrouper.find(name, all, images)

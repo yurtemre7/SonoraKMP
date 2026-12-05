@@ -121,6 +121,14 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
     }
     suspend fun setMinTrackLengthSeconds(v: Int) = put { it[K.MIN_TRACK_LENGTH_SECONDS] = v.coerceAtLeast(0) }
     suspend fun setHonourNomedia(v: Boolean) = put { it[K.HONOUR_NOMEDIA] = v }
+    suspend fun setArtistDelimiters(v: Set<String>) = put { it[K.ARTIST_DELIMITERS] = v }
+    suspend fun setArtistExceptions(v: Set<String>) = put { it[K.ARTIST_EXCEPTIONS] = v }
+    suspend fun setGenreSplitEnabled(v: Boolean) = put { it[K.GENRE_SPLIT_ENABLED] = v }
+    suspend fun setGenreDelimiters(v: Set<String>) = put { it[K.GENRE_DELIMITERS] = v }
+    suspend fun resetArtistSplitting() = put {
+        it.remove(K.ARTIST_DELIMITERS)
+        it.remove(K.ARTIST_EXCEPTIONS)
+    }
     suspend fun setScanFolder(path: String?, uri: String?) = put {
         if (path == null) it.remove(K.SCAN_FOLDER_PATH) else it[K.SCAN_FOLDER_PATH] = path
         if (uri == null) it.remove(K.SCAN_FOLDER_URI) else it[K.SCAN_FOLDER_URI] = uri
@@ -246,6 +254,10 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
                 excludedFolders = p[K.EXCLUDED_FOLDERS] ?: d.excludedFolders,
                 minTrackLengthSeconds = (p[K.MIN_TRACK_LENGTH_SECONDS] ?: d.minTrackLengthSeconds).coerceAtLeast(0),
                 honourNomedia = p[K.HONOUR_NOMEDIA] ?: d.honourNomedia,
+                artistDelimiters = p[K.ARTIST_DELIMITERS] ?: d.artistDelimiters,
+                artistExceptions = p[K.ARTIST_EXCEPTIONS] ?: d.artistExceptions,
+                genreSplitEnabled = p[K.GENRE_SPLIT_ENABLED] ?: d.genreSplitEnabled,
+                genreDelimiters = p[K.GENRE_DELIMITERS] ?: d.genreDelimiters,
                 lastUpdateCheckMs = p[K.LAST_UPDATE_CHECK_MS] ?: d.lastUpdateCheckMs,
                 updateRateLimitResetMs = p[K.UPDATE_RATE_LIMIT_RESET_MS] ?: d.updateRateLimitResetMs,
             )
