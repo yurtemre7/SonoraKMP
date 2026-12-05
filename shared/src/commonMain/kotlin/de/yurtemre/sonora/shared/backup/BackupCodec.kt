@@ -2,6 +2,7 @@ package de.yurtemre.sonora.shared.backup
 
 import de.yurtemre.sonora.shared.model.Playlist
 import de.yurtemre.sonora.shared.model.Song
+import de.yurtemre.sonora.shared.repo.api.SlotPlays
 import de.yurtemre.sonora.shared.repo.api.StatsSnapshot
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.Json
@@ -71,6 +72,7 @@ object BackupCodec {
             songSkipCounts = raw.songSkipCounts.filterKeys(::keep),
             songRestartCounts = raw.songRestartCounts.filterKeys(::keep),
             songLastPlayedAtMs = raw.songLastPlayedAtMs.filterKeys(::keep),
+            songSlotPlays = raw.songSlotPlays.filterKeys(::keep),
             firstPlayedSongId = raw.firstPlayedSongId.takeIf { it < 0 || keep(it) } ?: -1,
         )
         val songs = LinkedHashMap<Long, BackupSongRef>()
@@ -126,6 +128,12 @@ object BackupCodec {
             put("song_skip_counts", longMap(s.songSkipCounts.mapKeys { it.key.toString() }))
             put("song_restart_counts", longMap(s.songRestartCounts.mapKeys { it.key.toString() }))
             put("song_last_played_at_ms", longMap(s.songLastPlayedAtMs.mapKeys { it.key.toString() }))
+            // Additive v1 field: only written when there is data, so files without slot counts stay as before.
+            if (s.songSlotPlays.isNotEmpty()) {
+                put("song_slot_plays", JsonObject(s.songSlotPlays.entries.associate { (id, p) ->
+                    id.toString() to JsonArray(listOf(p.morning, p.afternoon, p.evening, p.night).map { JsonPrimitive(it) })
+                }))
+            }
         })
     }
 
@@ -234,6 +242,7 @@ object BackupCodec {
                 songSkipCounts = idMap("song_skip_counts"),
                 songRestartCounts = idMap("song_restart_counts"),
                 songLastPlayedAtMs = idMap("song_last_played_at_ms"),
+                songSlotPlays = slotPlays(m["song_slot_plays"].orNull()),
             )
         }
 
@@ -274,6 +283,19 @@ object BackupCodec {
 
     private fun intMap(e: JsonElement, path: String): Map<String, Long> =
         obj(e, path).entries.associate { (k, v) -> k to int(v, "$path.$k") }
+
+    /** Optional `song_slot_plays`: `{"<id>": [morning, afternoon, evening, night]}`; absent = none. */
+    private fun slotPlays(e: JsonElement?): Map<Long, SlotPlays> {
+        if (e == null) return emptyMap()
+        return obj(e, "stats.song_slot_plays").entries.associate { (k, v) ->
+            val path = "stats.song_slot_plays.$k"
+            val id = k.toLongOrNull() ?: malformed(path)
+            val a = list(v, path)
+            if (a.size != 4) malformed(path)
+            val n = a.map { int(it, path).coerceIn(0, Int.MAX_VALUE.toLong()).toInt() }
+            id to SlotPlays(n[0], n[1], n[2], n[3])
+        }
+    }
 
     private fun idKeyedMap(e: JsonElement?, path: String): Map<Long, Long> {
         if (e == null) return emptyMap()

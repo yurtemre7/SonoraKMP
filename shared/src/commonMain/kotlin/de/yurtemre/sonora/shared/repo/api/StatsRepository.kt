@@ -50,7 +50,7 @@ data class SongStats(
     val skips: Int = 0,
     val restarts: Int = 0,
     val lastPlayedAtMs: Long? = null,
-    /** Local-only (not part of backup or device sync); plays recorded since slot tracking began. */
+    /** Plays recorded since slot tracking began. In backups (optional `song_slot_plays`) but not in device sync. */
     val slotPlays: SlotPlays = SlotPlays(),
 )
 

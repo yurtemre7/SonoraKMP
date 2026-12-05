@@ -1,5 +1,6 @@
 package de.yurtemre.sonora.shared.backup
 
+import de.yurtemre.sonora.shared.repo.api.SlotPlays
 import de.yurtemre.sonora.shared.repo.api.SongStats
 import de.yurtemre.sonora.shared.repo.api.StatsSnapshot
 
@@ -52,13 +53,18 @@ data class BackupStats(
     val songSkipCounts: Map<Long, Long> = emptyMap(),
     val songRestartCounts: Map<Long, Long> = emptyMap(),
     val songLastPlayedAtMs: Map<Long, Long> = emptyMap(),
+    /**
+     * Additive, optional `song_slot_plays` (not in Flutter backups): per song the complete listens by time-of-day slot,
+     * in [SlotPlays] order. Absent in older files, in which case restored songs start with no slot counts.
+     */
+    val songSlotPlays: Map<Long, SlotPlays> = emptyMap(),
 ) {
     /** Song ids in Flutter order: first played, plays, skips, restarts, last played. */
     val songIds: List<Long>
         get() = buildList {
             if (firstPlayedSongId >= 0) add(firstPlayedSongId)
             addAll(songPlayCounts.keys); addAll(songSkipCounts.keys)
-            addAll(songRestartCounts.keys); addAll(songLastPlayedAtMs.keys)
+            addAll(songRestartCounts.keys); addAll(songLastPlayedAtMs.keys); addAll(songSlotPlays.keys)
         }
 
     /** Re-keys song maps through [idMap]; unmatched dropped, collisions summed, last played = max. */
@@ -77,13 +83,19 @@ data class BackupStats(
             songSkipCounts = remap(songSkipCounts, Long::plus),
             songRestartCounts = remap(songRestartCounts, Long::plus),
             songLastPlayedAtMs = remap(songLastPlayedAtMs, ::maxOf),
+            songSlotPlays = LinkedHashMap<Long, SlotPlays>().also { out ->
+                for ((id, v) in songSlotPlays) {
+                    val newId = idMap[id] ?: continue
+                    out[newId] = out[newId]?.let { it + v } ?: v
+                }
+            },
         )
     }
 
     fun toSnapshot(): StatsSnapshot {
         val ids = LinkedHashSet<Long>().apply {
             addAll(songPlayCounts.keys); addAll(songSkipCounts.keys)
-            addAll(songRestartCounts.keys); addAll(songLastPlayedAtMs.keys)
+            addAll(songRestartCounts.keys); addAll(songLastPlayedAtMs.keys); addAll(songSlotPlays.keys)
         }
         return StatsSnapshot(
             songs = ids.associateWith { id ->
@@ -92,6 +104,7 @@ data class BackupStats(
                     skips = (songSkipCounts[id] ?: 0).toInt(),
                     restarts = (songRestartCounts[id] ?: 0).toInt(),
                     lastPlayedAtMs = songLastPlayedAtMs[id]?.takeIf { it > 0 },
+                    slotPlays = songSlotPlays[id] ?: SlotPlays(),
                 )
             },
             weekdayCounts = weeklyPlayCounts.entries.associate { (k, v) -> k.toInt() to v.toInt() },
@@ -118,6 +131,7 @@ data class BackupStats(
                 songSkipCounts = pick { it.skips.toLong() },
                 songRestartCounts = pick { it.restarts.toLong() },
                 songLastPlayedAtMs = pick { it.lastPlayedAtMs },
+                songSlotPlays = s.songs.mapNotNull { (id, st) -> st.slotPlays.takeIf { it.total > 0 }?.let { id to it } }.toMap(),
             )
         }
     }
