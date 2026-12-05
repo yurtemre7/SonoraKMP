@@ -111,6 +111,8 @@ data class AppSettings(
     /** Split genre tags such as `Rock; Pop` into several genres. */
     val genreSplitEnabled: Boolean = false,
     val genreDelimiters: Set<String> = GenreSplitRules.DEFAULT_DELIMITERS,
+    /** Collector's ledger findings the user chose to ignore (finding keys; per device, never synced). */
+    val ledgerIgnored: Set<String> = emptySet(),
     val lastUpdateCheckMs: Long = 0,
     val updateRateLimitResetMs: Long = 0,
 ) {

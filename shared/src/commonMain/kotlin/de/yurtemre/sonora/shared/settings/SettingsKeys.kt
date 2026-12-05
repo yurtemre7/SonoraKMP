@@ -124,6 +124,8 @@ object SettingsKeys {
     val ARTIST_EXCEPTIONS = stringSetPreferencesKey("artist_exceptions")
     val GENRE_SPLIT_ENABLED = booleanPreferencesKey("genre_split_enabled")
     val GENRE_DELIMITERS = stringSetPreferencesKey("genre_delimiters")
+    /** Collector's ledger: finding keys the user ignored (per device, not synced). */
+    val LEDGER_IGNORED = stringSetPreferencesKey("ledger_ignored")
     val COLORLESS_ARTWORK_PATHS = stringSetPreferencesKey("colorless_artwork_paths")
     val LAST_UPDATE_CHECK_MS = longPreferencesKey("last_update_check_ms")
     val UPDATE_RATE_LIMIT_RESET_MS = longPreferencesKey("update_rate_limit_reset_ms")
