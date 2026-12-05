@@ -23,7 +23,7 @@ class MigrationTest {
     fun v1UserDataSurvivesMigrationToLatest() = runBlocking {
         val file = File.createTempFile("sonora-migration", ".db").also { it.delete() }
         try {
-            createV1(file)
+            createFromSchema(file, 1)
             val db = Room.databaseBuilder<SonoraDatabase>(HostContext, file.path)
                 .addMigrations(*SONORA_MIGRATIONS)
                 .setDriver(BundledSQLiteDriver())
@@ -49,8 +49,37 @@ class MigrationTest {
         }
     }
 
-    private fun createV1(file: File) {
-        val schema = Json.parseToJsonElement(File(SCHEMA_DIR, "1.json").readText())
+    /** Only the 3 to 4 step runs: v3 song_stats rows keep their data and gain zeroed slot counters. */
+    @Test
+    fun v3StatsGainSlotColumnsViaMigration3To4() = runBlocking {
+        val file = File.createTempFile("sonora-migration-v3", ".db").also { it.delete() }
+        try {
+            createFromSchema(file, 3)
+            val db = Room.databaseBuilder<SonoraDatabase>(HostContext, file.path)
+                .addMigrations(MIGRATION_3_4)
+                .setDriver(BundledSQLiteDriver())
+                .setQueryCoroutineContext(Dispatchers.IO)
+                .build()
+            try {
+                val stats = db.statsDao().getSongStats(7)!!
+                assertEquals(12, stats.plays)
+                assertEquals(1, stats.skips)
+                assertEquals(0, stats.playsMorning + stats.playsAfternoon + stats.playsEvening + stats.playsNight)
+                assertEquals("Song", db.songDao().getById(7)!!.title)
+                assertEquals(7L, db.favoritesDao().getSongs().single().songId)
+            } finally {
+                db.close()
+            }
+        } finally {
+            file.delete()
+            File(file.path + "-wal").delete()
+            File(file.path + "-shm").delete()
+        }
+    }
+
+    /** Creates a database at [version] straight from the committed `<version>.json` schema export and fills it. */
+    private fun createFromSchema(file: File, version: Int) {
+        val schema = Json.parseToJsonElement(File(SCHEMA_DIR, "$version.json").readText())
             .jsonObject.getValue("database").jsonObject
         val conn = BundledSQLiteDriver().open(file.path)
         try {
@@ -71,7 +100,7 @@ class MigrationTest {
             conn.execSQL("INSERT INTO playlist_entries (playlist_id, position, song_id, file_path) VALUES ('p1', 0, 7, '/music/song.mp3')")
             conn.execSQL("INSERT INTO favorite_songs (song_id, file_path, favorited_at_ms) VALUES (7, '/music/song.mp3', 2)")
             conn.execSQL("INSERT INTO song_stats (song_id, file_path, plays, skips, restarts) VALUES (7, '/music/song.mp3', 12, 1, 0)")
-            conn.execSQL("PRAGMA user_version = 1")
+            conn.execSQL("PRAGMA user_version = $version")
         } finally {
             conn.close()
         }
