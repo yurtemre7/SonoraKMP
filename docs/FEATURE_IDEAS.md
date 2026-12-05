@@ -40,6 +40,7 @@ Status: **Planned** · **Done** · Idea (not requested yet) · Not planned (deci
 | Quick Settings tile for play/pause | Done | shows the song title while playing; opens the app when nothing is loaded (ROADMAP rank 26) |
 | Sleep timer by number of songs (2, 3, 5, 10) | Done | #23 |
 | Output switcher on Now Playing | Done | system picker on Android 14+, volume panel on 10 to 13, hidden below (ROADMAP rank 27) |
+| Relative paths in M3U export | Done | switch in Settings > Library, default on; import resolves relative entries (ROADMAP rank 30) |
 | Configurable Now Playing action buttons and seek bar style | Done | show/hide and reorder Favorite, Sound effects, Audio output and Sleep timer; wavy or flat seek bar, with live preview (ROADMAP rank 28) |
 | Pinch to zoom the album grid | Done | two fingers set 2 to 5 columns with a tick, remembered per device; the Artists tab is a list, so it has no columns (ROADMAP rank 29) |
 | Sleep timer until the end of the album | Done | switch in the sleep sheet; counts the contiguous album run left in the queue and runs as a song-count timer |

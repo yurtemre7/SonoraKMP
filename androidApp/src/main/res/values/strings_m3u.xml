@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- M3U export: relative paths (Settings > Library) -->
+    <string name="settings_library_m3u_relative">Relative paths in M3U export</string>
+    <string name="settings_library_m3u_relative_sub">Write song paths relative to your music folder, so the playlist works on a PC or in other players when saved there. Songs outside it keep their full path.</string>
+</resources>

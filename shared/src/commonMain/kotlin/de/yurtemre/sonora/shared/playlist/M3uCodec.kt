@@ -7,31 +7,91 @@ object M3uCodec {
     private val illegal = Regex("""[\\/:*?"<>|]""")
     private val m3uExt = Regex("""\.m3u8?$""")
 
-    /** `#EXTM3U` + per song `#EXTINF:<floor sec>,<artist> - <title>` + path; `\n`-terminated. */
-    fun encode(songs: List<Song>): String = buildString {
+    /**
+     * `#EXTM3U` + per song `#EXTINF:<floor sec>,<artist> - <title>` + path; `\n`-terminated. With [m3uDir] and
+     * [musicRoot] set, paths are written by [entryPath] (relative when the file will live under the music root).
+     */
+    fun encode(songs: List<Song>, m3uDir: String? = null, musicRoot: String? = null): String = buildString {
         append("#EXTM3U\n")
         for (s in songs) {
             append("#EXTINF:").append(s.durationMs / 1000).append(',')
                 .append(s.artist).append(" - ").append(s.title).append('\n')
-            append(s.filePath).append('\n')
+            append(entryPath(s.filePath, m3uDir, musicRoot)).append('\n')
         }
+    }
+
+    /**
+     * The path written for a song. Relative to [m3uDir] (with `../` where needed, `/` separators) when both [m3uDir]
+     * and [musicRoot] are known, the playlist file lives under the music root and the song path is absolute;
+     * otherwise [songPath] unchanged (absolute). Directory arguments may carry a trailing `/`.
+     */
+    fun entryPath(songPath: String, m3uDir: String?, musicRoot: String?): String {
+        if (m3uDir == null || musicRoot == null) return songPath
+        if (!songPath.startsWith("/") || !m3uDir.startsWith("/") || !musicRoot.startsWith("/")) return songPath
+        if (!isUnder(m3uDir, musicRoot)) return songPath
+        val dir = segments(m3uDir)
+        val song = segments(songPath)
+        var common = 0
+        while (common < dir.size && common < song.size - 1 && dir[common] == song[common]) common++
+        return (List(dir.size - common) { ".." } + song.drop(common)).joinToString("/")
+    }
+
+    /** True when [path] is [dir] itself or inside it (whole path segments, so `/Music2` is not under `/Music`). */
+    internal fun isUnder(path: String, dir: String): Boolean {
+        val d = segments(dir)
+        val p = segments(path)
+        return p.size >= d.size && d.indices.all { p[it] == d[it] }
+    }
+
+    private fun segments(path: String): List<String> = path.split('/').filter { it.isNotEmpty() && it != "." }
+
+    private fun isAbsolute(path: String): Boolean =
+        path.startsWith("/") || path.startsWith("\\") || (path.length > 1 && path[1] == ':') || "://" in path
+
+    /** A relative entry reduced to its meaningful tail: `\` as `/`, `.` dropped, leading `..` dropped, `a/../b` folded. */
+    private fun relativeTail(path: String): List<String> {
+        val out = ArrayList<String>()
+        for (seg in path.replace('\\', '/').split('/')) {
+            when (seg) {
+                "", "." -> Unit
+                ".." -> if (out.isNotEmpty()) out.removeAt(out.lastIndex)
+                else -> out += seg
+            }
+        }
+        return out
     }
 
     /** Path lines: trimmed, non-empty, not starting with `#`. */
     fun decodePaths(content: String): List<String> =
         content.removePrefix("\uFEFF").lines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }
 
-    /** Exact path → else case-insensitive equal (URL-decoded) file name, first in library order. Duplicates kept. */
+    /**
+     * Exact path → else, for a relative entry (as written by relative export), the song whose path ends with that
+     * relative path (folders disambiguate equal file names) → else case-insensitive equal (URL-decoded) file name,
+     * first in library order. Duplicates kept.
+     */
     fun match(paths: List<String>, library: List<Song>): List<Song> {
         val byPath = HashMap<String, Song>()
         val byName = HashMap<String, Song>()
+        val allByName = HashMap<String, MutableList<Song>>()
         for (s in library) {
             byPath.getOrPut(s.filePath) { s }
-            byName.getOrPut(fileName(s.filePath).lowercase()) { s }
+            val name = fileName(s.filePath).lowercase()
+            byName.getOrPut(name) { s }
+            allByName.getOrPut(name) { ArrayList() } += s
         }
         return paths.mapNotNull { p ->
-            byPath[p] ?: byName[percentDecode(fileName(p)).lowercase()] ?: byName[fileName(p).lowercase()]
+            byPath[p] ?: byRelativeTail(p, allByName)
+                ?: byName[percentDecode(fileName(p)).lowercase()] ?: byName[fileName(p).lowercase()]
         }
+    }
+
+    private fun byRelativeTail(entry: String, allByName: Map<String, List<Song>>): Song? {
+        if (isAbsolute(entry)) return null
+        val tail = relativeTail(percentDecode(entry)).map { it.lowercase() }
+        if (tail.size < 2) return null
+        val suffix = "/" + tail.joinToString("/")
+        return allByName[tail.last()]?.firstOrNull { it.filePath.replace('\\', '/').lowercase().endsWith(suffix) }
     }
 
     fun sanitizeFileName(name: String): String = illegal.replace(name, "_")

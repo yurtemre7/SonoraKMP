@@ -79,5 +79,6 @@ class PlaylistDetailViewModel(
         }
     }
 
-    suspend fun exportM3u(): String? = withContext(Dispatchers.IO) { runCatching { playlists.exportM3u(id) }.getOrNull() }
+    suspend fun exportM3u(relativeTo: String? = null): String? =
+        withContext(Dispatchers.IO) { runCatching { playlists.exportM3u(id, relativeTo) }.getOrNull() }
 }
