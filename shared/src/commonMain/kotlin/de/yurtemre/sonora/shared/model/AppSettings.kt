@@ -61,6 +61,12 @@ data class AppSettings(
     /** Fade out and in around song changes, in seconds; 0 = off (native-only, not in backups). */
     val fadeBetweenSongsSeconds: Int = 0,
     /**
+     * EXPERIMENTAL overlapping crossfade (docs/AUDIO_DESIGN.md section 2, D-85): the next song starts under the fade-out of
+     * the current one, using [fadeBetweenSongsSeconds] as the overlap length (needs it above 0). Off by default; per
+     * device, native-only, not in backups.
+     */
+    val overlapCrossfade: Boolean = false,
+    /**
      * Jam guest "speaker delay" in ms ([JAM_SPEAKER_DELAY_RANGE_MS], 0 = none): shifts this phone's start time in a Jam
      * to line up a Bluetooth speaker by hand. Per device (native-only, deliberately not in backups).
      */

@@ -115,6 +115,12 @@ fun SettingsSoundRoute(onBack: () -> Unit) {
                 subtitle = stringResource(R.string.settings_fade_songs_subtitle),
             )
         }
+        item(key = "overlap_crossfade") {
+            SwitchRow(
+                stringResource(R.string.settings_overlap_crossfade), s.overlapCrossfade, { save { setOverlapCrossfade(it) } },
+                icon = Icons.Rounded.GraphicEq, subtitle = stringResource(R.string.settings_overlap_crossfade_subtitle),
+            )
+        }
         settingsDivider("parametric_eq")
         parametricEqSection(eq)
     }

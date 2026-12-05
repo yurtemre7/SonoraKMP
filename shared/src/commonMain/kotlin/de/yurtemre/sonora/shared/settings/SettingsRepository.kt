@@ -80,6 +80,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
     suspend fun setRecordFlipPause(v: Boolean) = put { it[K.RECORD_FLIP_PAUSE] = v }
     suspend fun setSmartShuffle(v: Boolean) = put { it[K.SMART_SHUFFLE] = v }
     suspend fun setFadeBetweenSongsSeconds(v: Int) = put { it[K.FADE_BETWEEN_SONGS_SECONDS] = v }
+    suspend fun setOverlapCrossfade(v: Boolean) = put { it[K.OVERLAP_CROSSFADE] = v }
     suspend fun setJamWarmDiscovery(v: Boolean) = put { it[K.JAM_WARM_DISCOVERY] = v }
     suspend fun setJamSpeakerDelayMs(v: Int) =
         put { it[K.JAM_SPEAKER_DELAY_MS] = v.coerceIn(AppSettings.JAM_SPEAKER_DELAY_RANGE_MS) }
@@ -243,6 +244,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
                 skipSilence = p[K.SKIP_SILENCE] ?: d.skipSilence,
                 recordFlipPause = p[K.RECORD_FLIP_PAUSE] ?: d.recordFlipPause,
                 smartShuffle = p[K.SMART_SHUFFLE] ?: d.smartShuffle,
+                overlapCrossfade = p[K.OVERLAP_CROSSFADE] ?: d.overlapCrossfade,
                 fadeBetweenSongsSeconds = p[K.FADE_BETWEEN_SONGS_SECONDS]
                     ?.let { AppSettings.nearestOption(TransitionFade.OPTIONS_SECONDS, it) } ?: d.fadeBetweenSongsSeconds,
                 jamWarmDiscovery = p[K.JAM_WARM_DISCOVERY] ?: d.jamWarmDiscovery,
