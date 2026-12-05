@@ -168,7 +168,7 @@ class DirectoryScanner(private val context: Context) {
             else -> path
         }
 
-        val AUDIO_EXTS = setOf("mp3", "m4a", "mp4", "aac", "flac", "ogg", "opus", "wav", "wma", "amr", "3gp", "ts", "mkv", "mid", "midi")
+        val AUDIO_EXTS = setOf("mp3", "m4a", "mp4", "aac", "flac", "ogg", "opus", "wav", "wma", "amr", "3gp", "ts", "mkv", "mid", "midi", "aif", "aiff", "aifc")
         const val NOMEDIA = ".nomedia"
         val COVER_NAMES = setOf("cover.jpg", "cover.png", "cover.webp")
         private val TRACK_RE = Regex("""^(\d+)\s*[-_.]?\s*""")

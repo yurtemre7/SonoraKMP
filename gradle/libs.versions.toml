@@ -73,6 +73,7 @@ documentfile = { module = "androidx.documentfile:documentfile", version.ref = "d
 media3-exoplayer = { module = "androidx.media3:media3-exoplayer", version.ref = "media3" }
 media3-session = { module = "androidx.media3:media3-session", version.ref = "media3" }
 media3-common = { module = "androidx.media3:media3-common", version.ref = "media3" }
+media3-test-utils = { module = "androidx.media3:media3-test-utils", version.ref = "media3" }
 
 # Data
 room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
