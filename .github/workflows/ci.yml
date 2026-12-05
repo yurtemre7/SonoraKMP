@@ -50,6 +50,21 @@ jobs:
       - name: Lint and assemble
         run: ./gradlew lintDebug assembleDebug --stacktrace
 
+      # FFmpeg decoder natives must ship for both release ABIs; record the APK size for review.
+      - name: Check FFmpeg natives and APK size
+        run: |
+          set -euo pipefail
+          apk=$(ls androidApp/build/outputs/apk/debug/*.apk | head -n1)
+          unzip -l "$apk" | tee apk-listing.txt | grep -E 'libffmpegJNI|\.so$' || true
+          for abi in arm64-v8a armeabi-v7a; do
+            grep -q "lib/$abi/libffmpegJNI.so" apk-listing.txt || { echo "::error::lib/$abi/libffmpegJNI.so missing from $apk"; exit 1; }
+          done
+          {
+            echo "### Debug APK"
+            echo "- Size: $(du -h "$apk" | cut -f1) ($(stat -c %s "$apk") bytes)"
+            echo "- libffmpegJNI.so: $(grep -o 'lib/[^/]*/libffmpegJNI.so' apk-listing.txt | tr '\n' ' ')"
+          } >> "$GITHUB_STEP_SUMMARY"
+
       # KSP re-exports the Room schema on every build; a change without its committed JSON (D-68) fails here.
       # Intent-to-add makes a brand-new <version>.json show up in the diff too.
       - name: Check Room schema is committed

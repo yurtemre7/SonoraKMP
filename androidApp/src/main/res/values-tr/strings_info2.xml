@@ -5,6 +5,11 @@
     <string name="info2_licenses_libraries">Kütüphaneler</string>
     <string name="info2_font_name">Bricolage Grotesque</string>
     <string name="info2_font_license">SIL Open Font License 1.1</string>
+    <string name="info2_licenses_native">Yerel bileşenler</string>
+    <string name="info2_ffmpeg_name">FFmpeg ses çözücüleri</string>
+    <string name="info2_ffmpeg_summary">LGPL 2.1 · FFmpeg 6.0 (573f2b8) · ALAC, AC-3, E-AC-3, DTS, TrueHD yedek çözücüsü</string>
+    <string name="info2_ffmpeg_license">GNU Kısıtlı Genel Kamu Lisansı 2.1</string>
+    <string name="info2_ffmpeg_source">Değiştirilmemiş FFmpeg 6.0 kaynağından dinamik bağlı kitaplık olarak derlenir (yalnızca LGPL, GPL veya ücretsiz olmayan bileşen yok). Kaynak ve derleme betiği: https://github.com/yurtemre7/SonoraKMP/blob/main/.github/workflows/ffmpeg-natives.yml</string>
     <string name="info2_licenses_loading">Lisanslar yükleniyor…</string>
     <string name="info2_close">Kapat</string>
     <string name="info2_debug_environment">Ortam</string>
