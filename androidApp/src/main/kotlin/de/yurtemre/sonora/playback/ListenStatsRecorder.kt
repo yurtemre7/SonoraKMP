@@ -5,6 +5,8 @@ import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import de.yurtemre.sonora.shared.repo.api.Clock
 import de.yurtemre.sonora.shared.repo.api.StatsRepository
+import de.yurtemre.sonora.shared.scrobble.ListenBrainzScrobbler
+import de.yurtemre.sonora.shared.scrobble.ScrobbleTrack
 import de.yurtemre.sonora.shared.stats.ListenSessionTracker
 import de.yurtemre.sonora.shared.stats.StatsEvent
 import kotlinx.coroutines.CoroutineScope
@@ -28,10 +30,17 @@ class ListenStatsRecorder(
     private val songIdOf: (MediaItem) -> Long? = { it.mediaId.toLongOrNull() },
     private val playlistIdOf: (MediaItem) -> String? = { it.mediaMetadata.extras?.getString(EXTRA_PLAYLIST_ID) },
     private val zone: () -> ZoneId = { ZoneId.systemDefault() },
+    /** ListenBrainz (opt-in, the scrobbler checks its own gate). [trackOf] maps a song id to its raw tags. */
+    private val scrobbler: ListenBrainzScrobbler? = null,
+    private val trackOf: (Long) -> ScrobbleTrack? = { null },
+    private val onListenQueued: () -> Unit = {},
 ) : Player.Listener {
 
     private var timerJob: Job? = null
     private var lastPosition = 0L
+    private var current: Pair<Long, ScrobbleTrack>? = null
+    private var nowPlayingSent = false
+    private var nowPlayingJob: Job? = null
 
     private val tracker = ListenSessionTracker(clock, ::schedule, ::forward)
 
@@ -42,7 +51,7 @@ class ListenStatsRecorder(
         tracker.onPlayingChanged(player.isPlaying, player.currentPosition)
     }
 
-    fun release() { player.removeListener(this); timerJob?.cancel() }
+    fun release() { player.removeListener(this); timerJob?.cancel(); nowPlayingJob?.cancel() }
 
     fun pauseRecording() { tracker.pauseRecording(); repo.pauseRecording() }
     fun resumeRecording() { tracker.resumeRecording(); repo.resumeRecording() }
@@ -53,7 +62,10 @@ class ListenStatsRecorder(
     fun onPrevious() = tracker.onPrevious(player.currentPosition)
     fun onShuffleSessionStarted() = tracker.onShuffleSessionStarted()
 
-    override fun onIsPlayingChanged(isPlaying: Boolean) = tracker.onPlayingChanged(isPlaying, player.currentPosition)
+    override fun onIsPlayingChanged(isPlaying: Boolean) {
+        tracker.onPlayingChanged(isPlaying, player.currentPosition)
+        announceNowPlaying(isPlaying)
+    }
 
     override fun onPlaybackParametersChanged(params: PlaybackParameters) =
         tracker.onSpeedChanged(params.speed, player.currentPosition)
@@ -86,7 +98,12 @@ class ListenStatsRecorder(
 
     private fun itemStarted(item: MediaItem?, positionMs: Long, previousEndedNaturally: Boolean = false) {
         val dur = player.duration.takeIf { it > 0 } ?: (item?.mediaMetadata?.durationMs ?: 0L)
-        tracker.onItemStarted(item?.let(songIdOf), dur, item?.let(playlistIdOf), positionMs, previousEndedNaturally)
+        val songId = item?.let(songIdOf)
+        // The tracker emits the end of the previous track synchronously here, so `current` still is that track.
+        tracker.onItemStarted(songId, dur, item?.let(playlistIdOf), positionMs, previousEndedNaturally)
+        current = songId?.let { id -> trackOf(id)?.let { id to it } }
+        nowPlayingSent = false
+        nowPlayingJob?.cancel()
     }
 
     private fun schedule(delayMs: Long?) {
@@ -96,8 +113,28 @@ class ListenStatsRecorder(
         }
     }
 
+    /** `playing_now` once a song has been playing for 3 s, so skipping through a queue sends nothing. */
+    private fun announceNowPlaying(isPlaying: Boolean) {
+        val sc = scrobbler ?: return
+        nowPlayingJob?.cancel()
+        val track = current?.second
+        if (!isPlaying || nowPlayingSent || track == null) return
+        nowPlayingJob = scope.launch {
+            delay(NOW_PLAYING_DELAY_MS)
+            if (tracker.isRecordingPaused) return@launch
+            nowPlayingSent = true
+            sc.nowPlaying(track)
+        }
+    }
+
     private fun forward(event: StatsEvent) {
+        val ended = (event as? StatsEvent.RecordPlayEnd)
+            ?.let { e -> current?.takeIf { it.first == e.songId }?.second?.let { track -> e to track } }
         scope.launch {
+            if (ended != null && scrobbler != null) {
+                val (e, track) = ended
+                if (scrobbler.onTrackEnded(track, e.startedAtMs, e.playedMs)) onListenQueued()
+            }
             when (event) {
                 is StatsEvent.RecordRecent -> repo.recordRecent(event.songId, event.atMs)
                 is StatsEvent.RecordComplete -> {
@@ -121,5 +158,8 @@ class ListenStatsRecorder(
         }
     }
 
-    companion object { const val EXTRA_PLAYLIST_ID = "sonora.playlistId" }
+    companion object {
+        const val EXTRA_PLAYLIST_ID = "sonora.playlistId"
+        private const val NOW_PLAYING_DELAY_MS = 3_000L
+    }
 }

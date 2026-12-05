@@ -192,6 +192,7 @@ dependencies {
     implementation(libs.appcompat)
     implementation(libs.palette)
     implementation(libs.documentfile)
+    implementation(libs.work.runtime.ktx)
 
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.session)

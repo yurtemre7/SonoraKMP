@@ -104,6 +104,10 @@ fun SettingsOnlineRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {}) {
                 )
             }
         }
+        settingsHeader("listenbrainz") { stringResource(R.string.lb_section) }
+        item(key = "listenbrainz_account") {
+            ListenBrainzSection(active = s.onlineFeaturesEnabled && s.onlineFeatureEnabled(OnlineFeature.ListenBrainz))
+        }
         item(key = "not_yet") { SettingsNote(stringResource(R.string.online_not_yet)) }
 
         item(key = "update_check") {
