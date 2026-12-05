@@ -39,8 +39,17 @@ class PlaybackPersistence(
         mirroring = false
     }
 
-    /** Also called after every queue edit (see `QueueController.onCurrentChanged`). */
-    fun onTrackChanged() = saveNow()
+    private var pendingSave: Job? = null
+
+    /** Also called after every queue edit (see `QueueController.onCurrentChanged`); bursts of edits save once. */
+    fun onTrackChanged() {
+        if (mirroring) return
+        pendingSave?.cancel()
+        pendingSave = scope.launch {
+            delay(SAVE_DEBOUNCE_MS)
+            saveNow()
+        }
+    }
 
     fun onIsPlayingChanged(playing: Boolean) {
         if (mirroring) return
@@ -61,6 +70,7 @@ class PlaybackPersistence(
 
     fun saveNow() {
         if (mirroring) return
+        pendingSave?.cancel(); pendingSave = null
         val s = snapshot() ?: return
         scope.launch { store.save(s) }
     }
@@ -73,10 +83,12 @@ class PlaybackPersistence(
     fun clear() {
         if (mirroring) return // the saved session is a Jam guest's own queue: it must survive
         periodic?.cancel(); periodic = null
+        pendingSave?.cancel(); pendingSave = null
         scope.launch { store.clear() }
     }
 
     companion object {
         const val PERIODIC_MS = 15_000L
+        const val SAVE_DEBOUNCE_MS = 500L
     }
 }

@@ -6,6 +6,7 @@ import de.yurtemre.sonora.shared.library.WeeklyMixRepository
 import de.yurtemre.sonora.shared.library.WeeklyMixRepositoryImpl
 import de.yurtemre.sonora.shared.library.WeeklyMixStore
 import de.yurtemre.sonora.shared.platform.AndroidFileStore
+import de.yurtemre.sonora.shared.platform.FileQueueBlobStore
 import de.yurtemre.sonora.shared.platform.SystemClock
 import de.yurtemre.sonora.shared.platform.createSettingsDataStore
 import de.yurtemre.sonora.shared.platform.createSonoraDatabase
@@ -47,7 +48,7 @@ val sharedModule = module {
 
     single { createSettingsDataStore(get<Context>()) }
     single { SettingsRepository(get()) }
-    single { PlaybackStateStore(get()) }
+    single { PlaybackStateStore(get(), FileQueueBlobStore(File(get<Context>().filesDir, "playback/queue.json"))) }
 
     single<FileStore> { AndroidFileStore(get<Context>()) }
     single<Clock> { SystemClock }
