@@ -49,10 +49,11 @@ import kotlinx.coroutines.withContext
  */
 @Composable
 fun ArtLyricsOverlay(song: Song, positionMs: () -> Long, modifier: Modifier = Modifier) {
+    val store = org.koin.compose.koinInject<de.yurtemre.sonora.shared.scan.FetchedLyricsStore>()
     // Null while loading; loaded once per song.
     val lyrics by produceState<Lyrics?>(null, song.id, song.filePath) {
         value = null
-        value = withContext(Dispatchers.IO) { LyricsLocator.load(song.filePath) }
+        value = withContext(Dispatchers.IO) { LyricsLocator.load(song.filePath) ?: store.load(song.filePath) }
     }
     val synced = lyrics?.takeIf { it.isSynchronized && it.lines.isNotEmpty() }
     Box(modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)), contentAlignment = Alignment.Center) {

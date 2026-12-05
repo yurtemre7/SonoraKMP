@@ -23,7 +23,9 @@ import de.yurtemre.sonora.shared.repo.impl.*
 import de.yurtemre.sonora.shared.scan.AndroidLibraryScanner
 import de.yurtemre.sonora.shared.scan.FileByteSource
 import de.yurtemre.sonora.shared.scan.SeedColorExtractor
+import de.yurtemre.sonora.shared.lyrics.LrclibClient
 import de.yurtemre.sonora.shared.net.OnlineClient
+import de.yurtemre.sonora.shared.scan.FetchedLyricsStore
 import de.yurtemre.sonora.shared.net.SettingsOnlineGate
 import de.yurtemre.sonora.shared.platform.FileResponseCache
 import de.yurtemre.sonora.shared.update.GitHubReleasesClient
@@ -70,6 +72,10 @@ val sharedModule = module {
             cache = FileResponseCache(File(get<Context>().cacheDir, "online_http")),
         )
     }
+
+    single { LrclibClient(get()) }
+    // LRCLIB lyrics live in app-private storage, never next to the music.
+    single { FetchedLyricsStore(File(get<Context>().filesDir, "lyrics")) }
 
     single { AndroidLibraryScanner(get<Context>()) }
     single<LibraryScanner> { get<AndroidLibraryScanner>() }
