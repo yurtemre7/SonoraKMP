@@ -16,18 +16,49 @@ import de.yurtemre.sonora.shared.repo.api.PlaylistRepository
 import de.yurtemre.sonora.shared.repo.api.StatsRepository
 import de.yurtemre.sonora.shared.stats.HomeGlance
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.TimeZone
 
 /** Home dashboard rows. Lazy (only while the dashboard is on screen), unlike the eager library `HomeViewModel`. */
+/** Debounce applied to a non-blank search query before it is matched. */
+internal const val SEARCH_DEBOUNCE_MS = 250L
+
+/**
+ * The Home search pipeline: nothing while [active] is false, otherwise [songs] matched against [query] with
+ * [LibrarySearchIndex]. A non-blank query is debounced by [SEARCH_DEBOUNCE_MS]; a blank one (all songs, by title)
+ * and library changes apply at once. The index is rebuilt only when the song list changes.
+ */
+@OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
+internal fun searchResultsFlow(songs: Flow<List<Song>>, query: Flow<String>, active: Flow<Boolean>): Flow<List<Song>> =
+    active.distinctUntilChanged().flatMapLatest { on ->
+        if (!on) {
+            flowOf(emptyList())
+        } else {
+            val debounced = query.debounce { if (it.isBlank()) 0L else SEARCH_DEBOUNCE_MS }.distinctUntilChanged()
+            var index: LibrarySearchIndex? = null
+            var indexed: List<Song>? = null
+            combine(songs, debounced) { list, q -> list to q }.mapLatest { (list, q) ->
+                val idx = index?.takeIf { indexed === list } ?: LibrarySearchIndex(list).also { index = it; indexed = list }
+                idx.searchSongs(q)
+            }
+        }
+    }
+
 /** Time-of-day mix for the Home card: the slot it was built for and its songs. */
 data class TimeMixUi(val slot: TimeOfDayMix.Slot, val songs: List<Song>)
 
@@ -46,16 +77,20 @@ class HomeDashboardViewModel(
     val query: StateFlow<String> = _query
     fun setQuery(q: String) { _query.value = q }
 
-    /** Songs matching [query] (title, artist, album); every song, by title, while the query is blank. */
-    val searchResults: StateFlow<List<Song>> = combine(library.songs, _query) { songs, q -> songs to q }
-        .let { flow ->
-            var index: LibrarySearchIndex? = null
-            var indexed: List<Song>? = null
-            flow.map { (songs, q) ->
-                val idx = if (indexed === songs && index != null) index!! else LibrarySearchIndex(songs).also { index = it; indexed = songs }
-                idx.searchSongs(q)
-            }
-        }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    private val _searchActive = MutableStateFlow(true)
+
+    /**
+     * Tells the view model whether the search panel is on screen; while it is not, [searchResults] stays empty and does
+     * no work. Defaults to active so callers that never report it keep the previous behaviour.
+     */
+    fun setSearchActive(active: Boolean) { _searchActive.value = active }
+
+    /**
+     * Songs matching [query] (title, artist, album); every song, by title, while the query is blank. Typing is
+     * debounced by [SEARCH_DEBOUNCE_MS] and superseded searches are cancelled.
+     */
+    val searchResults: StateFlow<List<Song>> = searchResultsFlow(library.songs, _query, _searchActive)
+        .flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     /** Favourite songs, most recently favourited first. */
     val favoriteSongs: StateFlow<List<Song>> = combine(library.songs, favorites.favoriteSongs) { songs, favs ->
