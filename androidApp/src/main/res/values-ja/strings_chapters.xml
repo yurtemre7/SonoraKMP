@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sheets_chapters_group">チャプター</string>
+    <string name="sheets_chapters_hint_play">この曲を再生すると、チャプターへ移動できます。</string>
+    <string name="sheets_chapters_seek_action">チャプター %1$s へ移動</string>
+</resources>
