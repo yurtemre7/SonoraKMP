@@ -127,6 +127,8 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
     suspend fun setArtistExceptions(v: Set<String>) = put { it[K.ARTIST_EXCEPTIONS] = v }
     suspend fun setGenreSplitEnabled(v: Boolean) = put { it[K.GENRE_SPLIT_ENABLED] = v }
     suspend fun setGenreDelimiters(v: Set<String>) = put { it[K.GENRE_DELIMITERS] = v }
+    suspend fun addLedgerIgnored(key: String) = put { it[K.LEDGER_IGNORED] = (it[K.LEDGER_IGNORED] ?: emptySet()) + key }
+    suspend fun clearLedgerIgnored() = put { it.remove(K.LEDGER_IGNORED) }
     suspend fun resetArtistSplitting() = put {
         it.remove(K.ARTIST_DELIMITERS)
         it.remove(K.ARTIST_EXCEPTIONS)
@@ -256,6 +258,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
                 onboardingCompleted = p[K.ONBOARDING_COMPLETED] ?: d.onboardingCompleted,
                 colorlessArtworkPaths = p[K.COLORLESS_ARTWORK_PATHS] ?: d.colorlessArtworkPaths,
                 excludedFolders = p[K.EXCLUDED_FOLDERS] ?: d.excludedFolders,
+                ledgerIgnored = p[K.LEDGER_IGNORED] ?: d.ledgerIgnored,
                 minTrackLengthSeconds = (p[K.MIN_TRACK_LENGTH_SECONDS] ?: d.minTrackLengthSeconds).coerceAtLeast(0),
                 honourNomedia = p[K.HONOUR_NOMEDIA] ?: d.honourNomedia,
                 artistDelimiters = p[K.ARTIST_DELIMITERS] ?: d.artistDelimiters,

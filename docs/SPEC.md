@@ -296,6 +296,7 @@ Format: **ID — feature**: behaviour (constants) → ✅ acceptance. "audit/x �
 | STAT-01 | **Listen sessions.** `ListenSessionTracker`: recent milestone `clamp(round(d×0.25),10 s,30 s).coerceAtMost(d)` → `lastPlayedAt=now`; complete milestone 80 % of duration (position-based) → play++, completeListens++, weekday (Sun=0) ++, first-played song/date (`yyyy-MM-dd` local), playlist++ if context. Reset on item change, auto-advance/repeat loop, seek < 3 s. Timer delay `(milestone−pos)/speed`, +500 ms tolerance; only while playing; duration ≤ 0 never counts. audit/data §11.1. | Tracker tests with virtual clock. |
 | STAT-02 | **Skips/restarts/shuffle.** Skip on UI next when not last; restart on previous > 3 s or seek < 3 s from > 3 s; shuffle session on enabling shuffle / quickShuffle. Recording pausable (nesting counter) during restore. | |
 | STAT-03 | **Aggregates.** completeListens, shuffle sessions, total skips/restarts, unique songs played, playlists with plays, albums/artists listened (library-based), first played song/date, most active day (localized weekday name; `—` if none; tie → lowest key), top songs/albums/artists/playlists (limit 5, desc, stable), recent songs (newest first, tie titleLower/artistLower/id). audit/data §11.2. | Aggregate tests. |
+| STAT-07 | **Collector's ledger.** Read-only library health report (`Ledger`, Settings → Library): duplicates (title+artist, duration ±2 s), split albums, track-number gaps, missing artwork, bitrate < 128 kbps, no ReplayGain tag (scanned songs only), lyrics coverage. Pure rules in `CollectorsLedger`, computed from `library.songs` on `Dispatchers.Default` only while the screen is open. Show opens the album; Ignore stores the finding key in `ledger_ignored` (device-local). | Rule tests on fixture libraries. |
 | STAT-04 | **Activity views.** all / recentlyPlayed / mostPlayed / leastPlayed (never-played = 0 first). | |
 | STAT-05 | **Stats screen.** Top bar title + reset (confirm); HorizontalPager 5 pages + bottom prev/dots/next: Overview (hero complete listens, 2×3 metrics grid albums/artists/playlists/shuffle sessions/skips/restarts, Recently played card, fun facts), Top songs (rank #1–#5 gold/silver/bronze tokens, expandable per-song plays/skips/restarts; tap plays top list — FIX D-16), Top albums (→ Album), Top artists (→ Artist), Top playlists (count = existing songs, FIX D-18 → Playlist). Empty states per page. audit/ui §7. | |
 | STAT-06 | **Reset.** Clears all stats tables in one transaction. | |
@@ -569,6 +570,7 @@ state = Ready, then the shell. Now Playing is an overlay owned by the shell, not
 | `Favorites` | – | Favorites | Home action |
 | `RecentlyPlayed` | – | Recently played | Home action, Stats overview |
 | `Stats` | – | Statistics | Settings |
+| `Ledger` | – | Collector's ledger | Settings → Library |
 | `Settings` | – | Settings root | Home action |
 | `SettingsAppearance`, `SettingsFormatting`, `SettingsPlayback`, `SettingsPrivacy`, `SettingsBackup`, `SettingsInfo` | – | sub-screens | Settings |
 | `Changelog`, `Licenses` | – | | Info |

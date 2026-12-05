@@ -207,7 +207,7 @@ follows the record-collection idea instead:
 
 The root is a hub of focused sub pages (icon + one live line each), grouped under three small headers:
 
-- **Music**: Library (folder and sync card, Exclusions: excluded folders, minimum track length, `.nomedia` switch; Artists and genres: artist delimiters, never-split names, genre splitting; Title formatting, Statistics); Playback hub with Sound (volume levelling,
+- **Music**: Library (folder and sync card, Exclusions: excluded folders, minimum track length, `.nomedia` switch; Artists and genres: artist delimiters, never-split names, genre splitting; Title formatting, Statistics, Collector's ledger); Playback hub with Sound (volume levelling,
   skip silence, fade), Queue and resume (smart shuffle, keep playing when closed, remember last song), Headphones and
   interruptions (disconnect/connect, Bluetooth patch, pause for notifications) and Sleep timer; Connect and share
   (Device sync, Jam, find Jams in the background, speaker delay).
@@ -218,6 +218,17 @@ The root is a hub of focused sub pages (icon + one live line each), grouped unde
 
 A setting lives where its subject is, not where it was first built: start page is General, Jam options are under
 Connect and share, the reset lives with data, not with the version info.
+
+## 6d. Collector's ledger
+
+A read-only library health report, opened from Settings → Library (under Statistics). Plain settings-style list, no
+cards: a lyrics coverage line, then one collapsible section per finding group (duplicates, split albums, track number
+gaps, missing artwork, low bitrate, no ReplayGain tags), each a section header with its count and a one-line hint.
+Empty groups are hidden; with nothing to fix the screen says so. A finding row is a title, one subtitle line and two icon
+buttons: Show (opens the song's album) and Ignore (hides the finding; remembered per device in settings under
+`ledger_ignored`, never synced or backed up). Ignored findings are counted at the bottom with a Restore button. The scan
+(`CollectorsLedger`, pure, in shared) runs on `Dispatchers.Default` only while the screen is open; nothing runs in the
+background.
 
 ## 7. Layout
 
