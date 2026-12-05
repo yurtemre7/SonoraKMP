@@ -120,6 +120,7 @@ fun PlaylistsTab(
     onOpenWeeklyMix: () -> Unit,
 ) {
     val repo = koinInject<PlaylistRepository>()
+    val settingsRepo = koinInject<de.yurtemre.sonora.shared.settings.SettingsRepository>()
     val library = koinInject<LibraryRepository>()
     val songs by library.songs.collectAsStateWithLifecycle(emptyList())
     val weeklyRepo = koinInject<WeeklyMixRepository>()
@@ -179,7 +180,7 @@ fun PlaylistsTab(
     val export: (Playlist) -> Unit = { p ->
         scope.launch {
             val ok = runCatching {
-                val file = File(repo.exportM3u(p.id))
+                val file = File(repo.exportM3u(p.id, settingsRepo.m3uExportBase()))
                 val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
                 val send = Intent(Intent.ACTION_SEND)
                     .setType("audio/x-mpegurl")
