@@ -55,7 +55,12 @@ jobs:
       - name: Check Room schema is committed
         run: |
           git add --intent-to-add shared/schemas
-          git diff --exit-code shared/schemas
+          if ! git diff --exit-code shared/schemas; then
+            echo "::group::Generated schema files (commit these)"
+            git diff --name-only shared/schemas | while read -r f; do echo "=== $f"; base64 -w0 "$f"; echo; done
+            echo "::endgroup::"
+            exit 1
+          fi
 
       - name: Upload generated Room schemas
         if: failure()
