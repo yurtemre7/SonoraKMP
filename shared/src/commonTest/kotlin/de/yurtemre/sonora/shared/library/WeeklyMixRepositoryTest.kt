@@ -95,7 +95,7 @@ class WeeklyMixRepositoryTest {
         override suspend fun removeSongs(id: String, songIds: List<Long>) = TODO()
         override suspend fun reorder(id: String, songIds: List<Long>) = TODO()
         override suspend fun createFromQueue(name: String, songIds: List<Long>): Playlist = TODO()
-        override suspend fun exportM3u(id: String): String = TODO()
+        override suspend fun exportM3u(id: String, relativeTo: String?): String = TODO()
         override suspend fun importM3u(uri: String, fileName: String, description: String): Playlist? = TODO()
         override suspend fun relinkSongIds(idRemap: Map<Long, Long>) = TODO()
         override suspend fun upsertAll(playlists: List<Playlist>) = TODO()

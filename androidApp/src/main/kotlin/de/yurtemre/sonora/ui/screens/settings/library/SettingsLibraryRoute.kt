@@ -8,6 +8,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material.icons.rounded.FactCheck
 import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Title
 import androidx.compose.material.icons.rounded.VisibilityOff
@@ -189,6 +190,15 @@ fun SettingsLibraryRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {}) 
                 },
                 icon = Icons.Rounded.VisibilityOff,
                 subtitle = stringResource(R.string.settings_library_nomedia_sub),
+            )
+        }
+        item(key = "m3u_relative") {
+            SwitchRow(
+                title = stringResource(R.string.settings_library_m3u_relative),
+                checked = settings.m3uRelativePaths,
+                onCheckedChange = { v -> scope.launch { settingsRepository.setM3uRelativePaths(v) } },
+                icon = Icons.Rounded.FileDownload,
+                subtitle = stringResource(R.string.settings_library_m3u_relative_sub),
             )
         }
         artistSplittingSection(

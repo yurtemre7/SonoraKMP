@@ -90,11 +90,11 @@ class PlaylistRepositoryImpl(
 
     override suspend fun reorder(id: String, songIds: List<Long>) = tx { writeEntries(id, songIds) }
 
-    override suspend fun exportM3u(id: String): String {
+    override suspend fun exportM3u(id: String, relativeTo: String?): String {
         val p = dao.getPlaylist(id) ?: error("No playlist $id")
         val list = dao.getEntries(id).mapNotNull { songs.getById(it.songId)?.toModel() }
         val path = files.cachePath("share/" + M3uCodec.exportFileName(p.name))
-        files.writeText(path, M3uCodec.encode(list))
+        files.writeText(path, M3uCodec.encode(list, m3uDir = relativeTo, musicRoot = relativeTo))
         return path
     }
 

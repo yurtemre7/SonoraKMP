@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- M3U export: relative paths (Settings > Library) -->
+    <string name="settings_library_m3u_relative">M3U 書き出しで相対パスを使う</string>
+    <string name="settings_library_m3u_relative_sub">曲のパスを音楽フォルダからの相対パスで書き出します。そこに保存すれば、PC や他のプレーヤーでも使えます。フォルダ外の曲は絶対パスのままです。</string>
+</resources>

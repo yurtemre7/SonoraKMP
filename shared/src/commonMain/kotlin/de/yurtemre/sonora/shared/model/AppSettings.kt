@@ -104,6 +104,8 @@ data class AppSettings(
     val minTrackLengthSeconds: Int = 0,
     /** Leave out folders that hold a `.nomedia` file (and everything below them). */
     val honourNomedia: Boolean = true,
+    /** Write M3U entries relative to the music root (KMP-only key `m3u_relative_paths`, per device, not in backups). */
+    val m3uRelativePaths: Boolean = true,
     /** Literals that cut a combined artist tag into artists, applied when grouping (no rescan). */
     val artistDelimiters: Set<String> = ArtistSplitRules.DEFAULT_DELIMITERS,
     /** Artist names never cut by [artistDelimiters], such as `AC/DC`. */

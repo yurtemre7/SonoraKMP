@@ -10,6 +10,7 @@ import de.yurtemre.sonora.shared.net.OnlineFeature
 import de.yurtemre.sonora.shared.settings.SettingsKeys as K
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.Json
 
@@ -124,6 +125,10 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
     }
     suspend fun setMinTrackLengthSeconds(v: Int) = put { it[K.MIN_TRACK_LENGTH_SECONDS] = v.coerceAtLeast(0) }
     suspend fun setHonourNomedia(v: Boolean) = put { it[K.HONOUR_NOMEDIA] = v }
+    suspend fun setM3uRelativePaths(v: Boolean) = put { it[K.M3U_RELATIVE_PATHS] = v }
+
+    /** The folder an exported M3U is assumed to be saved in (the music root) when relative paths are on, else null. */
+    suspend fun m3uExportBase(): String? = settings.first().let { if (it.m3uRelativePaths) it.scanFolderPath else null }
     suspend fun setArtistDelimiters(v: Set<String>) = put { it[K.ARTIST_DELIMITERS] = v }
     suspend fun setArtistExceptions(v: Set<String>) = put { it[K.ARTIST_EXCEPTIONS] = v }
     suspend fun setGenreSplitEnabled(v: Boolean) = put { it[K.GENRE_SPLIT_ENABLED] = v }
@@ -266,6 +271,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
                 ledgerIgnored = p[K.LEDGER_IGNORED] ?: d.ledgerIgnored,
                 minTrackLengthSeconds = (p[K.MIN_TRACK_LENGTH_SECONDS] ?: d.minTrackLengthSeconds).coerceAtLeast(0),
                 honourNomedia = p[K.HONOUR_NOMEDIA] ?: d.honourNomedia,
+                m3uRelativePaths = p[K.M3U_RELATIVE_PATHS] ?: d.m3uRelativePaths,
                 artistDelimiters = p[K.ARTIST_DELIMITERS] ?: d.artistDelimiters,
                 artistExceptions = p[K.ARTIST_EXCEPTIONS] ?: d.artistExceptions,
                 genreSplitEnabled = p[K.GENRE_SPLIT_ENABLED] ?: d.genreSplitEnabled,

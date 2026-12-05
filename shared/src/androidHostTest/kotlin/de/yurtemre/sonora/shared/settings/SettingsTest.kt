@@ -39,6 +39,7 @@ class SettingsTest {
             check("playerBackdrop", PlayerBackdrop.Aurora, ::setPlayerBackdrop) { it.playerBackdrop }
             check("nowPlayingStyle", NowPlayingStyle.entries.last(), ::setNowPlayingStyle) { it.nowPlayingStyle }
             check("titleStyle", TitleStyle.entries.last(), ::setTitleStyle) { it.titleStyle }
+            check("m3uRelativePaths", false, ::setM3uRelativePaths) { it.m3uRelativePaths }
             check("preferLocalArtistImages", false, ::setPreferLocalArtistImages) { it.preferLocalArtistImages }
             check("showVisualizer", true, ::setShowVisualizer) { it.showVisualizer }
             check("immersiveMode", true, ::setImmersiveMode) { it.immersiveMode }

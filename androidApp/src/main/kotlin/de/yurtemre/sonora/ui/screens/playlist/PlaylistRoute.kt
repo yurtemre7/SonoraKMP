@@ -130,6 +130,7 @@ fun PlaylistRoute(id: String, onBack: () -> Unit, onNavigate: ((NavKey) -> Unit)
     val playlists: PlaylistRepository = koinInject()
     val library: LibraryRepository = koinInject()
     val favorites: FavoritesRepository = koinInject()
+    val settingsRepo: de.yurtemre.sonora.shared.settings.SettingsRepository = koinInject()
     val vm = viewModel(key = "playlist_$id") { PlaylistDetailViewModel(id, playlists, library, favorites) }
     val state by vm.state.collectAsStateWithLifecycle()
     when (val s = state) {
@@ -245,7 +246,7 @@ private fun PlaylistDetailScreen(
                             onRemoveCover = { vm.setCover(null) },
                             onExport = {
                                 scope.launch {
-                                    val path = vm.exportM3u()
+                                    val path = vm.exportM3u(settingsRepo.m3uExportBase())
                                     val ok = path != null &&
                                         ShareHelper.share(context, listOf(ShareHelper.Item(path, mimeType = "audio/x-mpegurl")))
                                     if (!ok) snack(res.getString(R.string.playlist_detail_export_failed))

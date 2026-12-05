@@ -34,4 +34,44 @@ class M3uCodecTest {
     @Test fun decodeIgnoresUtf8Bom() {
         assertEquals(listOf("/x/a.mp3"), M3uCodec.decodePaths("\uFEFF#EXTM3U\n/x/a.mp3\n"))
     }
+
+    private val root = "/storage/emulated/0/Music"
+
+    @Test fun entryPathRelativeWhenPlaylistLivesUnderRoot() {
+        assertEquals("Artist/Album/01.mp3", M3uCodec.entryPath("$root/Artist/Album/01.mp3", root, root))
+        assertEquals("01.mp3", M3uCodec.entryPath("$root/Artist/Album/01.mp3", "$root/Artist/Album", root))
+        assertEquals("../Other/b.mp3", M3uCodec.entryPath("$root/Other/b.mp3", "$root/Artist", root))
+        assertEquals("../../x.mp3", M3uCodec.entryPath("$root/x.mp3", "$root/A/B", root))
+        assertEquals("A/b.mp3", M3uCodec.entryPath("$root/A/b.mp3", "$root/", "$root/"))
+    }
+
+    @Test fun entryPathStaysAbsoluteOtherwise() {
+        val song = "$root/Artist/a.mp3"
+        assertEquals(song, M3uCodec.entryPath(song, null, root))
+        assertEquals(song, M3uCodec.entryPath(song, root, null))
+        assertEquals(song, M3uCodec.entryPath(song, "/storage/emulated/0/Download", root))
+        assertEquals(song, M3uCodec.entryPath(song, "/storage/emulated/0/Music2", root))
+        assertEquals("content://x/y.mp3", M3uCodec.entryPath("content://x/y.mp3", root, root))
+    }
+
+    @Test fun encodeWritesRelativeEntries() {
+        val songs = listOf(song(1, "$root/A/a.mp3"), song(2, "/sdcard2/b.mp3"))
+        assertEquals(
+            "#EXTM3U\n#EXTINF:61,A1 - T1\nA/a.mp3\n#EXTINF:61,A2 - T2\n../../../../sdcard2/b.mp3\n",
+            M3uCodec.encode(songs, root, root),
+        )
+        assertEquals(M3uCodec.encode(songs), M3uCodec.encode(songs, null, null))
+    }
+
+    @Test fun importResolvesRelativeEntries() {
+        val lib = listOf(song(1, "$root/X/01.mp3"), song(2, "$root/Y/01.mp3"), song(3, "$root/Y/02.mp3"))
+        val got = M3uCodec.match(listOf("Y/01.mp3", "./X/01.mp3", "../Music/Y/02.mp3", "Y\\01.mp3", "Z/01.mp3"), lib)
+        assertEquals(listOf(2L, 1L, 3L, 2L, 1L), got.map { it.id })
+    }
+
+    @Test fun relativeRoundTripKeepsEqualNamesApart() {
+        val lib = listOf(song(1, "$root/X/01.mp3"), song(2, "$root/Y/01.mp3"))
+        val text = M3uCodec.encode(lib.reversed(), root, root)
+        assertEquals(listOf(2L, 1L), M3uCodec.match(M3uCodec.decodePaths(text), lib).map { it.id })
+    }
 }

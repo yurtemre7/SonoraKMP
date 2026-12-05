@@ -23,8 +23,11 @@ interface PlaylistRepository {
     suspend fun reorder(id: String, songIds: List<Long>)
     /** LIB-16 save queue as playlist — no dedupe. */
     suspend fun createFromQueue(name: String, songIds: List<Long>): Playlist
-    /** LIB-18: returns the absolute path of `cacheDir/share/<name>.m3u`. */
-    suspend fun exportM3u(id: String): String
+    /**
+     * LIB-18: returns the absolute path of `cacheDir/share/<name>.m3u`. With [relativeTo] (the music root, where the
+     * shared file is expected to be saved) song paths under it are written relative to it, others stay absolute.
+     */
+    suspend fun exportM3u(id: String, relativeTo: String? = null): String
     /** LIB-19: null when nothing matched. */
     suspend fun importM3u(uri: String, fileName: String, description: String): Playlist?
     /** D-49: rewrite entries whose song id changed on re-index (old → new, matched by file path). */
