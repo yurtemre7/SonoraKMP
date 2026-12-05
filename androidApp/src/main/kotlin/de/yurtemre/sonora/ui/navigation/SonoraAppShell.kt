@@ -100,6 +100,7 @@ import de.yurtemre.sonora.ui.screens.settings.playback.SettingsPlaybackRoute
 import de.yurtemre.sonora.ui.screens.settings.playback.SettingsInterruptionsRoute
 import de.yurtemre.sonora.ui.screens.settings.playback.SettingsQueueRoute
 import de.yurtemre.sonora.ui.screens.settings.playback.SettingsSleepTimerRoute
+import de.yurtemre.sonora.ui.screens.settings.playback.SettingsOutputProfilesRoute
 import de.yurtemre.sonora.ui.screens.settings.playback.SettingsSoundRoute
 import de.yurtemre.sonora.ui.screens.settings.connect.SettingsConnectRoute
 import de.yurtemre.sonora.ui.screens.settings.data.SettingsDataRoute
@@ -254,7 +255,8 @@ fun SonoraAppShell(
                 entry<SettingsHomeLayout> { TextWidth { SettingsHomeLayoutRoute(goBack) } }
                 entry<SettingsFormatting> { TextWidth { SettingsFormattingRoute(goBack) } }
                 entry<SettingsPlayback> { TextWidth { SettingsPlaybackRoute(goBack, navigate) } }
-                entry<SettingsSound> { TextWidth { SettingsSoundRoute(goBack) } }
+                entry<SettingsSound> { TextWidth { SettingsSoundRoute(goBack, onOpenOutputProfiles = { navigate(SettingsOutputProfiles) }) } }
+                entry<SettingsOutputProfiles> { TextWidth { SettingsOutputProfilesRoute(goBack) } }
                 entry<SettingsQueue> { TextWidth { SettingsQueueRoute(goBack) } }
                 entry<SettingsInterruptions> { TextWidth { SettingsInterruptionsRoute(goBack) } }
                 entry<SettingsSleepTimer> { TextWidth { SettingsSleepTimerRoute(goBack) } }

@@ -65,6 +65,7 @@ val sharedModule = module {
 
     single { createSettingsDataStore(get<Context>()) }
     single { SettingsRepository(get()) }
+    single { de.yurtemre.sonora.shared.audio.output.OutputProfileRepository(get()) }
     single { PlaybackStateStore(get(), FileQueueBlobStore(File(get<Context>().filesDir, "playback/queue.json"))) }
 
     single {

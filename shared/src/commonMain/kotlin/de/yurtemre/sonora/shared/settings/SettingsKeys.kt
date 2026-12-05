@@ -115,6 +115,8 @@ object SettingsKeys {
     val CROSSFEED_STRENGTH = stringPreferencesKey("crossfeed_strength")
     /** KMP-only: apply crossfeed only while headphones are the audio output. */
     val CROSSFEED_HEADPHONES_ONLY = booleanPreferencesKey("crossfeed_headphones_only")
+    /** KMP-only, per device (not in backups): JSON of per-output sound profiles and known outputs. */
+    val OUTPUT_PROFILES = stringPreferencesKey("output_profiles")
 
     // Playback state (PLAY-24, audit/playback §11) — accessed via PlaybackStateStore.
     val LAST_PLAYED_SONG_ID = longPreferencesKey("last_played_song_id")

@@ -15,7 +15,10 @@ class VolumeComposer(private val player: Player) {
         set(value) { field = value.coerceIn(0.0, 1.0); apply() }
     var transition: Double = 1.0
         set(value) { field = value.coerceIn(0.0, 1.0); apply() }
-    val effective: Double get() = ReplayGainMath.effectiveVolume(userVolume, fade * transition, 1.0)
+    /** Output-profile ceiling on the user volume (1.0 = none, see OutputProfileController). */
+    var volumeCap: Double = 1.0
+        set(value) { field = value.coerceIn(0.0, 1.0); apply() }
+    val effective: Double get() = ReplayGainMath.effectiveVolume(minOf(userVolume, volumeCap), fade * transition, 1.0)
 
     fun apply() { player.volume = effective.toFloat() }
 }

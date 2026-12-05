@@ -51,7 +51,7 @@ import org.koin.compose.koinInject
 
 /** Sound: volume levelling, skip silence and the fade between songs. */
 @Composable
-fun SettingsSoundRoute(onBack: () -> Unit) {
+fun SettingsSoundRoute(onBack: () -> Unit, onOpenOutputProfiles: () -> Unit = {}) {
     val repo: SettingsRepository = koinInject()
     val songDao: SongDao = koinInject()
     val s by repo.settings.collectAsStateWithLifecycle(AppSettings())
@@ -147,6 +147,14 @@ fun SettingsSoundRoute(onBack: () -> Unit) {
                     icon = Icons.Rounded.HeadsetOff, subtitle = stringResource(R.string.crossfeed_headphones_only_subtitle),
                 )
             }
+        }
+        settingsDivider("output_profiles")
+        item(key = "output_profiles") {
+            SettingsRow(
+                stringResource(R.string.output_profiles_title), icon = Icons.Rounded.BluetoothAudio,
+                subtitle = stringResource(R.string.output_profiles_subtitle),
+                chevron = true, onClick = onOpenOutputProfiles,
+            )
         }
     }
 }
@@ -286,7 +294,7 @@ fun SettingsSleepTimerRoute(onBack: () -> Unit) {
 }
 
 @Composable
-private fun crossfeedLabel(strength: CrossfeedStrength): String = stringResource(
+internal fun crossfeedLabel(strength: CrossfeedStrength): String = stringResource(
     when (strength) {
         CrossfeedStrength.Off -> R.string.crossfeed_off
         CrossfeedStrength.Low -> R.string.crossfeed_low
