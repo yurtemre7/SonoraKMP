@@ -20,8 +20,8 @@
     <string name="sheets_info_format_label">Biçim</string>
     <string name="sheets_info_bitrate_label">Bit hızı</string>
     <string name="sheets_info_decoder_label">Çözücü</string>
-    <string name="sheets_info_decoder_platform">Platform (%1$s)</string>
-    <string name="sheets_info_decoder_ffmpeg">FFmpeg (%1$s)</string>
+    <string name="sheets_info_decoder_platform">Sistem (%1$s)</string>
+    <string name="sheets_info_decoder_ffmpeg">FFmpeg ile (%1$s)</string>
     <string name="sheets_info_sample_rate_label">Örnekleme hızı</string>
     <string name="sheets_info_rg_track_label">Parça kazancı</string>
     <string name="sheets_info_rg_album_label">Albüm kazancı</string>
