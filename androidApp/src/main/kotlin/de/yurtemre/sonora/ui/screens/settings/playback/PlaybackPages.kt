@@ -17,11 +17,11 @@ import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.VolumeDown
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -38,6 +38,7 @@ import de.yurtemre.sonora.ui.screens.settings.ConnectedChoice
 import de.yurtemre.sonora.ui.screens.settings.SettingsRow
 import de.yurtemre.sonora.ui.screens.settings.SettingsScaffold
 import de.yurtemre.sonora.ui.screens.settings.SwitchRow
+import de.yurtemre.sonora.ui.screens.settings.settingsDivider
 import de.yurtemre.sonora.ui.screens.settings.settingsHeader
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
@@ -59,6 +60,7 @@ fun SettingsSoundRoute(onBack: () -> Unit) {
     val snackbar = remember { SnackbarHostState() }
     val queuedMessage = stringResource(R.string.settings_loudness_now_queued)
     fun save(block: suspend SettingsRepository.() -> Unit) { scope.launch { repo.block() } }
+    val eq = rememberParametricEqController(s, snackbar)
 
     SettingsScaffold(stringResource(R.string.settings_hub_sound_title), onBack, snackbar) {
         item(key = "replay_gain") {
@@ -113,6 +115,8 @@ fun SettingsSoundRoute(onBack: () -> Unit) {
                 subtitle = stringResource(R.string.settings_fade_songs_subtitle),
             )
         }
+        settingsDivider("parametric_eq")
+        parametricEqSection(eq)
     }
 }
 
