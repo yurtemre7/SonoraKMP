@@ -12,6 +12,7 @@ import de.yurtemre.sonora.shared.db.toModel
 import de.yurtemre.sonora.shared.library.AlbumGrouper
 import de.yurtemre.sonora.shared.library.ArtistGrouper
 import de.yurtemre.sonora.shared.library.LibrarySearchIndex
+import de.yurtemre.sonora.shared.library.shareHot
 import de.yurtemre.sonora.shared.library.TagEdit
 import de.yurtemre.sonora.shared.model.AlbumGroup
 import de.yurtemre.sonora.shared.model.ArtistGroup
@@ -37,7 +38,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
@@ -68,10 +71,11 @@ class LibraryRepositoryImpl(
     private var rgJob: Job? = null
     private var durationJob: Job? = null
 
-    override val songs: Flow<List<Song>> = combine(songDao.observeAll(), db.favoritesDao().observeSongs()) { rows, favs ->
+    /** D1: one hot upstream (DB join + entity mapping on [Dispatchers.Default]) shared by every collector; replay = 1. */
+    override val songs: SharedFlow<List<Song>> = combine(songDao.observeAll(), db.favoritesDao().observeSongs()) { rows, favs ->
         val byId = favs.associateBy { it.songId }
         rows.map { it.toModel(byId[it.id]) }
-    }
+    }.flowOn(Dispatchers.Default).shareHot(scope)
     override val artistImages: Flow<Map<String, String>> =
         db.artistImageDao().observeAll().map { l -> l.associate { it.artistKey to it.path } }
     override val isSyncing: Flow<Boolean> = _isSyncing.asStateFlow()
