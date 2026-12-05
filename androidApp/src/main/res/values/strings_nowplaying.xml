@@ -20,5 +20,8 @@
     <string name="np_open_album">Album: %1$s</string>
     <string name="np_immersive_enter">Hide controls</string>
     <string name="np_immersive_exit">Show controls</string>
+    <string name="tile_label">Play / pause</string>
+    <string name="tile_state_playing">Playing</string>
+    <string name="tile_state_paused">Paused</string>
     <string name="np_output_switcher">Audio output</string>
 </resources>

@@ -184,6 +184,10 @@ The one bold element. Everything around it stays quiet.
 8. **Loading** — expressive `LoadingIndicator` for scans and downloads.
 9. **Badges** — Label yellow fill with Ink text, used sparingly (new version,
    selection count).
+9b. **Quick Settings tile** — one tile, system-drawn. Icon: a solid music note (24 dp vector,
+    white, the system tints it). Playing: tile on, the song title as label, the artist as
+    subtitle. Paused: tile off, label "Play / pause", the song as subtitle. Nothing loaded:
+    off, a tap opens the app. Long-press opens the system tile settings.
 9a. **Output switcher** (Now Playing secondary row, between sound effects and the sleep
     timer) — a plain 48 dp `IconButton` with the Speaker icon in `onSurfaceVariant`, no
     state tint because the system sheet owns the state. It opens the system output

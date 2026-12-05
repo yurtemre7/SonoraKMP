@@ -36,6 +36,7 @@ Status: **Planned** · **Done** · Idea (not requested yet) · Not planned (deci
 | Jam and device sync: QR-code joining | Done | host shows a QR with address + the same 6-digit code, guest scans it (optional CAMERA, only while the scanner is open); typing the code stays the fallback (ROADMAP rank 20, SPEC D-76) |
 | Jam: host seek mirrored mid-song | Idea | guests correct at the next pause or song change, by design (sound quality over sync) |
 | Remember position for long files (audiobooks, podcasts) | Idea | |
+| Quick Settings tile for play/pause | Done | shows the song title while playing; opens the app when nothing is loaded (ROADMAP rank 26) |
 | Sleep timer by number of songs (2, 3, 5, 10) | Done | #23 |
 | Output switcher on Now Playing | Done | system picker on Android 14+, volume panel on 10 to 13, hidden below (ROADMAP rank 27) |
 | Sleep timer until the end of the album | Done | switch in the sleep sheet; counts the contiguous album run left in the queue and runs as a song-count timer |
