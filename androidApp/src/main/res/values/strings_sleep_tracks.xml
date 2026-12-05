@@ -12,4 +12,10 @@
     <string name="sleep_tracks_option">%1$d</string>
     <string name="sleep_tracks_start">Stop after %1$d songs</string>
     <string name="sleep_tracks_extend">+1 song</string>
+    <string name="sleep_album_end">Stop at the end of the album</string>
+    <string name="sleep_album_end_none">Play a song from an album to use this</string>
+    <plurals name="sleep_album_end_left">
+        <item quantity="one">%1$d song left on this album</item>
+        <item quantity="other">%1$d songs left on this album</item>
+    </plurals>
 </resources>

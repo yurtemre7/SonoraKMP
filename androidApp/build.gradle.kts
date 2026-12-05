@@ -192,6 +192,7 @@ dependencies {
     implementation(libs.appcompat)
     implementation(libs.palette)
     implementation(libs.documentfile)
+    implementation(libs.work.runtime.ktx)
 
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.session)
@@ -206,6 +207,12 @@ dependencies {
     implementation(platform(libs.koin.bom))
     implementation(libs.koin.android)
     implementation(libs.koin.compose.viewmodel)
+
+    implementation(libs.zxing.core)
+    implementation(libs.camera.core)
+    implementation(libs.camera.camera2)
+    implementation(libs.camera.lifecycle)
+    implementation(libs.camera.view)
 
     implementation(libs.coil.compose)
     implementation(libs.materialkolor)

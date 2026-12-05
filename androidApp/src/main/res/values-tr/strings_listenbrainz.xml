@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lb_section">ListenBrainz hesabı</string>
+    <string name="lb_token_label">Kullanıcı jetonu</string>
+    <string name="lb_get_token">Jetonumu al</string>
+    <string name="lb_validate">Doğrula ve bağla</string>
+    <string name="lb_disconnect">Bağlantıyı kes</string>
+    <string name="lb_send_now">Bekleyenleri şimdi gönder</string>
+    <string name="lb_status_linked">%1$s olarak bağlı</string>
+    <string name="lb_status_relogin">%1$s için jeton reddedildi. Devam etmek için yeni bir jeton yapıştırın.</string>
+    <plurals name="lb_queued">
+        <item quantity="one">Gönderilmeyi bekleyen %1$d dinleme</item>
+        <item quantity="other">Gönderilmeyi bekleyen %1$d dinleme</item>
+    </plurals>
+    <string name="lb_connected">Bağlandı. Bitirdiğiniz şarkılar artık hesabınıza gönderiliyor.</string>
+    <string name="lb_invalid">ListenBrainz bu jetonu kabul etmiyor.</string>
+    <string name="lb_failed">ListenBrainz\'e ulaşılamadı. Bağlantınızı kontrol edip tekrar deneyin.</string>
+    <string name="lb_disconnected">Bağlantı kesildi. Jeton ve bekleyen dinlemeler silindi.</string>
+    <string name="lb_flush_scheduled">Bekleyen dinlemeler cihaz çevrimiçi olur olmaz gönderilecek.</string>
+    <string name="lb_what_is_sent">Bitirdiğiniz her şarkı için (30 saniyeden uzun, yarısı veya 4 dakika dinlenmiş): sanatçı, başlık, albüm, başlattığınız zaman ve süresi ile SonoraKMP oynatıcı adı gönderilir. Şarkı çalarken, zaman olmadan aynısı şu an çalan şarkı olarak gönderilir. Başka hiçbir şey ve hiçbir kimlik numarası gönderilmez. Jeton bu cihazda şifreli saklanır, yedeklere dahil değildir ve bağlantıyı kestiğinizde silinir.</string>
+</resources>

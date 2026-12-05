@@ -287,7 +287,10 @@ fun SonoraAppShell(
     // to pop, so the shell closes the detail pane (detail first, then the list). Registered before the panes so any
     // screen handler inside the detail (selection, search) still wins.
     BackHandler(enabled = !overlayMode && backStack.size == 2 && !nowPlaying.expanded) { goBack() }
-    CompositionLocalProvider(LocalNowPlayingController provides controller) { Box(Modifier.fillMaxSize()) {
+    CompositionLocalProvider(
+        LocalNowPlayingController provides controller,
+        LocalOpenOnlineSettings provides { nowPlaying.expanded = false; navigate(SettingsOnline) },
+    ) { Box(Modifier.fillMaxSize()) {
         // While the overlay covers the shell, TalkBack must not reach the content behind it (P6-03).
         Box(Modifier.fillMaxSize().then(if (overlayMode && nowPlaying.expanded) Modifier.clearAndSetSemantics {} else Modifier)) {
         when (widthSizeClass) {

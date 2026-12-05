@@ -13,9 +13,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Lan
+import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
@@ -48,6 +50,7 @@ internal class JamJoinActions(
     val onToggleManual: () -> Unit,
     val onCode: (String) -> Unit,
     val onSubmit: () -> Unit,
+    val onScanQr: () -> Unit,
 )
 
 /**
@@ -61,6 +64,14 @@ internal fun JamJoinScreen(ui: JamJoinUi, actions: JamJoinActions, onBack: () ->
         if (ui.rejoinName != null) {
             item(key = "rejoin") { SettingsNote(stringResource(R.string.jam_rejoin_target, ui.rejoinName)) }
         } else if (!ui.joining) {
+            item(key = "scan") {
+                ActionsRow {
+                    OutlinedButton(onClick = actions.onScanQr, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Icon(Icons.Rounded.QrCodeScanner, null)
+                        Text(stringResource(R.string.qrjoin_scan_button))
+                    }
+                }
+            }
             discoveredSection(ui, actions)
             manualSection(ui, actions)
         }

@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.RepeatOne
 import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material.icons.filled.Speaker
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material3.AssistChip
@@ -47,6 +48,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -65,6 +68,7 @@ import de.yurtemre.sonora.shared.model.NowPlayingStyle
 import de.yurtemre.sonora.shared.model.RepeatMode
 import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.shared.model.TitleStyle
+import de.yurtemre.sonora.ui.components.OutputSwitcher
 import de.yurtemre.sonora.ui.components.PulseButton
 import de.yurtemre.sonora.ui.screens.jam.LocalJamPlayerUi
 
@@ -365,6 +369,11 @@ internal fun SecondaryRow(
                 stringResource(R.string.np_mfx),
                 tint = if (mfxActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+        val context = LocalContext.current
+        // Hidden when the system offers no output picker (Android 9 and older).
+        if (remember(context) { OutputSwitcher.isAvailable(context) }) IconButton(onClick = { OutputSwitcher.show(context) }) {
+            Icon(Icons.Filled.Speaker, stringResource(R.string.np_output_switcher), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (jam.showSleepTimer) IconButton(onClick = actions.onSleepTimer) {
             Icon(

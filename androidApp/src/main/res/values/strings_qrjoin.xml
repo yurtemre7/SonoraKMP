@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="qrjoin_scan_title">Scan QR code</string>
+    <string name="qrjoin_scan_button">Scan QR code</string>
+    <string name="qrjoin_show_hint">Or let the other phone scan this QR code. It holds this phone\'s address and the same 6-digit code.</string>
+    <string name="qrjoin_jam_desc">QR code to join this Jam</string>
+    <string name="qrjoin_sync_desc">QR code to receive from this phone</string>
+    <string name="qrjoin_rationale">SonoraKMP needs the camera to scan the QR code on the other phone. It is used only to scan a join code, never to take or save photos.</string>
+    <string name="qrjoin_allow_camera">Allow camera</string>
+    <string name="qrjoin_denied">The camera is not allowed, so the QR code can\'t be scanned. Type the 6-digit code instead, or allow the camera in Settings.</string>
+    <string name="qrjoin_open_settings">Open settings</string>
+    <string name="qrjoin_enter_code">Enter code instead</string>
+    <string name="qrjoin_scan_hint">Point the camera at the QR code shown on the other phone.</string>
+    <string name="qrjoin_invalid">This is not a SonoraKMP join code.</string>
+    <string name="qrjoin_wrong_jam">This QR code is for a Jam, not for device sync.</string>
+    <string name="qrjoin_wrong_sync">This QR code is for device sync, not for a Jam.</string>
+    <string name="qrjoin_preview_desc">Camera view for scanning a QR code</string>
+</resources>
