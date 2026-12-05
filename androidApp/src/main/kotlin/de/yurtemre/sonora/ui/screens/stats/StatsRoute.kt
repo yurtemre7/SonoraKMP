@@ -81,6 +81,7 @@ import de.yurtemre.sonora.ui.format.DateFormats
 import de.yurtemre.sonora.ui.format.currentLocale
 import de.yurtemre.sonora.ui.navigation.Album
 import de.yurtemre.sonora.ui.navigation.Artist
+import de.yurtemre.sonora.ui.navigation.Diary
 import de.yurtemre.sonora.ui.navigation.Playlist
 import de.yurtemre.sonora.ui.navigation.RecentlyPlayed
 import de.yurtemre.sonora.ui.theme.SleeveColors
@@ -176,7 +177,7 @@ fun StatsRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {}) {
                 HorizontalPager(pager, Modifier.fillMaxSize(), key = { it }, beyondViewportPageCount = 1) { index ->
                     val bottom = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = padding.calculateBottomPadding() + 24.dp)
                     when (StatsPage.entries[index]) {
-                        StatsPage.Overview -> OverviewPage(ui, bottom, onOpenRecent = { onNavigate(RecentlyPlayed) })
+                        StatsPage.Overview -> OverviewPage(ui, bottom, onOpenRecent = { onNavigate(RecentlyPlayed) }, onOpenDiary = { onNavigate(Diary) })
                         StatsPage.Songs -> RankedPage(
                             title = stringResource(R.string.stats_top_songs),
                             empty = stringResource(R.string.stats_page_empty),
@@ -259,7 +260,7 @@ private fun fmt(n: Int): String {
 }
 
 @Composable
-private fun OverviewPage(ui: StatsUi, contentPadding: PaddingValues, onOpenRecent: () -> Unit) {
+private fun OverviewPage(ui: StatsUi, contentPadding: PaddingValues, onOpenRecent: () -> Unit, onOpenDiary: () -> Unit) {
     val cs = MaterialTheme.colorScheme
     val locale = currentLocale()
     Column(
@@ -334,6 +335,17 @@ private fun OverviewPage(ui: StatsUi, contentPadding: PaddingValues, onOpenRecen
             Column(Modifier.weight(1f)) {
                 Text(stringResource(R.string.stats_recently_played), style = MaterialTheme.typography.titleMedium, color = cs.onSecondaryContainer)
                 Text(stringResource(R.string.stats_recently_played_sub), style = MaterialTheme.typography.bodyMedium, color = cs.onSecondaryContainer)
+            }
+            Icon(Icons.AutoMirrored.Rounded.ArrowForward, null, tint = cs.onSecondaryContainer)
+        }
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 64.dp).background(cs.secondaryContainer, SleeveShape)
+                .clickable(onClick = onOpenDiary).padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.stats_diary_title), style = MaterialTheme.typography.titleMedium, color = cs.onSecondaryContainer)
+                Text(stringResource(R.string.stats_diary_sub), style = MaterialTheme.typography.bodyMedium, color = cs.onSecondaryContainer)
             }
             Icon(Icons.AutoMirrored.Rounded.ArrowForward, null, tint = cs.onSecondaryContainer)
         }

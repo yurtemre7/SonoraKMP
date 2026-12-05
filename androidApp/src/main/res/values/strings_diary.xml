@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="stats_diary_title">Listening diary</string>
+    <string name="stats_diary_sub">Every play by day, streaks and a year at a glance</string>
+    <string name="diary_title">Listening diary</string>
+    <string name="diary_streak_current">Current streak</string>
+    <string name="diary_streak_longest">Longest streak</string>
+    <plurals name="diary_days">
+        <item quantity="one">%d day</item>
+        <item quantity="other">%d days</item>
+    </plurals>
+    <string name="diary_year_summary">%1$s plays on %2$s days in %3$s</string>
+    <string name="diary_year_prev">Previous year</string>
+    <string name="diary_year_next">Next year</string>
+    <string name="diary_heat_cd">Plays per day in %1$s. Tap a day to open it.</string>
+    <string name="diary_heat_legend_less">Less</string>
+    <string name="diary_heat_legend_more">More</string>
+    <string name="diary_day_prev">Previous day</string>
+    <string name="diary_day_next">Next day</string>
+    <string name="diary_day_empty">No plays recorded on this day.</string>
+    <plurals name="diary_day_plays">
+        <item quantity="one">%d play</item>
+        <item quantity="other">%d plays</item>
+    </plurals>
+    <string name="diary_day_cap">Showing the first %1$s plays of this day.</string>
+    <string name="diary_unknown_song">Unknown song</string>
+    <string name="diary_play_detail">Played %1$s</string>
+    <string name="diary_reason_completed">Finished</string>
+    <string name="diary_reason_skipped">Skipped</string>
+    <string name="diary_reason_seeked">Left early</string>
+    <string name="diary_forget">Forget this day</string>
+    <string name="diary_forget_title">Forget %1$s?</string>
+    <string name="diary_forget_message">Removes this day’s plays from the diary. Your totals in Statistics stay as they are. This can’t be undone.</string>
+    <string name="diary_forget_confirm">Forget</string>
+    <string name="diary_forgot">Day forgotten</string>
+    <string name="diary_on_this_day">On this day</string>
+    <string name="diary_on_this_day_empty">Nothing played on this day in earlier years.</string>
+    <string name="diary_on_this_day_top">%1$s (%2$s)</string>
+    <string name="diary_retention_title">Keep history for</string>
+    <string name="diary_retention_summary">Older plays are deleted automatically. Everything stays on this device.</string>
+    <string name="diary_retention_3">3 months</string>
+    <string name="diary_retention_12">1 year</string>
+    <string name="diary_retention_36">3 years</string>
+    <string name="diary_retention_forever">Forever</string>
+    <string name="diary_retention_confirm_title">Delete older plays?</string>
+    <string name="diary_retention_confirm_message">Plays older than %1$s are deleted now. This can’t be undone.</string>
+    <string name="diary_retention_confirm">Delete</string>
+    <string name="diary_export_title">Export</string>
+    <string name="diary_export_summary">Saves your play history as a file you choose. It stays on this device unless you share the file yourself.</string>
+    <string name="diary_export_csv">Export CSV</string>
+    <string name="diary_export_json">Export JSON</string>
+    <string name="diary_export_busy">Exporting…</string>
+    <plurals name="diary_export_done">
+        <item quantity="one">Exported %d play</item>
+        <item quantity="other">Exported %d plays</item>
+    </plurals>
+    <string name="diary_export_failed">Export failed</string>
+    <string name="diary_export_no_picker">No app available to pick a file</string>
+</resources>

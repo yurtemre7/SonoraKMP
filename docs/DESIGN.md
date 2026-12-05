@@ -184,6 +184,22 @@ The one bold element. Everything around it stays quiet.
 8. **Loading** — expressive `LoadingIndicator` for scans and downloads.
 9. **Badges** — Label yellow fill with Ink text, used sparingly (new version,
    selection count).
+10. **Listening diary** (Stats → Overview → Listening diary) — a year heat grid
+    of 12 dp cells with 3 dp gaps, GitHub-style, one column per week (week start
+    follows the locale). Level 0 is `surfaceContainerHighest`; levels 1 to 4 blend
+    toward the theme primary (Cobalt in Sleeve) at 30, 50, 75 and 100 %, ranked by
+    quartile among the active days so one huge day does not wash out the rest. The
+    picked day has an `onSurface` outline; a Less/More legend sits under the grid.
+    The grid is a canvas, so the day header has previous/next day buttons as the
+    non-touch way to move. Streaks are two flat tiles (current on Cobalt, longest on
+    `surfaceContainerHigh`) in the same figure style as Statistics. "On this day"
+    cards use the Label-yellow year badge with Ink text. Retention is a connected
+    toggle group (3 months / 1 year / 3 years / Forever); a choice that deletes
+    stored plays asks first. "Forget this day" is a destructive outlined button
+    with a confirm dialog; it removes that day's `play_events` rows only, the
+    counters on the Statistics pages are not recomputed. Export (CSV or JSON) goes
+    through the system document picker, so the file location is the user's choice
+    and nothing is uploaded.
 
 ## 6b. Home (revised after the P5-27 identity check)
 

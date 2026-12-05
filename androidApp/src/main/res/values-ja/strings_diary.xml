@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="stats_diary_title">リスニング日記</string>
+    <string name="stats_diary_sub">日ごとの再生、連続日数、1年のまとめ</string>
+    <string name="diary_title">リスニング日記</string>
+    <string name="diary_streak_current">現在の連続日数</string>
+    <string name="diary_streak_longest">最長の連続日数</string>
+    <plurals name="diary_days">
+        <item quantity="other">%d日</item>
+    </plurals>
+    <string name="diary_year_summary">%3$sに%2$s日で%1$s回再生</string>
+    <string name="diary_year_prev">前の年</string>
+    <string name="diary_year_next">次の年</string>
+    <string name="diary_heat_cd">%1$sの日別再生回数。日をタップして開きます。</string>
+    <string name="diary_heat_legend_less">少</string>
+    <string name="diary_heat_legend_more">多</string>
+    <string name="diary_day_prev">前の日</string>
+    <string name="diary_day_next">次の日</string>
+    <string name="diary_day_empty">この日の再生記録はありません。</string>
+    <plurals name="diary_day_plays">
+        <item quantity="other">%d回再生</item>
+    </plurals>
+    <string name="diary_day_cap">この日の最初の%1$s回を表示しています。</string>
+    <string name="diary_unknown_song">不明な曲</string>
+    <string name="diary_play_detail">%1$s再生</string>
+    <string name="diary_reason_completed">最後まで再生</string>
+    <string name="diary_reason_skipped">スキップ</string>
+    <string name="diary_reason_seeked">途中で終了</string>
+    <string name="diary_forget">この日を忘れる</string>
+    <string name="diary_forget_title">%1$sを忘れますか？</string>
+    <string name="diary_forget_message">この日の再生を日記から削除します。統計の合計は変わりません。元に戻せません。</string>
+    <string name="diary_forget_confirm">忘れる</string>
+    <string name="diary_forgot">この日を削除しました</string>
+    <string name="diary_on_this_day">過去の今日</string>
+    <string name="diary_on_this_day_empty">過去の年のこの日に再生した曲はありません。</string>
+    <string name="diary_on_this_day_top">%1$s（%2$s）</string>
+    <string name="diary_retention_title">履歴の保存期間</string>
+    <string name="diary_retention_summary">古い再生記録は自動的に削除されます。すべてこの端末内に保存されます。</string>
+    <string name="diary_retention_3">3か月</string>
+    <string name="diary_retention_12">1年</string>
+    <string name="diary_retention_36">3年</string>
+    <string name="diary_retention_forever">無期限</string>
+    <string name="diary_retention_confirm_title">古い再生記録を削除しますか？</string>
+    <string name="diary_retention_confirm_message">%1$sより古い再生記録を今すぐ削除します。元に戻せません。</string>
+    <string name="diary_retention_confirm">削除</string>
+    <string name="diary_export_title">エクスポート</string>
+    <string name="diary_export_summary">再生履歴を選んだファイルに保存します。ご自身で共有しない限り、端末の外には出ません。</string>
+    <string name="diary_export_csv">CSVをエクスポート</string>
+    <string name="diary_export_json">JSONをエクスポート</string>
+    <string name="diary_export_busy">エクスポート中…</string>
+    <plurals name="diary_export_done">
+        <item quantity="other">%d回分の再生をエクスポートしました</item>
+    </plurals>
+    <string name="diary_export_failed">エクスポートに失敗しました</string>
+    <string name="diary_export_no_picker">ファイルを選択できるアプリがありません</string>
+</resources>

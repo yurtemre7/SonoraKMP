@@ -11,6 +11,7 @@ import de.yurtemre.sonora.shared.db.StatsSummaryEntity
 import de.yurtemre.sonora.shared.db.WeekdayStatsEntity
 import de.yurtemre.sonora.shared.devicesync.StatsDelta
 import de.yurtemre.sonora.shared.library.TimeOfDayMix
+import de.yurtemre.sonora.shared.repo.api.PlayEventRecord
 import de.yurtemre.sonora.shared.repo.api.SlotPlays
 import de.yurtemre.sonora.shared.repo.api.SongStats
 import de.yurtemre.sonora.shared.repo.api.StatsRepository
@@ -107,6 +108,28 @@ class StatsRepositoryImpl(private val db: SonoraDatabase) : StatsRepository {
         }
         return total
     }
+
+    override fun observePlayEventStarts(limit: Int): Flow<List<Long>> = playEvents.observeStartTimes(limit)
+
+    override suspend fun playEventsBetween(fromMs: Long, toMs: Long, limit: Int): List<PlayEventRecord> =
+        playEvents.between(fromMs, toMs, limit).map { it.toRecord() }
+
+    override suspend fun earliestPlayEventMs(): Long? = playEvents.earliestStartMs()
+
+    override suspend fun playEventsAfter(afterId: Long, limit: Int): List<PlayEventRecord> =
+        playEvents.pageAfter(afterId, limit).map { it.toRecord() }
+
+    override suspend fun deletePlayEventsBetween(fromMs: Long, toMs: Long): Int {
+        var total = 0
+        repeat(PRUNE_MAX_BATCHES) {
+            val n = playEvents.deleteBetween(fromMs, toMs, PRUNE_BATCH)
+            total += n
+            if (n < PRUNE_BATCH) return total
+        }
+        return total
+    }
+
+    private fun PlayEventEntity.toRecord() = PlayEventRecord(id, songId, startedAtMs, endedAtMs, playedMs, endPositionMs, reason)
 
     override fun pauseRecording() { pauseDepth.fetchAndAdd(1) }
     override fun resumeRecording() {

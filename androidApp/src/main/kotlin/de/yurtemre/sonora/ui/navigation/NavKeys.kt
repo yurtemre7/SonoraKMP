@@ -28,6 +28,7 @@ enum class LibraryTab { Songs, Albums, Artists, Playlists;
 /** The weekly mix: an auto-generated, weekly-refreshing song list. */
 @Serializable data object WeeklyMix : NavKey
 @Serializable data object Stats : NavKey
+@Serializable data object Diary : NavKey
 /** Collector's ledger: read-only library health report. */
 @Serializable data object Ledger : NavKey
 @Serializable data object Settings : NavKey

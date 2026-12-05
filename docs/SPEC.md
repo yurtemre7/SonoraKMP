@@ -302,6 +302,7 @@ Format: **ID — feature**: behaviour (constants) → ✅ acceptance. "audit/x �
 | STAT-05 | **Stats screen.** Top bar title + reset (confirm); HorizontalPager 5 pages + bottom prev/dots/next: Overview (hero complete listens, 2×3 metrics grid albums/artists/playlists/shuffle sessions/skips/restarts, Recently played card, fun facts), Top songs (rank #1–#5 gold/silver/bronze tokens, expandable per-song plays/skips/restarts; tap plays top list — FIX D-16), Top albums (→ Album), Top artists (→ Artist), Top playlists (count = existing songs, FIX D-18 → Playlist). Empty states per page. audit/ui §7. | |
 | STAT-06 | **Reset.** Clears all stats tables in one transaction. | |
 | STAT-07 | **Persistence.** Room tables (§5.2), each recorded event one transaction (no 30 s debounce needed; atomic — FIX D-29). | |
+| STAT-08 | **Listening diary.** Screen `Diary` opened from the Stats overview. Reads `play_events` (Room v5) only: year heat grid (plays per local day, level by quartile among active days), current and longest streak (current counts while the last play day is today or yesterday), the plays of one picked day (cap 1000), "On this day" (same month/day in earlier years, top 3 songs, Feb 29 only in leap years), forget-this-day (confirm; deletes that day's `play_events` rows in bounded batches, Statistics counters untouched), history retention 3 / 12 / 36 months or forever (`play_event_retention_months`; a choice that deletes stored plays asks first, then prunes at once) and CSV/JSON export through `CreateDocument` (never leaves the device). A play belongs to the local day it started on; day bounds come from the injected `TimeZone`, so a DST day is 23 or 25 hours. Pure logic in `ListeningDiary` / `DiaryExport` (commonMain). | Tests across DST, half-hour zones, leap day, year boundaries. |
 
 ### 4.6 Backup (BAK)
 
@@ -571,6 +572,7 @@ state = Ready, then the shell. Now Playing is an overlay owned by the shell, not
 | `Favorites` | – | Favorites | Home action |
 | `RecentlyPlayed` | – | Recently played | Home action, Stats overview |
 | `Stats` | – | Statistics | Settings |
+| `Diary` | – | Listening diary | Stats overview |
 | `Ledger` | – | Collector's ledger | Settings → Library |
 | `Settings` | – | Settings root | Home action |
 | `SettingsAppearance`, `SettingsFormatting`, `SettingsPlayback`, `SettingsPrivacy`, `SettingsBackup`, `SettingsInfo` | – | sub-screens | Settings |
