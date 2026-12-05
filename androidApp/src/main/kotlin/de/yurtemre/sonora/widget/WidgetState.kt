@@ -16,7 +16,9 @@ data class WidgetState(
 }
 
 object WidgetStateStore {
-    private const val PREFS = "sonora_home_widget"
+    /** Preferences file name; the Quick Settings tile listens to it for live updates. */
+    const val PREFS_NAME = "sonora_home_widget"
+    private const val PREFS = PREFS_NAME
     private const val KEY_HAS_TRACK = "has_track"
     private const val KEY_TITLE = "title"
     private const val KEY_ARTIST = "artist"

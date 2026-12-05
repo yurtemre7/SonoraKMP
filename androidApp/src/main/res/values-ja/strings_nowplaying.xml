@@ -20,4 +20,7 @@
     <string name="np_open_album">アルバム：%1$s</string>
     <string name="np_immersive_enter">操作ボタンを隠す</string>
     <string name="np_immersive_exit">操作ボタンを表示</string>
+    <string name="tile_label">再生 / 一時停止</string>
+    <string name="tile_state_playing">再生中</string>
+    <string name="tile_state_paused">一時停止中</string>
 </resources>

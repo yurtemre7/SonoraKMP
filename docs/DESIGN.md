@@ -184,6 +184,10 @@ The one bold element. Everything around it stays quiet.
 8. **Loading** — expressive `LoadingIndicator` for scans and downloads.
 9. **Badges** — Label yellow fill with Ink text, used sparingly (new version,
    selection count).
+9b. **Quick Settings tile** — one tile, system-drawn. Icon: a solid music note (24 dp vector,
+    white, the system tints it). Playing: tile on, the song title as label, the artist as
+    subtitle. Paused: tile off, label "Play / pause", the song as subtitle. Nothing loaded:
+    off, a tap opens the app. Long-press opens the system tile settings.
 10. **Listening diary** (Stats → Overview → Listening diary) — a year heat grid
     of 12 dp cells with 3 dp gaps, GitHub-style, one column per week (week start
     follows the locale). Level 0 is `surfaceContainerHighest`; levels 1 to 4 blend

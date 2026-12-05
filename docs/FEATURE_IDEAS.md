@@ -35,6 +35,7 @@ Status: **Planned** · **Done** · Idea (not requested yet) · Not planned (deci
 | Jam: QR-code joining | Planned | optional camera scan of a QR that carries the code and host (ROADMAP rank 20); the 6-digit code stays the fallback |
 | Jam: host seek mirrored mid-song | Idea | guests correct at the next pause or song change, by design (sound quality over sync) |
 | Remember position for long files (audiobooks, podcasts) | Idea | |
+| Quick Settings tile for play/pause | Done | shows the song title while playing; opens the app when nothing is loaded (ROADMAP rank 26) |
 | Sleep timer by number of songs (2, 3, 5, 10) | Done | #23 |
 | Sleep timer until the end of the album | Idea | "finish this song" and song counts exist |
 | Android Auto / media-browser service | Not planned | dropped on purpose (D-52); not wanted |

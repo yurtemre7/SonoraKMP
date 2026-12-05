@@ -20,4 +20,7 @@
     <string name="np_open_album">Albüm: %1$s</string>
     <string name="np_immersive_enter">Kontrolleri gizle</string>
     <string name="np_immersive_exit">Kontrolleri göster</string>
+    <string name="tile_label">Oynat / duraklat</string>
+    <string name="tile_state_playing">Çalıyor</string>
+    <string name="tile_state_paused">Duraklatıldı</string>
 </resources>
