@@ -39,6 +39,9 @@ class SettingsTest {
             check("playerBackdrop", PlayerBackdrop.Aurora, ::setPlayerBackdrop) { it.playerBackdrop }
             check("nowPlayingStyle", NowPlayingStyle.entries.last(), ::setNowPlayingStyle) { it.nowPlayingStyle }
             check("titleStyle", TitleStyle.entries.last(), ::setTitleStyle) { it.titleStyle }
+            check("seekbarStyle", SeekbarStyle.Flat, ::setSeekbarStyle) { it.seekbarStyle }
+            check("nowPlayingActions", listOf(NowPlayingAction.Sleep, NowPlayingAction.Favorite), ::setNowPlayingActions) { it.nowPlayingActions }
+            check("nowPlayingActionsNone", emptyList(), ::setNowPlayingActions) { it.nowPlayingActions }
             check("preferLocalArtistImages", false, ::setPreferLocalArtistImages) { it.preferLocalArtistImages }
             check("showVisualizer", true, ::setShowVisualizer) { it.showVisualizer }
             check("immersiveMode", true, ::setImmersiveMode) { it.immersiveMode }

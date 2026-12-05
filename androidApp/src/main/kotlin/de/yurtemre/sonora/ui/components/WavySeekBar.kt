@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import de.yurtemre.sonora.R
 import de.yurtemre.sonora.shared.library.DurationFormat
+import de.yurtemre.sonora.shared.model.SeekbarStyle
 import de.yurtemre.sonora.ui.theme.LocalReduceMotion
 import de.yurtemre.sonora.ui.theme.tabular
 
@@ -56,7 +57,7 @@ private const val HAPTIC_SEGMENTS = 20
 /**
  * M3 Expressive seek bar (DESIGN §6.2, P5-24): a real [Slider] with the expressive bar thumb (narrows while
  * pressed/dragged) whose track is the M3 [LinearWavyProgressIndicator] — wavy while playing, flat when paused or
- * dragging — with the expressive thumb gap and an end stop indicator. Drag is local (haptic tick per 5 %),
+ * dragging (or always flat with [SeekbarStyle.Flat], which animates nothing) — with the expressive thumb gap and an end stop indicator. Drag is local (haptic tick per 5 %),
  * [onSeek] fires once on release; elapsed / −remaining in tabular figures underneath.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -67,8 +68,10 @@ fun WavySeekBar(
     isPlaying: Boolean,
     onSeek: (Long) -> Unit,
     modifier: Modifier = Modifier,
+    style: SeekbarStyle = LocalDisplayPrefs.current.seekbarStyle,
 ) {
-    val reduceMotion = LocalReduceMotion.current
+    val flat = style == SeekbarStyle.Flat
+    val reduceMotion = LocalReduceMotion.current || flat
     val haptics = LocalHapticFeedback.current
     val duration = durationMs.coerceAtLeast(0)
     val liveFraction = if (duration > 0) (positionMs.toFloat() / duration).coerceIn(0f, 1f) else 0f

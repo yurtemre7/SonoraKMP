@@ -87,6 +87,8 @@ class MainActivity : AppCompatActivity() {
                     settings.filterTitleArtist,
                     settings.filterTitleVideoTags,
                     settings.preferLocalArtistImages,
+                    settings.nowPlayingActions,
+                    settings.seekbarStyle,
                 )
                 CompositionLocalProvider(LocalDisplayPrefs provides prefs, LocalAudioPlaying provides audioPlaying) {
                     GateHost {

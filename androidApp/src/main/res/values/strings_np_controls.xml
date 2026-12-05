@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Now playing action buttons and seek bar style (Appearance) -->
+    <string name="np_ctrl_seekbar_title">Seek bar</string>
+    <string name="np_ctrl_seekbar_wavy">Wavy</string>
+    <string name="np_ctrl_seekbar_flat">Flat</string>
+    <string name="np_ctrl_seekbar_wavy_desc">The bar waves while a song plays.</string>
+    <string name="np_ctrl_seekbar_flat_desc">A straight bar that never animates.</string>
+    <string name="np_ctrl_actions_title">Action buttons</string>
+    <string name="np_ctrl_actions_explainer">Choose which buttons sit next to shuffle and repeat, and their order.</string>
+    <string name="np_ctrl_actions_reset">Reset buttons</string>
+    <string name="np_ctrl_action_shown">%1$s, shown</string>
+    <string name="np_ctrl_action_hidden">%1$s, hidden</string>
+</resources>
