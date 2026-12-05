@@ -79,11 +79,11 @@ private const val BACKDROP_TINT = 0.12f
 /** Opacity of the flat tint laid over the blurred sleeve (DESIGN §6.3). */
 private const val BLUR_OVERLAY_ALPHA = 0.88f
 
-/** Opacity of the flat band behind the Poster top bar (DESIGN: overlays are surface at 88%). */
+/** Opacity of the Poster top scrim where the status bar and top-bar icons sit (DESIGN: overlays are surface at 88%). */
 private const val POSTER_TOP_SCRIM_ALPHA = 0.88f
 
-/** Height of the Poster top band: status bar plus the top-bar icon row. */
-private val POSTER_TOP_SCRIM_HEIGHT = 112.dp
+/** Height of the Poster top scrim: status bar plus the top-bar icon row, then a soft fade into the cover. */
+private val POSTER_TOP_SCRIM_HEIGHT = 168.dp
 
 /** Decode size of the cover for the fake blur below API 31; Coil's bilinear upscale does the blurring. */
 private const val FAKE_BLUR_PX = 32
@@ -221,13 +221,22 @@ private fun BoxScope.PosterLayer(path: String, palette: CornerPalette) {
             ),
         ),
     )
-    // Flat band behind the top-bar icons: text and icons never sit on artwork (DESIGN §3), even on bright covers.
+    // Scrim behind the top-bar icons that fades out instead of ending in a hard edge: strong where the icons sit,
+    // then dissolving into the cover so no flat bar shows (DESIGN §3: icons never sit on bare artwork).
+    val top = max(POSTER_TOP_SCRIM_ALPHA, scrim)
     Spacer(
         Modifier
             .fillMaxWidth()
             .height(POSTER_TOP_SCRIM_HEIGHT)
             .align(Alignment.TopCenter)
-            .background(surface.copy(alpha = max(POSTER_TOP_SCRIM_ALPHA, scrim))),
+            .background(
+                Brush.verticalGradient(
+                    0f to surface.copy(alpha = top),
+                    0.6f to surface.copy(alpha = top * 0.8f),
+                    0.8f to surface.copy(alpha = top * 0.35f),
+                    1f to Color.Transparent,
+                ),
+            ),
     )
 }
 
