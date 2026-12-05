@@ -67,6 +67,7 @@ object SettingsWhitelist {
     // `online_features_enabled` and the `online_feature_*` switches are absent on purpose: network access is a
     // per-device consent, so a restored backup must never turn online features on; every device starts with them off.
     // (`auto_check_updates`, the update check's own switch, predates this and stays whitelisted.)
+    // `remember_position_minutes` is absent too: per device, like the positions themselves (a separate local file).
     // `play_event_retention_months` is absent as well: the `play_events` table is not in backup v1, so neither is its setting.
     // Deliberately absent: native-only keys such as `skip_silence`, `fade_between_songs_seconds` and the Jam's
     // `jam_speaker_delay_ms` and `jam_warm_discovery`. The speaker delay depends on this phone's speaker or

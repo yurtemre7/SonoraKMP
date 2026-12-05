@@ -41,6 +41,16 @@ join as guests (8 phones in all).
   start it again, so music never comes out of the phone's speaker by surprise. The Jam line says "Paused. Tap
   play to rejoin"; play (shown even when the host does not let guests pause) rejoins the host where it is now.
   If the phone resumes by itself when the headphones come back ("Resume on connect"), it simply plays on.
+- **Pass the aux**: on the host's Jam screen, the headphones button next to a guest hands that guest
+  the aux: they can add songs and play, pause and skip whatever the two guest options say. One guest holds it at a
+  time (passing it to another takes it from the first); tap the button again to take it back. Removing the guest
+  takes it back, and a guest that drops keeps it for its 30 s reconnect. A guest on a build that does not know the
+  aux gets no extra controls (the host's checks still apply).
+- **Recap**: when a Jam ends (the host ends it, the host is gone, or you leave), a sheet shows who was there, how long
+  it ran and the songs that played, in order. It exists only in memory on your phone: nothing is uploaded or stored,
+  and closing it forgets it. "Save as playlist" makes a local playlist of the played songs this phone has. A guest
+  sees the host and itself in the list (guests do not learn each other's names). Nothing shows for a Jam with no
+  songs and nobody else.
 - **Ending**: the host taps End Jam. Guests finish the current song, then see
   "Jam ended". The host can also remove a single guest.
 
@@ -94,6 +104,7 @@ join as guests (8 phones in all).
 
 Unit tests cannot cover audio routes or speakers; before a release, try on two or more phones:
 
+- Pass the aux to a guest (add, skip, pause work; take it back; they stop); recap sheet on host and guest.
 - Start, join, play, pause and skip; songs a guest lacks stay silent; End Jam.
 - **Unplug headphones while a guest**: the guest stays paused (nothing from the
   phone's speaker) through the host's next song; play rejoins; "Resume on connect"

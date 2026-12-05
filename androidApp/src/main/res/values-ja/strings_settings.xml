@@ -132,6 +132,9 @@
     <string name="settings_keep_playing_subtitle">履歴からアプリをスワイプして閉じても音楽が止まりません</string>
     <string name="settings_restore_last">最後の曲を記憶する</string>
     <string name="settings_restore_last_subtitle">起動時に最後に聴いていた曲とキューを復元します</string>
+    <string name="settings_remember_position">再生位置を記憶</string>
+    <string name="settings_remember_position_subtitle">オーディオブックやポッドキャストなどの長い曲は、前回の続きから再生します。この長さ以上の曲が対象です。</string>
+    <string name="settings_remember_position_never">しない</string>
     <string name="settings_replay_gain">音量の均一化</string>
     <string name="settings_replay_gain_subtitle">ReplayGainタグを使い、曲ごとの音量差を抑えます</string>
     <string name="settings_replay_gain_off">オフ</string>
