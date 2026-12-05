@@ -60,12 +60,13 @@ object TagFileAccess {
     }
 
     /**
-     * Writes [edit] into the file behind [uri], changing only fields that differ from [baseline]. Returns the
+     * Writes [edit] into the file behind [uri], changing only fields that differ from [baseline] (plus the front
+     * cover when [cover] is set, e.g. one the user picked from the Cover Art Archive). Returns the
      * failure, or null on success. The untouched original is kept in a temp copy until the new bytes are fully
      * written; if writing fails midway it is written back, and if even that fails it is kept (in `tag_recovery/`,
      * or where it already is if that copy fails too).
      */
-    suspend fun write(context: Context, uri: Uri, path: String, edit: TagEdit, baseline: TagEdit): Throwable? =
+    suspend fun write(context: Context, uri: Uri, path: String, edit: TagEdit, baseline: TagEdit, cover: ByteArray? = null): Throwable? =
         withContext(Dispatchers.IO) {
             val ext = path.substringAfterLast('.', "")
             var original: File? = null
@@ -75,7 +76,7 @@ object TagFileAccess {
                 original = copyOut(context, uri, ext) ?: return@withContext IllegalStateException("cannot read file")
                 edited = File.createTempFile("tagedit_", if (ext.isEmpty()) null else ".$ext", context.cacheDir)
                 original.copyTo(edited, overwrite = true)
-                TagWriter.write(edited, edit, baseline) // throws on unsupported/damaged files; the original is untouched until here
+                TagWriter.write(edited, edit, baseline, cover) // throws on unsupported/damaged files; the original is untouched until here
                 try {
                     overwrite(context, uri, edited)
                 } catch (t: Throwable) {

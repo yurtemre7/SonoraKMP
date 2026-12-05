@@ -35,6 +35,9 @@ import de.yurtemre.sonora.jam.JamUiState
 import de.yurtemre.sonora.permissions.MediaPermissions
 import de.yurtemre.sonora.shared.jam.JamSettings
 import de.yurtemre.sonora.ui.components.ConfirmDialog
+import de.yurtemre.sonora.ui.join.JoinKind
+import de.yurtemre.sonora.ui.join.JoinLink
+import de.yurtemre.sonora.ui.join.QrScanScreen
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
@@ -122,6 +125,8 @@ fun JamRoute(join: Boolean, host: JamSettings?, onBack: () -> Unit, onOpenPlayer
         }
     }
 
+    var scanning by rememberSaveable { mutableStateOf(false) }
+
     BackHandler(enabled = screen == JamScreen.Join) {
         when {
             state == JamUiState.Joining -> vm.cancelJoin()
@@ -129,6 +134,9 @@ fun JamRoute(join: Boolean, host: JamSettings?, onBack: () -> Unit, onOpenPlayer
             else -> vm.closeJoin()
         }
     }
+
+    // After the join form's own handler, so it wins: back closes the scanner first.
+    BackHandler(enabled = scanning && screen == JamScreen.Join) { scanning = false }
 
     Box(Modifier.fillMaxSize()) {
     when (screen) {
@@ -138,11 +146,23 @@ fun JamRoute(join: Boolean, host: JamSettings?, onBack: () -> Unit, onOpenPlayer
             onJoin = { withPermissions(ACTION_JOIN) },
             onBack = onBack,
         )
-        JamScreen.Join -> JamJoinScreen(
-            joinUi,
-            JamJoinActions(vm::select, vm::setManualText, vm::toggleManual, vm::setCode, vm::submit),
-            onBack = { if (join) onBack() else vm.closeJoin() },
-        )
+        JamScreen.Join -> if (scanning) {
+            QrScanScreen(
+                kind = JoinKind.Jam,
+                onLink = { link ->
+                    scanning = false
+                    (link as? JoinLink.Jam)?.let(vm::joinFromQr)
+                },
+                onManual = { scanning = false },
+                onBack = { scanning = false },
+            )
+        } else {
+            JamJoinScreen(
+                joinUi,
+                JamJoinActions(vm::select, vm::setManualText, vm::toggleManual, vm::setCode, vm::submit, onScanQr = { scanning = true }),
+                onBack = { if (join) onBack() else vm.closeJoin() },
+            )
+        }
         JamScreen.Host -> (state as? JamUiState.Hosting)?.let { s ->
             JamHostScreen(
                 s,

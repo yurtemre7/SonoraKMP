@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mb_lookup_button">Look up on MusicBrainz</string>
+    <string name="mb_lookup_busy">Looking up…</string>
+    <string name="mb_lookup_online_off">Online lookup is switched off. Turn on Online features and Metadata lookup in Settings to search MusicBrainz.</string>
+    <string name="mb_lookup_open_settings">Open Online features</string>
+    <string name="mb_lookup_privacy_note">Sends this song’s title, artist and album to musicbrainz.org. Nothing is written until you save.</string>
+    <string name="mb_lookup_pick">Pick a match to fill in the fields above</string>
+    <string name="mb_lookup_not_found">MusicBrainz has no match for this song.</string>
+    <string name="mb_lookup_failed">Could not reach MusicBrainz. Try again later.</string>
+    <string name="mb_lookup_applied">Fields filled in from MusicBrainz. Review them, then save.</string>
+    <string name="mb_cover_button">Find cover</string>
+    <string name="mb_cover_busy">Finding covers…</string>
+    <string name="mb_cover_online_off">Cover art lookup is switched off. Turn on Cover art in Settings › Online features to search the Cover Art Archive.</string>
+    <string name="mb_cover_privacy_note">Sends the release ID to coverartarchive.org; images are downloaded from archive.org.</string>
+    <string name="mb_cover_pick">Tap a cover to embed it when you save</string>
+    <string name="mb_cover_not_found">The Cover Art Archive has no front cover for this release.</string>
+    <string name="mb_cover_failed">Could not reach the Cover Art Archive. Try again later.</string>
+    <string name="mb_cover_chosen">This cover will be embedded in the file when you save.</string>
+    <string name="mb_cover_remove">Don’t use it</string>
+    <string name="mb_cover_thumb_description">Front cover option</string>
+    <string name="mb_credit">Data from MusicBrainz / Cover Art Archive</string>
+</resources>

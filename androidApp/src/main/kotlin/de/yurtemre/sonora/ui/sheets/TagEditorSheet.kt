@@ -67,6 +67,8 @@ fun TagEditorSheet(song: Song, onDismiss: () -> Unit, onSaved: () -> Unit) {
     var saving by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<Int?>(null) }
     var showErrors by remember { mutableStateOf(false) }
+    // Front cover picked from the Cover Art Archive; embedded together with the tags on save.
+    var pendingCover by remember { mutableStateOf<ByteArray?>(null) }
 
     LaunchedEffect(song.id) {
         val u = TagFileAccess.uriFor(context, song.filePath)
@@ -90,11 +92,12 @@ fun TagEditorSheet(song: Song, onDismiss: () -> Unit, onSaved: () -> Unit) {
         val base = baseline ?: return
         saving = true
         val submitted = edit
+        val submittedCover = pendingCover
         scope.launch {
             // File write, scan wait and Room update commit together: a recreated activity must not cancel
             // the save between the file and the library.
             val result = withContext(NonCancellable) {
-                val failure = TagFileAccess.write(context, u, song.filePath, submitted.normalized(), base)
+                val failure = TagFileAccess.write(context, u, song.filePath, submitted.normalized(), base, submittedCover)
                 if (failure != null) return@withContext SaveResult.FileFailed
                 // The file now holds `submitted`: retries must diff against it, not the stale load.
                 baseline = submitted.normalized()
@@ -145,6 +148,25 @@ fun TagEditorSheet(song: Song, onDismiss: () -> Unit, onSaved: () -> Unit) {
                 Field(R.string.sheets_info_disc_label, edit.disc, enabled, err == TagEdit.Error.BadDisc, R.string.tag_edit_error_number, number = true, modifier = Modifier.weight(1f)) { edit = edit.copy(disc = it) }
             }
             Field(R.string.tag_edit_lyrics, edit.lyrics, enabled, singleLine = false) { edit = edit.copy(lyrics = it) }
+            TagLookupSection(
+                song = song,
+                edit = edit,
+                enabled = enabled,
+                coverChosen = pendingCover != null,
+                onApply = { c ->
+                    // Prefill only; nothing is written until Save. Track/disc only when MusicBrainz knows them.
+                    edit = edit.copy(
+                        title = c.title,
+                        artist = c.artist.ifBlank { edit.artist },
+                        album = c.album.ifBlank { edit.album },
+                        year = c.year?.toString() ?: edit.year,
+                        track = c.track?.toString() ?: edit.track,
+                        disc = c.disc?.toString() ?: edit.disc,
+                    )
+                },
+                onCoverChosen = { pendingCover = it },
+                onNavigateAway = onDismiss,
+            )
             message?.let { Text(stringResource(it), color = androidx.compose.material3.MaterialTheme.colorScheme.error) }
             Row(Modifier.fillMaxWidth().padding(bottom = 16.dp).navigationBarsPadding(), horizontalArrangement = Arrangement.End) {
                 TextButton(onClick = onDismiss, enabled = !saving) { Text(stringResource(R.string.tag_edit_cancel)) }

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mb_lookup_button">MusicBrainz’de ara</string>
+    <string name="mb_lookup_busy">Aranıyor…</string>
+    <string name="mb_lookup_online_off">Çevrimiçi arama kapalı. MusicBrainz’de aramak için Ayarlar’da Çevrimiçi özellikleri ve Meta veri aramasını açın.</string>
+    <string name="mb_lookup_open_settings">Çevrimiçi özellikleri aç</string>
+    <string name="mb_lookup_privacy_note">Bu şarkının adı, sanatçısı ve albümü musicbrainz.org’a gönderilir. Siz kaydedene kadar hiçbir şey yazılmaz.</string>
+    <string name="mb_lookup_pick">Yukarıdaki alanları doldurmak için bir eşleşme seçin</string>
+    <string name="mb_lookup_not_found">MusicBrainz’de bu şarkı için eşleşme yok.</string>
+    <string name="mb_lookup_failed">MusicBrainz’e ulaşılamadı. Daha sonra tekrar deneyin.</string>
+    <string name="mb_lookup_applied">Alanlar MusicBrainz’den dolduruldu. Gözden geçirip kaydedin.</string>
+    <string name="mb_cover_button">Kapak bul</string>
+    <string name="mb_cover_busy">Kapaklar aranıyor…</string>
+    <string name="mb_cover_online_off">Kapak arama kapalı. Cover Art Archive’de aramak için Ayarlar › Çevrimiçi özellikler’de Kapak görselini açın.</string>
+    <string name="mb_cover_privacy_note">Sürüm kimliği coverartarchive.org’a gönderilir; görseller archive.org’dan indirilir.</string>
+    <string name="mb_cover_pick">Kaydettiğinizde dosyaya gömülmesi için bir kapağa dokunun</string>
+    <string name="mb_cover_not_found">Cover Art Archive’de bu sürüm için ön kapak yok.</string>
+    <string name="mb_cover_failed">Cover Art Archive’e ulaşılamadı. Daha sonra tekrar deneyin.</string>
+    <string name="mb_cover_chosen">Kaydettiğinizde bu kapak dosyaya gömülür.</string>
+    <string name="mb_cover_remove">Kullanma</string>
+    <string name="mb_cover_thumb_description">Ön kapak seçeneği</string>
+    <string name="mb_credit">Veriler: MusicBrainz / Cover Art Archive</string>
+</resources>

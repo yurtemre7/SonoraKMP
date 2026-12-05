@@ -32,12 +32,12 @@ Status: **Planned** · **Done** · Idea (not requested yet) · Not planned (deci
 | Smart shuffle (weights skips, favourites and recency; avoids back-to-back artists) | Done | settings → Playback |
 | Jam: synchronized playback on up to 8 phones on the same Wi-Fi (6-digit code, each phone plays its own copy) | Done | settings → Jam, Now Playing menu, weekly mix; see [JAM.md](JAM.md) |
 | Jam: stream or fetch songs a guest lacks (via device sync) | Idea | today such songs show as "Not on this phone" and are skipped on that phone |
-| Jam: QR-code joining | Planned | optional camera scan of a QR that carries the code and host (ROADMAP rank 20); the 6-digit code stays the fallback |
+| Jam and device sync: QR-code joining | Done | host shows a QR with address + the same 6-digit code, guest scans it (optional CAMERA, only while the scanner is open); typing the code stays the fallback (ROADMAP rank 20, SPEC D-76) |
 | Jam: host seek mirrored mid-song | Idea | guests correct at the next pause or song change, by design (sound quality over sync) |
 | Remember position for long files (audiobooks, podcasts) | Idea | |
 | Quick Settings tile for play/pause | Done | shows the song title while playing; opens the app when nothing is loaded (ROADMAP rank 26) |
 | Sleep timer by number of songs (2, 3, 5, 10) | Done | #23 |
-| Sleep timer until the end of the album | Idea | "finish this song" and song counts exist |
+| Sleep timer until the end of the album | Done | switch in the sleep sheet; counts the contiguous album run left in the queue and runs as a song-count timer |
 | Android Auto / media-browser service | Not planned | dropped on purpose (D-52); not wanted |
 | Chromecast / casting | Not planned | decided against: needs Google Play services and the network |
 

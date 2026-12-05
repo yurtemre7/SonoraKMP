@@ -23,7 +23,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.yurtemre.sonora.R
+import de.yurtemre.sonora.devicesync.DeviceSyncDiscovery
 import de.yurtemre.sonora.devicesync.DeviceSyncState
+import de.yurtemre.sonora.ui.join.JoinLink
+import de.yurtemre.sonora.ui.join.JoinQrCard
 import de.yurtemre.sonora.shared.devicesync.DeviceSyncServer
 import de.yurtemre.sonora.shared.devicesync.ServerState
 import de.yurtemre.sonora.shared.repo.api.Clock
@@ -43,6 +46,13 @@ internal fun DeviceSyncSenderScreen(state: DeviceSyncState.Sending, onStop: () -
             item(key = "code") { CodeCard(state.code, state.codeExpiresAtMs) }
             if (server is ServerState.Failed) {
                 item(key = "mismatch") { MismatchNote(server) }
+            }
+            state.address?.let { address ->
+                DeviceSyncDiscovery.parseManual(address)?.let { (host, port) ->
+                    item(key = "qr") {
+                        JoinQrCard(JoinLink.DeviceSync(host, port, state.code), stringResource(R.string.qrjoin_sync_desc))
+                    }
+                }
             }
             item(key = "instructions") { SettingsNote(stringResource(R.string.devicesync_sender_instructions)) }
         }
