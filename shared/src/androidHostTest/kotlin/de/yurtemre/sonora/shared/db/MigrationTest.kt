@@ -49,14 +49,14 @@ class MigrationTest {
         }
     }
 
-    /** Only the 3 to 4 step runs: v3 song_stats rows keep their data and gain zeroed slot counters. */
+    /** Only the 3 to 4 (and 4 to 5) steps run: v3 song_stats rows keep their data and gain zeroed slot counters. */
     @Test
     fun v3StatsGainSlotColumnsViaMigration3To4() = runBlocking {
         val file = File.createTempFile("sonora-migration-v3", ".db").also { it.delete() }
         try {
             createFromSchema(file, 3)
             val db = Room.databaseBuilder<SonoraDatabase>(HostContext, file.path)
-                .addMigrations(MIGRATION_3_4)
+                .addMigrations(MIGRATION_3_4, MIGRATION_4_5)
                 .setDriver(BundledSQLiteDriver())
                 .setQueryCoroutineContext(Dispatchers.IO)
                 .build()
