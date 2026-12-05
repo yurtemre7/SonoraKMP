@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.StateFlow
 
 /** Song library cache in Room `songs` (SPEC §5.2, LIB-03..07). */
 interface LibraryRepository {
-    /** All songs with favorite fields joined (LIB-20). */
+    /** All songs with favorite fields joined (LIB-20). Hot and shared: one upstream for all collectors, replays the latest list. */
     val songs: Flow<List<Song>>
     /** LIB-07: artist nameLower → image path. */
     val artistImages: Flow<Map<String, String>>
