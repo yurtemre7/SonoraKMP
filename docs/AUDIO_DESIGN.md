@@ -88,7 +88,7 @@ in the PR description and CHANGELOG ("needs device check"). Never claim on-devic
   UTF-8 +- BOM, fallback Shift-JIS then windows-1252 by validity heuristic; track i ends at i+1 INDEX 01. Discovery limited to SAF trees picked
   with `FolderPicker`. `cue_tracks` table; virtual songs replace the parent with a "show as single file" toggle; virtual ids in their own
   (negative) id space. Chapters (MP4/ID3 CHAP) reuse `cue_tracks` with source=chapter (separate PR).
-- Built in 5d (see SPEC D-86): CUE track transitions are NOT sample-gapless; every virtual track is a separate clipped item.
+- Built in 5d (see SPEC D-87): CUE track transitions are NOT sample-gapless; every virtual track is a separate clipped item.
 - PRs: 5a CueParser + encoding + tests; 5b clip fields + `song_cues` (user-set only) + SongInfo UI; 5c skip suggestions; 5d `cue_tracks` + SAF
   discovery + library integration; 5e CHAP.
 - Unverified: virtual-track transitions are NOT sample-gapless (each clipped item re-seeks); measure before claiming gapless for CUE

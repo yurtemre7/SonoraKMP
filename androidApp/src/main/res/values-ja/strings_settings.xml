@@ -161,6 +161,8 @@
     <string name="settings_smart_shuffle_subtitle">スキップの少ない曲やお気に入りを多めに再生し、同じアーティストが続けて流れないようにします</string>
     <string name="settings_fade_songs">曲間のフェード</string>
     <string name="settings_fade_songs_subtitle">曲の終わりをフェードアウトし、次の曲をフェードインします。曲は重なりません。</string>
+    <string name="settings_overlap_crossfade">オーバーラップ(試験的)</string>
+    <string name="settings_overlap_crossfade_subtitle">「曲間のフェード」を設定している場合、曲の終わりに次の曲の始まりを重ねて再生します。試験的な機能で、端末によっては音が乱れることがあります。同じアルバムの曲は途切れなく続きます。</string>
     <string name="settings_finish_song">今の曲を最後まで再生</string>
     <string name="settings_finish_song_subtitle">曲が終わるのを待ってから停止します</string>
     <string name="settings_start_page">最初に開くタブ</string>

@@ -58,6 +58,7 @@ object SettingsKeys {
     val PLAY_EVENT_RETENTION_MONTHS = intPreferencesKey("play_event_retention_months")
     /** Native-only. */
     val FADE_BETWEEN_SONGS_SECONDS = intPreferencesKey("fade_between_songs_seconds")
+    val OVERLAP_CROSSFADE = booleanPreferencesKey("overlap_crossfade")
     /** Native-only and per device: never in backups (see `SettingsWhitelist`). */
     val JAM_SPEAKER_DELAY_MS = intPreferencesKey("jam_speaker_delay_ms")
     val JAM_WARM_DISCOVERY = booleanPreferencesKey("jam_warm_discovery")

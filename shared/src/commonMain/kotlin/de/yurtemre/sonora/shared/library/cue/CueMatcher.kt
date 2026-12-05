@@ -3,7 +3,7 @@ package de.yurtemre.sonora.shared.library.cue
 import de.yurtemre.sonora.shared.model.Song
 
 /**
- * Finds the library song a CUE sheet's FILE entry names. Only single-FILE sheets are matched (D-86).
+ * Finds the library song a CUE sheet's FILE entry names. Only single-FILE sheets are matched (D-87).
  * Order: the FILE path next to the sheet, then the same name without extension in that folder (sheets
  * often say `.wav` for a `.flac`), then the sheet's own name without extension. Comparison ignores case and
  * the slash style; an ambiguous name matches nothing.

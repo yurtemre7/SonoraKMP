@@ -326,6 +326,9 @@ class QueueController(
         gains?.setCurrent(GainMath.compose(song?.replayGain, replayGainMode, preampDb))
     }
 
+    /** Gain the gain stage would apply to [item] right now (ReplayGain mode and preamp); used by the crossfade tail player. */
+    fun gainFor(item: MediaItem): Gain = GainMath.compose(replayGainOf(item), replayGainMode, preampDb)
+
     private fun refreshGains() {
         if (gains == null) return
         rebuildGainMap(player.wrappedPlayer.currentTimeline)
