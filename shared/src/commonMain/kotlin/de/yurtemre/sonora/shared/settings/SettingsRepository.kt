@@ -107,6 +107,8 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
     suspend fun setParametricEqProfile(v: String?) = put {
         if (v == null) it.remove(K.PARAMETRIC_EQ_PROFILE) else it[K.PARAMETRIC_EQ_PROFILE] = v
     }
+    suspend fun setCrossfeedStrength(v: CrossfeedStrength) = put { it[K.CROSSFEED_STRENGTH] = v.storageName }
+    suspend fun setCrossfeedHeadphonesOnly(v: Boolean) = put { it[K.CROSSFEED_HEADPHONES_ONLY] = v }
 
     // ---- Library / display ----
     suspend fun setFilterTitleFeatures(v: Boolean) = put { it[K.FILTER_TITLE_FEATURES] = v }
@@ -284,6 +286,8 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
                 },
                 parametricEqEnabled = p[K.PARAMETRIC_EQ_ENABLED] ?: d.parametricEqEnabled,
                 parametricEqProfile = p[K.PARAMETRIC_EQ_PROFILE],
+                crossfeedStrength = CrossfeedStrength.fromStorage(p[K.CROSSFEED_STRENGTH]),
+                crossfeedHeadphonesOnly = p[K.CROSSFEED_HEADPHONES_ONLY] ?: d.crossfeedHeadphonesOnly,
                 scanFolderPath = p[K.SCAN_FOLDER_PATH],
                 scanFolderUri = p[K.SCAN_FOLDER_URI],
                 lastSyncTimestampMs = p[K.LAST_SYNC_TIMESTAMP],
