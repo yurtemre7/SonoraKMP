@@ -18,6 +18,7 @@ import java.nio.ByteOrder
 @Config(sdk = [35], application = android.app.Application::class)
 class SonoraGainProcessorTest {
     private fun run(p: SonoraGainProcessor, input: ByteBuffer): ByteBuffer {
+        p.flush() // applies the pending configuration
         p.queueInput(input)
         return p.output
     }
@@ -40,6 +41,13 @@ class SonoraGainProcessorTest {
         assertTrue(p.isActive)
     }
 
+    @Test fun outputEncodingMatchesInputWhenActive() {
+        for (enc in listOf(C.ENCODING_PCM_16BIT, C.ENCODING_PCM_FLOAT)) {
+            val p = SonoraGainProcessor().apply { gain = 0.5f }
+            assertEquals(enc, p.configure(AudioFormat(44100, 2, enc)).encoding)
+        }
+    }
+
     @Test fun rejectsUnsupportedEncoding() {
         val p = SonoraGainProcessor()
         try {
@@ -51,8 +59,7 @@ class SonoraGainProcessorTest {
 
     @Test fun passesThroughPcm16Unchanged() {
         val p = SonoraGainProcessor()
-        val out = p.configure(AudioFormat(44100, 2, C.ENCODING_PCM_16BIT))
-        assertEquals(C.ENCODING_PCM_16BIT, out.encoding)
+        p.configure(AudioFormat(44100, 2, C.ENCODING_PCM_16BIT))
         val result = run(p, shortsBuf(1000, -1000, Short.MAX_VALUE, Short.MIN_VALUE))
         val got = ShortArray(4).also { result.asShortBuffer().get(it) }
         assertArrayEquals(shortArrayOf(1000, -1000, Short.MAX_VALUE, Short.MIN_VALUE), got)
@@ -60,8 +67,7 @@ class SonoraGainProcessorTest {
 
     @Test fun passesThroughFloatUnchanged() {
         val p = SonoraGainProcessor()
-        val out = p.configure(AudioFormat(48000, 2, C.ENCODING_PCM_FLOAT))
-        assertEquals(C.ENCODING_PCM_FLOAT, out.encoding)
+        p.configure(AudioFormat(48000, 2, C.ENCODING_PCM_FLOAT))
         val result = run(p, floatsBuf(0.25f, -0.5f, 1f, -1f))
         val got = FloatArray(4).also { result.asFloatBuffer().get(it) }
         assertArrayEquals(floatArrayOf(0.25f, -0.5f, 1f, -1f), got, 0f)
