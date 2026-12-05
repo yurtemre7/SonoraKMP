@@ -46,6 +46,7 @@ enum class LibraryTab { Songs, Albums, Artists, Playlists;
 @Serializable data object SettingsQueue : NavKey
 @Serializable data object SettingsInterruptions : NavKey
 @Serializable data object SettingsSleepTimer : NavKey
+@Serializable data object SettingsBattery : NavKey
 @Serializable data object SettingsGeneral : NavKey
 @Serializable data object SettingsConnect : NavKey
 @Serializable data object SettingsData : NavKey

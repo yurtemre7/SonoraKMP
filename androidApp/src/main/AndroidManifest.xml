@@ -24,6 +24,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- Optional battery-optimisation exemption, asked only from Settings > Playback > Keep playback alive -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+
     <!-- In-app APK updates (UPD-08) -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
