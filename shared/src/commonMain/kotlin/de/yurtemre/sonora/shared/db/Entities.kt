@@ -132,6 +132,23 @@ data class StatsSummaryEntity(
     @ColumnInfo(name = "shuffle_session_starts") val shuffleSessionStarts: Int = 0,
 )
 
+/**
+ * One row per track end (roadmap rank 35; shared by the listening diary, cue points and smart shuffle).
+ * [playedMs] is the listened media time, [endPositionMs] where playback stood when the track ended,
+ * [reason] one of the PlayEndReason codes. No foreign key: rows outlive a song's re-scan.
+ * Deliberately NOT part of backup v1 (SPEC §5): it is bulky, per device and pruned by the retention setting.
+ */
+@Entity(tableName = "play_events", indices = [Index("song_id"), Index("started_at_ms")])
+data class PlayEventEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    @ColumnInfo(name = "song_id") val songId: Long,
+    @ColumnInfo(name = "started_at_ms") val startedAtMs: Long,
+    @ColumnInfo(name = "ended_at_ms") val endedAtMs: Long,
+    @ColumnInfo(name = "played_ms") val playedMs: Long,
+    @ColumnInfo(name = "end_position_ms") val endPositionMs: Long,
+    val reason: Int,
+)
+
 /** Relink projection: old id → current id for the same path. */
 data class IdRelink(
     @ColumnInfo(name = "old_id") val oldId: Long,

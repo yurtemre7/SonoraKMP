@@ -27,5 +27,18 @@ val MIGRATION_3_4: Migration = object : Migration(3, 4) {
     }
 }
 
+/** v5 adds the `play_events` history table (one row per track end). Not part of backup v1. */
+val MIGRATION_4_5: Migration = object : Migration(4, 5) {
+    override fun migrate(connection: SQLiteConnection) {
+        connection.execSQL(
+            "CREATE TABLE IF NOT EXISTS `play_events` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`song_id` INTEGER NOT NULL, `started_at_ms` INTEGER NOT NULL, `ended_at_ms` INTEGER NOT NULL, " +
+                "`played_ms` INTEGER NOT NULL, `end_position_ms` INTEGER NOT NULL, `reason` INTEGER NOT NULL)",
+        )
+        connection.execSQL("CREATE INDEX IF NOT EXISTS `index_play_events_song_id` ON `play_events` (`song_id`)")
+        connection.execSQL("CREATE INDEX IF NOT EXISTS `index_play_events_started_at_ms` ON `play_events` (`started_at_ms`)")
+    }
+}
+
 /** Every schema step since v1; playlists, favourites and stats are never dropped (D-68). */
-val SONORA_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+val SONORA_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)

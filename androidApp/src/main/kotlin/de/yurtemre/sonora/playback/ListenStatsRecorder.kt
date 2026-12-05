@@ -49,7 +49,7 @@ class ListenStatsRecorder(
 
     /** Explicit user actions the player cannot distinguish (P4-11 calls these). */
     /** [isLastItem]: the logical queue's last entry (the player's window can end before the queue does). */
-    fun onSkipNext(isLastItem: Boolean) = tracker.onSkipNext(isLastItem)
+    fun onSkipNext(isLastItem: Boolean) = tracker.onSkipNext(isLastItem, player.currentPosition)
     fun onPrevious() = tracker.onPrevious(player.currentPosition)
     fun onShuffleSessionStarted() = tracker.onShuffleSessionStarted()
 
@@ -59,7 +59,8 @@ class ListenStatsRecorder(
         tracker.onSpeedChanged(params.speed, player.currentPosition)
 
     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-        itemStarted(mediaItem, player.currentPosition)
+        val natural = reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO || reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT
+        itemStarted(mediaItem, player.currentPosition, natural)
         tracker.onPlayingChanged(player.isPlaying, player.currentPosition)
     }
 
@@ -68,19 +69,24 @@ class ListenStatsRecorder(
             // Duration becomes known once ready.
             tracker.onTimerFired(player.currentPosition)
         }
-        if (state == Player.STATE_ENDED) tracker.onTimerFired(player.duration.coerceAtLeast(player.currentPosition))
+        if (state == Player.STATE_ENDED) {
+            tracker.onTimerFired(player.duration.coerceAtLeast(player.currentPosition))
+            tracker.onPlaybackEnded()
+        }
     }
 
     override fun onPositionDiscontinuity(old: Player.PositionInfo, new: Player.PositionInfo, reason: Int) {
         if (reason == Player.DISCONTINUITY_REASON_SEEK && old.mediaItemIndex == new.mediaItemIndex) {
             tracker.onSeek(old.positionMs, new.positionMs)
+        } else if (old.mediaItemIndex != new.mediaItemIndex) {
+            tracker.onLeaving(old.positionMs) // exact end position for the play_events row of the track being left
         }
         lastPosition = new.positionMs
     }
 
-    private fun itemStarted(item: MediaItem?, positionMs: Long) {
+    private fun itemStarted(item: MediaItem?, positionMs: Long, previousEndedNaturally: Boolean = false) {
         val dur = player.duration.takeIf { it > 0 } ?: (item?.mediaMetadata?.durationMs ?: 0L)
-        tracker.onItemStarted(item?.let(songIdOf), dur, item?.let(playlistIdOf), positionMs)
+        tracker.onItemStarted(item?.let(songIdOf), dur, item?.let(playlistIdOf), positionMs, previousEndedNaturally)
     }
 
     private fun schedule(delayMs: Long?) {
@@ -106,6 +112,9 @@ class ListenStatsRecorder(
                     )
                 }
                 is StatsEvent.RecordSkip -> repo.recordSkip(event.songId)
+                is StatsEvent.RecordPlayEnd -> repo.recordPlayEvent(
+                    event.songId, event.startedAtMs, event.endedAtMs, event.playedMs, event.endPositionMs, event.reason,
+                )
                 is StatsEvent.RecordRestart -> repo.recordRestart(event.songId)
                 StatsEvent.RecordShuffleSession -> repo.recordShuffleSession()
             }

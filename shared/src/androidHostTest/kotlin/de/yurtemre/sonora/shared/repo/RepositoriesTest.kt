@@ -65,6 +65,25 @@ class RepositoriesTest {
         assertEquals(de.yurtemre.sonora.shared.repo.api.SlotPlays(morning = 2, night = 1), s.slotPlays)
     }
 
+    @Test fun playEventsInsertPruneAndRelink() = runBlocking {
+        val reasons = de.yurtemre.sonora.shared.stats.PlayEndReason.entries
+        stats.recordPlayEvent(1, 100, 200, 100, 100, reasons[0])
+        stats.recordPlayEvent(1, 5_000, 5_100, 50, 60, reasons[1])
+        stats.recordPlayEvent(2, 9_000, 9_100, 10, 10, reasons[2])
+        assertEquals(listOf(0, 1, 2), db.playEventDao().getAll().map { it.reason })
+        assertEquals(2, stats.prunePlayEvents(cutoffMs = 6_000))
+        assertEquals(1, db.playEventDao().count())
+        assertEquals(0, stats.prunePlayEvents(cutoffMs = 6_000), "nothing left below the cutoff")
+        stats.pauseRecording()
+        stats.recordPlayEvent(3, 1, 2, 1, 1, reasons[0])
+        stats.resumeRecording()
+        assertEquals(1, db.playEventDao().count(), "paused recording writes nothing")
+        stats.relinkSongIds(mapOf(2L to 9L))
+        assertEquals(9L, db.playEventDao().getAll().single().songId)
+        stats.reset()
+        assertEquals(0, db.playEventDao().count())
+    }
+
     @Test fun relinkSumsSlotPlays() = runBlocking {
         db.songDao().upsertAll(listOf(song(1, "/m/1.mp3"), song(2, "/m/2.mp3")))
         stats.recordCompleteListen(1, 10, 1, "2026-11-01", null, hour = 8)

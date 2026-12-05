@@ -75,6 +75,8 @@ class SettingsTest {
             check("jamSpeakerDelayMs", -120, ::setJamSpeakerDelayMs) { it.jamSpeakerDelayMs }
             setJamSpeakerDelayMs(900); assertEquals(500, settings.first().jamSpeakerDelayMs, "speaker delay clamps up")
             setJamSpeakerDelayMs(-900); assertEquals(-500, settings.first().jamSpeakerDelayMs, "speaker delay clamps down")
+            check("playEventRetentionMonths", 36, ::setPlayEventRetentionMonths) { it.playEventRetentionMonths }
+            setPlayEventRetentionMonths(5); assertEquals(12, settings.first().playEventRetentionMonths, "unknown retention resets to default")
             check("repeatMode", RepeatMode.entries.last(), ::setRepeatMode) { it.repeatMode }
             check("volume", 0.4, ::setVolume) { it.volume }
             check("speed", 1.25, ::setSpeed) { it.speed }

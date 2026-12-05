@@ -1,5 +1,6 @@
 package de.yurtemre.sonora.shared.repo.api
 
+import de.yurtemre.sonora.shared.stats.PlayEndReason
 import kotlinx.coroutines.flow.Flow
 
 /** Listening stats in Room (STAT-01..07); every event is one transaction (STAT-07, D-29). */
@@ -14,6 +15,10 @@ interface StatsRepository {
     suspend fun recordSkip(songId: Long)
     suspend fun recordRestart(songId: Long)
     suspend fun recordShuffleSession()
+    /** Roadmap rank 35: one `play_events` row per track end. Honours [pauseRecording]. */
+    suspend fun recordPlayEvent(songId: Long, startedAtMs: Long, endedAtMs: Long, playedMs: Long, endPositionMs: Long, reason: PlayEndReason)
+    /** Deletes events that started before [cutoffMs], in bounded batches; returns the rows removed. */
+    suspend fun prunePlayEvents(cutoffMs: Long): Int
 
     /** STAT-02: nesting counter; while paused, record calls are no-ops (restore). */
     fun pauseRecording()

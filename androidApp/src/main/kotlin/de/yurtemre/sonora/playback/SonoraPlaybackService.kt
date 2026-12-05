@@ -58,6 +58,7 @@ import de.yurtemre.sonora.shared.repo.api.LibraryRepository
 import de.yurtemre.sonora.shared.repo.api.SongStats
 import de.yurtemre.sonora.shared.repo.api.StatsRepository
 import de.yurtemre.sonora.shared.settings.PlaybackStateStore
+import de.yurtemre.sonora.shared.stats.PlayEventRetention
 import de.yurtemre.sonora.shared.settings.SavedPlaybackState
 import de.yurtemre.sonora.shared.settings.SettingsRepository
 import de.yurtemre.sonora.widget.WidgetActions
@@ -229,6 +230,9 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
 
         scope.launch {
             settingsRepo.settings.first().let {
+                // Bounded delete of play history past the retention window (once per start).
+                PlayEventRetention.cutoffMs(System.currentTimeMillis(), it.playEventRetentionMonths)
+                    ?.let { cutoff -> runCatching { stats.prunePlayEvents(cutoff) } }
                 player.volumes.userVolume = it.volume
                 queue.restoreRepeat(it.repeatMode)
             }
