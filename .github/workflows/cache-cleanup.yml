@@ -9,7 +9,8 @@ on:
     types: [completed]
     branches: [main]
   # Closed PRs: their caches can never be restored again.
-  pull_request_target:
+  # (pull_request, not pull_request_target: the latter fails at startup here.)
+  pull_request:
     types: [closed]
   # Safety net for idle entries.
   schedule:
@@ -35,6 +36,8 @@ jobs:
     name: Prune caches
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # Fork PRs get a read-only token; their caches live in the fork's own scope anyway.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     steps:
       # Checks out the default branch only (the script, never PR code).
       - uses: actions/checkout@v7
@@ -53,5 +56,5 @@ jobs:
           set -euo pipefail
           args=()
           [[ "$DRY_RUN" == "true" ]] && args+=(--dry-run)
-          [[ "$EVENT" == "pull_request_target" ]] && args+=(--pr "$PR_NUMBER")
+          [[ "$EVENT" == "pull_request" ]] && args+=(--pr "$PR_NUMBER")
           bash scripts/prune_caches.sh "${args[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
