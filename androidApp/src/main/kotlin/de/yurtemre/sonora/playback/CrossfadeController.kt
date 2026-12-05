@@ -24,7 +24,7 @@ import kotlinx.coroutines.launch
 data class CrossfadeConditions(val jamGuest: Boolean = false, val sleepTimerRemainingMs: Long? = null)
 
 /**
- * EXPERIMENTAL overlapping crossfade (docs/AUDIO_DESIGN.md section 2, D-85); off unless [configure] enables it.
+ * EXPERIMENTAL overlapping crossfade (docs/AUDIO_DESIGN.md section 2, D-86); off unless [configure] enables it.
  *
  * The [primary] player stays the session player. For each natural transition that [CrossfadePolicy.decide] allows:
  *  - at T-(fade+5 s) a second, short-lived ExoPlayer (the tail) is built from the same factory with

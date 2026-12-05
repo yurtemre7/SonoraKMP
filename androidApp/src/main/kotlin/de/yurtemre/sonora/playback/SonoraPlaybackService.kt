@@ -252,7 +252,7 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
         ).also { it.start() }
         widget = WidgetUpdater(this, player)
         sleepTimer = SleepTimer(scope, host, SleepTimerNotifier(this, ComponentName(this, SonoraPlaybackService::class.java)))
-        // EXPERIMENTAL overlap (D-85): idle unless the setting is on; see CrossfadeController.
+        // EXPERIMENTAL overlap (D-86): idle unless the setting is on; see CrossfadeController.
         crossfade = CrossfadeController(
             this, exo, player.volumes, fader, scope,
             songOf = { item ->
