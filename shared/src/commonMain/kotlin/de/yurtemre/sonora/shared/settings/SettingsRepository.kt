@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import de.yurtemre.sonora.shared.audio.TransitionFade
+import de.yurtemre.sonora.shared.library.GridZoom
 import de.yurtemre.sonora.shared.model.*
 import de.yurtemre.sonora.shared.net.OnlineFeature
 import de.yurtemre.sonora.shared.settings.SettingsKeys as K
@@ -57,6 +58,8 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
     }
 
     suspend fun setHomeLayout(v: List<HomeSectionState>) = put { it[K.HOME_LAYOUT] = HomeLayout.serialize(v) }
+
+    suspend fun setGridColumns(v: Int) = put { it[K.GRID_COLUMNS] = GridZoom.normalize(v) }
 
     // ---- Playback ----
     suspend fun setKeepPlayingOnClose(v: Boolean) = put { it[K.KEEP_PLAYING_ON_CLOSE] = v }
@@ -203,6 +206,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
                 defaultStartPage = (p[K.DEFAULT_START_PAGE] ?: d.defaultStartPage).coerceIn(0, 3),
                 startOnHome = p[K.START_ON_HOME] ?: d.startOnHome,
                 homeLayout = HomeLayout.parse(p[K.HOME_LAYOUT]),
+                gridColumns = GridZoom.normalize(p[K.GRID_COLUMNS]),
                 keepPlayingOnClose = p[K.KEEP_PLAYING_ON_CLOSE] ?: d.keepPlayingOnClose,
                 restoreLastPlayedSong = p[K.RESTORE_LAST_PLAYED_SONG] ?: d.restoreLastPlayedSong,
                 replayGainMode = ReplayGainMode.fromStorage(p[K.REPLAY_GAIN_MODE]),

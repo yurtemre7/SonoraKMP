@@ -7,6 +7,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.aspectRatio
@@ -35,6 +36,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,6 +55,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.yurtemre.sonora.R
 import de.yurtemre.sonora.playback.api.PlaybackConnection
 import de.yurtemre.sonora.shared.library.AlbumGrouper
+import de.yurtemre.sonora.shared.library.GridZoom
+import de.yurtemre.sonora.shared.settings.SettingsRepository
+import de.yurtemre.sonora.ui.components.pinchToZoomColumns
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import de.yurtemre.sonora.shared.library.ScrollSection
 import de.yurtemre.sonora.shared.model.AlbumGroup
 import de.yurtemre.sonora.shared.model.AlbumSort
@@ -105,7 +112,7 @@ fun AlbumsTab(state: HomeTabState, snackbar: SnackbarHostState, onOpen: (AlbumGr
             subtitle = stringResource(R.string.library_no_match_subtitle, state.query.trim()),
             modifier = Modifier.fillMaxSize(),
         )
-        else -> Box(Modifier.fillMaxSize()) {
+        else -> BoxWithConstraints(Modifier.fillMaxSize()) {
             val bins = remember(albums, sort) {
                 binsOf(albums) {
                     when (sort) {
@@ -118,14 +125,26 @@ fun AlbumsTab(state: HomeTabState, snackbar: SnackbarHostState, onOpen: (AlbumGr
             }
             val labels = bins.map { binLabel(it.key) }
             val starts = remember(bins) { binStarts(bins) }
-            // 160 dp minimum → 2 columns on phones, 3–4 on medium widths (DESIGN §7).
+            // Automatic: 160 dp minimum → 2 columns on phones, 3–4 on medium widths (DESIGN §7). A pinch sets 2–5 columns.
+            val autoColumns = GridZoom.clamp(((maxWidth - 32.dp + 12.dp) / (160.dp + 12.dp)).toInt())
+            val haptics = LocalHapticFeedback.current
+            val settings = koinInject<SettingsRepository>()
+            val stored by remember(settings) { settings.settings.map { it.gridColumns }.distinctUntilChanged() }
+                .collectAsStateWithLifecycle(GridZoom.AUTO)
+            val currentColumns by rememberUpdatedState(if (stored == GridZoom.AUTO) autoColumns else stored)
             LazyVerticalGrid(
-                columns = GridCells.Adaptive(160.dp),
+                columns = if (stored == GridZoom.AUTO) GridCells.Adaptive(160.dp) else GridCells.Fixed(stored),
                 state = gridState,
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().pinchToZoomColumns {
+                    val next = GridZoom.step(currentColumns, it)
+                    if (next != currentColumns) {
+                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                        scope.launch { settings.setGridColumns(next) }
+                    }
+                },
             ) {
                 bins.forEach { bin ->
                 items(bin.items, key = { it.key() }) { album ->

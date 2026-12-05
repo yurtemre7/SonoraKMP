@@ -54,6 +54,8 @@ class SettingsTest {
             setStartView(home = false, page = 9)
             assertEquals(3, settings.first().defaultStartPage, "setStartView clamp")
             check("homeLayout", HomeLayout.default.reversed().mapIndexed { i, st -> st.copy(visible = i % 2 == 0) }, ::setHomeLayout) { it.homeLayout }
+            check("gridColumns", 4, ::setGridColumns) { it.gridColumns }
+            setGridColumns(9); assertEquals(5, settings.first().gridColumns, "grid clamp")
             check("keepPlayingOnClose", true, ::setKeepPlayingOnClose) { it.keepPlayingOnClose }
             check("restoreLastPlayedSong", false, ::setRestoreLastPlayedSong) { it.restoreLastPlayedSong }
             check("replayGainMode", ReplayGainMode.entries.last(), ::setReplayGainMode) { it.replayGainMode }
