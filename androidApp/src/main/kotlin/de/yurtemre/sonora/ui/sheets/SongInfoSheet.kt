@@ -47,6 +47,7 @@ import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -124,10 +125,11 @@ fun SongInfoSheet(song: Song, onDismiss: () -> Unit) {
         val fmt = song.format?.takeIf { it.isNotBlank() } ?: song.filePath.substringAfterLast('.', "").takeIf { it.isNotBlank() }
         fmt?.let { add(InfoRow(stringResource(R.string.sheets_info_format_label), it.uppercase(Locale.ROOT))) }
     }
+    val resources = LocalResources.current
     val decoder by koinInject<DecoderInfoBus>().state.collectAsState()
     val decoderRow = decoder?.takeIf { it.songId == song.id }?.display(
-        platform = { context.getString(R.string.sheets_info_decoder_platform, it) },
-        ffmpeg = { context.getString(R.string.sheets_info_decoder_ffmpeg, it) },
+        platform = { resources.getString(R.string.sheets_info_decoder_platform, it) },
+        ffmpeg = { resources.getString(R.string.sheets_info_decoder_ffmpeg, it) },
     )
     val rg = song.replayGain
     val audio = buildList {
