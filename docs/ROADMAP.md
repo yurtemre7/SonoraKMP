@@ -1,0 +1,269 @@
+# SonoraKMP roadmap
+
+One priority-ranked list of everything proposed for SonoraKMP after 1.0: audit fixes, offline features,
+parity gaps and opt-in online features. It replaces scattered backlog notes in `FEATURE_IDEAS.md` for
+planning purposes (that file stays the status board for shipped work). Last reviewed 2026-12-05.
+
+Ground rules from the owner, which every item below must follow:
+
+- **Sideloaded, not on Google Play.** Any Android permission is fine if the app shows a short rationale
+  screen before asking (what it is for, what happens if you say no).
+- **Battery comes first.** Heavy work (scans, analysis, batch lookups) runs only through WorkManager with
+  `setRequiresCharging(true)` + `setRequiresDeviceIdle(true)` (API 23+), and online batches also with
+  `NetworkType.UNMETERED`. Nothing heavy runs during playback on battery.
+- **Offline by default.** Online features are opt-in, off by default, behind one global *Online features*
+  switch plus a switch per feature, each with a "what is sent where" note. The app stays fully usable offline.
+- **No owner-run servers, no accounts the owner must host.** Third-party accounts (ListenBrainz, Last.fm)
+  are the user's own and optional.
+- **Out:** Android Auto (D-52) and Chromecast. See [Rejected / not planned](#6-rejected--not-planned).
+
+---
+
+## 1. How to read this
+
+Each item is scored 1-5 on four axes; the **Score** is their sum (max 20).
+
+| Axis | 5 means | 1 means |
+| --- | --- | --- |
+| **Value** | most users notice it weekly | niche or invisible |
+| **Fit** | strengthens privacy-first, offline, Sleeve identity | generic or pulls toward online/cloud |
+| **Unblocks** | gates other items or removes a real risk (data loss, crash, privacy leak) | stands alone |
+| **Effort** (inverse) | S = 5, S-M = 4, M = 3, M-L = 2, L = 1 | |
+
+**Tiers:** **Now** = next release cycle; **Next** = after the Now items land; **Later** = planned, needs
+groundwork; **Maybe** = only if someone asks or volunteers. The table is grouped by kind (as asked), then by
+score inside each group, so ranks are a build order, not a pure score sort: *Foundation fixes* come first
+because they are cheap or gate everything after them, even when their user value is low.
+
+Codes in the *Source* hint: **A** unique idea, **B** parity gap, **C** online opt-in, **D** audit fix.
+Notes verified against the code on 2026-12-05: Room is at v4 but `shared/schemas/` only holds 1-3.json;
+`Song.sampleRate` **is** stored (only a rating field is missing); `LyricsParser` strips `<mm:ss.xx>` word
+stamps; `RecordSkip(songId)` carries no position; `file_paths.xml` has `<root-path path=".">`.
+
+---
+
+## 2. Master table
+
+Effort: S (≤ 2 days), M (≤ 1-2 weeks), L (multi-week, risky). Perm/online lists only what the item **adds**.
+
+### 2.1 Foundation fixes (D)
+
+| Rank | Item | Tier | Effort | Value | Fit | Unblocks | Score | Permission / online | Battery note | One-line why |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | D6 Commit Room v4 schema JSON, add 3→4 `MigrationTest`, CI fails on uncommitted schema diff | Now | S | 2 | 4 | 5 | 16 | - | - | Every later table (play_events, song_cues, ratings) needs a trusted migration chain; D-68 requires it |
+| 2 | D3 DataStore `corruptionHandler` (`ReplaceFileCorruptionHandler` → defaults + log) | Now | S | 3 | 4 | 5 | 17 | - | - | A corrupt prefs file currently bricks startup; cheap insurance |
+| 3 | D1 One shared, hot library songs flow (`stateIn` in repo, mapping on `Dispatchers.Default`) | Now | M | 4 | 4 | 5 | 16 | - | Less CPU on every library change | ~9 separate reads incl. main-thread mapping; Dust off, ledger, colour crate, smart playlists build on it |
+| 4 | D2 + D13 Home reorder: drag only from section header handle or an explicit edit mode; TalkBack "move up/down" custom actions | Now | M | 5 | 4 | 3 | 15 | - | - | Long-press on tiles currently fights the drag; handle is useless for TalkBack |
+| 5 | D15 FileProvider paths: drop `root-path` and `external-path "."`, share only cache/updates and explicit files | Now | S | 2 | 5 | 3 | 15 | - | - | Today any file on the device could be exposed through a crafted URI; privacy promise |
+| 6 | D5 Poster backdrop: stronger flat top scrim (surface 88 %, DESIGN.md rule) behind top-bar icons | Now | S | 4 | 5 | 1 | 15 | - | - | Icons unreadable on bright covers; Sleeve says text never sits on artwork |
+| 7 | D4 Move the saved queue (~1 MB) out of settings DataStore into its own file store, write on change + debounce | Now | M | 3 | 4 | 4 | 14 | - | Fewer 1 MB writes every 15 s (flash wear, CPU) | Settings reads stall behind queue rewrites; also gates "remember position" |
+| 8 | D16 Backup/restore keeps time-of-day slot counts | Now | S-M | 3 | 4 | 2 | 13 | - | - | Silent stats loss on restore |
+| 9 | D12 Segmented buttons: no clipping at 200 % font, correct TalkBack selected state | Now | S | 3 | 4 | 1 | 13 | - | - | Accessibility bug in Settings |
+| 10 | D7 Home search: 250 ms debounce, idle while closed | Now | S-M | 3 | 3 | 2 | 12 | - | Removes needless work while typing/closed | Jank on big libraries |
+| 11 | D11 Locale-aware percent format (`NumberFormat.getPercentInstance`) | Now | S | 2 | 4 | 1 | 12 | - | - | ja/tr show wrong format |
+| 12 | D10 CornerPaletteLoader: memory + disk cache keyed by art path + mtime | Next | S | 2 | 3 | 2 | 12 | - | Fewer Palette passes | Repeated bitmap decode; Colour crate reuses it |
+| 13 | D8 Store sentinel values (null / key) for Unknown artist/album and default user name; localize at display | Next | M | 3 | 4 | 2 | 12 | - | - | English stored in DB/prefs, untranslated in ja/tr; needs a data migration |
+| 14 | D9 Test gaps: gesture classes, Home VM, PlaybackPersistence, Compose UI tests in CI (Robolectric) | Next | M | 1 | 3 | 4 | 11 | - | CI only | Most later PRs touch these areas |
+| 15 | D14 Docs drift: README "29 tests", SPEC §1 "out of scope: tag editing / online lyrics", SPEC §5.2 "version 1", D-68 "frozen at v3", FEATURE_IDEAS QR "Not planned" | Next | S | 1 | 3 | 2 | 11 | - | - | Docs contradict shipped code and this roadmap |
+
+### 2.2 Quick wins (S / S-M)
+
+| Rank | Item | Tier | Effort | Value | Fit | Unblocks | Score | Permission / online | Battery note | One-line why |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 16 | B Folder exclude list + minimum track length + honour `.nomedia` toggle (merges FEATURE_IDEAS item) | Now | S | 5 | 5 | 3 | 18 | - | Smaller library = cheaper scans | Top user request: keeps voice memos, ringtones, WhatsApp audio out |
+| 17 | A Dust off: Home section of once-loved songs (high plays/favourite) unplayed 90+ days | Now | S | 4 | 5 | 1 | 15 | - | Pure query on shared flow | Unique, offline, uses data we already keep; new `HomeSection` key |
+| 18 | B User-configurable artist delimiters + genre splitting (`;`, `/`, `feat.`, exceptions list like "AC/DC") | Now | S | 4 | 4 | 2 | 15 | - | Triggers one re-group, no rescan | Wrong artist pages are a daily annoyance; feeds smart playlists |
+| 19 | B Enhanced-LRC word-level highlight (keep word stamps) + ID3 `SYLT` reading | Next | S-M | 4 | 5 | 1 | 14 | - | - | Parser already sees the stamps and throws them away |
+| 20 | B QR-code joining for Jam and Device sync (code + host:port in QR; 6-digit code stays) | Next | S-M | 3 | 4 | 3 | 14 | `CAMERA` | Camera only while scanner open | Faster join; unblocks the hotspot fallback DSYNC-14 (D-74 was gated on "no QR") |
+| 21 | B OEM battery-killer guidance screen (per-maker steps, link to dontkillmyapp.com text bundled) + optional battery-optimisation exemption | Next | S | 4 | 4 | 1 | 14 | `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` (optional) | Exemption only on user request | Background playback/Jam die on Xiaomi/Samsung/OnePlus |
+| 22 | A "Why this?" line on weekly mix / smart shuffle picks ("favourite, not played since May") | Next | S-M | 3 | 5 | 1 | 13 | - | - | Explainable, local recommendations; trust |
+| 23 | A Jam recap (who joined, songs played) + "pass the aux" (host hands queue control to a guest) | Next | S-M | 3 | 5 | 1 | 13 | - | - | Makes Jam social without any server |
+| 24 | A Lyric lines: save/share a synced line as a locally rendered Sleeve card; tap to replay from that moment | Next | S-M | 3 | 5 | 1 | 13 | - | - | Shareable, on-brand, no upload (share sheet only) |
+| 25 | B Sleep timer "until end of album" | Next | S | 3 | 4 | 1 | 13 | - | - | Natural next step after "finish this song" |
+| 26 | B Quick Settings tile (play/pause, long-press opens app) | Next | S | 3 | 4 | 1 | 13 | - (service bind permission only) | - | System-level control without the widget |
+| 27 | B Output switcher button on Now Playing (`MediaRouter2` system output picker, API 30+) | Next | S | 3 | 4 | 1 | 13 | - | - | One tap to move to headphones/speaker |
+| 28 | B Configurable Now Playing action buttons + seekbar style choice (wavy / flat) | Next | S | 3 | 4 | 1 | 13 | - | Flat bar = no animation cost | Common request; stays within Sleeve components |
+| 29 | B Pinch-to-zoom album/artist grids (2-5 columns, persisted) | Next | S | 3 | 4 | 1 | 13 | - | - | Tablet/foldable friendliness |
+| 30 | B Relative-path M3U export (option, default on for files saved next to music) | Next | S | 3 | 4 | 1 | 13 | - | - | Playlists portable to PCs and other players |
+| 31 | A Record mode: play an album as Side A/B with a "flip" moment; "albums heard start to finish" stat | Next | S-M | 3 | 5 | 1 | 13 | - | - | Pure Sleeve identity; small migration for the stat |
+| 32 | B Remember position for long files (> 20 min or genre podcast/audiobook), per-song | Next | S-M | 3 | 4 | 1 | 12 | - | - | Needs D4's queue store split |
+| 33 | B Crossfeed (headphone, Bauer-style `AudioProcessor`, 3 strengths) | Later | S | 2 | 4 | 1 | 12 | - | Tiny DSP cost | Cheap audiophile nicety |
+| 34 | B Bluetooth codec display (where exposed) + headset button mapping (double/triple press) | Later | S-M | 3 | 3 | 1 | 11 | `BLUETOOTH_CONNECT` (API 31+) | - | Codec info is OEM-dependent; mapping is reliable |
+
+### 2.3 Flagship features (M / M-L)
+
+| Rank | Item | Tier | Effort | Value | Fit | Unblocks | Score | Permission / online | Battery note | One-line why |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 35 | Enabler: `play_events` table (song, start, end, end position, reason: completed/skipped/seeked), `RecordSkip` gains position; Room v5 + migration test | Next | M | 2 | 4 | 5 | 14 | - | One insert per play | Shared by Listening diary, Cue points, Record mode stat, better smart shuffle |
+| 36 | A Collector's ledger: library health (duplicates, split albums, track-number gaps, missing art, low bitrate, no ReplayGain, lyrics coverage), each with a fix or "ignore" | Next | M | 4 | 5 | 3 | 15 | - | Full scan only charging + idle | Turns metadata mess into a to-do list; feeds batch tag edit and online lookup |
+| 37 | A Listening diary: per-play log with retention setting, "on this day", heat grid, streaks/year in review, forget-this-day, local CSV/JSON export (merges FEATURE_IDEAS streak + export items) | Next | M-L | 4 | 5 | 2 | 13 | - | Aggregation in background | The private alternative to cloud scrobblers |
+| 38 | B Rule-based smart playlists (field/op/value rules, live) + 5-star rating field (migration) | Next | M | 4 | 4 | 2 | 13 | - | - | Only 3 presets today; `sampleRate`, genre, year already on `Song` |
+| 39 | B Batch tag edit + embed cover art from a local image (single-song edit is done) | Next | M | 4 | 4 | 2 | 13 | Write access (SAF tree or `MANAGE_EXTERNAL_STORAGE`) | - | Fixes what the ledger finds |
+| 40 | B EBU R128 loudness scan for untagged files + ReplayGain pre-amp/boost with limiter + gain in an `AudioProcessor` (fixes R-01 boundary lag) | Next | M | 4 | 4 | 2 | 13 | - | Scan only charging + idle | Untagged libraries get no levelling today |
+| 41 | B Folder browsing tab + rename / move / delete | Later | M | 4 | 3 | 2 | 12 | `MANAGE_EXTERNAL_STORAGE` | - | Long-standing idea; owner now allows all-files access |
+| 42 | A Cue points: suggest trimming an intro/outro you skip repeatedly; play via Media3 `ClippingConfiguration`; `song_cues` table; ignored in Jam | Later | M | 3 | 5 | 1 | 12 | - | - | Needs `play_events` skip positions |
+| 43 | A Liner notes: private time-anchored notes per song, ticks on the seek bar | Later | M | 3 | 5 | 1 | 12 | - | - | Personal, offline, on-brand |
+| 44 | A Colour crate: browse albums by cover colour (`SeedColorBuckets`) | Later | M | 3 | 5 | 1 | 12 | - | Seeds already stored | Unique Sleeve browsing mode; needs D10 cache |
+| 45 | B True overlapping crossfade (two ExoPlayer instances or mixing `AudioProcessor`) | Later | M | 4 | 3 | 1 | 11 | - | Two decoders during fade only | Current fade is out/in, no overlap; must keep gapless albums untouched |
+| 46 | B CUE sheets and chapters (virtual tracks via `ClippingConfiguration`; MP4/ID3 `CHAP`) | Later | M | 3 | 4 | 1 | 11 | - | - | Single-file albums and mixes |
+| 47 | B Media3 FFmpeg decoder extension (ALAC on old devices, AC-3/E-AC-3/DTS, TrueHD). **APE and WavPack also need extractors ExoPlayer does not ship**; claim only what is tested | Later | M | 3 | 3 | 2 | 11 | - | Software decode costs more | Must be built from source with the NDK (no prebuilt in Google Maven at last check); APK grows ~2-4 MB per ABI |
+| 48 | B Per-output-device profiles (EQ, ReplayGain, volume cap per headset/speaker) | Later | M | 3 | 4 | 1 | 11 | `BLUETOOTH_CONNECT` | - | Needs parametric EQ to shine |
+| 49 | B Jam speaker-delay auto-calibration via microphone chirp | Later | M | 3 | 4 | 1 | 11 | `RECORD_AUDIO` | Mic only during the 5 s test | Bluetooth speakers add 100-300 ms; manual offset is fiddly |
+| 50 | B Wake-up alarm from library (song/playlist, gentle fade-in, snooze) | Later | M | 3 | 4 | 1 | 11 | `SCHEDULE_EXACT_ALARM` / `USE_EXACT_ALARM`, `USE_FULL_SCREEN_INTENT`, `RECEIVE_BOOT_COMPLETED` | One exact alarm, no polling | Uses your music, not a stock tone |
+| 51 | A Common ground: Jam shows songs every guest owns (opt-in, salted hashes of normalized title+artist exchanged on the LAN only) | Later | M | 3 | 4 | 1 | 11 | - (LAN only) | - | Answers "what can we all play?" |
+| 52 | A Mixtape handoff: gift a playlist with its files over Device sync (scoped manifest, typographic sleeve) | Later | M-L | 3 | 5 | 1 | 11 | - (LAN only) | Uses existing FGS | Builds on DSYNC; one-way like D-69 |
+
+### 2.4 Big projects (L)
+
+| Rank | Item | Tier | Effort | Value | Fit | Unblocks | Score | Permission / online | Battery note | One-line why |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 53 | B Parametric EQ (10-band biquads in an `AudioProcessor`, preamp, bundled AutoEQ snapshot import/export) | Later | L | 4 | 4 | 2 | 11 | - | DSP cost small | OEM `audiofx.Equalizer` varies by device; unlocks per-device profiles |
+| 54 | B On-device BPM / energy analysis for mood queues and smarter shuffle | Later | L | 3 | 4 | 2 | 10 | - | **Only charging + idle**, resumable, per-song cache | Fully offline "radio" quality |
+| 55 | B Native / bit-perfect output (AAudio exclusive where supported, sample-rate switching) | Maybe | L | 3 | 3 | 1 | 8 | - | Higher sample rates cost power | Android mixer resamples; real gain only with USB DACs |
+| 56 | B USB DAC driver (USB host audio class 2, DSD via DoP) | Maybe | L | 3 | 3 | 1 | 8 | USB device grant dialog (no manifest permission) | DAC draws phone power | Custom userspace driver is a project of its own |
+| 57 | B Wear OS companion (remote + downloads to watch) | Maybe | L | 2 | 3 | 1 | 7 | Wear module, Data Layer needs Play services | Watch battery | Data Layer API requires Google Play services (conflicts with D-70) |
+
+### 2.5 Online opt-ins (C) — all off by default, see [§3](#3-online-features-rules-of-engagement)
+
+| Rank | Item | Tier | Effort | Value | Fit | Unblocks | Score | Permission / online | Battery note | One-line why |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 58 | Online foundation: shared HTTP client, per-host limiter, disk cache, backoff, offline queue, global + per-feature switches, disclosure screen | Next | M | 2 | 3 | 5 | 13 | `INTERNET` (exists) | Batches on unmetered + charging | Nothing online ships without it |
+| 59 | LRCLIB synced lyrics (on demand for the playing song; save as `.lrc` sidecar or DB cache) | Next | S-M | 4 | 3 | 1 | 12 | lrclib.net | One request per song, cached forever | Biggest gap users feel; SPEC §1 "online lyrics out of scope" must be amended |
+| 60 | AutoEQ profile download (pick headphone, fetch one file) | Later | S | 2 | 3 | 1 | 11 | raw.githubusercontent.com | One-time | Only after rank 53; bundled snapshot covers offline |
+| 61 | MusicBrainz lookup + Cover Art Archive art (fix tags/missing art; save `folder.jpg` or embed) | Later | M | 4 | 3 | 1 | 11 | musicbrainz.org, coverartarchive.org, archive.org | Batch only charging + unmetered, 1 req/s | Fixes what the ledger finds; open data |
+| 62 | ListenBrainz scrobbling (user token, offline queue, `playing_now` + `single`/`import`) | Later | M | 3 | 3 | 1 | 10 | api.listenbrainz.org | Batched flush, not per song when offline | Open, non-commercial; user's own account |
+| 63 | Last.fm scrobbling (user session via auth flow) | Maybe | M | 3 | 2 | 1 | 9 | ws.audioscrobbler.com + owner-registered API key | Batched flush | Needs an owner API key + shared secret in an open-source APK; confirm ToS first |
+| 64 | Wikipedia / Wikimedia artist bio + image | Maybe | M | 2 | 2 | 1 | 8 | *.wikipedia.org, upload.wikimedia.org | Cached 30 days | Per-image licences and attribution make it heavy for small value |
+
+### 2.6 Maybe / rejected (details in §6)
+
+| Rank | Item | Tier | Why |
+| --- | --- | --- | --- |
+| 65 | Discogs metadata/images | Rejected | Duplicates MusicBrainz/CAA; needs per-user token for images; data/image terms unclear |
+| 66 | Android Auto | Rejected | D-52, owner decision |
+| 67 | Chromecast / casting | Rejected | Owner decision; needs Play services |
+| 68 | DLNA/UPnP, Subsonic/Jellyfin/streaming clients | Rejected | Out of scope: "music files you own", no streaming |
+
+---
+
+## 3. Online features: rules of engagement
+
+**Verification status.** Rules below were checked on 2026-12-05 by web search against the providers'
+documentation. musicbrainz.org and lrclib.net could not be fetched directly from the research sandbox, so the
+implementer of each PR must re-read the primary page linked in the row and update this table if it changed.
+
+### 3.1 Per-API rules
+
+| API | Endpoint used | Limit (documented) | Required headers / auth | Attribution | Cache policy | Failure behaviour | In-app disclosure (what is sent where) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| **MusicBrainz** ([rate limiting](https://musicbrainz.org/doc/MusicBrainz_API/Rate_Limiting)) | `GET https://musicbrainz.org/ws/2/recording?query=…&fmt=json`, `/ws/2/release/{mbid}?inc=…` | **1 request/s per IP on average**; over it, *all* requests get 503 | Descriptive `User-Agent` with contact (generic library UAs are blocked) | Data CC0 (core); credit "Metadata from MusicBrainz" in the result sheet | By MBID and by normalized (artist, album, title) query: 90 days; negative results 7 days | 503 → stop the queue, back off 2 s → 4 s → … max 5 min; never retry in parallel | "Artist, album and title of the songs you look up are sent to MusicBrainz (MetaBrainz Foundation)." |
+| **Cover Art Archive** ([API](https://musicbrainz.org/doc/Cover_Art_Archive/API)) | `GET https://coverartarchive.org/release/{mbid}/front-500` (or `release-group/{mbid}/front-500`); answers **307 → archive.org** | No published limit today, but docs still list 503 for "exceeded rate limit" → share the MusicBrainz 1 req/s budget | Same User-Agent; follow redirects to `archive.org` | Images are uploaded by the community, copyright stays with the rights holder: personal use only, no re-sharing feature | Store the image as the song's artwork (or `folder.jpg`/embedded only when the user taps "Save to files"); never refetch an MBID that has art | 404 = "no art", cache as negative 30 days; 503 → back off | "The release ID is sent to the Cover Art Archive; the image is downloaded from archive.org." |
+| **LRCLIB** ([docs](https://lrclib.net/docs)) | `GET https://lrclib.net/api/get?track_name&artist_name&album_name&duration` (exact match first); `/api/search` only on explicit user search | No hard limit published (community wrappers see throttling) → self-limit **1 req/s, on demand only, no library-wide prefetch** | `User-Agent: SonoraKMP/<ver> (+https://github.com/yurtemre7/SonoraKMP)` (LRCLIB asks for name, version, link); no key | Show "Lyrics from LRCLIB" under fetched lyrics; licence of lyric text not stated → personal display only, no sharing of whole lyrics | Save hit as `.lrc` sidecar (if write access) or in DB; misses cached 30 days | 404 = no lyrics; 429/5xx → back off, show local "no lyrics" state | "Title, artist, album and duration of the song are sent to lrclib.net." |
+| **ListenBrainz** ([API](https://listenbrainz.readthedocs.io/en/latest/users/api/)) | `POST https://api.listenbrainz.org/1/submit-listens` (`playing_now`, `single`, `import` for queued batches) | Dynamic: obey `X-RateLimit-Limit/Remaining/Reset-In/Reset` on every response; 429 when exceeded; batch size capped by server constants | `Authorization: Token <user token>` (user pastes it; stored in EncryptedFile / Keystore); same UA | Link "ListenBrainz" in settings | Offline queue in Room, flushed in `import` batches ≤ the server's max listens per request | 429 → wait until reset; 401 → disable feature, tell user; 5xx → backoff | "When you finish a song, its title, artist, album and time are sent to your ListenBrainz account." |
+| **Last.fm** ([scrobbling](https://www.last.fm/api/scrobbling), [track.scrobble](https://www.last.fm/api/show/track.scrobble)) | `track.updateNowPlaying`, `track.scrobble` on `https://ws.audioscrobbler.com/2.0/` | Scrobble only if track > 30 s **and** played ≥ half or 4 min, whichever first; ≤ 50 scrobbles per batch; obey error 29 (rate limit) | `api_key` + `api_sig` (MD5 with shared secret) + user session key | "Scrobbling to Last.fm" + link | Same offline queue, batches of 50 | Error 29/11/16 → backoff; 9 (invalid session) → sign out | "Title, artist, album and time of each song you play are sent to your Last.fm account." |
+| **Wikipedia / Wikimedia** ([User-Agent policy](https://meta.wikimedia.org/wiki/User-Agent_policy), [access policy](https://www.mediawiki.org/wiki/Wikimedia_APIs/Access_policy)) | `GET https://{lang}.wikipedia.org/api/rest_v1/page/summary/{title}` | 2026 per-client tiers, 429 when exceeded; identified clients get higher tiers. Serial requests only | UA with contact required; unidentified clients may be blocked | Text CC BY-SA: show "From Wikipedia, CC BY-SA 4.0" + link; images: show each file's own licence and author | 30 days | 429 → backoff; 404 → nothing | "The artist's name is sent to Wikipedia (Wikimedia Foundation)." |
+| **AutoEQ** (GitHub [AutoEq](https://github.com/jaakkopasanen/AutoEq)) | One `GET https://raw.githubusercontent.com/…/ParametricEQ.txt` for the chosen headphone | Unauthenticated raw fetches are rate limited by GitHub → one file per user action, never crawl | Same UA | Credit AutoEQ project + its licence in About | Keep the profile forever | Failure → offer the bundled snapshot | "The headphone model you pick is requested from GitHub." |
+| **GitHub releases** (exists) | `api.github.com/repos/…/releases` | 60 req/h/IP unauthenticated (R-11, 6 h throttle) | UA today `Sonora-Android` → switch to the shared UA | - | Existing | Existing | Existing update text |
+
+### 3.2 Shared HTTP client requirements (`shared/…/net/OnlineClient`)
+
+- **One Ktor client** for all online features, injected via Koin, MockEngine in tests (like `GitHubReleasesClient`).
+- **User-Agent:** `SonoraKMP/<versionName> ( https://github.com/yurtemre7/SonoraKMP )` — MusicBrainz's
+  `Name/Version ( contact )` form, accepted by all others. Contact is the project URL; no personal email.
+- **Per-host rate limiter** (token bucket, process-wide, persisted "next allowed time"):
+  musicbrainz.org + coverartarchive.org share 1 req/s; lrclib.net 1 req/s; ListenBrainz from headers;
+  Last.fm ≤ 1 req/s; Wikimedia serial; GitHub per R-11. Requests are serialized per host, never parallel.
+- **Disk cache** (Room table `http_cache` keyed by normalized request; TTLs from §3.1; negative caching).
+- **Backoff:** on 429/503/5xx/timeouts, exponential 2 s → 5 min with jitter; honour `Retry-After` and
+  rate-limit reset headers; after 5 failures a host is paused for 1 h.
+- **Offline queue** for scrobbles (Room), flushed by WorkManager with `CONNECTED` (or `UNMETERED` if the user
+  chose "Wi-Fi only").
+- **Kill switches:** global *Online features* switch (off by default) wraps every request in a guard that
+  throws before any socket opens; each feature has its own switch; turning a feature off drops its queue on
+  request. Debug builds log every request host for review.
+- **No bulk scraping:** library-wide lookups run only from an explicit user action (e.g. ledger "Fix with
+  MusicBrainz"), only charging + unmetered, at the limits above, and are resumable.
+- **No embedded third-party secrets** except where the provider's model requires an app key (Last.fm), and
+  only after its terms are confirmed. User tokens live in Android Keystore-encrypted storage, excluded from
+  backups and Device sync.
+- **Disclosure screen** (Settings → Online features), shown before the first switch turns on:
+  > "SonoraKMP works fully offline. Online features are off until you turn them on. Each one sends only what
+  > is listed below, to the service named, and nothing else. Your music files are never uploaded."
+  followed by the per-feature lines from §3.1.
+
+### 3.3 README / SPEC wording that must change (with PR 58, not before)
+
+- README tagline: "No account, no analytics, no uploads." → keep "No account, no analytics" and change to
+  **"Your music never leaves your phone. Optional online extras (lyrics, artwork, scrobbling) are off unless
+  you turn them on."**
+- README *Privacy*: replace "The only network requests check GitHub…" with a list: update check (as today),
+  plus each opt-in feature, its host and what it sends; state "off by default".
+- README *Permissions*: add the new permissions from §4 with one line each.
+- SPEC §1 *Out of scope*: remove "online lyrics" and "tag editing" (the latter already shipped).
+
+---
+
+## 4. Permissions the roadmap would add
+
+Each permission is requested only when its feature is first used, after a one-screen rationale with
+"Not now". Denial disables that feature only.
+
+| Permission | Feature | Rationale shown to the user |
+| --- | --- | --- |
+| `CAMERA` | QR joining (Jam, Device sync) | "To scan the code on the other phone. The camera is used only while the scanner is open; nothing is saved." |
+| `RECORD_AUDIO` | Jam delay calibration | "To hear a short test tone from each speaker and line them up. Audio is analysed on this phone and never saved or sent." |
+| `MANAGE_EXTERNAL_STORAGE` | Folder browsing, rename/move/delete, batch tag edit, saving `folder.jpg` | "To show your folders and let you rename, move or delete files and save cover art next to them. SonoraKMP only changes files when you ask." |
+| `SCHEDULE_EXACT_ALARM` (API 31-32) / `USE_EXACT_ALARM` (33+) | Wake-up alarm | "So your alarm rings at the exact minute you set." |
+| `USE_FULL_SCREEN_INTENT` | Wake-up alarm | "To show the alarm on the lock screen." |
+| `RECEIVE_BOOT_COMPLETED` | Wake-up alarm (re-arm after reboot) | "So your alarm still rings after the phone restarts." (no dialog; listed in Settings → Privacy) |
+| `BLUETOOTH_CONNECT` (API 31+) | Codec display, per-device profiles | "To recognise which headphones are connected and apply their settings." |
+| `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | OEM guidance (optional exemption) | "Some phones stop music apps in the background. Allowing this keeps playback and Jam running; it does not make SonoraKMP use more battery when idle." |
+| USB device grant (runtime dialog, no manifest permission) | USB DAC | "To send audio directly to your USB DAC." |
+| `INTERNET` (already present) | Online opt-ins | Covered by the Online features disclosure (§3.2) |
+
+Settings → Privacy lists every permission, its feature and whether it is granted.
+
+---
+
+## 5. Suggested order of pull requests (first 12)
+
+One feature per PR, Conventional Commit titles, all strings in en/ja/tr. Small foundation fixes not listed
+(D5, D7, D10-D12, D14, D16) can go as independent `fix:` PRs in parallel at any time.
+
+| # | PR | Scope | Depends on | Test notes |
+| --- | --- | --- | --- | --- |
+| 1 | `build(shared): commit room v4 schema and test 3 to 4 migration` (D6) | Export `4.json`, `MigrationTest` 3→4, CI step `git diff --exit-code shared/schemas` | - | MigrationTest with real v3 fixture; CI fails on a schema change without JSON |
+| 2 | `fix(settings): recover from corrupt datastore` (D3) | `ReplaceFileCorruptionHandler` on every DataStore, log once | - | Host test writing garbage bytes → defaults, no crash |
+| 3 | `perf(shared): move saved queue to its own store` (D4) | New file store, one-time migration from prefs key, write on change with debounce | 2 | PlaybackPersistence tests (also closes part of D9): migrate, restore, 10k items |
+| 4 | `perf(library): share one songs flow` (D1) | `LibraryRepository.songs: StateFlow`, mapping off main thread, all 9 call sites | - | Test that one emission feeds all collectors; Home VM test |
+| 5 | `fix(home): reorder sections from a handle only` (D2 + D13) | Drag handle or edit mode, tiles keep long-press, TalkBack move actions | 4 | Compose UI test: long-press tile opens menu, handle drags; a11y actions present |
+| 6 | `fix(security): limit fileprovider paths` (D15) | Remove `root-path`/`external-path .`; audit all `getUriForFile` callers (share, updater) | - | Robolectric: update install + share still resolve; arbitrary path throws |
+| 7 | `feat(library): exclude folders and short tracks` | Exclude list, min length (default 30 s off), `.nomedia` toggle, applied in both scanners | 4 | Scanner unit tests per rule; rescan removes rows but keeps stats (relink by path) |
+| 8 | `feat(home): dust off section` | New `HomeSection` key, query over shared flow + stats (plays ≥ N or favourite, last played ≥ 90 days) | 4, 5 | Pure logic test with clock; HomeLayout parse keeps unknown keys |
+| 9 | `feat(shared)!: record play events` (enabler) | Room v5 `play_events`, `RecordSkip` gets position, retention setting (default 1 year), backup excluded (v1 format unchanged) | 1 | MigrationTest 4→5; tracker tests for completed/skipped/seek |
+| 10 | `feat(stats): collector's ledger` | Read-only report first (dupes, split albums, gaps, missing art, low bitrate, no RG, lyrics coverage), worker charging + idle | 4 | Rule tests on fixture libraries; worker constraints asserted |
+| 11 | `feat(stats): listening diary` | Diary screen, on this day, heat grid, forget-this-day, CSV/JSON export via SAF | 9 | Aggregation tests across DST/timezones; forget deletes rows and caches |
+| 12 | `feat(net): online features foundation` | `OnlineClient`, limiter, cache, backoff, switches, disclosure, README/SPEC privacy wording (§3.3), UA change for updater | 1 | MockEngine: UA header, 1 req/s spacing, 429/503 backoff, global switch blocks sockets |
+
+Then: LRCLIB lyrics (needs 12), artist delimiters, enhanced LRC, QR joining, smart playlists + rating
+(migration v6), batch tag edit, R128 scan, cue points (needs 9), FFmpeg extension (before any codec claim in
+README).
+
+---
+
+## 6. Rejected / not planned
+
+| Item | Reason |
+| --- | --- |
+| Android Auto | Owner decision (D-52); the service stays a `MediaLibraryService` for system controllers only. |
+| Chromecast / casting | Owner decision; requires Google Play services and a network route out of the LAN-only model. |
+| DLNA/UPnP renderers, Subsonic/Jellyfin/Plex/streaming clients | SonoraKMP plays files you own on the phone; streaming is out of scope (SPEC §1). Jam covers "play together". |
+| Discogs | Duplicates MusicBrainz/CAA (open data, no token); Discogs needs a per-user token for images, 60 req/min per IP authenticated (25 unauthenticated), and its data/image terms restrict reuse; no gain worth the extra account. |
+| Cloud sync / any owner-run server or account | Owner constraint; Device sync (LAN, one-way, D-69) is the sync story. |
+| Wear OS via Data Layer | Kept as Maybe only: Data Layer needs Google Play services (D-70 avoids them); revisit with a Play-free transport. |
+| Spotify/Apple Music/YouTube metadata | Commercial APIs with keys and terms that forbid this use or need accounts. |
+| Scraping lyric sites (Genius, Musixmatch HTML) | Violates terms; LRCLIB is the only lyrics source. |
+
+Items from `FEATURE_IDEAS.md` not ranked here (genre/year browsing, per-song hide, search history, swipe
+actions, queue undo for clear, share file, notification custom actions, backup reminder, Jam fetch missing
+songs, Jam mid-song seek) stay in that backlog unchanged; they are small and can be slotted in as Quick wins.
