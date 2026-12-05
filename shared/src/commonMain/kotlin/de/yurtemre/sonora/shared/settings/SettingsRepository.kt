@@ -38,6 +38,8 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
     }
     suspend fun setNowPlayingStyle(v: NowPlayingStyle) = put { it[K.NOW_PLAYING_STYLE] = v.storageName }
     suspend fun setTitleStyle(v: TitleStyle) = put { it[K.TITLE_STYLE] = v.storageName }
+    suspend fun setSeekbarStyle(v: SeekbarStyle) = put { it[K.SEEKBAR_STYLE] = v.storageName }
+    suspend fun setNowPlayingActions(v: List<NowPlayingAction>) = put { it[K.NP_ACTIONS] = NowPlayingActions.serialize(v) }
     suspend fun setPreferLocalArtistImages(v: Boolean) = put { it[K.PREFER_LOCAL_ARTIST_IMAGES] = v }
     suspend fun setShowVisualizer(v: Boolean) = put { it[K.SHOW_VISUALIZER] = v }
     suspend fun setImmersiveMode(v: Boolean) = put { it[K.IMMERSIVE_MODE] = v }
@@ -194,6 +196,8 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
                 playerBackdrop = PlayerBackdrop.fromStorage(p[K.PLAYER_BACKDROP], p[K.BLURRED_BACKGROUNDS] ?: d.blurredBackgrounds),
                 nowPlayingStyle = NowPlayingStyle.fromStorage(p[K.NOW_PLAYING_STYLE]),
                 titleStyle = TitleStyle.fromStorage(p[K.TITLE_STYLE]),
+                seekbarStyle = SeekbarStyle.fromStorage(p[K.SEEKBAR_STYLE]),
+                nowPlayingActions = NowPlayingActions.parse(p[K.NP_ACTIONS]),
                 preferLocalArtistImages = p[K.PREFER_LOCAL_ARTIST_IMAGES] ?: d.preferLocalArtistImages,
                 showVisualizer = p[K.SHOW_VISUALIZER] ?: d.showVisualizer,
                 immersiveMode = p[K.IMMERSIVE_MODE] ?: d.immersiveMode,

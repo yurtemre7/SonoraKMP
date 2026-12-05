@@ -29,7 +29,12 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import de.yurtemre.sonora.R
+import androidx.compose.material3.Icon
+import de.yurtemre.sonora.shared.model.NowPlayingAction
+import de.yurtemre.sonora.shared.model.NowPlayingActions
 import de.yurtemre.sonora.shared.model.NowPlayingStyle
+import de.yurtemre.sonora.shared.model.SeekbarStyle
+import de.yurtemre.sonora.ui.components.WavySeekBar
 import de.yurtemre.sonora.shared.model.PlayerBackdrop
 import de.yurtemre.sonora.shared.model.TitleStyle
 import de.yurtemre.sonora.ui.components.Visualizer
@@ -56,6 +61,8 @@ internal fun NowPlayingLivePreview(
     titleStyle: TitleStyle,
     showVisualizer: Boolean,
     art: PreviewArt,
+    seekbarStyle: SeekbarStyle = SeekbarStyle.Wavy,
+    actions: List<NowPlayingAction> = NowPlayingActions.default,
 ) {
     val cs = MaterialTheme.colorScheme
     val backdropLabel = stringResource(backdrop.labelRes)
@@ -74,7 +81,7 @@ internal fun NowPlayingLivePreview(
         ) {
             Column(Modifier.clipToBounds().scaledTo(LIVE_WIDTH, LIVE_HEIGHT, LIVE_SHOWN_WIDTH)) {
                 AnimatedContent(
-                    targetState = LiveState(backdrop, style, titleStyle, showVisualizer),
+                    targetState = LiveState(backdrop, style, titleStyle, showVisualizer, seekbarStyle, actions),
                     transitionSpec = { fadeIn() togetherWith fadeOut() },
                     label = "nowPlayingPreview",
                 ) { s ->
@@ -116,6 +123,8 @@ private data class LiveState(
     val style: NowPlayingStyle,
     val titleStyle: TitleStyle,
     val showVisualizer: Boolean,
+    val seekbarStyle: SeekbarStyle,
+    val actions: List<NowPlayingAction>,
 )
 
 /** The Now Playing screen itself at 360x740: artwork area, title, optional visualizer, controls. */
@@ -154,6 +163,13 @@ private fun LiveScreen(s: LiveState, art: PreviewArt, title: String, artist: Str
         )
         Spacer(Modifier.weight(1f))
         if (s.showVisualizer) Visualizer(isPlaying = true, modifier = Modifier.padding(bottom = 16.dp))
-        PreviewControls()
+        // The real seek bar (it ignores touches in the scaled, semantics-cleared preview) and the shown action buttons.
+        WavySeekBar(
+            positionMs = 96_000L, durationMs = 241_000L, isPlaying = true, onSeek = {},
+            style = s.seekbarStyle,
+        )
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.End) {
+            s.actions.forEach { Icon(it.icon, null, Modifier.padding(12.dp), tint = cs.onSurfaceVariant) }
+        }
     }
 }

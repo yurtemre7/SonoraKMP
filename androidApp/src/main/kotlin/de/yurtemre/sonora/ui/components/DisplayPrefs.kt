@@ -4,6 +4,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.compositionLocalOf
 import de.yurtemre.sonora.shared.library.TitleFormatter
+import de.yurtemre.sonora.shared.model.NowPlayingAction
+import de.yurtemre.sonora.shared.model.NowPlayingActions
+import de.yurtemre.sonora.shared.model.SeekbarStyle
 import de.yurtemre.sonora.shared.model.Song
 
 /** Display settings read across the library and player, provided once by `MainActivity`. */
@@ -13,6 +16,8 @@ data class DisplayPrefs(
     val filterTitleArtist: Boolean = false,
     val filterTitleVideoTags: Boolean = false,
     val preferLocalArtistImages: Boolean = true,
+    val nowPlayingActions: List<NowPlayingAction> = NowPlayingActions.default,
+    val seekbarStyle: SeekbarStyle = SeekbarStyle.Wavy,
 )
 
 val LocalDisplayPrefs = compositionLocalOf { DisplayPrefs() }

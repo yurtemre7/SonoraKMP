@@ -130,6 +130,12 @@ The one bold element. Everything around it stays quiet.
   title that is cut also shows in full under the cover, decided before layout so the
   cover is sized once) and *Classic* (a plain title under the artwork). Key
   `title_style`, KMP only, not in backups.
+* **Seek bar style and action buttons** (Settings → Appearance → Now Playing, both shown in the live preview): the seek bar
+  is *Wavy* (default; waves while playing) or *Flat* (a straight line, nothing animated; key `seekbar_style`). The
+  secondary buttons beside shuffle/repeat (Favorite, Sound effects, Audio output, Sleep timer) each have a switch and
+  move up / down buttons; the shown subset in order is stored as a comma list (`np_actions`, e.g. `favorite,sleep`;
+  unknown keys ignored, missing = all four in the old order, empty = none). Both keys are KMP only, per device, not in
+  backups. Shuffle and repeat stay fixed.
 - Home layout (Settings > Appearance > Home): order and visibility of the Home dashboard sections, KMP-only key
   `home_layout` (`key:1,key:0` in display order), per device, not in backups. Default: Jump back in first, then
   Shuffle and Scan, so the Shuffle tile sits lower and is within thumb reach. The pencil in the Home header turns on
