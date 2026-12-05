@@ -50,6 +50,6 @@ object EqResponse {
     fun autoPreampDb(filters: List<EqFilter>, sampleRate: Int = 48_000): Double {
         if (filters.isEmpty()) return 0.0
         val peak = responseDb(filters, sampleRate, logGrid(512)).max()
-        return -max(peak, 0.0)
+        return if (peak > 0.0) -peak else 0.0
     }
 }
