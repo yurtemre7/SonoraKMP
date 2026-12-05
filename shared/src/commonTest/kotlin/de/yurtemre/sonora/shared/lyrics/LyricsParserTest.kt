@@ -1,6 +1,7 @@
 package de.yurtemre.sonora.shared.lyrics
 
 import de.yurtemre.sonora.shared.model.LyricLine
+import de.yurtemre.sonora.shared.model.LyricWord
 import kotlin.test.*
 
 class LyricsParserTest {
@@ -32,14 +33,41 @@ class LyricsParserTest {
         assertEquals(emptyList(), LyricsParser.sidecarPaths("/m.d/noext"))
     }
 
-    @Test fun enhancedWordStampsAreStrippedAndBomIgnored() {
+    @Test fun enhancedWordStampsAreKeptAndBomIgnored() {
         val l = LyricsParser.parse("\uFEFF[00:01.00]<00:01.00>Hello <00:01.50>world\n[00:03.00]<00:03.00>Bye")!!
         assertTrue(l.isSynchronized)
-        assertEquals(listOf(LyricLine(1000, "Hello world"), LyricLine(3000, "Bye")), l.lines)
+        assertEquals(
+            listOf(
+                LyricLine(1000, "Hello world", listOf(LyricWord(1000, "Hello "), LyricWord(1500, "world"))),
+                LyricLine(3000, "Bye", listOf(LyricWord(3000, "Bye"))),
+            ),
+            l.lines,
+        )
     }
 
-    @Test fun wordStampRemovalKeepsOriginalSpacing() {
+    @Test fun wordTextsConcatenateToLineText() {
         val l = LyricsParser.parse("[00:01.00]<00:01.00>Hello<00:01.50>!\n[00:02.00]<00:02.00>日<00:02.20>本")!!
         assertEquals(listOf("Hello!", "日本"), l.lines.map { it.text })
+        l.lines.forEach { assertEquals(it.text, it.words.joinToString("") { w -> w.text }) }
+    }
+
+    @Test fun lineWithoutWordStampsHasNoWords() {
+        val l = LyricsParser.parse("[00:01.00]plain line\n[00:02.00]<00:02.00>timed")!!
+        assertTrue(l.lines[0].words.isEmpty())
+        assertEquals(1, l.lines[1].words.size)
+    }
+
+    @Test fun wordsGetOffsetLeadingTextAndMonotonicTimes() {
+        val l = LyricsParser.parse("[offset:+500]\n[00:02.00]Oh <00:02.00>yeah <00:01.00>no <00:03.00> ")!!
+        val line = l.lines.single()
+        assertEquals("Oh yeah no", line.text)
+        assertEquals(listOf(1500L, 1500L, 1500L), line.words.map { it.startMs })
+        assertEquals("Oh yeah no", line.words.joinToString("") { it.text })
+    }
+
+    @Test fun multiStampLineKeepsLineLevelOnly() {
+        val l = LyricsParser.parse("[00:01.00][00:10.00]<00:01.00>la <00:01.50>la")!!
+        assertEquals(2, l.lines.size)
+        assertTrue(l.lines.all { it.words.isEmpty() && it.text == "la la" })
     }
 }
