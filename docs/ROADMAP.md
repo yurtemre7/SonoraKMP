@@ -86,7 +86,7 @@ Effort: S (≤ 2 days), M (≤ 1-2 weeks), L (multi-week, risky). Perm/online li
 | 29 | B Pinch-to-zoom album/artist grids (2-5 columns, persisted) | Next | S | 3 | 4 | 1 | 13 | - | - | Tablet/foldable friendliness |
 | 30 | B Relative-path M3U export (option, default on for files saved next to music) | Next | S | 3 | 4 | 1 | 13 | - | - | Playlists portable to PCs and other players |
 | 31 | A Record mode: play an album as Side A/B with a "flip" moment; "albums heard start to finish" stat | Next | S-M | 3 | 5 | 1 | 13 | - | - | Pure Sleeve identity; small migration for the stat |
-| 32 | B Remember position for long files (> 20 min or genre podcast/audiobook), per-song | Next | S-M | 3 | 4 | 1 | 12 | - | - | Needs D4's queue store split |
+| 32 | B Remember position for long files (> 20 min or genre podcast/audiobook), per-song | Done | S-M | 3 | 4 | 1 | 12 | - | - | Needs D4's queue store split |
 | 33 | B Crossfeed (headphone, Bauer-style `AudioProcessor`, 3 strengths) | Later | S | 2 | 4 | 1 | 12 | - | Tiny DSP cost | Cheap audiophile nicety |
 | 34 | B Bluetooth codec display (where exposed) + headset button mapping (double/triple press) | Later | S-M | 3 | 3 | 1 | 11 | `BLUETOOTH_CONNECT` (API 31+) | - | Codec info is OEM-dependent; mapping is reliable |
 

@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.edit
 import de.yurtemre.sonora.shared.audio.TransitionFade
 import de.yurtemre.sonora.shared.model.*
 import de.yurtemre.sonora.shared.net.OnlineFeature
+import de.yurtemre.sonora.shared.queue.ResumeRule
 import de.yurtemre.sonora.shared.settings.SettingsKeys as K
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -77,6 +78,9 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         put { it[K.JAM_SPEAKER_DELAY_MS] = v.coerceIn(AppSettings.JAM_SPEAKER_DELAY_RANGE_MS) }
     suspend fun setPlayEventRetentionMonths(v: Int) =
         put { it[K.PLAY_EVENT_RETENTION_MONTHS] = if (v in AppSettings.PLAY_EVENT_RETENTION_OPTIONS) v else 12 }
+    suspend fun setRememberPositionMinutes(v: Int) = put {
+        it[K.REMEMBER_POSITION_MINUTES] = if (v in ResumeRule.THRESHOLD_OPTIONS) v else ResumeRule.DEFAULT_THRESHOLD_MINUTES
+    }
     suspend fun setRepeatMode(v: RepeatMode) = put { it[K.REPEAT_MODE] = v.storageName }
     suspend fun setVolume(v: Double) = put { it[K.VOLUME] = v }
     suspend fun setSpeed(v: Double) = put { it[K.SPEED] = v }
@@ -225,6 +229,8 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
                     .coerceIn(AppSettings.JAM_SPEAKER_DELAY_RANGE_MS),
                 playEventRetentionMonths = p[K.PLAY_EVENT_RETENTION_MONTHS]
                     ?.takeIf { it in AppSettings.PLAY_EVENT_RETENTION_OPTIONS } ?: d.playEventRetentionMonths,
+                rememberPositionMinutes = p[K.REMEMBER_POSITION_MINUTES]
+                    ?.takeIf { it in ResumeRule.THRESHOLD_OPTIONS } ?: d.rememberPositionMinutes,
                 repeatMode = RepeatMode.fromStorage(p[K.REPEAT_MODE]),
                 filterTitleFeatures = p[K.FILTER_TITLE_FEATURES] ?: d.filterTitleFeatures,
                 filterTitleArtist = p[K.FILTER_TITLE_ARTIST] ?: d.filterTitleArtist,

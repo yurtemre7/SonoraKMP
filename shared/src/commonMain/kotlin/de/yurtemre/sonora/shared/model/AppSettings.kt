@@ -34,6 +34,8 @@ data class AppSettings(
     val homeLayout: List<HomeSectionState> = HomeLayout.default,
     val keepPlayingOnClose: Boolean = false,
     val restoreLastPlayedSong: Boolean = true,
+    /** Songs at least this many minutes long resume where they were left; 0 = never (native-only, not in backups). */
+    val rememberPositionMinutes: Int = 20,
     val replayGainMode: ReplayGainMode = ReplayGainMode.Off,
     val pauseOnDuck: Boolean = false,
     val pauseOnDisconnect: Boolean = true,

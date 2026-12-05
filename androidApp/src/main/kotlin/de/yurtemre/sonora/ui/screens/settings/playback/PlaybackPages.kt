@@ -3,6 +3,7 @@ package de.yurtemre.sonora.ui.screens.settings.playback
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material.icons.rounded.BluetoothAudio
+import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Headset
 import androidx.compose.material.icons.rounded.HeadsetOff
@@ -22,6 +23,7 @@ import de.yurtemre.sonora.R
 import de.yurtemre.sonora.shared.audio.TransitionFade
 import de.yurtemre.sonora.shared.model.AppSettings
 import de.yurtemre.sonora.shared.model.ReplayGainMode
+import de.yurtemre.sonora.shared.queue.ResumeRule
 import de.yurtemre.sonora.shared.settings.SettingsRepository
 import de.yurtemre.sonora.ui.screens.settings.ChoiceRow
 import de.yurtemre.sonora.ui.screens.settings.ConnectedChoice
@@ -107,6 +109,21 @@ fun SettingsQueueRoute(onBack: () -> Unit) {
                 stringResource(R.string.settings_restore_last), s.restoreLastPlayedSong,
                 { save { setRestoreLastPlayedSong(it) } },
                 icon = Icons.Rounded.History, subtitle = stringResource(R.string.settings_restore_last_subtitle),
+            )
+        }
+        item(key = "remember_position") {
+            ChoiceRow(
+                title = stringResource(R.string.settings_remember_position),
+                options = ResumeRule.THRESHOLD_OPTIONS,
+                // The repository snaps stored values to these options.
+                selected = s.rememberPositionMinutes,
+                label = {
+                    if (it == 0) stringResource(R.string.settings_remember_position_never)
+                    else stringResource(R.string.settings_minutes, it)
+                },
+                onSelect = { save { setRememberPositionMinutes(it) } },
+                icon = Icons.Rounded.Bookmark,
+                subtitle = stringResource(R.string.settings_remember_position_subtitle),
             )
         }
     }

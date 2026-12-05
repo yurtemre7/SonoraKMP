@@ -13,6 +13,7 @@ import de.yurtemre.sonora.shared.platform.createSonoraDatabase
 import de.yurtemre.sonora.shared.repo.api.Clock
 import de.yurtemre.sonora.shared.repo.api.FileStore
 import de.yurtemre.sonora.shared.settings.PlaybackStateStore
+import de.yurtemre.sonora.shared.settings.RememberedPositionStore
 import de.yurtemre.sonora.shared.settings.SettingsRepository
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
@@ -58,6 +59,13 @@ val sharedModule = module {
     single { createSettingsDataStore(get<Context>()) }
     single { SettingsRepository(get()) }
     single { PlaybackStateStore(get(), FileQueueBlobStore(File(get<Context>().filesDir, "playback/queue.json"))) }
+
+    single {
+        RememberedPositionStore(
+            FileQueueBlobStore(File(get<Context>().filesDir, "playback/positions.json")),
+            CoroutineScope(SupervisorJob() + Dispatchers.Default),
+        )
+    }
 
     single<FileStore> { AndroidFileStore(get<Context>()) }
     single<Clock> { SystemClock }
