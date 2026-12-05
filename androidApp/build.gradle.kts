@@ -1,3 +1,6 @@
+import java.io.File
+import java.net.URI
+import java.security.MessageDigest
 import java.util.Properties
 
 plugins {
@@ -61,6 +64,8 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "GITHUB_REPO", "\"yurtemre7/SonoraKMP\"")
         manifestPlaceholders["appName"] = "@string/app_name"
+        // FFmpeg decoder natives (AUDIO_DESIGN 1b): two ABIs keep the release APK small. Debug adds x86_64 for emulators.
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 
     androidResources {
@@ -85,6 +90,7 @@ android {
             applicationIdSuffix = ".dev"
             versionNameSuffix = "-dev"
             manifestPlaceholders["appName"] = "SonoraKMP Dev"
+            ndk { abiFilters += "x86_64" }
         }
         release {
             isMinifyEnabled = true
@@ -134,6 +140,42 @@ kotlin {
     }
 }
 
+/**
+ * Downloads the CI-built FFmpeg decoder AAR (workflow ffmpeg-natives.yml, GitHub release asset) and verifies its SHA-256.
+ * Pinned in gradle/ffmpeg-decoder.properties; LGPL-only FFmpeg, no GPL/nonfree flags. Configuration-cache safe.
+ */
+abstract class FetchFfmpegDecoderTask : DefaultTask() {
+    @get:Input
+    abstract val url: Property<String>
+
+    @get:Input
+    abstract val sha256: Property<String>
+
+    @get:OutputFile
+    abstract val aar: RegularFileProperty
+
+    @TaskAction
+    fun fetch() {
+        val out = aar.get().asFile
+        out.parentFile.mkdirs()
+        fun digest(f: File) = MessageDigest.getInstance("SHA-256").digest(f.readBytes()).joinToString("") { "%02x".format(it) }
+        if (!out.exists() || digest(out) != sha256.get()) {
+            URI(url.get()).toURL().openStream().use { input -> out.outputStream().use { input.copyTo(it) } }
+        }
+        val actual = digest(out)
+        check(actual == sha256.get()) { "FFmpeg decoder AAR checksum mismatch: expected ${sha256.get()}, got $actual" }
+    }
+}
+
+val ffmpegProps = Properties().apply {
+    rootProject.layout.projectDirectory.file("gradle/ffmpeg-decoder.properties").asFile.inputStream().use(::load)
+}
+val fetchFfmpegDecoder = tasks.register<FetchFfmpegDecoderTask>("fetchFfmpegDecoder") {
+    url.set(ffmpegProps.getProperty("url"))
+    sha256.set(ffmpegProps.getProperty("sha256"))
+    aar.set(layout.buildDirectory.file("ffmpeg/lib-decoder-ffmpeg-release.aar"))
+}
+
 /** P8-04: bundles CHANGELOG.md and the OFL font licence as generated assets (UI-36/37). Configuration-cache safe. */
 abstract class BundleDocsAssetsTask : DefaultTask() {
     @get:InputFiles
@@ -155,6 +197,7 @@ abstract class BundleDocsAssetsTask : DefaultTask() {
 val bundleDocsAssets = tasks.register<BundleDocsAssetsTask>("bundleDocsAssets") {
     docs.from(rootProject.layout.projectDirectory.file("CHANGELOG.md"))
     docs.from(rootProject.layout.projectDirectory.file("docs/licenses/OFL-BricolageGrotesque.txt"))
+    docs.from(rootProject.layout.projectDirectory.file("docs/licenses/LGPL-2.1.txt"))
 }
 
 androidComponents {
@@ -197,6 +240,8 @@ dependencies {
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.session)
     implementation(libs.media3.common)
+    // FFmpeg decoder extension (ALAC, AC-3, E-AC-3, DTS, TrueHD fallback), built by CI, see gradle/ffmpeg-decoder.properties.
+    implementation(files(fetchFfmpegDecoder.flatMap { it.aar }))
 
     implementation(libs.datastore.preferences)
     implementation(libs.kotlinx.serialization.json)

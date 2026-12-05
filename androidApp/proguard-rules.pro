@@ -12,3 +12,5 @@
 # Ktor / OkHttp
 -dontwarn org.slf4j.**
 -dontwarn io.ktor.**
+# Media3 FFmpeg decoder extension: created reflectively by DefaultRenderersFactory, JNI calls back into these classes
+-keep class androidx.media3.decoder.ffmpeg.** { *; }

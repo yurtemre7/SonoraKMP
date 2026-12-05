@@ -5,6 +5,11 @@
     <string name="info2_licenses_libraries">Libraries</string>
     <string name="info2_font_name">Bricolage Grotesque</string>
     <string name="info2_font_license">SIL Open Font License 1.1</string>
+    <string name="info2_licenses_native">Native components</string>
+    <string name="info2_ffmpeg_name">FFmpeg audio decoders</string>
+    <string name="info2_ffmpeg_summary">LGPL 2.1 · FFmpeg 6.0 (573f2b8) · ALAC, AC-3, E-AC-3, DTS, TrueHD fallback</string>
+    <string name="info2_ffmpeg_license">GNU Lesser General Public License 2.1</string>
+    <string name="info2_ffmpeg_source">Built as a dynamically linked library from unmodified FFmpeg 6.0 source (LGPL only, no GPL or nonfree components). Source and build script: https://github.com/yurtemre7/SonoraKMP/blob/main/.github/workflows/ffmpeg-natives.yml</string>
     <string name="info2_licenses_loading">Loading licenses…</string>
     <string name="info2_close">Close</string>
     <string name="info2_debug_environment">Environment</string>
