@@ -22,7 +22,7 @@ object PlayerFactory {
         val extractors = DefaultExtractorsFactory()
             .setMp3ExtractorFlags(Mp3Extractor.FLAG_ENABLE_INDEX_SEEKING)
             .setConstantBitrateSeekingEnabled(true)
-        return ExoPlayer.Builder(context)
+        return ExoPlayer.Builder(context, SonoraRenderersFactory(context))
             .setMediaSourceFactory(DefaultMediaSourceFactory(context, extractors))
             .setAudioAttributes(
                 AudioAttributes.Builder()
