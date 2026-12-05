@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="crossfeed_title">ヘッドホン クロスフィード</string>
+    <string name="crossfeed_subtitle">各チャンネルの音を少しだけ反対側の耳に混ぜ、ヘッドホンでステレオの定位が極端に聞こえにくくします。</string>
+    <string name="crossfeed_off">オフ</string>
+    <string name="crossfeed_low">弱</string>
+    <string name="crossfeed_medium">中</string>
+    <string name="crossfeed_high">強</string>
+    <string name="crossfeed_headphones_only_title">ヘッドホン使用時のみ</string>
+    <string name="crossfeed_headphones_only_subtitle">スピーカーではクロスフィードを使いません。Bluetoothスピーカーもヘッドホンとして扱われます。</string>
+</resources>
