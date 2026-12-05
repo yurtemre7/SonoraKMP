@@ -1,5 +1,6 @@
 package de.yurtemre.sonora.ui.screens.jam
 
+import de.yurtemre.sonora.ui.components.displayArtist
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -90,8 +91,8 @@ private fun JamQueueRow(item: JamQueueItem, current: Boolean) {
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        if (item.song.artist.isNotBlank()) {
-            Text(item.song.artist, style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (!de.yurtemre.sonora.shared.library.Placeholders.isUnknownArtist(item.song.artist)) {
+            Text(displayArtist(item.song.artist), style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (note != null) Text(note, style = MaterialTheme.typography.labelMedium, color = cs.onSurfaceVariant)
     }

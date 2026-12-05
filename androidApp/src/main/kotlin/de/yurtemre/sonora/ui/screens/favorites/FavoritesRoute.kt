@@ -1,5 +1,6 @@
 package de.yurtemre.sonora.ui.screens.favorites
 
+import de.yurtemre.sonora.ui.components.displayArtist
 import de.yurtemre.sonora.jam.ranNow
 import de.yurtemre.sonora.ui.navigation.artistKeyOf
 import de.yurtemre.sonora.ui.components.preferredArtistImage
@@ -385,7 +386,7 @@ private fun ArtistStrip(artists: List<ArtistGroup>, onOpen: (ArtistGroup) -> Uni
             ) {
                 ArtistAvatar(preferredArtistImage(artist.localImagePath), artist.name, Modifier.size(88.dp))
                 Spacer(Modifier.height(6.dp))
-                Text(artist.name, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(displayArtist(artist.name), style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }

@@ -131,7 +131,7 @@ fun SettingsInfoRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {}) {
 private fun ThankYouCard(userName: String) {
     val cs = MaterialTheme.colorScheme
     val name = userName.trim()
-    val title = if (name.isNotEmpty() && !name.equals("user", ignoreCase = true)) {
+    val title = if (!de.yurtemre.sonora.shared.library.Placeholders.isDefaultUserName(name)) {
         stringResource(R.string.settings_thanks_title_name, name)
     } else stringResource(R.string.settings_thanks_title)
     val scale = if (LocalReduceMotion.current) 1f else {

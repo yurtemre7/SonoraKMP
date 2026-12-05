@@ -206,7 +206,8 @@ private fun SongRowContent(
     val longPress = onLongClick ?: onMoreClick
     val cs = MaterialTheme.colorScheme
     val duration = formatDuration(durationMs)
-    val desc = stringResource(R.string.song_row_state_desc, title, artist, duration)
+    val artistText = if (de.yurtemre.sonora.shared.library.Placeholders.isUnknownArtist(artist)) stringResource(R.string.unknown_artist) else artist
+    val desc = stringResource(R.string.song_row_state_desc, title, artistText, duration)
     val playingDesc = stringResource(R.string.cd_now_playing)
     val moreLabel = stringResource(R.string.cd_more_options)
     val bg = if (selected) cs.primaryContainer else Color.Transparent
@@ -249,7 +250,7 @@ private fun SongRowContent(
                 style = MaterialTheme.typography.titleMedium,
                 color = if (isPlaying) cs.primary else cs.onSurface,
             )
-            Text(artist, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
+            Text(artistText, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
         }
         Text(duration, style = MaterialTheme.typography.labelMedium.tabular(), color = cs.onSurfaceVariant)
     }

@@ -36,6 +36,6 @@ data class Song(
     val favoriteDateMs: Long? = null,
 ) {
     val titleLower: String by lazy { title.lowercase() }
-    val artistLower: String by lazy { artist.lowercase() }
-    val albumLower: String by lazy { album.lowercase() }
+    val artistLower: String by lazy { de.yurtemre.sonora.shared.library.Placeholders.artistKey(artist).lowercase() }
+    val albumLower: String by lazy { de.yurtemre.sonora.shared.library.Placeholders.albumKey(album).lowercase() }
 }

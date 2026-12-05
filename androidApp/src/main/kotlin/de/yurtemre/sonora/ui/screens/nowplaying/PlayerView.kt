@@ -1,5 +1,7 @@
 package de.yurtemre.sonora.ui.screens.nowplaying
 
+import de.yurtemre.sonora.ui.components.displayAlbum
+import de.yurtemre.sonora.ui.components.displayArtist
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.ui.draw.clip
 import de.yurtemre.sonora.ui.theme.SleeveShape
@@ -254,17 +256,17 @@ private fun MetaChips(song: Song, actions: PlayerActions, horizontal: Boolean = 
         else Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { content() }
     }
     container {
-        val artistLabel = stringResource(R.string.np_open_artist, song.artist)
+        val artistLabel = stringResource(R.string.np_open_artist, displayArtist(song.artist))
         AssistChip(
             onClick = { actions.onOpenArtist(song) },
-            label = { Text(song.artist, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            label = { Text(displayArtist(song.artist), maxLines = 1, overflow = TextOverflow.Ellipsis) },
             leadingIcon = { Icon(Icons.Filled.Person, null) },
             modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = artistLabel },
         )
-        val albumLabel = stringResource(R.string.np_open_album, song.album)
+        val albumLabel = stringResource(R.string.np_open_album, displayAlbum(song.album))
         AssistChip(
             onClick = { actions.onOpenAlbum(song) },
-            label = { Text(song.album, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            label = { Text(displayAlbum(song.album), maxLines = 1, overflow = TextOverflow.Ellipsis) },
             leadingIcon = { Icon(Icons.Filled.Album, null) },
             modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = albumLabel },
         )

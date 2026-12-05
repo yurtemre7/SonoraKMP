@@ -23,7 +23,8 @@ data class AppSettings(
     val showVisualizer: Boolean = false,
     val immersiveMode: Boolean = false,
     val useGreetingTitle: Boolean = false,
-    val userName: String = "User",
+    /** Empty = default; the UI shows the localized default name (legacy "User" is treated the same). */
+    val userName: String = "",
     val appLocale: AppLocale = AppLocale.System,
     /** 0..3 */
     val defaultStartPage: Int = 0,
