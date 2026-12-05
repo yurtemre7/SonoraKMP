@@ -25,10 +25,12 @@ object FolderOpener {
             })) return Result.OPENED_SAMSUNG
 
         // 2. Generic VIEW resource/folder (third-party file managers, excluding DocumentsUI)
-        val folderUri = runCatching {
+        //    Library folders are outside the scoped FileProvider paths (D15), so steps 2 and 5 are skipped when no
+        //    URI can be made and the documents-URI steps below do the work.
+        val folderUri: Uri? = runCatching {
             FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", folder)
-        }.getOrElse { Uri.fromFile(folder) }
-        for (mime in listOf("resource/folder", "vnd.android.document/directory")) {
+        }.getOrNull()
+        for (mime in if (folderUri == null) emptyList() else listOf("resource/folder", "vnd.android.document/directory")) {
             val intent = Intent(Intent.ACTION_VIEW).apply {
                 setDataAndType(folderUri, mime)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -56,11 +58,13 @@ object FolderOpener {
             })) return Result.OPENED_DOCUMENTS_UI
 
         // 5. Generic VIEW chooser
-        val generic = Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(folderUri, "*/*")
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        if (folderUri != null) {
+            val generic = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(folderUri, "*/*")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            if (tryStart(context, Intent.createChooser(generic, null))) return Result.OPENED_GENERIC
         }
-        if (tryStart(context, Intent.createChooser(generic, null))) return Result.OPENED_GENERIC
         return Result.FAILED
     }
 

@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Scoped to app-private subdirectories only. Never add root-path or a "." external-path: files outside
+     cacheDir/share and cacheDir/updates are copied into cacheDir/share/ first (see ShareHelper). -->
 <paths>
-    <external-path name="external_storage" path="." />
-    <cache-path name="cache" path="." />
+    <cache-path name="share" path="share/" />
     <cache-path name="updates" path="updates/" />
-    <files-path name="files" path="." />
-    <root-path name="root" path="." />
 </paths>
