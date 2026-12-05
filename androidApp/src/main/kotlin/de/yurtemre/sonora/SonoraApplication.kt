@@ -4,6 +4,8 @@ import android.app.Application
 import de.yurtemre.sonora.di.appModule
 import de.yurtemre.sonora.playback.AudioChain
 import de.yurtemre.sonora.playback.ParametricEqProcessor
+import de.yurtemre.sonora.loudness.R128Scheduling
+import de.yurtemre.sonora.shared.db.SongDao
 import de.yurtemre.sonora.playback.playbackModule
 import de.yurtemre.sonora.shared.di.sharedModule
 import de.yurtemre.sonora.shared.library.SplitRules
@@ -11,6 +13,7 @@ import de.yurtemre.sonora.shared.settings.SettingsRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -33,6 +36,16 @@ class SonoraApplication : Application() {
         CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
             settings.settings.map { it.artistSplitRules to it.genreSplitRules }.distinctUntilChanged()
                 .collect { (artist, genre) -> SplitRules.update(artist, genre) }
+        }
+        // Untagged songs without a computed loudness (after any library sync, or at start): queue the background scan,
+        // which waits for charging + idle. Switching the setting off cancels it. KEEP makes repeats harmless.
+        val songDao: SongDao by inject()
+        CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
+            combine(settings.settings.map { it.scanLoudness }, songDao.observePendingR128Count().map { it > 0 }) { on, pending -> on && pending }
+                .distinctUntilChanged()
+                .collect { wanted ->
+                    runCatching { if (wanted) R128Scheduling.schedule(this@SonoraApplication) else R128Scheduling.cancel(this@SonoraApplication) }
+                }
         }
     }
 }

@@ -133,6 +133,8 @@ object SettingsKeys {
     val EXCLUDED_FOLDERS = stringSetPreferencesKey("excluded_folders")
     val MIN_TRACK_LENGTH_SECONDS = intPreferencesKey("min_track_length_seconds")
     val HONOUR_NOMEDIA = booleanPreferencesKey("honour_nomedia")
+    /** KMP-only, per device (not in backups): background loudness scan of untagged songs; absent = on. */
+    val SCAN_LOUDNESS = booleanPreferencesKey("scan_loudness")
     /** KMP-only, per device (not in backups): relative paths in M3U export. */
     val M3U_RELATIVE_PATHS = booleanPreferencesKey("m3u_relative_paths")
     /** Artist and genre splitting rules (KMP-only, not in backups). An absent key means the built-in defaults. */

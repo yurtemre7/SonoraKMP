@@ -1,0 +1,105 @@
+name: FFmpeg natives
+
+# Builds the Media3 FFmpeg decoder extension (LGPL-only FFmpeg, audio decoders) as an AAR.
+# Needed because org.jellyfin.media3:media3-ffmpeg-decoder has no build for our Media3 minor
+# (latest published: 1.9.0+1). See docs/AUDIO_DESIGN.md section 1 (PR 1b). Manual only; the AAR is
+# uploaded as a workflow artifact and, when `release_tag` is set, attached to that release.
+on:
+  workflow_dispatch:
+    inputs:
+      media3_tag:
+        description: "androidx/media tag to build (must equal the media3 version in libs.versions.toml)."
+        required: true
+        default: "1.11.1"
+      ffmpeg_branch:
+        description: "FFmpeg release branch (Media3 documents release/6.0)."
+        required: true
+        default: "release/6.0"
+      release_tag:
+        description: "Optional existing release tag to attach the AAR to."
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build ffmpeg decoder AAR
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Clone Media3 and FFmpeg
+        env:
+          MEDIA3_TAG: ${{ inputs.media3_tag }}
+          FFMPEG_BRANCH: ${{ inputs.ffmpeg_branch }}
+        run: |
+          git clone --depth 1 --branch "$MEDIA3_TAG" https://github.com/androidx/media.git media
+          git clone --depth 1 --branch "$FFMPEG_BRANCH" https://github.com/FFmpeg/FFmpeg.git \
+            media/libraries/decoder_ffmpeg/src/main/jni/ffmpeg
+          echo "FFMPEG_SHA=$(git -C media/libraries/decoder_ffmpeg/src/main/jni/ffmpeg rev-parse HEAD)" >> "$GITHUB_ENV"
+
+      - name: Build FFmpeg (LGPL only, no GPL or nonfree flags)
+        run: |
+          set -euo pipefail
+          # Media3's README: build config tested on NDK r26b.
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;26.1.10909125" >/dev/null
+          NDK_PATH="$ANDROID_HOME/ndk/26.1.10909125"
+          ANDROID_ABI=24 # equals our minSdk
+          MODULE="$GITHUB_WORKSPACE/media/libraries/decoder_ffmpeg/src/main"
+          DECODERS=(vorbis opus flac alac pcm_mulaw pcm_alaw mp3 aac ac3 eac3 dca mlp truehd)
+          # Guard: Media3's script must not enable GPL/nonfree.
+          if grep -nE -- '--enable-(gpl|nonfree|version3)' "$MODULE/jni/build_ffmpeg.sh"; then
+            echo "build_ffmpeg.sh enables a non-LGPL flag" >&2; exit 1
+          fi
+          cd "$MODULE/jni"
+          ./build_ffmpeg.sh "$MODULE" "$NDK_PATH" linux-x86_64 "$ANDROID_ABI" "${DECODERS[@]}"
+
+      - name: Assemble AAR
+        working-directory: media
+        run: ./gradlew :lib-decoder-ffmpeg:assembleRelease --no-daemon
+
+      - name: Verify natives for both release ABIs
+        run: |
+          set -euo pipefail
+          AAR=$(find media -name '*.aar' -path '*decoder_ffmpeg*' -name '*release*' | head -n1)
+          test -n "$AAR"
+          echo "AAR=$AAR" >> "$GITHUB_ENV"
+          unzip -l "$AAR" | tee aar-listing.txt
+          for abi in arm64-v8a armeabi-v7a; do
+            grep -q "jni/$abi/libffmpegJNI.so" aar-listing.txt || { echo "missing $abi" >&2; exit 1; }
+          done
+          {
+            echo "### FFmpeg natives"
+            echo "- Media3 tag: \`${{ inputs.media3_tag }}\`"
+            echo "- FFmpeg: \`${{ inputs.ffmpeg_branch }}\` @ \`$FFMPEG_SHA\` (LGPL, no GPL/nonfree flags)"
+            echo "- AAR size: $(du -h "$AAR" | cut -f1)"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: media3-ffmpeg-decoder-${{ inputs.media3_tag }}
+          path: ${{ env.AAR }}
+
+      - name: Publish to release (with checksum)
+        if: inputs.release_tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          cp "$AAR" lib-decoder-ffmpeg-release.aar
+          sha256sum lib-decoder-ffmpeg-release.aar | tee lib-decoder-ffmpeg-release.aar.sha256
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --prerelease \
+            --title "FFmpeg decoder natives $TAG" \
+            --notes "Media3 ${{ inputs.media3_tag }} FFmpeg decoder AAR, FFmpeg ${{ inputs.ffmpeg_branch }} @ $FFMPEG_SHA, LGPL only (no GPL/nonfree). Built by ffmpeg-natives.yml."
+          gh release upload "$TAG" lib-decoder-ffmpeg-release.aar lib-decoder-ffmpeg-release.aar.sha256 --clobber

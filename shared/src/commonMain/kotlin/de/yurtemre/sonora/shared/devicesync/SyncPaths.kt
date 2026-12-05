@@ -7,7 +7,7 @@ package de.yurtemre.sonora.shared.devicesync
 object SyncPaths {
     /** Mirrors `DirectoryScanner.AUDIO_EXTS` (androidMain). */
     val AUDIO_EXTENSIONS: Set<String> = setOf(
-        "mp3", "m4a", "mp4", "aac", "flac", "ogg", "opus", "wav", "wma", "amr", "3gp", "ts", "mkv", "mid", "midi",
+        "mp3", "m4a", "mp4", "aac", "flac", "ogg", "opus", "wav", "wma", "amr", "3gp", "ts", "mkv", "mid", "midi", "aif", "aiff", "aifc",
     )
     val LYRICS_EXTENSIONS: Set<String> = setOf("lrc", "txt")
     val IMAGE_EXTENSIONS: Set<String> = setOf("jpg", "jpeg", "png", "webp")

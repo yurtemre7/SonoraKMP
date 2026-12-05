@@ -1,0 +1,135 @@
+package de.yurtemre.sonora.shared.audio.loudness
+
+import de.yurtemre.sonora.shared.model.R128Info
+import de.yurtemre.sonora.shared.model.Song
+import kotlinx.coroutines.test.runTest
+import kotlin.math.PI
+import kotlin.math.pow
+import kotlin.math.sin
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class LoudnessScanRunnerTest {
+    private fun song(id: Long) = Song(id, "t$id", "a", "b", 1, "/m/$id.flac", fileSize = 1000L + id, lastModifiedMs = 50L)
+
+    /** In-memory store: pending = songs without a stored result. [refuse] ids make [write] return false (file changed meanwhile). */
+    private class FakeStore(songs: List<Song>, val refuse: Set<Long> = emptySet()) : LoudnessStore {
+        val results = LinkedHashMap<Long, R128Info>()
+        private val all = songs
+        override suspend fun pending(limit: Int) = all.filter { it.id !in results }.take(limit)
+        override suspend fun write(song: Song, info: R128Info): Boolean {
+            if (song.id in refuse) return false
+            results[song.id] = info
+            return true
+        }
+    }
+
+    /** Sine of [amplitudeDb] dBFS at 1 kHz for [seconds], delivered in 4096-frame chunks; ids in [broken] cannot be opened. */
+    private class FakeDecoder(
+        val amplitudeDb: Double = -20.0,
+        val seconds: Int = 3,
+        val broken: Set<String> = emptySet(),
+        val onChunk: (path: String, index: Int) -> Unit = { _, _ -> },
+    ) : PcmDecoder {
+        val opened = mutableListOf<String>()
+        override fun open(path: String): PcmStream {
+            opened += path
+            if (path in broken) error("no decoder")
+            return object : PcmStream {
+                override val sampleRate = 48_000
+                override val channelCount = 2
+                private var frame = 0
+                private var index = 0
+                private val total = sampleRate * seconds
+                private val amp = 10.0.pow(amplitudeDb / 20.0)
+                override fun read(): PcmChunk? {
+                    if (frame >= total) return null
+                    onChunk(path, index++)
+                    val n = minOf(4096, total - frame)
+                    val ch = Array(2) { FloatArray(n) { i -> (amp * sin(2 * PI * 1000 * (frame + i) / sampleRate)).toFloat() } }
+                    frame += n
+                    return PcmChunk(ch, n)
+                }
+                override fun close() {}
+            }
+        }
+    }
+
+    @Test fun scansEverythingAndCheckpointsEachSong() = runTest {
+        val store = FakeStore((1L..5L).map { song(it) })
+        val progress = mutableListOf<Int>()
+        val out = LoudnessScanRunner(store, FakeDecoder(), batchSize = 2).run({ false }) { progress += it }
+        assertEquals(LoudnessScanRunner.Outcome.Done, out)
+        assertEquals(listOf(1, 2, 3, 4, 5), progress)
+        val r = store.results.getValue(3)
+        assertEquals(R128Info.STATE_DONE, r.state)
+        // Stereo 1 kHz sine at -20 dBFS peak on both channels reads about -20 LUFS.
+        assertTrue(r.trackLufs!! in -20.4..-19.6, "lufs ${r.trackLufs}")
+        assertEquals(0.1, r.peak!!, 0.001)
+        assertTrue(r.blocks > 0)
+        assertEquals("1003:50", r.fileSig)
+    }
+
+    @Test fun stopBetweenSongsKeepsFinishedOnesOnly() = runTest {
+        val store = FakeStore((1L..4L).map { song(it) })
+        var stop = false
+        val out = LoudnessScanRunner(store, FakeDecoder(), batchSize = 10).run({ stop }) { done -> if (done == 2) stop = true }
+        assertEquals(LoudnessScanRunner.Outcome.Stopped, out)
+        assertEquals(listOf(1L, 2L), store.results.keys.toList())
+    }
+
+    @Test fun stopInsideADecodeWritesNothingForThatSong() = runTest {
+        val store = FakeStore(listOf(song(1), song(2)))
+        var stop = false
+        val decoder = FakeDecoder(onChunk = { path, i -> if (path.endsWith("/2.flac") && i == 3) stop = true })
+        val out = LoudnessScanRunner(store, decoder).run({ stop })
+        assertEquals(LoudnessScanRunner.Outcome.Stopped, out)
+        assertEquals(listOf(1L), store.results.keys.toList())
+        // Song 2 is still pending, so the next run picks it up again.
+        assertEquals(listOf(2L), store.pending(10).map { it.id })
+    }
+
+    @Test fun undecodableFileIsStoredAsFailedAndScanContinues() = runTest {
+        val store = FakeStore(listOf(song(1), song(2), song(3)))
+        val out = LoudnessScanRunner(store, FakeDecoder(broken = setOf("/m/2.flac"))).run({ false })
+        assertEquals(LoudnessScanRunner.Outcome.Done, out)
+        val failed = store.results.getValue(2)
+        assertEquals(R128Info.STATE_FAILED, failed.state)
+        assertNull(failed.trackLufs)
+        assertEquals(R128Info.STATE_DONE, store.results.getValue(1).state)
+        assertEquals(R128Info.STATE_DONE, store.results.getValue(3).state)
+    }
+
+    @Test fun silenceIsADoneResultWithoutLoudness() = runTest {
+        val store = FakeStore(listOf(song(1)))
+        LoudnessScanRunner(store, FakeDecoder(amplitudeDb = -200.0)).run({ false })
+        val r = store.results.getValue(1)
+        assertEquals(R128Info.STATE_DONE, r.state)
+        assertNull(r.trackLufs)
+        assertEquals(0, r.blocks)
+    }
+
+    @Test fun refusedWriteDoesNotLoopForever() = runTest {
+        val store = FakeStore(listOf(song(1), song(2)), refuse = setOf(1L))
+        val decoder = FakeDecoder()
+        val out = LoudnessScanRunner(store, decoder, batchSize = 1).run({ false })
+        // Song 1 stays pending (its row changed), but is attempted once per run, so the run ends.
+        assertEquals(LoudnessScanRunner.Outcome.Done, out)
+        assertEquals(listOf("/m/1.flac", "/m/2.flac"), decoder.opened)
+        assertFalse(1L in store.results)
+        assertNotNull(store.results[2L])
+    }
+
+    @Test fun budgetEndsTheRunBetweenSongs() = runTest {
+        val store = FakeStore((1L..5L).map { song(it) })
+        var clock = 0L
+        val runner = LoudnessScanRunner(store, FakeDecoder(), nowMs = { clock })
+        val out = runner.run({ false }, budgetMs = 1_000) { clock += 600 }
+        assertEquals(LoudnessScanRunner.Outcome.BudgetUsed, out)
+        assertEquals(listOf(1L, 2L), store.results.keys.toList())
+    }
+}

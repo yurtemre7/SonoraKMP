@@ -9,6 +9,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.extractor.mp3.Mp3Extractor
+import de.yurtemre.sonora.playback.extractor.AiffExtractorsFactory
 
 /** Builds the app's ExoPlayer (PLAY-04/11). Gapless is ExoPlayer's default for concatenated items. */
 object PlayerFactory {
@@ -19,9 +20,11 @@ object PlayerFactory {
     fun create(context: Context, handleAudioFocus: Boolean = false): ExoPlayer {
         // Index seeking makes VBR MP3s without a Xing/VBRI header seek and report duration exactly
         // instead of estimating from the first frame's bitrate.
-        val extractors = DefaultExtractorsFactory()
-            .setMp3ExtractorFlags(Mp3Extractor.FLAG_ENABLE_INDEX_SEEKING)
-            .setConstantBitrateSeekingEnabled(true)
+        val extractors = AiffExtractorsFactory(
+            DefaultExtractorsFactory()
+                .setMp3ExtractorFlags(Mp3Extractor.FLAG_ENABLE_INDEX_SEEKING)
+                .setConstantBitrateSeekingEnabled(true),
+        )
         return ExoPlayer.Builder(context, SonoraRenderersFactory(context))
             .setMediaSourceFactory(DefaultMediaSourceFactory(context, extractors))
             .setAudioAttributes(

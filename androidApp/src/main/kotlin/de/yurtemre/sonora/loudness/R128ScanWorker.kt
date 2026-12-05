@@ -1,0 +1,36 @@
+package de.yurtemre.sonora.loudness
+
+import android.content.Context
+import androidx.work.CoroutineWorker
+import androidx.work.WorkerParameters
+import de.yurtemre.sonora.shared.audio.loudness.LoudnessScanRunner
+import de.yurtemre.sonora.shared.settings.SettingsRepository
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
+import org.koin.core.context.GlobalContext
+
+/**
+ * Measures the EBU R128 loudness of songs without a ReplayGain tag while the phone charges and idles. Every song is
+ * stored as soon as it is done, so a stop (constraints lost, app update, time budget) costs at most the song in
+ * flight; the next run continues with what is still pending. Nothing is ever written to the audio files.
+ */
+class R128ScanWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result {
+        val koin = GlobalContext.getOrNull() ?: return Result.success()
+        val settings = koin.get<SettingsRepository>()
+        if (!settings.settings.first().scanLoudness) return Result.success()
+        val runner = koin.get<LoudnessScanRunner>()
+        // Decoding is blocking CPU work.
+        val outcome = withContext(Dispatchers.IO) { runner.run({ isStopped }, BUDGET_MS) }
+        return when (outcome) {
+            // JobScheduler ends a job after about ten minutes: finish early and come back for the rest.
+            LoudnessScanRunner.Outcome.BudgetUsed -> Result.retry()
+            LoudnessScanRunner.Outcome.Done, LoudnessScanRunner.Outcome.Stopped -> Result.success()
+        }
+    }
+
+    private companion object {
+        const val BUDGET_MS = 8 * 60 * 1000L
+    }
+}
