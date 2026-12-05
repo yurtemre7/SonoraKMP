@@ -245,6 +245,15 @@ The root is a hub of focused sub pages (icon + one live line each), grouped unde
 A setting lives where its subject is, not where it was first built: start page is General, Jam options are under
 Connect and share, the reset lives with data, not with the version info.
 
+## 6c-2. Tag editor lookup
+
+Inside the tag editor sheet, under the lyrics field: an outlined *Look up on MusicBrainz* button, a one-line privacy
+note, then up to five plain rows (title in body, "artist · album · year" in small muted text; the picked one in the
+accent colour). Picking fills the fields above and nothing else. *Find cover* appears only once a release is picked and
+shows up to four 88 dp square thumbnails with 8 dp corners (a sleeve, never round); tapping one marks it as chosen with a
+one-line note and a *Don't use it* text button. The line "Data from MusicBrainz / Cover Art Archive" closes the section
+in the small label style. With the switches off the section shows a muted explanation and a text button to Settings.
+
 ## 6d. Collector's ledger
 
 A read-only library health report, opened from Settings → Library (under Statistics). Plain settings-style list, no
