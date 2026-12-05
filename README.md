@@ -164,14 +164,16 @@ Commits follow [Conventional Commits](https://www.conventionalcommits.org/)
 (`feat:`, `fix:`, `docs:` …); the release notes are built from them. All
 user-visible text lives in string resources, in English, Japanese and Turkish
 (see [`docs/TRANSLATING.md`](docs/TRANSLATING.md)), in sentence case, and the product name is always "SonoraKMP"
-(`scripts/check_product_name.sh`). The test suite (29 tests) and Room schema
+(`scripts/check_product_name.sh`). The unit test suite and Room schema
 migrations must pass before a release. See
 [CONTRIBUTING.md](CONTRIBUTING.md) for the details.
 
 ## Privacy
 
 SonoraKMP never uploads your music or data. The only network requests check
-GitHub for new releases and download an update when you ask for it.
+GitHub for new releases and download an update when you ask for it. There is no account and no
+analytics. Any optional online extras added later will be off by default and say what they send before you
+turn them on.
 
 ## License
 

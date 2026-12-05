@@ -26,7 +26,7 @@ Lowercasing is always `lowercase(Locale.ROOT)`-equivalent (`lowercase()` in comm
 | Version | `sonora.versionName` / `sonora.versionCode` in `gradle.properties` (CI overrides versionCode = `git rev-list --count HEAD`). |
 | Data migration | **None in place.** Flutter prefs/files are not read. The migration path is: export a backup in the Flutter app (Settings › Backup) → import it in Sonora KMP. Backup format v1 (§5.5) must stay read- and write-compatible with Flutter 1.28.x. |
 | Identity | New visual design "Sleeve" (DESIGN.md). Behaviour parity with Flutter unless listed in §9. |
-| Out of scope | Streaming, online lyrics, tag editing, cloud sync, iOS file import, Windows. |
+| Out of scope | Streaming, cloud sync, iOS file import, Windows. Tag editing has shipped; online lyrics are planned as an opt-in extra (see ROADMAP). |
 
 ---
 
@@ -434,7 +434,7 @@ data class Lyrics(val lines: List<LyricLine>, val isSynchronized: Boolean); data
 data class AppSettings(/* one field per key in §5.3 with defaults */)
 ```
 
-### 5.2 Room (`SonoraDatabase`, file `databases/sonora.db`, version 1, schemas exported to `shared/schemas`)
+### 5.2 Room (`SonoraDatabase`, file `databases/sonora.db`, version 4, schemas exported to `shared/schemas`)
 
 | Table | Columns (PK **bold**) | Indices / notes |
 |---|---|---|
@@ -845,6 +845,6 @@ kept only on the error gate. **DevBadge kept** (debug builds). **Debug caches sc
 - **D-71 (2026-11-15):** synced stats are added as the difference since the last sync from that sender (per-peer baseline), never as full totals, so repeated syncs don't double-count.
 - **D-72 (2026-11-15):** if the receiver has the same song (tag match) in a different format, the sender's file replaces it (row status "Replace", selected by default); same song in the same format counts as present.
 - **D-73 (2026-11-15):** the one-time code is a 6-digit PAKE password (J-PAKE), expiring after 5 min / 3 failed attempts; it is never used directly as an encryption key.
-- **D-68 (2026-11-12):** Room schema frozen at v3 for 1.0; future changes require a migration + MigrationTest.
+- **D-68 (2026-11-12):** Room schema was frozen at v3 for 1.0 and is now at v4 (`shared/schemas/4.json` is committed); every schema change requires a migration + MigrationTest.
 - **D-67 (2026-11-11):** seek bar total = max(player length, scanned length, position); both sources under-report VBR MP3s without a Xing header (scanner measured 29.9 s for a 180 s file). Duration and position share media time at any speed; ExoPlayer uses MP3 index seeking.
 - **D-66 (2026-11-11):** string resources stay split per feature (`strings_<feature>.xml`, en + ja); `strings.xml` stays generated from the Flutter audit. A parity test enforces identical key sets and format arguments.
