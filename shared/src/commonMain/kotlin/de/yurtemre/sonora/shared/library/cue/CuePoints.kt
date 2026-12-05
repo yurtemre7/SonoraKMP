@@ -1,9 +1,12 @@
 package de.yurtemre.sonora.shared.library.cue
 
-/** Where a stored cue came from: set by hand, or suggested from skip history (later PR; never clips playback). */
+/** Where a stored cue came from: set by hand, or suggested from skip history (never clips playback). */
 enum class CueSource(val storage: String) {
     User("user"),
     Suggested("suggested"),
+
+    /** Marker: the user dismissed the suggestion at the row's start; never plays and is never suggested again. */
+    Dismissed("dismissed"),
     ;
 
     companion object {

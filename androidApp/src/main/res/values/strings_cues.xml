@@ -13,4 +13,7 @@
     <string name="sheets_cue_applies">Changes apply the next time the song starts. The file itself is never changed.</string>
     <string name="sheets_cue_invalid">That position does not fit the other cue point: a clip must be at least 1 second long.</string>
     <string name="sheets_cue_saved">Cue point saved</string>
+    <string name="sheets_cue_suggested">Suggested start: %1$s</string>
+    <string name="sheets_cue_accept">Accept</string>
+    <string name="sheets_cue_dismiss">Dismiss</string>
 </resources>

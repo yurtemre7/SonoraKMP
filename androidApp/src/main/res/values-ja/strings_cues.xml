@@ -13,4 +13,7 @@
     <string name="sheets_cue_applies">変更は次にこの曲が始まるときに反映されます。ファイル自体は変更されません。</string>
     <string name="sheets_cue_invalid">その位置はもう一方のキューポイントと合いません。クリップは1秒以上必要です。</string>
     <string name="sheets_cue_saved">キューポイントを保存しました</string>
+    <string name="sheets_cue_suggested">開始位置の提案: %1$s</string>
+    <string name="sheets_cue_accept">適用</string>
+    <string name="sheets_cue_dismiss">却下</string>
 </resources>
