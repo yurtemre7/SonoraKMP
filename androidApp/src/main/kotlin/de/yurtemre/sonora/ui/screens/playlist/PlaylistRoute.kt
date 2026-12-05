@@ -164,6 +164,7 @@ private fun PlaylistDetailScreen(
     val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val playback: PlaybackConnection = koinInject()
+    val settingsRepo: de.yurtemre.sonora.shared.settings.SettingsRepository = koinInject()
     val snackbar = remember { SnackbarHostState() }
     val selection = rememberSelectionState()
     val actions = rememberSongActionsState()
@@ -245,7 +246,7 @@ private fun PlaylistDetailScreen(
                             onRemoveCover = { vm.setCover(null) },
                             onExport = {
                                 scope.launch {
-                                    val path = vm.exportM3u()
+                                    val path = vm.exportM3u(settingsRepo.m3uExportBase())
                                     val ok = path != null &&
                                         ShareHelper.share(context, listOf(ShareHelper.Item(path, mimeType = "audio/x-mpegurl")))
                                     if (!ok) snack(res.getString(R.string.playlist_detail_export_failed))

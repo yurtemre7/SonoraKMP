@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- M3U export: relative paths (Settings > Library) -->
+    <string name="settings_library_m3u_relative">M3U dışa aktarmada göreli yollar</string>
+    <string name="settings_library_m3u_relative_sub">Şarkı yollarını müzik klasörüne göre yazar; liste oraya kaydedilirse bilgisayarda veya başka oynatıcılarda da çalışır. Klasörün dışındaki şarkılar tam yolunu korur.</string>
+</resources>
