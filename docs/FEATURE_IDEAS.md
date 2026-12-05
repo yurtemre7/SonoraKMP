@@ -52,8 +52,9 @@ Status: **Planned** · **Done** · Idea (not requested yet) · Not planned (deci
 
 | Idea | Status | Notes |
 | --- | --- | --- |
-| Listening streak and year in review | Idea | needs per-day counts, so a Room migration |
-| Export listening history to JSON/CSV (local only) | Idea | |
+| Listening streak and year in review | Done | streaks and the year heat grid ship in the Listening diary (from `play_events`, no extra migration); a dedicated year-in-review summary is still an idea |
+| Listening diary: per-day plays, "on this day", forget a day, history retention | Done | Stats → Overview → Listening diary |
+| Export listening history to JSON/CSV (local only) | Done | Listening diary, saved through the system document picker |
 | Backup reminder | Idea | |
 
 ## Bugs to audit

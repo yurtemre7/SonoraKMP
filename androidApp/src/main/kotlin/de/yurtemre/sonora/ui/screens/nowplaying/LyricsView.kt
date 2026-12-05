@@ -5,6 +5,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -36,22 +38,32 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import de.yurtemre.sonora.R
+import de.yurtemre.sonora.shared.model.LyricLine
 import de.yurtemre.sonora.shared.model.Lyrics
 import de.yurtemre.sonora.shared.model.Song
+import de.yurtemre.sonora.shared.scan.FetchedLyricsStore
 import de.yurtemre.sonora.shared.scan.LyricsLocator
 import de.yurtemre.sonora.ui.components.EmptyState
+import de.yurtemre.sonora.ui.theme.LocalReduceMotion
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
+import org.koin.compose.koinInject
 
 private sealed interface LyricsLoad {
     data object Loading : LyricsLoad
     data object None : LyricsLoad
-    data class Loaded(val lyrics: Lyrics) : LyricsLoad
+    data class Loaded(val lyrics: Lyrics, val fromLrclib: Boolean) : LyricsLoad
 }
 
 private const val MANUAL_SCROLL_PAUSE_MS = 4_000L
@@ -62,21 +74,38 @@ private const val MANUAL_SCROLL_PAUSE_MS = 4_000L
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun LyricsView(song: Song, positionMs: Long, onSeek: (Long) -> Unit, modifier: Modifier = Modifier) {
-    val load by produceState<LyricsLoad>(LyricsLoad.Loading, song.id, song.filePath) {
-        value = withContext(Dispatchers.IO) { LyricsLocator.load(song.filePath) }
-            ?.let { LyricsLoad.Loaded(it) } ?: LyricsLoad.None
+fun LyricsView(
+    song: Song,
+    positionMs: Long,
+    onSeek: (Long) -> Unit,
+    modifier: Modifier = Modifier,
+    onOpenOnlineSettings: () -> Unit = {},
+) {
+    val store = koinInject<FetchedLyricsStore>()
+    var reload by remember { mutableIntStateOf(0) }
+    val load by produceState<LyricsLoad>(LyricsLoad.Loading, song.id, song.filePath, reload) {
+        // The user's own sidecar/embedded lyrics win over a copy fetched from LRCLIB.
+        value = withContext(Dispatchers.IO) {
+            LyricsLocator.load(song.filePath)?.let { LyricsLoad.Loaded(it, fromLrclib = false) }
+                ?: store.load(song.filePath)?.let { LyricsLoad.Loaded(it, fromLrclib = true) }
+                ?: LyricsLoad.None
+        }
     }
     when (val l = load) {
         LyricsLoad.Loading -> Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) { LoadingIndicator() }
-        LyricsLoad.None -> EmptyState(
-            icon = Icons.Outlined.Lyrics,
-            title = stringResource(R.string.lyrics_empty_title),
-            subtitle = stringResource(R.string.lyrics_empty_subtitle),
-            modifier = modifier.fillMaxSize(),
-        )
-        is LyricsLoad.Loaded -> if (l.lyrics.isSynchronized) SyncedLyrics(l.lyrics, positionMs, onSeek, modifier)
-        else PlainLyrics(l.lyrics, modifier)
+        LyricsLoad.None -> GetLyricsEmpty(song, store, { reload++ }, onOpenOnlineSettings, modifier.fillMaxSize())
+        is LyricsLoad.Loaded -> Column(modifier.fillMaxSize()) {
+            Box(Modifier.weight(1f)) {
+                if (l.lyrics.isSynchronized) SyncedLyrics(l.lyrics, positionMs, onSeek, Modifier)
+                else PlainLyrics(l.lyrics, Modifier)
+            }
+            if (l.fromLrclib) Text(
+                stringResource(R.string.lyrics_credit_lrclib),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
+            )
+        }
     }
 }
 
@@ -136,8 +165,15 @@ private fun SyncedLyrics(lyrics: Lyrics, positionMs: Long, onSeek: (Long) -> Uni
                 if (isActive) 1.06f else 1f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "lyricScale",
             )
             val seekLabel = stringResource(R.string.lyrics_line_seek)
+            val sung = MaterialTheme.colorScheme.primary
+            val upcoming = MaterialTheme.colorScheme.onSurfaceVariant
+            val reduce = LocalReduceMotion.current
+            val wordHighlight = isActive && line.words.isNotEmpty()
+            val text = if (wordHighlight) {
+                wordHighlightText(line, lines.getOrNull(i + 1)?.timeMs, positionMs, sung, upcoming, smooth = !reduce)
+            } else AnnotatedString(line.text)
             Text(
-                text = line.text,
+                text = text,
                 color = color,
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal,
@@ -153,6 +189,29 @@ private fun SyncedLyrics(lyrics: Lyrics, positionMs: Long, onSeek: (Long) -> Uni
             )
         }
     }
+    }
+}
+
+/**
+ * Enhanced-LRC karaoke text: sung words in [sung], upcoming in [upcoming]; the current word fades between them
+ * with its progress unless [smooth] is false (reduce motion), where it snaps to [sung] when it starts.
+ */
+private fun wordHighlightText(
+    line: LyricLine, nextLineMs: Long?, positionMs: Long, sung: Color, upcoming: Color, smooth: Boolean,
+): AnnotatedString = buildAnnotatedString {
+    val words = line.words
+    val current = words.indexOfLast { it.startMs <= positionMs }
+    words.forEachIndexed { i, w ->
+        val color = when {
+            i < current -> sung
+            i == current -> if (!smooth) sung else {
+                val end = words.getOrNull(i + 1)?.startMs ?: nextLineMs?.coerceAtMost(w.startMs + 5_000) ?: (w.startMs + 1_000)
+                val span = (end - w.startMs).coerceAtLeast(1)
+                lerp(upcoming, sung, ((positionMs - w.startMs).toFloat() / span).coerceIn(0f, 1f))
+            }
+            else -> upcoming
+        }
+        withStyle(SpanStyle(color = color)) { append(w.text) }
     }
 }
 

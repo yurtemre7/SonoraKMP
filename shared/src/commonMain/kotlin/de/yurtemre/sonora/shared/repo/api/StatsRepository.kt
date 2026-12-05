@@ -20,6 +20,17 @@ interface StatsRepository {
     /** Deletes events that started before [cutoffMs], in bounded batches; returns the rows removed. */
     suspend fun prunePlayEvents(cutoffMs: Long): Int
 
+    /** Listening diary: start instants of the newest [limit] events, newest first. Re-emits when events change. */
+    fun observePlayEventStarts(limit: Int = DIARY_START_LIMIT): Flow<List<Long>>
+    /** Events with `fromMs <= startedAtMs < toMs`, oldest first, at most [limit]. */
+    suspend fun playEventsBetween(fromMs: Long, toMs: Long, limit: Int = DIARY_DAY_LIMIT): List<PlayEventRecord>
+    /** Start instant of the oldest event, or null when there are none. */
+    suspend fun earliestPlayEventMs(): Long?
+    /** Export paging: events with `id > afterId` in id order, at most [limit]. */
+    suspend fun playEventsAfter(afterId: Long, limit: Int): List<PlayEventRecord>
+    /** "Forget this day": deletes events with `fromMs <= startedAtMs < toMs` in bounded batches; returns the rows removed. */
+    suspend fun deletePlayEventsBetween(fromMs: Long, toMs: Long): Int
+
     /** STAT-02: nesting counter; while paused, record calls are no-ops (restore). */
     fun pauseRecording()
     fun resumeRecording()
@@ -36,6 +47,15 @@ interface StatsRepository {
     /** D-49: move per-song stats from old to new ids (collisions summed, lastPlayed max). */
     suspend fun relinkSongIds(idRemap: Map<Long, Long>)
 }
+
+const val DIARY_START_LIMIT = 500_000
+const val DIARY_DAY_LIMIT = 1_000
+
+/** One row of `play_events` as the diary sees it. [reason] is [PlayEndReason.code]. */
+data class PlayEventRecord(
+    val id: Long, val songId: Long, val startedAtMs: Long, val endedAtMs: Long,
+    val playedMs: Long, val endPositionMs: Long, val reason: Int,
+)
 
 /** Raw stats state (audit/data §11). */
 data class StatsSnapshot(

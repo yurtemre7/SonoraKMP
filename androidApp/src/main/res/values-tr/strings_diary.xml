@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="stats_diary_title">Dinleme günlüğü</string>
+    <string name="stats_diary_sub">Güne göre tüm çalmalar, seriler ve bir yıla genel bakış</string>
+    <string name="diary_title">Dinleme günlüğü</string>
+    <string name="diary_streak_current">Güncel seri</string>
+    <string name="diary_streak_longest">En uzun seri</string>
+    <plurals name="diary_days">
+        <item quantity="one">%d gün</item>
+        <item quantity="other">%d gün</item>
+    </plurals>
+    <string name="diary_year_summary">%3$s yılında %2$s günde %1$s çalma</string>
+    <string name="diary_year_prev">Önceki yıl</string>
+    <string name="diary_year_next">Sonraki yıl</string>
+    <string name="diary_heat_cd">%1$s yılında günlük çalma sayısı. Açmak için bir güne dokun.</string>
+    <string name="diary_heat_legend_less">Az</string>
+    <string name="diary_heat_legend_more">Çok</string>
+    <string name="diary_day_prev">Önceki gün</string>
+    <string name="diary_day_next">Sonraki gün</string>
+    <string name="diary_day_empty">Bu gün için kayıtlı çalma yok.</string>
+    <plurals name="diary_day_plays">
+        <item quantity="one">%d çalma</item>
+        <item quantity="other">%d çalma</item>
+    </plurals>
+    <string name="diary_day_cap">Bu günün ilk %1$s çalması gösteriliyor.</string>
+    <string name="diary_unknown_song">Bilinmeyen şarkı</string>
+    <string name="diary_play_detail">%1$s çalındı</string>
+    <string name="diary_reason_completed">Bitirildi</string>
+    <string name="diary_reason_skipped">Atlandı</string>
+    <string name="diary_reason_seeked">Erken bırakıldı</string>
+    <string name="diary_forget">Bu günü unut</string>
+    <string name="diary_forget_title">%1$s unutulsun mu?</string>
+    <string name="diary_forget_message">Bu günün çalmalarını günlükten siler. İstatistiklerdeki toplamlar olduğu gibi kalır. Bu geri alınamaz.</string>
+    <string name="diary_forget_confirm">Unut</string>
+    <string name="diary_forgot">Gün unutuldu</string>
+    <string name="diary_on_this_day">Bugün, geçmiş yıllarda</string>
+    <string name="diary_on_this_day_empty">Önceki yıllarda bu günde çalınan bir şey yok.</string>
+    <string name="diary_on_this_day_top">%1$s (%2$s)</string>
+    <string name="diary_retention_title">Geçmişi şu kadar sakla</string>
+    <string name="diary_retention_summary">Eski çalmalar otomatik silinir. Her şey bu cihazda kalır.</string>
+    <string name="diary_retention_3">3 ay</string>
+    <string name="diary_retention_12">1 yıl</string>
+    <string name="diary_retention_36">3 yıl</string>
+    <string name="diary_retention_forever">Süresiz</string>
+    <string name="diary_retention_confirm_title">Eski çalmalar silinsin mi?</string>
+    <string name="diary_retention_confirm_message">%1$s süresinden eski çalmalar şimdi silinir. Bu geri alınamaz.</string>
+    <string name="diary_retention_confirm">Sil</string>
+    <string name="diary_export_title">Dışa aktar</string>
+    <string name="diary_export_summary">Çalma geçmişini seçtiğin bir dosyaya kaydeder. Dosyayı kendin paylaşmadıkça bu cihazdan çıkmaz.</string>
+    <string name="diary_export_csv">CSV olarak aktar</string>
+    <string name="diary_export_json">JSON olarak aktar</string>
+    <string name="diary_export_busy">Dışa aktarılıyor…</string>
+    <plurals name="diary_export_done">
+        <item quantity="one">%d çalma dışa aktarıldı</item>
+        <item quantity="other">%d çalma dışa aktarıldı</item>
+    </plurals>
+    <string name="diary_export_failed">Dışa aktarma başarısız</string>
+    <string name="diary_export_no_picker">Dosya seçebilecek uygulama yok</string>
+</resources>
