@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Now playing action buttons and seek bar style (Appearance) -->
+    <string name="np_ctrl_seekbar_title">Arama çubuğu</string>
+    <string name="np_ctrl_seekbar_wavy">Dalgalı</string>
+    <string name="np_ctrl_seekbar_flat">Düz</string>
+    <string name="np_ctrl_seekbar_wavy_desc">Şarkı çalarken çubuk dalgalanır.</string>
+    <string name="np_ctrl_seekbar_flat_desc">Hiç hareket etmeyen düz bir çubuk.</string>
+    <string name="np_ctrl_actions_title">Eylem düğmeleri</string>
+    <string name="np_ctrl_actions_explainer">Karıştır ve tekrarla düğmelerinin yanında hangi düğmelerin ve hangi sırayla görüneceğini seçin.</string>
+    <string name="np_ctrl_actions_reset">Düğmeleri sıfırla</string>
+    <string name="np_ctrl_action_shown">%1$s, gösteriliyor</string>
+    <string name="np_ctrl_action_hidden">%1$s, gizli</string>
+</resources>

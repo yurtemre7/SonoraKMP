@@ -70,6 +70,7 @@ class WeeklyMixRepositoryTest {
         override suspend fun prunePlayEvents(cutoffMs: Long): Int = TODO()
         override fun observePlayEventStarts(limit: Int): Flow<List<Long>> = TODO()
         override suspend fun playEventsBetween(fromMs: Long, toMs: Long, limit: Int) = TODO()
+        override fun observePlayTraces(): Flow<List<de.yurtemre.sonora.shared.stats.PlayTrace>> = TODO()
         override suspend fun earliestPlayEventMs(): Long? = TODO()
         override suspend fun playEventsAfter(afterId: Long, limit: Int) = TODO()
         override suspend fun deletePlayEventsBetween(fromMs: Long, toMs: Long): Int = TODO()

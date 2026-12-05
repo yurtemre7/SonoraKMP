@@ -168,6 +168,7 @@ fun NowPlayingOverlay(
                 onLeave = jamController::leave,
                 onDismissEnded = jamController::dismiss,
             )
+            RecordBanner(isPlaying = state.isPlaying)
             if (song == null) return@Column
             if (showInfo) SongInfoSheet(song, onDismiss = { showInfo = false })
             val actions = remember(vm, onOpenAlbum, onOpenArtist, openMfx, openSleep, guestActions) { PlayerActions(

@@ -1,6 +1,8 @@
 package de.yurtemre.sonora.ui.screens.album
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.heightIn
 import de.yurtemre.sonora.ui.components.displayTitle
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -28,6 +31,7 @@ import androidx.compose.material3.FilledTonalIconToggleButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -52,6 +56,7 @@ import de.yurtemre.sonora.ui.components.SongRow
 import de.yurtemre.sonora.ui.components.SongRowAction
 import de.yurtemre.sonora.ui.format.rememberTotalDurationText
 import de.yurtemre.sonora.ui.screens.nowplaying.Spine
+import de.yurtemre.sonora.ui.theme.SleeveRowShape
 
 /** Track count · total time, for detail headers (tabular figures, DESIGN §5). */
 @Composable
@@ -76,6 +81,10 @@ fun SpineHeader(
     onPlay: () -> Unit,
     onShuffle: () -> Unit,
     art: @Composable (Modifier) -> Unit,
+    /** Album only: shows a "Play as record" button that plays the tracks as Side A and Side B. */
+    onPlayAsRecord: (() -> Unit)? = null,
+    /** Album only: small badge such as "Heard start to finish", shown under the meta line. */
+    badge: String? = null,
 ) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth().height(240.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -91,10 +100,24 @@ fun SpineHeader(
                 style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            if (badge != null) Text(
+                badge,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                modifier = Modifier.padding(top = 6.dp)
+                    .background(MaterialTheme.colorScheme.secondaryContainer, SleeveRowShape)
+                    .padding(horizontal = 8.dp, vertical = 2.dp),
+            )
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             PlayShuffleGroup(onPlay, onShuffle, Modifier.weight(1f))
             FavoriteToggle(favorite, favoriteDescription, onFavorite)
+        }
+        if (onPlayAsRecord != null) {
+            OutlinedButton(onClick = onPlayAsRecord, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                Icon(Icons.Rounded.Album, null)
+                Text(stringResource(R.string.record_play_as_record), Modifier.padding(start = 8.dp))
+            }
         }
     }
 }

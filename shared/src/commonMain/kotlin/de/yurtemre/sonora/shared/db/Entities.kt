@@ -149,6 +149,14 @@ data class PlayEventEntity(
     val reason: Int,
 )
 
+/** Query projection of `play_events` for the albums-heard-start-to-finish stat (not an entity). */
+data class PlayTraceRow(
+    @ColumnInfo(name = "song_id") val songId: Long,
+    @ColumnInfo(name = "started_at_ms") val startedAtMs: Long,
+    @ColumnInfo(name = "ended_at_ms") val endedAtMs: Long,
+    val reason: Int,
+)
+
 /**
  * Star rating (1..5) of a song; unrated songs have no row. Keyed like favourites: by song id plus file path so the
  * rating survives a MediaStore id change (D-26/D-49 relink). Not part of backup v1 (SPEC §5.5).

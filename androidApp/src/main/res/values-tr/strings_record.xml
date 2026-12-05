@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="record_play_as_record">Plak gibi çal</string>
+    <string name="record_side_a">A yüzü</string>
+    <string name="record_side_b">B yüzü</string>
+    <string name="record_side_position">%1$s · %2$d / %3$d</string>
+    <string name="record_flip_title">Plağı çevir</string>
+    <string name="record_flip_body">A yüzü bitti. Sırada B yüzü var.</string>
+    <string name="record_flip_body_pause">A yüzü bitti. B yüzü birazdan başlıyor.</string>
+    <string name="record_flip_play">B yüzünü şimdi çal</string>
+    <string name="record_flip_dismiss">Kapat</string>
+    <string name="settings_record_flip_pause">Plak çevrilirken duraklat</string>
+    <string name="settings_record_flip_pause_subtitle">Bir albümü plak gibi çaldığında, A yüzünden sonra B yüzü başlamadan önce birkaç saniye bekler</string>
+    <string name="stats_albums_finished">Baştan sona dinlenen albümler</string>
+    <plurals name="record_heard_badge">
+        <item quantity="one">Baştan sona dinlendi</item>
+        <item quantity="other">Baştan sona dinlendi · %1$d kez</item>
+    </plurals>
+</resources>

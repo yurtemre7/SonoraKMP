@@ -22,6 +22,10 @@ object SettingsKeys {
     val PLAYER_BACKDROP = stringPreferencesKey("player_backdrop")
     val NOW_PLAYING_STYLE = stringPreferencesKey("now_playing_style")
     val TITLE_STYLE = stringPreferencesKey("title_style")
+    /** KMP-only, per device (not in backups): `wavy` or `flat`. */
+    val SEEKBAR_STYLE = stringPreferencesKey("seekbar_style")
+    /** KMP-only, per device (not in backups): comma list of the shown Now Playing actions, see `NowPlayingActions`. */
+    val NP_ACTIONS = stringPreferencesKey("np_actions")
     val PREFER_LOCAL_ARTIST_IMAGES = booleanPreferencesKey("prefer_local_artist_images")
     val SHOW_VISUALIZER = booleanPreferencesKey("show_visualizer")
     val IMMERSIVE_MODE = booleanPreferencesKey("immersive_mode")
@@ -45,6 +49,8 @@ object SettingsKeys {
     val SLEEP_TIMER_FINISH_SONG = booleanPreferencesKey("sleep_timer_finish_song")
     /** Native-only. */
     val SKIP_SILENCE = booleanPreferencesKey("skip_silence")
+    /** Native-only and per device: never in backups. */
+    val RECORD_FLIP_PAUSE = booleanPreferencesKey("record_flip_pause")
     val SMART_SHUFFLE = booleanPreferencesKey("smart_shuffle")
     /** Native-only and per device (not in backups): minutes a song must last to be resumed where it was left; 0 = never. */
     val REMEMBER_POSITION_MINUTES = intPreferencesKey("remember_position_minutes")

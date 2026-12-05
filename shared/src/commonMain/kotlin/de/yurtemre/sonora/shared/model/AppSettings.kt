@@ -19,6 +19,9 @@ data class AppSettings(
     val playerBackdrop: PlayerBackdrop = PlayerBackdrop.Tint,
     val nowPlayingStyle: NowPlayingStyle = NowPlayingStyle.Modern,
     val titleStyle: TitleStyle = TitleStyle.Hybrid,
+    val seekbarStyle: SeekbarStyle = SeekbarStyle.Wavy,
+    /** Shown secondary Now Playing buttons in order (KMP-only key `np_actions`, per device, not in backups). */
+    val nowPlayingActions: List<NowPlayingAction> = NowPlayingActions.default,
     val preferLocalArtistImages: Boolean = true,
     val showVisualizer: Boolean = false,
     val immersiveMode: Boolean = false,
@@ -48,6 +51,11 @@ data class AppSettings(
     val sleepTimerFinishSong: Boolean = false,
     /** Skip silent passages in songs (native-only, not in backups). */
     val skipSilence: Boolean = false,
+    /**
+     * Record mode ("Play as record"): pause for a few seconds when Side A ends and the record flips (per device,
+     * not in backups). Off by default; the Flip card shows either way.
+     */
+    val recordFlipPause: Boolean = false,
     /** Weighted shuffle that favours liked, less-skipped songs and spreads artists (KMP-only key, included in backups). */
     val smartShuffle: Boolean = false,
     /** Fade out and in around song changes, in seconds; 0 = off (native-only, not in backups). */

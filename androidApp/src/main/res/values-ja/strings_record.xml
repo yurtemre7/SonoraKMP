@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="record_play_as_record">レコードとして再生</string>
+    <string name="record_side_a">A面</string>
+    <string name="record_side_b">B面</string>
+    <string name="record_side_position">%1$s · %2$d/%3$d</string>
+    <string name="record_flip_title">レコードを裏返そう</string>
+    <string name="record_flip_body">A面が終わりました。次はB面です。</string>
+    <string name="record_flip_body_pause">A面が終わりました。まもなくB面が始まります。</string>
+    <string name="record_flip_play">今すぐB面を再生</string>
+    <string name="record_flip_dismiss">閉じる</string>
+    <string name="settings_record_flip_pause">レコードを裏返すとき一時停止</string>
+    <string name="settings_record_flip_pause_subtitle">アルバムをレコードとして再生するとき、A面の後に数秒待ってからB面を始めます</string>
+    <string name="stats_albums_finished">最初から最後まで聴いたアルバム</string>
+    <plurals name="record_heard_badge">
+        <item quantity="other">最初から最後まで聴いた · %1$d回</item>
+    </plurals>
+</resources>

@@ -68,6 +68,8 @@ import de.yurtemre.sonora.shared.model.NowPlayingStyle
 import de.yurtemre.sonora.shared.model.RepeatMode
 import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.shared.model.TitleStyle
+import de.yurtemre.sonora.shared.model.NowPlayingAction
+import de.yurtemre.sonora.ui.components.LocalDisplayPrefs
 import de.yurtemre.sonora.ui.components.OutputSwitcher
 import de.yurtemre.sonora.ui.components.PulseButton
 import de.yurtemre.sonora.ui.screens.jam.LocalJamPlayerUi
@@ -355,32 +357,40 @@ internal fun SecondaryRow(
             }
         }
         Spacer(Modifier.weight(1f))
-        IconToggleButton(checked = isFavorite, onCheckedChange = { actions.onToggleFavorite() }) {
-            Icon(
-                if (isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-                stringResource(R.string.np_favorite),
-                tint = if (isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        val mfxState = stringResource(if (mfxActive) R.string.np_state_on else R.string.np_state_off)
-        if (jam.showMfxControls) IconButton(onClick = actions.onMfx, modifier = Modifier.semantics { stateDescription = mfxState }) {
-            Icon(
-                Icons.Filled.GraphicEq,
-                stringResource(R.string.np_mfx),
-                tint = if (mfxActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
         val context = LocalContext.current
-        // Hidden when the system offers no output picker (Android 9 and older).
-        if (remember(context) { OutputSwitcher.isAvailable(context) }) IconButton(onClick = { OutputSwitcher.show(context) }) {
-            Icon(Icons.Filled.Speaker, stringResource(R.string.np_output_switcher), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        if (jam.showSleepTimer) IconButton(onClick = actions.onSleepTimer) {
-            Icon(
-                Icons.Filled.Bedtime,
-                stringResource(R.string.np_sleep_timer),
-                tint = if (sleepTimerActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        LocalDisplayPrefs.current.nowPlayingActions.forEach { action ->
+            when (action) {
+                NowPlayingAction.Favorite -> IconToggleButton(checked = isFavorite, onCheckedChange = { actions.onToggleFavorite() }) {
+                    Icon(
+                        if (isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                        stringResource(R.string.np_favorite),
+                        tint = if (isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                NowPlayingAction.Mfx -> {
+                    val mfxState = stringResource(if (mfxActive) R.string.np_state_on else R.string.np_state_off)
+                    if (jam.showMfxControls) IconButton(onClick = actions.onMfx, modifier = Modifier.semantics { stateDescription = mfxState }) {
+                        Icon(
+                            Icons.Filled.GraphicEq,
+                            stringResource(R.string.np_mfx),
+                            tint = if (mfxActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                // Hidden when the system offers no output picker (Android 9 and older).
+                NowPlayingAction.Output -> if (remember(context) { OutputSwitcher.isAvailable(context) }) {
+                    IconButton(onClick = { OutputSwitcher.show(context) }) {
+                        Icon(Icons.Filled.Speaker, stringResource(R.string.np_output_switcher), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                NowPlayingAction.Sleep -> if (jam.showSleepTimer) IconButton(onClick = actions.onSleepTimer) {
+                    Icon(
+                        Icons.Filled.Bedtime,
+                        stringResource(R.string.np_sleep_timer),
+                        tint = if (sleepTimerActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
         }
     }
 }

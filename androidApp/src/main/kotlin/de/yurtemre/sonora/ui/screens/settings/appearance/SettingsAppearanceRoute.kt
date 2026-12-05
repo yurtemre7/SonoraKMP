@@ -73,7 +73,10 @@ fun SettingsAppearanceRoute(onBack: () -> Unit, onOpenHomeLayout: () -> Unit) {
 
         settingsHeader("now_playing") { stringResource(R.string.settings_section_now_playing) }
         item(key = "np_preview") {
-            NowPlayingLivePreview(settings.playerBackdrop, settings.nowPlayingStyle, settings.titleStyle, settings.showVisualizer, art)
+            NowPlayingLivePreview(
+                settings.playerBackdrop, settings.nowPlayingStyle, settings.titleStyle, settings.showVisualizer, art,
+                settings.seekbarStyle, settings.nowPlayingActions,
+            )
         }
         item(key = "np_backdrop") {
             BackdropPicker(settings.playerBackdrop, art, onSelect = { save { setPlayerBackdrop(it) } })
@@ -83,6 +86,12 @@ fun SettingsAppearanceRoute(onBack: () -> Unit, onOpenHomeLayout: () -> Unit) {
         }
         item(key = "title_style") {
             TitleStylePicker(settings.titleStyle, settings.playerBackdrop, art, onSelect = { save { setTitleStyle(it) } })
+        }
+        item(key = "seekbar_style") {
+            SeekbarStylePicker(settings.seekbarStyle, onSelect = { save { setSeekbarStyle(it) } })
+        }
+        item(key = "np_actions") {
+            NowPlayingActionsEditor(settings.nowPlayingActions, onChange = { save { setNowPlayingActions(it) } })
         }
         item(key = "visualizer") {
             SwitchRow(

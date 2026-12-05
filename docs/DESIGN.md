@@ -130,6 +130,12 @@ The one bold element. Everything around it stays quiet.
   title that is cut also shows in full under the cover, decided before layout so the
   cover is sized once) and *Classic* (a plain title under the artwork). Key
   `title_style`, KMP only, not in backups.
+* **Seek bar style and action buttons** (Settings → Appearance → Now Playing, both shown in the live preview): the seek bar
+  is *Wavy* (default; waves while playing) or *Flat* (a straight line, nothing animated; key `seekbar_style`). The
+  secondary buttons beside shuffle/repeat (Favorite, Sound effects, Audio output, Sleep timer) each have a switch and
+  move up / down buttons; the shown subset in order is stored as a comma list (`np_actions`, e.g. `favorite,sleep`;
+  unknown keys ignored, missing = all four in the old order, empty = none). Both keys are KMP only, per device, not in
+  backups. Shuffle and repeat stay fixed.
 - Home layout (Settings > Appearance > Home): order and visibility of the Home dashboard sections, KMP-only key
   `home_layout` (`key:1,key:0` in display order), per device, not in backups. Default: Jump back in first, then
   Shuffle and Scan, so the Shuffle tile sits lower and is within thumb reach. The pencil in the Home header turns on
@@ -298,6 +304,21 @@ buttons: Show (opens the song's album) and Ignore (hides the finding; remembered
 `ledger_ignored`, never synced or backed up). Ignored findings are counted at the bottom with a Restore button. The scan
 (`CollectorsLedger`, pure, in shared) runs on `Dispatchers.Default` only while the screen is open; nothing runs in the
 background.
+
+## 6f. Record mode
+
+"Play as record" (album screen, outlined button under Play/Shuffle) lays an album out as a record: tracks in album order,
+split into **Side A** and **Side B** at the track boundary nearest half the total duration (ties go to the earlier cut;
+a single track is Side A only). While the queue is exactly that album in order, Now Playing shows a small Label-yellow
+chip ("Side A · 2 of 5", Ink text, tabular figures) under the top bar, and every Up Next row carries its side as the
+supporting line. Shuffling or editing the queue ends record mode.
+
+When Side A ends, a dismissible **Flip the record** card (secondary container, album icon, close button) appears under the
+chip. Settings > Playback > Queue has "Pause when the record flips" (off by default): playback then waits about eight
+seconds, the card offers "Play Side B now", and Side B starts by itself afterwards.
+
+"Albums heard start to finish" is a tile on Stats > Overview and a small badge under the album's meta line (Label fill, Ink
+text; "Heard start to finish", with the count from the second time). It is computed from `play_events` on demand.
 
 ## 6e. Smart playlists and ratings
 

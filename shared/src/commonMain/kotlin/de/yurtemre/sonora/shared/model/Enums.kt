@@ -61,6 +61,18 @@ enum class TitleStyle(override val storageName: String) : StorageEnum {
     }
 }
 
+/** Seek bar look on Now Playing (KMP-only key `seekbar_style`, per device, not in backups). */
+enum class SeekbarStyle(override val storageName: String) : StorageEnum {
+    /** The animated M3 Expressive wave while playing (flat when paused or dragged). */
+    Wavy("wavy"),
+    /** Always a straight line; nothing is animated. */
+    Flat("flat");
+
+    companion object {
+        fun fromStorage(value: String?): SeekbarStyle = enumFromStorage(value, Wavy)
+    }
+}
+
 /** Theme color source (SPEC §5.3 new key `theme_color_source`; legacy mirrors in audit/settings §9). */
 enum class ThemeColorSource(override val storageName: String) : StorageEnum {
     Afterglow("afterglow"), System("system"), AlbumArt("album_art"), Custom("custom");

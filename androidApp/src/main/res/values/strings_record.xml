@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="record_play_as_record">Play as record</string>
+    <string name="record_side_a">Side A</string>
+    <string name="record_side_b">Side B</string>
+    <string name="record_side_position">%1$s · %2$d of %3$d</string>
+    <string name="record_flip_title">Flip the record</string>
+    <string name="record_flip_body">Side A is over. Side B is next.</string>
+    <string name="record_flip_body_pause">Side A is over. Side B starts in a moment.</string>
+    <string name="record_flip_play">Play Side B now</string>
+    <string name="record_flip_dismiss">Dismiss</string>
+    <string name="settings_record_flip_pause">Pause when the record flips</string>
+    <string name="settings_record_flip_pause_subtitle">When you play an album as a record, wait a few seconds after Side A before Side B starts</string>
+    <string name="stats_albums_finished">Albums start to finish</string>
+    <plurals name="record_heard_badge">
+        <item quantity="one">Heard start to finish</item>
+        <item quantity="other">Heard start to finish · %1$d times</item>
+    </plurals>
+</resources>

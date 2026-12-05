@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Now playing action buttons and seek bar style (Appearance) -->
+    <string name="np_ctrl_seekbar_title">シークバー</string>
+    <string name="np_ctrl_seekbar_wavy">波形</string>
+    <string name="np_ctrl_seekbar_flat">フラット</string>
+    <string name="np_ctrl_seekbar_wavy_desc">曲の再生中にバーが波打ちます。</string>
+    <string name="np_ctrl_seekbar_flat_desc">動かない直線のバーです。</string>
+    <string name="np_ctrl_actions_title">操作ボタン</string>
+    <string name="np_ctrl_actions_explainer">シャッフルとリピートの横に表示するボタンと、その順序を選びます。</string>
+    <string name="np_ctrl_actions_reset">ボタンをリセット</string>
+    <string name="np_ctrl_action_shown">%1$s、表示中</string>
+    <string name="np_ctrl_action_hidden">%1$s、非表示</string>
+</resources>

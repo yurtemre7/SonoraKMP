@@ -41,6 +41,8 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
     }
     suspend fun setNowPlayingStyle(v: NowPlayingStyle) = put { it[K.NOW_PLAYING_STYLE] = v.storageName }
     suspend fun setTitleStyle(v: TitleStyle) = put { it[K.TITLE_STYLE] = v.storageName }
+    suspend fun setSeekbarStyle(v: SeekbarStyle) = put { it[K.SEEKBAR_STYLE] = v.storageName }
+    suspend fun setNowPlayingActions(v: List<NowPlayingAction>) = put { it[K.NP_ACTIONS] = NowPlayingActions.serialize(v) }
     suspend fun setPreferLocalArtistImages(v: Boolean) = put { it[K.PREFER_LOCAL_ARTIST_IMAGES] = v }
     suspend fun setShowVisualizer(v: Boolean) = put { it[K.SHOW_VISUALIZER] = v }
     suspend fun setImmersiveMode(v: Boolean) = put { it[K.IMMERSIVE_MODE] = v }
@@ -75,6 +77,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
     suspend fun setSleepTimerFadeOutSeconds(v: Int) = put { it[K.SLEEP_TIMER_FADE_OUT_SECONDS] = v }
     suspend fun setSleepTimerFinishSong(v: Boolean) = put { it[K.SLEEP_TIMER_FINISH_SONG] = v }
     suspend fun setSkipSilence(v: Boolean) = put { it[K.SKIP_SILENCE] = v }
+    suspend fun setRecordFlipPause(v: Boolean) = put { it[K.RECORD_FLIP_PAUSE] = v }
     suspend fun setSmartShuffle(v: Boolean) = put { it[K.SMART_SHUFFLE] = v }
     suspend fun setFadeBetweenSongsSeconds(v: Int) = put { it[K.FADE_BETWEEN_SONGS_SECONDS] = v }
     suspend fun setJamWarmDiscovery(v: Boolean) = put { it[K.JAM_WARM_DISCOVERY] = v }
@@ -206,6 +209,8 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
                 playerBackdrop = PlayerBackdrop.fromStorage(p[K.PLAYER_BACKDROP], p[K.BLURRED_BACKGROUNDS] ?: d.blurredBackgrounds),
                 nowPlayingStyle = NowPlayingStyle.fromStorage(p[K.NOW_PLAYING_STYLE]),
                 titleStyle = TitleStyle.fromStorage(p[K.TITLE_STYLE]),
+                seekbarStyle = SeekbarStyle.fromStorage(p[K.SEEKBAR_STYLE]),
+                nowPlayingActions = NowPlayingActions.parse(p[K.NP_ACTIONS]),
                 preferLocalArtistImages = p[K.PREFER_LOCAL_ARTIST_IMAGES] ?: d.preferLocalArtistImages,
                 showVisualizer = p[K.SHOW_VISUALIZER] ?: d.showVisualizer,
                 immersiveMode = p[K.IMMERSIVE_MODE] ?: d.immersiveMode,
@@ -230,6 +235,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
                     ?.let { AppSettings.nearestOption(AppSettings.SLEEP_TIMER_FADE_OPTIONS, it) } ?: d.sleepTimerFadeOutSeconds,
                 sleepTimerFinishSong = p[K.SLEEP_TIMER_FINISH_SONG] ?: d.sleepTimerFinishSong,
                 skipSilence = p[K.SKIP_SILENCE] ?: d.skipSilence,
+                recordFlipPause = p[K.RECORD_FLIP_PAUSE] ?: d.recordFlipPause,
                 smartShuffle = p[K.SMART_SHUFFLE] ?: d.smartShuffle,
                 fadeBetweenSongsSeconds = p[K.FADE_BETWEEN_SONGS_SECONDS]
                     ?.let { AppSettings.nearestOption(TransitionFade.OPTIONS_SECONDS, it) } ?: d.fadeBetweenSongsSeconds,

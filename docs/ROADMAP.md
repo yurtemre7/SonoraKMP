@@ -82,10 +82,10 @@ Effort: S (≤ 2 days), M (≤ 1-2 weeks), L (multi-week, risky). Perm/online li
 | 25 | B Sleep timer "until end of album" | Done | S | 3 | 4 | 1 | 13 | - | - | Natural next step after "finish this song" |
 | 26 | B Quick Settings tile (play/pause, long-press opens app) | Done (tap toggles; opens the app when nothing is loaded; long-press is the system default) | S | 3 | 4 | 1 | 13 | - (service bind permission only) | - | System-level control without the widget |
 | 27 | B Output switcher button on Now Playing (`MediaRouter2` system output picker, API 30+) | Done (API 34+ system switcher; API 29-33 volume panel; hidden below) | S | 3 | 4 | 1 | 13 | - | - | One tap to move to headphones/speaker |
-| 28 | B Configurable Now Playing action buttons + seekbar style choice (wavy / flat) | Next | S | 3 | 4 | 1 | 13 | - | Flat bar = no animation cost | Common request; stays within Sleeve components |
+| 28 | B Configurable Now Playing action buttons + seekbar style choice (wavy / flat) | Done | S | 3 | 4 | 1 | 13 | - | Flat bar = no animation cost | Common request; stays within Sleeve components |
 | 29 | B Pinch-to-zoom album/artist grids (2-5 columns, persisted) | Done (Albums grid; the Artists tab is a list, not a grid) | S | 3 | 4 | 1 | 13 | - | - | Tablet/foldable friendliness |
 | 30 | B Relative-path M3U export (option, default on for files saved next to music) | Done | S | 3 | 4 | 1 | 13 | - | - | Playlists portable to PCs and other players |
-| 31 | A Record mode: play an album as Side A/B with a "flip" moment; "albums heard start to finish" stat | Next | S-M | 3 | 5 | 1 | 13 | - | - | Pure Sleeve identity; small migration for the stat |
+| 31 | A Record mode: play an album as Side A/B with a "flip" moment; "albums heard start to finish" stat | Done (no migration: the stat is derived from `play_events` on demand) | S-M | 3 | 5 | 1 | 13 | - | - | Pure Sleeve identity |
 | 32 | B Remember position for long files (> 20 min or genre podcast/audiobook), per-song | Done | S-M | 3 | 4 | 1 | 12 | - | - | Needs D4's queue store split |
 | 33 | B Crossfeed (headphone, Bauer-style `AudioProcessor`, 3 strengths) | Later | S | 2 | 4 | 1 | 12 | - | Tiny DSP cost | Cheap audiophile nicety |
 | 34 | B Bluetooth codec display (where exposed) + headset button mapping (double/triple press) | Later | S-M | 3 | 3 | 1 | 11 | `BLUETOOTH_CONNECT` (API 31+) | - | Codec info is OEM-dependent; mapping is reliable |

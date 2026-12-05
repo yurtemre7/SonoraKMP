@@ -40,6 +40,9 @@ class SettingsTest {
             check("nowPlayingStyle", NowPlayingStyle.entries.last(), ::setNowPlayingStyle) { it.nowPlayingStyle }
             check("titleStyle", TitleStyle.entries.last(), ::setTitleStyle) { it.titleStyle }
             check("m3uRelativePaths", false, ::setM3uRelativePaths) { it.m3uRelativePaths }
+            check("seekbarStyle", SeekbarStyle.Flat, ::setSeekbarStyle) { it.seekbarStyle }
+            check("nowPlayingActions", listOf(NowPlayingAction.Sleep, NowPlayingAction.Favorite), ::setNowPlayingActions) { it.nowPlayingActions }
+            check("nowPlayingActionsNone", emptyList(), ::setNowPlayingActions) { it.nowPlayingActions }
             check("preferLocalArtistImages", false, ::setPreferLocalArtistImages) { it.preferLocalArtistImages }
             check("showVisualizer", true, ::setShowVisualizer) { it.showVisualizer }
             check("immersiveMode", true, ::setImmersiveMode) { it.immersiveMode }
@@ -71,6 +74,7 @@ class SettingsTest {
             setSleepTimerFadeOutSeconds(5); assertEquals(0, settings.first().sleepTimerFadeOutSeconds, "fade snaps")
             check("sleepTimerFinishSong", true, ::setSleepTimerFinishSong) { it.sleepTimerFinishSong }
             check("skipSilence", true, ::setSkipSilence) { it.skipSilence }
+            check("recordFlipPause", true, ::setRecordFlipPause) { it.recordFlipPause }
             check("smartShuffle", true, ::setSmartShuffle) { it.smartShuffle }
             check("fadeBetweenSongsSeconds", 8, ::setFadeBetweenSongsSeconds) { it.fadeBetweenSongsSeconds }
             setFadeBetweenSongsSeconds(5); assertEquals(4, settings.first().fadeBetweenSongsSeconds, "fade snaps")
