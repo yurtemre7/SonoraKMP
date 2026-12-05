@@ -33,6 +33,8 @@ import de.yurtemre.sonora.R
 import de.yurtemre.sonora.devicesync.DeviceSyncDiscovery
 import de.yurtemre.sonora.jam.JamGuestUi
 import de.yurtemre.sonora.jam.JamUiState
+import de.yurtemre.sonora.ui.join.JoinLink
+import de.yurtemre.sonora.ui.join.JoinQrCard
 import de.yurtemre.sonora.ui.screens.devicesync.ActionsRow
 import de.yurtemre.sonora.ui.screens.devicesync.DeviceSyncCard
 import de.yurtemre.sonora.ui.screens.devicesync.ErrorNote
@@ -75,6 +77,9 @@ internal fun JamHostScreen(
         }
         item(key = "hint") { SettingsNote(stringResource(R.string.jam_host_hint)) }
         ip?.let { address ->
+            if (!state.codeExhausted) {
+                item(key = "qr") { JoinQrCard(JoinLink.Jam(address, state.port, state.code), stringResource(R.string.qrjoin_jam_desc)) }
+            }
             item(key = "address") { SettingsNote(stringResource(R.string.jam_host_address, "$address:${state.port}")) }
         }
         if (state.hostSpeedEffectActive) {

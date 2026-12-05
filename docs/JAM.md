@@ -11,7 +11,11 @@ join as guests (8 phones in all).
   may do: "Guests can add songs" (on by default) and "Guests can skip and pause"
   (off by default). Both can be changed while the Jam runs.
 - **Join**: Settings › Jam › Join a Jam, or Now Playing › More options › Join a
-  Jam. Pick the host from the list and type the 6-digit code shown on the host.
+  Jam. Tap **Scan QR code** and point the camera at the QR code on the host's
+  screen to join at once, or pick the host from the list and type the 6-digit
+  code shown on the host. The camera is asked for only when you open the scanner,
+  runs only while it is open and is used only to read the code (no photo is taken
+  or saved); if you say no, typing the code still works.
   If the host is not listed, type the address shown on the host's Jam screen
   (for example `192.168.1.20:41234`).
 - **During the Jam** the host controls the queue. A guest sees "In a Jam with
@@ -84,8 +88,7 @@ join as guests (8 phones in all).
 - On Android 17 and later the Jam needs the **local network** permission (asked
   when you start or join one); without it the Jam does not start. It is listed
   under Settings › Privacy.
-- There is no QR-code joining (on purpose: no camera permission), and songs a
-  guest lacks are not streamed or copied. Device sync can copy them beforehand.
+- Songs a guest lacks are not streamed or copied. Device sync can copy them beforehand.
 
 ## Checks on real phones
 
@@ -103,6 +106,9 @@ Unit tests cannot cover audio routes or speakers; before a release, try on two o
 
 ## Security
 
+- The QR code on the host's screen holds the host's address and that same code, nothing
+  else; anyone who can see it can join, like with the code, so show it only to people
+  who should join.
 - The 6-digit code is **new for every Jam** and only lives as long as the Jam.
   Nothing is stored as a trusted device.
 - Each guest proves it knows the code with a password-authenticated key exchange

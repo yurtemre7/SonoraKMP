@@ -1,5 +1,6 @@
 package de.yurtemre.sonora.ui.screens.devicesync
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,6 +14,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Lan
+import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -41,6 +43,9 @@ import de.yurtemre.sonora.R
 import de.yurtemre.sonora.devicesync.DeviceSyncState
 import de.yurtemre.sonora.devicesync.DiscoveredSender
 import de.yurtemre.sonora.devicesync.SyncTarget
+import de.yurtemre.sonora.ui.join.JoinKind
+import de.yurtemre.sonora.ui.join.JoinLink
+import de.yurtemre.sonora.ui.join.QrScanScreen
 import de.yurtemre.sonora.ui.screens.settings.SettingsNote
 import de.yurtemre.sonora.ui.screens.settings.SettingsRow
 import de.yurtemre.sonora.ui.screens.settings.SettingsScaffold
@@ -90,8 +95,31 @@ internal fun DeviceSyncConnectScreen(
         }
     }
 
+    var scanning by rememberSaveable { mutableStateOf(false) }
+    BackHandler(enabled = scanning && !busy) { scanning = false }
+    if (scanning && !busy) {
+        QrScanScreen(
+            kind = JoinKind.DeviceSync,
+            onLink = { link ->
+                scanning = false
+                if (link is JoinLink.DeviceSync) onConnect(SyncTarget(link.host, link.port), link.code)
+            },
+            onManual = { scanning = false },
+            onBack = { scanning = false },
+        )
+        return
+    }
+
     SettingsScaffold(stringResource(R.string.settings_devicesync_title), onBack) {
         if (!busy) {
+            item(key = "scan") {
+                ActionsRow {
+                    OutlinedButton(onClick = { scanning = true }, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Icon(Icons.Rounded.QrCodeScanner, null)
+                        Text(stringResource(R.string.qrjoin_scan_button))
+                    }
+                }
+            }
             settingsHeader("senders") { stringResource(R.string.devicesync_senders_title) }
             if (senders.isEmpty()) {
                 item(key = "searching") {
