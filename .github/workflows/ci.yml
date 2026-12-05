@@ -50,6 +50,22 @@ jobs:
       - name: Lint and assemble
         run: ./gradlew lintDebug assembleDebug --stacktrace
 
+      # KSP re-exports the Room schema on every build; a change without its committed JSON (D-68) fails here.
+      # Intent-to-add makes a brand-new <version>.json show up in the diff too.
+      - name: Check Room schema is committed
+        run: |
+          git add --intent-to-add shared/schemas
+          git diff --exit-code shared/schemas
+
+      - name: Upload generated Room schemas
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: room-schemas
+          retention-days: 3
+          path: shared/schemas/
+          if-no-files-found: ignore
+
       - name: Save Gradle cache
         if: success() && github.ref == 'refs/heads/main' && steps.gradle.outputs.cache-hit != 'true'
         uses: ./.github/actions/gradle-cache-save
