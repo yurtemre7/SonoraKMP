@@ -77,16 +77,16 @@ Effort: S (≤ 2 days), M (≤ 1-2 weeks), L (multi-week, risky). Perm/online li
 | 20 | B QR-code joining for Jam and Device sync (code + host:port in QR; 6-digit code stays) | Done | S-M | 3 | 4 | 3 | 14 | `CAMERA` | Camera only while scanner open | Faster join; unblocks the hotspot fallback DSYNC-14 (D-74 was gated on "no QR") |
 | 21 | B OEM battery-killer guidance screen (per-maker steps, link to dontkillmyapp.com text bundled) + optional battery-optimisation exemption | Next | S | 4 | 4 | 1 | 14 | `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` (optional) | Exemption only on user request | Background playback/Jam die on Xiaomi/Samsung/OnePlus |
 | 22 | A "Why this?" line on weekly mix / smart shuffle picks ("favourite, not played since May") | Next | S-M | 3 | 5 | 1 | 13 | - | - | Explainable, local recommendations; trust |
-| 23 | A Jam recap (who joined, songs played) + "pass the aux" (host hands queue control to a guest) | Next | S-M | 3 | 5 | 1 | 13 | - | - | Makes Jam social without any server |
+| 23 | A Jam recap (who joined, songs played) + "pass the aux" (host hands queue control to a guest) | Done | S-M | 3 | 5 | 1 | 13 | - | - | Makes Jam social without any server |
 | 24 | A Lyric lines: save/share a synced line as a locally rendered Sleeve card; tap to replay from that moment | Next | S-M | 3 | 5 | 1 | 13 | - | - | Shareable, on-brand, no upload (share sheet only) |
 | 25 | B Sleep timer "until end of album" | Done | S | 3 | 4 | 1 | 13 | - | - | Natural next step after "finish this song" |
 | 26 | B Quick Settings tile (play/pause, long-press opens app) | Done (tap toggles; opens the app when nothing is loaded; long-press is the system default) | S | 3 | 4 | 1 | 13 | - (service bind permission only) | - | System-level control without the widget |
 | 27 | B Output switcher button on Now Playing (`MediaRouter2` system output picker, API 30+) | Done (API 34+ system switcher; API 29-33 volume panel; hidden below) | S | 3 | 4 | 1 | 13 | - | - | One tap to move to headphones/speaker |
 | 28 | B Configurable Now Playing action buttons + seekbar style choice (wavy / flat) | Next | S | 3 | 4 | 1 | 13 | - | Flat bar = no animation cost | Common request; stays within Sleeve components |
-| 29 | B Pinch-to-zoom album/artist grids (2-5 columns, persisted) | Next | S | 3 | 4 | 1 | 13 | - | - | Tablet/foldable friendliness |
+| 29 | B Pinch-to-zoom album/artist grids (2-5 columns, persisted) | Done (Albums grid; the Artists tab is a list, not a grid) | S | 3 | 4 | 1 | 13 | - | - | Tablet/foldable friendliness |
 | 30 | B Relative-path M3U export (option, default on for files saved next to music) | Next | S | 3 | 4 | 1 | 13 | - | - | Playlists portable to PCs and other players |
 | 31 | A Record mode: play an album as Side A/B with a "flip" moment; "albums heard start to finish" stat | Done (no migration: the stat is derived from `play_events` on demand) | S-M | 3 | 5 | 1 | 13 | - | - | Pure Sleeve identity |
-| 32 | B Remember position for long files (> 20 min or genre podcast/audiobook), per-song | Next | S-M | 3 | 4 | 1 | 12 | - | - | Needs D4's queue store split |
+| 32 | B Remember position for long files (> 20 min or genre podcast/audiobook), per-song | Done | S-M | 3 | 4 | 1 | 12 | - | - | Needs D4's queue store split |
 | 33 | B Crossfeed (headphone, Bauer-style `AudioProcessor`, 3 strengths) | Later | S | 2 | 4 | 1 | 12 | - | Tiny DSP cost | Cheap audiophile nicety |
 | 34 | B Bluetooth codec display (where exposed) + headset button mapping (double/triple press) | Later | S-M | 3 | 3 | 1 | 11 | `BLUETOOTH_CONNECT` (API 31+) | - | Codec info is OEM-dependent; mapping is reliable |
 

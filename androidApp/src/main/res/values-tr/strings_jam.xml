@@ -122,4 +122,37 @@
     <string name="jam_own_stay">Kal</string>
     <string name="jam_guests_header">Misafirler (%1$d / 7)</string>
     <string name="jam_ended_with_queue">%1$s Kendi sıran geri geldi.</string>
+
+    <!-- Pass the aux -->
+    <string name="jam_aux_hint">Aux\'u bir konuğa devrederek, aşağıdaki seçeneklerden bağımsız olarak şarkı eklemesine ve çalmayı yönetmesine izin ver. İstediğin zaman geri alabilirsin.</string>
+    <string name="jam_aux_holder">Aux onda</string>
+    <string name="jam_aux_pass">Aux\'u %1$s kişisine devret</string>
+    <string name="jam_aux_take_back">Aux\'u %1$s kişisinden geri al</string>
+    <string name="jam_guest_has_aux">Ev sahibi Aux\'u sana devretti: şarkı ekleyebilir ve çalmayı yönetebilirsin.</string>
+    <!-- Jam recap -->
+    <string name="jam_recap_title">Jam özeti</string>
+    <string name="jam_recap_summary">%1$s · %2$s</string>
+    <string name="jam_recap_duration_under_minute">Bir dakikadan kısa</string>
+    <string name="jam_recap_duration_minutes">%1$d dk</string>
+    <string name="jam_recap_duration_hours">%1$d sa %2$d dk</string>
+    <plurals name="jam_recap_songs">
+        <item quantity="one">%1$d şarkı çalındı</item>
+        <item quantity="other">%1$d şarkı çalındı</item>
+    </plurals>
+    <string name="jam_recap_people_header">Kimler vardı</string>
+    <string name="jam_recap_role_host">Ev sahibi</string>
+    <string name="jam_recap_role_you">Sen</string>
+    <string name="jam_recap_unnamed">Adsız telefon</string>
+    <string name="jam_recap_songs_header">Çalınan şarkılar</string>
+    <string name="jam_recap_no_songs">Hiç şarkı çalınmadı.</string>
+    <string name="jam_recap_local_note">Bu özet yalnızca bu telefonda kalır: hiçbir şey yüklenmez ve kapattığında unutulur.</string>
+    <string name="jam_recap_save">Çalma listesi olarak kaydet</string>
+    <string name="jam_recap_close">Kapat</string>
+    <string name="jam_recap_playlist_name">Jam %1$s</string>
+    <plurals name="jam_recap_saved">
+        <item quantity="one">%1$d şarkı çalma listesi olarak kaydedildi</item>
+        <item quantity="other">%1$d şarkı çalma listesi olarak kaydedildi</item>
+    </plurals>
+    <string name="jam_recap_save_none">Bu şarkıların hiçbiri bu telefonda yok.</string>
+    <string name="jam_recap_save_failed">Çalma listesi kaydedilemedi.</string>
 </resources>

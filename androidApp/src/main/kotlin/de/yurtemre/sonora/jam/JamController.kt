@@ -4,6 +4,8 @@ import de.yurtemre.sonora.playback.api.PlaybackConnection
 import de.yurtemre.sonora.shared.jam.JamAction
 import de.yurtemre.sonora.shared.jam.JamError
 import de.yurtemre.sonora.shared.jam.JamException
+import de.yurtemre.sonora.shared.jam.JamRecap
+import de.yurtemre.sonora.shared.jam.JamSongMatcher
 import de.yurtemre.sonora.shared.jam.JamSettings
 import de.yurtemre.sonora.shared.model.Song
 import java.io.IOException
@@ -42,6 +44,8 @@ class JamEnvironment(
     val skipSilence: Flow<Boolean> = flowOf(false),
     /** A guest joined the Jam at host:port (name = the host's name): remembered for faster searches. */
     val onJoined: (host: String, port: Int, hostName: String) -> Unit = { _, _, _ -> },
+    /** Creates a local playlist with [songIds] (the Jam recap's "save as playlist"). */
+    val createPlaylist: suspend (name: String, songIds: List<Long>) -> Unit = { _, _ -> },
 )
 
 /** A hosted Jam: guests join at [port] with [code]. */
@@ -60,6 +64,8 @@ class JamController(
 ) : JamControls {
     private val _state = MutableStateFlow<JamUiState>(JamUiState.Idle)
     override val state: StateFlow<JamUiState> = _state.asStateFlow()
+    private val _recap = MutableStateFlow<JamRecap?>(null)
+    override val recap: StateFlow<JamRecap?> = _recap.asStateFlow()
 
     private var hostSession: JamHostSession? = null
     private var guestSession: JamGuestSession? = null
@@ -119,7 +125,13 @@ class JamController(
         lateinit var session: JamGuestSession
         session = JamGuestSession(
             scope, playback, env, JamRejoin(host, port, hostName), env.deviceName(), link,
-            publish = { ui -> if (guestSession === session) _state.value = ui },
+            publish = { ui ->
+                if (guestSession === session) {
+                    // The host ended it (or it is gone): the recap shows now, once; leaving later adds nothing.
+                    if (ui is JamUiState.Ended && _state.value !is JamUiState.Ended) showRecap(session.recap())
+                    _state.value = ui
+                }
+            },
             onLocalClose = { if (guestSession === session) leave() },
         )
         guestSession = session
@@ -133,13 +145,33 @@ class JamController(
         generation++
         hostSession?.let {
             hostSession = null
+            showRecap(it.recap())
             it.end()
         }
         guestSession?.let {
             guestSession = null
+            if (_state.value !is JamUiState.Ended) showRecap(it.recap())
             it.leave()
         }
         _state.value = JamUiState.Idle
+    }
+
+    private fun showRecap(recap: JamRecap) {
+        if (recap.isWorthShowing) _recap.value = recap
+    }
+
+    override fun dismissRecap() {
+        _recap.value = null
+    }
+
+    override suspend fun saveRecapAsPlaylist(name: String): Int {
+        val recap = _recap.value ?: return 0
+        val library = env.library()
+        // The songs this phone has, once each, in the order they played.
+        val ids = recap.songs.mapNotNull { JamSongMatcher.match(it, library)?.id }.distinct()
+        if (ids.isEmpty()) return 0
+        env.createPlaylist(name, ids)
+        return ids.size
     }
 
     /** Back to [JamUiState.Idle] after [JamUiState.Ended], [JamUiState.Error] or [JamUiState.HostFailed]. */
@@ -162,6 +194,14 @@ class JamController(
 
     override fun kick(guestId: String) {
         hostSession?.kick(guestId)
+    }
+
+    override fun passAux(guestId: String) {
+        hostSession?.passAux(guestId)
+    }
+
+    override fun takeAux() {
+        hostSession?.takeAux()
     }
 
     /** A new code after [JamUiState.Hosting.codeExhausted]; guests in the Jam stay. */

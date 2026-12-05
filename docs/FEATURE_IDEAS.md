@@ -34,11 +34,13 @@ Status: **Planned** · **Done** · Idea (not requested yet) · Not planned (deci
 | Jam: synchronized playback on up to 8 phones on the same Wi-Fi (6-digit code, each phone plays its own copy) | Done | settings → Jam, Now Playing menu, weekly mix; see [JAM.md](JAM.md) |
 | Jam: stream or fetch songs a guest lacks (via device sync) | Idea | today such songs show as "Not on this phone" and are skipped on that phone |
 | Jam and device sync: QR-code joining | Done | host shows a QR with address + the same 6-digit code, guest scans it (optional CAMERA, only while the scanner is open); typing the code stays the fallback (ROADMAP rank 20, SPEC D-76) |
+| Jam: session recap (who, duration, songs; save as playlist) and "pass the aux" (host hands queue control to a guest) | Done | memory-only recap sheet; additive `auxGuestId` in the Jam state (ROADMAP rank 23, SPEC D-78) |
 | Jam: host seek mirrored mid-song | Idea | guests correct at the next pause or song change, by design (sound quality over sync) |
-| Remember position for long files (audiobooks, podcasts) | Idea | |
+| Remember position for long files (audiobooks, podcasts) | Done | songs of 10 / 20 (default) / 45 min or more resume where they were left, or never; per song, last 200 kept (ROADMAP rank 32, SPEC PLAY-30) |
 | Quick Settings tile for play/pause | Done | shows the song title while playing; opens the app when nothing is loaded (ROADMAP rank 26) |
 | Sleep timer by number of songs (2, 3, 5, 10) | Done | #23 |
 | Output switcher on Now Playing | Done | system picker on Android 14+, volume panel on 10 to 13, hidden below (ROADMAP rank 27) |
+| Pinch to zoom the album grid | Done | two fingers set 2 to 5 columns with a tick, remembered per device; the Artists tab is a list, so it has no columns (ROADMAP rank 29) |
 | Sleep timer until the end of the album | Done | switch in the sleep sheet; counts the contiguous album run left in the queue and runs as a song-count timer |
 | Record mode: play an album as Side A / Side B | Done | "Play as record" on the album screen splits at the track boundary nearest half the duration; Side label on Now Playing and the queue, a dismissible "Flip the record" card, optional pause at the flip (Settings > Playback > Queue, off by default). Lasts while the queue is that album in order (ROADMAP rank 31) |
 | Android Auto / media-browser service | Not planned | dropped on purpose (D-52); not wanted |

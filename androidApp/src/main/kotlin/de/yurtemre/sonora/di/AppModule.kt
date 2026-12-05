@@ -38,6 +38,7 @@ import de.yurtemre.sonora.shared.jam.JamClient
 import de.yurtemre.sonora.shared.jam.JamServer
 import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.shared.repo.api.LibraryRepository
+import de.yurtemre.sonora.shared.repo.api.PlaylistRepository
 import de.yurtemre.sonora.shared.repo.api.StatsRepository
 import de.yurtemre.sonora.shared.settings.SettingsRepository
 import java.util.UUID
@@ -114,6 +115,7 @@ val appModule = module {
         val library = get<LibraryRepository>().songs.stateIn(scope, SharingStarted.Eagerly, emptyList<Song>())
         val speakerDelay = jamSpeakerDelay(get<SettingsRepository>().settings, scope)
         val stats = get<StatsRepository>()
+        val playlists = get<PlaylistRepository>()
         val discovery = get<JamDiscovery>()
         val jamPeers = get<RememberedPeers>(named("jam_peers"))
         JamController(
@@ -131,6 +133,7 @@ val appModule = module {
                 newCode = { PairingCode.generate() },
                 skipSilence = get<SettingsRepository>().settings.map { it.skipSilence },
                 onJoined = { h, p, n -> jamPeers.remember(RememberedPeer(n, h, p)) },
+                createPlaylist = { name, ids -> playlists.create(name, ids) },
                 debugLog = if (BuildConfig.DEBUG) { msg -> android.util.Log.d("SonoraJam", msg) } else null,
             ),
         )

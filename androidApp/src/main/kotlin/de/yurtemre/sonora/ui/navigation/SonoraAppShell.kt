@@ -387,6 +387,8 @@ fun SonoraAppShell(
         if (!overlayMode && nowPlaying.expanded) BackHandler { nowPlaying.expanded = false }
         // Automatic launch update check + update sheet (UPD-05); placed once.
         de.yurtemre.sonora.update.UpdatePromptHost()
+        // What a Jam that just ended looked like (who joined, songs played): local only, dismissable.
+        de.yurtemre.sonora.ui.screens.jam.JamRecapHost()
         // A Jam guest's own playback asks first: leave the Jam, add to the Jam queue, or stay.
         val res = LocalResources.current
         JamOwnPlaybackDialog(onSentToJam = { sent ->

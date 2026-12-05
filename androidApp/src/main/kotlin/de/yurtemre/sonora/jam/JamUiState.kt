@@ -21,6 +21,8 @@ sealed interface JamUiState {
         val settings: JamSettings,
         val codeExhausted: Boolean = false,
         val hostSpeedEffectActive: Boolean = false,
+        /** The guest holding the aux (queue control handed over) while connected, else null. */
+        val auxGuestId: String? = null,
     ) : JamUiState
 
     data object Joining : JamUiState
@@ -44,6 +46,8 @@ sealed interface JamUiState {
         /** The host's playback rate, shown on the guest's effects tag (the guest plays at it). */
         val speed: Float = 1f,
         val pitch: Float = 1f,
+        /** The host handed this phone the aux: [canAdd] and [canControl] are then true whatever the host's settings. */
+        val hasAux: Boolean = false,
     ) : JamUiState
 
     /** The Jam is over; [rejoin] is set when the guest can join the same host again (with the code). */

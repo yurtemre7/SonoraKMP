@@ -1,5 +1,6 @@
 package de.yurtemre.sonora.jam
 
+import de.yurtemre.sonora.shared.jam.JamRecap
 import de.yurtemre.sonora.shared.jam.JamSettings
 import de.yurtemre.sonora.shared.model.Song
 import kotlinx.coroutines.flow.StateFlow
@@ -7,6 +8,18 @@ import kotlinx.coroutines.flow.StateFlow
 /** What the Jam screens use of [JamController] (a seam, so the view model is tested with a fake). */
 interface JamControls {
     val state: StateFlow<JamUiState>
+
+    /** What this phone remembers of the Jam that just ended (memory only); null when there is nothing to show. */
+    val recap: StateFlow<JamRecap?>
+
+    /** Closes the recap sheet; the recap is forgotten. */
+    fun dismissRecap()
+
+    /**
+     * Saves the recap's songs that this phone has as a new local playlist named [name]; returns how many songs went
+     * in (0: no playlist was made).
+     */
+    suspend fun saveRecapAsPlaylist(name: String): Int
 
     /** @throws java.io.IOException when hosting cannot start ([state] is then [JamUiState.HostFailed]). */
     suspend fun host(settings: JamSettings = JamSettings()): HostSession
@@ -18,6 +31,12 @@ interface JamControls {
     fun setGuestsCanAdd(allowed: Boolean)
     fun setGuestsCanControl(allowed: Boolean)
     fun kick(guestId: String)
+
+    /** Host: hand queue control (add songs, play, pause, skip) to [guestId]; a previous holder loses it. */
+    fun passAux(guestId: String)
+
+    /** Host: take queue control back from whoever holds it. */
+    fun takeAux()
     fun newCode()
 
     /** A guest's play after a system pause (headphones unplugged, focus lost): only this phone resumes. */
