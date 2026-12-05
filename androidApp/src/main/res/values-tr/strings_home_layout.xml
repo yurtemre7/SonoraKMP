@@ -3,7 +3,7 @@
     <string name="settings_section_home">Ana sayfa</string>
     <string name="home_layout_title">Ana sayfa düzeni</string>
     <string name="home_layout_row_subtitle">Ana sayfadaki bölümleri sırala ve gizle</string>
-    <string name="home_layout_explainer">Ana sayfada bir bölüme basılı tutup sürükleyebilir ya da buradaki tutamaçları kullanabilirsin; istemediklerini kapat. Başlık ve karşılama her zaman en üstte kalır.</string>
+    <string name="home_layout_explainer">Ana sayfadaki kalem simgesiyle bölümleri tutamaçlarından sürükleyebilir ya da buradaki tutamaçları kullanabilirsin; istemediklerini kapat. Başlık ve karşılama her zaman en üstte kalır.</string>
     <string name="home_layout_drag_handle">Sıralamak için sürükle</string>
     <string name="home_layout_move_up">Yukarı taşı</string>
     <string name="home_layout_move_down">Aşağı taşı</string>
@@ -14,4 +14,6 @@
     <string name="home_layout_tiles">Kitaplık kutucukları</string>
     <string name="home_layout_time_mix">Günün saatine göre karışım</string>
     <string name="home_layout_weekly">Haftalık karışım</string>
+    <string name="home_reorder_start">Bölümleri sırala</string>
+    <string name="home_reorder_done">Sıralamayı bitir</string>
 </resources>

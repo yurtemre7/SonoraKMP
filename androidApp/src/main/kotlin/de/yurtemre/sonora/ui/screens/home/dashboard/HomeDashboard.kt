@@ -12,6 +12,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.graphics.graphicsLayer
 import de.yurtemre.sonora.shared.model.HomeSectionState
 import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.ReorderableCollectionItemScope
 import sh.calvin.reorderable.ReorderableLazyListState
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import androidx.compose.foundation.layout.Arrangement
@@ -33,6 +34,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DragHandle
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -52,6 +56,8 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.LinkAnnotation
@@ -95,6 +101,7 @@ import de.yurtemre.sonora.ui.navigation.WeeklyMix
 import de.yurtemre.sonora.ui.screens.home.NameEditDialog
 import de.yurtemre.sonora.ui.screens.home.greetingRes
 import de.yurtemre.sonora.ui.screens.home.tabs.WeeklyMixCard
+import de.yurtemre.sonora.ui.screens.settings.appearance.labelRes
 import de.yurtemre.sonora.ui.screens.weekly.WeeklyMixViewModel
 import de.yurtemre.sonora.ui.theme.SleeveShape
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -136,6 +143,8 @@ fun HomeDashboard(
     // A local copy so a long-press drag is smooth; it follows the stored layout otherwise and is saved when the drag ends.
     var layout by remember { mutableStateOf<List<HomeSectionState>?>(null) }
     var dragging by remember { mutableStateOf(false) }
+    // Reorder mode: sections show a drag handle (and TalkBack Move up/down actions) so tiles keep their own long-press.
+    var editing by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(stored) { if (!dragging) layout = stored }
     val recommended by vm.recommended.collectAsStateWithLifecycle()
     val glance by vm.glance.collectAsStateWithLifecycle()
@@ -149,6 +158,9 @@ fun HomeDashboard(
     val scope = rememberCoroutineScope()
     var nameDialog by rememberSaveable { mutableStateOf(false) }
 
+    val upLabel = stringResource(R.string.home_layout_move_up)
+    val downLabel = stringResource(R.string.home_layout_move_down)
+    val handleLabel = stringResource(R.string.home_layout_drag_handle)
     val haptics = LocalHapticFeedback.current
     val threshold = with(LocalDensity.current) { 72.dp.toPx() }
     val swipeUp = remember(threshold, onOpenLibrary) {
@@ -197,16 +209,46 @@ fun HomeDashboard(
                     onEditName = { nameDialog = true },
                     onSettings = { onNavigate(Settings) },
                     onSearch = { searchOpen = true },
+                    editing = editing,
+                    onToggleEditing = { editing = !editing },
                     modifier = Modifier.windowInsetsPadding(SonoraInsets.top),
                 )
             }
             // Sections follow the order and visibility from Settings > Appearance > Home layout; a section whose data
             // is empty adds no item, so the rest closes up. Until the stored layout arrives only the header shows.
             val hasSongs = (glance?.songCount ?: 0) > 0
-            layout.orEmpty().filter { it.visible }.forEach { state ->
-                val section = state.section
+            // Whether each section currently adds an item; Move up/down hop over the ones that do not.
+            fun present(section: HomeSection): Boolean = when (section) {
+                HomeSection.JumpBack -> jumpBack.isNotEmpty()
+                HomeSection.Actions, HomeSection.Tiles -> true
+                HomeSection.Glance -> glance != null
+                HomeSection.Favorite -> glance?.favorite != null
+                HomeSection.Favorites -> favoriteSongs.isNotEmpty()
+                HomeSection.Recommended -> recommended.isNotEmpty() || hasSongs
+                HomeSection.TimeMix -> timeMix?.songs?.isNotEmpty() == true
+                HomeSection.Weekly -> weekly.loaded && weekly.songs.isNotEmpty()
+            }
+            val shown = layout.orEmpty().filter { it.visible && present(it.section) }.map { it.section }
+            fun move(section: HomeSection, delta: Int) {
+                val neighbour = shown.getOrNull(shown.indexOf(section) + delta) ?: return
+                val next = layout?.moveSectionTo(section, neighbour) ?: return
+                layout = next
+                haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
+                scope.launch { settingsRepo.setHomeLayout(next) }
+            }
+            fun sectionItem(section: HomeSection, content: @Composable () -> Unit) {
+                val index = shown.indexOf(section)
+                draggableSection(
+                    reorderState, section, editing,
+                    handleLabel = handleLabel, upLabel = upLabel, downLabel = downLabel,
+                    moveUp = if (index > 0) ({ move(section, -1) }) else null,
+                    moveDown = if (index in 0 until shown.lastIndex) ({ move(section, 1) }) else null,
+                    content = content,
+                )
+            }
+            shown.forEach { section ->
                 when (section) {
-                    HomeSection.JumpBack -> if (jumpBack.isNotEmpty()) draggableSection(reorderState, section) {
+                    HomeSection.JumpBack -> if (jumpBack.isNotEmpty()) sectionItem(section) {
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             LinkedSectionHeader(stringResource(R.string.home_jump_back_in), onClick = { onNavigate(JumpBack) })
                             JumpBackInRow(
@@ -217,7 +259,7 @@ fun HomeDashboard(
                             )
                         }
                     }
-                    HomeSection.Actions -> draggableSection(reorderState, section) {
+                    HomeSection.Actions -> sectionItem(section) {
                         Row(
                             Modifier.fillMaxWidth().height(IntrinsicSize.Max).padding(horizontal = 16.dp),
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -236,11 +278,11 @@ fun HomeDashboard(
                         }
                     }
                     HomeSection.Glance -> glance?.let { g ->
-                        draggableSection(reorderState, section) { StatsGlanceCard(g, onOpenStats = { onNavigate(Stats) }) }
+                        sectionItem(section) { StatsGlanceCard(g, onOpenStats = { onNavigate(Stats) }) }
                     }
                     HomeSection.Favorite -> glance?.let { g ->
                         g.favorite?.let { fav ->
-                            draggableSection(reorderState, section) {
+                            sectionItem(section) {
                                 FavoriteSongCard(
                                     song = fav,
                                     plays = g.favoritePlays,
@@ -249,7 +291,7 @@ fun HomeDashboard(
                             }
                         }
                     }
-                    HomeSection.Tiles -> draggableSection(reorderState, section) {
+                    HomeSection.Tiles -> sectionItem(section) {
                         HomeTiles(
                             onOpenTab,
                             quickEnabled = { tab -> if (tab == LibraryTab.Playlists) hasPlaylistSongs else hasSongs },
@@ -258,7 +300,7 @@ fun HomeDashboard(
                             },
                         )
                     }
-                    HomeSection.Favorites -> if (favoriteSongs.isNotEmpty()) draggableSection(reorderState, section) {
+                    HomeSection.Favorites -> if (favoriteSongs.isNotEmpty()) sectionItem(section) {
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             LinkedSectionHeader(stringResource(R.string.home_action_favorites), onClick = { onNavigate(Favorites) })
                             SongCarousel(favoriteSongs, playback, onSeeAll = { onNavigate(Favorites) })
@@ -266,7 +308,7 @@ fun HomeDashboard(
                     }
                     // Rows with no data: a short message once the library has songs; nothing at all on a fresh install
                     // (the Scan CTA already covers that) or while the first stats emission is pending.
-                    HomeSection.Recommended -> if (recommended.isNotEmpty() || hasSongs) draggableSection(reorderState, section) {
+                    HomeSection.Recommended -> if (recommended.isNotEmpty() || hasSongs) sectionItem(section) {
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             LinkedSectionHeader(stringResource(R.string.home_recommended), onClick = { onNavigate(Recommended) })
                             if (recommended.isNotEmpty()) SongCarousel(recommended, playback, onSeeAll = { onNavigate(Recommended) })
@@ -274,9 +316,9 @@ fun HomeDashboard(
                         }
                     }
                     HomeSection.TimeMix -> timeMix?.takeIf { it.songs.isNotEmpty() }?.let { mix ->
-                        draggableSection(reorderState, section) { TimeMixCard(mix, onPlay = { playback.playSong(mix.songs.first(), mix.songs) }) }
+                        sectionItem(section) { TimeMixCard(mix, onPlay = { playback.playSong(mix.songs.first(), mix.songs) }) }
                     }
-                    HomeSection.Weekly -> if (weekly.loaded && weekly.songs.isNotEmpty()) draggableSection(reorderState, section) {
+                    HomeSection.Weekly -> if (weekly.loaded && weekly.songs.isNotEmpty()) sectionItem(section) {
                         WeeklyMixCard(weekly, onOpen = { onNavigate(WeeklyMix) }, modifier = Modifier)
                     }
                 }
@@ -298,20 +340,63 @@ fun HomeDashboard(
     if (nameDialog) NameEditDialog(userName, onDismiss = { nameDialog = false })
 }
 
-/** A Home section as one lazy item that a long press picks up and drags (see [HomeSection] and the Home layout setting). */
+/**
+ * A Home section as one lazy item. In reorder mode a handle row above it starts the drag (so tiles inside keep their own
+ * long-press) and the section exposes TalkBack "Move up/down" actions that reorder through the same layout state.
+ */
 private fun LazyListScope.draggableSection(
     state: ReorderableLazyListState,
     section: HomeSection,
+    editing: Boolean,
+    handleLabel: String,
+    upLabel: String,
+    downLabel: String,
+    moveUp: (() -> Unit)?,
+    moveDown: (() -> Unit)?,
     content: @Composable () -> Unit,
 ) {
     item(key = section.key) {
         ReorderableItem(state, key = section.key) { isDragging ->
             val scale by animateFloatAsState(if (isDragging) 1.03f else 1f, label = "sectionDrag")
-            Box(
-                Modifier
-                    .graphicsLayer { scaleX = scale; scaleY = scale }
-                    .longPressDraggableHandle(),
-            ) { content() }
+            Column(Modifier.graphicsLayer { scaleX = scale; scaleY = scale }) {
+                if (editing) SectionHandleRow(stringResource(section.labelRes), handleLabel, upLabel, downLabel, moveUp, moveDown)
+                content()
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReorderableCollectionItemScope.SectionHandleRow(
+    sectionLabel: String,
+    handleLabel: String,
+    upLabel: String,
+    downLabel: String,
+    moveUp: (() -> Unit)?,
+    moveDown: (() -> Unit)?,
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .semantics(mergeDescendants = true) {
+                customActions = buildList {
+                    if (moveUp != null) add(CustomAccessibilityAction(upLabel) { moveUp(); true })
+                    if (moveDown != null) add(CustomAccessibilityAction(downLabel) { moveDown(); true })
+                }
+            },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            sectionLabel,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        IconButton(onClick = {}, modifier = Modifier.draggableHandle().size(48.dp)) {
+            Icon(Icons.Filled.DragHandle, contentDescription = handleLabel)
         }
     }
 }
@@ -325,6 +410,8 @@ private fun DashboardHeader(
     onEditName: () -> Unit,
     onSettings: () -> Unit,
     onSearch: () -> Unit,
+    editing: Boolean,
+    onToggleEditing: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.fillMaxWidth()) {
@@ -341,6 +428,10 @@ private fun DashboardHeader(
                 )
                 Spacer(Modifier.width(8.dp))
                 DevBadge()
+            }
+            IconButton(onClick = onToggleEditing) {
+                if (editing) Icon(Icons.Rounded.Check, stringResource(R.string.home_reorder_done))
+                else Icon(Icons.Rounded.Edit, stringResource(R.string.home_reorder_start))
             }
             IconButton(onClick = onSettings) { Icon(Icons.Rounded.Settings, stringResource(R.string.home_action_settings)) }
         }

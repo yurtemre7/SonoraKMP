@@ -132,8 +132,9 @@ The one bold element. Everything around it stays quiet.
   `title_style`, KMP only, not in backups.
 - Home layout (Settings > Appearance > Home): order and visibility of the Home dashboard sections, KMP-only key
   `home_layout` (`key:1,key:0` in display order), per device, not in backups. Default: Jump back in first, then
-  Shuffle and Scan, so the Shuffle tile sits lower and is within thumb reach. A long press on a section on Home
-  picks it up for dragging; the settings screen has handles and switches for the same. There is no Recently
+  Shuffle and Scan, so the Shuffle tile sits lower and is within thumb reach. The pencil in the Home header turns on
+  reorder mode: every section shows a drag handle (a long press on tiles keeps opening their own menus) and TalkBack
+  gets "Move up" / "Move down" custom actions on it; the settings screen has handles and switches for the same. There is no Recently
   played row on Home (Jump back in covers it); the screen stays reachable from the Library.
 - Home search: a "Search your songs" pill under the greeting, or pulling the dashboard down past its top, opens a
   full-screen search layer (same field as the Library). It lists every song by title while the query is blank, then
