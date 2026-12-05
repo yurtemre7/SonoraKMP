@@ -34,7 +34,8 @@ Status: **Planned** · **Done** · Idea (not requested yet) · Not planned (deci
 | Remember position for long files (audiobooks, podcasts) | Idea | |
 | Sleep timer by number of songs (2, 3, 5, 10) | Done | #23 |
 | Sleep timer until the end of the album | Idea | "finish this song" and song counts exist |
-| Android Auto / media-browser service | Idea | |
+| Android Auto / media-browser service | Not planned | dropped on purpose (D-52); not wanted |
+| Chromecast / casting | Not planned | decided against: needs Google Play services and the network |
 
 ## Quality of life
 
