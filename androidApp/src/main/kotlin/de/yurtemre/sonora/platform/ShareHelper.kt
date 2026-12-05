@@ -42,7 +42,20 @@ object ShareHelper {
         val file = File(item.path)
         if (!file.exists()) return null
         return runCatching {
-            FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+            FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", stageForShare(context, file))
         }.getOrNull()
     }
+
+    /** FileProvider only exposes `cacheDir/share/` and `cacheDir/updates/`; anything else is copied into `share/` first. */
+    internal fun stageForShare(context: Context, file: File): File {
+        val shareDir = File(context.cacheDir, "share")
+        if (isInside(shareDir, file) || isInside(File(context.cacheDir, "updates"), file)) return file
+        shareDir.mkdirs()
+        val staged = File(shareDir, file.name)
+        file.copyTo(staged, overwrite = true)
+        return staged
+    }
+
+    private fun isInside(dir: File, file: File): Boolean =
+        file.canonicalFile.toPath().startsWith(dir.canonicalFile.toPath())
 }
