@@ -55,8 +55,11 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import de.yurtemre.sonora.R
 import de.yurtemre.sonora.ui.components.SectionHeader
@@ -257,7 +260,10 @@ fun <T> ConnectedChoice(
                     }
                 },
                 enabled = enabled(option),
-                modifier = Modifier.weight(1f).heightIn(min = 48.dp).semantics { role = Role.RadioButton },
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp).semantics {
+                    role = Role.RadioButton
+                    this.selected = option == selected
+                },
                 shapes = when (i) {
                     0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
                     options.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
@@ -268,7 +274,13 @@ fun <T> ConnectedChoice(
                     Icon(icon(option), null, Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                 }
-                Text(label(option), maxLines = 1, style = MaterialTheme.typography.labelLarge)
+                Text(
+                    label(option),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                    style = MaterialTheme.typography.labelLarge,
+                )
             }
         }
     }

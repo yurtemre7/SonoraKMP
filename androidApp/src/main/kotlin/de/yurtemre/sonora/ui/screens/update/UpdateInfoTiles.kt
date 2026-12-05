@@ -40,7 +40,10 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.yurtemre.sonora.R
@@ -199,8 +202,18 @@ fun UpdateChannelPicker(modifier: Modifier = Modifier, viewModel: UpdateViewMode
                         options.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
                         else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                     },
-                    modifier = Modifier.weight(1f).semantics { role = Role.RadioButton },
-                ) { Text(stringResource(label), maxLines = 1) }
+                    modifier = Modifier.weight(1f).semantics {
+                        role = Role.RadioButton
+                        this.selected = channel == value
+                    },
+                ) {
+                    Text(
+                        stringResource(label),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center,
+                    )
+                }
             }
         }
         Text(

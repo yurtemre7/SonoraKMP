@@ -18,6 +18,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.time.format.TextStyle
+import java.text.NumberFormat
 import java.util.Locale
 
 /** Total-duration parts per audit/data §10.2 (LIB-15). Null part = omitted. */
@@ -111,6 +112,10 @@ object DateFormats {
             RelativeDay.OLDER -> DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale).format(date)
         }
 }
+
+/** [fraction] (0..1) as a whole-number percentage in [locale]'s style ("42%", "%42", "42 %"). */
+fun percentText(fraction: Float, locale: Locale): String =
+    NumberFormat.getPercentInstance(locale).apply { maximumFractionDigits = 0 }.format(fraction.toDouble())
 
 /** Current app locale (follows AppCompat per-app locale via configuration). */
 @Composable
