@@ -4,6 +4,7 @@ import android.content.ContentResolver
 import android.content.Context
 import android.net.Uri
 import android.os.Build
+import de.yurtemre.sonora.shared.library.LibraryFilter
 import de.yurtemre.sonora.shared.library.TrackNumbers
 import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.shared.platform.TreeUriPaths
@@ -50,9 +51,12 @@ class AndroidLibraryScanner(
     val backgroundArt: SharedFlow<Map<Long, String>> = _backgroundArt.asSharedFlow()
 
     override suspend fun scan(folderPath: String?, folderUri: String?, cached: List<Song>): ScanResult? =
+        scan(folderPath, folderUri, cached, LibraryFilter.None)
+
+    override suspend fun scan(folderPath: String?, folderUri: String?, cached: List<Song>, filter: LibraryFilter): ScanResult? =
         withContext(Dispatchers.IO) {
             try {
-                scanInternal(folderPath?.takeIf { it.isNotBlank() }, folderUri?.takeIf { it.isNotBlank() }, cached)
+                scanInternal(folderPath?.takeIf { it.isNotBlank() }, folderUri?.takeIf { it.isNotBlank() }, cached, filter)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
@@ -85,7 +89,7 @@ class AndroidLibraryScanner(
         return c.second
     }
 
-    private suspend fun scanInternal(folderPath: String?, folderUri: String?, cached: List<Song>): ScanResult? {
+    private suspend fun scanInternal(folderPath: String?, folderUri: String?, cached: List<Song>, filter: LibraryFilter): ScanResult? {
         treeCache = null
         val treeUri: Uri? = folderUri?.let { runCatching { Uri.parse(it) }.getOrNull() }
         val root = folderPath ?: treeUri?.let { TreeUriPaths.treeUriToPath(it) }
@@ -97,23 +101,31 @@ class AndroidLibraryScanner(
         // MediaStore is an index, not the truth: a file manager (or any app that deletes files directly) leaves rows
         // behind until MediaStore prunes them lazily, a few at a time. Trusting those rows kept deleted songs in the
         // library across rescans, shrinking slowly and never reaching zero. Only files that still exist count.
-        val rows = mediaStore.query(root)?.filter { File(it.filePath).exists() }
+        val existing = mediaStore.query(root)?.filter { File(it.filePath).exists() }
+        // Exclusions (folders, short tracks, `.nomedia`) drop rows here; the repository then deletes them from the
+        // library while their stats rows stay (relinked by path if the folder is included again).
+        val rows = existing?.let { all ->
+            val noMedia = if (filter.honourNomedia) noMediaDirsOf(all.map { it.filePath }, root) else emptySet()
+            all.filter { filter.accepts(it.filePath, it.durationMs, noMedia, root) }
+        }
 
         if (!rows.isNullOrEmpty()) {
             val indexed = fromMediaStore(rows, cached)
-            return if (root == null) indexed else mergeUnindexed(indexed, root, treeUri, cached)
+            return if (root == null) indexed else mergeUnindexed(indexed, root, treeUri, cached, filter)
         }
 
         if (root == null) {
             // No folder and MediaStore empty: keep cached songs whose file still exists (audit §2.2 step 4).
-            return ScanResult(cached.filter { File(it.filePath).exists() }, null)
+            val alive = cached.filter { File(it.filePath).exists() }
+            val noMedia = if (filter.honourNomedia) noMediaDirsOf(alive.map { it.filePath }, null) else emptySet()
+            return ScanResult(filter.apply(alive, noMedia), null)
         }
 
         val minNextId = maxOf(
             rows.orEmpty().maxOfOrNull { it.id } ?: 0L,
             cached.maxOfOrNull { it.id } ?: 0L,
         ) + 1
-        val dir = directoryScanner.scan(root, treeUri, cached, minNextId, treeFiles = runCatching { sharedTreeFiles(treeUri) }.getOrNull()) ?: return null
+        val dir = directoryScanner.scan(root, treeUri, cached, minNextId, treeFiles = runCatching { sharedTreeFiles(treeUri) }.getOrNull(), filter = filter) ?: return null
         return ScanResult(dir.songs, null)
     }
 
@@ -123,11 +135,11 @@ class AndroidLibraryScanner(
      * shows every song. Files MediaStore knows are skipped (not parsed). If the walk fails, the MediaStore result
      * stands unchanged.
      */
-    private fun mergeUnindexed(indexed: ScanResult, root: String, treeUri: Uri?, cached: List<Song>): ScanResult {
+    private fun mergeUnindexed(indexed: ScanResult, root: String, treeUri: Uri?, cached: List<Song>, filter: LibraryFilter): ScanResult {
         val known = indexed.songs.mapTo(HashSet()) { DirectoryScanner.pathKey(it.filePath) }
         val minNextId = maxOf(indexed.songs.maxOfOrNull { it.id } ?: 0L, cached.maxOfOrNull { it.id } ?: 0L) + 1
         val dir = runCatching {
-            directoryScanner.scan(root, treeUri, cached, minNextId, skipPaths = known, treeFiles = sharedTreeFiles(treeUri))
+            directoryScanner.scan(root, treeUri, cached, minNextId, skipPaths = known, treeFiles = sharedTreeFiles(treeUri), filter = filter)
         }.getOrNull()
             ?: return indexed
         val extra = dir.songs.filter { DirectoryScanner.pathKey(it.filePath) !in known }
@@ -140,6 +152,28 @@ class AndroidLibraryScanner(
             if (used.add(s.id)) s else s.copy(id = nextId++).let { moveEmbeddedArt(s, it) }.also { used += it.id }
         }
         return ScanResult(indexed.songs + merged, indexed.artistImages)
+    }
+
+    /**
+     * Directories holding a `.nomedia` file among the folders of [paths] and their parents (below [root] when given:
+     * the library folder itself counts as chosen). One `exists()` per distinct directory.
+     */
+    private fun noMediaDirsOf(paths: Collection<String>, root: String?): Set<String> {
+        val rootKey = root?.let(LibraryFilter::normalize)
+        val seen = HashMap<String, Boolean>()
+        for (p in paths) {
+            var dir = p.substringBeforeLast('/', "")
+            while (dir.isNotEmpty() && dir != "/") {
+                if (rootKey != null) {
+                    val k = LibraryFilter.normalize(dir)
+                    if (k == rootKey || !k.startsWith("$rootKey/")) break
+                }
+                if (seen.containsKey(dir)) break // this directory and its parents were checked already
+                seen[dir] = File(dir, DirectoryScanner.NOMEDIA).exists()
+                dir = dir.substringBeforeLast('/', "")
+            }
+        }
+        return seen.filterValues { it }.keys
     }
 
     /** Embedded art is stored per song id: carry it over when the id changes so the next scan's prune keeps it. */

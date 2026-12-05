@@ -98,6 +98,10 @@ object SettingsKeys {
     val LAST_SYNC_DURATION_MS = longPreferencesKey("last_sync_duration_ms")
     val POSTPONE_SYNC_UNTIL = longPreferencesKey("postpone_sync_until")
     val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
+    /** Library exclusions (per device, never in backups): folder paths, minimum length in seconds, `.nomedia` switch. */
+    val EXCLUDED_FOLDERS = stringSetPreferencesKey("excluded_folders")
+    val MIN_TRACK_LENGTH_SECONDS = intPreferencesKey("min_track_length_seconds")
+    val HONOUR_NOMEDIA = booleanPreferencesKey("honour_nomedia")
     val COLORLESS_ARTWORK_PATHS = stringSetPreferencesKey("colorless_artwork_paths")
     val LAST_UPDATE_CHECK_MS = longPreferencesKey("last_update_check_ms")
     val UPDATE_RATE_LIMIT_RESET_MS = longPreferencesKey("update_rate_limit_reset_ms")

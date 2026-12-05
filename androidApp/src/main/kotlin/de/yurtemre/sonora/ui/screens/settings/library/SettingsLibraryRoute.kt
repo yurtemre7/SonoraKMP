@@ -4,8 +4,16 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Analytics
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.CreateNewFolder
+import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Title
+import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,9 +35,13 @@ import de.yurtemre.sonora.shared.repo.api.SyncOutcome
 import de.yurtemre.sonora.shared.settings.SettingsRepository
 import de.yurtemre.sonora.ui.navigation.SettingsFormatting
 import de.yurtemre.sonora.ui.navigation.Stats
+import de.yurtemre.sonora.shared.platform.TreeUriPaths
+import de.yurtemre.sonora.ui.screens.settings.ChoiceRow
 import de.yurtemre.sonora.ui.screens.settings.LibrarySyncCard
 import de.yurtemre.sonora.ui.screens.settings.SettingsRow
 import de.yurtemre.sonora.ui.screens.settings.SettingsScaffold
+import de.yurtemre.sonora.ui.screens.settings.SwitchRow
+import de.yurtemre.sonora.ui.screens.settings.settingsHeader
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
@@ -87,6 +99,20 @@ fun SettingsLibraryRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {}) 
         }
     }
 
+    // Exclusions apply on the next scan: changing one rescans right away so the library follows.
+    val excludeLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val path = TreeUriPaths.treeUriToPath(uri)
+        if (path == null) {
+            scope.launch { snackbar.showSnackbar(contextRes.getString(R.string.settings_library_folder_invalid)) }
+            return@rememberLauncherForActivityResult
+        }
+        scope.launch {
+            settingsRepository.addExcludedFolder(path)
+            runSync()
+        }
+    }
+
     SettingsScaffold(stringResource(R.string.settings_section_library), onBack, snackbar) {
         item(key = "library_card") {
             LibrarySyncCard(
@@ -96,6 +122,63 @@ fun SettingsLibraryRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {}) 
                 syncing = syncing,
                 onChangeFolder = { treeLauncher.launch(null) },
                 onSyncNow = ::runSync,
+            )
+        }
+        settingsHeader("exclusions") { stringResource(R.string.settings_library_exclusions_header) }
+        items(settings.excludedFolders.sorted(), key = { "excluded_$it" }) { path ->
+            val name = path.trimEnd('/').substringAfterLast('/').ifEmpty { path }
+            SettingsRow(
+                title = name, subtitle = path, icon = Icons.Rounded.Folder,
+                trailing = {
+                    IconButton(onClick = {
+                        scope.launch {
+                            settingsRepository.removeExcludedFolder(path)
+                            runSync()
+                        }
+                    }) {
+                        Icon(Icons.Rounded.Close, stringResource(R.string.settings_library_exclude_remove, name))
+                    }
+                },
+            )
+        }
+        item(key = "exclude_add") {
+            SettingsRow(
+                stringResource(R.string.settings_library_exclude_folder), icon = Icons.Rounded.CreateNewFolder,
+                subtitle = stringResource(R.string.settings_library_exclude_folder_sub),
+                onClick = { excludeLauncher.launch(null) },
+            )
+        }
+        item(key = "min_length") {
+            ChoiceRow(
+                title = stringResource(R.string.settings_library_min_length),
+                options = AppSettings.MIN_TRACK_LENGTH_OPTIONS,
+                selected = settings.minTrackLengthSeconds,
+                label = { s ->
+                    if (s == 0) stringResource(R.string.settings_library_min_length_off)
+                    else stringResource(R.string.settings_library_min_length_seconds, s)
+                },
+                onSelect = { v ->
+                    scope.launch {
+                        settingsRepository.setMinTrackLengthSeconds(v)
+                        runSync()
+                    }
+                },
+                icon = Icons.Rounded.Timer,
+                subtitle = stringResource(R.string.settings_library_min_length_sub),
+            )
+        }
+        item(key = "nomedia") {
+            SwitchRow(
+                title = stringResource(R.string.settings_library_nomedia),
+                checked = settings.honourNomedia,
+                onCheckedChange = { v ->
+                    scope.launch {
+                        settingsRepository.setHonourNomedia(v)
+                        runSync()
+                    }
+                },
+                icon = Icons.Rounded.VisibilityOff,
+                subtitle = stringResource(R.string.settings_library_nomedia_sub),
             )
         }
         item(key = "formatting") {

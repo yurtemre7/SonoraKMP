@@ -87,10 +87,19 @@ data class AppSettings(
     val postponeSyncUntilMs: Long = 0,
     val onboardingCompleted: Boolean = false,
     val colorlessArtworkPaths: Set<String> = emptySet(),
+    /** Folders (absolute paths) left out of the library; their songs vanish on the next rescan. */
+    val excludedFolders: Set<String> = emptySet(),
+    /** Songs shorter than this many seconds stay out of the library; 0 = off. */
+    val minTrackLengthSeconds: Int = 0,
+    /** Leave out folders that hold a `.nomedia` file (and everything below them). */
+    val honourNomedia: Boolean = true,
     val lastUpdateCheckMs: Long = 0,
     val updateRateLimitResetMs: Long = 0,
 ) {
     companion object {
+        /** Choices for [minTrackLengthSeconds] (0 = off). */
+        val MIN_TRACK_LENGTH_OPTIONS = listOf(0, 15, 30, 60)
+
         /** Allowed [jamSpeakerDelayMs] values. */
         val JAM_SPEAKER_DELAY_RANGE_MS = -500..500
 

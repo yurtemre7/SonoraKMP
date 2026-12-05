@@ -203,7 +203,7 @@ follows the record-collection idea instead:
 
 The root is a hub of focused sub pages (icon + one live line each), grouped under three small headers:
 
-- **Music**: Library (folder and sync card, Title formatting, Statistics); Playback hub with Sound (volume levelling,
+- **Music**: Library (folder and sync card, Exclusions: excluded folders, minimum track length, `.nomedia` switch; Title formatting, Statistics); Playback hub with Sound (volume levelling,
   skip silence, fade), Queue and resume (smart shuffle, keep playing when closed, remember last song), Headphones and
   interruptions (disconnect/connect, Bluetooth patch, pause for notifications) and Sleep timer; Connect and share
   (Device sync, Jam, find Jams in the background, speaker delay).
