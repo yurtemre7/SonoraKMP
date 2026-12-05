@@ -135,7 +135,7 @@ class DirectoryScanner(private val context: Context) {
         } ?: run { embeddedArtFile(id).delete(); covers[parentDir] ?: covers[grandDir] }
 
         return Song(
-            id = id, title = title, artist = artist, album = album, durationMs = tags.durationMs ?: 0L,
+            id = id, title = title, artist = artist.orEmpty(), album = album, durationMs = tags.durationMs ?: 0L,
             filePath = path, artworkPath = art, format = tags.format, bitrate = tags.bitrate,
             sampleRate = tags.sampleRate, lastModifiedMs = mtime, fileSize = size,
             hasLyrics = LyricsLocator.hasLyrics(path), trackNumber = track, discNumber = tags.discNumber,
