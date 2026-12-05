@@ -95,6 +95,7 @@ class PlaybackTileService : TileService() {
     }
 
     @Suppress("DEPRECATION")
+    @android.annotation.SuppressLint("StartActivityAndCollapseDeprecated")
     private fun openApp() {
         val launch = Intent(this, MainActivity::class.java).apply {
             action = Intent.ACTION_MAIN
