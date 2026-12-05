@@ -13,7 +13,7 @@ Ground rules from the owner, which every item below must follow:
   `NetworkType.UNMETERED`. Nothing heavy runs during playback on battery.
 - **Offline by default.** Online features are opt-in, off by default, behind one global *Online features*
   switch plus a switch per feature, each with a "what is sent where" note. The app stays fully usable offline.
-- **No owner-run servers, no accounts the owner must host.** Third-party accounts (ListenBrainz, Last.fm)
+- **No owner-run servers, no accounts the owner must host.** Third-party accounts (ListenBrainz)
   are the user's own and optional.
 - **Out:** Android Auto (D-52) and Chromecast. See [Rejected / not planned](#6-rejected--not-planned).
 
@@ -132,7 +132,7 @@ Effort: S (≤ 2 days), M (≤ 1-2 weeks), L (multi-week, risky). Perm/online li
 | 60 | AutoEQ profile download (pick headphone, fetch one file) | Later | S | 2 | 3 | 1 | 11 | raw.githubusercontent.com | One-time | Only after rank 53; bundled snapshot covers offline |
 | 61 | MusicBrainz lookup + Cover Art Archive art (fix tags/missing art; save `folder.jpg` or embed) | Later | M | 4 | 3 | 1 | 11 | musicbrainz.org, coverartarchive.org, archive.org | Batch only charging + unmetered, 1 req/s | Fixes what the ledger finds; open data |
 | 62 | ListenBrainz scrobbling (user token, offline queue, `playing_now` + `single`/`import`) | Later | M | 3 | 3 | 1 | 10 | api.listenbrainz.org | Batched flush, not per song when offline | Open, non-commercial; user's own account |
-| 63 | Last.fm scrobbling (user session via auth flow) | Maybe | M | 3 | 2 | 1 | 9 | ws.audioscrobbler.com + owner-registered API key | Batched flush | Needs an owner API key + shared secret in an open-source APK; confirm ToS first |
+| 63 | ~~Last.fm scrobbling~~ | Rejected | - | - | - | - | - | - | - | Owner decision 2026-12-05: no Last.fm feature (ListenBrainz covers scrobbling) |
 | 64 | Wikipedia / Wikimedia artist bio + image | Maybe | M | 2 | 2 | 1 | 8 | *.wikipedia.org, upload.wikimedia.org | Cached 30 days | Per-image licences and attribution make it heavy for small value |
 
 ### 2.6 Maybe / rejected (details in §6)
@@ -160,7 +160,6 @@ implementer of each PR must re-read the primary page linked in the row and updat
 | **Cover Art Archive** ([API](https://musicbrainz.org/doc/Cover_Art_Archive/API)) | `GET https://coverartarchive.org/release/{mbid}/front-500` (or `release-group/{mbid}/front-500`); answers **307 → archive.org** | No published limit today, but docs still list 503 for "exceeded rate limit" → share the MusicBrainz 1 req/s budget | Same User-Agent; follow redirects to `archive.org` | Images are uploaded by the community, copyright stays with the rights holder: personal use only, no re-sharing feature | Store the image as the song's artwork (or `folder.jpg`/embedded only when the user taps "Save to files"); never refetch an MBID that has art | 404 = "no art", cache as negative 30 days; 503 → back off | "The release ID is sent to the Cover Art Archive; the image is downloaded from archive.org." |
 | **LRCLIB** ([docs](https://lrclib.net/docs)) | `GET https://lrclib.net/api/get?track_name&artist_name&album_name&duration` (exact match first); `/api/search` only on explicit user search | No hard limit published (community wrappers see throttling) → self-limit **1 req/s, on demand only, no library-wide prefetch** | `User-Agent: SonoraKMP/<ver> (+https://github.com/yurtemre7/SonoraKMP)` (LRCLIB asks for name, version, link); no key | Show "Lyrics from LRCLIB" under fetched lyrics; licence of lyric text not stated → personal display only, no sharing of whole lyrics | Save hit as `.lrc` sidecar (if write access) or in DB; misses cached 30 days | 404 = no lyrics; 429/5xx → back off, show local "no lyrics" state | "Title, artist, album and duration of the song are sent to lrclib.net." |
 | **ListenBrainz** ([API](https://listenbrainz.readthedocs.io/en/latest/users/api/)) | `POST https://api.listenbrainz.org/1/submit-listens` (`playing_now`, `single`, `import` for queued batches) | Dynamic: obey `X-RateLimit-Limit/Remaining/Reset-In/Reset` on every response; 429 when exceeded; batch size capped by server constants | `Authorization: Token <user token>` (user pastes it; stored in EncryptedFile / Keystore); same UA | Link "ListenBrainz" in settings | Offline queue in Room, flushed in `import` batches ≤ the server's max listens per request | 429 → wait until reset; 401 → disable feature, tell user; 5xx → backoff | "When you finish a song, its title, artist, album and time are sent to your ListenBrainz account." |
-| **Last.fm** ([scrobbling](https://www.last.fm/api/scrobbling), [track.scrobble](https://www.last.fm/api/show/track.scrobble)) | `track.updateNowPlaying`, `track.scrobble` on `https://ws.audioscrobbler.com/2.0/` | Scrobble only if track > 30 s **and** played ≥ half or 4 min, whichever first; ≤ 50 scrobbles per batch; obey error 29 (rate limit) | `api_key` + `api_sig` (MD5 with shared secret) + user session key | "Scrobbling to Last.fm" + link | Same offline queue, batches of 50 | Error 29/11/16 → backoff; 9 (invalid session) → sign out | "Title, artist, album and time of each song you play are sent to your Last.fm account." |
 | **Wikipedia / Wikimedia** ([User-Agent policy](https://meta.wikimedia.org/wiki/User-Agent_policy), [access policy](https://www.mediawiki.org/wiki/Wikimedia_APIs/Access_policy)) | `GET https://{lang}.wikipedia.org/api/rest_v1/page/summary/{title}` | 2026 per-client tiers, 429 when exceeded; identified clients get higher tiers. Serial requests only | UA with contact required; unidentified clients may be blocked | Text CC BY-SA: show "From Wikipedia, CC BY-SA 4.0" + link; images: show each file's own licence and author | 30 days | 429 → backoff; 404 → nothing | "The artist's name is sent to Wikipedia (Wikimedia Foundation)." |
 | **AutoEQ** (GitHub [AutoEq](https://github.com/jaakkopasanen/AutoEq)) | One `GET https://raw.githubusercontent.com/…/ParametricEQ.txt` for the chosen headphone | Unauthenticated raw fetches are rate limited by GitHub → one file per user action, never crawl | Same UA | Credit AutoEQ project + its licence in About | Keep the profile forever | Failure → offer the bundled snapshot | "The headphone model you pick is requested from GitHub." |
 | **GitHub releases** (exists) | `api.github.com/repos/…/releases` | 60 req/h/IP unauthenticated (R-11, 6 h throttle) | UA today `Sonora-Android` → switch to the shared UA | - | Existing | Existing | Existing update text |
@@ -267,3 +266,18 @@ README).
 Items from `FEATURE_IDEAS.md` not ranked here (genre/year browsing, per-song hide, search history, swipe
 actions, queue undo for clear, share file, notification custom actions, backup reminder, Jam fetch missing
 songs, Jam mid-song seek) stay in that backlog unchanged; they are small and can be slotted in as Quick wins.
+
+
+---
+
+## Owner decisions (2026-12-05)
+
+- Update check stays on by default and keeps its own switch.
+- No Last.fm feature. ListenBrainz is the only scrobbling target.
+- Lyrics: personal display only, credit LRCLIB, never share whole lyrics.
+- Cover Art Archive images: personal use, saved/embedded only on explicit request.
+- User-Agent: `SonoraKMP/<version> ( https://github.com/yurtemre7/SonoraKMP )`.
+- Play events: 1-year retention, excluded from backup v1.
+- AutoEQ: only use it if its licence is verified to permit it; otherwise skip bundling and download only the one profile the user picks.
+- MANAGE_EXTERNAL_STORAGE approved for folder browsing and file operations.
+- Execution: implement one item per PR in rank order; Opus advises on decisions, Sonnet implements, Haiku summarizes.
