@@ -5,6 +5,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -41,17 +43,19 @@ import androidx.compose.ui.unit.dp
 import de.yurtemre.sonora.R
 import de.yurtemre.sonora.shared.model.Lyrics
 import de.yurtemre.sonora.shared.model.Song
+import de.yurtemre.sonora.shared.scan.FetchedLyricsStore
 import de.yurtemre.sonora.shared.scan.LyricsLocator
 import de.yurtemre.sonora.ui.components.EmptyState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
+import org.koin.compose.koinInject
 
 private sealed interface LyricsLoad {
     data object Loading : LyricsLoad
     data object None : LyricsLoad
-    data class Loaded(val lyrics: Lyrics) : LyricsLoad
+    data class Loaded(val lyrics: Lyrics, val fromLrclib: Boolean) : LyricsLoad
 }
 
 private const val MANUAL_SCROLL_PAUSE_MS = 4_000L
@@ -62,21 +66,38 @@ private const val MANUAL_SCROLL_PAUSE_MS = 4_000L
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun LyricsView(song: Song, positionMs: Long, onSeek: (Long) -> Unit, modifier: Modifier = Modifier) {
-    val load by produceState<LyricsLoad>(LyricsLoad.Loading, song.id, song.filePath) {
-        value = withContext(Dispatchers.IO) { LyricsLocator.load(song.filePath) }
-            ?.let { LyricsLoad.Loaded(it) } ?: LyricsLoad.None
+fun LyricsView(
+    song: Song,
+    positionMs: Long,
+    onSeek: (Long) -> Unit,
+    modifier: Modifier = Modifier,
+    onOpenOnlineSettings: () -> Unit = {},
+) {
+    val store = koinInject<FetchedLyricsStore>()
+    var reload by remember { mutableIntStateOf(0) }
+    val load by produceState<LyricsLoad>(LyricsLoad.Loading, song.id, song.filePath, reload) {
+        // The user's own sidecar/embedded lyrics win over a copy fetched from LRCLIB.
+        value = withContext(Dispatchers.IO) {
+            LyricsLocator.load(song.filePath)?.let { LyricsLoad.Loaded(it, fromLrclib = false) }
+                ?: store.load(song.filePath)?.let { LyricsLoad.Loaded(it, fromLrclib = true) }
+                ?: LyricsLoad.None
+        }
     }
     when (val l = load) {
         LyricsLoad.Loading -> Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) { LoadingIndicator() }
-        LyricsLoad.None -> EmptyState(
-            icon = Icons.Outlined.Lyrics,
-            title = stringResource(R.string.lyrics_empty_title),
-            subtitle = stringResource(R.string.lyrics_empty_subtitle),
-            modifier = modifier.fillMaxSize(),
-        )
-        is LyricsLoad.Loaded -> if (l.lyrics.isSynchronized) SyncedLyrics(l.lyrics, positionMs, onSeek, modifier)
-        else PlainLyrics(l.lyrics, modifier)
+        LyricsLoad.None -> GetLyricsEmpty(song, store, { reload++ }, onOpenOnlineSettings, modifier.fillMaxSize())
+        is LyricsLoad.Loaded -> Column(modifier.fillMaxSize()) {
+            Box(Modifier.weight(1f)) {
+                if (l.lyrics.isSynchronized) SyncedLyrics(l.lyrics, positionMs, onSeek, Modifier)
+                else PlainLyrics(l.lyrics, Modifier)
+            }
+            if (l.fromLrclib) Text(
+                stringResource(R.string.lyrics_credit_lrclib),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
+            )
+        }
     }
 }
 

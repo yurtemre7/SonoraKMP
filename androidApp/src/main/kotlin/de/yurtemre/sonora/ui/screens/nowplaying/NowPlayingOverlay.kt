@@ -238,7 +238,10 @@ fun NowPlayingOverlay(
                 },
                 lyrics = {
                     val position by vm.positionMs.collectAsStateWithLifecycle(0L)
-                    LyricsView(song, position, { if (guest == null) vm.seekTo(it) }, Modifier.fillMaxSize())
+                    LyricsView(
+                        song, position, { if (guest == null) vm.seekTo(it) }, Modifier.fillMaxSize(),
+                        onOpenOnlineSettings = { onJam(de.yurtemre.sonora.ui.navigation.SettingsOnline) }, // onJam = shell navigate
+                    )
                 },
                 related = {
                     RelatedView(
