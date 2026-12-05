@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="eq_switch_title">Parametrik EQ</string>
+    <string name="eq_switch_subtitle">10 filtreye ve bir ön yükselticiye kadar. Açıkken Efektler sayfasındaki ekolayzırın yerini alır.</string>
+    <string name="eq_curve_description">Frekans yanıtı: %1$s dB ile %2$s dB arası</string>
+    <string name="eq_preamp_title">Ön yükseltici</string>
+    <string name="eq_preamp_subtitle">Filtrelerden önce uygulanan seviye</string>
+    <string name="eq_auto_preamp">Otomatik ön yükseltici</string>
+    <string name="eq_filters_header">Filtreler (%1$d / %2$d)</string>
+    <string name="eq_filters_empty">Henüz filtre yok. Bir tane ekleyin ya da AutoEQ profili içe aktarın.</string>
+    <string name="eq_filter_title">Filtre %1$d</string>
+    <string name="eq_filter_remove">Filtre %1$d öğesini kaldır</string>
+    <string name="eq_filter_add">Filtre ekle</string>
+    <string name="eq_type_peak">Tepe</string>
+    <string name="eq_type_low_shelf">Alçak raf</string>
+    <string name="eq_type_high_shelf">Yüksek raf</string>
+    <string name="eq_field_frequency">Frekans (Hz)</string>
+    <string name="eq_field_gain">Kazanç (dB)</string>
+    <string name="eq_field_q">Q</string>
+    <string name="eq_field_preamp">Ön yükseltici (dB)</string>
+    <string name="eq_error_not_a_number">Bir sayı girin</string>
+    <string name="eq_error_range">%1$s ile %2$s arası</string>
+    <string name="eq_import_title">AutoEQ profilini içe aktar</string>
+    <string name="eq_import_subtitle">Cihazınızdan bir ParametricEQ.txt dosyası seçin</string>
+    <string name="eq_export_title">Profili dışa aktar</string>
+    <string name="eq_export_subtitle">AutoEQ ParametricEQ.txt dosyası olarak kaydet</string>
+    <string name="eq_reset_title">Sıfırla</string>
+    <string name="eq_reset_subtitle">Tüm filtreleri ve ön yükselticiyi kaldır</string>
+    <string name="eq_import_done">%1$d filtreli bir profil içe aktarıldı</string>
+    <string name="eq_import_done_ignored">%1$d filtreli bir profil içe aktarıldı. Desteklenmeyen veya fazla %2$d satır yok sayıldı.</string>
+    <string name="eq_import_invalid">Bu dosyada AutoEQ filtresi bulunamadı</string>
+    <string name="eq_import_failed">Dosya okunamadı</string>
+    <string name="eq_export_done">Profil dışa aktarıldı</string>
+    <string name="eq_export_failed">Dosya kaydedilemedi</string>
+    <string name="eq_export_empty">Henüz dışa aktarılacak bir şey yok</string>
+    <string name="eq_no_picker">Dosya seçebilecek bir uygulama yok</string>
+</resources>

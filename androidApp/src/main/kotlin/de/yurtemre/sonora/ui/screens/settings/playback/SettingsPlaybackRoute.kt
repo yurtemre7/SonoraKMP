@@ -44,6 +44,7 @@ fun SettingsPlaybackRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {})
                         valueLabel(stringResource(R.string.settings_replay_gain), replayGainLabel(s.replayGainMode))
                     } else null,
                     if (s.skipSilence) stringResource(R.string.settings_skip_silence) else null,
+                    if (s.parametricEqEnabled) stringResource(R.string.eq_switch_title) else null,
                     if (s.fadeBetweenSongsSeconds > 0) {
                         valueLabel(
                             stringResource(R.string.settings_fade_songs),

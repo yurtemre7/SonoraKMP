@@ -29,16 +29,14 @@ class SonoraGainProcessorTest {
     private fun floatsBuf(vararg v: Float) = ByteBuffer.allocateDirect(v.size * 4).order(ByteOrder.nativeOrder())
         .also { b -> v.forEach { b.putFloat(it) }; b.flip() }
 
-    @Test fun inactiveWhenNeutral() {
+    @Test fun activeOnceConfiguredEvenWhenNeutral() {
         val p = SonoraGainProcessor()
         p.configure(AudioFormat(44100, 2, C.ENCODING_PCM_16BIT))
-        assertFalse(p.isActive)
+        assertTrue(p.isActive)
     }
 
-    @Test fun activeOnlyWhenGainNotNeutral() {
-        val p = SonoraGainProcessor().apply { gain = 0.5f }
-        p.configure(AudioFormat(44100, 2, C.ENCODING_PCM_FLOAT))
-        assertTrue(p.isActive)
+    @Test fun inactiveBeforeConfiguration() {
+        assertFalse(SonoraGainProcessor().isActive)
     }
 
     @Test fun outputEncodingMatchesInputWhenActive() {
@@ -84,10 +82,65 @@ class SonoraGainProcessorTest {
     @Test fun chainRegistersProcessorsInOrder() {
         val a = SonoraGainProcessor()
         val b = SonoraGainProcessor()
-        val chain = AudioChain(listOf(a))
+        val chain = AudioChain(initial = listOf(a))
         chain.register(b)
         assertEquals(listOf(a, b), chain.snapshot().toList())
         chain.unregister(a)
         assertEquals(listOf(b), chain.snapshot().toList())
+    }
+
+    @Test fun floatGainAboveZeroDbIsLimitedBelowFullScale() {
+        val p = SonoraGainProcessor().apply { gain = 4f }
+        p.configure(AudioFormat(48000, 1, C.ENCODING_PCM_FLOAT))
+        val result = run(p, floatsBuf(0.1f, 0.5f, -0.9f, 1f))
+        val got = FloatArray(4).also { result.asFloatBuffer().get(it) }
+        assertEquals(0.4f, got[0], 1e-6f) // below the knee: plain gain
+        assertTrue(got[1] <= 1f && got[1] > 0.9f)
+        assertTrue(got[2] >= -1f && got[2] < -0.9f)
+        assertTrue(got[3] <= 1f)
+    }
+
+    @Test fun cutIsNeverLimited() {
+        val p = SonoraGainProcessor().apply { gain = 0.5f }
+        p.configure(AudioFormat(48000, 1, C.ENCODING_PCM_FLOAT))
+        val result = run(p, floatsBuf(1f, -1f))
+        val got = FloatArray(2).also { result.asFloatBuffer().get(it) }
+        assertArrayEquals(floatArrayOf(0.5f, -0.5f), got, 0f)
+    }
+
+    @Test fun gainChangeRampsOverAboutFiveMilliseconds() {
+        val p = SonoraGainProcessor()
+        p.configure(AudioFormat(44100, 1, C.ENCODING_PCM_FLOAT))
+        p.flush()
+        p.gain = 0.5f
+        val n = 400
+        p.queueInput(floatsBuf(*FloatArray(n) { 1f }))
+        val got = FloatArray(n).also { p.output.asFloatBuffer().get(it) }
+        assertTrue(got[0] < 1f && got[0] > 0.99f)
+        assertTrue(got[100] < 1f && got[100] > 0.5f)
+        assertEquals(0.5f, got[n - 1], 1e-6f)
+        for (i in 1 until n) assertTrue(got[i] <= got[i - 1] + 1e-7f)
+    }
+
+    @Test fun immediateGainChangeAppliesFromNextFrame() {
+        val p = SonoraGainProcessor()
+        p.configure(AudioFormat(44100, 1, C.ENCODING_PCM_FLOAT))
+        p.flush()
+        p.setGain(0.5f, immediate = true)
+        p.queueInput(floatsBuf(1f, 1f))
+        val got = FloatArray(2).also { p.output.asFloatBuffer().get(it) }
+        assertArrayEquals(floatArrayOf(0.5f, 0.5f), got, 0f)
+    }
+
+    @Test fun scheduleAppliesKnownPeriodAtBoundaryAndIgnoresUnknown() {
+        val schedule = GainSchedule()
+        val uid = Any()
+        schedule.replace(mapOf(uid to de.yurtemre.sonora.shared.audio.Gain(0.25f)))
+        schedule.applyAtBoundary(Any())
+        assertEquals(1f, schedule.processor.gain, 0f)
+        schedule.applyAtBoundary(uid)
+        assertEquals(0.25f, schedule.processor.gain, 0f)
+        schedule.replace(emptyMap())
+        assertEquals(null, schedule.gainFor(uid))
     }
 }

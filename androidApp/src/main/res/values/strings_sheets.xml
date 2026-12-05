@@ -20,6 +20,9 @@
     <string name="sheets_info_added_label">Added</string>
     <string name="sheets_info_format_label">Format</string>
     <string name="sheets_info_bitrate_label">Bitrate</string>
+    <string name="sheets_info_decoder_label">Decoder</string>
+    <string name="sheets_info_decoder_platform">Platform (%1$s)</string>
+    <string name="sheets_info_decoder_ffmpeg">FFmpeg (%1$s)</string>
     <string name="sheets_info_sample_rate_label">Sample rate</string>
     <string name="sheets_info_rg_track_label">Track gain</string>
     <string name="sheets_info_rg_album_label">Album gain</string>

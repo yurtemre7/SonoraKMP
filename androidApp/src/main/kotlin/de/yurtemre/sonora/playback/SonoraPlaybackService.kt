@@ -9,8 +9,10 @@ import de.yurtemre.sonora.ui.format.withAppLocale
 import androidx.annotation.OptIn
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
@@ -99,6 +101,7 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
     private val stateStore: PlaybackStateStore by inject()
     private val positionStore: RememberedPositionStore by inject()
     private val queueBus: QueueStateBus by inject()
+    private val decoderBus: DecoderInfoBus by inject()
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private lateinit var exo: ExoPlayer
@@ -173,7 +176,7 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
         statsState = stats.snapshot.map { it.songs }.flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.Eagerly, null)
         queue = QueueController(player, scope, songs = { ids ->
             val index = songIndex.filterNotNull().first()
-            // User cue points clip playback (D-83), except in a Jam: guests mirror the host's unclipped timeline.
+            // User cue points clip playback (D-82), except in a Jam: guests mirror the host's unclipped timeline.
             val cues = if (JamClipPolicy.jamActive || mirroring) emptyMap<Long, CueRange>() else cueRepo.userCues(ids)
             buildMap {
                 ids.forEach { id ->
@@ -199,6 +202,7 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
                 before = now
             }
         }
+        queue.gains = AudioChain.shared.gains
         recorder = ListenStatsRecorder(player, stats, scope, songIdOf = { item ->
             item.mediaId.removePrefix(QueueController.ID_PREFIX).toLongOrNull()
                 ?.let { uid -> queue.state.value.entries.firstOrNull { it.uid == uid }?.songId }
@@ -246,6 +250,18 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
         sleepTimer = SleepTimer(scope, host, SleepTimerNotifier(this, ComponentName(this, SonoraPlaybackService::class.java)))
 
         exo.addListener(playerListener)
+        exo.addAnalyticsListener(object : AnalyticsListener {
+            override fun onAudioDecoderInitialized(
+                eventTime: AnalyticsListener.EventTime, decoderName: String, initializedTimestampMs: Long, initializationDurationMs: Long,
+            ) {
+                val timeline = eventTime.timeline
+                if (timeline.isEmpty || eventTime.windowIndex >= timeline.windowCount) return
+                val mediaId = timeline.getWindow(eventTime.windowIndex, Timeline.Window()).mediaItem.mediaId
+                val songId = mediaId.removePrefix(QueueController.ID_PREFIX).toLongOrNull()
+                    ?.let { uid -> queue.state.value.entries.firstOrNull { it.uid == uid }?.songId } ?: return
+                decoderBus.state.value = DecoderInfo.of(songId, decoderName)
+            }
+        })
         player.addListener(widget)
         queue.onCurrentChanged = { effects.reapplySpeed(); persistence.onTrackChanged() }
 
@@ -279,6 +295,7 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
             settingsRepo.settings.collect {
                 settings = it
                 queue.replayGainMode = it.replayGainMode
+                // No user preamp setting yet: queue.preampDb stays 0 dB until the UI lands.
                 mirrorMode.userSkipSilence = it.skipSilence // stays off while a Jam mirror is loaded
                 fader.setFadeSeconds(it.fadeBetweenSongsSeconds)
             }

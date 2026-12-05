@@ -38,7 +38,7 @@ data class Song(
     val favoriteDateMs: Long? = null,
     /**
      * Playback clip derived from the user's cue points (null = none). Set only on the songs the playback service
-     * builds queue items from, never stored with the song and never used for a Jam (D-83).
+     * builds queue items from, never stored with the song and never used for a Jam (D-82).
      */
     val clipStartMs: Long? = null,
     val clipEndMs: Long? = null,

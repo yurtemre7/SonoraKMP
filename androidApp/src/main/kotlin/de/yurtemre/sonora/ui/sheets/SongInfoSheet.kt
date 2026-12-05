@@ -36,6 +36,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import de.yurtemre.sonora.playback.DecoderInfoBus
+import de.yurtemre.sonora.playback.display
+import org.koin.compose.koinInject
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,6 +48,7 @@ import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -130,6 +134,12 @@ fun SongInfoSheet(song: Song, onDismiss: () -> Unit) {
         val fmt = song.format?.takeIf { it.isNotBlank() } ?: song.filePath.substringAfterLast('.', "").takeIf { it.isNotBlank() }
         fmt?.let { add(InfoRow(stringResource(R.string.sheets_info_format_label), it.uppercase(Locale.ROOT))) }
     }
+    val resources = LocalResources.current
+    val decoder by koinInject<DecoderInfoBus>().state.collectAsState()
+    val decoderRow = decoder?.takeIf { it.songId == song.id }?.display(
+        platform = { resources.getString(R.string.sheets_info_decoder_platform, it) },
+        ffmpeg = { resources.getString(R.string.sheets_info_decoder_ffmpeg, it) },
+    )
     val rg = song.replayGain
     val audio = buildList {
         song.bitrate?.takeIf { it > 0 }?.let {
@@ -140,6 +150,7 @@ fun SongInfoSheet(song: Song, onDismiss: () -> Unit) {
             val khz = String.format(locale, "%.1f", it / 1000.0).removeSuffix(".0").removeSuffix(",0")
             add(InfoRow(stringResource(R.string.sheets_info_sample_rate_label), stringResource(R.string.sheets_info_sample_rate_value, khz)))
         }
+        decoderRow?.let { add(InfoRow(stringResource(R.string.sheets_info_decoder_label), it)) }
         rg?.trackGain?.let { add(InfoRow(stringResource(R.string.sheets_info_rg_track_label), stringResource(R.string.sheets_info_gain_value, signed(it)))) }
         rg?.albumGain?.let { add(InfoRow(stringResource(R.string.sheets_info_rg_album_label), stringResource(R.string.sheets_info_gain_value, signed(it)))) }
         rg?.trackPeak?.let { add(InfoRow(stringResource(R.string.sheets_info_rg_track_peak_label), String.format(Locale.ROOT, "%.4f", it))) }

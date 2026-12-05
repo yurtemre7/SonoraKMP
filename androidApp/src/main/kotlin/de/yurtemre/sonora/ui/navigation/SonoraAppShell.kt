@@ -140,7 +140,7 @@ fun SonoraAppShell(
     val jamController: JamController = koinInject()
     val jamState by jamController.state.collectAsStateWithLifecycle()
     val jamGuest = remember(jamController) { JamGuestActions(jamController) }
-    // Cue points are ignored while a Jam runs (D-83); the playback service reads this flag.
+    // Cue points are ignored while a Jam runs (D-82); the playback service reads this flag.
     androidx.compose.runtime.LaunchedEffect(jamState) {
         de.yurtemre.sonora.playback.JamClipPolicy.jamActive = jamState !is de.yurtemre.sonora.jam.JamUiState.Idle
     }
