@@ -13,4 +13,7 @@
     <string name="sheets_cue_applies">Değişiklikler şarkı bir sonraki başladığında geçerli olur. Dosyanın kendisi hiçbir zaman değiştirilmez.</string>
     <string name="sheets_cue_invalid">Bu konum diğer kesim noktasına uymuyor: bir klip en az 1 saniye olmalı.</string>
     <string name="sheets_cue_saved">Kesim noktası kaydedildi</string>
+    <string name="sheets_cue_suggested">Önerilen başlangıç: %1$s</string>
+    <string name="sheets_cue_accept">Kabul et</string>
+    <string name="sheets_cue_dismiss">Reddet</string>
 </resources>

@@ -33,7 +33,10 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import de.yurtemre.sonora.playback.DecoderInfoBus
@@ -179,6 +182,11 @@ fun SongInfoSheet(song: Song, onDismiss: () -> Unit) {
     fun clearCue(range: CueRange?) {
         scope.launch(NonCancellable) { cueRepo.setUserCue(song.id, song.filePath, range) }
     }
+    // Skip-based suggestion: computed once per sheet open, off the playback path; a user cue hides it.
+    var suggestion by remember(song.id) { mutableStateOf<Long?>(null) }
+    LaunchedEffect(song.id, cue) {
+        suggestion = if (cue != null) null else cueRepo.suggestedStart(song.id, song.filePath, song.durationMs)
+    }
     val playingThis = player.currentSong?.id == song.id
     fun currentFileMs() = CuePoints.fileMs(player.clipStartMs, position.value)
 
@@ -209,6 +217,23 @@ fun SongInfoSheet(song: Song, onDismiss: () -> Unit) {
                     audio.forEach { row -> item(key = "a_${row.label}") { ValueRow(row) { copy(row.value) } } }
                 }
                 item(key = "g_cue") { GroupTitle(stringResource(R.string.sheets_cue_group)) }
+                suggestion?.let { start ->
+                    item(key = "cue_suggestion") {
+                        SuggestionRow(
+                            text = stringResource(R.string.sheets_cue_suggested, DurationFormat.clockMs(start)),
+                            onAccept = {
+                                suggestion = null
+                                scope.launch(NonCancellable) { cueRepo.acceptSuggestion(song.id, song.filePath) }
+                                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                                snack(cueSaved)
+                            },
+                            onDismiss = {
+                                suggestion = null
+                                scope.launch(NonCancellable) { cueRepo.dismissSuggestion(song.id, song.filePath) }
+                            },
+                        )
+                    }
+                }
                 item(key = "cue_start") {
                     CueRow(
                         label = stringResource(R.string.sheets_cue_start_label),
@@ -249,6 +274,29 @@ fun SongInfoSheet(song: Song, onDismiss: () -> Unit) {
 
 /** `m:ss.t`, the cue precision shown to the user (tenths of a second). */
 private fun cueTime(ms: Long): String = DurationFormat.clockMs(ms) + "." + (ms.coerceAtLeast(0) % 1000 / 100)
+
+/** "Suggested start: m:ss" with Accept (becomes the user's cue) and Dismiss (never suggested again). */
+@Composable
+private fun SuggestionRow(text: String, onAccept: () -> Unit, onDismiss: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp)) {
+        Text(
+            text,
+            style = MaterialTheme.typography.bodyLarge.tabular(),
+            modifier = Modifier.heightIn(min = 40.dp).padding(top = 8.dp),
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            FilledTonalButton(
+                onClick = onAccept,
+                modifier = Modifier.heightIn(min = 48.dp),
+                shapes = ButtonDefaults.shapes(),
+                contentPadding = ButtonDefaults.SmallContentPadding,
+            ) { Text(stringResource(R.string.sheets_cue_accept)) }
+            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.sheets_cue_dismiss))
+            }
+        }
+    }
+}
 
 /** One cue (start or end): its value, "use current position" (only while this song plays) and clear. */
 @Composable
