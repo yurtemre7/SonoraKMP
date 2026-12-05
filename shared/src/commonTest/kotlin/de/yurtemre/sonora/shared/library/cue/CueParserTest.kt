@@ -103,7 +103,7 @@ class CueParserTest {
         assertEquals(493L, CueParser.parseTimestamp("00:00:37")) // 493.33
         assertEquals(987L, CueParser.parseTimestamp("00:00:74")) // 986.67
         assertEquals(1000L, CueParser.parseTimestamp("00:00:75")) // tolerant of overflow frames
-        assertEquals(62_520L, CueParser.parseTimestamp("01:01:39")) // 39 frames = 520 ms
+        assertEquals(61_520L, CueParser.parseTimestamp("01:01:39")) // 39 frames = 520 ms
         assertEquals(74L * 60_000 + 59_000 + 987, CueParser.parseTimestamp("74:59:74"))
         assertNull(CueParser.parseTimestamp("1:2"))
         assertNull(CueParser.parseTimestamp("aa:bb:cc"))
