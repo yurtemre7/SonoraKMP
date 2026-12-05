@@ -130,7 +130,6 @@ fun PlaylistRoute(id: String, onBack: () -> Unit, onNavigate: ((NavKey) -> Unit)
     val playlists: PlaylistRepository = koinInject()
     val library: LibraryRepository = koinInject()
     val favorites: FavoritesRepository = koinInject()
-    val settingsRepo: de.yurtemre.sonora.shared.settings.SettingsRepository = koinInject()
     val vm = viewModel(key = "playlist_$id") { PlaylistDetailViewModel(id, playlists, library, favorites) }
     val state by vm.state.collectAsStateWithLifecycle()
     when (val s = state) {
@@ -165,6 +164,7 @@ private fun PlaylistDetailScreen(
     val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val playback: PlaybackConnection = koinInject()
+    val settingsRepo: de.yurtemre.sonora.shared.settings.SettingsRepository = koinInject()
     val snackbar = remember { SnackbarHostState() }
     val selection = rememberSelectionState()
     val actions = rememberSongActionsState()
