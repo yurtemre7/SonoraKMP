@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="eq_switch_title">Parametric EQ</string>
+    <string name="eq_switch_subtitle">Up to 10 filters and a preamp. While on, it replaces the equalizer in the Effects sheet.</string>
+    <string name="eq_curve_description">Frequency response from %1$s dB to %2$s dB</string>
+    <string name="eq_preamp_title">Preamp</string>
+    <string name="eq_preamp_subtitle">Level applied before the filters</string>
+    <string name="eq_auto_preamp">Auto preamp</string>
+    <string name="eq_filters_header">Filters (%1$d of %2$d)</string>
+    <string name="eq_filters_empty">No filters yet. Add one or import an AutoEQ profile.</string>
+    <string name="eq_filter_title">Filter %1$d</string>
+    <string name="eq_filter_remove">Remove filter %1$d</string>
+    <string name="eq_filter_add">Add filter</string>
+    <string name="eq_type_peak">Peak</string>
+    <string name="eq_type_low_shelf">Low shelf</string>
+    <string name="eq_type_high_shelf">High shelf</string>
+    <string name="eq_field_frequency">Frequency (Hz)</string>
+    <string name="eq_field_gain">Gain (dB)</string>
+    <string name="eq_field_q">Q</string>
+    <string name="eq_field_preamp">Preamp (dB)</string>
+    <string name="eq_error_not_a_number">Enter a number</string>
+    <string name="eq_error_range">%1$s to %2$s</string>
+    <string name="eq_import_title">Import AutoEQ profile</string>
+    <string name="eq_import_subtitle">Pick a ParametricEQ.txt file from your device</string>
+    <string name="eq_export_title">Export profile</string>
+    <string name="eq_export_subtitle">Save as an AutoEQ ParametricEQ.txt file</string>
+    <string name="eq_reset_title">Reset</string>
+    <string name="eq_reset_subtitle">Remove all filters and the preamp</string>
+    <string name="eq_import_done">Imported a profile with %1$d filters</string>
+    <string name="eq_import_done_ignored">Imported a profile with %1$d filters. %2$d unsupported or extra lines were ignored.</string>
+    <string name="eq_import_invalid">No AutoEQ filters found in that file</string>
+    <string name="eq_import_failed">Could not read that file</string>
+    <string name="eq_export_done">Profile exported</string>
+    <string name="eq_export_failed">Could not save the file</string>
+    <string name="eq_export_empty">There is nothing to export yet</string>
+    <string name="eq_no_picker">No app available to pick a file</string>
+</resources>
