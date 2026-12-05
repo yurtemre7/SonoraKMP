@@ -32,6 +32,8 @@ data class AppSettings(
     val startOnHome: Boolean = false,
     /** Order and visibility of the Home dashboard sections (KMP-only key `home_layout`, per device, not in backups). */
     val homeLayout: List<HomeSectionState> = HomeLayout.default,
+    /** Album grid columns set by pinching (2..5), 0 = automatic (KMP-only key `grid_columns`, per device, not in backups). */
+    val gridColumns: Int = 0,
     val keepPlayingOnClose: Boolean = false,
     val restoreLastPlayedSong: Boolean = true,
     val replayGainMode: ReplayGainMode = ReplayGainMode.Off,
