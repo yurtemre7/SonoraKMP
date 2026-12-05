@@ -128,7 +128,7 @@ class LibraryRepositoryImpl(
             val cached = cachedEntities.map { it.toModel() }
             val (path, uri) = settings.scanFolder()
             val result = try {
-                scanner.scan(path, uri, cached)
+                scanner.scan(path, uri, cached, settings.libraryFilter())
             } catch (c: CancellationException) { throw c } catch (t: Throwable) {
                 return SyncOutcome.Failed(t) // D-19: cache untouched
             } ?: return SyncOutcome.FolderMissing

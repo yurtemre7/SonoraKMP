@@ -114,6 +114,13 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
     }
 
     // ---- Sync / onboarding / updates ----
+    suspend fun addExcludedFolder(path: String) = put { it[K.EXCLUDED_FOLDERS] = (it[K.EXCLUDED_FOLDERS] ?: emptySet()) + path }
+    suspend fun removeExcludedFolder(path: String) = put {
+        val left = (it[K.EXCLUDED_FOLDERS] ?: emptySet()) - path
+        if (left.isEmpty()) it.remove(K.EXCLUDED_FOLDERS) else it[K.EXCLUDED_FOLDERS] = left
+    }
+    suspend fun setMinTrackLengthSeconds(v: Int) = put { it[K.MIN_TRACK_LENGTH_SECONDS] = v.coerceAtLeast(0) }
+    suspend fun setHonourNomedia(v: Boolean) = put { it[K.HONOUR_NOMEDIA] = v }
     suspend fun setScanFolder(path: String?, uri: String?) = put {
         if (path == null) it.remove(K.SCAN_FOLDER_PATH) else it[K.SCAN_FOLDER_PATH] = path
         if (uri == null) it.remove(K.SCAN_FOLDER_URI) else it[K.SCAN_FOLDER_URI] = uri
@@ -236,6 +243,9 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
                 postponeSyncUntilMs = p[K.POSTPONE_SYNC_UNTIL] ?: d.postponeSyncUntilMs,
                 onboardingCompleted = p[K.ONBOARDING_COMPLETED] ?: d.onboardingCompleted,
                 colorlessArtworkPaths = p[K.COLORLESS_ARTWORK_PATHS] ?: d.colorlessArtworkPaths,
+                excludedFolders = p[K.EXCLUDED_FOLDERS] ?: d.excludedFolders,
+                minTrackLengthSeconds = (p[K.MIN_TRACK_LENGTH_SECONDS] ?: d.minTrackLengthSeconds).coerceAtLeast(0),
+                honourNomedia = p[K.HONOUR_NOMEDIA] ?: d.honourNomedia,
                 lastUpdateCheckMs = p[K.LAST_UPDATE_CHECK_MS] ?: d.lastUpdateCheckMs,
                 updateRateLimitResetMs = p[K.UPDATE_RATE_LIMIT_RESET_MS] ?: d.updateRateLimitResetMs,
             )

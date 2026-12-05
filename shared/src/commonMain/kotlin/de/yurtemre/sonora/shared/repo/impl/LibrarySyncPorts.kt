@@ -1,6 +1,7 @@
 package de.yurtemre.sonora.shared.repo.impl
 
 import de.yurtemre.sonora.shared.audio.replaygain.ByteSource
+import de.yurtemre.sonora.shared.library.LibraryFilter
 import de.yurtemre.sonora.shared.model.AppSettings
 import de.yurtemre.sonora.shared.settings.SettingsKeys as K
 import de.yurtemre.sonora.shared.settings.SettingsRepository
@@ -27,6 +28,9 @@ interface LibrarySettings {
     suspend fun recordSync(timestampMs: Long, durationMs: Long)
     suspend fun setPostponeUntil(ms: Long)
     suspend fun addColorless(paths: Set<String>)
+
+    /** Exclusion rules applied by the scanners (default: none). */
+    suspend fun libraryFilter(): LibraryFilter = LibraryFilter.None
 }
 
 fun SettingsRepository.asLibrarySettings(): LibrarySettings = object : LibrarySettings {
@@ -36,6 +40,9 @@ fun SettingsRepository.asLibrarySettings(): LibrarySettings = object : LibrarySe
     override suspend fun postponeUntilMs() = s().postponeSyncUntilMs
     override suspend fun colorlessPaths() = s().colorlessArtworkPaths
     override suspend fun recordSync(timestampMs: Long, durationMs: Long) = this@asLibrarySettings.recordSync(timestampMs, durationMs)
+    override suspend fun libraryFilter() = s().let {
+        LibraryFilter(it.excludedFolders.toList(), it.minTrackLengthSeconds * 1000L, it.honourNomedia)
+    }
     override suspend fun setPostponeUntil(ms: Long) = setPostponeSyncUntil(ms)
     override suspend fun addColorless(paths: Set<String>) {
         if (paths.isNotEmpty()) edit { it[K.COLORLESS_ARTWORK_PATHS] = (it[K.COLORLESS_ARTWORK_PATHS] ?: emptySet()) + paths }

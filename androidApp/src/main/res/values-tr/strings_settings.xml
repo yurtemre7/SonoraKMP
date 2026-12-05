@@ -22,6 +22,16 @@
     <string name="settings_library_sync_folder_missing">Müzik klasörü artık bulunamıyor. Yeniden seç.</string>
     <string name="settings_library_sync_failed">Eşitleme olmadı. Birazdan tekrar dene.</string>
     <string name="settings_library_folder_invalid">Bu klasör kullanılamaz. Cihaz depolamasında bir klasör seç.</string>
+    <string name="settings_library_exclusions_header">Hariç tutulanlar</string>
+    <string name="settings_library_exclude_folder">Klasör hariç tut</string>
+    <string name="settings_library_exclude_folder_sub">Sonraki eşitlemede içindeki şarkılar kitaplıktan çıkar. Çalma sayıları korunur.</string>
+    <string name="settings_library_exclude_remove">%1$s klasörünü tekrar dahil et</string>
+    <string name="settings_library_min_length">En kısa şarkı süresi</string>
+    <string name="settings_library_min_length_sub">Sesli notlar ve zil sesleri gibi kısa dosyalar dışarıda kalır.</string>
+    <string name="settings_library_min_length_off">Kapalı</string>
+    <string name="settings_library_min_length_seconds">%1$d sn</string>
+    <string name="settings_library_nomedia">.nomedia dosyalarına uy</string>
+    <string name="settings_library_nomedia_sub">.nomedia dosyası içeren klasörleri atla.</string>
     <string name="settings_stats_title">İstatistikler</string>
     <string name="settings_language_title">Dil</string>
     <string name="settings_language_dialog_title">Dil seç</string>

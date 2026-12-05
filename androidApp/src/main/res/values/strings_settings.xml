@@ -23,6 +23,16 @@
     <string name="settings_library_sync_folder_missing">The music folder can\'t be found any more. Choose it again.</string>
     <string name="settings_library_sync_failed">Sync failed. Try again in a moment.</string>
     <string name="settings_library_folder_invalid">That folder can\'t be used. Pick one on your device storage.</string>
+    <string name="settings_library_exclusions_header">Exclusions</string>
+    <string name="settings_library_exclude_folder">Exclude a folder</string>
+    <string name="settings_library_exclude_folder_sub">Its songs leave the library on the next sync. Play counts are kept.</string>
+    <string name="settings_library_exclude_remove">Stop excluding %1$s</string>
+    <string name="settings_library_min_length">Minimum track length</string>
+    <string name="settings_library_min_length_sub">Shorter files such as voice memos and ringtones stay out.</string>
+    <string name="settings_library_min_length_off">Off</string>
+    <string name="settings_library_min_length_seconds">%1$d seconds</string>
+    <string name="settings_library_nomedia">Respect .nomedia files</string>
+    <string name="settings_library_nomedia_sub">Skip folders that contain a .nomedia file.</string>
     <string name="settings_stats_title">Statistics</string>
     <string name="settings_language_title">Language</string>
     <string name="settings_language_dialog_title">Choose a language</string>

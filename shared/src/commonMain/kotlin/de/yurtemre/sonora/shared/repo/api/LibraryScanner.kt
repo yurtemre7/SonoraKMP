@@ -1,5 +1,6 @@
 package de.yurtemre.sonora.shared.repo.api
 
+import de.yurtemre.sonora.shared.library.LibraryFilter
 import de.yurtemre.sonora.shared.model.Song
 
 /**
@@ -12,6 +13,10 @@ interface LibraryScanner {
      * allocation (LIB-06) and art reuse. Returns null when the folder is missing/unmounted (LIB-04).
      */
     suspend fun scan(folderPath: String?, folderUri: String?, cached: List<Song>): ScanResult?
+
+    /** [scan] that leaves out what [filter] excludes (folders, short tracks, `.nomedia`); default ignores it. */
+    suspend fun scan(folderPath: String?, folderUri: String?, cached: List<Song>, filter: LibraryFilter): ScanResult? =
+        scan(folderPath, folderUri, cached)
 
     /**
      * Slow, non-blocking part of a scan (cover extraction, SAF sidecar index, lyrics flags, artist

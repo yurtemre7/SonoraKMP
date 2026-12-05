@@ -2,6 +2,7 @@ package de.yurtemre.sonora.shared.scan
 
 import android.content.Context
 import android.net.Uri
+import de.yurtemre.sonora.shared.library.LibraryFilter
 import de.yurtemre.sonora.shared.model.Song
 import java.io.File
 
@@ -21,6 +22,7 @@ class DirectoryScanner(private val context: Context) {
         val audio = LinkedHashMap<String, TreeFile?>() // path → SAF entry (null when found via File)
         val stats = HashMap<String, Pair<Long, Long>>() // path → (mtime, size)
         val covers = HashMap<String, String>() // parent dir → cover path
+        val noMediaDirs = HashSet<String>() // dirs holding a .nomedia file
     }
 
     /**
@@ -30,6 +32,7 @@ class DirectoryScanner(private val context: Context) {
      * @param skipPaths [pathKey]s of files to leave out of the result (already indexed by MediaStore): they are neither parsed
      *   nor returned, so a merge with a MediaStore result only pays for the unindexed files.
      * @param treeFiles an already walked listing of [treeUri]; null = walk it here.
+     * @param filter exclusion rules: excluded folders and `.nomedia` trees are skipped before parsing, short tracks after.
      * @return null when the folder is unreachable (cache must stay untouched).
      */
     fun scan(
@@ -39,6 +42,7 @@ class DirectoryScanner(private val context: Context) {
         minNextId: Long = 1,
         skipPaths: Set<String> = emptySet(),
         treeFiles: List<TreeFile>? = null,
+        filter: LibraryFilter = LibraryFilter.None,
     ): DirectoryScanResult? {
         val root = rootPath.trimEnd('/')
         val listing = Listing()
@@ -61,6 +65,7 @@ class DirectoryScanner(private val context: Context) {
         val now = System.currentTimeMillis()
         for ((path, saf) in listing.audio) {
             if (skipPaths.isNotEmpty() && pathKey(path) in skipPaths) continue
+            if (filter.inExcludedFolder(path) || filter.hiddenByNomedia(path, listing.noMediaDirs, root)) continue
             val (mtime, size) = listing.stats[path] ?: (0L to 0L)
             val cached = byPath[path]
             // "Added" = first time this path was seen (persisted on the song row); first scan / legacy rows use mtime.
@@ -73,13 +78,15 @@ class DirectoryScanner(private val context: Context) {
                 favoriteDateMs = cached?.favoriteDateMs, seedColor = null, dateAddedMs = added)
             reparsed++
         }
-        pruneArt(out.mapTo(HashSet()) { it.id })
-        return DirectoryScanResult(out, reparsed)
+        val kept = if (filter.minDurationMs > 0) out.filter { !filter.tooShort(it.durationMs) } else out
+        pruneArt(kept.mapTo(HashSet()) { it.id })
+        return DirectoryScanResult(kept, reparsed)
     }
 
     private fun classify(l: Listing, path: String, saf: TreeFile?, mtime: Long, size: Long) {
         val name = path.substringAfterLast('/').lowercase()
         val parent = path.substringBeforeLast('/', "")
+        if (name == NOMEDIA) { l.noMediaDirs += parent; return }
         if (name in COVER_NAMES) { l.covers[parent] = path; return }
         val ext = name.substringAfterLast('.', "")
         if (ext in AUDIO_EXTS) { l.audio[path] = saf; l.stats[path] = mtime to size }
@@ -161,6 +168,7 @@ class DirectoryScanner(private val context: Context) {
         }
 
         val AUDIO_EXTS = setOf("mp3", "m4a", "mp4", "aac", "flac", "ogg", "opus", "wav", "wma", "amr", "3gp", "ts", "mkv", "mid", "midi")
+        const val NOMEDIA = ".nomedia"
         val COVER_NAMES = setOf("cover.jpg", "cover.png", "cover.webp")
         private val TRACK_RE = Regex("""^(\d+)\s*[-_.]?\s*""")
     }

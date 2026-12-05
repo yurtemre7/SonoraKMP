@@ -20,6 +20,16 @@
     <string name="settings_library_sync_folder_missing">音楽フォルダが見つかりません。もう一度選んでください。</string>
     <string name="settings_library_sync_failed">同期できませんでした。少し待ってからもう一度お試しください。</string>
     <string name="settings_library_folder_invalid">このフォルダは使えません。端末のストレージ内のフォルダを選んでください。</string>
+    <string name="settings_library_exclusions_header">除外</string>
+    <string name="settings_library_exclude_folder">フォルダを除外</string>
+    <string name="settings_library_exclude_folder_sub">次回の同期で、そのフォルダの曲がライブラリから外れます。再生回数は残ります。</string>
+    <string name="settings_library_exclude_remove">%1$sの除外を解除</string>
+    <string name="settings_library_min_length">最小の曲の長さ</string>
+    <string name="settings_library_min_length_sub">ボイスメモや着信音などの短いファイルを除外します。</string>
+    <string name="settings_library_min_length_off">オフ</string>
+    <string name="settings_library_min_length_seconds">%1$d秒</string>
+    <string name="settings_library_nomedia">.nomedia ファイルを尊重</string>
+    <string name="settings_library_nomedia_sub">.nomedia ファイルがあるフォルダをスキップします。</string>
     <string name="settings_stats_title">統計</string>
     <string name="settings_language_title">言語</string>
     <string name="settings_language_dialog_title">言語を選択</string>
