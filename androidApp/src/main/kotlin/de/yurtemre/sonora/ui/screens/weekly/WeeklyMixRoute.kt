@@ -53,7 +53,11 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.NavKey
 import de.yurtemre.sonora.R
 import de.yurtemre.sonora.playback.api.PlaybackConnection
+import de.yurtemre.sonora.shared.library.PickReasons
 import de.yurtemre.sonora.shared.library.WeeklyMixRepository
+import de.yurtemre.sonora.shared.repo.api.StatsRepository
+import de.yurtemre.sonora.shared.repo.api.StatsSnapshot
+import kotlinx.datetime.TimeZone
 import de.yurtemre.sonora.shared.repo.api.Clock
 import de.yurtemre.sonora.shared.repo.api.LibraryRepository
 import de.yurtemre.sonora.ui.components.EmptyState
@@ -87,6 +91,7 @@ fun WeeklyMixRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {}) {
     val library: LibraryRepository = koinInject()
     val repo: WeeklyMixRepository = koinInject()
     val clock: Clock = koinInject()
+    val stats: StatsRepository = koinInject()
     val vm = viewModel { WeeklyMixViewModel(repo, library.songs.map { it.isNotEmpty() }, clock) }
     val ui by vm.ui.collectAsStateWithLifecycle()
     LifecycleResumeEffect(vm) { vm.onResume(); onPauseOrDispose { } }
@@ -98,6 +103,14 @@ fun WeeklyMixRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {}) {
     val res = LocalResources.current
     val locale = currentLocale()
     val title = stringResource(R.string.weekly_mix_title)
+
+    // Reasons come from local stats and are recomputed when they change (a played pick loses its "never played").
+    val snapshot by stats.snapshot.collectAsStateWithLifecycle(initialValue = StatsSnapshot())
+    val librarySongs by library.songs.collectAsStateWithLifecycle(initialValue = emptyList())
+    val reasons = remember(ui.songs, snapshot, librarySongs) {
+        PickReasons.explainAll(ui.songs, librarySongs, snapshot, clock.nowMs(), TimeZone.currentSystemDefault())
+    }
+    val reasonTexts = reasons.mapValues { (_, r) -> r.text() }
 
     var saving by remember { mutableStateOf(false) }
     var showJamStart by rememberSaveable { mutableStateOf(false) }
@@ -199,6 +212,7 @@ fun WeeklyMixRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {}) {
                         },
                         onMoreClick = { actions.show(song) },
                         swipeActions = rememberQueueSwipeActions(song, snackbar),
+                        supportingText = reasonTexts[song.id],
                         modifier = Modifier.animateItem(),
                     )
                 }
@@ -219,5 +233,6 @@ fun WeeklyMixRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {}) {
         snackbarHostState = snackbar,
         onGoToAlbum = { onNavigate(albumKeyOf(it)) },
         onGoToArtist = { onNavigate(artistKeyOf(it)) },
+        whyThis = { song -> reasonTexts[song.id] },
     )
 }

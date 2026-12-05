@@ -139,10 +139,12 @@ fun SongRow(
     accessibilityActions: List<SongRowAction> = emptyList(),
     swipeActions: SongSwipeActions? = null,
     swipeEnabled: Boolean = true,
+    /** Small secondary line under the artist (e.g. why a weekly mix song was picked). */
+    supportingText: String? = null,
 ) {
     if (swipeActions == null || !swipeEnabled) {
         SongRowContent(title, artist, durationMs, onClick, modifier, trackNumber, artwork, showArtwork, isPlaying, selected,
-            onLongClick, onMoreClick, accessibilityActions)
+            onLongClick, onMoreClick, accessibilityActions, supportingText)
         return
     }
     val state = rememberSwipeToDismissBoxState()
@@ -182,7 +184,7 @@ fun SongRow(
         },
     ) {
         SongRowContent(title, artist, durationMs, onClick, Modifier.background(MaterialTheme.colorScheme.surface), trackNumber, artwork,
-            showArtwork, isPlaying, selected, onLongClick, onMoreClick, swipeA11y + accessibilityActions)
+            showArtwork, isPlaying, selected, onLongClick, onMoreClick, swipeA11y + accessibilityActions, supportingText)
     }
 }
 
@@ -202,12 +204,14 @@ private fun SongRowContent(
     onLongClick: (() -> Unit)?,
     onMoreClick: (() -> Unit)?,
     accessibilityActions: List<SongRowAction>,
+    supportingText: String? = null,
 ) {
     val longPress = onLongClick ?: onMoreClick
     val cs = MaterialTheme.colorScheme
     val duration = formatDuration(durationMs)
     val artistText = if (de.yurtemre.sonora.shared.library.Placeholders.isUnknownArtist(artist)) stringResource(R.string.unknown_artist) else artist
-    val desc = stringResource(R.string.song_row_state_desc, title, artistText, duration)
+    val baseDesc = stringResource(R.string.song_row_state_desc, title, artistText, duration)
+    val desc = if (supportingText.isNullOrBlank()) baseDesc else "$baseDesc. $supportingText"
     val playingDesc = stringResource(R.string.cd_now_playing)
     val moreLabel = stringResource(R.string.cd_more_options)
     val bg = if (selected) cs.primaryContainer else Color.Transparent
@@ -251,6 +255,9 @@ private fun SongRowContent(
                 color = if (isPlaying) cs.primary else cs.onSurface,
             )
             Text(artistText, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
+            if (!supportingText.isNullOrBlank()) {
+                Text(supportingText, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium, color = cs.primary)
+            }
         }
         Text(duration, style = MaterialTheme.typography.labelMedium.tabular(), color = cs.onSurfaceVariant)
     }

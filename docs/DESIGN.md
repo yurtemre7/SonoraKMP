@@ -219,6 +219,13 @@ follows the record-collection idea instead:
    Search · Sort · Shuffle. Search expands in place into a field (shared-axis motion); pulling the
    list down also opens it.
 
+**"Why this?" on picks.** Weekly mix rows carry a small secondary line under the artist
+(`labelMedium`, primary colour, one line, ellipsized) with the reason the song was picked, e.g.
+"Favourite, not played for 3 months". The same text appears in the song action sheet as a
+non-interactive "Why this?" row with the sentence as supporting text. Reasons are computed from local
+data only (`PickReasons` in `shared`, a typed `PickReason` kind plus parameters; the UI maps it to
+plural-aware strings in all three languages). A pick no reason applies to shows no line.
+
 ## 6c. Settings map
 
 The root is a hub of focused sub pages (icon + one live line each), grouped under three small headers:

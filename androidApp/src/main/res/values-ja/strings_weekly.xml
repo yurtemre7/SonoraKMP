@@ -17,4 +17,23 @@
     <plurals name="weekly_mix_added_to_queue">
         <item quantity="other">%1$d曲をキューに追加しました</item>
     </plurals>
+    <!-- "Why this?": short reasons a song was picked for the weekly mix, computed from local play stats only. -->
+    <string name="why_this_title">選ばれた理由</string>
+    <plurals name="why_this_fav_not_played">
+        <item quantity="other">お気に入り、%1$dか月再生していません</item>
+    </plurals>
+    <string name="why_this_fav_never">まだ再生していないお気に入り</string>
+    <string name="why_this_slot_morning">朝によく再生しています</string>
+    <string name="why_this_slot_afternoon">午後によく再生しています</string>
+    <string name="why_this_slot_evening">夕方によく再生しています</string>
+    <string name="why_this_slot_night">夜によく再生しています</string>
+    <string name="why_this_same_artist">最近%1$sを再生しました</string>
+    <string name="why_this_same_album">最近再生した「%1$s」の曲</string>
+    <plurals name="why_this_new">
+        <item quantity="other">過去%1$d日以内に追加</item>
+    </plurals>
+    <plurals name="why_this_often">
+        <item quantity="other">%1$d回再生</item>
+    </plurals>
+    <string name="why_this_never">まだ再生していない曲</string>
 </resources>
