@@ -137,7 +137,11 @@ internal class BackupDataAccess(
             plan.stats?.let { s ->
                 statsDao.clearAll()
                 statsDao.upsertSongStats(s.songs.map { (id, st) ->
-                    SongStatsEntity(id, pathById[id], st.plays, st.skips, st.restarts, st.lastPlayedAtMs)
+                    SongStatsEntity(
+                        id, pathById[id], st.plays, st.skips, st.restarts, st.lastPlayedAtMs,
+                        playsMorning = st.slotPlays.morning, playsAfternoon = st.slotPlays.afternoon,
+                        playsEvening = st.slotPlays.evening, playsNight = st.slotPlays.night,
+                    )
                 })
                 statsDao.upsertWeekdayStats(s.weekdayCounts.map { WeekdayStatsEntity(it.key, it.value) })
                 statsDao.upsertPlaylistStats(s.playlistPlays.map { PlaylistStatsEntity(it.key, it.value) })

@@ -2,6 +2,7 @@ package de.yurtemre.sonora.shared.backup
 
 import de.yurtemre.sonora.shared.model.Playlist
 import de.yurtemre.sonora.shared.model.Song
+import de.yurtemre.sonora.shared.repo.api.SlotPlays
 import de.yurtemre.sonora.shared.repo.api.SongStats
 import de.yurtemre.sonora.shared.repo.api.StatsSnapshot
 import kotlinx.serialization.json.Json
@@ -192,6 +193,46 @@ class BackupCodecTest {
         assertEquals(doc, reparsed)
         assertEquals(json, BackupCodec.encode(reparsed))
         assertEquals("[0.0,1.5,-2.0]", (SettingsWhitelist.fromBackup(reparsed.settings)["mfx_customEqGains"] as SettingValue.Str).value)
+    }
+
+    @Test fun slotCountsSurviveBackupRoundTrip() {
+        val slots = SlotPlays(morning = 3, afternoon = 1, evening = 4, night = 2)
+        val doc = BackupCodec.buildExport(
+            library = listOf(song(1), song(2)), playlists = emptyList(),
+            favoriteAlbums = emptyMap(), favoriteArtists = emptyMap(),
+            stats = StatsSnapshot(
+                songs = mapOf(
+                    1L to SongStats(plays = 10, lastPlayedAtMs = 5, slotPlays = slots),
+                    2L to SongStats(plays = 1),
+                    99L to SongStats(plays = 1, slotPlays = SlotPlays(night = 1)),
+                ),
+            ),
+            storedSettings = emptyMap(), appVersion = "1.0+1", nowMs = 1_762_630_927_000,
+        )
+        val json = BackupCodec.encode(doc)
+        assertTrue("\"song_slot_plays\"" in json, json)
+        val parsed = BackupCodec.parse(json)
+        assertEquals(mapOf(1L to slots), parsed.stats!!.songSlotPlays)
+        val restored = parsed.stats!!.remap(mapOf(1L to 7L, 2L to 8L)).toSnapshot()
+        assertEquals(slots, restored.songs.getValue(7L).slotPlays)
+        assertEquals(SlotPlays(), restored.songs.getValue(8L).slotPlays)
+        assertEquals(json, BackupCodec.encode(parsed))
+    }
+
+    @Test fun backupsWithoutSlotCountsStayUnchanged() {
+        val doc = BackupCodec.buildExport(
+            library = listOf(song(1)), playlists = emptyList(),
+            favoriteAlbums = emptyMap(), favoriteArtists = emptyMap(),
+            stats = StatsSnapshot(songs = mapOf(1L to SongStats(plays = 2))),
+            storedSettings = emptyMap(), appVersion = "1.0+1", nowMs = 0,
+        )
+        assertFalse("song_slot_plays" in BackupCodec.encode(doc))
+        assertTrue(BackupCodec.parse(FLUTTER_1_28_1_BACKUP).stats!!.songSlotPlays.isEmpty())
+    }
+
+    @Test fun malformedSlotCountsAreRejected() {
+        val bad = minimal(""","stats":{"song_slot_plays":{"1":[1,2,3]}}""")
+        assertFailsWith<BackupError.Malformed> { BackupCodec.parse(bad) }
     }
 
     private fun flutterFixtureReEncodesStably() {
