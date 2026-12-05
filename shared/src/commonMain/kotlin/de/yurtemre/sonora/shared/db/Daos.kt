@@ -290,6 +290,24 @@ interface PlayEventDao {
     @Query("DELETE FROM play_events WHERE id IN (SELECT id FROM play_events WHERE started_at_ms < :cutoffMs LIMIT :limit)")
     suspend fun deleteOlderThan(cutoffMs: Long, limit: Int): Int
 
+    /** Listening diary (all bounded): start instants, newest first, capped at [limit]. Emits on every table change. */
+    @Query("SELECT started_at_ms FROM play_events ORDER BY started_at_ms DESC LIMIT :limit")
+    fun observeStartTimes(limit: Int): Flow<List<Long>>
+
+    /** Events with `fromMs <= started_at_ms < toMs`, oldest first, capped at [limit]. */
+    @Query("SELECT * FROM play_events WHERE started_at_ms >= :fromMs AND started_at_ms < :toMs ORDER BY started_at_ms ASC, id ASC LIMIT :limit")
+    suspend fun between(fromMs: Long, toMs: Long, limit: Int): List<PlayEventEntity>
+
+    @Query("SELECT MIN(started_at_ms) FROM play_events") suspend fun earliestStartMs(): Long?
+
+    /** Keyset page for export: rows with `id > afterId`, at most [limit]. */
+    @Query("SELECT * FROM play_events WHERE id > :afterId ORDER BY id LIMIT :limit")
+    suspend fun pageAfter(afterId: Long, limit: Int): List<PlayEventEntity>
+
+    /** Bounded delete of one range (forget a day); returns the rows removed. */
+    @Query("DELETE FROM play_events WHERE id IN (SELECT id FROM play_events WHERE started_at_ms >= :fromMs AND started_at_ms < :toMs LIMIT :limit)")
+    suspend fun deleteBetween(fromMs: Long, toMs: Long, limit: Int): Int
+
     @Query("UPDATE play_events SET song_id = :newId WHERE song_id = :oldId") suspend fun remapSong(oldId: Long, newId: Long)
     @Query("DELETE FROM play_events") suspend fun clearAll()
 }

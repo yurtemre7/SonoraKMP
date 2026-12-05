@@ -106,6 +106,7 @@ import de.yurtemre.sonora.ui.screens.settings.general.SettingsGeneralRoute
 import de.yurtemre.sonora.ui.screens.settings.info.SettingsUpdatesRoute
 import de.yurtemre.sonora.ui.screens.settings.library.SettingsLibraryRoute
 import de.yurtemre.sonora.ui.screens.settings.privacy.SettingsPrivacyRoute
+import de.yurtemre.sonora.ui.screens.stats.DiaryRoute
 import de.yurtemre.sonora.ui.screens.stats.StatsRoute
 
 /** Pops everything above the root `Library` entry (tab selection itself is state, not navigation; SPEC §6). */
@@ -237,6 +238,7 @@ fun SonoraAppShell(
                 entry<SmartList> { SmartListRoute(it.kind, goBack, navigate) }
                 entry<WeeklyMix> { WeeklyMixRoute(goBack, navigate) }
                 entry<Stats> { StatsRoute(goBack, navigate) }
+                entry<Diary> { DiaryRoute(goBack) }
                 entry<Settings> { TextWidth { SettingsRoute(goBack, navigate, onOpenUpdates = { navigate(SettingsUpdates) }) } }
                 entry<SettingsAppearance> { TextWidth { SettingsAppearanceRoute(goBack, onOpenHomeLayout = { navigate(SettingsHomeLayout) }) } }
                 entry<SettingsHomeLayout> { TextWidth { SettingsHomeLayoutRoute(goBack) } }
