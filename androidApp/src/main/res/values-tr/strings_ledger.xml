@@ -27,7 +27,7 @@
     <string name="ledger_split_sub_artists">Albüm sanatçıları: %1$s</string>
     <string name="ledger_split_sub_folders">Klasörler: %1$s</string>
     <string name="ledger_gap_sub">%1$s, eksik: %2$s</string>
-    <string name="ledger_bitrate_sub">%1$s, %2$s kbps</string>
+    <string name="ledger_bitrate_sub">%1$s, bit hızı %2$s kbps</string>
     <string name="ledger_show_desc">%1$s öğesini göster</string>
     <string name="ledger_ignore_desc">%1$s öğesini yok say</string>
     <string name="ledger_ignored_done">Yok sayıldı</string>
