@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rules_section_title">スマートプレイリスト</string>
+    <string name="rules_new">スマートプレイリストを作成</string>
+    <string name="rules_edit">ルールを編集</string>
+    <string name="rules_editor_title_new">スマートプレイリストを作成</string>
+    <string name="rules_editor_title_edit">スマートプレイリストを編集</string>
+    <string name="rules_name_label">名前</string>
+    <string name="rules_match_all">すべてのルールに一致</string>
+    <string name="rules_match_any">いずれかのルールに一致</string>
+    <string name="rules_add_rule">ルールを追加</string>
+    <string name="rules_remove_rule">ルールを削除</string>
+    <string name="rules_incomplete">保存するにはすべてのルールを入力してください。</string>
+    <string name="rules_delete_title">スマートプレイリストを削除しますか？</string>
+    <string name="rules_delete_message">「%1$s」を削除します。曲は削除されません。</string>
+    <string name="rules_empty_subtitle">現在、これらのルールに一致する曲はありません。</string>
+
+    <string name="rule_field_artist">アーティスト</string>
+    <string name="rule_field_genre">ジャンル</string>
+    <string name="rule_field_format">フォーマット</string>
+    <string name="rule_field_year">年</string>
+    <string name="rule_field_rating">評価</string>
+    <string name="rule_field_play_count">再生回数</string>
+    <string name="rule_field_sample_rate">サンプルレート</string>
+    <string name="rule_field_last_played">最後に再生</string>
+    <string name="rule_field_added">追加日</string>
+    <string name="rule_field_favorite">お気に入り</string>
+
+    <string name="rule_op_is">が次と一致</string>
+    <string name="rule_op_is_not">が次と不一致</string>
+    <string name="rule_op_contains">が次を含む</string>
+    <string name="rule_op_between">の範囲</string>
+    <string name="rule_op_at_least">が次以上</string>
+    <string name="rule_op_at_most">が次以下</string>
+    <string name="rule_op_older_than_days">が次より前</string>
+    <string name="rule_op_within_days">が直近</string>
+
+    <string name="rule_value_label">値</string>
+    <string name="rule_year_from">開始</string>
+    <string name="rule_year_to">終了</string>
+    <string name="rule_unit_days">日</string>
+    <string name="rule_unit_hz">Hz</string>
+    <string name="rule_hint_rating">0 = 未評価、5 = 最高</string>
+    <string name="rule_yes">はい</string>
+    <string name="rule_no">いいえ</string>
+
+    <string name="rating_label">評価</string>
+    <string name="rating_star_cd">5つ星中%1$dつ星で評価</string>
+</resources>

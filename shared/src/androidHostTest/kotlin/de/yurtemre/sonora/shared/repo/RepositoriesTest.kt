@@ -7,7 +7,13 @@ import de.yurtemre.sonora.shared.db.SonoraDatabase
 import de.yurtemre.sonora.shared.repo.api.Clock
 import de.yurtemre.sonora.shared.repo.api.FileStore
 import de.yurtemre.sonora.shared.repo.impl.FavoritesRepositoryImpl
+import de.yurtemre.sonora.shared.library.RuleField
+import de.yurtemre.sonora.shared.library.RuleOp
+import de.yurtemre.sonora.shared.library.SmartPlaylist
+import de.yurtemre.sonora.shared.library.SmartRule
 import de.yurtemre.sonora.shared.repo.impl.PlaylistRepositoryImpl
+import de.yurtemre.sonora.shared.repo.impl.RatingsRepositoryImpl
+import de.yurtemre.sonora.shared.repo.impl.SmartPlaylistRepositoryImpl
 import de.yurtemre.sonora.shared.repo.impl.StatsRepositoryImpl
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -122,6 +128,42 @@ class RepositoriesTest {
     }
 
 
+
+    @Test fun ratingsSetClearAndRelinkByPath() = runBlocking {
+        val ratings = RatingsRepositoryImpl(db)
+        db.songDao().upsertAll(listOf(song(1, "/m/a.mp3"), song(2, "/m/b.mp3")))
+        ratings.setRating(1, "/m/a.mp3", 4)
+        ratings.setRating(2, "/m/b.mp3", 9) // clamped to 5
+        assertEquals(mapOf(1L to 4, 2L to 5), ratings.ratings.first())
+        ratings.setRating(1, "/m/a.mp3", 0)
+        assertEquals(mapOf(2L to 5), ratings.ratings.first())
+        // The library re-indexed: b.mp3 now has id 20.
+        db.songDao().replaceAll(listOf(song(1, "/m/a.mp3"), song(20, "/m/b.mp3")))
+        db.relinkDao().relinkAll()
+        assertEquals(mapOf(20L to 5), ratings.ratings.first())
+        ratings.clearAll()
+        assertEquals(emptyMap(), ratings.ratings.first())
+    }
+
+    @Test fun smartPlaylistsCreateUpdateDelete() = runBlocking {
+        val repo = SmartPlaylistRepositoryImpl(db, clock)
+        val rules = listOf(SmartRule(RuleField.Genre, RuleOp.Is, "rock"))
+        val a = repo.save(SmartPlaylist("", " Rocky ", true, rules))
+        now += 1
+        val b = repo.save(SmartPlaylist("", "Other", false, rules))
+        assertEquals(listOf("Rocky", "Other"), repo.playlists.first().map { it.name })
+        assertEquals(rules, repo.playlists.first().first().rules)
+        repo.save(a.copy(name = "Renamed", matchAll = false))
+        val first = repo.playlists.first().first()
+        assertEquals(a.id, first.id)
+        assertEquals("Renamed", first.name)
+        assertEquals(false, first.matchAll)
+        assertEquals(a.createdAtMs, first.createdAtMs)
+        repo.delete(b.id)
+        assertEquals(listOf(a.id), repo.playlists.first().map { it.id })
+        repo.clearAll()
+        assertEquals(emptyList(), repo.playlists.first())
+    }
 
     @Test fun favoritesRelinkByPath() = runBlocking {
         favorites.toggleSong(1, "/m/a.mp3")
