@@ -34,10 +34,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import de.yurtemre.sonora.R
 import de.yurtemre.sonora.shared.repo.api.BackgroundWork
+import de.yurtemre.sonora.ui.format.currentLocale
+import de.yurtemre.sonora.ui.format.percentText
 import de.yurtemre.sonora.ui.screens.home.stageLabel
 import de.yurtemre.sonora.ui.theme.tabular
 import java.text.NumberFormat
-import kotlin.math.roundToInt
 
 /**
  * "Scan library" tile. It keeps one container colour (secondary container, readable in light and dark and distinct
@@ -80,7 +81,7 @@ fun ScanLibraryCta(
                 Spacer(Modifier.weight(1f))
                 if (isSyncing && work != null && !work.isIndeterminate) {
                     Text(
-                        "${(work.fraction * 100).roundToInt()}%",
+                        percentText(work.fraction, currentLocale()),
                         style = MaterialTheme.typography.titleLarge.tabular(),
                         fontWeight = FontWeight.SemiBold,
                     )

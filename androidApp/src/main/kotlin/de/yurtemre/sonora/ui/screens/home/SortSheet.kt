@@ -27,6 +27,8 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import de.yurtemre.sonora.R
 import de.yurtemre.sonora.shared.model.AlbumSort
@@ -97,7 +99,9 @@ fun SortSheet(
                         selected = sort.ascending == asc,
                         onClick = { haptic.performHapticFeedback(HapticFeedbackType.SegmentTick); onDirection(asc) },
                         shape = SegmentedButtonDefaults.itemShape(i, segments.size),
-                    ) { Text(stringResource(label)) }
+                    ) {
+                        Text(stringResource(label), maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                    }
                 }
             }
 

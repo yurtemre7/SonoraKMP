@@ -57,6 +57,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -163,7 +164,10 @@ fun StatsRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {}) {
                                 last -> ButtonGroupDefaults.connectedTrailingButtonShapes()
                                 else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                             },
-                            modifier = Modifier.semantics { role = Role.Tab },
+                            modifier = Modifier.semantics {
+                                role = Role.Tab
+                                this.selected = pager.currentPage == i
+                            },
                         ) { Text(stringResource(page.label), maxLines = 1) }
                     }
                 }
