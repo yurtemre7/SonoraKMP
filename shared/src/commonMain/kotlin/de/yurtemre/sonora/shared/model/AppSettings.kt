@@ -134,6 +134,10 @@ data class AppSettings(
     val scanLoudness: Boolean = true,
     /** Write M3U entries relative to the music root (KMP-only key `m3u_relative_paths`, per device, not in backups). */
     val m3uRelativePaths: Boolean = true,
+    /** Read `.cue` sheets in the picked SAF folder at sync; their tracks replace the audio file (KMP-only `cue_scan`, per device, not in backups). */
+    val cueScan: Boolean = false,
+    /** With [cueScan]: keep a CUE album's audio file as one song instead of its tracks (KMP-only `cue_single_file`, per device, not in backups). */
+    val cueSingleFile: Boolean = false,
     /** Literals that cut a combined artist tag into artists, applied when grouping (no rescan). */
     val artistDelimiters: Set<String> = ArtistSplitRules.DEFAULT_DELIMITERS,
     /** Artist names never cut by [artistDelimiters], such as `AC/DC`. */

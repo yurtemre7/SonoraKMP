@@ -184,6 +184,8 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
             buildMap {
                 ids.forEach { id ->
                     val song = index[id] ?: return@forEach
+                    // A CUE virtual track (negative id) already is a clip of its file; user cues do not apply to it.
+                    if (song.id < 0) { put(id, song); return@forEach }
                     val clip = CuePoints.clipOf(cues[id], song.durationMs)
                     put(id, if (clip == null) song else song.copy(clipStartMs = clip.startMs.takeIf { it > 0 }, clipEndMs = clip.endMs))
                 }

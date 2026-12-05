@@ -40,6 +40,8 @@ class SettingsTest {
             check("nowPlayingStyle", NowPlayingStyle.entries.last(), ::setNowPlayingStyle) { it.nowPlayingStyle }
             check("titleStyle", TitleStyle.entries.last(), ::setTitleStyle) { it.titleStyle }
             check("m3uRelativePaths", false, ::setM3uRelativePaths) { it.m3uRelativePaths }
+            check("cueScan", true, ::setCueScan) { it.cueScan }
+            check("cueSingleFile", true, ::setCueSingleFile) { it.cueSingleFile }
             check("seekbarStyle", SeekbarStyle.Flat, ::setSeekbarStyle) { it.seekbarStyle }
             check("nowPlayingActions", listOf(NowPlayingAction.Sleep, NowPlayingAction.Favorite), ::setNowPlayingActions) { it.nowPlayingActions }
             check("nowPlayingActionsNone", emptyList(), ::setNowPlayingActions) { it.nowPlayingActions }

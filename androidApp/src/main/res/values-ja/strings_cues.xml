@@ -16,4 +16,9 @@
     <string name="sheets_cue_suggested">開始位置の提案: %1$s</string>
     <string name="sheets_cue_accept">適用</string>
     <string name="sheets_cue_dismiss">却下</string>
+    <string name="settings_library_cue_scan">CUEシート</string>
+    <string name="settings_library_cue_scan_sub">選択したフォルダの .cue ファイルを読み込みます。各トラックがライブラリ内のアルバムファイルに置き換わります。</string>
+    <string name="settings_library_cue_scan_needs_folder">フォルダ選択で選んだ音楽フォルダが必要です。</string>
+    <string name="settings_library_cue_single_file">単一ファイルとして表示</string>
+    <string name="settings_library_cue_single_file_sub">CUEアルバムをトラックに分けず1曲として扱います。</string>
 </resources>
