@@ -27,6 +27,7 @@ import de.yurtemre.sonora.shared.settings.SettingsRepository
 import de.yurtemre.sonora.ui.components.DisplayPrefs
 import de.yurtemre.sonora.ui.components.LocalAudioPlaying
 import de.yurtemre.sonora.ui.components.LocalDisplayPrefs
+import de.yurtemre.sonora.playback.RecordModeController
 import de.yurtemre.sonora.ui.navigation.LibraryTab
 import de.yurtemre.sonora.ui.navigation.SonoraAppShell
 import de.yurtemre.sonora.ui.screens.gate.GateHost
@@ -42,12 +43,14 @@ class MainActivity : AppCompatActivity() {
     private val settingsRepository: SettingsRepository by inject()
     private val playback: PlaybackConnection by inject()
     private val jamDiscovery: JamDiscoveryHub by inject()
+    private val recordMode: RecordModeController by inject()
 
     @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        recordMode.start() // follows the queue for "Play as record" (Side A/B label, flip card)
         // Optional (Settings › Playback › Jam): look for Jams while the app is open, so the join screen is already full.
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {

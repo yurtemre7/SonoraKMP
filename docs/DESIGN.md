@@ -299,6 +299,21 @@ buttons: Show (opens the song's album) and Ignore (hides the finding; remembered
 (`CollectorsLedger`, pure, in shared) runs on `Dispatchers.Default` only while the screen is open; nothing runs in the
 background.
 
+## 6f. Record mode
+
+"Play as record" (album screen, outlined button under Play/Shuffle) lays an album out as a record: tracks in album order,
+split into **Side A** and **Side B** at the track boundary nearest half the total duration (ties go to the earlier cut;
+a single track is Side A only). While the queue is exactly that album in order, Now Playing shows a small Label-yellow
+chip ("Side A · 2 of 5", Ink text, tabular figures) under the top bar, and every Up Next row carries its side as the
+supporting line. Shuffling or editing the queue ends record mode.
+
+When Side A ends, a dismissible **Flip the record** card (secondary container, album icon, close button) appears under the
+chip. Settings > Playback > Queue has "Pause when the record flips" (off by default): playback then waits about eight
+seconds, the card offers "Play Side B now", and Side B starts by itself afterwards.
+
+"Albums heard start to finish" is a tile on Stats > Overview and a small badge under the album's meta line (Label fill, Ink
+text; "Heard start to finish", with the count from the second time). It is computed from `play_events` on demand.
+
 ## 6e. Smart playlists and ratings
 
 Rule-based playlists sit under the three built-in smart list chips on the Playlists tab: a small "Your smart playlists"

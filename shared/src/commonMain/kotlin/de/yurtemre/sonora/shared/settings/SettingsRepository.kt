@@ -74,6 +74,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
     suspend fun setSleepTimerFadeOutSeconds(v: Int) = put { it[K.SLEEP_TIMER_FADE_OUT_SECONDS] = v }
     suspend fun setSleepTimerFinishSong(v: Boolean) = put { it[K.SLEEP_TIMER_FINISH_SONG] = v }
     suspend fun setSkipSilence(v: Boolean) = put { it[K.SKIP_SILENCE] = v }
+    suspend fun setRecordFlipPause(v: Boolean) = put { it[K.RECORD_FLIP_PAUSE] = v }
     suspend fun setSmartShuffle(v: Boolean) = put { it[K.SMART_SHUFFLE] = v }
     suspend fun setFadeBetweenSongsSeconds(v: Int) = put { it[K.FADE_BETWEEN_SONGS_SECONDS] = v }
     suspend fun setJamWarmDiscovery(v: Boolean) = put { it[K.JAM_WARM_DISCOVERY] = v }
@@ -225,6 +226,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
                     ?.let { AppSettings.nearestOption(AppSettings.SLEEP_TIMER_FADE_OPTIONS, it) } ?: d.sleepTimerFadeOutSeconds,
                 sleepTimerFinishSong = p[K.SLEEP_TIMER_FINISH_SONG] ?: d.sleepTimerFinishSong,
                 skipSilence = p[K.SKIP_SILENCE] ?: d.skipSilence,
+                recordFlipPause = p[K.RECORD_FLIP_PAUSE] ?: d.recordFlipPause,
                 smartShuffle = p[K.SMART_SHUFFLE] ?: d.smartShuffle,
                 fadeBetweenSongsSeconds = p[K.FADE_BETWEEN_SONGS_SECONDS]
                     ?.let { AppSettings.nearestOption(TransitionFade.OPTIONS_SECONDS, it) } ?: d.fadeBetweenSongsSeconds,

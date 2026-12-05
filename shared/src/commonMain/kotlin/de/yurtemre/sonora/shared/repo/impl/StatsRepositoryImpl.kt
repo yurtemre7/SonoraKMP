@@ -17,9 +17,11 @@ import de.yurtemre.sonora.shared.repo.api.SongStats
 import de.yurtemre.sonora.shared.repo.api.StatsRepository
 import de.yurtemre.sonora.shared.repo.api.StatsSnapshot
 import de.yurtemre.sonora.shared.stats.PlayEndReason
+import de.yurtemre.sonora.shared.stats.PlayTrace
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlin.concurrent.atomics.AtomicInt
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 
@@ -113,6 +115,9 @@ class StatsRepositoryImpl(private val db: SonoraDatabase) : StatsRepository {
 
     override suspend fun playEventsBetween(fromMs: Long, toMs: Long, limit: Int): List<PlayEventRecord> =
         playEvents.between(fromMs, toMs, limit).map { it.toRecord() }
+
+    override fun observePlayTraces(): Flow<List<PlayTrace>> =
+        playEvents.observeTraces().map { rows -> rows.map { PlayTrace(it.songId, it.startedAtMs, it.endedAtMs, it.reason) } }
 
     override suspend fun earliestPlayEventMs(): Long? = playEvents.earliestStartMs()
 

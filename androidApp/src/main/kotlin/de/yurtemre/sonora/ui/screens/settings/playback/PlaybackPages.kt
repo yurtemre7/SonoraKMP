@@ -2,6 +2,7 @@ package de.yurtemre.sonora.ui.screens.settings.playback
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.PlayCircle
+import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.BluetoothAudio
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.GraphicEq
@@ -96,6 +97,12 @@ fun SettingsQueueRoute(onBack: () -> Unit) {
             SwitchRow(
                 stringResource(R.string.settings_smart_shuffle), s.smartShuffle, { save { setSmartShuffle(it) } },
                 icon = Icons.Rounded.Shuffle, subtitle = stringResource(R.string.settings_smart_shuffle_subtitle),
+            )
+        }
+        item(key = "record_flip_pause") {
+            SwitchRow(
+                stringResource(R.string.settings_record_flip_pause), s.recordFlipPause, { save { setRecordFlipPause(it) } },
+                icon = Icons.Rounded.Album, subtitle = stringResource(R.string.settings_record_flip_pause_subtitle),
             )
         }
         item(key = "keep_playing") {

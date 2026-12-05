@@ -61,6 +61,7 @@ fun SettingsPlaybackRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {})
                 subtitle = summary(
                     allOff,
                     if (s.smartShuffle) stringResource(R.string.settings_smart_shuffle) else null,
+                    if (s.recordFlipPause) stringResource(R.string.settings_record_flip_pause) else null,
                     if (s.keepPlayingOnClose) stringResource(R.string.settings_keep_playing) else null,
                     if (s.restoreLastPlayedSong) stringResource(R.string.settings_restore_last) else null,
                 ),
