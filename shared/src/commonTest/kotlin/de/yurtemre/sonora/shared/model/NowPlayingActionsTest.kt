@@ -4,10 +4,9 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class NowPlayingActionsTest {
-    private val a = NowPlayingAction
 
     @Test fun missingIsDefaultWhichIsTheCurrentSet() {
-        assertEquals(listOf(a.Favorite, a.Mfx, a.Output, a.Sleep), NowPlayingActions.parse(null))
+        assertEquals(listOf(NowPlayingAction.Favorite, NowPlayingAction.Mfx, NowPlayingAction.Output, NowPlayingAction.Sleep), NowPlayingActions.parse(null))
     }
 
     @Test fun emptyMeansNone() {
@@ -16,11 +15,11 @@ class NowPlayingActionsTest {
     }
 
     @Test fun keepsOrderAndSubset() {
-        assertEquals(listOf(a.Sleep, a.Favorite), NowPlayingActions.parse("sleep,favorite"))
+        assertEquals(listOf(NowPlayingAction.Sleep, NowPlayingAction.Favorite), NowPlayingActions.parse("sleep,favorite"))
     }
 
     @Test fun ignoresUnknownKeysAndRepeats() {
-        assertEquals(listOf(a.Output, a.Favorite), NowPlayingActions.parse("bogus, output ,favorite,output,"))
+        assertEquals(listOf(NowPlayingAction.Output, NowPlayingAction.Favorite), NowPlayingActions.parse("bogus, output ,favorite,output,"))
     }
 
     @Test fun onlyUnknownKeysFallBackToDefault() {
@@ -28,22 +27,22 @@ class NowPlayingActionsTest {
     }
 
     @Test fun roundTrips() {
-        val shown = listOf(a.Mfx, a.Sleep)
+        val shown = listOf(NowPlayingAction.Mfx, NowPlayingAction.Sleep)
         assertEquals(shown, NowPlayingActions.parse(NowPlayingActions.serialize(shown)))
         assertEquals("", NowPlayingActions.serialize(emptyList()))
         assertEquals(emptyList(), NowPlayingActions.parse(NowPlayingActions.serialize(emptyList())))
     }
 
     @Test fun withHiddenAppendsTheRest() {
-        assertEquals(listOf(a.Sleep, a.Favorite, a.Mfx, a.Output), NowPlayingActions.withHidden(listOf(a.Sleep)))
+        assertEquals(listOf(NowPlayingAction.Sleep, NowPlayingAction.Favorite, NowPlayingAction.Mfx, NowPlayingAction.Output), NowPlayingActions.withHidden(listOf(NowPlayingAction.Sleep)))
     }
 
     @Test fun moveSwapsAndStopsAtEdges() {
-        val s = listOf(a.Favorite, a.Mfx, a.Sleep)
-        assertEquals(listOf(a.Mfx, a.Favorite, a.Sleep), NowPlayingActions.move(s, a.Mfx, -1))
-        assertEquals(listOf(a.Favorite, a.Sleep, a.Mfx), NowPlayingActions.move(s, a.Mfx, 1))
-        assertEquals(s, NowPlayingActions.move(s, a.Favorite, -1))
-        assertEquals(s, NowPlayingActions.move(s, a.Sleep, 1))
-        assertEquals(s, NowPlayingActions.move(s, a.Output, 1))
+        val s = listOf(NowPlayingAction.Favorite, NowPlayingAction.Mfx, NowPlayingAction.Sleep)
+        assertEquals(listOf(NowPlayingAction.Mfx, NowPlayingAction.Favorite, NowPlayingAction.Sleep), NowPlayingActions.move(s, NowPlayingAction.Mfx, -1))
+        assertEquals(listOf(NowPlayingAction.Favorite, NowPlayingAction.Sleep, NowPlayingAction.Mfx), NowPlayingActions.move(s, NowPlayingAction.Mfx, 1))
+        assertEquals(s, NowPlayingActions.move(s, NowPlayingAction.Favorite, -1))
+        assertEquals(s, NowPlayingActions.move(s, NowPlayingAction.Sleep, 1))
+        assertEquals(s, NowPlayingActions.move(s, NowPlayingAction.Output, 1))
     }
 }
