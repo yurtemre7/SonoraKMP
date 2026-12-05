@@ -4,6 +4,7 @@ import de.yurtemre.sonora.shared.library.TagEdit
 import org.jaudiotagger.audio.AudioFileIO
 import org.jaudiotagger.tag.FieldKey
 import org.jaudiotagger.tag.Tag
+import org.jaudiotagger.tag.images.StandardArtwork
 import java.io.File
 import java.util.logging.Level
 import java.util.logging.Logger
@@ -40,9 +41,10 @@ object TagWriter {
     /**
      * Writes [edit] into [file]'s tags, touching only the fields that differ from [baseline] (the form as loaded
      * from this file), so e.g. a title-only edit leaves genre, lyrics and full dates alone. Blank values remove
-     * that field. Throws on unsupported or damaged files, so the caller can leave the original untouched.
+     * that field. [cover] (JPEG or PNG bytes) replaces the front cover when non-null; null leaves the artwork alone.
+     * Throws on unsupported or damaged files, so the caller can leave the original untouched.
      */
-    fun write(file: File, edit: TagEdit, baseline: TagEdit) {
+    fun write(file: File, edit: TagEdit, baseline: TagEdit, cover: ByteArray? = null) {
         val e = edit.normalized()
         val b = baseline.normalized()
         val audio = AudioFileIO.read(file)
@@ -56,7 +58,26 @@ object TagWriter {
         if (e.track != b.track) set(tag, FieldKey.TRACK, e.trackOrNull()?.toString().orEmpty())
         if (e.disc != b.disc) set(tag, FieldKey.DISC_NO, e.discOrNull()?.toString().orEmpty())
         if (e.lyrics != b.lyrics) set(tag, FieldKey.LYRICS, e.lyrics)
+        if (cover != null) {
+            val mime = imageMime(cover) ?: throw IllegalArgumentException("cover is neither JPEG nor PNG")
+            val art = StandardArtwork()
+            art.binaryData = cover
+            art.mimeType = mime
+            art.pictureType = FRONT_COVER
+            tag.deleteArtworkField()
+            tag.setField(art)
+        }
         audio.commit()
+    }
+
+    /** ID3v2/FLAC "picture type" 3. */
+    private const val FRONT_COVER = 3
+
+    /** `image/jpeg` or `image/png` by magic number, else null. */
+    fun imageMime(bytes: ByteArray): String? = when {
+        bytes.size > 3 && bytes[0] == 0xFF.toByte() && bytes[1] == 0xD8.toByte() -> "image/jpeg"
+        bytes.size > 4 && bytes[0] == 0x89.toByte() && bytes[1] == 0x50.toByte() && bytes[2] == 0x4E.toByte() && bytes[3] == 0x47.toByte() -> "image/png"
+        else -> null
     }
 
     private fun set(tag: Tag, key: FieldKey, value: String) {

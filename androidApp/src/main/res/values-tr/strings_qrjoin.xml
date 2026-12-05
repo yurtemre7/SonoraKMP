@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="qrjoin_scan_title">QR kodunu tara</string>
+    <string name="qrjoin_scan_button">QR kodunu tara</string>
+    <string name="qrjoin_show_hint">Ya da diğer telefon bu QR kodunu taratsın. Bu telefonun adresini ve aynı 6 haneli kodu içerir.</string>
+    <string name="qrjoin_jam_desc">Bu Jam\'e katılmak için QR kodu</string>
+    <string name="qrjoin_sync_desc">Bu telefondan almak için QR kodu</string>
+    <string name="qrjoin_rationale">SonoraKMP, diğer telefondaki QR kodunu taramak için kameraya ihtiyaç duyar. Kamera yalnızca katılma kodunu taramak için kullanılır; fotoğraf çekilmez ve kaydedilmez.</string>
+    <string name="qrjoin_allow_camera">Kameraya izin ver</string>
+    <string name="qrjoin_denied">Kameraya izin verilmedi, bu yüzden QR kodu taranamıyor. 6 haneli kodu yazın ya da Ayarlar\'dan kameraya izin verin.</string>
+    <string name="qrjoin_open_settings">Ayarları aç</string>
+    <string name="qrjoin_enter_code">Kodu yaz</string>
+    <string name="qrjoin_scan_hint">Kamerayı diğer telefonda gösterilen QR koduna doğrultun.</string>
+    <string name="qrjoin_invalid">Bu bir SonoraKMP katılma kodu değil.</string>
+    <string name="qrjoin_wrong_jam">Bu QR kodu bir Jam içindir, cihaz eşitleme için değil.</string>
+    <string name="qrjoin_wrong_sync">Bu QR kodu cihaz eşitleme içindir, Jam için değil.</string>
+    <string name="qrjoin_preview_desc">QR kodu taramak için kamera görüntüsü</string>
+</resources>

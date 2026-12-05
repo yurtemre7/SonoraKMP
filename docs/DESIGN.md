@@ -205,6 +205,13 @@ The one bold element. Everything around it stays quiet.
     counters on the Statistics pages are not recomputed. Export (CSV or JSON) goes
     through the system document picker, so the file location is the user's choice
     and nothing is uploaded.
+11. **Sleep timer: end of album** — a second switch row under "Finish current song"
+    in the sleep sheet (same 56 dp row, `titleMedium` label, `bodySmall` helper line,
+    `Switch`). The helper line says how many songs are left on the album in the queue
+    and the row is disabled with a hint when the current song has no album. Turning it
+    on clears the minute and song-count choices; it starts a song-count timer for the
+    contiguous run of the current album, so the last song plays to its end (with the
+    chosen fade).
 
 ## 6b. Home (revised after the P5-27 identity check)
 
@@ -224,6 +231,13 @@ follows the record-collection idea instead:
    Search · Sort · Shuffle. Search expands in place into a field (shared-axis motion); pulling the
    list down also opens it.
 
+**"Why this?" on picks.** Weekly mix rows carry a small secondary line under the artist
+(`labelMedium`, primary colour, one line, ellipsized) with the reason the song was picked, e.g.
+"Favourite, not played for 3 months". The same text appears in the song action sheet as a
+non-interactive "Why this?" row with the sentence as supporting text. Reasons are computed from local
+data only (`PickReasons` in `shared`, a typed `PickReason` kind plus parameters; the UI maps it to
+plural-aware strings in all three languages). A pick no reason applies to shows no line.
+
 ## 6c. Settings map
 
 The root is a hub of focused sub pages (icon + one live line each), grouped under three small headers:
@@ -240,8 +254,25 @@ The root is a hub of focused sub pages (icon + one live line each), grouped unde
 - **About**: Updates (check, automatic checks, channel, changelog); Info and support (version, licenses, community).
   Developer tools appear in debug builds only.
 
+QR joining (Jam host screen, device sync sender screen, and a "Scan QR code" button on both join screens): the host
+shows a QR card (black modules on a white square with a quiet zone in every theme, 220 dp, one-line caption) between the
+code and the address note; it changes with the code and is hidden once the code is used up. The scanner is a plain
+settings-style screen: first an explanation of why the camera is needed ("used only to scan a join code, never to take
+or save photos") with *Allow camera* and *Enter code instead*; once allowed a square camera preview, a hint and
+errors for a wrong or unknown code in the error card. Denied: an explanation with *Open settings* and *Enter code
+instead*. Buttons are at least 48 dp; the camera runs only while the scanner is open.
+
 A setting lives where its subject is, not where it was first built: start page is General, Jam options are under
 Connect and share, the reset lives with data, not with the version info.
+
+## 6c-2. Tag editor lookup
+
+Inside the tag editor sheet, under the lyrics field: an outlined *Look up on MusicBrainz* button, a one-line privacy
+note, then up to five plain rows (title in body, "artist · album · year" in small muted text; the picked one in the
+accent colour). Picking fills the fields above and nothing else. *Find cover* appears only once a release is picked and
+shows up to four 88 dp square thumbnails with 8 dp corners (a sleeve, never round); tapping one marks it as chosen with a
+one-line note and a *Don't use it* text button. The line "Data from MusicBrainz / Cover Art Archive" closes the section
+in the small label style. With the switches off the section shows a muted explanation and a text button to Settings.
 
 ## 6d. Collector's ledger
 

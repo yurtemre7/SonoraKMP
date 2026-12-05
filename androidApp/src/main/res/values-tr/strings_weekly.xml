@@ -18,4 +18,26 @@
         <item quantity="one">%1$d şarkı sıraya eklendi</item>
         <item quantity="other">%1$d şarkı sıraya eklendi</item>
     </plurals>
+    <!-- "Why this?": short reasons a song was picked for the weekly mix, computed from local play stats only. -->
+    <string name="why_this_title">Neden bu?</string>
+    <plurals name="why_this_fav_not_played">
+        <item quantity="one">Favori, %1$d aydır çalınmadı</item>
+        <item quantity="other">Favori, %1$d aydır çalınmadı</item>
+    </plurals>
+    <string name="why_this_fav_never">Henüz çalmadığın bir favori</string>
+    <string name="why_this_slot_morning">Bunu sık sık sabahları çalıyorsun</string>
+    <string name="why_this_slot_afternoon">Bunu sık sık öğleden sonra çalıyorsun</string>
+    <string name="why_this_slot_evening">Bunu sık sık akşamları çalıyorsun</string>
+    <string name="why_this_slot_night">Bunu sık sık geceleri çalıyorsun</string>
+    <string name="why_this_same_artist">Yakınlarda %1$s çaldın</string>
+    <string name="why_this_same_album">Yakınlarda çaldığın %1$s albümünden</string>
+    <plurals name="why_this_new">
+        <item quantity="one">Son %1$d gün içinde eklendi</item>
+        <item quantity="other">Son %1$d gün içinde eklendi</item>
+    </plurals>
+    <plurals name="why_this_often">
+        <item quantity="one">%1$d kez çalındı</item>
+        <item quantity="other">%1$d kez çalındı</item>
+    </plurals>
+    <string name="why_this_never">Henüz çalmadığın bir şarkı</string>
 </resources>

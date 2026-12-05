@@ -20,4 +20,26 @@
         <item quantity="one">Added %1$d song to queue</item>
         <item quantity="other">Added %1$d songs to queue</item>
     </plurals>
+    <!-- "Why this?": short reasons a song was picked for the weekly mix, computed from local play stats only. -->
+    <string name="why_this_title">Why this?</string>
+    <plurals name="why_this_fav_not_played">
+        <item quantity="one">Favourite, not played for %1$d month</item>
+        <item quantity="other">Favourite, not played for %1$d months</item>
+    </plurals>
+    <string name="why_this_fav_never">Favourite you haven\'t played yet</string>
+    <string name="why_this_slot_morning">You often play this in the morning</string>
+    <string name="why_this_slot_afternoon">You often play this in the afternoon</string>
+    <string name="why_this_slot_evening">You often play this in the evening</string>
+    <string name="why_this_slot_night">You often play this at night</string>
+    <string name="why_this_same_artist">You played %1$s recently</string>
+    <string name="why_this_same_album">From %1$s, which you played recently</string>
+    <plurals name="why_this_new">
+        <item quantity="one">Added in the last %1$d day</item>
+        <item quantity="other">Added in the last %1$d days</item>
+    </plurals>
+    <plurals name="why_this_often">
+        <item quantity="one">Played %1$d time</item>
+        <item quantity="other">Played %1$d times</item>
+    </plurals>
+    <string name="why_this_never">Something you haven\'t played yet</string>
 </resources>

@@ -12,4 +12,10 @@
     <string name="sleep_tracks_option">%1$d</string>
     <string name="sleep_tracks_start">%1$d şarkıdan sonra dur</string>
     <string name="sleep_tracks_extend">+1 şarkı</string>
+    <string name="sleep_album_end">Albümün sonunda dur</string>
+    <string name="sleep_album_end_none">Bunu kullanmak için bir albümden şarkı çalın</string>
+    <plurals name="sleep_album_end_left">
+        <item quantity="one">Bu albümde %1$d şarkı kaldı</item>
+        <item quantity="other">Bu albümde %1$d şarkı kaldı</item>
+    </plurals>
 </resources>

@@ -5,6 +5,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.request.header
 import io.ktor.client.request.request
 import io.ktor.client.request.setBody
+import io.ktor.client.statement.bodyAsBytes
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
@@ -39,6 +40,8 @@ data class OnlineResponse(
     val body: String,
     val headers: Map<String, List<String>>,
     val fromCache: Boolean = false,
+    /** Raw body of a [OnlineClient.getBytes] call; [body] is empty then. */
+    val bytes: ByteArray? = null,
 ) {
     val isSuccess: Boolean get() = status in 200..299
 }
@@ -88,6 +91,13 @@ class OnlineClient(
         negativeTtlMs: Long? = null,
     ): OnlineResponse = execute(feature, HttpMethod.Get, url, headers, null, cacheTtlMs, negativeTtlMs)
 
+    /** GET [url] as raw bytes (images). Same gate, User-Agent, limiter and backoff as [get]; never cached. */
+    suspend fun getBytes(
+        feature: OnlineFeature,
+        url: String,
+        headers: Map<String, String> = emptyMap(),
+    ): OnlineResponse = execute(feature, HttpMethod.Get, url, headers, null, null, null, binary = true)
+
     /** POST a JSON [body] (never cached). */
     suspend fun postJson(
         feature: OnlineFeature,
@@ -104,12 +114,13 @@ class OnlineClient(
         body: String?,
         cacheTtlMs: Long?,
         negativeTtlMs: Long?,
+        binary: Boolean = false,
     ): OnlineResponse {
         // Hard gate: first thing, before cache, limiter or engine.
         if (!gate.isAllowed(feature)) throw OnlineDisabledException(feature)
 
         val host = Url(url).host.lowercase()
-        val cacheKey = if (method == HttpMethod.Get && cache != null) "GET $url" else null
+        val cacheKey = if (method == HttpMethod.Get && cache != null && !binary) "GET $url" else null
         if (cacheKey != null) {
             cache?.get(cacheKey, clock.nowMs())?.let {
                 return OnlineResponse(it.status, it.body, emptyMap(), fromCache = true)
@@ -120,7 +131,7 @@ class OnlineClient(
         val state = statesLock.withLock { states.getOrPut(policy.group) { HostState() } }
         val response = state.lock.withLock {
             if (clock.nowMs() < state.pausedUntilMs) throw OnlineHostPausedException(host, state.pausedUntilMs)
-            attempt(state, policy, method, url, headers, body)
+            attempt(state, policy, method, url, headers, body, binary)
         }
 
         if (cacheKey != null) {
@@ -143,6 +154,7 @@ class OnlineClient(
         url: String,
         headers: Map<String, String>,
         body: String?,
+        binary: Boolean,
     ): OnlineResponse {
         var n = 0
         while (true) {
@@ -164,8 +176,9 @@ class OnlineClient(
                 }
                 val out = OnlineResponse(
                     status = resp.status.value,
-                    body = resp.bodyAsText(),
+                    body = if (binary) "" else resp.bodyAsText(),
                     headers = resp.headers.entries().associate { it.key to it.value },
+                    bytes = if (binary) resp.bodyAsBytes() else null,
                 )
                 if (out.status != 429 && out.status != 503) return out
                 throttled = out

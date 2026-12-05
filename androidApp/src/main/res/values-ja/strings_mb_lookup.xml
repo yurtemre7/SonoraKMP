@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mb_lookup_button">MusicBrainzで検索</string>
+    <string name="mb_lookup_busy">検索中…</string>
+    <string name="mb_lookup_online_off">オンライン検索はオフです。設定でオンライン機能とメタデータ検索をオンにすると、MusicBrainzを検索できます。</string>
+    <string name="mb_lookup_open_settings">オンライン機能を開く</string>
+    <string name="mb_lookup_privacy_note">この曲のタイトル、アーティスト、アルバムをmusicbrainz.orgに送信します。保存するまで何も書き込まれません。</string>
+    <string name="mb_lookup_pick">一致する候補を選ぶと上の項目に入力されます</string>
+    <string name="mb_lookup_not_found">MusicBrainzにこの曲の一致はありません。</string>
+    <string name="mb_lookup_failed">MusicBrainzに接続できませんでした。後でもう一度お試しください。</string>
+    <string name="mb_lookup_applied">MusicBrainzの内容を入力しました。確認してから保存してください。</string>
+    <string name="mb_cover_button">カバーを探す</string>
+    <string name="mb_cover_busy">カバーを探しています…</string>
+    <string name="mb_cover_online_off">カバーアートの検索はオフです。設定 › オンライン機能でカバーアートをオンにすると、Cover Art Archiveを検索できます。</string>
+    <string name="mb_cover_privacy_note">リリースIDをcoverartarchive.orgに送信し、画像はarchive.orgからダウンロードします。</string>
+    <string name="mb_cover_pick">カバーをタップすると、保存時にファイルへ埋め込まれます</string>
+    <string name="mb_cover_not_found">このリリースのフロントカバーはCover Art Archiveにありません。</string>
+    <string name="mb_cover_failed">Cover Art Archiveに接続できませんでした。後でもう一度お試しください。</string>
+    <string name="mb_cover_chosen">保存すると、このカバーがファイルに埋め込まれます。</string>
+    <string name="mb_cover_remove">使用しない</string>
+    <string name="mb_cover_thumb_description">フロントカバーの候補</string>
+    <string name="mb_credit">データ提供: MusicBrainz / Cover Art Archive</string>
+</resources>
