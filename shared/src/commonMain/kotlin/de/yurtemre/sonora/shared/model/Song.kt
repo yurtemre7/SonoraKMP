@@ -32,10 +32,33 @@ data class Song(
     val replayGainScanned: Boolean = false,
     /** Duration measured from the file itself (see Mp3Duration); MediaStore's value is kept otherwise. */
     val durationVerified: Boolean = false,
+    /** Computed loudness (EBU R128 scan of untagged files); see [R128Info]. Never written back to the file. */
+    val r128: R128Info = R128Info(),
     val isFavorite: Boolean = false,
     val favoriteDateMs: Long? = null,
 ) {
     val titleLower: String by lazy { title.lowercase() }
     val artistLower: String by lazy { de.yurtemre.sonora.shared.library.Placeholders.artistKey(artist).lowercase() }
     val albumLower: String by lazy { de.yurtemre.sonora.shared.library.Placeholders.albumKey(album).lowercase() }
+}
+
+/** Stored result of the background loudness scan (`songs.r128_*`). [state]: 0 never, 1 done, 2 failed. */
+@Serializable
+data class R128Info(
+    val trackLufs: Double? = null,
+    val peak: Double? = null,
+    val blocks: Int = 0,
+    val state: Int = STATE_NEVER,
+    /** `size:mtime` of the file the values belong to. */
+    val fileSig: String? = null,
+) {
+    companion object {
+        const val STATE_NEVER = 0
+        const val STATE_DONE = 1
+        const val STATE_FAILED = 2
+
+        /** Signature stored with a result; null when the file's size or mtime is unknown. */
+        fun fileSig(fileSize: Long?, lastModifiedMs: Long?): String? =
+            if (fileSize == null || lastModifiedMs == null) null else "$fileSize:$lastModifiedMs"
+    }
 }

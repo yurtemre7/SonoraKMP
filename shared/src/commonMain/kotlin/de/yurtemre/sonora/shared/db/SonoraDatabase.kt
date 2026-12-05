@@ -15,7 +15,7 @@ import kotlinx.coroutines.IO
         SongStatsEntity::class, PlaylistStatsEntity::class, WeekdayStatsEntity::class, StatsSummaryEntity::class,
         PlayEventEntity::class, SongRatingEntity::class, SmartPlaylistEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = true,
 )
 @ConstructedBy(SonoraDatabaseConstructor::class)
