@@ -239,4 +239,6 @@
     <string name="settings_reset_wiping">Wiping…</string>
     <string name="settings_reset_failed">The reset didn\'t finish. Try again.</string>
     <string name="settings_close">Close</string>
+    <string name="settings_perm_battery_title">Background playback</string>
+    <string name="settings_perm_battery_body">Optional. If you allow it, SonoraKMP is exempt from battery optimisation so playback and Jam keep running with the screen off. It does not make the app use more battery when idle.</string>
 </resources>

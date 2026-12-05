@@ -220,4 +220,6 @@
     <string name="settings_reset_wiping">Siliniyor…</string>
     <string name="settings_reset_failed">Sıfırlama bitmedi. Tekrar dene.</string>
     <string name="settings_close">Kapat</string>
+    <string name="settings_perm_battery_title">Arka planda çalma</string>
+    <string name="settings_perm_battery_body">İsteğe bağlı. İzin verirseniz SonoraKMP pil optimizasyonundan muaf olur; ekran kapalıyken çalma ve Jam sürer. Boştayken uygulamanın daha fazla pil kullanmasına yol açmaz.</string>
 </resources>

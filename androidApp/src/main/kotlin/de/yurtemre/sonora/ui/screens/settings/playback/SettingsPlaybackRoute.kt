@@ -1,6 +1,7 @@
 package de.yurtemre.sonora.ui.screens.settings.playback
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.BatterySaver
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Headset
 import androidx.compose.material.icons.rounded.Shuffle
@@ -14,6 +15,7 @@ import de.yurtemre.sonora.R
 import de.yurtemre.sonora.shared.model.AppSettings
 import de.yurtemre.sonora.shared.model.ReplayGainMode
 import de.yurtemre.sonora.shared.settings.SettingsRepository
+import de.yurtemre.sonora.ui.navigation.SettingsBattery
 import de.yurtemre.sonora.ui.navigation.SettingsInterruptions
 import de.yurtemre.sonora.ui.navigation.SettingsQueue
 import de.yurtemre.sonora.ui.navigation.SettingsSleepTimer
@@ -96,6 +98,14 @@ fun SettingsPlaybackRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {})
                 ),
                 chevron = true,
                 onClick = { onNavigate(SettingsSleepTimer) },
+            )
+        }
+        item(key = "battery") {
+            SettingsRow(
+                stringResource(R.string.settings_battery_title), icon = Icons.Rounded.BatterySaver,
+                subtitle = stringResource(R.string.settings_battery_subtitle),
+                chevron = true,
+                onClick = { onNavigate(SettingsBattery) },
             )
         }
     }

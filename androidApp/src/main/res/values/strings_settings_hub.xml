@@ -17,4 +17,34 @@
     <string name="settings_hub_all_off">All off</string>
     <!-- Live summary part: setting name and its value, e.g. "Fade between songs: 3 s" -->
     <string name="settings_hub_value">%1$s: %2$s</string>
+    <!-- Keep playback alive (battery optimisation guidance) -->
+    <string name="settings_battery_title">Keep playback alive</string>
+    <string name="settings_battery_subtitle">Battery optimisation and phone-specific steps</string>
+    <string name="settings_battery_status_title">Battery optimisation</string>
+    <string name="settings_battery_exempt">Not restricted: SonoraKMP is exempt from battery optimisation</string>
+    <string name="settings_battery_not_exempt">Optimised: your phone may stop playback in the background</string>
+    <string name="settings_battery_rationale">Only needed if playback or Jam stops with the screen off; the app does no background work while paused.</string>
+    <string name="settings_battery_request">Allow background playback</string>
+    <string name="settings_battery_open_app_settings">Open app settings</string>
+    <string name="settings_battery_steps_header">Steps for %1$s</string>
+    <string name="settings_battery_step">%1$d. %2$s</string>
+    <string name="battery_maker_xiaomi">Xiaomi, Redmi and Poco</string>
+    <string name="battery_maker_samsung">Samsung</string>
+    <string name="battery_maker_oneplus">OnePlus, Oppo and Realme</string>
+    <string name="battery_maker_huawei">Huawei and Honor</string>
+    <string name="battery_maker_other">your phone</string>
+    <string name="battery_xiaomi_1">Open app settings, then Battery saver (or Battery), and choose No restrictions.</string>
+    <string name="battery_xiaomi_2">Turn on Autostart for SonoraKMP in the Security app or in app settings.</string>
+    <string name="battery_xiaomi_3">In the recent apps view, pull SonoraKMP down or tap its lock so it is not cleared.</string>
+    <string name="battery_samsung_1">Open app settings, then Battery, and choose Unrestricted.</string>
+    <string name="battery_samsung_2">In Settings, Battery, Background usage limits, remove SonoraKMP from Sleeping apps and Deep sleeping apps.</string>
+    <string name="battery_samsung_3">Turn off Put unused apps to sleep if playback still stops after a few days.</string>
+    <string name="battery_oneplus_1">Open app settings, then Battery, and choose Allow background activity (or Don\'t optimise).</string>
+    <string name="battery_oneplus_2">Turn on Allow auto-launch for SonoraKMP in app settings, where your phone offers it.</string>
+    <string name="battery_oneplus_3">In the recent apps view, lock SonoraKMP so it is not cleared.</string>
+    <string name="battery_huawei_1">Open app settings, then Battery, App launch, and turn off Manage automatically.</string>
+    <string name="battery_huawei_2">Turn on Auto-launch, Secondary launch and Run in background for SonoraKMP.</string>
+    <string name="battery_huawei_3">In the recent apps view, lock SonoraKMP so it is not cleared.</string>
+    <string name="battery_other_1">Tap Allow background playback above and confirm the system dialog.</string>
+    <string name="battery_other_2">If playback still stops, open app settings, then Battery, and choose Unrestricted.</string>
 </resources>

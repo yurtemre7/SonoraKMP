@@ -106,6 +106,7 @@ import de.yurtemre.sonora.ui.screens.settings.general.SettingsGeneralRoute
 import de.yurtemre.sonora.ui.screens.settings.info.SettingsUpdatesRoute
 import de.yurtemre.sonora.ui.screens.settings.online.SettingsOnlineRoute
 import de.yurtemre.sonora.ui.screens.settings.library.SettingsLibraryRoute
+import de.yurtemre.sonora.ui.screens.settings.playback.SettingsBatteryRoute
 import de.yurtemre.sonora.ui.screens.settings.privacy.SettingsPrivacyRoute
 import de.yurtemre.sonora.ui.screens.stats.DiaryRoute
 import de.yurtemre.sonora.ui.screens.stats.StatsRoute
@@ -252,6 +253,7 @@ fun SonoraAppShell(
                 entry<SettingsInterruptions> { TextWidth { SettingsInterruptionsRoute(goBack) } }
                 entry<SettingsSleepTimer> { TextWidth { SettingsSleepTimerRoute(goBack) } }
                 entry<SettingsLibrary> { TextWidth { SettingsLibraryRoute(goBack, navigate) } }
+                entry<SettingsBattery> { TextWidth { SettingsBatteryRoute(goBack) } }
                 entry<SettingsGeneral> { TextWidth { SettingsGeneralRoute(goBack) } }
                 entry<SettingsConnect> { TextWidth { SettingsConnectRoute(goBack, navigate) } }
                 entry<SettingsData> { TextWidth { SettingsDataRoute(goBack, navigate) } }

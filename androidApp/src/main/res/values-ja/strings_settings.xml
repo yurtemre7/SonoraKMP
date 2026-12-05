@@ -224,4 +224,6 @@
     <string name="settings_reset_wiping">消去中…</string>
     <string name="settings_reset_failed">リセットを完了できませんでした。もう一度お試しください。</string>
     <string name="settings_close">閉じる</string>
+    <string name="settings_perm_battery_title">バックグラウンド再生</string>
+    <string name="settings_perm_battery_body">任意です。許可すると SonoraKMP がバッテリー最適化の対象外になり、画面オフでも再生と Jam が続きます。待機中の消費電力は増えません。</string>
 </resources>

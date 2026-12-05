@@ -225,7 +225,9 @@ The root is a hub of focused sub pages (icon + one live line each), grouped unde
 
 - **Music**: Library (folder and sync card, Exclusions: excluded folders, minimum track length, `.nomedia` switch; Artists and genres: artist delimiters, never-split names, genre splitting; Title formatting, Statistics, Collector's ledger); Playback hub with Sound (volume levelling,
   skip silence, fade), Queue and resume (smart shuffle, keep playing when closed, remember last song), Headphones and
-  interruptions (disconnect/connect, Bluetooth patch, pause for notifications) and Sleep timer; Connect and share
+  interruptions (disconnect/connect, Bluetooth patch, pause for notifications), Sleep timer and Keep playback alive
+  (battery-optimisation status with a button for the system exemption request, per-maker steps for Xiaomi, Samsung,
+  OnePlus/Oppo/Realme and Huawei/Honor as bundled text, shortcut to app settings); Connect and share
   (Device sync, Jam, find Jams in the background, speaker delay); Online features (global switch, disclosure of what
   is sent where, one switch per feature; all off by default; the update check keeps its own switch under Updates).
 - **App**: Appearance (theme, Now Playing with a live preview and the background picker, colours, display, Home);
