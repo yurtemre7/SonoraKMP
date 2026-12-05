@@ -113,6 +113,10 @@ data class AppSettings(
     val parametricEqEnabled: Boolean = false,
     /** Parametric EQ profile as AutoEQ `ParametricEQ.txt` text (KMP-only key `parametric_eq_profile`); null = unset. */
     val parametricEqProfile: String? = null,
+    /** Headphone crossfeed strength (KMP-only key `crossfeed_strength`). */
+    val crossfeedStrength: CrossfeedStrength = CrossfeedStrength.Off,
+    /** Crossfeed only while headphones are connected (KMP-only key `crossfeed_headphones_only`). */
+    val crossfeedHeadphonesOnly: Boolean = true,
     val scanFolderPath: String? = null,
     val scanFolderUri: String? = null,
     val lastSyncTimestampMs: Long? = null,

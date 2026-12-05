@@ -30,6 +30,7 @@ import de.yurtemre.sonora.loudness.R128Scheduling
 import de.yurtemre.sonora.shared.db.SongDao
 import de.yurtemre.sonora.shared.audio.TransitionFade
 import de.yurtemre.sonora.shared.model.AppSettings
+import de.yurtemre.sonora.shared.model.CrossfeedStrength
 import de.yurtemre.sonora.shared.model.ReplayGainMode
 import de.yurtemre.sonora.shared.queue.ResumeRule
 import de.yurtemre.sonora.shared.settings.SettingsRepository
@@ -123,6 +124,30 @@ fun SettingsSoundRoute(onBack: () -> Unit) {
         }
         settingsDivider("parametric_eq")
         parametricEqSection(eq)
+        settingsDivider("crossfeed")
+        item(key = "crossfeed") {
+            SettingsRow(
+                stringResource(R.string.crossfeed_title), icon = Icons.Rounded.Headset,
+                subtitle = stringResource(R.string.crossfeed_subtitle),
+            )
+        }
+        item(key = "crossfeed_choice") {
+            ConnectedChoice(
+                options = CrossfeedStrength.entries,
+                selected = s.crossfeedStrength,
+                onSelect = { save { setCrossfeedStrength(it) } },
+                label = { crossfeedLabel(it) },
+            )
+        }
+        if (s.crossfeedStrength != CrossfeedStrength.Off) {
+            item(key = "crossfeed_headphones_only") {
+                SwitchRow(
+                    stringResource(R.string.crossfeed_headphones_only_title), s.crossfeedHeadphonesOnly,
+                    { save { setCrossfeedHeadphonesOnly(it) } },
+                    icon = Icons.Rounded.HeadsetOff, subtitle = stringResource(R.string.crossfeed_headphones_only_subtitle),
+                )
+            }
+        }
     }
 }
 
@@ -259,3 +284,13 @@ fun SettingsSleepTimerRoute(onBack: () -> Unit) {
         }
     }
 }
+
+@Composable
+private fun crossfeedLabel(strength: CrossfeedStrength): String = stringResource(
+    when (strength) {
+        CrossfeedStrength.Off -> R.string.crossfeed_off
+        CrossfeedStrength.Low -> R.string.crossfeed_low
+        CrossfeedStrength.Medium -> R.string.crossfeed_medium
+        CrossfeedStrength.High -> R.string.crossfeed_high
+    },
+)

@@ -109,6 +109,7 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
     private lateinit var player: SonoraForwardingPlayer
     private lateinit var queue: QueueController
     private lateinit var effects: AudioEffects
+    private lateinit var crossfeed: CrossfeedController
     private lateinit var fader: TransitionFader
     private lateinit var crossfade: CrossfadeController
     private lateinit var focus: AudioFocusController
@@ -242,6 +243,7 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
         )
         fader = TransitionFader(exo, player.volumes, scope)
         effects = AudioEffects(exo, settingsRepo.settings, scope).also { it.start() }
+        crossfeed = CrossfeedController(this, settingsRepo.settings, scope).also { it.start() }
         mirrorMode = JamMirrorMode(persistence, applyRate = { speed, pitch -> effects.mirrorRate = if (speed == null || pitch == null) null else speed to pitch }, setSkipSilence = { exo.skipSilenceEnabled = it })
         focus = AudioFocusController(this, exo, settingsRepo.settings, scope, onPermanentLoss = ::onSystemPause)
             .also { it.start() }
@@ -381,6 +383,7 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
         crossfade.release()
         fader.stop()
         effects.stop()
+        crossfeed.stop()
         focus.stop()
         noisy.stop()
         queue.release()
