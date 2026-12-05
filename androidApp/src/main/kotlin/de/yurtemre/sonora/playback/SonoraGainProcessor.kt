@@ -3,44 +3,111 @@ package de.yurtemre.sonora.playback
 import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.audio.AudioProcessor.AudioFormat
+import androidx.media3.common.audio.AudioProcessor.StreamMetadata
 import androidx.media3.common.audio.AudioProcessor.UnhandledAudioFormatException
 import androidx.media3.common.audio.BaseAudioProcessor
 import androidx.media3.common.util.UnstableApi
+import de.yurtemre.sonora.shared.audio.GainMath
 import java.nio.ByteBuffer
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
 
 /**
- * Placeholder gain stage (PR 0 of docs/AUDIO_DESIGN.md). Accepts PCM_16BIT and PCM_FLOAT, outputs the encoding it
- * receives, and is inactive while [gain] is neutral (1.0), so ExoPlayer skips it and playback is byte-identical.
- * The gain is not wired to anything yet; ReplayGain stays in [VolumeComposer] until the loudness PRs.
- * Change [gain] only before configure/flush; the active state is read on configuration.
+ * Gain stage (PR 4e of docs/AUDIO_DESIGN.md): ReplayGain times the user preamp as one linear factor, with a soft-knee
+ * peak limiter ([GainMath.softLimit]) whenever the factor is above 0 dB. Accepts PCM_16BIT and PCM_FLOAT and outputs
+ * the encoding it receives. Always active once configured, so a gain that changes later (next track) needs no sink
+ * reconfiguration; at exactly 1.0 the input is copied unchanged.
+ *
+ * The target may be set from any thread. [setGain] with `immediate = false` ramps over [RAMP_MS] (no click for a
+ * mode or preamp change mid-song); `immediate = true` takes effect from the next processed frame, which is how
+ * [GainSchedule] switches exactly at a track boundary. A flush (seek, reconfigure) adopts the target at once.
  */
 @OptIn(UnstableApi::class)
 class SonoraGainProcessor : BaseAudioProcessor() {
-    @Volatile
-    var gain: Float = 1f
+    @Volatile private var target = 1f
+    @Volatile private var jumpEpoch = 0
 
-    override fun isActive(): Boolean = super.isActive() && gain != 1f
+    // Processing-thread state.
+    private var seenEpoch = 0
+    private var current = 1f
+    private var rampTo = 1f
+    private var rampStep = 0f
+    private var rampFrames = 1
+
+    /** Target linear gain; setting it ramps. */
+    var gain: Float
+        get() = target
+        set(value) = setGain(value, immediate = false)
+
+    fun setGain(linear: Float, immediate: Boolean) {
+        target = if (linear.isFinite()) linear.coerceIn(0f, GainMath.MAX_LINEAR) else 1f
+        if (immediate) jumpEpoch++
+    }
 
     @Throws(UnhandledAudioFormatException::class)
     override fun onConfigure(inputAudioFormat: AudioFormat): AudioFormat {
         if (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT && inputAudioFormat.encoding != C.ENCODING_PCM_FLOAT) {
             throw UnhandledAudioFormatException(inputAudioFormat)
         }
+        rampFrames = max(1, inputAudioFormat.sampleRate * RAMP_MS / 1000)
         return inputAudioFormat
+    }
+
+    override fun onFlush(streamMetadata: StreamMetadata) {
+        seenEpoch = jumpEpoch
+        current = target
+        rampTo = current
+        rampStep = 0f
     }
 
     override fun queueInput(inputBuffer: ByteBuffer) {
         val size = inputBuffer.remaining()
         if (size == 0) return
         val out = replaceOutputBuffer(size)
-        val g = gain
-        when (inputAudioFormat.encoding) {
-            C.ENCODING_PCM_16BIT -> while (inputBuffer.remaining() >= 2) {
-                val s = (inputBuffer.short * g).toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
-                out.putShort(s.toShort())
-            }
-            else -> while (inputBuffer.remaining() >= 4) out.putFloat(inputBuffer.float * g)
+        val epoch = jumpEpoch // read before target: the writer stores the target first
+        val t = target
+        if (epoch != seenEpoch) {
+            seenEpoch = epoch
+            current = t
+            rampTo = t
+            rampStep = 0f
         }
+        if (t != rampTo) {
+            rampTo = t
+            rampStep = (t - current) / rampFrames
+        }
+        if (current == t && t == 1f) {
+            out.put(inputBuffer)
+            out.flip()
+            return
+        }
+        val is16 = inputAudioFormat.encoding == C.ENCODING_PCM_16BIT
+        val channels = inputAudioFormat.channelCount
+        val frameBytes = channels * (if (is16) 2 else 4)
+        while (inputBuffer.remaining() >= frameBytes) {
+            if (current != t) {
+                current = if (rampStep > 0f) min(current + rampStep, t) else max(current + rampStep, t)
+            }
+            val g = current
+            val limit = g > 1f
+            for (c in 0 until channels) {
+                if (is16) {
+                    val x = inputBuffer.short / PCM16_SCALE
+                    val y = GainMath.apply(x, g, limit) * PCM16_SCALE
+                    out.putShort(y.roundToInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort())
+                } else {
+                    out.putFloat(GainMath.apply(inputBuffer.float, g, limit))
+                }
+            }
+        }
+        // A trailing partial frame cannot occur for whole-frame sink input; pass any remainder through unchanged.
+        if (inputBuffer.hasRemaining()) out.put(inputBuffer)
         out.flip()
+    }
+
+    private companion object {
+        const val RAMP_MS = 5
+        const val PCM16_SCALE = 32768f
     }
 }
