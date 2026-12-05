@@ -106,6 +106,10 @@ object SettingsKeys {
     val MFX_CUSTOM_EQ_ENABLED = booleanPreferencesKey("mfx_isCustomEqEnabled")
     /** JSON array of doubles. */
     val MFX_CUSTOM_EQ_GAINS = stringPreferencesKey("mfx_customEqGains")
+    /** KMP-only (no Flutter equivalent): parametric EQ switch. */
+    val PARAMETRIC_EQ_ENABLED = booleanPreferencesKey("parametric_eq_enabled")
+    /** KMP-only: parametric EQ profile as AutoEQ `ParametricEQ.txt` text. */
+    val PARAMETRIC_EQ_PROFILE = stringPreferencesKey("parametric_eq_profile")
 
     // Playback state (PLAY-24, audit/playback §11) — accessed via PlaybackStateStore.
     val LAST_PLAYED_SONG_ID = longPreferencesKey("last_played_song_id")

@@ -2,6 +2,8 @@ package de.yurtemre.sonora
 
 import android.app.Application
 import de.yurtemre.sonora.di.appModule
+import de.yurtemre.sonora.playback.AudioChain
+import de.yurtemre.sonora.playback.ParametricEqProcessor
 import de.yurtemre.sonora.loudness.R128Scheduling
 import de.yurtemre.sonora.shared.db.SongDao
 import de.yurtemre.sonora.playback.playbackModule
@@ -22,6 +24,8 @@ import org.koin.core.context.startKoin
 class SonoraApplication : Application() {
     override fun onCreate() {
         super.onCreate()
+        // The audio chain is read once when the sink is built: register processors before any player exists.
+        AudioChain.shared.register(ParametricEqProcessor.shared)
         startKoin {
             androidContext(this@SonoraApplication)
             modules(sharedModule, appModule, playbackModule)

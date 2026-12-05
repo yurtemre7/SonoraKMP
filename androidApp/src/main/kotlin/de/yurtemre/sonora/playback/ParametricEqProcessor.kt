@@ -1,0 +1,113 @@
+package de.yurtemre.sonora.playback
+
+import androidx.annotation.OptIn
+import androidx.media3.common.C
+import androidx.media3.common.audio.AudioProcessor.AudioFormat
+import androidx.media3.common.audio.AudioProcessor.StreamMetadata
+import androidx.media3.common.audio.AudioProcessor.UnhandledAudioFormatException
+import androidx.media3.common.audio.BaseAudioProcessor
+import androidx.media3.common.util.UnstableApi
+import de.yurtemre.sonora.shared.audio.eq.Biquad
+import de.yurtemre.sonora.shared.audio.eq.BiquadCoefficients
+import de.yurtemre.sonora.shared.audio.eq.BiquadState
+import de.yurtemre.sonora.shared.audio.eq.EqProfile
+import java.nio.ByteBuffer
+import kotlin.math.pow
+import kotlin.math.roundToInt
+
+/**
+ * Parametric EQ stage (PR 3b of docs/AUDIO_DESIGN.md): a linear preamp followed by up to 10 RBJ biquads per channel.
+ * Accepts PCM_16BIT and PCM_FLOAT and outputs the encoding it receives.
+ *
+ * [profile] may be set from any thread. The processing thread picks up the new immutable snapshot at the start of the
+ * next buffer and designs the coefficients for the current stream sample rate (so every stream rate is correct and a
+ * change never races [onConfigure]). While the filter count is unchanged the filter state is kept, so live edits do
+ * not click. A flat profile makes the processor inactive, so ExoPlayer skips it; ExoPlayer evaluates activity when the
+ * sink is configured, so switching between flat and non-flat takes effect on the next track or reconfigure.
+ */
+@OptIn(UnstableApi::class)
+class ParametricEqProcessor : BaseAudioProcessor() {
+    @Volatile
+    var profile: EqProfile = EqProfile()
+
+    /** Snapshot the processing thread last applied (processing-thread only). */
+    private var applied: EqProfile? = null
+    private var preampGain = 1f
+    private var states: Array<Array<BiquadState>> = emptyArray() // [channel][filter]
+    private var channel = 0
+
+    override fun isActive(): Boolean = super.isActive() && !profile.isFlat
+
+    @Throws(UnhandledAudioFormatException::class)
+    override fun onConfigure(inputAudioFormat: AudioFormat): AudioFormat {
+        if (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT && inputAudioFormat.encoding != C.ENCODING_PCM_FLOAT) {
+            throw UnhandledAudioFormatException(inputAudioFormat)
+        }
+        applied = null // coefficients depend on the stream sample rate
+        return inputAudioFormat
+    }
+
+    override fun onFlush(streamMetadata: StreamMetadata) {
+        applied = null
+        states = emptyArray()
+        channel = 0
+    }
+
+    override fun onReset() {
+        applied = null
+        states = emptyArray()
+        channel = 0
+        preampGain = 1f
+    }
+
+    override fun queueInput(inputBuffer: ByteBuffer) {
+        val size = inputBuffer.remaining()
+        if (size == 0) return
+        sync(profile)
+        val out = replaceOutputBuffer(size)
+        val channels = inputAudioFormat.channelCount
+        val g = preampGain
+        if (inputAudioFormat.encoding == C.ENCODING_PCM_16BIT) {
+            while (inputBuffer.remaining() >= 2) {
+                val x = inputBuffer.short / 32768f
+                val y = filter(x * g)
+                out.putShort((y * 32768f).roundToInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort())
+                channel = if (channel + 1 >= channels) 0 else channel + 1
+            }
+        } else {
+            while (inputBuffer.remaining() >= 4) {
+                out.putFloat(filter(inputBuffer.float * g))
+                channel = if (channel + 1 >= channels) 0 else channel + 1
+            }
+        }
+        out.flip()
+    }
+
+    companion object {
+        /** Process-wide instance registered in [AudioChain.shared] at app start and fed by [AudioEffects]. */
+        val shared: ParametricEqProcessor = ParametricEqProcessor()
+    }
+
+    private fun filter(x: Float): Float {
+        var v = x
+        val chain = states[channel]
+        for (s in chain) v = s.process(v)
+        return v
+    }
+
+    /** Applies [p] on the processing thread when it differs from the last applied snapshot. */
+    private fun sync(p: EqProfile) {
+        if (p === applied && states.size == inputAudioFormat.channelCount) return
+        val rate = inputAudioFormat.sampleRate
+        val channels = inputAudioFormat.channelCount
+        val coeffs = p.effectiveFilters.map { Biquad.design(it, rate) }
+            .map { if (Biquad.isStable(it)) it else BiquadCoefficients.Identity }
+        preampGain = 10.0.pow(p.preampDb / 20.0).toFloat()
+        if (states.size != channels || states.firstOrNull()?.size != coeffs.size) {
+            states = Array(channels) { Array(coeffs.size) { i -> BiquadState(coeffs[i]) } }
+        } else {
+            for (ch in states) for (i in coeffs.indices) ch[i].setCoefficients(coeffs[i])
+        }
+        applied = p
+    }
+}

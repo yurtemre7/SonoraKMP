@@ -16,7 +16,7 @@ class AudioChain(initial: List<AudioProcessor> = listOf(SonoraGainProcessor())) 
     private val processors = CopyOnWriteArrayList(initial)
 
     /** Adds [processor] at the end of the custom chain. Takes effect for sinks built afterwards. */
-    fun register(processor: AudioProcessor) { processors.add(processor) }
+    fun register(processor: AudioProcessor) { processors.addIfAbsent(processor) }
 
     fun unregister(processor: AudioProcessor) { processors.remove(processor) }
 

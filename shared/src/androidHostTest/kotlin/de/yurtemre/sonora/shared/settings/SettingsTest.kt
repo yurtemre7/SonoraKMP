@@ -99,6 +99,9 @@ class SettingsTest {
             check("mfxCustomEq", true, ::setMfxCustomEqEnabled) { it.mfxCustomEqEnabled }
             check("mfxGains", listOf(1.5, -2.0, 0.0), ::setMfxCustomEqGains) { it.mfxCustomEqGains }
             check("mfxGains=null", null, ::setMfxCustomEqGains) { it.mfxCustomEqGains }
+            check("parametricEq", true, ::setParametricEqEnabled) { it.parametricEqEnabled }
+            check("parametricEqProfile", "Preamp: -3.0 dB\nFilter 1: ON PK Fc 1000 Hz Gain 6.0 dB Q 1.00\n", ::setParametricEqProfile) { it.parametricEqProfile }
+            check("parametricEqProfile=null", null, ::setParametricEqProfile) { it.parametricEqProfile }
             check("filterTitleFeatures", true, ::setFilterTitleFeatures) { it.filterTitleFeatures }
             check("filterTitleArtist", true, ::setFilterTitleArtist) { it.filterTitleArtist }
             check("filterTitleVideoTags", true, ::setFilterTitleVideoTags) { it.filterTitleVideoTags }
