@@ -1,5 +1,6 @@
 package de.yurtemre.sonora.shared.devicesync
 
+import de.yurtemre.sonora.shared.devicesync.DeviceSyncServer.Companion.ERROR_MIXTAPE_INVALID
 import de.yurtemre.sonora.shared.devicesync.DeviceSyncServer.Companion.ERROR_VERSION_MISMATCH
 import de.yurtemre.sonora.shared.devicesync.DeviceSyncServer.Companion.PROTOCOL_VERSION
 import de.yurtemre.sonora.shared.devicesync.DeviceSyncServer.Companion.SOCKET_TIMEOUT_MS
@@ -53,6 +54,7 @@ class DeviceSyncClient(
     @Volatile private var socket: Socket? = null
     @Volatile private var channel: SecureChannel? = null
     @Volatile private var files: Map<Int, ManifestFile> = emptyMap()
+    @Volatile private var mixtapeOnly = false
     /** Why the session is over ("closed" / "failed"), or null while usable. */
     @Volatile private var ended: String? = null
 
@@ -75,10 +77,26 @@ class DeviceSyncClient(
             channel.send(Frame.Hello(hello))
             val manifest = receiveManifest(channel)
             if (manifest.protocol != PROTOCOL_VERSION) throw DeviceSyncProtocolException(ERROR_VERSION_MISMATCH)
-            files = manifest.files.associateBy { it.id }
+            val checked = checkMixtape(manifest, hello)
+            files = checked.files.associateBy { it.id }
+            mixtapeOnly = checked.mixtape != null
             this.channel = channel
-            manifest
+            checked
         }
+    }
+
+    /**
+     * D-102: a mixtape is accepted only when this receiver asked for them, its mixtape validates and the file list is
+     * exactly its tracks. Everything else is a protocol error. Returns the manifest with the normalized mixtape.
+     */
+    private fun checkMixtape(manifest: Manifest, hello: Hello): Manifest {
+        val offered = manifest.mixtape ?: return manifest
+        if (!hello.mixtape) throw DeviceSyncProtocolException(ERROR_MIXTAPE_INVALID)
+        val valid = (MixtapeValidator.validate(offered) as? MixtapeResult.Valid)?.manifest
+            ?: throw DeviceSyncProtocolException(ERROR_MIXTAPE_INVALID)
+        val checked = manifest.copy(mixtape = valid)
+        if (!MixtapeWire.isConsistent(checked)) throw DeviceSyncProtocolException(ERROR_MIXTAPE_INVALID)
+        return checked
     }
 
     private fun receiveManifest(channel: SecureChannel): Manifest {
@@ -113,6 +131,8 @@ class DeviceSyncClient(
      */
     suspend fun fetch(ids: List<Int>, sink: SyncFileSink, onProgress: (TransferProgress) -> Unit): FetchResult {
         val channel = connectedChannel()
+        // Never ask a sender for an id its manifest did not list (a mixtape sender would end the session on it).
+        require(!mixtapeOnly || ids.all { it in files }) { "Unknown file id" }
         return blocking(socket!!) { receiveFiles(channel, ids, sink, onProgress) }
     }
 

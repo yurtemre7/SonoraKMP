@@ -47,6 +47,8 @@ class QueueController(
     /** Batch song lookup (repository); missing ids are skipped as unplayable. */
     private val songs: suspend (List<Long>) -> Map<Long, Song>,
     private val displayTitle: (Song) -> String = { it.title },
+    /** Artist line for the media session, notification, widget and tile; the service localizes the unknown placeholder. */
+    private val displayArtist: (Song) -> String = { it.artist },
     private val io: CoroutineDispatcher = Dispatchers.IO,
 ) : QueueNavigator {
 
@@ -406,7 +408,7 @@ class QueueController(
         }
         val meta = MediaMetadata.Builder()
             .setTitle(displayTitle(song))
-            .setArtist(song.artist)
+            .setArtist(displayArtist(song))
             .setAlbumTitle(song.album)
             .setDurationMs(song.playbackDurationMs)
             .setTrackNumber(song.trackNumber)

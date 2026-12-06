@@ -9,6 +9,8 @@ import de.yurtemre.sonora.devicesync.AndroidReceiverLibrary
 import de.yurtemre.sonora.devicesync.AndroidReceiverStorage
 import de.yurtemre.sonora.devicesync.AndroidReplacedFileDeleter
 import de.yurtemre.sonora.devicesync.AndroidSenderDiscovery
+import de.yurtemre.sonora.devicesync.AndroidMixtapePlaylists
+import de.yurtemre.sonora.devicesync.AndroidMixtapeSenderFactory
 import de.yurtemre.sonora.devicesync.AndroidSenderSessionFactory
 import de.yurtemre.sonora.devicesync.DestinationFolder
 import de.yurtemre.sonora.devicesync.DeviceSyncClientAdapter
@@ -87,12 +89,16 @@ val appModule = module {
     single { DestinationFolder(androidContext()) }
     single {
         val ctx = androidContext()
+        val manifestBuilder = SenderManifestBuilder(ctx.contentResolver, get(), get(), get(), get<de.yurtemre.sonora.shared.repo.api.PlaylistRepository>())
+        val senderSessions = AndroidSenderSessionFactory(
+            manifestBuilder, get(), get(),
+            get<RememberedPeers>(named("sync_peers")),
+        )
         DeviceSyncController(
             scope = get(),
-            senders = AndroidSenderSessionFactory(
-                SenderManifestBuilder(ctx.contentResolver, get(), get(), get()), get(), get(),
-                get<RememberedPeers>(named("sync_peers")),
-            ),
+            senders = senderSessions,
+            mixtapeSenders = AndroidMixtapeSenderFactory(manifestBuilder, senderSessions),
+            mixtapePlaylists = AndroidMixtapePlaylists(get<de.yurtemre.sonora.shared.repo.api.PlaylistRepository>()),
             clients = { DeviceSyncClientAdapter() },
             // Through the shared search (DeviceSyncDiscoveryHub): already running and listed when the optional warm-up is on.
             discovery = HubSenderDiscovery(get<DeviceSyncDiscoveryHub>(), { get<DeviceSyncDiscovery>().advertisedServiceName }),

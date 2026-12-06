@@ -98,6 +98,7 @@ import de.yurtemre.sonora.shared.repo.api.PlaylistRepository
 import de.yurtemre.sonora.ui.components.AlbumArt
 import de.yurtemre.sonora.ui.components.ArtSize
 import de.yurtemre.sonora.ui.components.ConfirmDialog
+import de.yurtemre.sonora.ui.screens.devicesync.MixtapeSleeveDialog
 import de.yurtemre.sonora.ui.components.EmptyState
 import de.yurtemre.sonora.ui.components.MultiSelectActionBar
 import de.yurtemre.sonora.ui.components.SongRow
@@ -116,7 +117,7 @@ import org.koin.compose.koinInject
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
-private enum class Dialog { None, Rename, Description, Delete, AddSongs, AddToPlaylist }
+private enum class Dialog { None, Rename, Description, Delete, AddSongs, AddToPlaylist, Mixtape }
 
 /** Items above the songs in the list: header, play group, add-songs row. */
 private const val HEADER_ITEMS = 3
@@ -253,6 +254,7 @@ private fun PlaylistDetailScreen(
                                 }
                             },
                             onDelete = { dialog = Dialog.Delete },
+                            onSendMixtape = if (onNavigate != null && entries.isNotEmpty()) ({ dialog = Dialog.Mixtape }) else null,
                         )
                     }
                 },
@@ -446,6 +448,14 @@ private fun PlaylistDetailScreen(
             onDismiss = { dialog = Dialog.None; selection.clear() },
             onMessage = { snack(it) },
         )
+        Dialog.Mixtape -> MixtapeSleeveDialog(
+            defaultTitle = playlist.name,
+            onConfirm = { sleeve ->
+                dialog = Dialog.None
+                onNavigate?.invoke(de.yurtemre.sonora.ui.navigation.DeviceSyncMixtape(playlist.id, sleeve.title, sleeve.note, sleeve.fromName))
+            },
+            onDismiss = { dialog = Dialog.None },
+        )
         Dialog.None -> Unit
     }
 }
@@ -549,6 +559,7 @@ private fun Overflow(
     onRemoveCover: () -> Unit,
     onExport: () -> Unit,
     onDelete: () -> Unit,
+    onSendMixtape: (() -> Unit)? = null,
 ) {
     var open by remember { mutableStateOf(false) }
     Box {
@@ -558,6 +569,9 @@ private fun Overflow(
             MenuEntry(R.string.playlist_detail_change_cover, Icons.Rounded.Image) { open = false; onChangeCover() }
             if (hasCover) MenuEntry(R.string.playlist_detail_remove_cover, Icons.Rounded.HideImage) { open = false; onRemoveCover() }
             MenuEntry(R.string.playlist_detail_export, Icons.Rounded.FileUpload) { open = false; onExport() }
+            if (onSendMixtape != null) {
+                MenuEntry(R.string.mixtape_send_menu, Icons.Rounded.FileUpload) { open = false; onSendMixtape() }
+            }
             MenuEntry(R.string.playlist_detail_delete, Icons.Rounded.Delete) { open = false; onDelete() }
         }
     }

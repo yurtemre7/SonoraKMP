@@ -5,6 +5,7 @@ import android.net.Uri
 import de.yurtemre.sonora.shared.devicesync.FetchResult
 import de.yurtemre.sonora.shared.devicesync.Hello
 import de.yurtemre.sonora.shared.devicesync.Manifest
+import de.yurtemre.sonora.shared.devicesync.MixtapeSleeve
 import de.yurtemre.sonora.shared.devicesync.ServerState
 import de.yurtemre.sonora.shared.devicesync.SyncFileSink
 import de.yurtemre.sonora.shared.devicesync.TransferProgress
@@ -30,6 +31,21 @@ interface SenderSession {
 fun interface SenderSessionFactory {
     /** Builds the manifest, starts the server and advertises it. Throws when the sender cannot start. */
     suspend fun start(deviceName: String): SenderSession
+}
+
+/** Sender side of a mixtape handoff (D-102): the same session as [SenderSessionFactory], but offering one playlist. */
+fun interface MixtapeSenderFactory {
+    /** Builds the scoped offer for [playlistId], starts the server and advertises it. Throws when it cannot start. */
+    suspend fun start(deviceName: String, playlistId: String, sleeve: MixtapeSleeve): SenderSession
+}
+
+/** Receiver side of a mixtape: the playlists it is added to (existing ones are never changed). */
+interface MixtapePlaylists {
+    /** Names of the playlists that exist now. */
+    suspend fun existingNames(): Set<String>
+
+    /** Creates a new playlist and returns the name it was stored under. */
+    suspend fun create(name: String, songIds: List<Long>, description: String?): String
 }
 
 /** Receiver side of one connection (see `DeviceSyncClient`). */

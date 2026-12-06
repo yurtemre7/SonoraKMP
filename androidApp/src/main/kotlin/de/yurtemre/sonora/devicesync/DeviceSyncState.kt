@@ -1,6 +1,9 @@
 package de.yurtemre.sonora.devicesync
 
 import android.net.Uri
+import de.yurtemre.sonora.shared.devicesync.MixtapeManifest
+import de.yurtemre.sonora.shared.devicesync.MixtapeSummary
+import de.yurtemre.sonora.shared.devicesync.MixtapeValidator
 import de.yurtemre.sonora.shared.devicesync.ServerState
 import de.yurtemre.sonora.shared.devicesync.TransferPlan
 import de.yurtemre.sonora.shared.devicesync.TransferProgress
@@ -32,6 +35,8 @@ enum class DeviceSyncFailure {
     TooManyAttempts,
     /** The sender's file list and data exceed what device sync can transfer. */
     LibraryTooLarge,
+    /** The sender offered a mixtape but this phone cannot receive one (the sender's app is newer, or mixtapes are off). */
+    MixtapeUnsupported,
     /** Anything else (a bug or an unexpected platform error). */
     Unknown,
 }
@@ -127,6 +132,33 @@ sealed interface DeviceSyncState {
             return freeBytes == null || p.fits(selectedIds, freeBytes)
         }
     }
+
+    /**
+     * Receiver role: [senderName] offers the mixtape [offer] (D-102). Nothing is written until
+     * [DeviceSyncController.acceptMixtape]; [DeviceSyncController.cancel] declines. [destination] null = the UI asks
+     * for a folder ([DeviceSyncController.setDestination]); [freeBytes] null = unknown.
+     */
+    data class MixtapeOffered(
+        val senderName: String,
+        val offer: MixtapeManifest,
+        val destination: Uri?,
+        val freeBytes: Long?,
+    ) : DeviceSyncState {
+        val summary: MixtapeSummary get() = MixtapeValidator.summarize(offer)
+        val needsDestination: Boolean get() = destination == null
+
+        /** Same rule as [Planning.fits]: the songs plus the 200 MB margin within the free space (unknown fits). */
+        val fits: Boolean get() = freeBytes == null || summary.totalBytes + TransferPlan.SAFETY_MARGIN_BYTES <= freeBytes
+    }
+
+    /** The mixtape was received: [songs] of the offer are in the new playlist [playlistName]; [failed] files did not arrive. */
+    data class MixtapeReceived(
+        val playlistName: String,
+        val songs: Int,
+        val failed: Int,
+        /** The destination has no filesystem path, so the songs could not be added to the playlist yet. */
+        val playlistSkipped: Boolean = false,
+    ) : DeviceSyncState
 
     data class Transferring(val progress: TransferProgress) : DeviceSyncState
 
