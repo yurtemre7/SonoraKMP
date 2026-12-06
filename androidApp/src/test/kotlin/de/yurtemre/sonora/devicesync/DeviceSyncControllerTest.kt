@@ -341,7 +341,7 @@ class DeviceSyncControllerTest {
             mapOf(0 to "Mixtapes/Road trip/one.mp3", 1 to "Mixtapes/Road trip/two.flac"),
             storage.sinks.single().committed,
         )
-        assertEquals(listOf(Triple("Road trip", listOf(11L, 22L), "Drive safe")), playlists.created)
+        assertEquals(listOf<Triple<String, List<Long>, String?>>(Triple("Road trip", listOf(11L, 22L), "Drive safe")), playlists.created)
         assertEquals(2, done.songs)
         assertEquals(0, done.failed)
         assertTrue(client.closed)
