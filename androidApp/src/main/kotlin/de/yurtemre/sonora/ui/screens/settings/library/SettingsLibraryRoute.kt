@@ -3,12 +3,14 @@ package de.yurtemre.sonora.ui.screens.settings.library
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AccountBox
 import androidx.compose.material.icons.outlined.Analytics
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.FactCheck
 import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.RestoreFromTrash
 import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Title
@@ -38,6 +40,7 @@ import de.yurtemre.sonora.shared.repo.api.SyncOutcome
 import de.yurtemre.sonora.shared.settings.SettingsRepository
 import de.yurtemre.sonora.ui.navigation.SettingsFormatting
 import de.yurtemre.sonora.ui.navigation.Ledger
+import de.yurtemre.sonora.ui.navigation.SettingsTrash
 import de.yurtemre.sonora.ui.navigation.Stats
 import de.yurtemre.sonora.shared.platform.TreeUriPaths
 import de.yurtemre.sonora.ui.screens.settings.ChoiceRow
@@ -51,7 +54,7 @@ import org.koin.compose.koinInject
 
 /**
  * Library page of the settings hub: music folder + sync (SET-01), title formatting (SET-03) and statistics.
- * "Prefer local artist images" stays on the Appearance page for now.
+ * Also holds the "Local artist images" switch (moved from Appearance).
  */
 @Composable
 fun SettingsLibraryRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {}) {
@@ -193,6 +196,14 @@ fun SettingsLibraryRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {}) 
                 subtitle = stringResource(R.string.settings_library_nomedia_sub),
             )
         }
+        item(key = "local_images") {
+            SwitchRow(
+                stringResource(R.string.settings_local_artist_images), settings.preferLocalArtistImages,
+                { v -> scope.launch { settingsRepository.setPreferLocalArtistImages(v) } },
+                icon = Icons.Outlined.AccountBox,
+                subtitle = stringResource(R.string.settings_local_artist_images_subtitle),
+            )
+        }
         item(key = "m3u_relative") {
             SwitchRow(
                 title = stringResource(R.string.settings_library_m3u_relative),
@@ -233,6 +244,14 @@ fun SettingsLibraryRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {}) 
             settings, settingsRepository, scope,
             onAddDelimiter = { showDelimiterDialog = true }, onAddException = { showExceptionDialog = true },
         )
+        // Recently deleted: songs deleted from Folders wait here for 30 days (restore or delete for good).
+        item(key = "trash") {
+            SettingsRow(
+                stringResource(R.string.fileops_trash_title), icon = Icons.Rounded.RestoreFromTrash,
+                subtitle = stringResource(R.string.fileops_trash_subtitle), chevron = true,
+                onClick = { onNavigate(SettingsTrash) },
+            )
+        }
         item(key = "formatting") {
             SettingsRow(
                 stringResource(R.string.settings_formatting_title), icon = Icons.Rounded.Title,

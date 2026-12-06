@@ -1,0 +1,100 @@
+package de.yurtemre.sonora.shared.fileops
+
+/**
+ * The app trash: deleted files wait in [root] (app-private storage) for 30 days, each item in its own folder with a
+ * `meta.json`. Files go in with [FileMover], so a file on an SD card is copied, verified and only then removed from
+ * its place. Nothing here touches the library database: a restored file simply comes back with its old path.
+ */
+class TrashStore(private val root: String, private val fs: FileOps, private val nowMs: () -> Long) {
+
+    /** Result of [restore]: where each file went (a taken path gets a ` (2)` suffix, never overwritten). */
+    sealed interface Restored {
+        data class Ok(val oldToNew: Map<String, String>) : Restored
+        data object Missing : Restored
+        data object Failed : Restored
+    }
+
+    private fun dir(id: String) = FileNaming.join(root, id)
+    private fun meta(id: String) = FileNaming.join(dir(id), META)
+
+    /**
+     * Moves [paths] (the audio file first, then its sidecars) into a new trash item. All or nothing: when a file
+     * cannot be moved, those already moved are put back and null is returned.
+     */
+    fun trash(paths: List<String>): TrashEntry? {
+        if (paths.isEmpty() || paths.any { !fs.exists(it) }) return null
+        val now = nowMs()
+        var id = now.toString()
+        var n = 1
+        while (fs.exists(dir(id))) id = "$now-${n++}"
+        if (!fs.mkdirs(dir(id))) return null
+        val files = paths.mapIndexed { i, p ->
+            TrashedFile(originalPath = p, storedName = "$i-${FileNaming.fileName(p)}", sizeBytes = fs.size(p))
+        }
+        val moved = mutableListOf<TrashedFile>()
+        for (f in files) {
+            if (FileMover.move(f.originalPath, FileNaming.join(dir(id), f.storedName), fs) !is FileMover.Result.Moved) {
+                moved.asReversed().forEach { FileMover.move(FileNaming.join(dir(id), it.storedName), it.originalPath, fs) }
+                removeDir(id, files)
+                return null
+            }
+            moved += f
+        }
+        val entry = TrashEntry(id, FileNaming.fileName(paths.first()), now, files)
+        if (!fs.writeText(meta(id), TrashPolicy.encode(entry))) {
+            moved.asReversed().forEach { FileMover.move(FileNaming.join(dir(id), it.storedName), it.originalPath, fs) }
+            removeDir(id, files)
+            return null
+        }
+        return entry
+    }
+
+    /** All items, newest first; folders without a readable meta file are skipped. */
+    fun list(): List<TrashEntry> = TrashPolicy.sorted(
+        fs.listNames(root).mapNotNull { id -> fs.readText(meta(id))?.let(TrashPolicy::decode)?.takeIf { it.id == id } },
+    )
+
+    fun get(id: String): TrashEntry? = fs.readText(meta(id))?.let(TrashPolicy::decode)
+
+    /** Puts every file of [id] back where it was; an occupied path gets a ` (2)` suffix. The trash item is removed. */
+    fun restore(id: String): Restored {
+        val entry = get(id) ?: return Restored.Missing
+        if (entry.files.any { !fs.exists(FileNaming.join(dir(id), it.storedName)) }) return Restored.Missing
+        val done = mutableListOf<Pair<TrashedFile, String>>()
+        for (f in entry.files) {
+            val target = FileNaming.uniquePath(f.originalPath, fs::exists)
+            if (FileMover.move(FileNaming.join(dir(id), f.storedName), target, fs) !is FileMover.Result.Moved) {
+                done.asReversed().forEach { (file, to) -> FileMover.move(to, FileNaming.join(dir(id), file.storedName), fs) }
+                return Restored.Failed
+            }
+            done += f to target
+        }
+        removeDir(id, entry.files)
+        return Restored.Ok(done.associate { (f, to) -> f.originalPath to to })
+    }
+
+    /** Deletes the item for good. */
+    fun delete(id: String): Boolean {
+        val entry = get(id)
+        removeDir(id, entry?.files.orEmpty())
+        return !fs.exists(dir(id))
+    }
+
+    /** Deletes everything older than the retention; returns how many items went. */
+    fun purgeExpired(): Int {
+        val now = nowMs()
+        return TrashPolicy.expired(list(), now).count { delete(it.id) }
+    }
+
+    fun emptyAll(): Int = list().count { delete(it.id) }
+
+    private fun removeDir(id: String, files: List<TrashedFile>) {
+        files.forEach { fs.delete(FileNaming.join(dir(id), it.storedName)) }
+        fs.delete(meta(id))
+        fs.delete(dir(id))
+    }
+
+    private companion object {
+        const val META = "meta.json"
+    }
+}

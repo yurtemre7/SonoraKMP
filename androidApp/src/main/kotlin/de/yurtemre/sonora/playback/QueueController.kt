@@ -47,6 +47,8 @@ class QueueController(
     /** Batch song lookup (repository); missing ids are skipped as unplayable. */
     private val songs: suspend (List<Long>) -> Map<Long, Song>,
     private val displayTitle: (Song) -> String = { it.title },
+    /** Artist line for the media session, notification, widget and tile; the service localizes the unknown placeholder. */
+    private val displayArtist: (Song) -> String = { it.artist },
     private val io: CoroutineDispatcher = Dispatchers.IO,
 ) : QueueNavigator {
 
@@ -390,7 +392,7 @@ class QueueController(
     fun cachedSong(songId: Long): Song? = songCache[songId]
 
     private fun toMediaItem(uid: Long, song: Song, playlistId: String?): MediaItem =
-        mediaItemFor(uid, song, playlistId, displayTitle(song))
+        mediaItemFor(uid, song, playlistId, displayTitle(song), displayArtist(song))
 
     private fun RepeatMode.toPlayer() = when (this) {
         RepeatMode.Off -> Player.REPEAT_MODE_OFF
@@ -408,7 +410,7 @@ class QueueController(
          */
         internal fun usesFileUri(fileReadable: Boolean, songId: Long): Boolean = fileReadable || songId <= 0
         /** Builds the player item for one queue entry (extracted from [toMediaItem] so it can be unit tested). */
-        internal fun mediaItemFor(uid: Long, song: Song, playlistId: String?, title: String): MediaItem {
+        internal fun mediaItemFor(uid: Long, song: Song, playlistId: String?, title: String, artist: String = song.artist): MediaItem {
             // Folder-scan songs also have positive ids, so only fall back to MediaStore when the file is unreadable.
             val file = File(song.filePath)
             val uri = if (usesFileUri(file.canRead(), song.id)) Uri.fromFile(file)
@@ -425,7 +427,7 @@ class QueueController(
             }
             val meta = MediaMetadata.Builder()
                 .setTitle(title)
-                .setArtist(song.artist)
+                .setArtist(artist)
                 .setAlbumTitle(song.album)
                 .setDurationMs(song.playbackDurationMs)
                 .setTrackNumber(song.trackNumber)

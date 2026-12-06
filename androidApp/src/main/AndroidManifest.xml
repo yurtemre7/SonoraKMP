@@ -7,6 +7,16 @@
     <uses-permission
         android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="32" />
+    <!-- Folder file actions (rename, delete to the app trash): Android 11+ needs All files access, asked only when
+         the user taps Rename or Delete in Folders, with an in-app rationale first. API 24-29 uses the legacy write
+         permission. Nothing changes a file unless the user asked for it; the app works without either. The owner
+         approved this exception to scoped storage (D-103). -->
+    <uses-permission
+        android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
+        tools:ignore="ScopedStorage,AllFilesAccess" />
+    <uses-permission
+        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="29" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 

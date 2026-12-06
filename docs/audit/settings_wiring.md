@@ -23,12 +23,17 @@ It proves storage only; runtime effects below are not covered by tests.
 | amoledDark | Switch `:123` | `MainActivity.kt:39` | immediate | ✅ | B |
 | blurredBackgrounds | Switch `:129` | `NowPlayingViewModel.kt` → `TintedBackdrop` | blur on API 31+ under a 0.88 surface overlay, flat tint below 31 | ✅ | B |
 | nowPlayingStyle | ChoiceRow `:143` | `NowPlayingViewModel.kt` → `PlayerView` | Modern / Vinyl / Minimalist, immediate | ✅ | B |
-| preferLocalArtistImages | Switch `:153` | `ui/components/DisplayPrefs.kt` `preferredArtistImage` (Artists tab, artist page, favourites, stats) | recomposition | ✅ | B |
 | showVisualizer | Switch `:160` | `NowPlayingViewModel.kt` → `Visualizer` above the seek bar | animates while playing, frozen when paused / reduce motion | ✅ | B |
 | immersiveMode | (Now playing toggle) | `NowPlayingViewModel.kt:38`/`:74` | immediate | ✅ | B |
 | useGreetingTitle / userName | Switch `:169`, name dialog `:177`; onboarding | `home/HomeViewModel.kt:84` | immediate | ✅ | B |
 | appLocale | LanguageDialog (`SettingsRoute.kt:211`) | `locale/AppLocales.kt:16` (AppCompat) | activity recreate | ✅ | B |
 | defaultStartPage | ChoiceRow (Playback › Startup) | `MainActivity.kt:44` | 🕑 next cold start / new shell | 🕑 | B |
+
+## Library (`ui/screens/settings/library/SettingsLibraryRoute.kt`)
+
+| Setting | UI control | Runtime reader | Effect / timing | Mark | Bak |
+|---|---|---|---|---|---|
+| preferLocalArtistImages | Switch (`local_images`; moved here from Appearance, DataStore key `prefer_local_artist_images` unchanged) | `ui/components/DisplayPrefs.kt` `preferredArtistImage` (Artists tab, artist page, favourites, stats) | recomposition | ✅ | B |
 
 ## Formatting (`ui/screens/settings/formatting/SettingsFormattingRoute.kt`)
 

@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="storage_access_title">Dosya değişikliklerine izin verilsin mi?</string>
+    <string name="storage_access_body">Klasörlerini göstermek, dosyaları yeniden adlandırmana, taşımana veya silmene izin vermek ve kapak resimlerini yanlarına kaydetmek için. SonoraKMP dosyaları yalnızca sen istediğinde değiştirir.\n\nSıradaki adımda Android dosya erişimi sayfasını açar. SonoraKMP için izni aç, sonra buraya dön.</string>
+    <string name="storage_access_continue">Devam</string>
+    <string name="storage_access_not_now">Şimdi değil</string>
+    <string name="storage_access_denied">Dosya erişimi verilmedi. İzin verene kadar yeniden adlandırma ve silme kapalı kalır.</string>
+
+    <string name="fileops_action_rename">Yeniden adlandır</string>
+    <string name="fileops_action_delete">Sil</string>
+    <string name="fileops_needs_access">Dosya erişimi gerekir. Ayarlamak için dokun.</string>
+    <string name="fileops_playing_now">Şu an çalıyor. Önce başka bir şarkıya geç.</string>
+    <string name="fileops_virtual_track">Bu, bir CUE imaj dosyasının tek parçasıdır.</string>
+    <string name="fileops_transfer_running">Cihaz eşitleme çalışıyor. Bitince tekrar dene.</string>
+
+    <string name="fileops_rename_title">Dosyayı yeniden adlandır</string>
+    <string name="fileops_rename_label">Ad</string>
+    <string name="fileops_rename_ext_kept">%1$s dosya türü aynı kalır. Aynı adlı CUE sayfası veya kapak da birlikte yeniden adlandırılır.</string>
+    <string name="fileops_rename_confirm">Yeniden adlandır</string>
+    <string name="fileops_rename_invalid">Bu ad kullanılamaz. / \\ : * ? \" &lt; &gt; | karakterlerini kullanma ve noktayla bitirme.</string>
+    <string name="fileops_rename_exists">Bu adda bir dosya zaten var. Hiçbir şey değişmedi.</string>
+    <string name="fileops_rename_unchanged">Ad zaten bu.</string>
+    <string name="fileops_rename_missing">Dosya yok. Listeyi güncellemek için kitaplığını eşitle.</string>
+    <string name="fileops_rename_failed">Dosya yeniden adlandırılamadı. Hiçbir şey değişmedi.</string>
+    <string name="fileops_rename_done">Yeni ad: %1$s</string>
+
+    <plurals name="fileops_delete_title">
+        <item quantity="one">%1$d şarkı silinsin mi?</item>
+        <item quantity="other">%1$d şarkı silinsin mi?</item>
+    </plurals>
+    <string name="fileops_delete_body">%1$s, Son silinenler\'e (Ayarlar, Kitaplık) taşınır. 30 gün boyunca geri yükleyebilirsin, sonra kalıcı olarak silinir. CUE sayfası da birlikte taşınır.</string>
+    <string name="fileops_delete_confirm">Sil</string>
+    <plurals name="fileops_deleted">
+        <item quantity="one">%1$d şarkı Son silinenler\'e taşındı</item>
+        <item quantity="other">%1$d şarkı Son silinenler\'e taşındı</item>
+    </plurals>
+    <string name="fileops_undo">Geri al</string>
+    <string name="fileops_delete_failed">Dosya Son silinenler\'e taşınamadı. Hiçbir şey değişmedi.</string>
+
+    <string name="fileops_trash_title">Son silinenler</string>
+    <string name="fileops_trash_subtitle">Silinen şarkılar 30 gün burada bekler. Geri yükle veya kalıcı olarak sil.</string>
+    <string name="fileops_trash_explainer">Klasörlerden sildiğin şarkılar 30 gün burada bekler, sonra kalıcı olarak silinir. Geri yüklemek şarkıyı klasörüne geri koyar.</string>
+    <string name="fileops_trash_empty_title">Silinen bir şey yok</string>
+    <string name="fileops_trash_empty_subtitle">Klasörlerden sildiğin şarkılar 30 gün burada görünür.</string>
+    <plurals name="fileops_trash_days_left">
+        <item quantity="one">%1$d gün kaldı</item>
+        <item quantity="other">%1$d gün kaldı</item>
+    </plurals>
+    <string name="fileops_trash_restore">Geri yükle</string>
+    <string name="fileops_trash_delete_now">Şimdi sil</string>
+    <string name="fileops_trash_delete_now_title">Kalıcı olarak silinsin mi?</string>
+    <string name="fileops_trash_delete_now_body">%1$s bu cihazdan kaldırılır ve geri yüklenemez.</string>
+    <string name="fileops_trash_delete_all">Hepsini sil</string>
+    <string name="fileops_trash_delete_all_body">Son silinenler\'deki her şey bu cihazdan kaldırılır ve geri yüklenemez.</string>
+    <string name="fileops_trash_restored">Geri yüklendi</string>
+    <string name="fileops_trash_restored_renamed">Eski ad dolu olduğu için adına bir numara eklenerek geri yüklendi.</string>
+    <string name="fileops_trash_restore_failed">Bu şarkı geri yüklenemedi. Dosya yok olabilir veya klasör salt okunur olabilir.</string>
+    <string name="fileops_trash_needs_access">Geri yüklemek için dosya erişimi gerekir. Ayarlamak için Geri yükle\'ye dokun.</string>
+
+    <string name="settings_perm_files_title">Müzik dosyalarını değiştir</string>
+    <string name="settings_perm_files_body">Android 11 ve üstünde tüm dosyalara erişim, daha eski sürümlerde depolamaya yazma izni. Yalnızca Klasörler\'de bir şarkıyı yeniden adlandırdığında veya sildiğinde kullanılır; silinen şarkı 30 gün Son silinenler\'de bekler. Dosyaları kendiliğinden asla değiştirmez ve geri kalan her şey bu izin olmadan çalışır.</string>
+</resources>

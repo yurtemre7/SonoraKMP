@@ -89,6 +89,12 @@ class QueueMediaItemTest {
         assertEquals(false, m.isBrowsable)
     }
 
+    @Test fun artistLineDefaultsToTheTagAndCanBeLocalized() {
+        assertEquals("Artist", QueueController.mediaItemFor(1, song(1, "/x.mp3"), null, "t").mediaMetadata.artist.toString())
+        val shown = QueueController.mediaItemFor(1, song(1, "/x.mp3"), null, "t", artist = "Unbekannt").mediaMetadata
+        assertEquals("Unbekannt", shown.artist.toString())
+    }
+
     @Test fun playlistIdAndReplayGainTravelInTheExtras() {
         val rg = ReplayGainInfo(trackGain = -6.5, albumPeak = 0.9)
         val extras = QueueController.mediaItemFor(1, song(1, "/x.mp3", rg = rg), "pl-1", "t").mediaMetadata.extras!!

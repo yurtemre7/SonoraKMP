@@ -4,6 +4,7 @@ import de.yurtemre.sonora.BuildConfig
 import de.yurtemre.sonora.alarm.AlarmScheduler
 import de.yurtemre.sonora.alarm.AlarmStore
 import de.yurtemre.sonora.devicesync.AndroidDeviceName
+import de.yurtemre.sonora.files.FileService
 import de.yurtemre.sonora.devicesync.AndroidReceiverLibrary
 import de.yurtemre.sonora.devicesync.AndroidReceiverStorage
 import de.yurtemre.sonora.devicesync.AndroidReplacedFileDeleter
@@ -71,6 +72,9 @@ val appModule = module {
     // Wake-up alarm (roadmap 50): its own small file, not in backups; one exact system alarm armed by the scheduler.
     single { AlarmStore(AlarmStore.fileIn(androidContext())) }
     single { AlarmScheduler(androidContext(), get()) }
+
+    // Folder file actions (rename, delete to the app trash); rules in commonMain `FileActions`.
+    single { FileService(androidContext(), get(), get(), get(), get()) }
 
     // Device sync (DSYNC-01..13)
     single { DeviceSyncDiscovery(androidContext()) }

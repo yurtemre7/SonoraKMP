@@ -6,6 +6,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Upsert
+import de.yurtemre.sonora.shared.library.cue.CueVirtualSongs
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -541,6 +542,93 @@ interface RelinkDao {
 
     @Query("UPDATE song_stats SET file_path = (SELECT file_path FROM songs WHERE songs.id = song_stats.song_id) WHERE file_path IS NULL")
     suspend fun backfillStatsPaths()
+
+    /**
+     * File actions (rename, restore): every stored reference to the file at [old] follows it to [new], in the caller's
+     * transaction. Virtual CUE track ids derive from the path, so the user data of those ids is re-keyed with the same
+     * collision rules as the D-49 relink (a row already under the new id stays, the stale one is dropped).
+     * A stale library row sitting on [new] (a file that is gone) makes way for the moved one: the unique `file_path`
+     * index allows one row per path. The rescan that follows relinks by path, so a new MediaStore id loses nothing.
+     */
+    @Transaction
+    suspend fun remapPath(oldPath: String, newPath: String) {
+        if (oldPath == newPath) return
+        for (row in cueTracksOf(oldPath)) {
+            val oldId = row.virtualId
+            val newId = CueVirtualSongs.virtualId(newPath, row.trackNo)
+            if (oldId == newId) continue
+            relinkFavorite(oldId, newId)
+            relinkStats(oldId, newId)
+            relinkRating(oldId, newId)
+            relinkCue(oldId, newId)
+            relinkLinerNotes(oldId, newId)
+            moveVirtualPlaylistEntries(oldId, newId)
+        }
+        val moved = cueTracksOf(oldPath)
+        if (moved.isNotEmpty()) {
+            deleteCueTracksOf(oldPath)
+            insertCueTracks(moved.map { it.copy(virtualId = CueVirtualSongs.virtualId(newPath, it.trackNo), filePath = newPath) })
+        }
+        repointCueSheet(oldPath, newPath)
+        repointFavorites(oldPath, newPath)
+        repointPlaylistEntries(oldPath, newPath)
+        repointStats(oldPath, newPath)
+        repointRatings(oldPath, newPath)
+        repointSongCues(oldPath, newPath)
+        repointLinerNotes(oldPath, newPath)
+        repointArtwork(oldPath, newPath)
+        deleteSongRowAt(newPath, oldPath)
+        repointSong(oldPath, newPath)
+    }
+
+    @Transaction
+    suspend fun remapPaths(oldToNew: Map<String, String>) {
+        oldToNew.forEach { (old, new) -> remapPath(old, new) }
+    }
+
+    @Query("SELECT * FROM cue_tracks WHERE file_path = :path")
+    suspend fun cueTracksOf(path: String): List<CueTrackEntity>
+
+    @Query("DELETE FROM cue_tracks WHERE file_path = :path")
+    suspend fun deleteCueTracksOf(path: String)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertCueTracks(rows: List<CueTrackEntity>)
+
+    @Query("UPDATE cue_tracks SET cue_path = :newPath WHERE cue_path = :oldPath")
+    suspend fun repointCueSheet(oldPath: String, newPath: String)
+
+    /** Playlist slots keep their position; only the id changes (a virtual id has no library row to check). */
+    @Query("UPDATE playlist_entries SET song_id = :newId WHERE song_id = :oldId")
+    suspend fun moveVirtualPlaylistEntries(oldId: Long, newId: Long)
+
+    @Query("UPDATE favorite_songs SET file_path = :newPath WHERE file_path = :oldPath")
+    suspend fun repointFavorites(oldPath: String, newPath: String)
+
+    @Query("UPDATE playlist_entries SET file_path = :newPath WHERE file_path = :oldPath")
+    suspend fun repointPlaylistEntries(oldPath: String, newPath: String)
+
+    @Query("UPDATE song_stats SET file_path = :newPath WHERE file_path = :oldPath")
+    suspend fun repointStats(oldPath: String, newPath: String)
+
+    @Query("UPDATE song_ratings SET file_path = :newPath WHERE file_path = :oldPath")
+    suspend fun repointRatings(oldPath: String, newPath: String)
+
+    @Query("UPDATE song_cues SET file_path = :newPath WHERE file_path = :oldPath")
+    suspend fun repointSongCues(oldPath: String, newPath: String)
+
+    @Query("UPDATE liner_notes SET file_path = :newPath WHERE file_path = :oldPath")
+    suspend fun repointLinerNotes(oldPath: String, newPath: String)
+
+    /** A sidecar cover that moved or was renamed with the song. */
+    @Query("UPDATE songs SET artwork_path = :newPath WHERE artwork_path = :oldPath")
+    suspend fun repointArtwork(oldPath: String, newPath: String)
+
+    @Query("DELETE FROM songs WHERE file_path = :newPath AND id NOT IN (SELECT id FROM songs WHERE file_path = :oldPath)")
+    suspend fun deleteSongRowAt(newPath: String, oldPath: String)
+
+    @Query("UPDATE songs SET file_path = :newPath WHERE file_path = :oldPath")
+    suspend fun repointSong(oldPath: String, newPath: String)
 
     @Transaction
     suspend fun relinkAll() {
