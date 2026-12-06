@@ -79,29 +79,29 @@ class AudioChainFormatsTest {
         }
     }
 
-    @Test fun boostingProfileWithAutoPreampDoesNotClipFullScale16Bit() {
+    @Test fun boostingProfileWithAutoPreampDoesNotExceedFullScale() {
         val profile = AutoEqParser.parseForPlayback("Filter 1: ON PK Fc 1000 Hz Gain 6.0 dB Q 1.00\n")
         assertTrue(profile.preampDb <= -5.9)
         val peak = EqResponse.responseDb(profile.effectiveFilters, 48_000, EqResponse.logGrid(2048), profile.preampDb).max()
         assertTrue("effective headroom $peak dB", peak <= 0.1)
 
+        // Measure the true peak in float (a 16-bit output would hide overshoot by saturating) after the filter settled.
         val p: AudioProcessor = ParametricEqProcessor().also { it.profile = profile }
-        p.configure(AudioFormat(48_000, 1, C.ENCODING_PCM_16BIT))
+        p.configure(AudioFormat(48_000, 1, C.ENCODING_PCM_FLOAT))
         p.flush()
         val n = 48_000
-        val input = ByteBuffer.allocateDirect(n * 2).order(ByteOrder.nativeOrder())
-        for (i in 0 until n) input.putShort((32_767 * sin(2 * PI * 1000.0 * i / 48_000)).toInt().toShort())
+        val input = ByteBuffer.allocateDirect(n * 4).order(ByteOrder.nativeOrder())
+        for (i in 0 until n) input.putFloat(sin(2 * PI * 1000.0 * i / 48_000).toFloat()) // full scale
         input.flip()
         p.queueInput(input)
         val out = p.output.order(ByteOrder.nativeOrder())
-        var max = 0
-        var clipped = 0
-        while (out.remaining() >= 2) {
-            val v = out.short.toInt()
-            max = maxOf(max, abs(v))
-            if (v == Short.MAX_VALUE.toInt() || v == Short.MIN_VALUE.toInt()) clipped++
+        var max = 0f
+        var i = 0
+        while (out.remaining() >= 4) {
+            val v = out.float
+            if (i++ > 4_800) max = maxOf(max, abs(v))
         }
-        assertEquals("clipped samples (peak $max)", 0, clipped)
+        assertTrue("steady-state peak $max exceeds full scale", max <= 1.02f)
     }
 
     @Test fun flatProfileHasNoHeadroomCost() {

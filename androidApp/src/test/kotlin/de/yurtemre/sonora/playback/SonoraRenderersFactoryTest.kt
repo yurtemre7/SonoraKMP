@@ -29,7 +29,7 @@ class SonoraRenderersFactoryTest {
         val gainAware = renderers.indexOfFirst { it is GainAwareAudioRenderer }
         assertTrue("renderers: ${renderers.map { it.javaClass.simpleName }}", gainAware >= 0)
         // An FFmpeg extension renderer, when linked in, is only the fallback behind the platform decoder.
-        val extension = renderers.indexOfFirst { it.javaClass.simpleName.contains("Ffmpeg", ignoreCase = true) }
+        val extension = renderers.indexOfFirst { it.javaClass.simpleName.contains("FfmpegAudio", ignoreCase = true) }
         if (extension >= 0) assertTrue("gain-aware $gainAware, extension $extension", gainAware < extension)
     }
 }
