@@ -43,7 +43,7 @@ import org.koin.compose.koinInject
 
 private enum class SyncRole { Send, Receive }
 
-/** Device sync opened to send one playlist as a mixtape (D-97): "Send" then offers only that playlist. */
+/** Device sync opened to send one playlist as a mixtape (D-102): "Send" then offers only that playlist. */
 data class MixtapeRequest(val playlistId: String, val sleeve: MixtapeSleeve)
 
 /**

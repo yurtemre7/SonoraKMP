@@ -178,7 +178,7 @@ data class MixtapeSong(val path: String, val size: Long, val title: String, val 
 /** A built offer: the wire [manifest] plus the absolute sender path behind each file id. */
 data class MixtapeOffer(val manifest: Manifest, val absPathById: Map<Int, String>)
 
-/** Pure sender/receiver glue between a [MixtapeManifest] and the generic device sync [Manifest] (D-97). */
+/** Pure sender/receiver glue between a [MixtapeManifest] and the generic device sync [Manifest] (D-102). */
 object MixtapeWire {
     /** Files of a mixtape: id = track index, audio only, paths exactly as in the (validated) mixtape manifest. */
     fun filesFor(m: MixtapeManifest): List<ManifestFile> = m.tracks.mapIndexed { i, t ->

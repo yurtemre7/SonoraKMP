@@ -134,7 +134,7 @@ sealed interface DeviceSyncState {
     }
 
     /**
-     * Receiver role: [senderName] offers the mixtape [offer] (D-97). Nothing is written until
+     * Receiver role: [senderName] offers the mixtape [offer] (D-102). Nothing is written until
      * [DeviceSyncController.acceptMixtape]; [DeviceSyncController.cancel] declines. [destination] null = the UI asks
      * for a folder ([DeviceSyncController.setDestination]); [freeBytes] null = unknown.
      */

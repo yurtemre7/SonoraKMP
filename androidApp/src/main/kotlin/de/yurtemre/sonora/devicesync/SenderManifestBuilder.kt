@@ -42,7 +42,7 @@ class SenderManifestBuilder(
     private val playlists: PlaylistRepository? = null,
 ) {
     /**
-     * D-97: the offer for one playlist: only its songs' files (no lyrics, covers, bundle or stats), in playlist order.
+     * D-102: the offer for one playlist: only its songs' files (no lyrics, covers, bundle or stats), in playlist order.
      * Null when the playlist is missing or has nothing sendable.
      */
     suspend fun buildMixtape(

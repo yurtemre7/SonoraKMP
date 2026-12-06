@@ -84,7 +84,7 @@ class DeviceSyncClient(
     }
 
     /**
-     * D-97: a mixtape is accepted only when this receiver asked for them, its mixtape validates and the file list is
+     * D-102: a mixtape is accepted only when this receiver asked for them, its mixtape validates and the file list is
      * exactly its tracks. Everything else is a protocol error. Returns the manifest with the normalized mixtape.
      */
     private fun checkMixtape(manifest: Manifest, hello: Hello): Manifest {

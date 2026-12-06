@@ -280,7 +280,7 @@ suspend fun scanMediaFiles(context: Context, paths: List<String>) {
 private const val MEDIA_SCAN_TIMEOUT_MS = 60_000L
 private const val MEDIA_SCAN_PER_FILE_MS = 50L
 
-/** D-97 sender: the scoped offer for one playlist, served by the same server, pairing and encryption as a library sync. */
+/** D-102 sender: the scoped offer for one playlist, served by the same server, pairing and encryption as a library sync. */
 class AndroidMixtapeSenderFactory(
     private val builder: SenderManifestBuilder,
     private val sessions: AndroidSenderSessionFactory,
@@ -292,7 +292,7 @@ class AndroidMixtapeSenderFactory(
     }
 }
 
-/** D-97 receiver: adds the mixtape as a new playlist; existing playlists are only read (names). */
+/** D-102 receiver: adds the mixtape as a new playlist; existing playlists are only read (names). */
 class AndroidMixtapePlaylists(private val playlists: PlaylistRepository) : MixtapePlaylists {
     override suspend fun existingNames(): Set<String> = playlists.playlists.first().mapTo(HashSet()) { it.name }
 

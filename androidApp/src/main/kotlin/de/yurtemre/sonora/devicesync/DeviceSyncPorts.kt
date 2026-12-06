@@ -33,7 +33,7 @@ fun interface SenderSessionFactory {
     suspend fun start(deviceName: String): SenderSession
 }
 
-/** Sender side of a mixtape handoff (D-97): the same session as [SenderSessionFactory], but offering one playlist. */
+/** Sender side of a mixtape handoff (D-102): the same session as [SenderSessionFactory], but offering one playlist. */
 fun interface MixtapeSenderFactory {
     /** Builds the scoped offer for [playlistId], starts the server and advertises it. Throws when it cannot start. */
     suspend fun start(deviceName: String, playlistId: String, sleeve: MixtapeSleeve): SenderSession

@@ -176,7 +176,7 @@ class DeviceSyncServer(
             socket.soTimeout = requestTimeoutMs
             val manifest = manifestProvider()
             if (manifest.mixtape != null) {
-                // D-97: a mixtape goes only to a receiver that said it understands one, and only when the file list is
+                // D-102: a mixtape goes only to a receiver that said it understands one, and only when the file list is
                 // exactly the mixtape's tracks. An older receiver gets a clean error instead of a file list it would
                 // treat as a library.
                 if (!hello.mixtape) {
@@ -232,7 +232,7 @@ class DeviceSyncServer(
                 }
                 is Frame.FetchFrame -> {
                     if (mixtapeOnly && frame.value.ids.any { it !in byId }) {
-                        // Scoped (D-97): one id outside the mixtape ends the session before any byte is sent.
+                        // Scoped (D-102): one id outside the mixtape ends the session before any byte is sent.
                         channel.send(Frame.Error(ErrorFrame(ERROR_UNKNOWN_FILE, "Not part of the mixtape")))
                         throw DeviceSyncProtocolException("Fetch outside the mixtape")
                     }
@@ -352,7 +352,7 @@ class DeviceSyncServer(
         const val ERROR_UNKNOWN_FILE = "unknown_file"
         const val ERROR_READ_FAILED = "read_failed"
         const val ERROR_UNEXPECTED_FRAME = "unexpected_frame"
-        /** The receiver's HELLO did not announce mixtape support (D-97). */
+        /** The receiver's HELLO did not announce mixtape support (D-102). */
         const val ERROR_MIXTAPE_UNSUPPORTED = "mixtape_unsupported"
         /** The sender's mixtape offer is inconsistent (never sent by this app). */
         const val ERROR_MIXTAPE_INVALID = "mixtape_invalid"

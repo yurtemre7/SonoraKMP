@@ -36,7 +36,7 @@ import de.yurtemre.sonora.ui.screens.settings.SettingsRow
 import de.yurtemre.sonora.ui.screens.settings.SettingsScaffold
 
 /**
- * The typographic sleeve (D-97): title, note and "From <name>" set as plain text on a card. [fallbackTitle] (the
+ * The typographic sleeve (D-102): title, note and "From <name>" set as plain text on a card. [fallbackTitle] (the
  * playlist name) stands in when the sender left the title empty. Never rendered as markup.
  */
 @Composable

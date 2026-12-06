@@ -76,7 +76,7 @@ class DeviceSyncController(
     private val service: DeviceSyncServiceStarter,
     /** Called once a sender accepted this phone (the receiver side): remembers it for faster searches. */
     private val onConnected: (SyncTarget) -> Unit = {},
-    /** Sender side of a mixtape handoff (D-97); null = this build cannot send mixtapes. */
+    /** Sender side of a mixtape handoff (D-102); null = this build cannot send mixtapes. */
     private val mixtapeSenders: MixtapeSenderFactory? = null,
     /** Receiver side of a mixtape handoff; null = mixtapes are not announced in HELLO, so a sender never offers one. */
     private val mixtapePlaylists: MixtapePlaylists? = null,
@@ -117,7 +117,7 @@ class DeviceSyncController(
     fun startSending() = startSender { senders.start(it) }
 
     /**
-     * Sender role for one playlist (D-97): like [startSending] but the server offers only [playlistId]'s songs as a
+     * Sender role for one playlist (D-102): like [startSending] but the server offers only [playlistId]'s songs as a
      * mixtape with [sleeve]. False when this build has no mixtape sender.
      */
     fun startSendingMixtape(playlistId: String, sleeve: MixtapeSleeve): Boolean {
@@ -224,7 +224,7 @@ class DeviceSyncController(
     }
 
     /**
-     * Accepts the offered mixtape (D-97) and starts receiving it. Refuses (false) unless an offer with a writable
+     * Accepts the offered mixtape (D-102) and starts receiving it. Refuses (false) unless an offer with a writable
      * destination is showing and its songs fit the free space with the 200 MB margin. Until this call nothing has
      * been written; [cancel] declines.
      */
@@ -346,7 +346,7 @@ class DeviceSyncController(
         }
     }
 
-    /** Shows the confirm screen for a mixtape offer; nothing is written yet (D-97). */
+    /** Shows the confirm screen for a mixtape offer; nothing is written yet (D-102). */
     private suspend fun offerMixtape(gen: Int, m: Manifest) {
         // The client already checked this; a fake or future client must not skip it.
         val offer = (MixtapeValidator.validate(m.mixtape ?: return) as? MixtapeResult.Valid)?.manifest

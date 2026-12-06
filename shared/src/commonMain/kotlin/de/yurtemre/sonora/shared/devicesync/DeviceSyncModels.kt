@@ -50,7 +50,7 @@ data class Hello(
     val protocol: Int,
     val deviceId: String,
     val deviceName: String,
-    /** The receiver understands mixtape offers (D-97). Peers that predate it omit the key, so it reads as false. */
+    /** The receiver understands mixtape offers (D-102). Peers that predate it omit the key, so it reads as false. */
     val mixtape: Boolean = false,
 )
 
@@ -62,7 +62,7 @@ data class Manifest(
     val bundle: SyncBundle,
     val files: List<ManifestFile>,
     /**
-     * Set only for a mixtape offer (D-97): [files] are then exactly the mixtape's tracks (id = track index) and
+     * Set only for a mixtape offer (D-102): [files] are then exactly the mixtape's tracks (id = track index) and
      * [bundle] is empty and ignored. A sender sets it only for a receiver whose HELLO said `mixtape = true`.
      */
     val mixtape: MixtapeManifest? = null,

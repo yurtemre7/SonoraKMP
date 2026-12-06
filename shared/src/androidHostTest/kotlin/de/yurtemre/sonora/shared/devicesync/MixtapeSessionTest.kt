@@ -24,7 +24,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 
-/** D-97: mixtape offers over the real server and client on loopback (pairing and encryption unchanged). */
+/** D-102: mixtape offers over the real server and client on loopback (pairing and encryption unchanged). */
 class MixtapeSessionTest {
     private class MemorySource(private val data: Map<Int, ByteArray>) : SyncFileSource {
         val opened: MutableList<Int> = Collections.synchronizedList(mutableListOf())
