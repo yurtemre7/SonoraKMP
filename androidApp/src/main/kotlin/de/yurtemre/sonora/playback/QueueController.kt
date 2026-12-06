@@ -392,7 +392,7 @@ class QueueController(
     private fun toMediaItem(uid: Long, song: Song, playlistId: String?): MediaItem {
         // Folder-scan songs also have positive ids, so only fall back to MediaStore when the file is unreadable.
         val file = File(song.filePath)
-        val uri = if (file.canRead() || song.id <= 0) Uri.fromFile(file)
+        val uri = if (usesFileUri(file.canRead(), song.id)) Uri.fromFile(file)
         else ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, song.id)
         val art = song.artworkPath?.let(::File)?.takeIf { it.isFile }
         val extras = Bundle().apply {
@@ -442,6 +442,13 @@ class QueueController(
 
     companion object {
         const val ID_PREFIX = "q:"
+
+        /**
+         * Whether a queue item plays from the song's file path (true) or from the MediaStore content URI of its id.
+         * Virtual CUE tracks have negative ids that MediaStore does not know, so they always use the file of their
+         * album image (D-82 cue clipping then selects the track's range); ids of 0 or less never reach MediaStore.
+         */
+        internal fun usesFileUri(fileReadable: Boolean, songId: Long): Boolean = fileReadable || songId <= 0
         const val PREPEND = 10
         const val APPEND = 30
         const val SLIDE_AHEAD = 10

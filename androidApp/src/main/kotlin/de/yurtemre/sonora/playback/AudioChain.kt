@@ -28,5 +28,25 @@ class AudioChain(
     companion object {
         /** Process-wide chain used by [PlayerFactory]. */
         val shared: AudioChain = AudioChain()
+
+        /**
+         * A chain for the short-lived crossfade tail player (a processor instance serves one player only): the same
+         * processor types in the same order as [source], each a fresh instance. The EQ and crossfeed instances start
+         * with the profile and strength [source] has right now, so the outgoing track sounds the same during the fade;
+         * the gain stage is a fresh per-item gain processor. A processor type this function does not know is left out
+         * (it cannot be copied safely).
+         */
+        fun forTail(source: AudioChain = shared): AudioChain {
+            val gains = GainSchedule()
+            val copies = source.snapshot().mapNotNull { p ->
+                when (p) {
+                    is SonoraGainProcessor -> gains.processor
+                    is ParametricEqProcessor -> ParametricEqProcessor().also { it.profile = p.profile }
+                    is CrossfeedProcessor -> CrossfeedProcessor().also { it.strength = p.strength }
+                    else -> null
+                }
+            }
+            return AudioChain(gains, if (gains.processor in copies) copies else listOf(gains.processor) + copies)
+        }
     }
 }

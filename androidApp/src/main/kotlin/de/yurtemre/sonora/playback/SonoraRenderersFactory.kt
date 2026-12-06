@@ -29,6 +29,9 @@ class SonoraRenderersFactory(
 ) : DefaultRenderersFactory(context) {
     init {
         setExtensionRendererMode(EXTENSION_RENDERER_MODE_ON)
+        // A platform decoder that fails to initialise falls back to the next decoder (then the extension renderer)
+        // instead of ending playback with an error.
+        setEnableDecoderFallback(true)
     }
 
     override fun buildAudioSink(

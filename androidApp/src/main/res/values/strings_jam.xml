@@ -169,4 +169,16 @@
     </plurals>
     <string name="jam_recap_save_none">None of these songs are on this phone.</string>
     <string name="jam_recap_save_failed">Could not save the playlist.</string>
+    <string name="jam_common_title">Common ground</string>
+    <string name="jam_common_switch">Songs we all have</string>
+    <string name="jam_common_switch_host">Off by default. Guests can then opt in too. Phones compare only salted hashes of title and artist, on this network, and nothing is saved.</string>
+    <string name="jam_common_switch_guest">Off by default. Your phone sends only salted hashes of your songs\' title and artist to this Jam, on this network, and nothing is saved.</string>
+    <string name="jam_common_not_offered">The host has not turned on Common ground for this Jam.</string>
+    <string name="jam_common_waiting_host">Waiting for a guest to opt in.</string>
+    <string name="jam_common_waiting_guest">Waiting for the other phones to opt in.</string>
+    <plurals name="jam_common_count">
+        <item quantity="one">%1$d song everyone has, compared across %2$d phones</item>
+        <item quantity="other">%1$d songs everyone has, compared across %2$d phones</item>
+    </plurals>
+    <string name="jam_common_queue">Queue them all</string>
 </resources>

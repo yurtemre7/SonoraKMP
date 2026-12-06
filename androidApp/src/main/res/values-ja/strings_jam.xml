@@ -164,4 +164,15 @@
     </plurals>
     <string name="jam_recap_save_none">これらの曲はこのスマートフォンにありません。</string>
     <string name="jam_recap_save_failed">プレイリストを保存できませんでした。</string>
+    <string name="jam_common_title">共通の曲</string>
+    <string name="jam_common_switch">みんなが持っている曲</string>
+    <string name="jam_common_switch_host">初期設定はオフです。オンにするとゲストも参加を選べます。このネットワーク内で、曲名とアーティスト名のソルト付きハッシュだけを比較し、何も保存されません。</string>
+    <string name="jam_common_switch_guest">初期設定はオフです。このネットワーク内で、曲名とアーティスト名のソルト付きハッシュだけをこのジャムに送り、何も保存されません。</string>
+    <string name="jam_common_not_offered">このジャムではホストが共通の曲をオンにしていません。</string>
+    <string name="jam_common_waiting_host">ゲストの参加を待っています。</string>
+    <string name="jam_common_waiting_guest">ほかの端末の参加を待っています。</string>
+    <plurals name="jam_common_count">
+        <item quantity="other">%2$d台で比べて、みんなが持っている曲は%1$d曲</item>
+    </plurals>
+    <string name="jam_common_queue">すべてキューに追加</string>
 </resources>
