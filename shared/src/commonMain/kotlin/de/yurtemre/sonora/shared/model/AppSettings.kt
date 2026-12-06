@@ -75,7 +75,7 @@ data class AppSettings(
     val jamSpeakerDelayMs: Int = 0,
     /**
      * Keeps looking for Jams and Device sync senders on the Wi-Fi while the app is open (and the local network is
-     * allowed), so their screens list them at once (one switch for both, D-96; the key kept its Jam-era name). Per device (native-only, deliberately not in backups).
+     * allowed), so their screens list them at once (one switch for both, D-99; the key kept its Jam-era name). Per device (native-only, deliberately not in backups).
      */
     val jamWarmDiscovery: Boolean = true,
     /** Months of play history (`play_events`) kept, one of [PLAY_EVENT_RETENTION_OPTIONS]; 0 = forever (native-only, not in backups). */

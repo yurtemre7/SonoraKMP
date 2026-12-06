@@ -68,7 +68,7 @@ val appModule = module {
     single { DeviceSyncDiscovery(androidContext()) }
     single(named("sync_peers")) { RememberedPeers(FilePeerStore(File(androidContext().filesDir, "remembered_sync.txt"))) }
     single(named("jam_peers")) { RememberedPeers(FilePeerStore(File(androidContext().filesDir, "remembered_jam.txt"))) }
-    // One shared search for senders (D-96): the receiver screen and the optional background warm-up. Remembered
+    // One shared search for senders (D-99): the receiver screen and the optional background warm-up. Remembered
     // senders that still answer a TCP connect are listed at once; nothing is sent to them.
     single {
         val peers = get<RememberedPeers>(named("sync_peers"))

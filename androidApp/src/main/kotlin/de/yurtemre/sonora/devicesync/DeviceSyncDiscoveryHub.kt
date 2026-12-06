@@ -5,7 +5,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 /**
- * The shared LAN search for device sync senders (D-96): the receiver screen ([discover], through
+ * The shared LAN search for device sync senders (D-99): the receiver screen ([discover], through
  * [HubSenderDiscovery]) and the optional background warm-up ([warm]) hold one [DiscoveryHub] search, so the senders
  * (and the remembered ones that still answer) are already listed when the screen opens.
  */

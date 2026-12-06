@@ -46,7 +46,7 @@ fun SettingsConnectRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {}) 
             )
         }
 
-        // One switch for both Jam and Device sync (stored as jam_warm_discovery since it began with the Jam, D-96).
+        // One switch for both Jam and Device sync (stored as jam_warm_discovery since it began with the Jam, D-99).
         settingsHeader("nearby") { stringResource(R.string.settings_section_nearby) }
         item(key = "jam_warm_discovery") {
             SwitchRow(
