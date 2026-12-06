@@ -1,6 +1,8 @@
 package de.yurtemre.sonora.di
 
 import de.yurtemre.sonora.BuildConfig
+import de.yurtemre.sonora.alarm.AlarmScheduler
+import de.yurtemre.sonora.alarm.AlarmStore
 import de.yurtemre.sonora.devicesync.AndroidDeviceName
 import de.yurtemre.sonora.devicesync.AndroidReceiverLibrary
 import de.yurtemre.sonora.devicesync.AndroidReceiverStorage
@@ -63,6 +65,10 @@ import org.koin.dsl.module
  */
 val appModule = module {
     single { AppInfo("${BuildConfig.VERSION_NAME}+${BuildConfig.VERSION_CODE}") }
+
+    // Wake-up alarm (roadmap 50): its own small file, not in backups; one exact system alarm armed by the scheduler.
+    single { AlarmStore(AlarmStore.fileIn(androidContext())) }
+    single { AlarmScheduler(androidContext(), get()) }
 
     // Device sync (DSYNC-01..13)
     single { DeviceSyncDiscovery(androidContext()) }

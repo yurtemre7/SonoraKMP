@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import coil3.SingletonImageLoader
+import de.yurtemre.sonora.alarm.AlarmScheduler
 import de.yurtemre.sonora.locale.AppLocales
 import de.yurtemre.sonora.playback.api.PlaybackConnection
 import de.yurtemre.sonora.shared.db.ArtistImageDao
@@ -61,6 +62,7 @@ class AppWiper(
             library.clearAll()
 
             val app = context.applicationContext
+            AlarmScheduler.wipe(app) // alarms file + the armed system alarm
             File(app.filesDir, "playlist_covers").deleteRecursively()
             File(app.filesDir, "embedded_art").deleteRecursively()
             app.cacheDir.listFiles()?.forEach { it.deleteRecursively() }

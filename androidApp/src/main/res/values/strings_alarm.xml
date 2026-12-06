@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="alarm_title">Wake-up alarm</string>
+    <string name="alarm_hub_off">No alarm set</string>
+    <string name="alarm_hub_next">Next: %1$s</string>
+    <string name="alarm_explainer">Wake up to your own music. SonoraKMP sets one exact alarm with the system clock, so nothing runs in the background and no extra permission is needed to ring. Alarms stay on this device and are not part of backups.</string>
+    <string name="alarm_empty_title">No alarms yet</string>
+    <string name="alarm_empty_subtitle">Add an alarm to wake up to a song, a playlist or an album.</string>
+    <string name="alarm_add">Add alarm</string>
+    <string name="alarm_new_title">New alarm</string>
+    <string name="alarm_edit_title">Edit alarm</string>
+    <string name="alarm_section_alarms">Alarms</string>
+    <string name="alarm_section_permissions">Permissions</string>
+    <string name="alarm_switch_description">Alarm at %1$s</string>
+    <string name="alarm_next_ring">Rings in %1$s</string>
+    <string name="alarm_duration_days_hours">%1$d d %2$d h</string>
+    <string name="alarm_duration_hours_minutes">%1$d h %2$d min</string>
+    <string name="alarm_duration_minutes">%1$d min</string>
+    <string name="alarm_duration_less_than_minute">less than a minute</string>
+
+    <string name="alarm_repeat">Repeat</string>
+    <string name="alarm_repeat_once">Once</string>
+    <string name="alarm_repeat_daily">Every day</string>
+    <string name="alarm_repeat_weekdays">Weekdays</string>
+    <string name="alarm_repeat_weekend">Weekends</string>
+    <string name="alarm_label">Label (optional)</string>
+    <string name="alarm_set_time">Time</string>
+
+    <string name="alarm_source">Wake me with</string>
+    <string name="alarm_source_default">System alarm sound</string>
+    <string name="alarm_source_song">Song</string>
+    <string name="alarm_source_playlist">Playlist</string>
+    <string name="alarm_source_album">Album</string>
+    <string name="alarm_source_song_value">Song: %1$s</string>
+    <string name="alarm_source_playlist_value">Playlist: %1$s</string>
+    <string name="alarm_source_album_value">Album: %1$s</string>
+    <string name="alarm_source_missing">Not found in your library. The system alarm sound rings instead.</string>
+    <string name="alarm_pick_song">Pick a song</string>
+    <string name="alarm_pick_playlist">Pick a playlist</string>
+    <string name="alarm_pick_album">Pick an album</string>
+    <string name="alarm_pick_search">Search</string>
+    <string name="alarm_pick_empty">Nothing to pick yet.</string>
+    <string name="alarm_fade_in">Gentle fade-in</string>
+    <string name="alarm_snooze_length">Snooze length</string>
+    <string name="alarm_delete_title">Delete this alarm?</string>
+
+    <string name="alarm_perm_notifications_title">Show the alarm when it rings</string>
+    <string name="alarm_perm_notifications_body">So the ringing alarm can show Snooze and Dismiss. Without it the alarm still rings, but you can only stop it from inside the app.</string>
+    <string name="alarm_perm_notifications_ok">Notifications allowed</string>
+    <string name="alarm_perm_notifications_missing">Notifications not allowed</string>
+    <string name="alarm_perm_fullscreen_title">Show the alarm on the lock screen</string>
+    <string name="alarm_perm_fullscreen_body">So the alarm opens over the lock screen when it rings. Without it you get a pop-up notification instead. Android asks you to allow this in the system settings.</string>
+    <string name="alarm_perm_fullscreen_ok">Lock screen display allowed</string>
+    <string name="alarm_perm_fullscreen_missing">Lock screen display not allowed</string>
+    <string name="alarm_perm_allow">Continue</string>
+    <string name="alarm_perm_not_now">Not now</string>
+    <string name="alarm_battery_note">Some phone makers stop apps in the background and can silence an alarm. If yours does, allow SonoraKMP to run in the background under Settings, Playback, Keep playback alive.</string>
+
+    <string name="alarm_channel_name">Wake-up alarm</string>
+    <string name="alarm_channel_description">Shows the alarm while it rings, with Snooze and Dismiss.</string>
+    <string name="alarm_notification_title">Wake-up alarm</string>
+    <string name="alarm_action_snooze">Snooze</string>
+    <string name="alarm_action_dismiss">Dismiss</string>
+    <string name="alarm_ring_snooze_for">Snooze %1$d min</string>
+    <string name="alarm_ringing_screen_label">Alarm ringing</string>
+
+    <string name="settings_perm_alarm_title">Wake-up alarm</string>
+    <string name="settings_perm_alarm_body">Rings your alarm at the exact minute you set, using the system alarm clock (no extra exact-alarm permission). Running at startup re-arms it after the phone restarts, and showing on the lock screen opens the ringing alarm over the lock screen. Alarms are stored only on this device and are not part of backups.</string>
+</resources>

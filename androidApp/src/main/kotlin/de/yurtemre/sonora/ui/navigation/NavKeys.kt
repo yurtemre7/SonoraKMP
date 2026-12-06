@@ -52,6 +52,8 @@ enum class LibraryTab { Songs, Albums, Artists, Playlists;
 @Serializable data object SettingsInterruptions : NavKey
 @Serializable data object SettingsSleepTimer : NavKey
 @Serializable data object SettingsBattery : NavKey
+/** Playback > Wake-up alarm: the alarm list and editor. */
+@Serializable data object SettingsAlarm : NavKey
 @Serializable data object SettingsGeneral : NavKey
 @Serializable data object SettingsConnect : NavKey
 @Serializable data object SettingsData : NavKey
