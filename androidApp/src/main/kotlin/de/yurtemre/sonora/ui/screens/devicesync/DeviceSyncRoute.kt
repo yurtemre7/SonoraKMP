@@ -77,7 +77,8 @@ fun DeviceSyncRoute(onBack: () -> Unit, mixtape: MixtapeRequest? = null) {
         }
     }
 
-    fun start(role: SyncRole) = when (role) {
+    fun start(role: SyncRole) {
+        when (role) {
         SyncRole.Send -> if (mixtape != null && !mixtapeUsed) {
             // Never falls back to a full library sync: a mixtape is scoped to its playlist.
             mixtapeUsed = true
@@ -86,6 +87,7 @@ fun DeviceSyncRoute(onBack: () -> Unit, mixtape: MixtapeRequest? = null) {
             controller.startSending()
         }
         SyncRole.Receive -> controller.startReceiving()
+    }
     }
 
     // Android 17+: no discovery or connection to the other phone without the local network grant (required).

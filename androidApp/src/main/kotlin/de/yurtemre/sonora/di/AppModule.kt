@@ -6,6 +6,8 @@ import de.yurtemre.sonora.devicesync.AndroidReceiverLibrary
 import de.yurtemre.sonora.devicesync.AndroidReceiverStorage
 import de.yurtemre.sonora.devicesync.AndroidReplacedFileDeleter
 import de.yurtemre.sonora.devicesync.AndroidSenderDiscovery
+import de.yurtemre.sonora.devicesync.AndroidMixtapePlaylists
+import de.yurtemre.sonora.devicesync.AndroidMixtapeSenderFactory
 import de.yurtemre.sonora.devicesync.AndroidSenderSessionFactory
 import de.yurtemre.sonora.devicesync.DestinationFolder
 import de.yurtemre.sonora.devicesync.DeviceSyncClientAdapter
@@ -78,7 +80,7 @@ val appModule = module {
             scope = get(),
             senders = senderSessions,
             mixtapeSenders = AndroidMixtapeSenderFactory(manifestBuilder, senderSessions),
-            mixtapePlaylists = AndroidMixtapePlaylists(get()),
+            mixtapePlaylists = AndroidMixtapePlaylists(get<de.yurtemre.sonora.shared.repo.api.PlaylistRepository>()),
             clients = { DeviceSyncClientAdapter() },
             discovery = AndroidSenderDiscovery(get(), get<RememberedPeers>(named("sync_peers"))),
             storage = AndroidReceiverStorage(
