@@ -11,7 +11,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 /**
- * Real-time spectrum analysis for the Now Playing visualizer (see D-96 in docs/SPEC.md). Mono samples go in through
+ * Real-time spectrum analysis for the Now Playing visualizer (see D-97 in docs/SPEC.md). Mono samples go in through
  * [feed]; every [hop] samples a Hann-windowed [fftSize] FFT is taken, its power is summed into [bandCount]
  * log-spaced bands between [minHz] and [maxHz], converted to dBFS (with a pink-ish [tiltDbPerOctave] around 1 kHz so
  * the highs are not always flat), mapped to 0..1 over [floorDb]..0 dBFS and smoothed with a fast attack and a slower

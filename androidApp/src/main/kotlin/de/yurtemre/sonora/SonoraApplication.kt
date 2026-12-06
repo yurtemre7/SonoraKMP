@@ -30,7 +30,7 @@ class SonoraApplication : Application() {
         // The audio chain is read once when the sink is built: register processors before any player exists.
         AudioChain.shared.register(ParametricEqProcessor.shared)
         AudioChain.shared.register(CrossfeedProcessor.shared) // after the EQ: gain, parametric EQ, crossfeed
-        AudioChain.shared.register(SpectrumTapProcessor.shared) // last: the visualizer sees what is heard (D-96)
+        AudioChain.shared.register(SpectrumTapProcessor.shared) // last: the visualizer sees what is heard (D-97)
         startKoin {
             androidContext(this@SonoraApplication)
             modules(sharedModule, appModule, playbackModule)
