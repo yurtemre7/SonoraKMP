@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mixtape_receive_title">%2$s からのミックステープ「%1$s」を受け取りますか？</string>
+    <plurals name="mixtape_receive_summary">
+        <item quantity="other">%1$d 曲、%2$d MB</item>
+    </plurals>
+    <string name="mixtape_receive_note">受け取るまで何も書き込まれません。既存のプレイリストやファイルはそのままで、ミックステープは専用フォルダに新しいプレイリストとして追加されます。</string>
+    <string name="mixtape_receive_accept">受け取る</string>
+    <string name="mixtape_receive_decline">断る</string>
+    <string name="mixtape_sleeve_from">%1$s より</string>
+    <string name="mixtape_error_invalid">曲のリストが正しくないため、このミックステープは受け取れません。</string>
+</resources>
