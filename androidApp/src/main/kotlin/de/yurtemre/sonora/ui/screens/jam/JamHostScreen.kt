@@ -60,6 +60,8 @@ internal fun JamHostScreen(
     onCanAdd: (Boolean) -> Unit,
     onCanControl: (Boolean) -> Unit,
     onNewCode: () -> Unit,
+    onCommonGround: (Boolean) -> Unit,
+    onQueueCommon: () -> Unit,
     onEnd: () -> Unit,
     onBack: () -> Unit,
 ) {
@@ -123,6 +125,8 @@ internal fun JamHostScreen(
         item(key = "permissions") {
             JamPermissionRows(state.settings.guestsCanAdd, onCanAdd, state.settings.guestsCanControl, onCanControl)
         }
+
+        commonGroundSection(state.commonGround, isHost = true, canQueue = true, onToggle = onCommonGround, onQueue = onQueueCommon)
 
         item(key = "actions") {
             ActionsRow {
