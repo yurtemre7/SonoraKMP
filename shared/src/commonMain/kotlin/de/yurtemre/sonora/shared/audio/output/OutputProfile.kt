@@ -31,7 +31,8 @@ data class OutputProfile(
     val eqEnabled: Boolean = false,
     val eqProfile: String? = null,
     val crossfeed: CrossfeedStrength = CrossfeedStrength.Off,
-    val preampDb: Double = 0.0,
+    /** Gain-stage preamp for this output; null = inherit the global ReplayGain preamp. */
+    val preampDb: Double? = null,
     val volumeCap: Double = 1.0,
 )
 
@@ -66,14 +67,14 @@ object OutputProfiles {
 
     /** Overlays [profile] on the global [settings]; a null profile returns the globals unchanged. */
     fun resolve(settings: AppSettings, profile: OutputProfile?): ResolvedAudio {
-        if (profile == null) return ResolvedAudio(settings, 0.0, 1.0)
+        if (profile == null) return ResolvedAudio(settings, clampPreamp(settings.replayGainPreampDb), 1.0)
         val overlaid = settings.copy(
             parametricEqEnabled = profile.eqEnabled,
             parametricEqProfile = profile.eqProfile ?: settings.parametricEqProfile,
             crossfeedStrength = profile.crossfeed,
             crossfeedHeadphonesOnly = false, // the profile is already per output
         )
-        return ResolvedAudio(overlaid, clampPreamp(profile.preampDb), clampCap(profile.volumeCap))
+        return ResolvedAudio(overlaid, clampPreamp(profile.preampDb ?: settings.replayGainPreampDb), clampCap(profile.volumeCap))
     }
 
     /** A profile that captures the current global sound settings for [key]. */

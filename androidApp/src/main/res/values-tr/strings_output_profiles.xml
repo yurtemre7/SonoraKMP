@@ -9,6 +9,7 @@
     <string name="output_profiles_eq_title">Parametrik EQ</string>
     <string name="output_profiles_preamp_title">Ön yükseltme</string>
     <string name="output_profiles_preamp_value">%1$+d dB</string>
+    <string name="output_profiles_preamp_global">Genel</string>
     <string name="output_profiles_cap_title">Ses sınırı</string>
     <string name="output_profiles_cap_none">Sınır yok</string>
     <string name="output_profiles_cap_value">%%%1$d</string>

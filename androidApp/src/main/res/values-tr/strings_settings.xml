@@ -147,6 +147,9 @@
     <string name="settings_replay_gain_off">Kapalı</string>
     <string name="settings_replay_gain_track">Parça</string>
     <string name="settings_replay_gain_album">Albüm</string>
+    <string name="settings_replay_gain_preamp">ReplayGain ön yükseltmesi</string>
+    <string name="settings_replay_gain_preamp_subtitle">Dengelemeden sonra tüm şarkıları yükseltir veya kısar. Yüksek değer bozulmaya yol açabilir; tepeleri bir sınırlayıcı tutar. Bir çıkış profili bunu geçersiz kılabilir.</string>
+    <string name="settings_replay_gain_preamp_value">%1$+.1f dB</string>
     <string name="settings_pause_on_duck">Bildirimde duraklat</string>
     <string name="settings_pause_on_duck_subtitle">Başka bir uygulama kısaca konuşunca sesi kısmak yerine duraklat</string>
     <string name="settings_pause_on_disconnect">Kulaklık çıkınca duraklat</string>

@@ -9,6 +9,7 @@
     <string name="output_profiles_eq_title">Parametric EQ</string>
     <string name="output_profiles_preamp_title">Preamp</string>
     <string name="output_profiles_preamp_value">%1$+d dB</string>
+    <string name="output_profiles_preamp_global">Global</string>
     <string name="output_profiles_cap_title">Volume cap</string>
     <string name="output_profiles_cap_none">No cap</string>
     <string name="output_profiles_cap_value">%1$d%%</string>

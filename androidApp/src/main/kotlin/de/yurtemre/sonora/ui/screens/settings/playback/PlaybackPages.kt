@@ -17,7 +17,18 @@ import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.VolumeDown
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import de.yurtemre.sonora.shared.audio.GainMath
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -77,6 +88,9 @@ fun SettingsSoundRoute(onBack: () -> Unit, onOpenOutputProfiles: () -> Unit = {}
                 onSelect = { save { setReplayGainMode(it) } },
                 label = { replayGainLabel(it) },
             )
+        }
+        item(key = "replay_gain_preamp") {
+            PreampSlider(s.replayGainPreampDb) { save { setReplayGainPreampDb(it) } }
         }
         item(key = "scan_loudness") {
             SwitchRow(
@@ -302,3 +316,30 @@ internal fun crossfeedLabel(strength: CrossfeedStrength): String = stringResourc
         CrossfeedStrength.High -> R.string.crossfeed_high
     },
 )
+
+/** Global ReplayGain preamp: -12..+12 dB in 0.5 dB steps, written when the finger lifts (an output profile can override it). */
+@Composable
+private fun PreampSlider(valueDb: Double, onCommit: (Double) -> Unit) {
+    var live by remember(valueDb) { mutableFloatStateOf(valueDb.toFloat()) }
+    val steps = ((GainMath.PREAMP_MAX_DB - GainMath.PREAMP_MIN_DB) / 0.5).toInt() - 1
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+        Text(stringResource(R.string.settings_replay_gain_preamp), style = MaterialTheme.typography.titleMedium)
+        Text(
+            stringResource(R.string.settings_replay_gain_preamp_subtitle),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            stringResource(R.string.settings_replay_gain_preamp_value, live.toDouble()),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary,
+        )
+        Slider(
+            value = live,
+            onValueChange = { live = it },
+            onValueChangeFinished = { onCommit(live.toDouble()) },
+            valueRange = GainMath.PREAMP_MIN_DB.toFloat()..GainMath.PREAMP_MAX_DB.toFloat(),
+            steps = steps,
+        )
+    }
+}
