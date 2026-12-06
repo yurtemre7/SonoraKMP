@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.BatterySaver
 import androidx.compose.material.icons.rounded.DeleteSweep
@@ -52,6 +53,8 @@ private val PermissionCards = listOf(
     PrivacyCard("jam", Icons.Rounded.Devices, R.string.settings_perm_jam_title, R.string.settings_perm_jam_body),
     // REQUEST_IGNORE_BATTERY_OPTIMIZATIONS (optional, only when requested from Keep playback alive)
     PrivacyCard("battery", Icons.Rounded.BatterySaver, R.string.settings_perm_battery_title, R.string.settings_perm_battery_body),
+    // RECEIVE_BOOT_COMPLETED, USE_FULL_SCREEN_INTENT (wake-up alarm; AlarmManager.setAlarmClock needs no exact-alarm permission)
+    PrivacyCard("alarm", Icons.Rounded.Alarm, R.string.settings_perm_alarm_title, R.string.settings_perm_alarm_body),
     // REQUEST_INSTALL_PACKAGES
     PrivacyCard("install", Icons.Rounded.InstallMobile, R.string.settings_perm_install_title, R.string.settings_perm_install_body),
 )
