@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notes_group">Kapak notları</string>
+    <string name="notes_add_here">Buraya not ekle</string>
+    <string name="notes_add_at">Zaman yazarak ekle</string>
+    <string name="notes_hint_empty">Bu şarkının belirli bir anına iliştirilen özel notlar. Şarkıyı çalıp mevcut konuma not ekleyin ya da bir zaman yazın. Notlar yalnızca bu cihazda kalır.</string>
+    <string name="notes_hint_private">Notlar özeldir ve yalnızca bu cihazda kalır. Yedeklere dahil edilmez.</string>
+    <string name="notes_dialog_new">Yeni kapak notu</string>
+    <string name="notes_dialog_edit">Kapak notunu düzenle</string>
+    <string name="notes_field_time">Zaman (dk:sn)</string>
+    <string name="notes_field_text">Not</string>
+    <string name="notes_counter">%1$d / %2$d</string>
+    <string name="notes_time_invalid">1:23 gibi bir zaman girin</string>
+    <string name="notes_saved">Not kaydedildi</string>
+    <string name="notes_deleted">Not silindi</string>
+    <string name="notes_limit">Not kaydedilemedi. Bir şarkıda en fazla %1$d not olabilir.</string>
+    <string name="notes_edit_action">%1$s konumundaki notu düzenle</string>
+    <string name="notes_ticks_description">Bu şarkıda %1$d kapak notu var. Okumak için bir işarete dokunun.</string>
+    <string name="notes_tick_title">%1$s konumundaki not</string>
+    <string name="notes_jump">Oraya git</string>
+    <string name="notes_close">Kapat</string>
+</resources>

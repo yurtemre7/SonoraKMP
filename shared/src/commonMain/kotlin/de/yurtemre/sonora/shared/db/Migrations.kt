@@ -91,6 +91,19 @@ val MIGRATION_8_9: Migration = object : Migration(8, 9) {
     }
 }
 
+/** v10 adds `liner_notes` (private time-anchored notes). New table, so no existing row is touched. */
+val MIGRATION_9_10: Migration = object : Migration(9, 10) {
+    override fun migrate(connection: SQLiteConnection) {
+        connection.execSQL(
+            "CREATE TABLE IF NOT EXISTS `liner_notes` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`song_id` INTEGER NOT NULL, `file_path` TEXT NOT NULL, `position_ms` INTEGER NOT NULL, " +
+                "`text` TEXT NOT NULL, `created_at` INTEGER NOT NULL)",
+        )
+        connection.execSQL("CREATE INDEX IF NOT EXISTS `index_liner_notes_song_id` ON `liner_notes` (`song_id`)")
+        connection.execSQL("CREATE INDEX IF NOT EXISTS `index_liner_notes_file_path` ON `liner_notes` (`file_path`)")
+    }
+}
+
 /** Every schema step since v1; playlists, favourites and stats are never dropped (D-68). */
 val SONORA_MIGRATIONS: Array<Migration> =
-    arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
+    arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)

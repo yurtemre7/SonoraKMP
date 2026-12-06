@@ -1,5 +1,7 @@
 package de.yurtemre.sonora.ui.components
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -31,9 +33,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -45,6 +49,8 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import de.yurtemre.sonora.R
 import de.yurtemre.sonora.shared.library.DurationFormat
+import de.yurtemre.sonora.shared.library.notes.LinerNotes
+import de.yurtemre.sonora.shared.library.notes.NoteTick
 import de.yurtemre.sonora.shared.model.SeekbarStyle
 import de.yurtemre.sonora.ui.theme.LocalReduceMotion
 import de.yurtemre.sonora.ui.theme.tabular
@@ -59,6 +65,9 @@ private const val HAPTIC_SEGMENTS = 20
  * pressed/dragged) whose track is the M3 [LinearWavyProgressIndicator] — wavy while playing, flat when paused or
  * dragging (or always flat with [SeekbarStyle.Flat], which animates nothing) — with the expressive thumb gap and an end stop indicator. Drag is local (haptic tick per 5 %),
  * [onSeek] fires once on release; elapsed / −remaining in tabular figures underneath.
+ *
+ * [markers] (liner notes, D-94) are drawn as tiny ticks in a strip above the bar; a tap or long press on the strip
+ * reports the nearest tick's note id through [onMarkerClick]. The strip exists only when there are markers.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -69,6 +78,8 @@ fun WavySeekBar(
     onSeek: (Long) -> Unit,
     modifier: Modifier = Modifier,
     style: SeekbarStyle = LocalDisplayPrefs.current.seekbarStyle,
+    markers: List<NoteTick> = emptyList(),
+    onMarkerClick: (Long) -> Unit = {},
 ) {
     val flat = style == SeekbarStyle.Flat
     val reduceMotion = LocalReduceMotion.current || flat
@@ -122,6 +133,7 @@ fun WavySeekBar(
     val stroke = remember(density) { Stroke(width = with(density) { 5.dp.toPx() }, cap = StrokeCap.Round) }
 
     Column(modifier.fillMaxWidth()) {
+        if (markers.isNotEmpty()) NoteTickStrip(markers, onMarkerClick)
         Slider(
             state = sliderState,
             onValueChange = onValueChange,
@@ -177,6 +189,52 @@ fun WavySeekBar(
                 style = style,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.semantics { contentDescription = remainingLabel },
+            )
+        }
+    }
+}
+
+private val TickStripHeight = 20.dp
+private val TickTapSlop = 24.dp
+
+/** Tiny ticks at the liner-note positions; tap or long press on the strip opens the nearest note. */
+@Composable
+private fun NoteTickStrip(markers: List<NoteTick>, onClick: (Long) -> Unit) {
+    val color = MaterialTheme.colorScheme.tertiary
+    val latest by rememberUpdatedState(markers)
+    val onClickLatest by rememberUpdatedState(onClick)
+    val description = stringResource(R.string.notes_ticks_description, markers.size)
+    val density = LocalDensity.current
+    val slop = with(density) { TickTapSlop.toPx() }
+    val inset = with(density) { ThumbSize.width.toPx() / 2 }
+    fun hit(at: Offset, width: Float) {
+        val usable = (width - 2 * inset).coerceAtLeast(1f)
+        val tick = LinerNotes.nearestTick(latest, ((at.x - inset) / usable).coerceIn(0f, 1f), usable, slop)
+        if (tick != null) onClickLatest(tick.noteId)
+    }
+    Canvas(
+        Modifier
+            .fillMaxWidth()
+            .height(TickStripHeight)
+            .semantics { contentDescription = description }
+            .pointerInput(Unit) {
+                detectTapGestures(
+                    onTap = { hit(it, size.width.toFloat()) },
+                    onLongPress = { hit(it, size.width.toFloat()) },
+                )
+            },
+    ) {
+        val usable = size.width - 2 * inset
+        val w = 2.dp.toPx()
+        val h = 10.dp.toPx()
+        val top = (size.height - h) / 2
+        markers.forEach { t ->
+            val x = inset + t.fraction * usable
+            drawRoundRect(
+                color = color,
+                topLeft = Offset(x - w / 2, top),
+                size = androidx.compose.ui.geometry.Size(w, h),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(w / 2),
             )
         }
     }

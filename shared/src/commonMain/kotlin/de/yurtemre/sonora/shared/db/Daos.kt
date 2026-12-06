@@ -378,6 +378,20 @@ interface CueDao {
 }
 
 @Dao
+interface LinerNoteDao {
+    @Query("SELECT * FROM liner_notes WHERE song_id = :songId ORDER BY position_ms, id")
+    fun observe(songId: Long): Flow<List<LinerNoteEntity>>
+
+    @Query("SELECT * FROM liner_notes WHERE id = :id") suspend fun get(id: Long): LinerNoteEntity?
+    @Query("SELECT COUNT(*) FROM liner_notes WHERE song_id = :songId") suspend fun count(songId: Long): Int
+    @Insert suspend fun insert(item: LinerNoteEntity): Long
+    @Query("UPDATE liner_notes SET position_ms = :positionMs, text = :text WHERE id = :id")
+    suspend fun update(id: Long, positionMs: Long, text: String)
+    @Query("DELETE FROM liner_notes WHERE id = :id") suspend fun delete(id: Long)
+    @Query("DELETE FROM liner_notes") suspend fun clearAll()
+}
+
+@Dao
 interface CueTrackDao {
     @Query("SELECT * FROM cue_tracks") fun observeAll(): Flow<List<CueTrackEntity>>
     @Query("SELECT * FROM cue_tracks") suspend fun getAll(): List<CueTrackEntity>
@@ -438,6 +452,13 @@ interface RelinkDao {
     @Query("UPDATE OR REPLACE song_cues SET song_id = :newId WHERE song_id = :oldId")
     suspend fun relinkCue(oldId: Long, newId: Long)
 
+    @Query("SELECT DISTINCT n.song_id AS old_id, s.id AS new_id FROM liner_notes n JOIN songs s ON s.file_path = n.file_path WHERE n.song_id != s.id AND n.song_id > 0")
+    suspend fun linerNoteRelinks(): List<IdRelink>
+
+    /** Notes have their own primary key, so moving them to the new song id never collides. */
+    @Query("UPDATE liner_notes SET song_id = :newId WHERE song_id = :oldId")
+    suspend fun relinkLinerNotes(oldId: Long, newId: Long)
+
     /** Sets the stored path of [ids]' favorites / playlist entries / stats to their library song's path (D-72). */
     @Query("UPDATE favorite_songs SET file_path = (SELECT file_path FROM songs WHERE songs.id = favorite_songs.song_id) WHERE song_id IN (:ids) AND song_id IN (SELECT id FROM songs)")
     suspend fun refreshFavoritePaths(ids: List<Long>)
@@ -462,6 +483,7 @@ interface RelinkDao {
         statsRelinks().forEach { relinkStats(it.oldId, it.newId) }
         ratingRelinks().forEach { relinkRating(it.oldId, it.newId) }
         cueRelinks().forEach { relinkCue(it.oldId, it.newId) }
+        linerNoteRelinks().forEach { relinkLinerNotes(it.oldId, it.newId) }
         backfillPlaylistPaths()
         backfillStatsPaths()
     }

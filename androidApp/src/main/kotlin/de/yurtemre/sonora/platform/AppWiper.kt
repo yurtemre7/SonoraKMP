@@ -12,6 +12,7 @@ import de.yurtemre.sonora.shared.repo.api.FavoritesRepository
 import de.yurtemre.sonora.shared.repo.api.LibraryRepository
 import de.yurtemre.sonora.shared.repo.api.PlaylistRepository
 import de.yurtemre.sonora.shared.repo.api.CueRepository
+import de.yurtemre.sonora.shared.repo.api.LinerNoteRepository
 import de.yurtemre.sonora.shared.repo.api.RatingsRepository
 import de.yurtemre.sonora.shared.repo.api.SmartPlaylistRepository
 import de.yurtemre.sonora.shared.repo.api.StatsRepository
@@ -42,6 +43,7 @@ class AppWiper(
     private val ratings: RatingsRepository,
     private val smartPlaylists: SmartPlaylistRepository,
     private val cues: CueRepository,
+    private val linerNotes: LinerNoteRepository,
 ) {
     suspend fun wipe() {
         withContext(Dispatchers.Main) { playback.closePlayer() }
@@ -54,6 +56,7 @@ class AppWiper(
             artistImages.clearAll()
             ratings.clearAll()
             cues.clearAll()
+            linerNotes.clearAll()
             smartPlaylists.clearAll()
             library.clearAll()
 

@@ -5,7 +5,7 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * Colour crate (roadmap 44, D-94): albums ordered and filtered by the seed colour stored per song.
+ * Colour crate (roadmap 44, D-95): albums ordered and filtered by the seed colour stored per song.
  * Pure; it only reads the stored `Song.seedColor`, never a bitmap.
  *
  * A bucket is 0..11 for a 30 degree hue sector (0 = red, 1 = orange ... 11 = pink), [NEUTRAL] for
