@@ -64,5 +64,5 @@
 
     <!-- Privacy card -->
     <string name="settings_perm_files_title">Change your music files</string>
-    <string name="settings_perm_files_body">All files access on Android 11 and newer, write access to storage on older versions. SonoraKMP uses it only when you rename or delete a song in Folders; a deleted song waits 30 days in Recently deleted. It never changes files on its own, and everything else works without it.</string>
+    <string name="settings_perm_files_body">All files access on Android 11 and newer, write access to storage on older versions. SonoraKMP uses it only when you rename, move or delete a song in Folders; a deleted song waits 30 days in Recently deleted. It never changes files on its own, and everything else works without it.</string>
 </resources>

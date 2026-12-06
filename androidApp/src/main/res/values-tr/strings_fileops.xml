@@ -58,5 +58,5 @@
     <string name="fileops_trash_needs_access">Geri yüklemek için dosya erişimi gerekir. Ayarlamak için Geri yükle\'ye dokun.</string>
 
     <string name="settings_perm_files_title">Müzik dosyalarını değiştir</string>
-    <string name="settings_perm_files_body">Android 11 ve üstünde tüm dosyalara erişim, daha eski sürümlerde depolamaya yazma izni. Yalnızca Klasörler\'de bir şarkıyı yeniden adlandırdığında veya sildiğinde kullanılır; silinen şarkı 30 gün Son silinenler\'de bekler. Dosyaları kendiliğinden asla değiştirmez ve geri kalan her şey bu izin olmadan çalışır.</string>
+    <string name="settings_perm_files_body">Android 11 ve üstünde tüm dosyalara erişim, daha eski sürümlerde depolamaya yazma izni. Yalnızca Klasörler\'de bir şarkıyı yeniden adlandırdığında, taşıdığında veya sildiğinde kullanılır; silinen şarkı 30 gün Son silinenler\'de bekler. Dosyaları kendiliğinden asla değiştirmez ve geri kalan her şey bu izin olmadan çalışır.</string>
 </resources>

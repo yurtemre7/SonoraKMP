@@ -55,5 +55,5 @@
     <string name="fileops_trash_needs_access">元に戻すにはファイルへのアクセスが必要です。「元に戻す」をタップして設定してください。</string>
 
     <string name="settings_perm_files_title">音楽ファイルの変更</string>
-    <string name="settings_perm_files_body">Android 11以降では「すべてのファイルへのアクセス」、それ以前ではストレージへの書き込み権限です。フォルダで曲の名前変更や削除をしたときだけ使います。削除した曲は「最近削除した項目」に30日間残ります。勝手にファイルを変更することはなく、これ以外の機能は許可なしで使えます。</string>
+    <string name="settings_perm_files_body">Android 11以降では「すべてのファイルへのアクセス」、それ以前ではストレージへの書き込み権限です。フォルダで曲の名前変更、移動、削除をしたときだけ使います。削除した曲は「最近削除した項目」に30日間残ります。勝手にファイルを変更することはなく、これ以外の機能は許可なしで使えます。</string>
 </resources>
