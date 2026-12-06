@@ -389,50 +389,8 @@ class QueueController(
     /** Cached song for a song id (loaded by the last window build). */
     fun cachedSong(songId: Long): Song? = songCache[songId]
 
-    private fun toMediaItem(uid: Long, song: Song, playlistId: String?): MediaItem {
-        // Folder-scan songs also have positive ids, so only fall back to MediaStore when the file is unreadable.
-        val file = File(song.filePath)
-        val uri = if (usesFileUri(file.canRead(), song.id)) Uri.fromFile(file)
-        else ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, song.id)
-        val art = song.artworkPath?.let(::File)?.takeIf { it.isFile }
-        val extras = Bundle().apply {
-            playlistId?.let { putString(ListenStatsRecorder.EXTRA_PLAYLIST_ID, it) }
-            song.replayGain?.let { rg ->
-                rg.trackGain?.let { putDouble("rg_track_gain", it) }
-                rg.albumGain?.let { putDouble("rg_album_gain", it) }
-                rg.trackPeak?.let { putDouble("rg_track_peak", it) }
-                rg.albumPeak?.let { putDouble("rg_album_peak", it) }
-            }
-        }
-        val meta = MediaMetadata.Builder()
-            .setTitle(displayTitle(song))
-            .setArtist(song.artist)
-            .setAlbumTitle(song.album)
-            .setDurationMs(song.playbackDurationMs)
-            .setTrackNumber(song.trackNumber)
-            .setGenre(song.genre)
-            .setRecordingYear(song.year)
-            .setIsPlayable(true)
-            .setIsBrowsable(false)
-            .setExtras(extras)
-            .apply {
-                // URI only: Media3's bitmap loader fetches on demand (bytes for a whole repeat-all queue would blow memory).
-                if (art != null) setArtworkUri(Uri.fromFile(art))
-            }
-            .build()
-        val item = MediaItem.Builder().setMediaId("$ID_PREFIX$uid").setUri(uri).setMediaMetadata(meta)
-        // User cue points (D-82): the player then reports positions, duration and transitions relative to the clip,
-        // so the seek bar, stats and scrobbles need no special case.
-        if (song.clipStartMs != null || song.clipEndMs != null) {
-            item.setClippingConfiguration(
-                MediaItem.ClippingConfiguration.Builder()
-                    .setStartPositionMs(song.clipStartMs ?: 0L)
-                    .apply { song.clipEndMs?.let { setEndPositionMs(it) } }
-                    .build(),
-            )
-        }
-        return item.build()
-    }
+    private fun toMediaItem(uid: Long, song: Song, playlistId: String?): MediaItem =
+        mediaItemFor(uid, song, playlistId, displayTitle(song))
 
     private fun RepeatMode.toPlayer() = when (this) {
         RepeatMode.Off -> Player.REPEAT_MODE_OFF
@@ -449,6 +407,52 @@ class QueueController(
          * album image (D-82 cue clipping then selects the track's range); ids of 0 or less never reach MediaStore.
          */
         internal fun usesFileUri(fileReadable: Boolean, songId: Long): Boolean = fileReadable || songId <= 0
+        /** Builds the player item for one queue entry (extracted from [toMediaItem] so it can be unit tested). */
+        internal fun mediaItemFor(uid: Long, song: Song, playlistId: String?, title: String): MediaItem {
+            // Folder-scan songs also have positive ids, so only fall back to MediaStore when the file is unreadable.
+            val file = File(song.filePath)
+            val uri = if (usesFileUri(file.canRead(), song.id)) Uri.fromFile(file)
+            else ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, song.id)
+            val art = song.artworkPath?.let(::File)?.takeIf { it.isFile }
+            val extras = Bundle().apply {
+                playlistId?.let { putString(ListenStatsRecorder.EXTRA_PLAYLIST_ID, it) }
+                song.replayGain?.let { rg ->
+                    rg.trackGain?.let { putDouble("rg_track_gain", it) }
+                    rg.albumGain?.let { putDouble("rg_album_gain", it) }
+                    rg.trackPeak?.let { putDouble("rg_track_peak", it) }
+                    rg.albumPeak?.let { putDouble("rg_album_peak", it) }
+                }
+            }
+            val meta = MediaMetadata.Builder()
+                .setTitle(title)
+                .setArtist(song.artist)
+                .setAlbumTitle(song.album)
+                .setDurationMs(song.playbackDurationMs)
+                .setTrackNumber(song.trackNumber)
+                .setGenre(song.genre)
+                .setRecordingYear(song.year)
+                .setIsPlayable(true)
+                .setIsBrowsable(false)
+                .setExtras(extras)
+                .apply {
+                    // URI only: Media3's bitmap loader fetches on demand (bytes for a whole repeat-all queue would blow memory).
+                    if (art != null) setArtworkUri(Uri.fromFile(art))
+                }
+                .build()
+            val item = MediaItem.Builder().setMediaId("$ID_PREFIX$uid").setUri(uri).setMediaMetadata(meta)
+            // User cue points (D-82): the player then reports positions, duration and transitions relative to the clip,
+            // so the seek bar, stats and scrobbles need no special case.
+            if (song.clipStartMs != null || song.clipEndMs != null) {
+                item.setClippingConfiguration(
+                    MediaItem.ClippingConfiguration.Builder()
+                        .setStartPositionMs(song.clipStartMs ?: 0L)
+                        .apply { song.clipEndMs?.let { setEndPositionMs(it) } }
+                        .build(),
+                )
+            }
+            return item.build()
+        }
+
         const val PREPEND = 10
         const val APPEND = 30
         const val SLIDE_AHEAD = 10
