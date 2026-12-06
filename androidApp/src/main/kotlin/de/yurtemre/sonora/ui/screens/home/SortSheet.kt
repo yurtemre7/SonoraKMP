@@ -52,6 +52,7 @@ internal fun sortOptions(tab: LibraryTab): List<Pair<String, Int>> = when (tab) 
         AlbumSort.Artist -> R.string.home_sort_opt_artist
         AlbumSort.Tracks -> R.string.home_sort_opt_tracks
         AlbumSort.Recent -> R.string.home_sort_opt_recent
+        AlbumSort.Colour -> R.string.home_sort_opt_colour
     } }
     LibraryTab.Artists -> ArtistSort.entries.map { it.storageName to when (it) {
         ArtistSort.Name -> R.string.home_sort_opt_name

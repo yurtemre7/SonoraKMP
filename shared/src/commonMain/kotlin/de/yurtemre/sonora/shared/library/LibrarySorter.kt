@@ -51,7 +51,9 @@ object LibrarySorter {
     fun latestModifiedMs(album: AlbumGroup): Long = album.songs.maxOfOrNull { it.addedMs } ?: 0L
 
     fun sortAlbums(albums: List<AlbumGroup>, sort: AlbumSort, ascending: Boolean): List<AlbumGroup> {
+        if (sort == AlbumSort.Colour) return ColourCrate.sort(albums, ascending)
         val c: Comparator<AlbumGroup> = when (sort) {
+            AlbumSort.Colour -> compareBy { it.name.lowercase() }
             AlbumSort.Name -> compareBy { it.name.lowercase() }
             AlbumSort.Artist -> compareBy { it.artist.lowercase() }
             AlbumSort.Tracks -> compareBy { it.songs.size }

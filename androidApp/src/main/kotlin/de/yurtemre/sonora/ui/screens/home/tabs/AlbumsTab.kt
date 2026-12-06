@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.item
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material.icons.Icons
@@ -36,6 +37,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -49,12 +51,14 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.yurtemre.sonora.R
 import de.yurtemre.sonora.playback.api.PlaybackConnection
 import de.yurtemre.sonora.shared.library.AlbumGrouper
+import de.yurtemre.sonora.shared.library.ColourCrate
 import de.yurtemre.sonora.shared.library.GridZoom
 import de.yurtemre.sonora.shared.settings.SettingsRepository
 import de.yurtemre.sonora.ui.components.pinchToZoomColumns
@@ -66,6 +70,8 @@ import de.yurtemre.sonora.shared.model.AlbumSort
 import de.yurtemre.sonora.shared.repo.api.FavoritesRepository
 import de.yurtemre.sonora.ui.components.AlbumArt
 import de.yurtemre.sonora.ui.components.ArtSize
+import de.yurtemre.sonora.ui.components.Bin
+import de.yurtemre.sonora.ui.components.BinKey
 import de.yurtemre.sonora.ui.components.EmptyState
 import de.yurtemre.sonora.ui.components.FastScroller
 import de.yurtemre.sonora.ui.components.addedBin
@@ -92,6 +98,12 @@ fun AlbumsTab(state: HomeTabState, snackbar: SnackbarHostState, onOpen: (AlbumGr
     val res = LocalResources.current
     val albums = state.albums
     val sort = AlbumSort.fromStorage(state.sort.key)
+    val colourMode = sort == AlbumSort.Colour
+    var selectedColour by rememberSaveable { mutableStateOf<Int?>(null) }
+    val chips = remember(albums, colourMode) { if (colourMode) ColourCrate.chips(albums) else emptyList() }
+    val activeColour = selectedColour?.takeIf { b -> colourMode && chips.any { it.bucket == b } }
+    val shown = remember(albums, activeColour) { ColourCrate.filter(albums, activeColour) }
+    val colourNames = colourBucketNames()
     fun snack(id: Int) = scope.launch { snackbar.currentSnackbarData?.dismiss(); snackbar.showSnackbar(res.getString(id)) }
 
     LaunchedEffect(gridState) {
@@ -113,8 +125,9 @@ fun AlbumsTab(state: HomeTabState, snackbar: SnackbarHostState, onOpen: (AlbumGr
             modifier = Modifier.fillMaxSize(),
         )
         else -> BoxWithConstraints(Modifier.fillMaxSize()) {
-            val bins = remember(albums, sort) {
-                binsOf(albums) {
+            val bins = remember(shown, sort) {
+                if (colourMode) return@remember listOf(Bin(BinKey.Band(0, null), shown))
+                binsOf(shown) {
                     when (sort) {
                         AlbumSort.Artist -> letterBin(it.artist)
                         AlbumSort.Tracks -> countBand(it.songs.size)
@@ -123,8 +136,9 @@ fun AlbumsTab(state: HomeTabState, snackbar: SnackbarHostState, onOpen: (AlbumGr
                     }
                 }
             }
-            val labels = bins.map { binLabel(it.key) }
-            val starts = remember(bins) { binStarts(bins) }
+            // The colour order has no letters to jump to, so the fast scroller stays off there.
+            val labels = if (colourMode) emptyList() else bins.map { binLabel(it.key) }
+            val starts = remember(bins) { if (colourMode) emptyList() else binStarts(bins) }
             // Automatic: 160 dp minimum → 2 columns on phones, 3–4 on medium widths (DESIGN §7). A pinch sets 2–5 columns.
             val autoColumns = GridZoom.clamp(((maxWidth - 32.dp + 12.dp) / (160.dp + 12.dp)).toInt())
             val haptics = LocalHapticFeedback.current
@@ -146,6 +160,17 @@ fun AlbumsTab(state: HomeTabState, snackbar: SnackbarHostState, onOpen: (AlbumGr
                     }
                 },
             ) {
+                if (colourMode && chips.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
+                    ColourCrateRail(
+                        chips = chips,
+                        selected = activeColour,
+                        names = colourNames,
+                        onSelect = { bucket ->
+                            selectedColour = bucket
+                            scope.launch { gridState.scrollToItem(0) }
+                        },
+                    )
+                }
                 bins.forEach { bin ->
                 items(bin.items, key = { it.key() }) { album ->
                     val tracks = remember(album) { AlbumGrouper.sortTracks(album.songs) }
@@ -153,6 +178,7 @@ fun AlbumsTab(state: HomeTabState, snackbar: SnackbarHostState, onOpen: (AlbumGr
                     AlbumCell(
                         album = album,
                         favorite = fav,
+                        colourName = if (colourMode) colourNames[ColourCrate.bucketOf(album)] else null,
                         onClick = { onOpen(album) },
                         onPlay = { playback.playSong(tracks.first(), tracks) },
                         onShuffle = { playback.playShuffled(tracks) },
@@ -173,6 +199,7 @@ fun AlbumsTab(state: HomeTabState, snackbar: SnackbarHostState, onOpen: (AlbumGr
 private fun AlbumCell(
     album: AlbumGroup,
     favorite: Boolean,
+    colourName: String?,
     onClick: () -> Unit,
     onPlay: () -> Unit,
     onShuffle: () -> Unit,
@@ -200,6 +227,7 @@ private fun AlbumCell(
                     onLongClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); menu = true },
                 )
                 .semantics(mergeDescendants = true) {
+                    if (colourName != null) stateDescription = colourName
                     customActions = listOf(
                         CustomAccessibilityAction(play) { onPlay(); true },
                         CustomAccessibilityAction(shuffle) { onShuffle(); true },

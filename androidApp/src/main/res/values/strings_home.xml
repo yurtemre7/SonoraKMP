@@ -24,4 +24,25 @@
     <string name="home_action_settings">Settings</string>
     <string name="home_title">Home</string>
     <string name="home_recommended">Recommended for you</string>
+    <string name="home_sort_opt_colour">Cover colour</string>
+    <string name="colour_crate_rail">Filter albums by cover colour</string>
+    <string name="colour_crate_all">All colours</string>
+    <plurals name="colour_crate_chip">
+        <item quantity="one">%1$s, %2$d album</item>
+        <item quantity="other">%1$s, %2$d albums</item>
+    </plurals>
+    <string name="colour_crate_red">Red</string>
+    <string name="colour_crate_orange">Orange</string>
+    <string name="colour_crate_yellow">Yellow</string>
+    <string name="colour_crate_lime">Lime</string>
+    <string name="colour_crate_green">Green</string>
+    <string name="colour_crate_mint">Mint</string>
+    <string name="colour_crate_cyan">Cyan</string>
+    <string name="colour_crate_sky">Sky blue</string>
+    <string name="colour_crate_blue">Blue</string>
+    <string name="colour_crate_violet">Violet</string>
+    <string name="colour_crate_magenta">Magenta</string>
+    <string name="colour_crate_pink">Pink</string>
+    <string name="colour_crate_neutral">Grey and black</string>
+    <string name="colour_crate_none">No colour yet</string>
 </resources>
