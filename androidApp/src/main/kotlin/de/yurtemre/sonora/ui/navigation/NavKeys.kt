@@ -48,6 +48,8 @@ enum class LibraryTab { Songs, Albums, Artists, Playlists;
 @Serializable data object SettingsInfo : NavKey
 /** Settings sub pages of the hub (SET-01 rework): library, playback pages, general, connect, data, updates. */
 @Serializable data object SettingsLibrary : NavKey
+/** Library > Recently deleted: the app trash of songs deleted from Folders (30 days). */
+@Serializable data object SettingsTrash : NavKey
 @Serializable data object SettingsSound : NavKey
 @Serializable data object SettingsOutputProfiles : NavKey
 @Serializable data object SettingsQueue : NavKey

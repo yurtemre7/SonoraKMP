@@ -10,6 +10,7 @@ import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.FactCheck
 import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.RestoreFromTrash
 import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Title
@@ -39,6 +40,7 @@ import de.yurtemre.sonora.shared.repo.api.SyncOutcome
 import de.yurtemre.sonora.shared.settings.SettingsRepository
 import de.yurtemre.sonora.ui.navigation.SettingsFormatting
 import de.yurtemre.sonora.ui.navigation.Ledger
+import de.yurtemre.sonora.ui.navigation.SettingsTrash
 import de.yurtemre.sonora.ui.navigation.Stats
 import de.yurtemre.sonora.shared.platform.TreeUriPaths
 import de.yurtemre.sonora.ui.screens.settings.ChoiceRow
@@ -242,6 +244,14 @@ fun SettingsLibraryRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {}) 
             settings, settingsRepository, scope,
             onAddDelimiter = { showDelimiterDialog = true }, onAddException = { showExceptionDialog = true },
         )
+        // Recently deleted: songs deleted from Folders wait here for 30 days (restore or delete for good).
+        item(key = "trash") {
+            SettingsRow(
+                stringResource(R.string.fileops_trash_title), icon = Icons.Rounded.RestoreFromTrash,
+                subtitle = stringResource(R.string.fileops_trash_subtitle), chevron = true,
+                onClick = { onNavigate(SettingsTrash) },
+            )
+        }
         item(key = "formatting") {
             SettingsRow(
                 stringResource(R.string.settings_formatting_title), icon = Icons.Rounded.Title,

@@ -24,6 +24,7 @@ import io.ktor.client.engine.okhttp.OkHttp
 import android.content.Context
 import org.koin.dsl.module
 import de.yurtemre.sonora.shared.repo.api.*
+import de.yurtemre.sonora.shared.fileops.PathRemapper
 import de.yurtemre.sonora.shared.repo.impl.*
 import de.yurtemre.sonora.shared.scan.AndroidLibraryScanner
 import de.yurtemre.sonora.shared.scan.FileByteSource
@@ -130,6 +131,7 @@ val sharedModule = module {
     single<PlaylistRepository> { PlaylistRepositoryImpl(get(), get(), get()) }
     single<FavoritesRepository> { FavoritesRepositoryImpl(get(), get()) }
     single<StatsRepository> { StatsRepositoryImpl(get()) }
+    single<PathRemapper> { PathRemapRepository(get()) }
     single<RatingsRepository> { RatingsRepositoryImpl(get()) }
     single<CueRepository> { CueRepositoryImpl(get()) }
     single<LinerNoteRepository> { LinerNoteRepositoryImpl(get()) }
