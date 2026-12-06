@@ -78,8 +78,12 @@ import de.yurtemre.sonora.ui.format.SizeFormat
 import de.yurtemre.sonora.ui.format.currentLocale
 import de.yurtemre.sonora.ui.theme.SleeveShape
 import de.yurtemre.sonora.ui.theme.tabular
+import de.yurtemre.sonora.shared.library.chapters.Chapter
+import de.yurtemre.sonora.shared.library.chapters.FileChapters
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
 import java.time.Instant
 import java.util.Locale
@@ -189,6 +193,11 @@ fun SongInfoSheet(song: Song, onDismiss: () -> Unit) {
     }
     val playingThis = player.currentSong?.id == song.id
     fun currentFileMs() = CuePoints.fileMs(player.clipStartMs, position.value)
+    // Embedded chapters (ID3 CHAP, MP4 chpl), read once per sheet open off the main thread. Virtual CUE tracks have none.
+    var chapters by remember(song.id) { mutableStateOf<List<Chapter>>(emptyList()) }
+    LaunchedEffect(song.id, song.filePath) {
+        chapters = if (song.id < 0) emptyList() else withContext(Dispatchers.IO) { FileChapters.read(song.filePath, song.durationMs) }
+    }
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Box {
@@ -215,6 +224,26 @@ fun SongInfoSheet(song: Song, onDismiss: () -> Unit) {
                 if (audio.isNotEmpty()) {
                     item(key = "g_audio") { GroupTitle(stringResource(R.string.sheets_info_group_audio)) }
                     audio.forEach { row -> item(key = "a_${row.label}") { ValueRow(row) { copy(row.value) } } }
+                }
+                if (chapters.isNotEmpty()) {
+                    item(key = "g_chapters") { GroupTitle(stringResource(R.string.sheets_chapters_group)) }
+                    if (!playingThis) {
+                        item(key = "chapters_hint") {
+                            Text(
+                                stringResource(R.string.sheets_chapters_hint_play),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
+                            )
+                        }
+                    }
+                    chapters.forEachIndexed { i, chapter ->
+                        item(key = "ch_$i") {
+                            ChapterRow(chapter, enabled = playingThis) {
+                                playback.seekTo((chapter.startMs - player.clipStartMs.coerceAtLeast(0L)).coerceAtLeast(0L))
+                            }
+                        }
+                    }
                 }
                 // CUE virtual tracks (negative id) are slices of a file already; the cue editor is for whole files.
                 if (song.id >= 0) {
@@ -334,6 +363,26 @@ private fun CueRow(label: String, value: String?, canSet: Boolean, onSet: () -> 
                 modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = clearAction },
             ) { Text(stringResource(R.string.sheets_cue_clear)) }
         }
+    }
+}
+
+/** One embedded chapter: start time and title; tapping seeks (only enabled while this song plays). */
+@Composable
+private fun ChapterRow(chapter: Chapter, enabled: Boolean, onSeek: () -> Unit) {
+    val time = DurationFormat.clockMs(chapter.startMs)
+    val action = stringResource(R.string.sheets_chapters_seek_action, chapter.title)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clickable(enabled = enabled, onClickLabel = action, onClick = onSeek)
+            .semantics(mergeDescendants = true) {}
+            .padding(horizontal = 24.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Text(time, style = MaterialTheme.typography.bodyMedium.tabular(), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(chapter.title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 

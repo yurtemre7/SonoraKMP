@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sheets_chapters_group">Chapters</string>
+    <string name="sheets_chapters_hint_play">Play this song to jump to a chapter.</string>
+    <string name="sheets_chapters_seek_action">Go to chapter %1$s</string>
+</resources>
