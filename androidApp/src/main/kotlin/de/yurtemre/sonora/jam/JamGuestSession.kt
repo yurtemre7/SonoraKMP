@@ -3,7 +3,10 @@ package de.yurtemre.sonora.jam
 import de.yurtemre.sonora.playback.api.PlaybackConnection
 import de.yurtemre.sonora.playback.api.PlayerUiState
 import de.yurtemre.sonora.shared.jam.ClockSync
+import de.yurtemre.sonora.shared.jam.CommonGround
 import de.yurtemre.sonora.shared.jam.JamAction
+import de.yurtemre.sonora.shared.jam.JamCommonHashes
+import de.yurtemre.sonora.shared.jam.JamCommonResult
 import de.yurtemre.sonora.shared.jam.JamControl
 import de.yurtemre.sonora.shared.jam.JamEnd
 import de.yurtemre.sonora.shared.jam.JamError
@@ -59,6 +62,12 @@ internal class JamGuestSession(
     /** Set when this side ends the connection on purpose (the network changed). */
     private var closing: JamEndReason? = null
     private var left = false
+    /** Common ground (D-96), this Jam only: whether the user opted in, the salt the list was sent under, the results. */
+    private var commonWanted = false
+    private var commonSentSalt: String? = null
+    private var commonLocal: Map<String, Song> = emptyMap()
+    private var commonResult: Set<String> = emptySet()
+    private var commonParticipants = 0
     /** Who was there and what played, kept in memory for the recap (never sent anywhere). */
     private val recap = JamRecapTracker(env.nowMs()).also {
         it.person("host", target.hostName, isHost = true)
@@ -133,6 +142,57 @@ internal class JamGuestSession(
         return sent
     }
 
+    /** Opts in or out of Common ground for this Jam; it only has an effect while the host offers it. */
+    fun setCommonGround(enabled: Boolean) {
+        if (left || commonWanted == enabled) return
+        commonWanted = enabled
+        syncCommonGround()
+        publishJoined()
+    }
+
+    /** Asks the host to queue the songs everyone has (as an ordinary add: the host's permissions apply). */
+    fun queueCommonGround(): Int = requestAdd(commonSongs())
+
+    private fun commonSongs(): List<Song> = commonResult.mapNotNull { commonLocal[it] }.sortedBy { it.title.lowercase() }
+
+    /**
+     * Brings what this phone sent in line with the host's offer and the user's choice: once per salt, only while
+     * opted in and offered, the hashes of this library; an empty list when the user opts out again.
+     */
+    private fun syncCommonGround() {
+        val salt = state?.commonSalt?.takeIf(CommonGround::isValidSalt)
+        if (salt == null) { // the host does not offer it (any more)
+            clearCommonGround()
+            return
+        }
+        if (commonWanted) {
+            if (commonSentSalt == salt) return
+            if (commonSentSalt != null) clearCommonGround() // a new session salt: the old results mean nothing
+            val local = CommonGround.index(salt, library.songs())
+            if (link.send(JamCommonHashes(local.keys.toList()))) {
+                commonLocal = local
+                commonSentSalt = salt
+            }
+        } else if (commonSentSalt != null) {
+            link.send(JamCommonHashes(emptyList()))
+            clearCommonGround()
+        }
+    }
+
+    private fun clearCommonGround() {
+        commonSentSalt = null
+        commonLocal = emptyMap()
+        commonResult = emptySet()
+        commonParticipants = 0
+    }
+
+    private fun onCommonResult(frame: JamCommonResult) {
+        if (commonSentSalt == null) return // not opted in: nothing to show
+        commonResult = frame.hashes.toSet()
+        commonParticipants = frame.participants
+        publishJoined()
+    }
+
     // ---- connection ------------------------------------------------------------------------------------------------
 
     private suspend fun run() {
@@ -157,6 +217,7 @@ internal class JamGuestSession(
                 finish(closing ?: JamEndReason.HostGone)
                 return
             }
+            commonSentSalt = null // the new connection has not sent its list: the host's next state brings it again
             mirror.untrim() // the cut was for the drop: the host's next state brings the following songs back
             sync = clockState()
             publishJoined()
@@ -209,12 +270,17 @@ internal class JamGuestSession(
     // ---- mirroring -------------------------------------------------------------------------------------------------
 
     private fun onFrame(frame: JamFrame) {
-        if (frame is JamStateFrame) onState(frame.state)
+        when (frame) {
+            is JamStateFrame -> onState(frame.state)
+            is JamCommonResult -> onCommonResult(frame)
+            else -> Unit
+        }
     }
 
     private fun onState(s: JamState) {
         state = s
         recap.observe(s)
+        syncCommonGround()
         sync = clockState()
         publishJoined()
         if (sync == JamSyncState.Syncing) {
@@ -293,6 +359,12 @@ internal class JamGuestSession(
                 speed = s?.speed ?: 1f,
                 pitch = s?.pitch ?: 1f,
                 hasAux = s?.let(::hasAux) ?: false,
+                commonGround = CommonGroundUi(
+                    offered = s?.commonSalt != null,
+                    enabled = commonWanted,
+                    participants = commonParticipants,
+                    songs = commonSongs(),
+                ),
             ),
         )
     }

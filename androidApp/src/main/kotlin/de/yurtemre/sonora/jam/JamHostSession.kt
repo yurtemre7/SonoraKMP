@@ -1,8 +1,11 @@
 package de.yurtemre.sonora.jam
 
 import de.yurtemre.sonora.playback.api.PlaybackConnection
+import de.yurtemre.sonora.shared.jam.CommonGround
+import de.yurtemre.sonora.shared.jam.CommonGroundRoom
 import de.yurtemre.sonora.shared.jam.HostAction
 import de.yurtemre.sonora.shared.jam.JamAction
+import de.yurtemre.sonora.shared.jam.JamCommonResult
 import de.yurtemre.sonora.shared.jam.JamEvent
 import de.yurtemre.sonora.shared.jam.JamHostState
 import de.yurtemre.sonora.shared.jam.JamRecap
@@ -14,6 +17,7 @@ import de.yurtemre.sonora.shared.jam.JamSongMatcher
 import de.yurtemre.sonora.shared.jam.JamStateFrame
 import de.yurtemre.sonora.shared.jam.apply
 import de.yurtemre.sonora.shared.model.RepeatMode
+import de.yurtemre.sonora.shared.model.Song
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
@@ -47,6 +51,9 @@ internal class JamHostSession(
     private var codeExhausted = false
     /** Skip silence on the host ([JamUiState.Hosting.hostSpeedEffectActive]): guests cannot follow it. */
     private var timeEffectActive = false
+    /** Common ground (D-96): the host's room while it is opted in, else null; hashes of this library by hash. */
+    private var commonRoom: CommonGroundRoom? = null
+    private var commonLocal: Map<String, Song> = emptyMap()
     private val jobs = mutableListOf<Job>()
     private var advertisement: AutoCloseable? = null
     private var lastBroadcastAtMs = 0L
@@ -127,6 +134,44 @@ internal class JamHostSession(
     fun recap(): JamRecap {
         recap.observe(synced().state)
         return recap.recap(env.nowMs())
+    }
+
+    /**
+     * The host starts or stops offering Common ground. Starting makes a fresh session salt (kept in memory only) that
+     * goes to the guests in the Jam state; guests then opt in on their own. Stopping forgets the salt and every list.
+     */
+    fun setCommonGround(enabled: Boolean) {
+        if (enabled == (commonRoom != null)) return
+        if (enabled) {
+            val salt = env.newSalt()
+            commonLocal = CommonGround.index(salt, env.library())
+            commonRoom = CommonGroundRoom(salt, commonLocal.keys)
+        } else {
+            commonRoom = null
+            commonLocal = emptyMap()
+        }
+        hostState = hostState.apply(JamEvent.HostAction(HostAction.SetCommonSalt(commonRoom?.salt)))
+        broadcastState()
+        publishUi()
+    }
+
+    /** Adds the songs everyone has to the host's queue; returns how many. */
+    fun queueCommonGround(): Int {
+        val songs = commonSongs()
+        if (songs.isNotEmpty()) playback.addToQueue(songs)
+        return songs.size
+    }
+
+    /** The songs of this library that every opted-in phone has, by title. */
+    private fun commonSongs(): List<Song> =
+        commonRoom?.common()?.mapNotNull { commonLocal[it] }?.sortedBy { it.title.lowercase() }.orEmpty()
+
+    /** Every opted-in guest gets what all opted-in phones have (it changed when someone opted in, out or left). */
+    private fun pushCommon() {
+        val room = commonRoom ?: return
+        val frame = JamCommonResult(room.participants, room.common().toList())
+        room.guestIds.forEach { transport.sendTo(it, frame) }
+        publishUi()
     }
 
     /** A fresh code (after too many wrong codes): guests in the Jam stay. */
@@ -212,7 +257,17 @@ internal class JamHostSession(
             }
             is JamEvent.GuestLeft -> {
                 hostState = hostState.apply(event)
+                if (commonRoom?.guestIds?.contains(event.id) == true) {
+                    commonRoom?.remove(event.id)
+                    pushCommon()
+                }
                 publishUi()
+            }
+            is JamEvent.CommonHashes -> {
+                val room = commonRoom ?: return // nothing was offered: ignore an unsolicited list
+                if (event.id !in hostState.guests) return
+                room.submit(event.id, event.hashes) // an empty list opts out
+                pushCommon()
             }
             is JamEvent.AddRequest, is JamEvent.AddManyRequest -> {
                 val now = synced()
@@ -248,6 +303,12 @@ internal class JamHostSession(
             codeExhausted = codeExhausted,
             hostSpeedEffectActive = timeEffectActive,
             auxGuestId = hostState.auxHolder,
+            commonGround = CommonGroundUi(
+                offered = true,
+                enabled = commonRoom != null,
+                participants = commonRoom?.participants ?: 0,
+                songs = commonSongs(),
+            ),
         ),
     )
 

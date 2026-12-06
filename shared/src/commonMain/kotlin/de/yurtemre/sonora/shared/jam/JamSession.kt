@@ -88,6 +88,9 @@ sealed interface HostAction {
     /** Take the aux back: only the host (and the guests the settings allow) control the queue again. */
     data object TakeAux : HostAction
 
+    /** Offer Common ground with [salt] (a fresh session salt) or stop offering it (null); see [JamState.commonSalt]. */
+    data class SetCommonSalt(val salt: String?) : HostAction
+
     /** The host jumped to [positionMs] inside the current song (playing or paused). */
     data class Seek(val positionMs: Long, val hostTimeMs: Long) : HostAction
 
@@ -103,6 +106,9 @@ sealed interface JamEvent {
     /** A guest's batch of songs ([JamAddManyRequest]): the same rules as [AddRequest], one request. */
     data class AddManyRequest(val id: String, val songs: List<JamSong>) : JamEvent
     data class Control(val id: String, val action: JamAction, val hostTimeMs: Long) : JamEvent
+
+    /** A guest's [JamCommonHashes] (Common ground); the reducer ignores it, the host's session handles it. */
+    data class CommonHashes(val id: String, val hashes: List<String>) : JamEvent
     data class HostAction(val action: de.yurtemre.sonora.shared.jam.HostAction) : JamEvent
 }
 
@@ -138,6 +144,7 @@ fun JamHostState.apply(event: JamEvent): JamHostState = when (event) {
     is JamEvent.GuestLeft -> copy(guests = guests - event.id)
     is JamEvent.AddRequest -> guestAdd(event.id, listOf(event.song))
     is JamEvent.AddManyRequest -> guestAdd(event.id, event.songs)
+    is JamEvent.CommonHashes -> this
     is JamEvent.Control ->
         if (!mayControl(event.id)) this
         else withState(state.perform(event.action, event.hostTimeMs))
@@ -158,6 +165,7 @@ fun JamHostState.apply(event: JamEvent): JamHostState = when (event) {
         is HostAction.PassAux ->
             if (a.guestId !in guests || state.auxGuestId == a.guestId) this else withState(state.copy(auxGuestId = a.guestId))
         HostAction.TakeAux -> if (state.auxGuestId == null) this else withState(state.copy(auxGuestId = null))
+        is HostAction.SetCommonSalt -> if (state.commonSalt == a.salt) this else withState(state.copy(commonSalt = a.salt))
         is HostAction.Seek -> withState(
             state.copy(positionMs = a.positionMs, hostTimeMs = a.hostTimeMs, seekCount = state.seekCount + 1),
         )

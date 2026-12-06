@@ -39,6 +39,15 @@ interface JamControls {
     fun takeAux()
     fun newCode()
 
+    /**
+     * Common ground for this phone, in this Jam only (never remembered): the host starts or stops offering it, a guest
+     * opts in or out once the host offers it. See [CommonGroundUi].
+     */
+    fun setCommonGround(enabled: Boolean)
+
+    /** Queues the songs everyone has (the host's queue; a guest asks the host like any add); returns how many. */
+    fun queueCommonGround(): Int
+
     /** A guest's play after a system pause (headphones unplugged, focus lost): only this phone resumes. */
     fun resumeAfterSystemPause()
 

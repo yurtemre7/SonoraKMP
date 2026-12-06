@@ -3,6 +3,7 @@ package de.yurtemre.sonora.jam
 import de.yurtemre.sonora.shared.jam.JamError
 import de.yurtemre.sonora.shared.jam.JamSettings
 import de.yurtemre.sonora.shared.jam.JamSong
+import de.yurtemre.sonora.shared.model.Song
 
 /** What the Jam screens show ([JamController.state]). */
 sealed interface JamUiState {
@@ -23,6 +24,8 @@ sealed interface JamUiState {
         val hostSpeedEffectActive: Boolean = false,
         /** The guest holding the aux (queue control handed over) while connected, else null. */
         val auxGuestId: String? = null,
+        /** Common ground as the host sees it (opt-in, off by default for every Jam). */
+        val commonGround: CommonGroundUi = CommonGroundUi(offered = true),
     ) : JamUiState
 
     data object Joining : JamUiState
@@ -48,6 +51,8 @@ sealed interface JamUiState {
         val pitch: Float = 1f,
         /** The host handed this phone the aux: [canAdd] and [canControl] are then true whatever the host's settings. */
         val hasAux: Boolean = false,
+        /** Common ground as this guest sees it: [CommonGroundUi.offered] once the host opted in. */
+        val commonGround: CommonGroundUi = CommonGroundUi(),
     ) : JamUiState
 
     /** The Jam is over; [rejoin] is set when the guest can join the same host again (with the code). */
@@ -58,6 +63,21 @@ sealed interface JamUiState {
 
     /** Hosting could not start (no free port, no network). */
     data object HostFailed : JamUiState
+}
+
+/**
+ * Common ground (D-96) on one phone. [offered]: the Jam offers it (the host opted in; always true for the host).
+ * [enabled]: this phone opted in. [participants]: opted-in phones compared, this one included; [songs] are the songs
+ * of this phone's library that every one of them has (empty until two phones took part).
+ */
+data class CommonGroundUi(
+    val offered: Boolean = false,
+    val enabled: Boolean = false,
+    val participants: Int = 0,
+    val songs: List<Song> = emptyList(),
+) {
+    /** Enough phones took part for [songs] to mean something. */
+    val ready: Boolean get() = enabled && participants >= 2
 }
 
 data class JamGuestUi(val id: String, val name: String)

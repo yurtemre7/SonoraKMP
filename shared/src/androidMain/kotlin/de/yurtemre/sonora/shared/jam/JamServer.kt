@@ -390,6 +390,7 @@ class JamServer(
                 is JamAddManyRequest ->
                     if (guest.allowRequest()) emitFrom(guest, JamEvent.AddManyRequest(guest.id, frame.songs)) // one request
                 is JamControl -> if (guest.allowRequest()) emitFrom(guest, JamEvent.Control(guest.id, frame.action, clock()))
+                is JamCommonHashes -> if (guest.allowRequest()) emitFrom(guest, JamEvent.CommonHashes(guest.id, frame.hashes))
                 is JamEnd -> return true
                 else -> throw DeviceSyncProtocolException("Unexpected Jam frame from a guest")
             }
