@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mixtape_receive_title">%2$s cihazından \"%1$s\" karışık kasetini alalım mı?</string>
+    <plurals name="mixtape_receive_summary">
+        <item quantity="one">%1$d şarkı, %2$d MB</item>
+        <item quantity="other">%1$d şarkı, %2$d MB</item>
+    </plurals>
+    <string name="mixtape_receive_note">Sen kabul edene kadar hiçbir şey yazılmaz. Mevcut çalma listelerin ve dosyaların olduğu gibi kalır; karışık kaset kendi klasöründe yeni bir çalma listesi olarak eklenir.</string>
+    <string name="mixtape_receive_accept">Al</string>
+    <string name="mixtape_receive_decline">Reddet</string>
+    <string name="mixtape_sleeve_from">Gönderen: %1$s</string>
+    <string name="mixtape_error_invalid">Şarkı listesi geçerli olmadığı için bu karışık kaset alınamıyor.</string>
+</resources>
