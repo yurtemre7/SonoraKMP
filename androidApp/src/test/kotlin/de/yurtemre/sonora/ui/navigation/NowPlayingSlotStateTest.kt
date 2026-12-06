@@ -2,6 +2,7 @@ package de.yurtemre.sonora.ui.navigation
 
 import androidx.compose.runtime.MonotonicFrameClock
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.plus
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
