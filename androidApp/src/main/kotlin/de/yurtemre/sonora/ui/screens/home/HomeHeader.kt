@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
@@ -115,6 +116,7 @@ fun HomeHeader(
     onShuffle: () -> Unit,
     onRecentlyPlayed: () -> Unit,
     onFavorites: () -> Unit,
+    onFolders: () -> Unit,
     onSettings: () -> Unit,
 ) {
     BackHandler(enabled = searchOpen, onBack = onCloseSearch)
@@ -135,7 +137,7 @@ fun HomeHeader(
                 }
             } else {
                 Column(Modifier.padding(bottom = 12.dp)) {
-                    TitleRow(tab, state, onRecentlyPlayed, onFavorites, onSettings)
+                    TitleRow(tab, state, onRecentlyPlayed, onFavorites, onFolders, onSettings)
                     ActionGroup(onOpenSearch, onSortClick, onShuffle, tab)
                 }
             }
@@ -265,6 +267,7 @@ private fun TitleRow(
     state: HomeTabState,
     onRecentlyPlayed: () -> Unit,
     onFavorites: () -> Unit,
+    onFolders: () -> Unit,
     onSettings: () -> Unit,
 ) {
     val title = stringResource(R.string.nav_title_library)
@@ -284,6 +287,7 @@ private fun TitleRow(
             Counts(tab, state, Modifier.padding(top = 2.dp))
         }
         HeaderAction(Icons.Rounded.History, stringResource(R.string.home_action_recently_played), onRecentlyPlayed)
+        HeaderAction(Icons.Rounded.Folder, stringResource(R.string.folders_action), onFolders)
         HeaderAction(Icons.Rounded.FavoriteBorder, stringResource(R.string.home_action_favorites), onFavorites)
         HeaderAction(Icons.Rounded.Settings, stringResource(R.string.home_action_settings), onSettings)
     }

@@ -20,6 +20,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.NavKey
 import de.yurtemre.sonora.ui.navigation.Favorites
+import de.yurtemre.sonora.ui.navigation.Folders
 import de.yurtemre.sonora.ui.navigation.LibraryTab
 import de.yurtemre.sonora.ui.navigation.RecentlyPlayed
 import de.yurtemre.sonora.ui.navigation.Settings
@@ -105,6 +106,7 @@ fun HomeRoute(
         onSortDirection = { vm.setSort(tab, state.sort.key, it) },
         onRecentlyPlayed = { onNavigate(RecentlyPlayed) },
         onFavorites = { onNavigate(Favorites) },
+        onFolders = { onNavigate(Folders()) },
         onSettings = { onNavigate(Settings) },
         snackbarHostState = snackbar,
         onShuffle = {

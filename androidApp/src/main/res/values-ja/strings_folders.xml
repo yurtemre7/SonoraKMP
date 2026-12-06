@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="folders_action">フォルダ</string>
+    <string name="folders_title">フォルダ</string>
+    <string name="folders_explainer">端末のフォルダ順にライブラリを表示します。フォルダを開いて中身を確認するか、上のボタンでサブフォルダを含むすべてを再生、シャッフル、キューに追加できます。</string>
+    <string name="folders_empty_title">フォルダはまだありません</string>
+    <string name="folders_empty_subtitle">ライブラリに曲が追加されると、曲のあるフォルダがここに表示されます。</string>
+</resources>
