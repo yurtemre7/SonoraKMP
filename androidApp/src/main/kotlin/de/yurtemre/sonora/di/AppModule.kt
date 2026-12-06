@@ -18,6 +18,8 @@ import de.yurtemre.sonora.devicesync.RememberedPeer
 import de.yurtemre.sonora.devicesync.RememberedPeers
 import de.yurtemre.sonora.devicesync.ReceiverIndexBuilder
 import de.yurtemre.sonora.devicesync.SenderManifestBuilder
+import de.yurtemre.sonora.devicesync.DeviceSyncDiscoveryHub
+import de.yurtemre.sonora.devicesync.HubSenderDiscovery
 import de.yurtemre.sonora.devicesync.mergeRemembered
 import de.yurtemre.sonora.devicesync.tcpProbe
 import de.yurtemre.sonora.jam.ClientGuestConnector
@@ -66,6 +68,12 @@ val appModule = module {
     single { DeviceSyncDiscovery(androidContext()) }
     single(named("sync_peers")) { RememberedPeers(FilePeerStore(File(androidContext().filesDir, "remembered_sync.txt"))) }
     single(named("jam_peers")) { RememberedPeers(FilePeerStore(File(androidContext().filesDir, "remembered_jam.txt"))) }
+    // One shared search for senders (D-99): the receiver screen and the optional background warm-up. Remembered
+    // senders that still answer a TCP connect are listed at once; nothing is sent to them.
+    single {
+        val peers = get<RememberedPeers>(named("sync_peers"))
+        DeviceSyncDiscoveryHub(CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate), { AndroidSenderDiscovery(get<DeviceSyncDiscovery>(), peers).discover() })
+    }
     single { DestinationFolder(androidContext()) }
     single {
         val ctx = androidContext()
@@ -76,7 +84,8 @@ val appModule = module {
                 get<RememberedPeers>(named("sync_peers")),
             ),
             clients = { DeviceSyncClientAdapter() },
-            discovery = AndroidSenderDiscovery(get(), get<RememberedPeers>(named("sync_peers"))),
+            // Through the shared search (DeviceSyncDiscoveryHub): already running and listed when the optional warm-up is on.
+            discovery = HubSenderDiscovery(get<DeviceSyncDiscoveryHub>(), { get<DeviceSyncDiscovery>().advertisedServiceName }),
             storage = AndroidReceiverStorage(
                 ctx, get(), get(), ReceiverIndexBuilder(ctx.contentResolver, get()),
                 FingerprintCache(File(ctx.filesDir, "device_sync/fingerprints.json")),
