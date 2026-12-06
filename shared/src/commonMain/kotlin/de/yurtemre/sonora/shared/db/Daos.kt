@@ -599,7 +599,7 @@ interface RelinkDao {
     suspend fun repointCueSheet(oldPath: String, newPath: String)
 
     /** Playlist slots keep their position; only the id changes (a virtual id has no library row to check). */
-    @Query("UPDATE playlist_entries SET song_id = :newPathId WHERE song_id = :oldPathId")
+    @Query("UPDATE playlist_entries SET song_id = :newId WHERE song_id = :oldId")
     suspend fun moveVirtualPlaylistEntries(oldId: Long, newId: Long)
 
     @Query("UPDATE favorite_songs SET file_path = :newPath WHERE file_path = :oldPath")
