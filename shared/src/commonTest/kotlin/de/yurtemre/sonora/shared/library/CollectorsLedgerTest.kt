@@ -1,6 +1,7 @@
 package de.yurtemre.sonora.shared.library
 
 import de.yurtemre.sonora.shared.model.ReplayGainInfo
+import de.yurtemre.sonora.shared.model.ReplayGainSource
 import de.yurtemre.sonora.shared.model.Song
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -93,6 +94,19 @@ class CollectorsLedgerTest {
             s(4).copy(replayGainScanned = true, replayGain = ReplayGainInfo(trackGain = -6.0)),
         )
         assertEquals(setOf(2L, 3L), CollectorsLedger.noReplayGain(songs).map { it.songs.single().id }.toSet())
+    }
+
+    @Test fun computedLoudnessCountsAsCoveredButIsShownAsComputed() {
+        val computed = ReplayGainInfo(trackGain = -3.0, source = ReplayGainSource.Computed)
+        val songs = listOf(
+            s(1).copy(replayGainScanned = true, replayGain = computed),
+            s(2).copy(replayGainScanned = true), // no tag, no computed loudness: still flagged
+            s(3).copy(replayGainScanned = true, replayGain = ReplayGainInfo(trackGain = -6.0)),
+        )
+        assertEquals(setOf(2L), CollectorsLedger.noReplayGain(songs).map { it.songs.single().id }.toSet())
+        val scan = CollectorsLedger.scan(songs)
+        assertEquals(1, scan.computedGainCount)
+        assertEquals(1, scan.visible(emptySet()).computedGainCount)
     }
 
     @Test fun lyricsCoverage() {
