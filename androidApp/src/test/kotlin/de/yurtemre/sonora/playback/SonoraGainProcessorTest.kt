@@ -2,7 +2,6 @@ package de.yurtemre.sonora.playback
 
 import androidx.media3.common.C
 import androidx.media3.common.audio.AudioProcessor.AudioFormat
-import androidx.media3.common.audio.AudioProcessor.UnhandledAudioFormatException
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -46,13 +45,10 @@ class SonoraGainProcessorTest {
         }
     }
 
-    @Test fun rejectsUnsupportedEncoding() {
+    @Test fun skipsUnsupportedEncodingInsteadOfThrowing() {
         val p = SonoraGainProcessor()
-        try {
-            p.configure(AudioFormat(44100, 2, C.ENCODING_PCM_24BIT))
-            throw AssertionError("expected UnhandledAudioFormatException")
-        } catch (_: UnhandledAudioFormatException) {
-        }
+        assertEquals(AudioFormat.NOT_SET, p.configure(AudioFormat(44100, 2, C.ENCODING_PCM_24BIT)))
+        assertFalse(p.isActive)
     }
 
     @Test fun passesThroughPcm16Unchanged() {
