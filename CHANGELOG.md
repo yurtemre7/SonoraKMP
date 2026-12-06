@@ -4,10 +4,84 @@ All notable changes to SonoraKMP. Generated from Conventional Commits.
 
 ## Unreleased
 
+Most of the changes below were built and tested in CI only and have not been checked on a device. Features marked
+experimental or beta are off by default.
+
 ### Features
 
 - **playlists:** Rule-based smart playlists (artist, genre, year, rating, play count, last played, date added, format, sample rate, favorite; match all or any) that update live, and a 5-star rating in the song menu
+- **playlists:** M3U export can write paths relative to the music folder (Settings › Library, on by default); import matches relative entries by folder
+- **home:** Home dashboard with tiles, a continue card, recommendations, a time-of-day mix, jump back in and a favorites row; sections can be reordered and hidden
+- **home:** Dust off section: favorites and songs with 5+ plays that you have not played for 90 days
+- **recommend:** "Why this?" explains weekly mix picks from local data
+- **library:** Exclude folders, set a minimum track length and respect `.nomedia` files (Settings › Library › Exclusions)
+- **library:** Configurable artist delimiters, never-split names and optional genre splitting
+- **library:** Read-only folder browser with play, shuffle, play next and add to queue for a folder
+- **library:** Pinch to zoom the album grid (2 to 5 columns)
+- **library:** Colour crate: sort albums by cover colour and filter them with a colour chip rail
+- **library:** Batch tag edit for several songs with a preview, a per-file report and optional cover embedding from a local image
+- **library:** Liner notes: private notes pinned to a time in a song, shown as ticks above the seek bar (on device only, not in backups)
+- **library:** Embedded chapters (ID3 `CHAP`, MP4 `chpl`) in Song info; tap to seek while the song plays
+- **library:** CUE sheet tracks as virtual songs (Beta, off by default; needs a picked folder, not MediaStore mode)
+- **album:** Play as record: Side A and B at the track boundary nearest half the duration, a flip card, an optional pause when the record flips and an "Albums start to finish" stat
+- **player:** Now Playing: reorder or hide the action buttons, pick a flat or wavy seek bar, six backdrops, an output switcher button and a live Appearance preview
+- **player:** Fade the Poster top scrim into the cover instead of a flat band
+- **playback:** Remember position for long tracks (10, 20 default, 45 minutes, or never)
+- **playback:** Cue points per song that clip playback, with start suggestions from skip history that you accept or dismiss
+- **playback:** Experimental overlapping crossfade (off by default) that reuses the fade length
+- **playback:** AIFF, AIFC (uncompressed and `sowt`) playback
+- **playback:** FFmpeg decoder fallback for ALAC, AC-3, E-AC-3, DTS and TrueHD (LGPL 2.1, built in CI); APE and WavPack are not supported
+- **playback:** Song info shows which decoder plays a song and where its ReplayGain value comes from
+- **audio:** Gain stage with a soft-knee limiter replaces the player-volume ReplayGain, plus a ReplayGain preamp setting (-12 to +12 dB)
+- **audio:** Measure EBU R128 loudness of untagged songs while charging and idle (Settings › Playback › Sound, on by default) and use it as ReplayGain fallback; nothing is written to your files
+- **audio:** Parametric EQ with up to 10 filters, a response curve and AutoEQ `ParametricEQ.txt` import and export (no bundled profiles)
+- **audio:** Crossfeed for headphones (low, medium, high)
+- **audio:** Per-output audio profiles (EQ, crossfeed, preamp and volume cap per headphone, speaker or Bluetooth device)
+- **sleep-timer:** Stop at the end of the album
+- **lyrics:** Word-level highlight for enhanced LRC
+- **stats:** Listening diary with a year heat grid, streaks, "On this day", per-day forgetting, retention choice and CSV or JSON export
+- **stats:** Collector's ledger: a read-only library health report (duplicates, split albums, track gaps, missing artwork, low bitrate, no ReplayGain, lyrics coverage)
+- **jam:** Common ground (opt-in, off in every new Jam): phones that opt in compare salted hashes of title and artist over the encrypted Jam channel and show "Songs we all have" with a "Queue them all" action; no titles or artists are sent
+- **jam:** Session recap (local only, optionally saved as a playlist) and pass the aux to one guest
+- **connect:** Join Jam and Device sync by scanning a QR code; the camera is only used while the scanner is open
+- **jam:** Smart shuffle toggle, a weekly mix with a one-tap save, and Jam over the local network for up to 8 phones; find Jams in the background (Settings › Playback › Jam, on by default)
+- **alarm:** Wake-up alarm (Settings › Playback › Wake-up alarm): wake to a song, playlist, album or the system sound, with repeat days, fade-in and snooze. Needs the optional `RECEIVE_BOOT_COMPLETED` and `USE_FULL_SCREEN_INTENT` permissions; notification and full-screen access are asked with an explanation first
+- **playback:** Real FFT visualizer on Now Playing (off by default, in Appearance); it analyses the audio the app already plays, so it needs no microphone permission, and it rests with audio offload or passthrough
+- **device-sync:** Mixtape manifest, validation and receive planner (groundwork only: sending and receiving a mixtape is not available yet)
+- **device-sync:** Find Device sync senders in the background like Jams; one shared "Find nearby devices in the background" switch (Settings › Connect, on by default) covers both
+- **system:** Quick settings tile for play and pause
+- **settings:** Battery optimisation guidance with steps per phone maker (optional `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` permission)
+- **settings:** Settings hub with Library, Playback, Connect and share, Appearance, General, Privacy and data, Updates and Info
+- **online:** Opt-in online features (Settings › Online features): one global switch plus one per feature, all off by default, with a shared client that sets a user agent, rate limits per host and sends nothing while the switch is off. The update check keeps its own switch and stays on by default
+- **lyrics:** Get synced lyrics from LRCLIB on tap, saved in app-private storage
+- **metadata:** Look up tags and cover art on MusicBrainz and Cover Art Archive from the tag editor; nothing is written until you save
+- **scrobble:** Submit listens to your own ListenBrainz account, with an offline queue; the token is stored encrypted on the device
 - **l10n:** Turkish language support, with fresh greetings in English, Japanese and Turkish; translation rules for contributors in `docs/TRANSLATING.md`
+
+### Fixes
+
+- **playback:** Hardening of the audio chain: processors skip unsupported formats instead of failing, AutoEQ profiles without a preamp line get automatic headroom, a platform decoder that fails to start falls back to the next decoder and then FFmpeg, the crossfade tail keeps its EQ and crossfeed, and relinking after a rescan no longer lets a stale row overwrite a newer one (favorites keep one row, ratings and cues keep the newer, stats are summed)
+- **library:** Show "Unknown artist" and "Unknown album" and the default user name in your language; legacy rows and new rows merge into one group
+- **library:** Search ranks by relevance, covers more fields, ignores punctuation and keeps supplementary-plane letters
+- **settings:** Recover from a corrupt settings file by falling back to defaults instead of crashing
+- **backup:** Keep time-of-day play counts through backup and restore
+- **jam:** Guests follow the host's seeks and playback speed; sleep timer and effects settings are hidden from guests
+- **ui:** Reorder Home sections from a handle with TalkBack actions, locale-aware percentages and segmented button accessibility
+- **ui:** Readable Scan library tile in dark mode with exact progress; debounced Home search
+
+### Performance
+
+- **library:** Share one songs flow between screens
+- **playback:** Keep the saved queue in its own file instead of rewriting the whole settings file on every edit
+- **backdrop:** Cache corner palettes in memory and on disk
+
+### Security
+
+- **share:** Limit the FileProvider to the share and update cache folders; shared files are copied there first
+
+### Not yet device-tested
+
+Everything above was verified by unit tests and CI only. Open questions include audible quality of the gain stage, parametric EQ, crossfeed and output profiles, cue clipping accuracy, alarm behaviour under Doze and OEM battery killers, Common ground with real phones, the visualizer timing, AIFF and FFmpeg playback on hardware, the overlapping crossfade, and the look of new screens.
 
 ## 1.29.0 - 2026-11-17
 
