@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Storage access rationale (shown before the system page) -->
+    <string name="storage_access_title">Allow file changes?</string>
+    <string name="storage_access_body">To show your folders and let you rename, move or delete files and save cover art next to them. SonoraKMP only changes files when you ask.\n\nNext, Android opens its file access page. Switch it on for SonoraKMP, then come back here.</string>
+    <string name="storage_access_continue">Continue</string>
+    <string name="storage_access_not_now">Not now</string>
+    <string name="storage_access_denied">File access was not granted. Rename and delete stay off until you allow it.</string>
+
+    <!-- Song sheet actions in Folders -->
+    <string name="fileops_action_rename">Rename</string>
+    <string name="fileops_action_delete">Delete</string>
+    <string name="fileops_needs_access">Needs file access. Tap to set it up.</string>
+    <string name="fileops_playing_now">Playing now. Skip to another song first.</string>
+    <string name="fileops_virtual_track">This is one track of a CUE image file.</string>
+    <string name="fileops_transfer_running">Device sync is running. Try again when it is done.</string>
+
+    <!-- Rename -->
+    <string name="fileops_rename_title">Rename file</string>
+    <string name="fileops_rename_label">Name</string>
+    <string name="fileops_rename_ext_kept">The file type %1$s stays the same. A CUE sheet or cover with the same name is renamed with it.</string>
+    <string name="fileops_rename_confirm">Rename</string>
+    <string name="fileops_rename_invalid">This name cannot be used. Leave out / \\ : * ? \" &lt; &gt; | and do not end it with a dot.</string>
+    <string name="fileops_rename_exists">A file with this name already exists. Nothing was changed.</string>
+    <string name="fileops_rename_unchanged">That is already the name.</string>
+    <string name="fileops_rename_missing">The file is gone. Sync your library to update the list.</string>
+    <string name="fileops_rename_failed">Could not rename the file. Nothing was changed.</string>
+    <string name="fileops_rename_done">Renamed to %1$s</string>
+
+    <!-- Delete (to the app trash) -->
+    <plurals name="fileops_delete_title">
+        <item quantity="one">Delete %1$d song?</item>
+        <item quantity="other">Delete %1$d songs?</item>
+    </plurals>
+    <string name="fileops_delete_body">%1$s moves to Recently deleted (Settings, Library). You can restore it for 30 days, then it is removed for good. Its CUE sheet moves with it.</string>
+    <string name="fileops_delete_confirm">Delete</string>
+    <plurals name="fileops_deleted">
+        <item quantity="one">Moved %1$d song to Recently deleted</item>
+        <item quantity="other">Moved %1$d songs to Recently deleted</item>
+    </plurals>
+    <string name="fileops_undo">Undo</string>
+    <string name="fileops_delete_failed">Could not move the file to Recently deleted. Nothing was changed.</string>
+
+    <!-- Recently deleted -->
+    <string name="fileops_trash_title">Recently deleted</string>
+    <string name="fileops_trash_subtitle">Deleted songs wait here for 30 days. Restore them or delete them for good.</string>
+    <string name="fileops_trash_explainer">Songs you delete from Folders wait here for 30 days, then they are removed for good. Restoring puts a song back in its folder.</string>
+    <string name="fileops_trash_empty_title">Nothing deleted</string>
+    <string name="fileops_trash_empty_subtitle">Songs you delete from Folders show up here for 30 days.</string>
+    <plurals name="fileops_trash_days_left">
+        <item quantity="one">%1$d day left</item>
+        <item quantity="other">%1$d days left</item>
+    </plurals>
+    <string name="fileops_trash_restore">Restore</string>
+    <string name="fileops_trash_delete_now">Delete now</string>
+    <string name="fileops_trash_delete_now_title">Delete for good?</string>
+    <string name="fileops_trash_delete_now_body">%1$s is removed from this device and cannot be restored.</string>
+    <string name="fileops_trash_delete_all">Delete all</string>
+    <string name="fileops_trash_delete_all_body">Everything in Recently deleted is removed from this device and cannot be restored.</string>
+    <string name="fileops_trash_restored">Restored</string>
+    <string name="fileops_trash_restored_renamed">Restored with a number added to the name, because the old name is taken.</string>
+    <string name="fileops_trash_restore_failed">Could not restore this song. The file may be gone or the folder is read-only.</string>
+    <string name="fileops_trash_needs_access">Restoring needs file access. Tap Restore to set it up.</string>
+
+    <!-- Privacy card -->
+    <string name="settings_perm_files_title">Change your music files</string>
+    <string name="settings_perm_files_body">All files access on Android 11 and newer, write access to storage on older versions. SonoraKMP uses it only when you rename or delete a song in Folders; a deleted song waits 30 days in Recently deleted. It never changes files on its own, and everything else works without it.</string>
+</resources>

@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="storage_access_title">ファイルの変更を許可しますか？</string>
+    <string name="storage_access_body">フォルダを表示し、ファイルの名前変更、移動、削除や、隣へのカバー画像の保存をできるようにするためです。SonoraKMPは、あなたが操作したときだけファイルを変更します。\n\n次にAndroidのファイルアクセス画面が開きます。SonoraKMPをオンにして、ここへ戻ってください。</string>
+    <string name="storage_access_continue">続ける</string>
+    <string name="storage_access_not_now">今はしない</string>
+    <string name="storage_access_denied">ファイルへのアクセスが許可されませんでした。許可するまで、名前変更と削除は使えません。</string>
+
+    <string name="fileops_action_rename">名前を変更</string>
+    <string name="fileops_action_delete">削除</string>
+    <string name="fileops_needs_access">ファイルへのアクセスが必要です。タップして設定します。</string>
+    <string name="fileops_playing_now">再生中です。先に別の曲へ進んでください。</string>
+    <string name="fileops_virtual_track">これはCUEイメージファイルの1トラックです。</string>
+    <string name="fileops_transfer_running">デバイス同期の実行中です。終わってからもう一度お試しください。</string>
+
+    <string name="fileops_rename_title">ファイル名を変更</string>
+    <string name="fileops_rename_label">名前</string>
+    <string name="fileops_rename_ext_kept">ファイルの種類 %1$s はそのままです。同じ名前のCUEシートやカバー画像も一緒に名前が変わります。</string>
+    <string name="fileops_rename_confirm">変更</string>
+    <string name="fileops_rename_invalid">この名前は使えません。/ \\ : * ? \" &lt; &gt; | は使えず、末尾をピリオドにもできません。</string>
+    <string name="fileops_rename_exists">同じ名前のファイルがすでにあります。何も変更していません。</string>
+    <string name="fileops_rename_unchanged">すでにその名前です。</string>
+    <string name="fileops_rename_missing">ファイルが見つかりません。ライブラリを同期して一覧を更新してください。</string>
+    <string name="fileops_rename_failed">名前を変更できませんでした。何も変更していません。</string>
+    <string name="fileops_rename_done">%1$s に変更しました</string>
+
+    <plurals name="fileops_delete_title">
+        <item quantity="other">%1$d曲を削除しますか？</item>
+    </plurals>
+    <string name="fileops_delete_body">%1$s は「最近削除した項目」（設定のライブラリ）に移動します。30日間は元に戻せて、その後は完全に削除されます。CUEシートも一緒に移動します。</string>
+    <string name="fileops_delete_confirm">削除</string>
+    <plurals name="fileops_deleted">
+        <item quantity="other">%1$d曲を「最近削除した項目」に移動しました</item>
+    </plurals>
+    <string name="fileops_undo">元に戻す</string>
+    <string name="fileops_delete_failed">ファイルを「最近削除した項目」に移動できませんでした。何も変更していません。</string>
+
+    <string name="fileops_trash_title">最近削除した項目</string>
+    <string name="fileops_trash_subtitle">削除した曲は30日間ここに残ります。元に戻すか、完全に削除できます。</string>
+    <string name="fileops_trash_explainer">フォルダから削除した曲は30日間ここに残り、その後は完全に削除されます。元に戻すと、曲は元のフォルダに戻ります。</string>
+    <string name="fileops_trash_empty_title">削除した項目はありません</string>
+    <string name="fileops_trash_empty_subtitle">フォルダから削除した曲は、30日間ここに表示されます。</string>
+    <plurals name="fileops_trash_days_left">
+        <item quantity="other">残り%1$d日</item>
+    </plurals>
+    <string name="fileops_trash_restore">元に戻す</string>
+    <string name="fileops_trash_delete_now">今すぐ削除</string>
+    <string name="fileops_trash_delete_now_title">完全に削除しますか？</string>
+    <string name="fileops_trash_delete_now_body">%1$s はこの端末から削除され、元に戻せません。</string>
+    <string name="fileops_trash_delete_all">すべて削除</string>
+    <string name="fileops_trash_delete_all_body">「最近削除した項目」のすべてがこの端末から削除され、元に戻せません。</string>
+    <string name="fileops_trash_restored">元に戻しました</string>
+    <string name="fileops_trash_restored_renamed">元の名前はすでに使われているため、名前に番号を付けて元に戻しました。</string>
+    <string name="fileops_trash_restore_failed">この曲を元に戻せませんでした。ファイルがないか、フォルダが読み取り専用の可能性があります。</string>
+    <string name="fileops_trash_needs_access">元に戻すにはファイルへのアクセスが必要です。「元に戻す」をタップして設定してください。</string>
+
+    <string name="settings_perm_files_title">音楽ファイルの変更</string>
+    <string name="settings_perm_files_body">Android 11以降では「すべてのファイルへのアクセス」、それ以前ではストレージへの書き込み権限です。フォルダで曲の名前変更や削除をしたときだけ使います。削除した曲は「最近削除した項目」に30日間残ります。勝手にファイルを変更することはなく、これ以外の機能は許可なしで使えます。</string>
+</resources>

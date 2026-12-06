@@ -38,6 +38,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -49,8 +50,19 @@ import de.yurtemre.sonora.ui.components.AlbumArt
 import de.yurtemre.sonora.ui.components.RatingStars
 import de.yurtemre.sonora.ui.theme.SleeveShape
 
-/** Extra, screen-specific entry for [SongActionsSheet] (e.g. "Remove from playlist"). */
-data class SongSheetAction(val label: String, val icon: ImageVector, val destructive: Boolean = false, val onClick: () -> Unit)
+/**
+ * Extra, screen-specific entry for [SongActionsSheet] (e.g. "Remove from playlist"). A row with [enabled] false is
+ * dimmed and shows [supporting] (why it is unavailable); tapping it still runs [onClick], which should explain or
+ * offer the fix (for example the storage access rationale).
+ */
+data class SongSheetAction(
+    val label: String,
+    val icon: ImageVector,
+    val destructive: Boolean = false,
+    val enabled: Boolean = true,
+    val supporting: String? = null,
+    val onClick: () -> Unit,
+)
 
 /**
  * Long-press menu for one song. Quick actions (play next / queue / favourite) sit in a connected button
@@ -138,7 +150,7 @@ fun SongActionsSheet(
             if (onEditTags != null) ActionRow(Icons.Rounded.Edit, stringResource(R.string.tag_edit_action), onClick = onEditTags)
             ActionRow(Icons.Rounded.Share, stringResource(R.string.sheets_actions_share)) { onShare(); onDismiss() }
             extraActions.forEach { a ->
-                ActionRow(a.icon, a.label, destructive = a.destructive) { onDismiss(); a.onClick() }
+                ActionRow(a.icon, a.label, destructive = a.destructive, enabled = a.enabled, supporting = a.supporting) { onDismiss(); a.onClick() }
             }
             Spacer(Modifier.navigationBarsPadding().padding(bottom = 8.dp))
         }
@@ -177,18 +189,31 @@ private fun InfoRow(icon: ImageVector, label: String, text: String) {
 }
 
 @Composable
-private fun ActionRow(icon: ImageVector, label: String, destructive: Boolean = false, onClick: () -> Unit) {
+private fun ActionRow(
+    icon: ImageVector,
+    label: String,
+    destructive: Boolean = false,
+    enabled: Boolean = true,
+    supporting: String? = null,
+    onClick: () -> Unit,
+) {
     val color = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
     Row(
         Modifier
             .fillMaxWidth()
             .heightIn(min = 56.dp)
             .clickable(role = Role.Button, onClick = onClick)
+            .alpha(if (enabled) 1f else 0.6f)
             .padding(horizontal = 24.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         Icon(icon, null, tint = if (destructive) color else MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(label, style = MaterialTheme.typography.bodyLarge, color = color)
+        Column(Modifier.padding(vertical = 8.dp)) {
+            Text(label, style = MaterialTheme.typography.bodyLarge, color = color)
+            if (supporting != null) {
+                Text(supporting, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
     }
 }

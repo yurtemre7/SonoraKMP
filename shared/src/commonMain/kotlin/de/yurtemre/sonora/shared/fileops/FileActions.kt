@@ -1,0 +1,89 @@
+package de.yurtemre.sonora.shared.fileops
+
+import de.yurtemre.sonora.shared.library.cue.CueVirtualSongs
+import de.yurtemre.sonora.shared.model.Song
+
+/** Re-points everything the app stored for a file path (favorites, playlists, stats, ratings, cues, notes, song row). */
+fun interface PathRemapper {
+    /** [oldToNew]: old absolute path to new absolute path. One transaction; nothing is lost on a collision. */
+    suspend fun remap(oldToNew: Map<String, String>)
+}
+
+sealed interface RenameResult {
+    /** [oldToNew] lists the audio file and every sidecar that was renamed with it. */
+    data class Done(val oldToNew: Map<String, String>) : RenameResult
+    data class Refused(val reason: Refusal) : RenameResult
+    data class Problem(val problem: RenameProblem) : RenameResult
+    data object Failed : RenameResult
+}
+
+sealed interface DeleteResult {
+    data class Done(val entries: List<TrashEntry>) : DeleteResult
+    data class Refused(val reason: Refusal) : DeleteResult
+
+    /** [entries] were trashed before one failed; the failed one and the rest stay in place. */
+    data class Partial(val entries: List<TrashEntry>, val failed: Int) : DeleteResult
+}
+
+sealed interface RestoreResult {
+    /** [movedTo] differs from the original path when that was taken meanwhile. */
+    data class Done(val oldToNew: Map<String, String>) : RestoreResult
+    data object Missing : RestoreResult
+    data object Failed : RestoreResult
+}
+
+/**
+ * The file actions of the folder browser: rename, delete to the app trash, restore. Each checks [FileOpGuard] first,
+ * works through [FileOps] only and remaps the stored paths afterwards. The caller triggers the rescan.
+ */
+class FileActions(
+    private val fs: FileOps,
+    private val trash: TrashStore,
+    private val remapper: PathRemapper,
+) {
+    suspend fun rename(song: Song, newBaseName: String, context: FileOpContext): RenameResult {
+        FileOpGuard.check(listOf(song.filePath), context)?.let { return RenameResult.Refused(it) }
+        val plan = when (val r = RenamePlanner.plan(song.filePath, newBaseName, fs)) {
+            is RenamePlanResult.Refused -> return RenameResult.Problem(r.problem)
+            is RenamePlanResult.Ready -> r.plan
+        }
+        val map = RenameExecutor.run(plan, fs) ?: return RenameResult.Failed
+        try {
+            remapper.remap(map)
+        } catch (t: Throwable) {
+            // The database could not follow: put the files back so path and file agree again.
+            plan.steps.asReversed().forEach { fs.rename(it.to, it.from) }
+            if (t is kotlinx.coroutines.CancellationException) throw t
+            return RenameResult.Failed
+        }
+        return RenameResult.Done(map)
+    }
+
+    /** Moves [songs] (with their CUE sheets) to the app trash. Virtual CUE tracks are refused. */
+    fun delete(songs: List<Song>, context: FileOpContext): DeleteResult {
+        FileOpGuard.check(songs.map { it.filePath }, context)?.let { return DeleteResult.Refused(it) }
+        if (songs.any { CueVirtualSongs.isVirtual(it.id) }) return DeleteResult.Refused(Refusal.VirtualTrack)
+        val entries = mutableListOf<TrashEntry>()
+        var failed = 0
+        for (path in songs.map { it.filePath }.distinct()) {
+            // Covers stay: they are usually shared with the rest of the folder. CUE sheets describe only this file.
+            val paths = listOf(path) + Sidecars.find(path, fs).cues
+            val entry = trash.trash(paths)
+            if (entry == null) failed++ else entries += entry
+        }
+        return if (failed == 0) DeleteResult.Done(entries) else DeleteResult.Partial(entries, failed)
+    }
+
+    /**
+     * Brings [entry] back. When its path was taken meanwhile the file gets a ` (2)` suffix; the stored data is not
+     * moved then, since it belongs to whatever file holds the original path now.
+     */
+    fun restore(entry: TrashEntry, context: FileOpContext): RestoreResult {
+        if (!context.hasAccess) return RestoreResult.Failed
+        return when (val r = trash.restore(entry.id)) {
+            TrashStore.Restored.Missing -> RestoreResult.Missing
+            TrashStore.Restored.Failed -> RestoreResult.Failed
+            is TrashStore.Restored.Ok -> RestoreResult.Done(r.oldToNew)
+        }
+    }
+}
