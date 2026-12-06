@@ -27,6 +27,9 @@
     <string name="sheets_info_rg_album_label">アルバムゲイン</string>
     <string name="sheets_info_rg_track_peak_label">トラックピーク</string>
     <string name="sheets_info_rg_album_peak_label">アルバムピーク</string>
+    <string name="sheets_info_rg_source_label">ゲインの出典</string>
+    <string name="sheets_info_rg_source_tag">ファイルのタグ</string>
+    <string name="sheets_info_rg_source_computed">計算値</string>
     <string name="sheets_info_bitrate_value">%1$d kbps</string>
     <string name="sheets_info_sample_rate_value">%1$s kHz</string>
     <string name="sheets_info_gain_value">%1$s dB</string>

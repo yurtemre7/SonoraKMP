@@ -64,6 +64,7 @@ import androidx.compose.ui.unit.dp
 import de.yurtemre.sonora.R
 import de.yurtemre.sonora.platform.FolderOpener
 import de.yurtemre.sonora.platform.ShareHelper
+import de.yurtemre.sonora.shared.model.ReplayGainSource
 import de.yurtemre.sonora.playback.JamClipPolicy
 import de.yurtemre.sonora.playback.api.PlaybackConnection
 import de.yurtemre.sonora.shared.library.cue.CuePoints
@@ -162,6 +163,13 @@ fun SongInfoSheet(song: Song, onDismiss: () -> Unit) {
         rg?.albumGain?.let { add(InfoRow(stringResource(R.string.sheets_info_rg_album_label), stringResource(R.string.sheets_info_gain_value, signed(it)))) }
         rg?.trackPeak?.let { add(InfoRow(stringResource(R.string.sheets_info_rg_track_peak_label), String.format(Locale.ROOT, "%.4f", it))) }
         rg?.albumPeak?.let { add(InfoRow(stringResource(R.string.sheets_info_rg_album_peak_label), String.format(Locale.ROOT, "%.4f", it))) }
+        if (rg != null && (rg.trackGain != null || rg.albumGain != null)) {
+            val source = when (rg.source) {
+                ReplayGainSource.Tag -> R.string.sheets_info_rg_source_tag
+                ReplayGainSource.Computed -> R.string.sheets_info_rg_source_computed
+            }
+            add(InfoRow(stringResource(R.string.sheets_info_rg_source_label), stringResource(source)))
+        }
     }
 
     val cueRepo: CueRepository = koinInject()

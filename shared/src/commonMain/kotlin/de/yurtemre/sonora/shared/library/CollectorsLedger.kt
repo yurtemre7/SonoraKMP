@@ -1,5 +1,6 @@
 package de.yurtemre.sonora.shared.library
 
+import de.yurtemre.sonora.shared.model.ReplayGainSource
 import de.yurtemre.sonora.shared.model.Song
 
 /** Kinds of library health findings in the collector's ledger, in display order. */
@@ -36,6 +37,8 @@ data class LedgerScan(
     val songCount: Int,
     val lyricsCount: Int,
     val findings: List<LedgerFinding>,
+    /** Songs whose ReplayGain comes from the on-device loudness scan rather than a tag. */
+    val computedGainCount: Int = 0,
 ) {
     /** Share of songs with known lyrics, 0..100 (0 for an empty library). */
     val lyricsPercent: Int get() = if (songCount == 0) 0 else (lyricsCount * 100L / songCount).toInt()
@@ -47,6 +50,7 @@ data class LedgerScan(
             lyricsCount = lyricsCount,
             findings = shown.groupBy { it.kind },
             ignoredCount = findings.size - shown.size,
+            computedGainCount = computedGainCount,
         )
     }
 }
@@ -57,6 +61,7 @@ data class LedgerReport(
     val lyricsCount: Int,
     val findings: Map<LedgerKind, List<LedgerFinding>>,
     val ignoredCount: Int,
+    val computedGainCount: Int = 0,
 ) {
     val lyricsPercent: Int get() = if (songCount == 0) 0 else (lyricsCount * 100L / songCount).toInt()
     val total: Int get() = findings.values.sumOf { it.size }
@@ -81,6 +86,7 @@ object CollectorsLedger {
         lyricsCount = songs.count { it.hasLyrics },
         findings = duplicates(songs) + splitAlbums(songs) + trackGaps(songs) +
             missingArtwork(songs) + lowBitrate(songs) + noReplayGain(songs),
+        computedGainCount = songs.count { it.replayGain?.source == ReplayGainSource.Computed },
     )
 
     private fun norm(s: String) = s.trim().lowercase()
@@ -172,11 +178,15 @@ object CollectorsLedger {
             k in 1 until LOW_BITRATE_KBPS
         }
 
-    /** Songs the ReplayGain scan has read that carry no gain tag; unscanned songs are unknown, not flagged. */
+    /**
+     * Songs the ReplayGain scan has read that carry no gain tag and have no computed loudness either; unscanned songs
+     * are unknown, not flagged. A computed gain counts as covered (the scan result is shown as "computed", see
+     * [LedgerScan.computedGainCount]).
+     */
     fun noReplayGain(songs: List<Song>): List<LedgerFinding> =
         perSong(songs, LedgerKind.NoReplayGain) {
             val rg = it.replayGain
-            it.replayGainScanned && (rg == null ||
+            it.replayGainScanned && rg?.source != ReplayGainSource.Computed && (rg == null ||
                 (rg.trackGain == null && rg.albumGain == null && rg.trackPeak == null && rg.albumPeak == null))
         }
 
