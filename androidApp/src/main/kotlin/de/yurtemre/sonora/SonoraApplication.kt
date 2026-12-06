@@ -1,6 +1,7 @@
 package de.yurtemre.sonora
 
 import android.app.Application
+import de.yurtemre.sonora.alarm.AlarmScheduler
 import de.yurtemre.sonora.di.appModule
 import de.yurtemre.sonora.playback.AudioChain
 import de.yurtemre.sonora.playback.CrossfeedProcessor
@@ -39,6 +40,9 @@ class SonoraApplication : Application() {
             settings.settings.map { it.artistSplitRules to it.genreSplitRules }.distinctUntilChanged()
                 .collect { (artist, genre) -> SplitRules.update(artist, genre) }
         }
+        // Wake-up alarm: arm the next one again at every start (cheap and idempotent), e.g. after "force stop".
+        val alarmScheduler: AlarmScheduler by inject()
+        CoroutineScope(SupervisorJob() + Dispatchers.Default).launch { runCatching { alarmScheduler.reschedule() } }
         // Untagged songs without a computed loudness (after any library sync, or at start): queue the background scan,
         // which waits for charging + idle. Switching the setting off cancels it. KEEP makes repeats harmless.
         val songDao: SongDao by inject()
