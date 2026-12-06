@@ -2,7 +2,6 @@ package de.yurtemre.sonora.playback
 
 import androidx.media3.common.C
 import androidx.media3.common.audio.AudioProcessor.AudioFormat
-import androidx.media3.common.audio.AudioProcessor.UnhandledAudioFormatException
 import de.yurtemre.sonora.shared.audio.eq.EqFilter
 import de.yurtemre.sonora.shared.audio.eq.EqFilterType
 import de.yurtemre.sonora.shared.audio.eq.EqProfile
@@ -115,12 +114,10 @@ class ParametricEqProcessorTest {
         }
     }
 
-    @Test fun rejectsUnsupportedEncoding() {
-        try {
-            ParametricEqProcessor().also { it.profile = peak6 }.configure(AudioFormat(rate, 2, C.ENCODING_PCM_24BIT))
-            throw AssertionError("expected UnhandledAudioFormatException")
-        } catch (_: UnhandledAudioFormatException) {
-        }
+    @Test fun skipsUnsupportedEncodingInsteadOfThrowing() {
+        val p = ParametricEqProcessor().also { it.profile = peak6 }
+        assertEquals(AudioFormat.NOT_SET, p.configure(AudioFormat(rate, 2, C.ENCODING_PCM_24BIT)))
+        assertFalse(p.isActive)
     }
 
     @Test fun stereoChannelsKeepIndependentState() {

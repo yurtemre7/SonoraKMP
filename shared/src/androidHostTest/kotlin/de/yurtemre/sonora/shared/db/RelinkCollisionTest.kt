@@ -1,0 +1,89 @@
+package de.yurtemre.sonora.shared.db
+
+import androidx.room.Room
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import de.yurtemre.sonora.shared.repo.LibraryHostContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.runBlocking
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+/**
+ * Relink by file path when both the old and the new song id already have a row (for example the user favorited or
+ * rated the song under its new id before the relink ran). Nothing the user set may be lost.
+ */
+class RelinkCollisionTest {
+    private fun newDb() = Room.inMemoryDatabaseBuilder<SonoraDatabase>(LibraryHostContext)
+        .setDriver(BundledSQLiteDriver()).setQueryCoroutineContext(Dispatchers.IO).build()
+
+    private fun song(id: Long, path: String) = SongEntity(id, "t$id", "a", "al", 60_000, path)
+
+    private fun withDb(block: suspend (SonoraDatabase) -> Unit) = runBlocking {
+        val db = newDb()
+        try {
+            // The library was re-indexed: /m/a.mp3 is song 9 now (it was 5).
+            db.songDao().upsertAll(listOf(song(9, "/m/a.mp3")))
+            block(db)
+        } finally { db.close() }
+    }
+
+    @Test fun favoriteOnBothIdsKeepsTheSongFavorite() = withDb { db ->
+        db.favoritesDao().upsertSongs(
+            listOf(FavoriteSongEntity(5, "/m/a.mp3", 100), FavoriteSongEntity(9, "/m/a.mp3", 200)),
+        )
+        db.relinkDao().relinkAll()
+        assertEquals(listOf(9L), db.favoritesDao().getSongs().map { it.songId })
+    }
+
+    @Test fun favoriteOnlyOnTheOldIdMoves() = withDb { db ->
+        db.favoritesDao().upsertSongs(listOf(FavoriteSongEntity(5, "/m/a.mp3", 100)))
+        db.relinkDao().relinkAll()
+        assertEquals(listOf(9L to 100L), db.favoritesDao().getSongs().map { it.songId to it.favoritedAtMs })
+    }
+
+    @Test fun ratingOnBothIdsKeepsTheNewRatingAndDropsTheStaleOne() = withDb { db ->
+        db.ratingDao().upsert(SongRatingEntity(5, "/m/a.mp3", 2))
+        db.ratingDao().upsert(SongRatingEntity(9, "/m/a.mp3", 5))
+        db.relinkDao().relinkAll()
+        assertEquals(listOf(SongRatingEntity(9, "/m/a.mp3", 5)), db.ratingDao().getAll())
+    }
+
+    @Test fun ratingOnlyOnTheOldIdMoves() = withDb { db ->
+        db.ratingDao().upsert(SongRatingEntity(5, "/m/a.mp3", 4))
+        db.relinkDao().relinkAll()
+        assertEquals(listOf(SongRatingEntity(9, "/m/a.mp3", 4)), db.ratingDao().getAll())
+    }
+
+    @Test fun statsOnBothIdsAreSummed() = withDb { db ->
+        db.statsDao().upsertSongStats(
+            listOf(
+                SongStatsEntity(5, "/m/a.mp3", plays = 10, skips = 2, restarts = 1, lastPlayedAtMs = 900, playsMorning = 4, playsNight = 1),
+                SongStatsEntity(9, "/m/a.mp3", plays = 3, skips = 1, restarts = 0, lastPlayedAtMs = 500, playsMorning = 1, playsEvening = 2),
+            ),
+        )
+        db.relinkDao().relinkAll()
+        assertEquals(
+            listOf(
+                SongStatsEntity(
+                    9, "/m/a.mp3", plays = 13, skips = 3, restarts = 1, lastPlayedAtMs = 900,
+                    playsMorning = 5, playsAfternoon = 0, playsEvening = 2, playsNight = 1,
+                ),
+            ),
+            db.statsDao().getAllSongStats(),
+        )
+    }
+
+    @Test fun statsOnlyOnTheOldIdMove() = withDb { db ->
+        db.statsDao().upsertSongStats(listOf(SongStatsEntity(5, "/m/a.mp3", plays = 7)))
+        db.relinkDao().relinkAll()
+        assertEquals(listOf(9L to 7), db.statsDao().getAllSongStats().map { it.songId to it.plays })
+    }
+
+    @Test fun cueOnBothIdsKeepsTheNewCue() = withDb { db ->
+        db.cueDao().upsert(SongCueEntity(5, "/m/a.mp3", 1_000, null, "user"))
+        db.cueDao().upsert(SongCueEntity(9, "/m/a.mp3", 2_000, 50_000, "user"))
+        db.relinkDao().relinkAll()
+        assertEquals(listOf(SongCueEntity(9, "/m/a.mp3", 2_000, 50_000, "user")), db.cueDao().getByIds(listOf(5, 9)))
+    }
+}

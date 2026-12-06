@@ -28,7 +28,7 @@ data class CrossfadeConditions(val jamGuest: Boolean = false, val sleepTimerRema
  *
  * The [primary] player stays the session player. For each natural transition that [CrossfadePolicy.decide] allows:
  *  - at T-(fade+5 s) a second, short-lived ExoPlayer (the tail) is built from the same factory with
- *    `handleAudioFocus = false`, the same audio session id and its own [AudioChain], holding the outgoing item clipped
+ *    `handleAudioFocus = false`, the same audio session id and its own [AudioChain] ([AudioChain.forTail]: gain plus the same EQ and crossfeed as the main chain), holding the outgoing item clipped
  *    to its last fade+5 s, prepared paused; the tail gets the outgoing item's gain (ReplayGain and preamp);
  *  - at T-fade the tail seeks to the primary's position and plays, and the primary jumps to the next item
  *    (`seekToNextMediaItem`, reported as an early transition: [onEarlyTransition] lets the stats count the track as
@@ -199,7 +199,7 @@ class CrossfadeController(
         val tailItem = item.buildUpon()
             .setClippingConfiguration(clip.buildUpon().setStartPositionMs(clip.startPositionMs + startMs).build())
             .build()
-        val chain = AudioChain(GainSchedule())
+        val chain = AudioChain.forTail()
         chain.gains.processor.setGain(gainOf(item), immediate = true)
         val player = PlayerFactory.create(context, handleAudioFocus = false, chain = chain)
         val session = primary.audioSessionId
