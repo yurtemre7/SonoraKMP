@@ -18,7 +18,7 @@ data class MixtapeTrack(
 @Serializable
 data class MixtapeSleeve(val title: String = "", val note: String = "", val fromName: String = "")
 
-/** Scoped manifest of a gifted playlist (ROADMAP rank 52, D-97). Track order is list order. */
+/** Scoped manifest of a gifted playlist (ROADMAP rank 52, D-100). Track order is list order. */
 @Serializable
 data class MixtapeManifest(
     val version: Int = MixtapeLimits.VERSION,
@@ -172,7 +172,7 @@ object MixtapePlanner {
     }
 }
 
-/** Seam for the transport (not wired yet, see D-97): the receiver asks the user before anything is written. */
+/** Seam for the transport (not wired yet, see D-100): the receiver asks the user before anything is written. */
 fun interface MixtapeConfirm {
     /** Returns true when the user accepted "Receive mixtape ..." for [summary] from [senderName]. */
     suspend fun confirm(manifest: MixtapeManifest, summary: MixtapeSummary, senderName: String): Boolean

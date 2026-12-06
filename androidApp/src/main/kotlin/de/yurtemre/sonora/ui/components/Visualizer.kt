@@ -40,7 +40,7 @@ import org.koin.compose.koinInject
 import kotlin.random.Random
 
 /**
- * Spectrum bars for Now Playing (D-97). With [live] the 32 bars are the real spectrum of what is playing, read from the
+ * Spectrum bars for Now Playing (D-100). With [live] the 32 bars are the real spectrum of what is playing, read from the
  * [SpectrumBus] that the audio chain's tap fills: no microphone, no permission. Without it (the Appearance preview) it is a
  * decorative demo animation driven by [isPlaying] only.
  *

@@ -10,7 +10,7 @@ import de.yurtemre.sonora.shared.audio.spectrum.SpectrumAnalyzer
 import java.nio.ByteBuffer
 
 /**
- * Read-only tap behind the gain stage, EQ and crossfeed (D-97): it sees the exact PCM the speaker gets, hands it on
+ * Read-only tap behind the gain stage, EQ and crossfeed (D-100): it sees the exact PCM the speaker gets, hands it on
  * bit-exact and, while a visualizer is registered on the [SpectrumBus], runs a [SpectrumAnalyzer] over a mono downmix
  * of it. That is why the visualizer needs no RECORD_AUDIO permission: nothing is recorded, the analysis runs on audio the
  * app is already decoding, only 32 band levels leave this class and they are never stored or sent.
