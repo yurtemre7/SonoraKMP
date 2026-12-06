@@ -4,8 +4,8 @@
 [![Release](https://github.com/yurtemre7/SonoraKMP/actions/workflows/release.yml/badge.svg)](https://github.com/yurtemre7/SonoraKMP/actions/workflows/release.yml)
 
 A private music player for the music files you own. No account, no analytics.
-Your music never leaves your phone. Optional online extras (lyrics, artwork, scrobbling) are off unless you
-turn them on. SonoraKMP reads your folders, plays them well, and keeps your
+Your music never leaves your phone. Optional online extras (lyrics, tag and cover lookup, scrobbling) are off
+unless you turn them on; the update check is the one request that is on by default and has its own switch. SonoraKMP reads your folders, plays them well, and keeps your
 playlists, favourites and listening stats on your phone.
 
 This is the native Kotlin rewrite of the [Flutter version of Sonora](https://github.com/yurtemre7/sonora),
@@ -26,32 +26,48 @@ components. See [docs/DESIGN.md](docs/DESIGN.md).
 ## Features
 
 **Library**
-- Plays the music on your device (MediaStore), or a folder you pick
-- Songs, albums, artists and playlists, with search and per-tab sorting
-- Playlists with drag-to-reorder and M3U import/export; save the current queue as a playlist
-- Favourites, recently played, smart lists (recently added, never played, most played) you can save as playlists, and a listening statistics dashboard
-- A weekly mix that refreshes every week from what you play, with a countdown and one-tap save as a playlist
-- Synced `.lrc` and plain `.txt` lyrics, or lyrics embedded in the file's tags
+- Plays the music on your device (MediaStore), or a folder you pick; exclude folders, short tracks and `.nomedia` folders
+- Songs, albums, artists and playlists, with search and per-tab sorting; pinch to zoom the album grid, sort albums by
+  cover colour (Colour crate) and a read-only folder browser
+- Playlists with drag-to-reorder and M3U import/export (optionally relative paths); save the current queue as a playlist
+- Favourites, 5-star ratings, rule-based smart playlists, smart lists (recently added, never played, most played) you can
+  save as playlists, and a "Dust off" section on Home
+- Statistics dashboard, a listening diary (heat grid, streaks, CSV/JSON export) and a collector's ledger that
+  reports duplicates, track gaps, missing artwork and more (read-only)
+- A weekly mix that refreshes every week from what you play, with a countdown, a "why this?" reason and one-tap save as a playlist
+- Edit tags for one song or a batch, with optional cover embedding from a local image
+- Synced `.lrc` and plain `.txt` lyrics (word-level highlight for enhanced LRC), or lyrics embedded in the file's tags
+- Cue points and liner notes per song, and embedded chapters in Song info
+- Album "record mode" with Side A and B; CUE sheets as virtual tracks (Beta, off by default)
 
 **Playback**
 - Background playback with notification, lock-screen and headset controls
-- Gapless playback, ReplayGain (track or album), smooth play/pause fades, skip silence, and an optional fade between songs
-- Equalizer with presets, speed and pitch presets from slowed to nightcore
-- Sleep timer with "finish this song", stop after a number of songs, and a fade-out
+- Gapless playback, ReplayGain (track or album) with a preamp and limiter, a computed loudness fallback for untagged
+  songs (scanned while charging and idle), smooth play/pause fades, skip silence, and an optional fade between songs
+  (an overlapping crossfade is available as an experimental setting, off by default)
+- Equalizer with presets, a parametric EQ with AutoEQ-format import and export (no bundled profiles), headphone
+  crossfeed and per-output audio profiles; speed and pitch presets from slowed to nightcore
+- Sleep timer with "finish this song", stop after a number of songs or at the end of the album, and a fade-out
+- Remembers the position of long tracks; quick settings tile; Now Playing with configurable action buttons and backdrops
 - Smart shuffle (optional): plays songs you skip less and favourites more, and avoids the same artist twice in a row
 - Jam: play the same queue on up to 8 phones on the same Wi-Fi at once, each from its own library; guests join with
-  a 6-digit code, no internet or account needed ([how it works](docs/JAM.md))
+  a 6-digit code or a QR code, no internet or account needed ([how it works](docs/JAM.md)); a session recap,
+  "pass the aux" and an opt-in "Songs we all have" list (salted hashes only, off in every new Jam) are included
+- Wake-up alarm: wake to a song, playlist or album from your library, with fade-in and snooze
+- A real spectrum visualizer on Now Playing (off by default); it analyses the audio the app plays and needs no
+  microphone permission
 - Home-screen widget
-- Formats: whatever your phone decodes (MP3, AAC, FLAC, Vorbis, Opus, WAV, AIFF and more). ALAC, AC-3, E-AC-3, DTS and
+- Formats: whatever your phone decodes (MP3, AAC, FLAC, Vorbis, Opus, WAV and more), plus AIFF through a built-in extractor. ALAC, AC-3, E-AC-3, DTS and
   TrueHD are supported through a bundled FFmpeg fallback that is only used when the phone has no decoder of its own.
   APE and WavPack are **not** supported. AC-3, E-AC-3, DTS and TrueHD are patent-encumbered in some regions; this app
   decodes locally for personal playback and makes no patent licence claim, check your local rules if you redistribute it.
-  The FFmpeg libraries are LGPL 2.1 only (no GPL or nonfree parts), see *Settings → Licenses*.
+  The FFmpeg libraries are LGPL 2.1 only (no GPL or nonfree parts), see *Settings → Licenses*. Song info shows which
+  decoder plays a song.
 
 **Yours**
 - Backup and restore to a JSON file (compatible with Flutter Sonora backups)
 - Device sync: send songs, lyrics, covers, playlists, favorites, settings and
-  stats to another phone on the same Wi-Fi with a 6-digit code (one way, encrypted)
+  stats to another phone on the same Wi-Fi with a 6-digit code or a QR code (one way, encrypted)
 - Light, dark and pitch-black themes; Material You, album-art or custom colours
 - English, Japanese and Turkish, with a per-app language setting
 - Updates itself from GitHub releases, with checksum verification and a
@@ -60,7 +76,11 @@ components. See [docs/DESIGN.md](docs/DESIGN.md).
 ## Permissions
 
 SonoraKMP asks only for what it uses: audio files (the folder you pick), notifications for playback controls,
-the internet for update checks and the optional online features (both off or user-initiated, see Privacy), and (only when you update) permission to hand the download to Android's installer. **Jam** and **Device sync** talk to other phones on your Wi-Fi, so on Android 17 and
+the internet for update checks and the optional online features (see Privacy), the camera only while the QR scanner
+for Jam and Device sync is open (never to take or save photos; you can type the code instead), an optional battery
+optimisation exemption (Settings → Playback → Keep playback alive), optional boot-complete and full-screen
+notification access for the wake-up alarm (so it survives a reboot and can show over the lock screen; no exact-alarm
+permission), and (only when you update) permission to hand the download to Android's installer. **Jam** and **Device sync** talk to other phones on your Wi-Fi (an optional "Find nearby devices in the background" switch, on by default, only searches while the app is open), so on Android 17 and
 later they ask for **local network access** before they start (Wi-Fi multicast is used for discovery on every
 version). Without it neither feature runs; music playback is unaffected. Nothing leaves your Wi-Fi. The full list is
 in *Settings → Privacy*.
@@ -186,15 +206,16 @@ SonoraKMP never uploads your music files. There is no account and no analytics. 
 - **Online features** (all **off by default**; one global switch plus one switch per feature in
   *Settings → Online features*). Each one sends only what is listed here, to the service named, and nothing else:
   - Lyrics: title, artist, album and duration of a song, to `lrclib.net`.
-  - Metadata lookup: artist, album and title, to `musicbrainz.org` (MetaBrainz Foundation).
+  - Metadata lookup (from the tag editor): artist, album and title, to `musicbrainz.org` (MetaBrainz Foundation).
   - Cover art: a release ID to `coverartarchive.org`; the image is downloaded from `archive.org`.
   - Scrobbling: title, artist, album and time of finished songs, to your own ListenBrainz account
     (`api.listenbrainz.org`).
 
   Every request carries the user agent `SonoraKMP/<version> ( https://github.com/yurtemre7/SonoraKMP )` and is
   rate limited per host. With the global switch off, no online feature can open a connection. These switches are
-  not part of backups, so a restored backup never turns them on. Some of these features are still being built;
-  a switch only does something once its feature ships.
+  not part of backups, so a restored backup never turns them on. Your ListenBrainz token is stored encrypted on the
+  device and is never backed up.
+- **Not included:** Last.fm, bundled AutoEQ profiles, APE and WavPack playback, Android Auto, Chromecast and Wear OS.
 
 ## License
 
