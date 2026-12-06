@@ -9,6 +9,7 @@
     <string name="output_profiles_eq_title">パラメトリックEQ</string>
     <string name="output_profiles_preamp_title">プリアンプ</string>
     <string name="output_profiles_preamp_value">%1$+d dB</string>
+    <string name="output_profiles_preamp_global">全体設定</string>
     <string name="output_profiles_cap_title">音量の上限</string>
     <string name="output_profiles_cap_none">上限なし</string>
     <string name="output_profiles_cap_value">%1$d%%</string>

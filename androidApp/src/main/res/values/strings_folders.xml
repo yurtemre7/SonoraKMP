@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="folders_action">Folders</string>
+    <string name="folders_title">Folders</string>
+    <string name="folders_explainer">Your library sorted by the folders on your device. Open a folder to see what is inside, or use the buttons above to play, shuffle or queue everything in it, subfolders included.</string>
+    <string name="folders_empty_title">No folders yet</string>
+    <string name="folders_empty_subtitle">Once your library has songs, the folders they live in show up here.</string>
+</resources>

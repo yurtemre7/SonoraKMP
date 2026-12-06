@@ -65,6 +65,11 @@ class SettingsTest {
             check("keepPlayingOnClose", true, ::setKeepPlayingOnClose) { it.keepPlayingOnClose }
             check("restoreLastPlayedSong", false, ::setRestoreLastPlayedSong) { it.restoreLastPlayedSong }
             check("replayGainMode", ReplayGainMode.entries.last(), ::setReplayGainMode) { it.replayGainMode }
+            check("replayGainPreampDb", -4.5, ::setReplayGainPreampDb) { it.replayGainPreampDb }
+            setReplayGainPreampDb(99.0); assertEquals(12.0, settings.first().replayGainPreampDb, "preamp clamps high")
+            setReplayGainPreampDb(-99.0); assertEquals(-12.0, settings.first().replayGainPreampDb, "preamp clamps low")
+            setReplayGainPreampDb(1.3); assertEquals(1.5, settings.first().replayGainPreampDb, "preamp snaps to 0.5 dB")
+            setReplayGainPreampDb(Double.NaN); assertEquals(0.0, settings.first().replayGainPreampDb, "preamp NaN is 0")
             check("pauseOnDuck", true, ::setPauseOnDuck) { it.pauseOnDuck }
             check("pauseOnDisconnect", false, ::setPauseOnDisconnect) { it.pauseOnDisconnect }
             check("resumeOnConnect", true, ::setResumeOnConnect) { it.resumeOnConnect }

@@ -53,6 +53,7 @@ fun HomeScreen(
     onSortDirection: (Boolean) -> Unit,
     onRecentlyPlayed: () -> Unit,
     onFavorites: () -> Unit,
+    onFolders: () -> Unit,
     onSettings: () -> Unit,
     modifier: Modifier = Modifier,
     onShuffle: () -> Unit = {},
@@ -93,7 +94,7 @@ fun HomeScreen(
                 onCloseSearch = { onQueryChange(""); searchOpen = false },
                 onSortClick = { sortOpen = true },
                 onShuffle = onShuffle,
-                onRecentlyPlayed = onRecentlyPlayed, onFavorites = onFavorites, onSettings = onSettings,
+                onRecentlyPlayed = onRecentlyPlayed, onFavorites = onFavorites, onFolders = onFolders, onSettings = onSettings,
             )
         },
     ) { padding ->

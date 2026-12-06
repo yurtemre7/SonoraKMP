@@ -42,6 +42,8 @@ data class AppSettings(
     /** Songs at least this many minutes long resume where they were left; 0 = never (native-only, not in backups). */
     val rememberPositionMinutes: Int = 20,
     val replayGainMode: ReplayGainMode = ReplayGainMode.Off,
+    /** Preamp in dB applied with ReplayGain by the gain stage; an output profile may override it (KMP-only, not in backups). */
+    val replayGainPreampDb: Double = 0.0,
     val pauseOnDuck: Boolean = false,
     val pauseOnDisconnect: Boolean = true,
     val resumeOnConnect: Boolean = false,

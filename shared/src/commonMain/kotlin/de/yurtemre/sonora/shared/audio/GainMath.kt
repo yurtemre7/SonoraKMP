@@ -32,6 +32,9 @@ object GainMath {
 
     fun linearToDb(linear: Double): Double = 20.0 * log10(linear)
 
+    /** Clamps to the preamp range and snaps to the 0.5 dB step of the setting. */
+    fun normalizePreampDb(db: Double): Double = kotlin.math.round(clampPreampDb(db) * 2.0) / 2.0
+
     fun clampPreampDb(db: Double): Double = if (db.isFinite()) db.coerceIn(PREAMP_MIN_DB, PREAMP_MAX_DB) else 0.0
 
     /** ReplayGain multiplier (peak guarded, see [ReplayGainMath.multiplier]) times the user preamp, as one [Gain]. */

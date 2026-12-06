@@ -81,6 +81,7 @@ import de.yurtemre.sonora.shared.jam.JamSettings
 import de.yurtemre.sonora.shared.jam.MAX_JAM_QUEUE
 import androidx.compose.ui.platform.LocalResources
 import de.yurtemre.sonora.ui.screens.favorites.FavoritesRoute
+import de.yurtemre.sonora.ui.screens.folders.FolderBrowserRoute
 import de.yurtemre.sonora.ui.screens.home.HomeRoute
 import de.yurtemre.sonora.ui.screens.licenses.LicensesRoute
 import de.yurtemre.sonora.ui.screens.playlist.PlaylistRoute
@@ -241,6 +242,7 @@ fun SonoraAppShell(
                 entry<Artist> { ArtistRoute(it.name, goBack, onOpenAlbum = { n, a -> navigate(Album(n, a)) }, onNavigate = navigate) }
                 entry<Playlist> { PlaylistRoute(it.id, goBack, onNavigate = navigate) }
                 entry<Favorites> { FavoritesRoute(goBack, navigate) }
+                entry<Folders> { FolderBrowserRoute(it.path, goBack, navigate) }
                 entry<RecentlyPlayed> { RecentlyPlayedRoute(goBack, navigate) }
                 entry<Recommended> { RecommendedRoute(goBack, navigate) }
                 entry<JumpBack> { JumpBackRoute(goBack, navigate) }

@@ -159,6 +159,9 @@
     <string name="settings_replay_gain_off">Off</string>
     <string name="settings_replay_gain_track">Track</string>
     <string name="settings_replay_gain_album">Album</string>
+    <string name="settings_replay_gain_preamp">ReplayGain preamp</string>
+    <string name="settings_replay_gain_preamp_subtitle">Raises or lowers every song after levelling. A high value can clip; a limiter catches the peaks. An output profile can override it.</string>
+    <string name="settings_replay_gain_preamp_value">%1$+.1f dB</string>
     <string name="settings_pause_on_duck">Pause for notifications</string>
     <string name="settings_pause_on_duck_subtitle">Pause instead of lowering the volume when another app speaks briefly</string>
     <string name="settings_pause_on_disconnect">Pause when headphones disconnect</string>
