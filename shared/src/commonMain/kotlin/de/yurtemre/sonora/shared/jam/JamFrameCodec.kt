@@ -20,6 +20,8 @@ object JamFrameCodec {
     private const val T_END = 7
     private const val T_WELCOME = 8
     private const val T_ADD_MANY = 9
+    private const val T_COMMON_HASHES = 10
+    private const val T_COMMON_RESULT = 11
 
     @Serializable private class AddP(val song: JamSong)
     @Serializable private class AddManyP(val songs: List<JamSong>)
@@ -27,6 +29,8 @@ object JamFrameCodec {
     @Serializable private class PingP(val id: Long, val sentMs: Long)
     @Serializable private class PongP(val id: Long, val sentMs: Long, val hostMs: Long)
     @Serializable private class EndP(val reason: String)
+    @Serializable private class CommonHashesP(val hashes: List<String>)
+    @Serializable private class CommonResultP(val participants: Int, val hashes: List<String>)
     @Serializable private class WelcomeP(val guestId: String, val reconnectKey: String)
 
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
@@ -43,6 +47,9 @@ object JamFrameCodec {
             is JamWelcome ->
                 T_WELCOME to json.encodeToString(WelcomeP.serializer(), WelcomeP(frame.guestId, frame.reconnectKey))
             is JamAddManyRequest -> T_ADD_MANY to json.encodeToString(AddManyP.serializer(), AddManyP(frame.songs))
+            is JamCommonHashes -> T_COMMON_HASHES to json.encodeToString(CommonHashesP.serializer(), CommonHashesP(frame.hashes))
+            is JamCommonResult ->
+                T_COMMON_RESULT to json.encodeToString(CommonResultP.serializer(), CommonResultP(frame.participants, frame.hashes))
         }
         val payload = text.encodeToByteArray()
         checkLength(payload.size)
@@ -87,6 +94,10 @@ object JamFrameCodec {
                     if (songs.size > MAX_ADD_BATCH) throw DeviceSyncProtocolException("Too many songs in one jam add: ${songs.size}")
                     JamAddManyRequest(songs)
                 }
+                T_COMMON_HASHES -> JamCommonHashes(checkHashes(json.decodeFromString(CommonHashesP.serializer(), text).hashes))
+                T_COMMON_RESULT -> json.decodeFromString(CommonResultP.serializer(), text).let {
+                    JamCommonResult(it.participants.coerceIn(0, MAX_GUESTS + 1), checkHashes(it.hashes))
+                }
                 else -> json.decodeFromString(WelcomeP.serializer(), text).let { JamWelcome(it.guestId, it.reconnectKey) }
             }
         } catch (e: SerializationException) {
@@ -96,8 +107,14 @@ object JamFrameCodec {
         }
     }
 
+    private fun checkHashes(hashes: List<String>): List<String> {
+        if (hashes.size > CommonGround.MAX_HASHES) throw DeviceSyncProtocolException("Too many common ground hashes: ${hashes.size}")
+        if (hashes.any { it.length != CommonGround.HASH_LENGTH }) throw DeviceSyncProtocolException("Bad common ground hash")
+        return hashes
+    }
+
     private fun checkType(type: Int) {
-        if (type !in T_HELLO..T_ADD_MANY) throw DeviceSyncProtocolException("Unknown jam frame type $type")
+        if (type !in T_HELLO..T_COMMON_RESULT) throw DeviceSyncProtocolException("Unknown jam frame type $type")
     }
 
     private fun checkLength(length: Int) {

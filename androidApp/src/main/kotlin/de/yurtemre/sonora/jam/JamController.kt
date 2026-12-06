@@ -46,7 +46,14 @@ class JamEnvironment(
     val onJoined: (host: String, port: Int, hostName: String) -> Unit = { _, _, _ -> },
     /** Creates a local playlist with [songIds] (the Jam recap's "save as playlist"). */
     val createPlaylist: suspend (name: String, songIds: List<Long>) -> Unit = { _, _ -> },
+    /** A fresh random session salt for Common ground (memory only, never stored or sent beyond the Jam). */
+    val newSalt: () -> String = { randomSalt() },
 )
+
+internal fun randomSalt(): String {
+    val bytes = ByteArray(16).also(java.security.SecureRandom()::nextBytes)
+    return bytes.joinToString("") { (it.toInt() and 0xFF).toString(16).padStart(2, '0') }
+}
 
 /** A hosted Jam: guests join at [port] with [code]. */
 data class HostSession(val code: String, val port: Int)
@@ -217,6 +224,13 @@ class JamController(
     override fun requestNext() { guestSession?.request(JamAction.Next) }
     override fun requestPrevious() { guestSession?.request(JamAction.Previous) }
     override fun requestAdd(songs: List<Song>): Int = guestSession?.requestAdd(songs) ?: 0
+
+    override fun setCommonGround(enabled: Boolean) {
+        hostSession?.setCommonGround(enabled)
+        guestSession?.setCommonGround(enabled)
+    }
+
+    override fun queueCommonGround(): Int = hostSession?.queueCommonGround() ?: guestSession?.queueCommonGround() ?: 0
 
     /** Wi-Fi was lost or changed ([JamService]): a guest ends its connection cleanly and may rejoin. */
     fun onNetworkLost() {
