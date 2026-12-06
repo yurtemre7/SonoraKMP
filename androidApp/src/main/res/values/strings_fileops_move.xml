@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fileops_action_move">Move to...</string>
+    <string name="fileops_move_title">Move to</string>
+    <string name="fileops_move_up">Up one folder</string>
+    <string name="fileops_move_here">Choose this folder</string>
+    <string name="fileops_move_other">Other folder...</string>
+    <string name="fileops_move_no_subfolders">No subfolders here.</string>
+    <plurals name="fileops_move_confirm_title">
+        <item quantity="one">Move %1$d song?</item>
+        <item quantity="other">Move %1$d songs?</item>
+    </plurals>
+    <string name="fileops_move_confirm_body">Destination: %1$s\n\nCUE sheets and covers that belong to the songs go with them. Nothing is overwritten: a name that is taken gets a number.</string>
+    <string name="fileops_move_confirm">Move</string>
+    <plurals name="fileops_moved">
+        <item quantity="one">Moved %1$d song</item>
+        <item quantity="other">Moved %1$d songs</item>
+    </plurals>
+    <string name="fileops_move_same_folder">The songs are already in this folder.</string>
+    <string name="fileops_move_dest_missing">That folder cannot be used.</string>
+    <string name="fileops_move_failed">Could not move the files. Nothing was changed.</string>
+</resources>

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fileops_action_move">移動先を選ぶ...</string>
+    <string name="fileops_move_title">移動先</string>
+    <string name="fileops_move_up">ひとつ上のフォルダへ</string>
+    <string name="fileops_move_here">このフォルダにする</string>
+    <string name="fileops_move_other">別のフォルダ...</string>
+    <string name="fileops_move_no_subfolders">サブフォルダはありません。</string>
+    <plurals name="fileops_move_confirm_title">
+        <item quantity="other">%1$d曲を移動しますか？</item>
+    </plurals>
+    <string name="fileops_move_confirm_body">移動先：%1$s\n\n曲に付属するCUEシートとカバー画像も一緒に移動します。上書きはされず、同じ名前がある場合は番号が付きます。</string>
+    <string name="fileops_move_confirm">移動</string>
+    <plurals name="fileops_moved">
+        <item quantity="other">%1$d曲を移動しました</item>
+    </plurals>
+    <string name="fileops_move_same_folder">曲はすでにこのフォルダにあります。</string>
+    <string name="fileops_move_dest_missing">このフォルダは使えません。</string>
+    <string name="fileops_move_failed">ファイルを移動できませんでした。何も変更していません。</string>
+</resources>

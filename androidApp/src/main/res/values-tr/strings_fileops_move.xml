@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="fileops_action_move">Şuraya taşı...</string>
+    <string name="fileops_move_title">Taşınacak yer</string>
+    <string name="fileops_move_up">Bir üst klasör</string>
+    <string name="fileops_move_here">Bu klasörü seç</string>
+    <string name="fileops_move_other">Başka klasör...</string>
+    <string name="fileops_move_no_subfolders">Burada alt klasör yok.</string>
+    <plurals name="fileops_move_confirm_title">
+        <item quantity="one">%1$d şarkı taşınsın mı?</item>
+        <item quantity="other">%1$d şarkı taşınsın mı?</item>
+    </plurals>
+    <string name="fileops_move_confirm_body">Hedef: %1$s\n\nŞarkılara ait CUE sayfaları ve kapaklar da birlikte taşınır. Hiçbir şeyin üzerine yazılmaz: kullanılan bir ada numara eklenir.</string>
+    <string name="fileops_move_confirm">Taşı</string>
+    <plurals name="fileops_moved">
+        <item quantity="one">%1$d şarkı taşındı</item>
+        <item quantity="other">%1$d şarkı taşındı</item>
+    </plurals>
+    <string name="fileops_move_same_folder">Şarkılar zaten bu klasörde.</string>
+    <string name="fileops_move_dest_missing">Bu klasör kullanılamaz.</string>
+    <string name="fileops_move_failed">Dosyalar taşınamadı. Hiçbir şey değişmedi.</string>
+</resources>

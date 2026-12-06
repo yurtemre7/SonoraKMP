@@ -9,6 +9,7 @@ import de.yurtemre.sonora.playback.api.PlaybackConnection
 import de.yurtemre.sonora.shared.fileops.DeleteResult
 import de.yurtemre.sonora.shared.fileops.FileActions
 import de.yurtemre.sonora.shared.fileops.FileOpContext
+import de.yurtemre.sonora.shared.fileops.MoveResult
 import de.yurtemre.sonora.shared.fileops.PathRemapper
 import de.yurtemre.sonora.shared.fileops.RenameResult
 import de.yurtemre.sonora.shared.fileops.RestoreResult
@@ -25,7 +26,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
 
 /**
- * The folder file actions on Android: rename, delete to the app trash (30 days, `files/trash`), restore. The rules
+ * The folder file actions on Android: rename, move, delete to the app trash (30 days, `files/trash`), restore. The rules
  * live in commonMain (`FileActions`); this class only supplies the file system, the guard state (access, the playing
  * song, a running Device sync) and the rescan afterwards. Nothing changes a file unless the user asked for it.
  */
@@ -50,6 +51,13 @@ class FileService(
     suspend fun rename(song: Song, newBaseName: String): RenameResult {
         val result = withContext(Dispatchers.IO) { actions.rename(song, newBaseName, guardState()) }
         if (result is RenameResult.Done) rescan(result.oldToNew.keys + result.oldToNew.values)
+        return result
+    }
+
+    /** Moves [songs] with their CUE sheets and covers into the existing folder [destDir]. */
+    suspend fun move(songs: List<Song>, destDir: String): MoveResult {
+        val result = withContext(Dispatchers.IO) { actions.move(songs, destDir, guardState()) }
+        if (result is MoveResult.Done) rescan(result.oldToNew.keys + result.oldToNew.values)
         return result
     }
 
