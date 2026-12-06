@@ -41,14 +41,14 @@ class FileService(
     private val actions = FileActions(fs, trash, remapper)
 
     /** The guard state right now; read fresh for every action. */
-    fun context(): FileOpContext = FileOpContext(
+    fun guardState(): FileOpContext = FileOpContext(
         hasAccess = StorageAccess.hasAccess(context),
         currentPath = playback.player.value.currentSong?.filePath,
         transferRunning = deviceSync.state.value !is DeviceSyncState.Idle,
     )
 
     suspend fun rename(song: Song, newBaseName: String): RenameResult {
-        val result = withContext(Dispatchers.IO) { actions.rename(song, newBaseName, context()) }
+        val result = withContext(Dispatchers.IO) { actions.rename(song, newBaseName, guardState()) }
         if (result is RenameResult.Done) rescan(result.oldToNew.keys + result.oldToNew.values)
         return result
     }
@@ -56,7 +56,7 @@ class FileService(
     suspend fun delete(songs: List<Song>): DeleteResult {
         val result = withContext(Dispatchers.IO) {
             trash.purgeExpired()
-            actions.delete(songs, context())
+            actions.delete(songs, guardState())
         }
         val entries = when (result) {
             is DeleteResult.Done -> result.entries
@@ -68,7 +68,7 @@ class FileService(
     }
 
     suspend fun restore(entry: TrashEntry): RestoreResult {
-        val result = withContext(Dispatchers.IO) { actions.restore(entry, context()) }
+        val result = withContext(Dispatchers.IO) { actions.restore(entry, guardState()) }
         if (result is RestoreResult.Done) rescan(result.oldToNew.values)
         return result
     }
