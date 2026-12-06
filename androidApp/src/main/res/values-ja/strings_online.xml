@@ -10,7 +10,6 @@
     <string name="online_confirm_turn_on">オンにする</string>
     <string name="online_section_extras">追加機能</string>
     <string name="online_needs_global">これらのスイッチを使うには、上のオンライン機能をオンにしてください。</string>
-    <string name="online_not_yet">これらの追加機能は今後のアップデートで提供されます。機能が提供されるまで、スイッチは何も行いません。</string>
     <string name="online_updates_title">アップデートの確認</string>
     <string name="online_updates_sent">api.github.com にこのアプリの最新リリースを問い合わせます。「アップデート」に独立したスイッチがあり、上のスイッチには依存しません。</string>
     <string name="online_lyrics_title">歌詞</string>
