@@ -25,6 +25,7 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -134,13 +135,19 @@ class CueTracksLibraryTest {
     }
 
     @Test fun virtualTracksKeepTheirOwnFavoritesAndSurviveTheRelink() {
+        repeat(20) { virtualFavoriteScenario() } // cheap stress loop: the old snapshot read failed ~1 in 20 on CI
+    }
+
+    private fun virtualFavoriteScenario() {
         val fx = Fixture("content://tree").also { it.cues = listOf(FoundCue("$dir/album.cue", sheet)) }
         run(fx) { repo, db ->
             repo.sync()
-            val two = repo.songs.first().first { it.title == "Two" }
+            // `songs` is a hot shared flow (replay = 1): right after a DB write it still replays the previous
+            // snapshot, so wait for the state the test needs instead of reading whatever is cached.
+            val two = withTimeout(10_000) { repo.songs.first { s -> s.any { it.title == "Two" } } }.first { it.title == "Two" }
             db.favoritesDao().upsertSongs(listOf(FavoriteSongEntity(two.id, two.filePath, 1)))
             db.relinkDao().relinkAll() // a sync of a changed library runs this: it must not fold the virtual favorite onto the parent file
-            val shown = repo.songs.first()
+            val shown = withTimeout(10_000) { repo.songs.first { s -> s.any { it.isFavorite } } }
             assertEquals(listOf("Two"), shown.filter { it.isFavorite }.map { it.title })
             assertEquals(two.id, db.favoritesDao().getSongs().single().songId)
             assertNull(repo.getSong(CueVirtualSongs.virtualId("$dir/missing.flac", 1)))

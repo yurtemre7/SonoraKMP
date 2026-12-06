@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="alarm_title">Uyandırma alarmı</string>
+    <string name="alarm_hub_off">Alarm kurulmadı</string>
+    <string name="alarm_hub_next">Sonraki: %1$s</string>
+    <string name="alarm_explainer">Kendi müziğinle uyan. SonoraKMP sistem saatine tek bir tam zamanlı alarm kurar; bu yüzden arka planda hiçbir şey çalışmaz ve çalması için ek izin gerekmez. Alarmlar yalnızca bu cihazda durur ve yedeklere dahil edilmez.</string>
+    <string name="alarm_empty_title">Henüz alarm yok</string>
+    <string name="alarm_empty_subtitle">Bir şarkıyla, çalma listesiyle ya da albümle uyanmak için alarm ekle.</string>
+    <string name="alarm_add">Alarm ekle</string>
+    <string name="alarm_new_title">Yeni alarm</string>
+    <string name="alarm_edit_title">Alarmı düzenle</string>
+    <string name="alarm_section_alarms">Alarmlar</string>
+    <string name="alarm_section_permissions">İzinler</string>
+    <string name="alarm_switch_description">%1$s alarmı</string>
+    <string name="alarm_next_ring">%1$s sonra çalar</string>
+    <string name="alarm_duration_days_hours">%1$d g %2$d sa</string>
+    <string name="alarm_duration_hours_minutes">%1$d sa %2$d dk</string>
+    <string name="alarm_duration_minutes">%1$d dk</string>
+    <string name="alarm_duration_less_than_minute">bir dakikadan az</string>
+
+    <string name="alarm_repeat">Tekrar</string>
+    <string name="alarm_repeat_once">Bir kez</string>
+    <string name="alarm_repeat_daily">Her gün</string>
+    <string name="alarm_repeat_weekdays">Hafta içi</string>
+    <string name="alarm_repeat_weekend">Hafta sonu</string>
+    <string name="alarm_label">Etiket (isteğe bağlı)</string>
+    <string name="alarm_set_time">Saat</string>
+
+    <string name="alarm_source">Beni şununla uyandır</string>
+    <string name="alarm_source_default">Sistem alarm sesi</string>
+    <string name="alarm_source_song">Şarkı</string>
+    <string name="alarm_source_playlist">Çalma listesi</string>
+    <string name="alarm_source_album">Albüm</string>
+    <string name="alarm_source_song_value">Şarkı: %1$s</string>
+    <string name="alarm_source_playlist_value">Çalma listesi: %1$s</string>
+    <string name="alarm_source_album_value">Albüm: %1$s</string>
+    <string name="alarm_source_missing">Kitaplığında bulunamadı. Bunun yerine sistem alarm sesi çalar.</string>
+    <string name="alarm_pick_song">Şarkı seç</string>
+    <string name="alarm_pick_playlist">Çalma listesi seç</string>
+    <string name="alarm_pick_album">Albüm seç</string>
+    <string name="alarm_pick_search">Ara</string>
+    <string name="alarm_pick_empty">Seçilecek bir şey yok.</string>
+    <string name="alarm_fade_in">Yumuşak ses artışı</string>
+    <string name="alarm_snooze_length">Erteleme süresi</string>
+    <string name="alarm_delete_title">Bu alarm silinsin mi?</string>
+
+    <string name="alarm_perm_notifications_title">Alarm çalarken göster</string>
+    <string name="alarm_perm_notifications_body">Çalan alarmda Ertele ve Kapat düğmelerini gösterebilmek için. İzin vermezsen alarm yine çalar ama yalnızca uygulamanın içinden kapatabilirsin.</string>
+    <string name="alarm_perm_notifications_ok">Bildirimlere izin verildi</string>
+    <string name="alarm_perm_notifications_missing">Bildirimlere izin verilmedi</string>
+    <string name="alarm_perm_fullscreen_title">Alarmı kilit ekranında göster</string>
+    <string name="alarm_perm_fullscreen_body">Alarm çaldığında kilit ekranının üzerinde açılması için. İzin vermezsen onun yerine açılır bir bildirim görürsün. Android bu izni sistem ayarlarından vermeni ister.</string>
+    <string name="alarm_perm_fullscreen_ok">Kilit ekranında gösterime izin verildi</string>
+    <string name="alarm_perm_fullscreen_missing">Kilit ekranında gösterime izin verilmedi</string>
+    <string name="alarm_perm_allow">Devam</string>
+    <string name="alarm_perm_not_now">Şimdi değil</string>
+    <string name="alarm_battery_note">Bazı telefon üreticileri arka plandaki uygulamaları durdurur ve alarmı susturabilir. Seninki de yapıyorsa Ayarlar, Oynatma, Oynatmayı canlı tut bölümünden SonoraKMP\'nin arka planda çalışmasına izin ver.</string>
+
+    <string name="alarm_channel_name">Uyandırma alarmı</string>
+    <string name="alarm_channel_description">Alarm çalarken Ertele ve Kapat düğmeleriyle birlikte gösterilir.</string>
+    <string name="alarm_notification_title">Uyandırma alarmı</string>
+    <string name="alarm_action_snooze">Ertele</string>
+    <string name="alarm_action_dismiss">Kapat</string>
+    <string name="alarm_ring_snooze_for">%1$d dk ertele</string>
+    <string name="alarm_ringing_screen_label">Alarm çalıyor</string>
+
+    <string name="settings_perm_alarm_title">Uyandırma alarmı</string>
+    <string name="settings_perm_alarm_body">Alarmını, sistemin alarm saatini kullanarak ayarladığın dakikada tam zamanında çaldırır (ek bir tam zamanlı alarm izni gerekmez). Açılışta çalışma telefon yeniden başladıktan sonra alarmı tekrar kurar, kilit ekranında gösterme çalan alarmı kilit ekranının üzerinde açar. Alarmlar yalnızca bu cihazda saklanır ve yedeklere dahil edilmez.</string>
+</resources>

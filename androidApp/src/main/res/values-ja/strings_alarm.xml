@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="alarm_title">目覚ましアラーム</string>
+    <string name="alarm_hub_off">アラームは未設定</string>
+    <string name="alarm_hub_next">次: %1$s</string>
+    <string name="alarm_explainer">お気に入りの音楽で目を覚まします。SonoraKMP はシステムの時計に正確なアラームを1つだけ登録するので、バックグラウンドで何も動かず、鳴らすための追加の権限も必要ありません。アラームはこの端末にだけ保存され、バックアップには含まれません。</string>
+    <string name="alarm_empty_title">アラームはまだありません</string>
+    <string name="alarm_empty_subtitle">アラームを追加して、曲、プレイリスト、アルバムで目覚めましょう。</string>
+    <string name="alarm_add">アラームを追加</string>
+    <string name="alarm_new_title">新しいアラーム</string>
+    <string name="alarm_edit_title">アラームを編集</string>
+    <string name="alarm_section_alarms">アラーム</string>
+    <string name="alarm_section_permissions">権限</string>
+    <string name="alarm_switch_description">%1$s のアラーム</string>
+    <string name="alarm_next_ring">%1$s 後に鳴ります</string>
+    <string name="alarm_duration_days_hours">%1$d 日 %2$d 時間</string>
+    <string name="alarm_duration_hours_minutes">%1$d 時間 %2$d 分</string>
+    <string name="alarm_duration_minutes">%1$d 分</string>
+    <string name="alarm_duration_less_than_minute">1分以内</string>
+
+    <string name="alarm_repeat">繰り返し</string>
+    <string name="alarm_repeat_once">1回のみ</string>
+    <string name="alarm_repeat_daily">毎日</string>
+    <string name="alarm_repeat_weekdays">平日</string>
+    <string name="alarm_repeat_weekend">週末</string>
+    <string name="alarm_label">ラベル(任意)</string>
+    <string name="alarm_set_time">時刻</string>
+
+    <string name="alarm_source">起こしてくれる音</string>
+    <string name="alarm_source_default">システムのアラーム音</string>
+    <string name="alarm_source_song">曲</string>
+    <string name="alarm_source_playlist">プレイリスト</string>
+    <string name="alarm_source_album">アルバム</string>
+    <string name="alarm_source_song_value">曲: %1$s</string>
+    <string name="alarm_source_playlist_value">プレイリスト: %1$s</string>
+    <string name="alarm_source_album_value">アルバム: %1$s</string>
+    <string name="alarm_source_missing">ライブラリに見つかりません。代わりにシステムのアラーム音が鳴ります。</string>
+    <string name="alarm_pick_song">曲を選択</string>
+    <string name="alarm_pick_playlist">プレイリストを選択</string>
+    <string name="alarm_pick_album">アルバムを選択</string>
+    <string name="alarm_pick_search">検索</string>
+    <string name="alarm_pick_empty">選べるものがまだありません。</string>
+    <string name="alarm_fade_in">やさしいフェードイン</string>
+    <string name="alarm_snooze_length">スヌーズの長さ</string>
+    <string name="alarm_delete_title">このアラームを削除しますか?</string>
+
+    <string name="alarm_perm_notifications_title">鳴っている間にアラームを表示</string>
+    <string name="alarm_perm_notifications_body">アラームが鳴っている間、スヌーズと停止のボタンを表示するためです。許可しなくてもアラームは鳴りますが、止めるにはアプリを開く必要があります。</string>
+    <string name="alarm_perm_notifications_ok">通知は許可されています</string>
+    <string name="alarm_perm_notifications_missing">通知は許可されていません</string>
+    <string name="alarm_perm_fullscreen_title">ロック画面にアラームを表示</string>
+    <string name="alarm_perm_fullscreen_body">アラームが鳴るとき、ロック画面の上に表示するためです。許可しない場合は、代わりにポップアップ通知が表示されます。Android のシステム設定で許可する必要があります。</string>
+    <string name="alarm_perm_fullscreen_ok">ロック画面での表示は許可されています</string>
+    <string name="alarm_perm_fullscreen_missing">ロック画面での表示は許可されていません</string>
+    <string name="alarm_perm_allow">続ける</string>
+    <string name="alarm_perm_not_now">今はしない</string>
+    <string name="alarm_battery_note">一部の端末メーカーはバックグラウンドのアプリを停止し、アラームが鳴らなくなることがあります。その場合は、設定の再生、再生を維持から、SonoraKMP のバックグラウンド実行を許可してください。</string>
+
+    <string name="alarm_channel_name">目覚ましアラーム</string>
+    <string name="alarm_channel_description">アラームが鳴っている間、スヌーズと停止のボタンとともに表示します。</string>
+    <string name="alarm_notification_title">目覚ましアラーム</string>
+    <string name="alarm_action_snooze">スヌーズ</string>
+    <string name="alarm_action_dismiss">停止</string>
+    <string name="alarm_ring_snooze_for">%1$d 分スヌーズ</string>
+    <string name="alarm_ringing_screen_label">アラームが鳴っています</string>
+
+    <string name="settings_perm_alarm_title">目覚ましアラーム</string>
+    <string name="settings_perm_alarm_body">システムのアラーム時計を使って、設定した時刻ちょうどにアラームを鳴らします(正確なアラームの追加権限は不要です)。起動時の実行は端末の再起動後にアラームを再登録し、ロック画面への表示は鳴っているアラームをロック画面の上に表示します。アラームはこの端末にだけ保存され、バックアップには含まれません。</string>
+</resources>

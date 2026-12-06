@@ -30,8 +30,18 @@ class DeviceSyncDiscovery(context: Context) {
             setAttribute(TXT_VERSION, PROTOCOL_VERSION)
             setAttribute(TXT_NAME, truncateName(deviceName))
         }
-        return nsd.advertise(info, onFailure)
+        val handle = nsd.advertise(info, onFailure)
+        advertisedServiceName = info.serviceName
+        return AutoCloseable {
+            if (advertisedServiceName == info.serviceName) advertisedServiceName = null
+            handle.close()
+        }
     }
+
+    /** The NSD name of this phone's own sender advertisement while it runs, so a search can leave it out. */
+    @Volatile
+    var advertisedServiceName: String? = null
+        private set
 
     /**
      * Emits the current list of senders on every change (latest wins); a lost service is removed.

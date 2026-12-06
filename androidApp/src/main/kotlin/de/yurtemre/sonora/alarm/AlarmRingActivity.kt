@@ -1,0 +1,107 @@
+package de.yurtemre.sonora.alarm
+
+import android.content.Intent
+import android.os.Build
+import android.os.Bundle
+import android.view.WindowManager
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import de.yurtemre.sonora.R
+import de.yurtemre.sonora.ui.theme.SonoraTheme
+
+/**
+ * The alarm over the lock screen: the time, Snooze and Dismiss. Shown by the alarm notification's full-screen intent
+ * (when the system allows it) or by tapping the notification; it closes itself as soon as nothing rings any more.
+ */
+class AlarmRingActivity : AppCompatActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
+        super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= 27) {
+            setShowWhenLocked(true)
+            setTurnScreenOn(true)
+        } else {
+            @Suppress("DEPRECATION")
+            window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
+        }
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        setContent {
+            SonoraTheme {
+                RingScreen(
+                    onSnooze = { send(AlarmService.ACTION_SNOOZE) },
+                    onDismiss = { send(AlarmService.ACTION_DISMISS) },
+                    onGone = { finish() },
+                )
+            }
+        }
+    }
+
+    private fun send(action: String) {
+        startService(Intent(this, AlarmService::class.java).setAction(action))
+    }
+}
+
+@Composable
+private fun RingScreen(onSnooze: () -> Unit, onDismiss: () -> Unit, onGone: () -> Unit) {
+    val ringing by AlarmRingState.ringing.collectAsStateWithLifecycle()
+    val alarm = ringing
+    // Nothing rings (dismissed from the notification, timed out, or opened by mistake): close.
+    LaunchedEffect(alarm == null) { if (alarm == null) onGone() }
+    if (alarm == null) return
+    val context = LocalContext.current
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+        Column(
+            Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                stringResource(R.string.alarm_ringing_screen_label),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(16.dp))
+            Text(
+                AlarmFormat.time(context, alarm.hour, alarm.minute),
+                style = MaterialTheme.typography.displayLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            if (alarm.label.isNotBlank()) {
+                Spacer(Modifier.height(8.dp))
+                Text(alarm.label, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
+            }
+            Spacer(Modifier.height(48.dp))
+            FilledTonalButton(onSnooze, Modifier.fillMaxWidth().height(64.dp)) {
+                Text(stringResource(R.string.alarm_ring_snooze_for, alarm.snoozeMinutes), style = MaterialTheme.typography.titleMedium)
+            }
+            Spacer(Modifier.height(12.dp))
+            Button(onDismiss, Modifier.fillMaxWidth().height(64.dp)) {
+                Text(stringResource(R.string.alarm_action_dismiss), style = MaterialTheme.typography.titleMedium)
+            }
+        }
+    }
+}

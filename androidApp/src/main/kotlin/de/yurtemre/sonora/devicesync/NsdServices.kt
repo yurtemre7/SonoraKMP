@@ -21,7 +21,7 @@ import kotlinx.coroutines.flow.callbackFlow
 
 /**
  * mDNS (NSD) advertising and discovery shared by device sync ([DeviceSyncDiscovery], `_sonora-sync._tcp`) and the
- * Jam (`JamDiscovery`, `_sonora-jam._tcp`).
+ * Jam (`JamDiscovery`, `_sonora-jam._tcp`). Their `resolveService` calls take turns app-wide ([resolveGate]).
  */
 internal class NsdServices(context: Context) {
     private val appContext = context.applicationContext
@@ -120,13 +120,31 @@ internal class NsdServices(context: Context) {
         val resolver = ResolveQueue<NsdServiceInfo>(
             key = { it.serviceName },
             resolve = { info, done ->
-                manager?.resolveService(info, object : NsdManager.ResolveListener {
-                    override fun onResolveFailed(serviceInfo: NsdServiceInfo, errorCode: Int) = done(false)
-                    override fun onServiceResolved(serviceInfo: NsdServiceInfo) {
-                        onResolved(info.serviceName, serviceInfo)
-                        done(true)
+                // The app-wide turn (Jam and device sync share it, [ResolveGate]): a resolve that waited longer than
+                // the queue's own timeout was already abandoned by it, so it is not started late.
+                val queuedAt = System.nanoTime()
+                val finished = AtomicBoolean(false)
+                val turn = java.util.concurrent.atomic.AtomicReference<AutoCloseable?>()
+                fun end(ok: Boolean) {
+                    finished.set(true)
+                    turn.get()?.close()
+                    done(ok)
+                }
+                resolveGate.acquire { ticket ->
+                    turn.set(ticket)
+                    val waitedMs = (System.nanoTime() - queuedAt) / 1_000_000
+                    if (finished.get() || synchronized(lockObj) { closed } || waitedMs >= ResolveQueue.TIMEOUT_MS) {
+                        ticket.close()
+                        return@acquire
                     }
-                }) ?: done(false)
+                    manager?.resolveService(info, object : NsdManager.ResolveListener {
+                        override fun onResolveFailed(serviceInfo: NsdServiceInfo, errorCode: Int) = end(false)
+                        override fun onServiceResolved(serviceInfo: NsdServiceInfo) {
+                            onResolved(info.serviceName, serviceInfo)
+                            end(true)
+                        }
+                    }) ?: end(false)
+                }
             },
             schedule = { delayMs, block ->
                 val task = try {
@@ -230,6 +248,22 @@ internal class NsdServices(context: Context) {
     }.buffer(Channel.CONFLATED)
 
     companion object {
+        /** The one turn for `resolveService` in the whole app, shared by every discovery (Jam, device sync). */
+        internal val resolveGate: ResolveGate by lazy {
+            val timer = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "nsd-resolve-gate").apply { isDaemon = true } }
+            ResolveGate(
+                maxHoldMs = ResolveQueue.TIMEOUT_MS,
+                schedule = { delayMs, block ->
+                    val task = try {
+                        timer.schedule({ runCatching(block) }, delayMs, TimeUnit.MILLISECONDS)
+                    } catch (_: RejectedExecutionException) {
+                        null
+                    }
+                    AutoCloseable { task?.cancel(false) }
+                },
+            )
+        }
+
         /** The service's address (IPv4 preferred) without an IPv6 zone id, or null. */
         @Suppress("DEPRECATION")
         fun pickHost(info: NsdServiceInfo): String? {
