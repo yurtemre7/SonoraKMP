@@ -331,7 +331,7 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
             settingsRepo.settings.collect {
                 settings = it
                 queue.replayGainMode = it.replayGainMode
-                // queue.preampDb (user preamp) is driven by the output profile controller; 0 dB without a profile.
+                // queue.preampDb is driven by the output profile controller (global preamp unless a profile overrides it).
                 mirrorMode.userSkipSilence = it.skipSilence // stays off while a Jam mirror is loaded
                 fader.setFadeSeconds(it.fadeBetweenSongsSeconds)
                 crossfade.configure(it.overlapCrossfade, it.fadeBetweenSongsSeconds)

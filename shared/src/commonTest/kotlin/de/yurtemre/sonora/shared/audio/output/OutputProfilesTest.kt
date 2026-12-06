@@ -59,6 +59,14 @@ class OutputProfilesTest {
         assertEquals("own", OutputProfiles.resolve(g, p.copy(eqProfile = "own")).settings.parametricEqProfile)
     }
 
+    @Test fun globalPreampFlowsThroughAndProfileOverrides() {
+        val g = AppSettings(replayGainPreampDb = 3.5)
+        assertEquals(3.5, OutputProfiles.resolve(g, null).preampDb)
+        assertEquals(3.5, OutputProfiles.resolve(g, OutputProfile("k")).preampDb) // null inherits
+        assertEquals(-2.0, OutputProfiles.resolve(g, OutputProfile("k", preampDb = -2.0)).preampDb)
+        assertEquals(0.0, OutputProfiles.resolve(g, OutputProfile("k", preampDb = 0.0)).preampDb) // explicit 0 overrides
+    }
+
     @Test fun valuesAreClamped() {
         val r = OutputProfiles.resolve(AppSettings(), OutputProfile("k", preampDb = 99.0, volumeCap = 0.0))
         assertEquals(12.0, r.preampDb)

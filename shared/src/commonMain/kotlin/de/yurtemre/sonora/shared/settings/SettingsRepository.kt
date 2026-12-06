@@ -4,6 +4,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import de.yurtemre.sonora.shared.audio.GainMath
 import de.yurtemre.sonora.shared.audio.TransitionFade
 import de.yurtemre.sonora.shared.library.GridZoom
 import de.yurtemre.sonora.shared.model.*
@@ -69,6 +70,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
     suspend fun setKeepPlayingOnClose(v: Boolean) = put { it[K.KEEP_PLAYING_ON_CLOSE] = v }
     suspend fun setRestoreLastPlayedSong(v: Boolean) = put { it[K.RESTORE_LAST_PLAYED_SONG] = v }
     suspend fun setReplayGainMode(v: ReplayGainMode) = put { it[K.REPLAY_GAIN_MODE] = v.storageName }
+    suspend fun setReplayGainPreampDb(v: Double) = put { it[K.REPLAY_GAIN_PREAMP_DB] = GainMath.normalizePreampDb(v) }
     suspend fun setPauseOnDuck(v: Boolean) = put { it[K.PAUSE_ON_DUCK] = v }
     suspend fun setPauseOnDisconnect(v: Boolean) = put { it[K.PAUSE_ON_DISCONNECT] = v }
     suspend fun setResumeOnConnect(v: Boolean) = put { it[K.RESUME_ON_CONNECT] = v }
@@ -235,6 +237,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
                 keepPlayingOnClose = p[K.KEEP_PLAYING_ON_CLOSE] ?: d.keepPlayingOnClose,
                 restoreLastPlayedSong = p[K.RESTORE_LAST_PLAYED_SONG] ?: d.restoreLastPlayedSong,
                 replayGainMode = ReplayGainMode.fromStorage(p[K.REPLAY_GAIN_MODE]),
+                replayGainPreampDb = p[K.REPLAY_GAIN_PREAMP_DB]?.let(GainMath::normalizePreampDb) ?: d.replayGainPreampDb,
                 pauseOnDuck = p[K.PAUSE_ON_DUCK] ?: d.pauseOnDuck,
                 pauseOnDisconnect = p[K.PAUSE_ON_DISCONNECT] ?: d.pauseOnDisconnect,
                 resumeOnConnect = p[K.RESUME_ON_CONNECT] ?: d.resumeOnConnect,
