@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="batch_tag_title">
+        <item quantity="other">%1$d曲のタグを編集</item>
+    </plurals>
+    <string name="batch_tag_hint">空欄の項目は各曲の値のまま残ります。次の画面で確定するまで何も書き込まれません。</string>
+    <string name="batch_tag_album_action">このアルバムのタグを編集</string>
+    <string name="batch_tag_cover_pick">カバー画像を選択</string>
+    <string name="batch_tag_cover_change">カバー画像を変更</string>
+    <string name="batch_tag_cover_remove">削除</string>
+    <string name="batch_tag_cover_chosen">カバー画像を選択しました(%1$s)。すべてのファイルのフロントカバーが置き換わります。</string>
+    <string name="batch_tag_cover_error_read">画像を読み込めませんでした。</string>
+    <string name="batch_tag_cover_error_large">画像が8 MBを超えています。小さい画像を選んでください。</string>
+    <string name="batch_tag_cover_error_format">JPEGまたはPNGの画像を選んでください。</string>
+    <string name="batch_tag_nothing">項目を1つ以上入力するか、カバー画像を選んでください。</string>
+    <string name="batch_tag_review">変更内容を確認</string>
+    <string name="batch_tag_reading">タグを読み込み中…</string>
+    <string name="batch_tag_back">戻る</string>
+    <string name="batch_tag_preview_title">変更内容の確認</string>
+    <plurals name="batch_tag_preview_count">
+        <item quantity="other">%1$d個のファイルを変更します</item>
+    </plurals>
+    <plurals name="batch_tag_summary_line">
+        <item quantity="other">%1$s → %2$s(%3$d曲)</item>
+    </plurals>
+    <plurals name="batch_tag_cover_line">
+        <item quantity="other">%1$d曲に新しいカバー画像を設定</item>
+    </plurals>
+    <plurals name="batch_tag_unchanged">
+        <item quantity="other">%1$d曲はすでに一致しているため変更しません</item>
+    </plurals>
+    <plurals name="batch_tag_skipped">
+        <item quantity="other">%1$d曲は編集できません(メディアライブラリにないか、読み取れません)</item>
+    </plurals>
+    <plurals name="batch_tag_more">
+        <item quantity="other">ほか%1$d件</item>
+    </plurals>
+    <string name="batch_tag_empty_value">(空)</string>
+    <plurals name="batch_tag_confirm">
+        <item quantity="other">%1$d個のファイルに書き込む</item>
+    </plurals>
+    <string name="batch_tag_title_writing">タグを書き込み中</string>
+    <string name="batch_tag_writing">%2$d件中%1$d件を書き込み中…</string>
+    <string name="batch_tag_report_title">結果</string>
+    <string name="batch_tag_report_done">%2$d個中%1$d個のファイルを更新しました</string>
+    <string name="batch_tag_report_ok">更新しました</string>
+    <string name="batch_tag_report_write_failed">このファイルに書き込めませんでした。形式が編集に対応していない可能性があります。元のファイルは保持されています。</string>
+    <string name="batch_tag_report_library_failed">ファイルは書き込まれましたが、ライブラリが更新されていません。再スキャンしてください。</string>
+    <string name="batch_tag_report_skipped">スキップ:メディアライブラリにないか、読み取れません</string>
+    <string name="batch_tag_close">閉じる</string>
+</resources>
