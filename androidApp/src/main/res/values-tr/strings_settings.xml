@@ -133,6 +133,8 @@
     <string name="settings_smart_shuffle_subtitle">Az atladığın şarkıları ve favorilerini daha sık çalar, art arda aynı sanatçıyı çalmaz</string>
     <string name="settings_fade_songs">Şarkılar arası geçiş</string>
     <string name="settings_fade_songs_subtitle">Şarkının sonunu kısıp sonrakini yavaşça açar. Şarkılar üst üste binmez.</string>
+    <string name="settings_overlap_crossfade">Üst üste bindir (deneysel)</string>
+    <string name="settings_overlap_crossfade_subtitle">&quot;Şarkılar arası geçiş&quot; ayarlıysa bir şarkının sonunu sonrakinin başlangıcıyla üst üste çalar. Deneyseldir, bazı cihazlarda ses bozulabilir. Aynı albümdeki şarkılar kesintisiz devam eder.</string>
     <string name="settings_keep_playing">Kapatınca çalmaya devam et</string>
     <string name="settings_keep_playing_subtitle">Uygulamayı son uygulamalardan kaydırsan da müzik sürer</string>
     <string name="settings_restore_last">Son şarkıyı hatırla</string>

@@ -5,6 +5,11 @@
     <string name="info2_licenses_libraries">ライブラリ</string>
     <string name="info2_font_name">Bricolage Grotesque</string>
     <string name="info2_font_license">SIL Open Font License 1.1</string>
+    <string name="info2_licenses_native">ネイティブコンポーネント</string>
+    <string name="info2_ffmpeg_name">FFmpeg オーディオデコーダー</string>
+    <string name="info2_ffmpeg_summary">LGPL 2.1 · FFmpeg 6.0 (573f2b8) · ALAC、AC-3、E-AC-3、DTS、TrueHD のフォールバック</string>
+    <string name="info2_ffmpeg_license">GNU 劣等一般公衆利用許諾書 2.1</string>
+    <string name="info2_ffmpeg_source">FFmpeg 6.0 のソースを改変せずに、動的リンクライブラリとしてビルドしています（LGPL のみ。GPL や非フリーのコンポーネントは含みません）。ソースとビルドスクリプト: https://github.com/yurtemre7/SonoraKMP/blob/main/.github/workflows/ffmpeg-natives.yml</string>
     <string name="info2_licenses_loading">ライセンスを読み込んでいます…</string>
     <string name="info2_close">閉じる</string>
     <string name="info2_debug_environment">環境</string>

@@ -59,7 +59,7 @@ class FadeTest {
         assertTrue(exo.playWhenReady)
     }
 
-    @Test fun volumeComposition() { lowUserVolumeIsRestoredExactlyAfterFade(); volumeComposesUserFadeAndReplayGainCappedAtOne() }
+    @Test fun volumeComposition() { lowUserVolumeIsRestoredExactlyAfterFade(); volumeComposesUserAndFade() }
 
     private fun lowUserVolumeIsRestoredExactlyAfterFade() {
         player.volume = 0.04f
@@ -73,14 +73,12 @@ class FadeTest {
         assertEquals(0.04f, exo.volume, 1e-6f)
     }
 
-    private fun volumeComposesUserFadeAndReplayGainCappedAtOne() {
+    private fun volumeComposesUserAndFade() {
         player.volume = 0.5f
-        player.volumes.replayGain = 0.5
-        assertEquals(0.25f, exo.volume, 1e-6f)
+        assertEquals(0.5f, exo.volume, 1e-6f)
         player.volumes.fade = 0.5
-        assertEquals(0.125f, exo.volume, 1e-6f)
+        assertEquals(0.25f, exo.volume, 1e-6f)
         player.volumes.fade = 1.0
-        player.volumes.replayGain = 4.0
-        assertEquals(1f, exo.volume, 0f)
+        assertEquals(0.5f, exo.volume, 1e-6f)
     }
 }

@@ -80,6 +80,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
     suspend fun setRecordFlipPause(v: Boolean) = put { it[K.RECORD_FLIP_PAUSE] = v }
     suspend fun setSmartShuffle(v: Boolean) = put { it[K.SMART_SHUFFLE] = v }
     suspend fun setFadeBetweenSongsSeconds(v: Int) = put { it[K.FADE_BETWEEN_SONGS_SECONDS] = v }
+    suspend fun setOverlapCrossfade(v: Boolean) = put { it[K.OVERLAP_CROSSFADE] = v }
     suspend fun setJamWarmDiscovery(v: Boolean) = put { it[K.JAM_WARM_DISCOVERY] = v }
     suspend fun setJamSpeakerDelayMs(v: Int) =
         put { it[K.JAM_SPEAKER_DELAY_MS] = v.coerceIn(AppSettings.JAM_SPEAKER_DELAY_RANGE_MS) }
@@ -102,6 +103,13 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
     suspend fun setMfxCustomEqGains(v: List<Double>?) = put {
         if (v == null) it.remove(K.MFX_CUSTOM_EQ_GAINS) else it[K.MFX_CUSTOM_EQ_GAINS] = json.encodeToString(v)
     }
+    suspend fun setParametricEqEnabled(v: Boolean) = put { it[K.PARAMETRIC_EQ_ENABLED] = v }
+    /** Stores the profile as AutoEQ text (null clears it). */
+    suspend fun setParametricEqProfile(v: String?) = put {
+        if (v == null) it.remove(K.PARAMETRIC_EQ_PROFILE) else it[K.PARAMETRIC_EQ_PROFILE] = v
+    }
+    suspend fun setCrossfeedStrength(v: CrossfeedStrength) = put { it[K.CROSSFEED_STRENGTH] = v.storageName }
+    suspend fun setCrossfeedHeadphonesOnly(v: Boolean) = put { it[K.CROSSFEED_HEADPHONES_ONLY] = v }
 
     // ---- Library / display ----
     suspend fun setFilterTitleFeatures(v: Boolean) = put { it[K.FILTER_TITLE_FEATURES] = v }
@@ -137,6 +145,8 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
     suspend fun setHonourNomedia(v: Boolean) = put { it[K.HONOUR_NOMEDIA] = v }
     suspend fun setScanLoudness(v: Boolean) = put { it[K.SCAN_LOUDNESS] = v }
     suspend fun setM3uRelativePaths(v: Boolean) = put { it[K.M3U_RELATIVE_PATHS] = v }
+    suspend fun setCueScan(v: Boolean) = put { it[K.CUE_SCAN] = v }
+    suspend fun setCueSingleFile(v: Boolean) = put { it[K.CUE_SINGLE_FILE] = v }
 
     /** The folder an exported M3U is assumed to be saved in (the music root) when relative paths are on, else null. */
     suspend fun m3uExportBase(): String? = settings.first().let { if (it.m3uRelativePaths) it.scanFolderPath else null }
@@ -238,6 +248,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
                 skipSilence = p[K.SKIP_SILENCE] ?: d.skipSilence,
                 recordFlipPause = p[K.RECORD_FLIP_PAUSE] ?: d.recordFlipPause,
                 smartShuffle = p[K.SMART_SHUFFLE] ?: d.smartShuffle,
+                overlapCrossfade = p[K.OVERLAP_CROSSFADE] ?: d.overlapCrossfade,
                 fadeBetweenSongsSeconds = p[K.FADE_BETWEEN_SONGS_SECONDS]
                     ?.let { AppSettings.nearestOption(TransitionFade.OPTIONS_SECONDS, it) } ?: d.fadeBetweenSongsSeconds,
                 jamWarmDiscovery = p[K.JAM_WARM_DISCOVERY] ?: d.jamWarmDiscovery,
@@ -277,6 +288,10 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
                 mfxCustomEqGains = p[K.MFX_CUSTOM_EQ_GAINS]?.let {
                     runCatching { json.decodeFromString<List<Double>>(it) }.getOrNull()
                 },
+                parametricEqEnabled = p[K.PARAMETRIC_EQ_ENABLED] ?: d.parametricEqEnabled,
+                parametricEqProfile = p[K.PARAMETRIC_EQ_PROFILE],
+                crossfeedStrength = CrossfeedStrength.fromStorage(p[K.CROSSFEED_STRENGTH]),
+                crossfeedHeadphonesOnly = p[K.CROSSFEED_HEADPHONES_ONLY] ?: d.crossfeedHeadphonesOnly,
                 scanFolderPath = p[K.SCAN_FOLDER_PATH],
                 scanFolderUri = p[K.SCAN_FOLDER_URI],
                 lastSyncTimestampMs = p[K.LAST_SYNC_TIMESTAMP],
@@ -290,6 +305,8 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
                 honourNomedia = p[K.HONOUR_NOMEDIA] ?: d.honourNomedia,
                 scanLoudness = p[K.SCAN_LOUDNESS] ?: d.scanLoudness,
                 m3uRelativePaths = p[K.M3U_RELATIVE_PATHS] ?: d.m3uRelativePaths,
+                cueScan = p[K.CUE_SCAN] ?: d.cueScan,
+                cueSingleFile = p[K.CUE_SINGLE_FILE] ?: d.cueSingleFile,
                 artistDelimiters = p[K.ARTIST_DELIMITERS] ?: d.artistDelimiters,
                 artistExceptions = p[K.ARTIST_EXCEPTIONS] ?: d.artistExceptions,
                 genreSplitEnabled = p[K.GENRE_SPLIT_ENABLED] ?: d.genreSplitEnabled,

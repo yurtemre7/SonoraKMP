@@ -45,6 +45,7 @@ enum class LibraryTab { Songs, Albums, Artists, Playlists;
 /** Settings sub pages of the hub (SET-01 rework): library, playback pages, general, connect, data, updates. */
 @Serializable data object SettingsLibrary : NavKey
 @Serializable data object SettingsSound : NavKey
+@Serializable data object SettingsOutputProfiles : NavKey
 @Serializable data object SettingsQueue : NavKey
 @Serializable data object SettingsInterruptions : NavKey
 @Serializable data object SettingsSleepTimer : NavKey

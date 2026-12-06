@@ -28,11 +28,20 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import de.yurtemre.sonora.playback.DecoderInfoBus
+import de.yurtemre.sonora.playback.display
+import org.koin.compose.koinInject
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,9 +51,11 @@ import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -54,6 +65,11 @@ import de.yurtemre.sonora.R
 import de.yurtemre.sonora.platform.FolderOpener
 import de.yurtemre.sonora.platform.ShareHelper
 import de.yurtemre.sonora.shared.model.ReplayGainSource
+import de.yurtemre.sonora.playback.JamClipPolicy
+import de.yurtemre.sonora.playback.api.PlaybackConnection
+import de.yurtemre.sonora.shared.library.cue.CuePoints
+import de.yurtemre.sonora.shared.library.cue.CueRange
+import de.yurtemre.sonora.shared.repo.api.CueRepository
 import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.ui.components.AlbumArt
 import de.yurtemre.sonora.ui.components.ArtSize
@@ -63,7 +79,9 @@ import de.yurtemre.sonora.ui.format.SizeFormat
 import de.yurtemre.sonora.ui.format.currentLocale
 import de.yurtemre.sonora.ui.theme.SleeveShape
 import de.yurtemre.sonora.ui.theme.tabular
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
+import org.koin.compose.koinInject
 import java.time.Instant
 import java.util.Locale
 
@@ -120,6 +138,12 @@ fun SongInfoSheet(song: Song, onDismiss: () -> Unit) {
         val fmt = song.format?.takeIf { it.isNotBlank() } ?: song.filePath.substringAfterLast('.', "").takeIf { it.isNotBlank() }
         fmt?.let { add(InfoRow(stringResource(R.string.sheets_info_format_label), it.uppercase(Locale.ROOT))) }
     }
+    val resources = LocalResources.current
+    val decoder by koinInject<DecoderInfoBus>().state.collectAsState()
+    val decoderRow = decoder?.takeIf { it.songId == song.id }?.display(
+        platform = { resources.getString(R.string.sheets_info_decoder_platform, it) },
+        ffmpeg = { resources.getString(R.string.sheets_info_decoder_ffmpeg, it) },
+    )
     val rg = song.replayGain
     val audio = buildList {
         song.bitrate?.takeIf { it > 0 }?.let {
@@ -130,6 +154,7 @@ fun SongInfoSheet(song: Song, onDismiss: () -> Unit) {
             val khz = String.format(locale, "%.1f", it / 1000.0).removeSuffix(".0").removeSuffix(",0")
             add(InfoRow(stringResource(R.string.sheets_info_sample_rate_label), stringResource(R.string.sheets_info_sample_rate_value, khz)))
         }
+        decoderRow?.let { add(InfoRow(stringResource(R.string.sheets_info_decoder_label), it)) }
         rg?.trackGain?.let { add(InfoRow(stringResource(R.string.sheets_info_rg_track_label), stringResource(R.string.sheets_info_gain_value, signed(it)))) }
         rg?.albumGain?.let { add(InfoRow(stringResource(R.string.sheets_info_rg_album_label), stringResource(R.string.sheets_info_gain_value, signed(it)))) }
         rg?.trackPeak?.let { add(InfoRow(stringResource(R.string.sheets_info_rg_track_peak_label), String.format(Locale.ROOT, "%.4f", it))) }
@@ -142,6 +167,36 @@ fun SongInfoSheet(song: Song, onDismiss: () -> Unit) {
             add(InfoRow(stringResource(R.string.sheets_info_rg_source_label), stringResource(source)))
         }
     }
+
+    val cueRepo: CueRepository = koinInject()
+    val playback: PlaybackConnection = koinInject()
+    val cues by cueRepo.userCues.collectAsState(initial = emptyMap())
+    val player by playback.player.collectAsState()
+    // A State, not delegated: the 200 ms ticker must not recompose the sheet; it is only read when a button is tapped.
+    val position = playback.positionMs.collectAsState(initial = 0L)
+    val cue = cues[song.id]
+    val cueInvalid = stringResource(R.string.sheets_cue_invalid)
+    val cueSaved = stringResource(R.string.sheets_cue_saved)
+    fun applyCue(edit: CuePoints.Edit) {
+        when (edit) {
+            CuePoints.Edit.Rejected -> snack(cueInvalid)
+            is CuePoints.Edit.Changed -> {
+                scope.launch(NonCancellable) { cueRepo.setUserCue(song.id, song.filePath, edit.range) }
+                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                snack(cueSaved)
+            }
+        }
+    }
+    fun clearCue(range: CueRange?) {
+        scope.launch(NonCancellable) { cueRepo.setUserCue(song.id, song.filePath, range) }
+    }
+    // Skip-based suggestion: computed once per sheet open, off the playback path; a user cue hides it.
+    var suggestion by remember(song.id) { mutableStateOf<Long?>(null) }
+    LaunchedEffect(song.id, cue) {
+        suggestion = if (cue != null) null else cueRepo.suggestedStart(song.id, song.filePath, song.durationMs)
+    }
+    val playingThis = player.currentSong?.id == song.id
+    fun currentFileMs() = CuePoints.fileMs(player.clipStartMs, position.value)
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Box {
@@ -169,9 +224,123 @@ fun SongInfoSheet(song: Song, onDismiss: () -> Unit) {
                     item(key = "g_audio") { GroupTitle(stringResource(R.string.sheets_info_group_audio)) }
                     audio.forEach { row -> item(key = "a_${row.label}") { ValueRow(row) { copy(row.value) } } }
                 }
+                // CUE virtual tracks (negative id) are slices of a file already; the cue editor is for whole files.
+                if (song.id >= 0) {
+                    item(key = "g_cue") { GroupTitle(stringResource(R.string.sheets_cue_group)) }
+                    suggestion?.let { start ->
+                        item(key = "cue_suggestion") {
+                            SuggestionRow(
+                                text = stringResource(R.string.sheets_cue_suggested, DurationFormat.clockMs(start)),
+                                onAccept = {
+                                    suggestion = null
+                                    scope.launch(NonCancellable) { cueRepo.acceptSuggestion(song.id, song.filePath) }
+                                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                                    snack(cueSaved)
+                                },
+                                onDismiss = {
+                                    suggestion = null
+                                    scope.launch(NonCancellable) { cueRepo.dismissSuggestion(song.id, song.filePath) }
+                                },
+                            )
+                        }
+                    }
+                    item(key = "cue_start") {
+                        CueRow(
+                            label = stringResource(R.string.sheets_cue_start_label),
+                            value = cue?.startMs?.takeIf { it > 0 }?.let(::cueTime),
+                            canSet = playingThis,
+                            onSet = { applyCue(CuePoints.withStart(cue, currentFileMs(), song.durationMs)) },
+                            onClear = { clearCue(CuePoints.clearStart(cue)) },
+                        )
+                    }
+                    item(key = "cue_end") {
+                        CueRow(
+                            label = stringResource(R.string.sheets_cue_end_label),
+                            value = cue?.endMs?.let(::cueTime),
+                            canSet = playingThis,
+                            onSet = { applyCue(CuePoints.withEnd(cue, currentFileMs(), song.durationMs)) },
+                            onClear = { clearCue(CuePoints.clearEnd(cue)) },
+                        )
+                    }
+                    item(key = "cue_hint") {
+                        val hint = when {
+                            JamClipPolicy.jamActive -> R.string.sheets_cue_hint_jam
+                            !playingThis -> R.string.sheets_cue_hint_play
+                            else -> R.string.sheets_cue_applies
+                        }
+                        Text(
+                            stringResource(hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
+                        )
+                    }
+                }
                 item(key = "bottom") { Spacer(Modifier.navigationBarsPadding().padding(bottom = 16.dp)) }
             }
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
+        }
+    }
+}
+
+/** `m:ss.t`, the cue precision shown to the user (tenths of a second). */
+private fun cueTime(ms: Long): String = DurationFormat.clockMs(ms) + "." + (ms.coerceAtLeast(0) % 1000 / 100)
+
+/** "Suggested start: m:ss" with Accept (becomes the user's cue) and Dismiss (never suggested again). */
+@Composable
+private fun SuggestionRow(text: String, onAccept: () -> Unit, onDismiss: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp)) {
+        Text(
+            text,
+            style = MaterialTheme.typography.bodyLarge.tabular(),
+            modifier = Modifier.heightIn(min = 40.dp).padding(top = 8.dp),
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            FilledTonalButton(
+                onClick = onAccept,
+                modifier = Modifier.heightIn(min = 48.dp),
+                shapes = ButtonDefaults.shapes(),
+                contentPadding = ButtonDefaults.SmallContentPadding,
+            ) { Text(stringResource(R.string.sheets_cue_accept)) }
+            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.sheets_cue_dismiss))
+            }
+        }
+    }
+}
+
+/** One cue (start or end): its value, "use current position" (only while this song plays) and clear. */
+@Composable
+private fun CueRow(label: String, value: String?, canSet: Boolean, onSet: () -> Unit, onClear: () -> Unit) {
+    val setAction = stringResource(R.string.sheets_cue_set_action, label)
+    val clearAction = stringResource(R.string.sheets_cue_clear_action, label)
+    Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp)) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                label,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(0.4f),
+            )
+            Text(
+                value ?: stringResource(R.string.sheets_cue_unset),
+                style = MaterialTheme.typography.bodyLarge.tabular(),
+                modifier = Modifier.weight(0.6f),
+            )
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            FilledTonalButton(
+                onClick = onSet,
+                enabled = canSet,
+                modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = setAction },
+                shapes = ButtonDefaults.shapes(),
+                contentPadding = ButtonDefaults.SmallContentPadding,
+            ) { Text(stringResource(R.string.sheets_cue_set_here), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            TextButton(
+                onClick = onClear,
+                enabled = value != null,
+                modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = clearAction },
+            ) { Text(stringResource(R.string.sheets_cue_clear)) }
         }
     }
 }

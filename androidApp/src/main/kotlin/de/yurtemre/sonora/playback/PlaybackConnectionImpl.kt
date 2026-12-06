@@ -193,6 +193,7 @@ class PlaybackConnectionImpl(
             userVolume = c?.volume ?: settings.volume.toFloat(),
             playlistContext = qs.playlistContext,
             systemPauseId = extras.systemPauseId,
+            clipStartMs = c?.currentMediaItem?.clippingConfiguration?.startPositionMs ?: 0L,
         )
         if (itemsFor?.first !== qs.entries || itemsFor?.second !== songs) {
             items = qs.entries.mapNotNull { e -> songs[e.songId]?.let { QueueItemUi(e.uid, it) } }

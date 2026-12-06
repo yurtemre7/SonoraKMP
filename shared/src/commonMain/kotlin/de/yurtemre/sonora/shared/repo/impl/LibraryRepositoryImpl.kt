@@ -11,6 +11,8 @@ import de.yurtemre.sonora.shared.db.SonoraDatabase
 import de.yurtemre.sonora.shared.db.toEntity
 import de.yurtemre.sonora.shared.db.toModel
 import de.yurtemre.sonora.shared.library.AlbumGrouper
+import de.yurtemre.sonora.shared.library.cue.CueSheetSource
+import de.yurtemre.sonora.shared.library.cue.CueVirtualSongs
 import de.yurtemre.sonora.shared.library.ArtistGrouper
 import de.yurtemre.sonora.shared.library.SplitRules
 import de.yurtemre.sonora.shared.library.LibrarySearchIndex
@@ -64,6 +66,8 @@ class LibraryRepositoryImpl(
     private val scope: CoroutineScope,
     private val seedStartDelayMs: Long = 3_000,
     private val seedItemDelayMs: Long = 100,
+    /** Reads the `.cue` files of a picked SAF folder; null = no CUE support on this platform. */
+    private val cueSource: CueSheetSource? = null,
 ) : LibraryRepository {
     private val songDao = db.songDao()
     private val syncMutex = Mutex()
@@ -74,10 +78,18 @@ class LibraryRepositoryImpl(
     private var durationJob: Job? = null
 
     /** D1: one hot upstream (DB join + entity mapping on [Dispatchers.Default]) shared by every collector; replay = 1. */
-    override val songs: SharedFlow<List<Song>> = combine(songDao.observeAll(), db.favoritesDao().observeSongs()) { rows, favs ->
+    override val songs: SharedFlow<List<Song>> = combine(
+        songDao.observeAll(), db.favoritesDao().observeSongs(),
+        db.cueTrackDao().observeAll(), settings.cueTracksVisible(),
+    ) { rows, favs, cueRows, cueVisible ->
         val byId = favs.associateBy { it.songId }
         // Tag first, else the computed loudness (R128 scan): playback, SongInfo and the ledger all read `replayGain`.
-        ReplayGainMath.withComputed(rows.map { it.toModel(byId[it.id]) })
+        val models = ReplayGainMath.withComputed(rows.map { it.toModel(byId[it.id]) })
+        // CUE tracks replace their audio file while visible; they carry their own (negative) favorite ids.
+        if (cueRows.isEmpty() || !cueVisible) models
+        else CueVirtualSongs.apply(models, cueRows).map { s ->
+            if (s.id >= 0) s else byId[s.id]?.let { s.copy(isFavorite = true, favoriteDateMs = it.favoritedAtMs) } ?: s
+        }
     }.flowOn(Dispatchers.Default).shareHot(scope)
     override val artistImages: Flow<Map<String, String>> =
         db.artistImageDao().observeAll().map { l -> l.associate { it.artistKey to it.path } }
@@ -119,9 +131,16 @@ class LibraryRepositoryImpl(
         }
     }
 
-    override suspend fun getSong(id: Long): Song? = songDao.getById(id)?.let { e ->
+    override suspend fun getSong(id: Long): Song? = if (CueVirtualSongs.isVirtual(id)) getVirtualSong(id) else songDao.getById(id)?.let { e ->
         // Alone, a song only gets its track gain from computed loudness (the album gain needs the whole album).
         ReplayGainMath.withComputed(listOf(e.toModel(db.favoritesDao().getSongs().firstOrNull { it.songId == id }))).single()
+    }
+    /** A virtual CUE track by its id, wherever the CUE setting stands (a saved queue may still hold it). */
+    private suspend fun getVirtualSong(id: Long): Song? {
+        val row = db.cueTrackDao().get(id) ?: return null
+        val parent = songDao.getByPath(row.filePath)?.toModel() ?: return null
+        val fav = db.favoritesDao().getSongs().firstOrNull { it.songId == id }
+        return CueVirtualSongs.toSong(parent, row)?.let { s -> if (fav == null) s else s.copy(isFavorite = true, favoriteDateMs = fav.favoritedAtMs) }
     }
     override suspend fun getSongByPath(filePath: String): Song? = songDao.getByPath(filePath)?.let { getSong(it.id) }
 
@@ -167,6 +186,7 @@ class LibraryRepositoryImpl(
             rgJob = scope.launch(start = CoroutineStart.ATOMIC) { withContext(NonCancellable) { prevRg?.join() }; fillReplayGain() }
             val prevDur = durationJob?.also { it.cancel() }
             durationJob = scope.launch(start = CoroutineStart.ATOMIC) { withContext(NonCancellable) { prevDur?.join() }; fillDurations() }
+            indexCueSheets(uri, merged)
             startEnrichment(path, uri, merged)
             SyncOutcome.Success(merged.size, duration, idRemap)
         } catch (c: CancellationException) { throw c } catch (t: Throwable) {
@@ -175,6 +195,20 @@ class LibraryRepositoryImpl(
             finish(Stage.Scanning)
             _isSyncing.value = false
         }
+    }
+
+    /**
+     * CUE discovery (roadmap rank 46): only in a SAF tree picked with the folder picker, and only when the setting is
+     * on. Replaces the stored tracks, writing nothing when they did not change. A failure never fails the sync.
+     */
+    private suspend fun indexCueSheets(treeUri: String?, songs: List<Song>) {
+        val source = cueSource ?: return
+        if (treeUri == null || !settings.cueScanEnabled()) return
+        try {
+            val rows = CueVirtualSongs.index(source.read(treeUri), songs)
+            val dao = db.cueTrackDao()
+            if (dao.getAll().toSet() != rows.toSet()) db.useWriterConnection { c -> c.immediateTransaction { dao.replaceAll(rows) } }
+        } catch (c: CancellationException) { throw c } catch (_: Throwable) {}
     }
 
     /** LIB-04 unchanged rule; changed rows carry seed colour by path. */
@@ -397,7 +431,7 @@ class LibraryRepositoryImpl(
     }
 
     override suspend fun clearAll() {
-        songDao.clearAll(); db.artistImageDao().clearAll()
+        songDao.clearAll(); db.artistImageDao().clearAll(); db.cueTrackDao().clearAll()
     }
 
     companion object {

@@ -61,6 +61,12 @@ data class AppSettings(
     /** Fade out and in around song changes, in seconds; 0 = off (native-only, not in backups). */
     val fadeBetweenSongsSeconds: Int = 0,
     /**
+     * EXPERIMENTAL overlapping crossfade (docs/AUDIO_DESIGN.md section 2, D-86): the next song starts under the fade-out of
+     * the current one, using [fadeBetweenSongsSeconds] as the overlap length (needs it above 0). Off by default; per
+     * device, native-only, not in backups.
+     */
+    val overlapCrossfade: Boolean = false,
+    /**
      * Jam guest "speaker delay" in ms ([JAM_SPEAKER_DELAY_RANGE_MS], 0 = none): shifts this phone's start time in a Jam
      * to line up a Bluetooth speaker by hand. Per device (native-only, deliberately not in backups).
      */
@@ -103,6 +109,14 @@ data class AppSettings(
     val mfxCustomEqEnabled: Boolean = false,
     /** null = unset (`mfx_customEqGains`). */
     val mfxCustomEqGains: List<Double>? = null,
+    /** Parametric EQ on (KMP-only key `parametric_eq_enabled`). */
+    val parametricEqEnabled: Boolean = false,
+    /** Parametric EQ profile as AutoEQ `ParametricEQ.txt` text (KMP-only key `parametric_eq_profile`); null = unset. */
+    val parametricEqProfile: String? = null,
+    /** Headphone crossfeed strength (KMP-only key `crossfeed_strength`). */
+    val crossfeedStrength: CrossfeedStrength = CrossfeedStrength.Off,
+    /** Crossfeed only while headphones are connected (KMP-only key `crossfeed_headphones_only`). */
+    val crossfeedHeadphonesOnly: Boolean = true,
     val scanFolderPath: String? = null,
     val scanFolderUri: String? = null,
     val lastSyncTimestampMs: Long? = null,
@@ -120,6 +134,10 @@ data class AppSettings(
     val scanLoudness: Boolean = true,
     /** Write M3U entries relative to the music root (KMP-only key `m3u_relative_paths`, per device, not in backups). */
     val m3uRelativePaths: Boolean = true,
+    /** Read `.cue` sheets in the picked SAF folder at sync; their tracks replace the audio file (KMP-only `cue_scan`, per device, not in backups). */
+    val cueScan: Boolean = false,
+    /** With [cueScan]: keep a CUE album's audio file as one song instead of its tracks (KMP-only `cue_single_file`, per device, not in backups). */
+    val cueSingleFile: Boolean = false,
     /** Literals that cut a combined artist tag into artists, applied when grouping (no rescan). */
     val artistDelimiters: Set<String> = ArtistSplitRules.DEFAULT_DELIMITERS,
     /** Artist names never cut by [artistDelimiters], such as `AC/DC`. */

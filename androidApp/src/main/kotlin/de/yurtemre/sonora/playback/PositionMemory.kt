@@ -47,7 +47,7 @@ class PositionMemory(
         if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT || !active()) return
         // A start that already has a position (restored session, queue edit) is not a fresh start.
         if (player.currentPosition > FRESH_START_MS) return
-        val resume = ResumeRule.resumeFrom(store.peek(song.filePath), song.durationMs, thresholdMinutes()) ?: return
+        val resume = ResumeRule.resumeFrom(store.peek(song.filePath), song.playbackDurationMs, thresholdMinutes()) ?: return
         player.seekTo(resume)
     }
 
@@ -80,7 +80,7 @@ class PositionMemory(
     private fun leave(song: Song?, positionMs: Long) {
         song ?: return
         if (!active()) return
-        when (val d = ResumeRule.onLeave(positionMs, song.durationMs, thresholdMinutes())) {
+        when (val d = ResumeRule.onLeave(positionMs, song.playbackDurationMs, thresholdMinutes())) {
             is PositionDecision.Save -> store.remember(song.filePath, d.positionMs)
             PositionDecision.Clear -> store.forget(song.filePath)
             PositionDecision.Ignore -> Unit

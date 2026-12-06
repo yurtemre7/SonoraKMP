@@ -58,6 +58,7 @@ object SettingsKeys {
     val PLAY_EVENT_RETENTION_MONTHS = intPreferencesKey("play_event_retention_months")
     /** Native-only. */
     val FADE_BETWEEN_SONGS_SECONDS = intPreferencesKey("fade_between_songs_seconds")
+    val OVERLAP_CROSSFADE = booleanPreferencesKey("overlap_crossfade")
     /** Native-only and per device: never in backups (see `SettingsWhitelist`). */
     val JAM_SPEAKER_DELAY_MS = intPreferencesKey("jam_speaker_delay_ms")
     val JAM_WARM_DISCOVERY = booleanPreferencesKey("jam_warm_discovery")
@@ -106,6 +107,16 @@ object SettingsKeys {
     val MFX_CUSTOM_EQ_ENABLED = booleanPreferencesKey("mfx_isCustomEqEnabled")
     /** JSON array of doubles. */
     val MFX_CUSTOM_EQ_GAINS = stringPreferencesKey("mfx_customEqGains")
+    /** KMP-only (no Flutter equivalent): parametric EQ switch. */
+    val PARAMETRIC_EQ_ENABLED = booleanPreferencesKey("parametric_eq_enabled")
+    /** KMP-only: parametric EQ profile as AutoEQ `ParametricEQ.txt` text. */
+    val PARAMETRIC_EQ_PROFILE = stringPreferencesKey("parametric_eq_profile")
+    /** KMP-only: headphone crossfeed strength (off/low/medium/high). */
+    val CROSSFEED_STRENGTH = stringPreferencesKey("crossfeed_strength")
+    /** KMP-only: apply crossfeed only while headphones are the audio output. */
+    val CROSSFEED_HEADPHONES_ONLY = booleanPreferencesKey("crossfeed_headphones_only")
+    /** KMP-only, per device (not in backups): JSON of per-output sound profiles and known outputs. */
+    val OUTPUT_PROFILES = stringPreferencesKey("output_profiles")
 
     // Playback state (PLAY-24, audit/playback §11) — accessed via PlaybackStateStore.
     val LAST_PLAYED_SONG_ID = longPreferencesKey("last_played_song_id")
@@ -133,6 +144,9 @@ object SettingsKeys {
     val SCAN_LOUDNESS = booleanPreferencesKey("scan_loudness")
     /** KMP-only, per device (not in backups): relative paths in M3U export. */
     val M3U_RELATIVE_PATHS = booleanPreferencesKey("m3u_relative_paths")
+    /** KMP-only, per device (not in backups): CUE sheet discovery and virtual tracks (off by default). */
+    val CUE_SCAN = booleanPreferencesKey("cue_scan")
+    val CUE_SINGLE_FILE = booleanPreferencesKey("cue_single_file")
     /** Artist and genre splitting rules (KMP-only, not in backups). An absent key means the built-in defaults. */
     val ARTIST_DELIMITERS = stringSetPreferencesKey("artist_delimiters")
     val ARTIST_EXCEPTIONS = stringSetPreferencesKey("artist_exceptions")

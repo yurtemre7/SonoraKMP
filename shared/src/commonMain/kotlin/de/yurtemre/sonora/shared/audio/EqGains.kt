@@ -6,8 +6,15 @@ import kotlin.math.floor
 
 /** Equalizer band gain math (PLAY-14, PLAY-15, audit/playback §5.3). All gains in dB. */
 object EqGains {
-    /** Precedence lofi > warmth(reverb) > bass boost > custom > off. */
-    fun mode(lofi: Boolean, warmth: Boolean, bassBoost: Boolean, customEq: Boolean): EqMode = when {
+    /** Precedence parametric > lofi > warmth(reverb) > bass boost > custom > off. */
+    fun mode(
+        lofi: Boolean,
+        warmth: Boolean,
+        bassBoost: Boolean,
+        customEq: Boolean,
+        parametric: Boolean = false,
+    ): EqMode = when {
+        parametric -> EqMode.Parametric
         lofi -> EqMode.LoFi
         warmth -> EqMode.Warmth
         bassBoost -> EqMode.BassBoost
@@ -42,7 +49,7 @@ object EqGains {
                 else -> 0.0
             }
             EqMode.BassBoost -> if (f < 250) max * (if (bluetoothPatch) 0.40 else 0.8) else 0.0
-            EqMode.Off, EqMode.Custom -> null
+            EqMode.Off, EqMode.Custom, EqMode.Parametric -> null
         }
     }
 
@@ -59,7 +66,7 @@ object EqGains {
         customGains: List<Double>?,
     ): List<Double?> = centerHz.mapIndexed { i, f ->
         when (mode) {
-            EqMode.Off -> null
+            EqMode.Off, EqMode.Parametric -> null
             EqMode.Custom -> customGains?.getOrNull(i)?.coerceIn(min, max)
             else -> modeGain(mode, f, min, max, bluetoothPatch)
         }

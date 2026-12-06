@@ -7,7 +7,10 @@ import de.yurtemre.sonora.shared.settings.SettingsKeys as K
 import de.yurtemre.sonora.shared.settings.SettingsRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 
 /** Platform pieces injected into [LibraryRepositoryImpl] so it stays in commonMain. */
 class LibraryPlatform(
@@ -31,6 +34,12 @@ interface LibrarySettings {
 
     /** Exclusion rules applied by the scanners (default: none). */
     suspend fun libraryFilter(): LibraryFilter = LibraryFilter.None
+
+    /** CUE sheets (roadmap rank 46): read `.cue` files of the picked SAF folder during a sync (default off). */
+    suspend fun cueScanEnabled(): Boolean = false
+
+    /** True while virtual CUE tracks replace their audio file in the library (scan on, "single file" off). */
+    fun cueTracksVisible(): Flow<Boolean> = flowOf(false)
 }
 
 fun SettingsRepository.asLibrarySettings(): LibrarySettings = object : LibrarySettings {
@@ -43,6 +52,8 @@ fun SettingsRepository.asLibrarySettings(): LibrarySettings = object : LibrarySe
     override suspend fun libraryFilter() = s().let {
         LibraryFilter(it.excludedFolders.toList(), it.minTrackLengthSeconds * 1000L, it.honourNomedia)
     }
+    override suspend fun cueScanEnabled() = s().cueScan
+    override fun cueTracksVisible() = settings.map { it.cueScan && !it.cueSingleFile }.distinctUntilChanged()
     override suspend fun setPostponeUntil(ms: Long) = setPostponeSyncUntil(ms)
     override suspend fun addColorless(paths: Set<String>) {
         if (paths.isNotEmpty()) edit { it[K.COLORLESS_ARTWORK_PATHS] = (it[K.COLORLESS_ARTWORK_PATHS] ?: emptySet()) + paths }

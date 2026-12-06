@@ -145,6 +145,8 @@
     <string name="settings_smart_shuffle_subtitle">Plays songs you skip less, favourites more, and avoids the same artist twice in a row</string>
     <string name="settings_fade_songs">Fade between songs</string>
     <string name="settings_fade_songs_subtitle">Fade the end of a song out and the next one in. Songs do not overlap.</string>
+    <string name="settings_overlap_crossfade">Overlap (experimental)</string>
+    <string name="settings_overlap_crossfade_subtitle">Play the end of a song under the start of the next one, as long as &quot;Fade between songs&quot; is set. Experimental: may glitch on some devices. Songs of one album stay gapless.</string>
     <string name="settings_keep_playing">Keep playing when closed</string>
     <string name="settings_keep_playing_subtitle">Music continues after you swipe the app away from recents</string>
     <string name="settings_restore_last">Remember the last song</string>

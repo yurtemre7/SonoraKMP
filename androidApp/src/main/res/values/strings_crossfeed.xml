@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="crossfeed_title">Headphone crossfeed</string>
+    <string name="crossfeed_subtitle">Blends a little of each channel into the other ear, so stereo mixes sound less extreme on headphones.</string>
+    <string name="crossfeed_off">Off</string>
+    <string name="crossfeed_low">Low</string>
+    <string name="crossfeed_medium">Medium</string>
+    <string name="crossfeed_high">High</string>
+    <string name="crossfeed_headphones_only_title">Headphones only</string>
+    <string name="crossfeed_headphones_only_subtitle">Skip crossfeed on the speaker. Bluetooth speakers count as headphones.</string>
+</resources>

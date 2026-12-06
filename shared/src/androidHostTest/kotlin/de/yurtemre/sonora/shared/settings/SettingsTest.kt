@@ -40,6 +40,8 @@ class SettingsTest {
             check("nowPlayingStyle", NowPlayingStyle.entries.last(), ::setNowPlayingStyle) { it.nowPlayingStyle }
             check("titleStyle", TitleStyle.entries.last(), ::setTitleStyle) { it.titleStyle }
             check("m3uRelativePaths", false, ::setM3uRelativePaths) { it.m3uRelativePaths }
+            check("cueScan", true, ::setCueScan) { it.cueScan }
+            check("cueSingleFile", true, ::setCueSingleFile) { it.cueSingleFile }
             check("seekbarStyle", SeekbarStyle.Flat, ::setSeekbarStyle) { it.seekbarStyle }
             check("nowPlayingActions", listOf(NowPlayingAction.Sleep, NowPlayingAction.Favorite), ::setNowPlayingActions) { it.nowPlayingActions }
             check("nowPlayingActionsNone", emptyList(), ::setNowPlayingActions) { it.nowPlayingActions }
@@ -78,6 +80,7 @@ class SettingsTest {
             check("smartShuffle", true, ::setSmartShuffle) { it.smartShuffle }
             check("fadeBetweenSongsSeconds", 8, ::setFadeBetweenSongsSeconds) { it.fadeBetweenSongsSeconds }
             setFadeBetweenSongsSeconds(5); assertEquals(4, settings.first().fadeBetweenSongsSeconds, "fade snaps")
+            check("overlapCrossfade", true, ::setOverlapCrossfade) { it.overlapCrossfade }
             check("jamWarmDiscovery", false, ::setJamWarmDiscovery) { it.jamWarmDiscovery }
             check("jamSpeakerDelayMs", -120, ::setJamSpeakerDelayMs) { it.jamSpeakerDelayMs }
             setJamSpeakerDelayMs(900); assertEquals(500, settings.first().jamSpeakerDelayMs, "speaker delay clamps up")
@@ -99,6 +102,11 @@ class SettingsTest {
             check("mfxCustomEq", true, ::setMfxCustomEqEnabled) { it.mfxCustomEqEnabled }
             check("mfxGains", listOf(1.5, -2.0, 0.0), ::setMfxCustomEqGains) { it.mfxCustomEqGains }
             check("mfxGains=null", null, ::setMfxCustomEqGains) { it.mfxCustomEqGains }
+            check("parametricEq", true, ::setParametricEqEnabled) { it.parametricEqEnabled }
+            check("parametricEqProfile", "Preamp: -3.0 dB\nFilter 1: ON PK Fc 1000 Hz Gain 6.0 dB Q 1.00\n", ::setParametricEqProfile) { it.parametricEqProfile }
+            check("parametricEqProfile=null", null, ::setParametricEqProfile) { it.parametricEqProfile }
+            check("crossfeedStrength", CrossfeedStrength.High, ::setCrossfeedStrength) { it.crossfeedStrength }
+            check("crossfeedHeadphonesOnly", false, ::setCrossfeedHeadphonesOnly) { it.crossfeedHeadphonesOnly }
             check("filterTitleFeatures", true, ::setFilterTitleFeatures) { it.filterTitleFeatures }
             check("filterTitleArtist", true, ::setFilterTitleArtist) { it.filterTitleArtist }
             check("filterTitleVideoTags", true, ::setFilterTitleVideoTags) { it.filterTitleVideoTags }

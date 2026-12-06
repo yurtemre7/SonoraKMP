@@ -28,6 +28,7 @@ import de.yurtemre.sonora.shared.repo.impl.*
 import de.yurtemre.sonora.shared.scan.AndroidLibraryScanner
 import de.yurtemre.sonora.shared.scan.FileByteSource
 import de.yurtemre.sonora.shared.scan.SeedColorExtractor
+import de.yurtemre.sonora.shared.scan.TreeCueSheetSource
 import de.yurtemre.sonora.shared.lyrics.LrclibClient
 import de.yurtemre.sonora.shared.metadata.MusicBrainzClient
 import de.yurtemre.sonora.shared.net.OnlineClient
@@ -64,6 +65,7 @@ val sharedModule = module {
 
     single { createSettingsDataStore(get<Context>()) }
     single { SettingsRepository(get()) }
+    single { de.yurtemre.sonora.shared.audio.output.OutputProfileRepository(get()) }
     single { PlaybackStateStore(get(), FileQueueBlobStore(File(get<Context>().filesDir, "playback/queue.json"))) }
 
     single {
@@ -122,12 +124,14 @@ val sharedModule = module {
             ),
             clock = get(),
             scope = get(),
+            cueSource = TreeCueSheetSource(get<Context>()),
         )
     }
     single<PlaylistRepository> { PlaylistRepositoryImpl(get(), get(), get()) }
     single<FavoritesRepository> { FavoritesRepositoryImpl(get(), get()) }
     single<StatsRepository> { StatsRepositoryImpl(get()) }
     single<RatingsRepository> { RatingsRepositoryImpl(get()) }
+    single<CueRepository> { CueRepositoryImpl(get()) }
     single<SmartPlaylistRepository> { SmartPlaylistRepositoryImpl(get(), get()) }
     single<WeeklyMixStore> { DataStoreWeeklyMixStore(get()) }
     single<WeeklyMixRepository> {

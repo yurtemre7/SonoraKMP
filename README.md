@@ -42,6 +42,11 @@ components. See [docs/DESIGN.md](docs/DESIGN.md).
 - Jam: play the same queue on up to 8 phones on the same Wi-Fi at once, each from its own library; guests join with
   a 6-digit code, no internet or account needed ([how it works](docs/JAM.md))
 - Home-screen widget
+- Formats: whatever your phone decodes (MP3, AAC, FLAC, Vorbis, Opus, WAV, AIFF and more). ALAC, AC-3, E-AC-3, DTS and
+  TrueHD are supported through a bundled FFmpeg fallback that is only used when the phone has no decoder of its own.
+  APE and WavPack are **not** supported. AC-3, E-AC-3, DTS and TrueHD are patent-encumbered in some regions; this app
+  decodes locally for personal playback and makes no patent licence claim, check your local rules if you redistribute it.
+  The FFmpeg libraries are LGPL 2.1 only (no GPL or nonfree parts), see *Settings → Licenses*.
 
 **Yours**
 - Backup and restore to a JSON file (compatible with Flutter Sonora backups)
@@ -82,6 +87,9 @@ Requirements: JDK 17+, Android SDK with platform 37.
 ./gradlew lintDebug                      # Android lint
 ./gradlew testDebugUnitTest assembleRelease
 ```
+
+The first build downloads the FFmpeg decoder AAR (pinned release asset plus SHA-256 in
+`gradle/ffmpeg-decoder.properties`, built by `.github/workflows/ffmpeg-natives.yml`), so it needs network access once.
 
 Run it on a device or emulator:
 

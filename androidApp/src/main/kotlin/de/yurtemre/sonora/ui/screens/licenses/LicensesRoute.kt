@@ -10,6 +10,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.FontDownload
+import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -43,6 +44,7 @@ import kotlinx.coroutines.withContext
 fun LicensesRoute(onBack: () -> Unit) {
     val libs by produceLibraries(R.raw.aboutlibraries)
     var showOfl by rememberSaveable { mutableStateOf(false) }
+    var showLgpl by rememberSaveable { mutableStateOf(false) }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -73,29 +75,45 @@ fun LicensesRoute(onBack: () -> Unit) {
                             modifier = Modifier.clickable { showOfl = true },
                         )
                     }
+                    item(key = "native-header") { SectionHeader(stringResource(R.string.info2_licenses_native)) }
+                    item(key = "ffmpeg") {
+                        ListItem(
+                            headlineContent = { Text(stringResource(R.string.info2_ffmpeg_name)) },
+                            supportingContent = { Text(stringResource(R.string.info2_ffmpeg_summary)) },
+                            leadingContent = { Icon(Icons.Rounded.Memory, null) },
+                            modifier = Modifier.clickable { showLgpl = true },
+                        )
+                    }
                     item(key = "libs-header") { SectionHeader(stringResource(R.string.info2_licenses_libraries)) }
                 },
             )
         }
     }
-    if (showOfl) OflDialog { showOfl = false }
+    if (showOfl) {
+        LicenseDialog(stringResource(R.string.info2_font_license), "OFL-BricolageGrotesque.txt", null) { showOfl = false }
+    }
+    if (showLgpl) {
+        LicenseDialog(stringResource(R.string.info2_ffmpeg_license), "LGPL-2.1.txt", stringResource(R.string.info2_ffmpeg_source)) {
+            showLgpl = false
+        }
+    }
 }
 
 @Composable
-private fun OflDialog(onDismiss: () -> Unit) {
+private fun LicenseDialog(title: String, asset: String, note: String?, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val text by produceState("") {
         value = withContext(Dispatchers.IO) {
-            runCatching { context.assets.open("OFL-BricolageGrotesque.txt").bufferedReader().use { it.readText() } }
+            runCatching { context.assets.open(asset).bufferedReader().use { it.readText() } }
                 .getOrDefault("")
         }
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.info2_font_license)) },
+        title = { Text(title) },
         text = {
             Text(
-                text,
+                if (note != null) "$note\n\n$text" else text,
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState()),
             )

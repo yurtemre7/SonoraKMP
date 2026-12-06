@@ -323,6 +323,10 @@ interface PlayEventDao {
     @Query("SELECT * FROM play_events ORDER BY id") suspend fun getAll(): List<PlayEventEntity>
     @Query("SELECT COUNT(*) FROM play_events") suspend fun count(): Int
 
+    /** Where the song was left through "next" (cue suggestions), newest first, bounded by [limit]. */
+    @Query("SELECT end_position_ms FROM play_events WHERE song_id = :songId AND reason = :reason ORDER BY id DESC LIMIT :limit")
+    suspend fun endPositions(songId: Long, reason: Int, limit: Int): List<Long>
+
     /** Bounded delete (index on `started_at_ms`): at most [limit] rows older than [cutoffMs]; returns the rows removed. */
     @Query("DELETE FROM play_events WHERE id IN (SELECT id FROM play_events WHERE started_at_ms < :cutoffMs LIMIT :limit)")
     suspend fun deleteOlderThan(cutoffMs: Long, limit: Int): Int
@@ -364,6 +368,32 @@ interface RatingDao {
 }
 
 @Dao
+interface CueDao {
+    @Query("SELECT * FROM song_cues") fun observeAll(): Flow<List<SongCueEntity>>
+    @Query("SELECT * FROM song_cues WHERE song_id IN (:ids)") suspend fun getByIds(ids: List<Long>): List<SongCueEntity>
+    @Query("SELECT * FROM song_cues WHERE song_id = :songId") suspend fun get(songId: Long): SongCueEntity?
+    @Upsert suspend fun upsert(item: SongCueEntity)
+    @Query("DELETE FROM song_cues WHERE song_id = :songId") suspend fun delete(songId: Long)
+    @Query("DELETE FROM song_cues") suspend fun clearAll()
+}
+
+@Dao
+interface CueTrackDao {
+    @Query("SELECT * FROM cue_tracks") fun observeAll(): Flow<List<CueTrackEntity>>
+    @Query("SELECT * FROM cue_tracks") suspend fun getAll(): List<CueTrackEntity>
+    @Query("SELECT * FROM cue_tracks WHERE virtual_id = :id") suspend fun get(id: Long): CueTrackEntity?
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertAll(rows: List<CueTrackEntity>)
+    @Query("DELETE FROM cue_tracks") suspend fun clearAll()
+
+    /** Swaps the whole table for [rows] in one transaction. */
+    @Transaction
+    suspend fun replaceAll(rows: List<CueTrackEntity>) {
+        clearAll()
+        if (rows.isNotEmpty()) insertAll(rows)
+    }
+}
+
+@Dao
 interface SmartPlaylistDao {
     @Query("SELECT * FROM smart_playlists ORDER BY position, created_at_ms")
     fun observeAll(): Flow<List<SmartPlaylistEntity>>
@@ -378,13 +408,13 @@ interface SmartPlaylistDao {
 /** D-26/D-49: re-points favorites, playlist entries and stats to new song ids by file path. */
 @Dao
 interface RelinkDao {
-    @Query("SELECT f.song_id AS old_id, s.id AS new_id FROM favorite_songs f JOIN songs s ON s.file_path = f.file_path WHERE f.song_id != s.id")
+    @Query("SELECT f.song_id AS old_id, s.id AS new_id FROM favorite_songs f JOIN songs s ON s.file_path = f.file_path WHERE f.song_id != s.id AND f.song_id > 0")
     suspend fun favoriteRelinks(): List<IdRelink>
 
-    @Query("SELECT DISTINCT e.song_id AS old_id, s.id AS new_id FROM playlist_entries e JOIN songs s ON s.file_path = e.file_path WHERE e.song_id != s.id")
+    @Query("SELECT DISTINCT e.song_id AS old_id, s.id AS new_id FROM playlist_entries e JOIN songs s ON s.file_path = e.file_path WHERE e.song_id != s.id AND e.song_id > 0")
     suspend fun playlistRelinks(): List<IdRelink>
 
-    @Query("SELECT t.song_id AS old_id, s.id AS new_id FROM song_stats t JOIN songs s ON s.file_path = t.file_path WHERE t.song_id != s.id")
+    @Query("SELECT t.song_id AS old_id, s.id AS new_id FROM song_stats t JOIN songs s ON s.file_path = t.file_path WHERE t.song_id != s.id AND t.song_id > 0")
     suspend fun statsRelinks(): List<IdRelink>
 
     @Query("UPDATE OR REPLACE favorite_songs SET song_id = :newId WHERE song_id = :oldId")
@@ -396,11 +426,17 @@ interface RelinkDao {
     @Query("UPDATE OR REPLACE song_stats SET song_id = :newId WHERE song_id = :oldId")
     suspend fun relinkStats(oldId: Long, newId: Long)
 
-    @Query("SELECT r.song_id AS old_id, s.id AS new_id FROM song_ratings r JOIN songs s ON s.file_path = r.file_path WHERE r.song_id != s.id")
+    @Query("SELECT r.song_id AS old_id, s.id AS new_id FROM song_ratings r JOIN songs s ON s.file_path = r.file_path WHERE r.song_id != s.id AND r.song_id > 0")
     suspend fun ratingRelinks(): List<IdRelink>
 
     @Query("UPDATE OR REPLACE song_ratings SET song_id = :newId WHERE song_id = :oldId")
     suspend fun relinkRating(oldId: Long, newId: Long)
+
+    @Query("SELECT c.song_id AS old_id, s.id AS new_id FROM song_cues c JOIN songs s ON s.file_path = c.file_path WHERE c.song_id != s.id AND c.song_id > 0")
+    suspend fun cueRelinks(): List<IdRelink>
+
+    @Query("UPDATE OR REPLACE song_cues SET song_id = :newId WHERE song_id = :oldId")
+    suspend fun relinkCue(oldId: Long, newId: Long)
 
     /** Sets the stored path of [ids]' favorites / playlist entries / stats to their library song's path (D-72). */
     @Query("UPDATE favorite_songs SET file_path = (SELECT file_path FROM songs WHERE songs.id = favorite_songs.song_id) WHERE song_id IN (:ids) AND song_id IN (SELECT id FROM songs)")
@@ -425,6 +461,7 @@ interface RelinkDao {
         playlistRelinks().forEach { relinkPlaylistEntry(it.oldId, it.newId) }
         statsRelinks().forEach { relinkStats(it.oldId, it.newId) }
         ratingRelinks().forEach { relinkRating(it.oldId, it.newId) }
+        cueRelinks().forEach { relinkCue(it.oldId, it.newId) }
         backfillPlaylistPaths()
         backfillStatsPaths()
     }

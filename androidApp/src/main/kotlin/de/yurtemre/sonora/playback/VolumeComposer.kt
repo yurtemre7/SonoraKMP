@@ -4,7 +4,8 @@ import androidx.media3.common.Player
 import de.yurtemre.sonora.shared.audio.ReplayGainMath
 
 /**
- * Single writer of the player volume: user × fade × song-change fade × ReplayGain, clamped to [0, 1] (PLAY-10).
+ * Single writer of the player volume: user × fade × song-change fade, clamped to [0, 1] (PLAY-10). ReplayGain and the
+ * preamp are applied by the audio chain's gain stage ([GainSchedule]), not here.
  * [fade] is the play/pause ramp, [transition] the "fade between songs" factor.
  */
 class VolumeComposer(private val player: Player) {
@@ -14,10 +15,10 @@ class VolumeComposer(private val player: Player) {
         set(value) { field = value.coerceIn(0.0, 1.0); apply() }
     var transition: Double = 1.0
         set(value) { field = value.coerceIn(0.0, 1.0); apply() }
-    var replayGain: Double = 1.0
-        set(value) { field = value; apply() }
-
-    val effective: Double get() = ReplayGainMath.effectiveVolume(userVolume, fade * transition, replayGain)
+    /** Output-profile ceiling on the user volume (1.0 = none, see OutputProfileController). */
+    var volumeCap: Double = 1.0
+        set(value) { field = value.coerceIn(0.0, 1.0); apply() }
+    val effective: Double get() = ReplayGainMath.effectiveVolume(minOf(userVolume, volumeCap), fade * transition, 1.0)
 
     fun apply() { player.volume = effective.toFloat() }
 }

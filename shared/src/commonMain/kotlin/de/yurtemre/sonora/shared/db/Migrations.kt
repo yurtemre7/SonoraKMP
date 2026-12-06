@@ -67,6 +67,30 @@ val MIGRATION_6_7: Migration = object : Migration(6, 7) {
     }
 }
 
+/** v8 adds `song_cues` (user-set start/end cue points). New table, so no existing row is touched. */
+val MIGRATION_7_8: Migration = object : Migration(7, 8) {
+    override fun migrate(connection: SQLiteConnection) {
+        connection.execSQL(
+            "CREATE TABLE IF NOT EXISTS `song_cues` (`song_id` INTEGER NOT NULL, `file_path` TEXT NOT NULL, " +
+                "`start_ms` INTEGER NOT NULL, `end_ms` INTEGER, `source` TEXT NOT NULL, PRIMARY KEY(`song_id`))",
+        )
+        connection.execSQL("CREATE INDEX IF NOT EXISTS `index_song_cues_file_path` ON `song_cues` (`file_path`)")
+    }
+}
+
+/** v9 adds `cue_tracks` (virtual tracks of CUE sheets). New table, so no existing row is touched. */
+val MIGRATION_8_9: Migration = object : Migration(8, 9) {
+    override fun migrate(connection: SQLiteConnection) {
+        connection.execSQL(
+            "CREATE TABLE IF NOT EXISTS `cue_tracks` (`virtual_id` INTEGER NOT NULL, `file_path` TEXT NOT NULL, " +
+                "`cue_path` TEXT NOT NULL, `track_no` INTEGER NOT NULL, `title` TEXT, `artist` TEXT, `album` TEXT, " +
+                "`album_artist` TEXT, `genre` TEXT, `year` INTEGER, `start_ms` INTEGER NOT NULL, `end_ms` INTEGER, " +
+                "`source` TEXT NOT NULL, PRIMARY KEY(`virtual_id`))",
+        )
+        connection.execSQL("CREATE INDEX IF NOT EXISTS `index_cue_tracks_file_path` ON `cue_tracks` (`file_path`)")
+    }
+}
+
 /** Every schema step since v1; playlists, favourites and stats are never dropped (D-68). */
 val SONORA_MIGRATIONS: Array<Migration> =
-    arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+    arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)

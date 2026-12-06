@@ -17,11 +17,11 @@ import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.VolumeDown
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -30,6 +30,7 @@ import de.yurtemre.sonora.loudness.R128Scheduling
 import de.yurtemre.sonora.shared.db.SongDao
 import de.yurtemre.sonora.shared.audio.TransitionFade
 import de.yurtemre.sonora.shared.model.AppSettings
+import de.yurtemre.sonora.shared.model.CrossfeedStrength
 import de.yurtemre.sonora.shared.model.ReplayGainMode
 import de.yurtemre.sonora.shared.queue.ResumeRule
 import de.yurtemre.sonora.shared.settings.SettingsRepository
@@ -38,6 +39,7 @@ import de.yurtemre.sonora.ui.screens.settings.ConnectedChoice
 import de.yurtemre.sonora.ui.screens.settings.SettingsRow
 import de.yurtemre.sonora.ui.screens.settings.SettingsScaffold
 import de.yurtemre.sonora.ui.screens.settings.SwitchRow
+import de.yurtemre.sonora.ui.screens.settings.settingsDivider
 import de.yurtemre.sonora.ui.screens.settings.settingsHeader
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
@@ -49,7 +51,7 @@ import org.koin.compose.koinInject
 
 /** Sound: volume levelling, skip silence and the fade between songs. */
 @Composable
-fun SettingsSoundRoute(onBack: () -> Unit) {
+fun SettingsSoundRoute(onBack: () -> Unit, onOpenOutputProfiles: () -> Unit = {}) {
     val repo: SettingsRepository = koinInject()
     val songDao: SongDao = koinInject()
     val s by repo.settings.collectAsStateWithLifecycle(AppSettings())
@@ -59,6 +61,7 @@ fun SettingsSoundRoute(onBack: () -> Unit) {
     val snackbar = remember { SnackbarHostState() }
     val queuedMessage = stringResource(R.string.settings_loudness_now_queued)
     fun save(block: suspend SettingsRepository.() -> Unit) { scope.launch { repo.block() } }
+    val eq = rememberParametricEqController(s, snackbar)
 
     SettingsScaffold(stringResource(R.string.settings_hub_sound_title), onBack, snackbar) {
         item(key = "replay_gain") {
@@ -111,6 +114,46 @@ fun SettingsSoundRoute(onBack: () -> Unit) {
                 onSelect = { save { setFadeBetweenSongsSeconds(it) } },
                 icon = Icons.Rounded.VolumeDown,
                 subtitle = stringResource(R.string.settings_fade_songs_subtitle),
+            )
+        }
+        item(key = "overlap_crossfade") {
+            SwitchRow(
+                stringResource(R.string.settings_overlap_crossfade), s.overlapCrossfade, { save { setOverlapCrossfade(it) } },
+                icon = Icons.Rounded.GraphicEq, subtitle = stringResource(R.string.settings_overlap_crossfade_subtitle),
+            )
+        }
+        settingsDivider("parametric_eq")
+        parametricEqSection(eq)
+        settingsDivider("crossfeed")
+        item(key = "crossfeed") {
+            SettingsRow(
+                stringResource(R.string.crossfeed_title), icon = Icons.Rounded.Headset,
+                subtitle = stringResource(R.string.crossfeed_subtitle),
+            )
+        }
+        item(key = "crossfeed_choice") {
+            ConnectedChoice(
+                options = CrossfeedStrength.entries,
+                selected = s.crossfeedStrength,
+                onSelect = { save { setCrossfeedStrength(it) } },
+                label = { crossfeedLabel(it) },
+            )
+        }
+        if (s.crossfeedStrength != CrossfeedStrength.Off) {
+            item(key = "crossfeed_headphones_only") {
+                SwitchRow(
+                    stringResource(R.string.crossfeed_headphones_only_title), s.crossfeedHeadphonesOnly,
+                    { save { setCrossfeedHeadphonesOnly(it) } },
+                    icon = Icons.Rounded.HeadsetOff, subtitle = stringResource(R.string.crossfeed_headphones_only_subtitle),
+                )
+            }
+        }
+        settingsDivider("output_profiles")
+        item(key = "output_profiles") {
+            SettingsRow(
+                stringResource(R.string.output_profiles_title), icon = Icons.Rounded.BluetoothAudio,
+                subtitle = stringResource(R.string.output_profiles_subtitle),
+                chevron = true, onClick = onOpenOutputProfiles,
             )
         }
     }
@@ -249,3 +292,13 @@ fun SettingsSleepTimerRoute(onBack: () -> Unit) {
         }
     }
 }
+
+@Composable
+internal fun crossfeedLabel(strength: CrossfeedStrength): String = stringResource(
+    when (strength) {
+        CrossfeedStrength.Off -> R.string.crossfeed_off
+        CrossfeedStrength.Low -> R.string.crossfeed_low
+        CrossfeedStrength.Medium -> R.string.crossfeed_medium
+        CrossfeedStrength.High -> R.string.crossfeed_high
+    },
+)

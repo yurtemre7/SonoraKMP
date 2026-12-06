@@ -19,6 +19,9 @@
     <string name="sheets_info_added_label">追加日時</string>
     <string name="sheets_info_format_label">形式</string>
     <string name="sheets_info_bitrate_label">ビットレート</string>
+    <string name="sheets_info_decoder_label">デコーダー</string>
+    <string name="sheets_info_decoder_platform">プラットフォーム (%1$s)</string>
+    <string name="sheets_info_decoder_ffmpeg">FFmpeg 経由 (%1$s)</string>
     <string name="sheets_info_sample_rate_label">サンプルレート</string>
     <string name="sheets_info_rg_track_label">トラックゲイン</string>
     <string name="sheets_info_rg_album_label">アルバムゲイン</string>

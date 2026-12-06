@@ -9,8 +9,10 @@ import de.yurtemre.sonora.ui.format.withAppLocale
 import androidx.annotation.OptIn
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
@@ -27,12 +29,15 @@ import de.yurtemre.sonora.MainActivity
 import de.yurtemre.sonora.R
 import de.yurtemre.sonora.platform.MediaVolume
 import de.yurtemre.sonora.playback.SessionCommands as C
+import de.yurtemre.sonora.playback.api.SleepTimerUiState
 import de.yurtemre.sonora.playback.sleep.SleepTimer
 import de.yurtemre.sonora.playback.sleep.SleepTimerHost
 import de.yurtemre.sonora.playback.sleep.SleepTimerNotifier
 import de.yurtemre.sonora.shared.library.TitleFormatter
 import de.yurtemre.sonora.shared.audio.EqGains
 import de.yurtemre.sonora.shared.audio.SpeedPresets
+import de.yurtemre.sonora.shared.library.cue.CuePoints
+import de.yurtemre.sonora.shared.library.cue.CueRange
 import de.yurtemre.sonora.shared.model.AppSettings
 import de.yurtemre.sonora.shared.model.EqPreset
 import de.yurtemre.sonora.shared.model.MfxPreset
@@ -54,9 +59,11 @@ import de.yurtemre.sonora.shared.queue.removeByUid
 import de.yurtemre.sonora.shared.queue.SmartShuffle
 import de.yurtemre.sonora.shared.queue.skipTo
 import de.yurtemre.sonora.shared.queue.toggleShuffle
+import de.yurtemre.sonora.shared.repo.api.CueRepository
 import de.yurtemre.sonora.shared.repo.api.LibraryRepository
 import de.yurtemre.sonora.shared.repo.api.SongStats
 import de.yurtemre.sonora.shared.repo.api.StatsRepository
+import de.yurtemre.sonora.shared.audio.output.OutputProfileRepository
 import de.yurtemre.sonora.shared.settings.PlaybackStateStore
 import de.yurtemre.sonora.shared.settings.RememberedPositionStore
 import de.yurtemre.sonora.shared.stats.PlayEventRetention
@@ -91,17 +98,23 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
     private val settingsRepo: SettingsRepository by inject()
     private val library: LibraryRepository by inject()
     private val stats: StatsRepository by inject()
+    private val cueRepo: CueRepository by inject()
     private val scrobbler: ListenBrainzScrobbler by inject()
     private val stateStore: PlaybackStateStore by inject()
+    private val outputRepo: OutputProfileRepository by inject()
     private val positionStore: RememberedPositionStore by inject()
     private val queueBus: QueueStateBus by inject()
+    private val decoderBus: DecoderInfoBus by inject()
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private lateinit var exo: ExoPlayer
     private lateinit var player: SonoraForwardingPlayer
     private lateinit var queue: QueueController
     private lateinit var effects: AudioEffects
+    private lateinit var crossfeed: CrossfeedController
+    private lateinit var outputs: OutputProfileController
     private lateinit var fader: TransitionFader
+    private lateinit var crossfade: CrossfadeController
     private lateinit var focus: AudioFocusController
     private lateinit var noisy: NoisyAndReconnectHandler
     private lateinit var recorder: ListenStatsRecorder
@@ -131,7 +144,7 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
         override val currentEntryId: Long? get() = queue.state.value.currentEntry?.uid
         override val positionMs: Long get() = exo.currentPosition
         override val durationMs: Long
-            get() = exo.duration.takeIf { it > 0 } ?: currentSongId?.let(queue::cachedSong)?.durationMs ?: 0L
+            get() = exo.duration.takeIf { it > 0 } ?: currentSongId?.let(queue::cachedSong)?.playbackDurationMs ?: 0L
         override val userVolume: Double get() = player.volumes.userVolume
         override fun applyVolume(volume: Double) { player.volumes.userVolume = volume }
         override fun pauseImmediate() = player.pauseImmediately()
@@ -169,7 +182,17 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
         statsState = stats.snapshot.map { it.songs }.flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.Eagerly, null)
         queue = QueueController(player, scope, songs = { ids ->
             val index = songIndex.filterNotNull().first()
-            buildMap { ids.forEach { id -> index[id]?.let { put(id, it) } } }
+            // User cue points clip playback (D-82), except in a Jam: guests mirror the host's unclipped timeline.
+            val cues = if (JamClipPolicy.jamActive || mirroring) emptyMap<Long, CueRange>() else cueRepo.userCues(ids)
+            buildMap {
+                ids.forEach { id ->
+                    val song = index[id] ?: return@forEach
+                    // A CUE virtual track (negative id) already is a clip of its file; user cues do not apply to it.
+                    if (song.id < 0) { put(id, song); return@forEach }
+                    val clip = CuePoints.clipOf(cues[id], song.durationMs)
+                    put(id, if (clip == null) song else song.copy(clipStartMs = clip.startMs.takeIf { it > 0 }, clipEndMs = clip.endMs))
+                }
+            }
         }, displayTitle = { // LIB-14: notification, lock screen and Auto show the filtered title
             TitleFormatter.displayTitle(
                 it.title,
@@ -179,11 +202,20 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
                 settings.filterTitleVideoTags,
             )
         })
+        // A changed cue point reaches the queue's song cache; it clips the song the next time it is loaded.
+        scope.launch {
+            var before: Map<Long, CueRange>? = null
+            cueRepo.userCues.collect { now ->
+                before?.let { queue.refreshSongs(CuePoints.changedIds(it, now)) }
+                before = now
+            }
+        }
+        queue.gains = AudioChain.shared.gains
         recorder = ListenStatsRecorder(player, stats, scope, songIdOf = { item ->
             item.mediaId.removePrefix(QueueController.ID_PREFIX).toLongOrNull()
                 ?.let { uid -> queue.state.value.entries.firstOrNull { it.uid == uid }?.songId }
         }, scrobbler = scrobbler, trackOf = { id ->
-            queue.cachedSong(id)?.let { ScrobbleTrack.of(it.artist, it.title, it.album, it.durationMs) }
+            queue.cachedSong(id)?.let { ScrobbleTrack.of(it.artist, it.title, it.album, it.playbackDurationMs) }
         }, onListenQueued = { ListenBrainzFlushWorker.schedule(applicationContext) })
         // All transport routes (UI, notification, Bluetooth, widget) record skip/restart stats.
         player.navigator = object : QueueNavigator {
@@ -215,7 +247,13 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
             active = { !mirroring },
         )
         fader = TransitionFader(exo, player.volumes, scope)
-        effects = AudioEffects(exo, settingsRepo.settings, scope).also { it.start() }
+        // Output profiles overlay the global settings; effects and crossfeed follow the overlaid flow.
+        outputs = OutputProfileController(
+            this, settingsRepo.settings, outputRepo, scope,
+            onResolved = { queue.preampDb = it.preampDb; player.volumes.volumeCap = it.volumeCap },
+        )
+        effects = AudioEffects(exo, outputs.settings, scope).also { it.start() }
+        crossfeed = CrossfeedController(this, outputs.settings, scope).also { it.start() }
         mirrorMode = JamMirrorMode(persistence, applyRate = { speed, pitch -> effects.mirrorRate = if (speed == null || pitch == null) null else speed to pitch }, setSkipSilence = { exo.skipSilenceEnabled = it })
         focus = AudioFocusController(this, exo, settingsRepo.settings, scope, onPermanentLoss = ::onSystemPause)
             .also { it.start() }
@@ -224,8 +262,42 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
         ).also { it.start() }
         widget = WidgetUpdater(this, player)
         sleepTimer = SleepTimer(scope, host, SleepTimerNotifier(this, ComponentName(this, SonoraPlaybackService::class.java)))
+        // EXPERIMENTAL overlap (D-86): idle unless the setting is on; see CrossfadeController.
+        crossfade = CrossfadeController(
+            this, exo, player.volumes, fader, scope,
+            songOf = { item ->
+                item.mediaId.removePrefix(QueueController.ID_PREFIX).toLongOrNull()
+                    ?.let { uid -> queue.state.value.entries.firstOrNull { it.uid == uid }?.songId }
+                    ?.let(queue::cachedSong)
+            },
+            gainOf = { item -> queue.gainFor(item).linear },
+            conditions = {
+                CrossfadeConditions(
+                    jamGuest = mirroring,
+                    sleepTimerRemainingMs = when (val s = sleepTimer.uiState.value) {
+                        is SleepTimerUiState.Countdown -> s.remainingMs
+                        is SleepTimerUiState.FinishSong -> 0L
+                        is SleepTimerUiState.Tracks -> if (s.remaining <= 1) 0L else null
+                        SleepTimerUiState.Inactive -> null
+                    },
+                )
+            },
+            onEarlyTransition = { recorder.expectEarlyCompletion(it) },
+        )
 
         exo.addListener(playerListener)
+        exo.addAnalyticsListener(object : AnalyticsListener {
+            override fun onAudioDecoderInitialized(
+                eventTime: AnalyticsListener.EventTime, decoderName: String, initializedTimestampMs: Long, initializationDurationMs: Long,
+            ) {
+                val timeline = eventTime.timeline
+                if (timeline.isEmpty || eventTime.windowIndex >= timeline.windowCount) return
+                val mediaId = timeline.getWindow(eventTime.windowIndex, Timeline.Window()).mediaItem.mediaId
+                val songId = mediaId.removePrefix(QueueController.ID_PREFIX).toLongOrNull()
+                    ?.let { uid -> queue.state.value.entries.firstOrNull { it.uid == uid }?.songId } ?: return
+                decoderBus.state.value = DecoderInfo.of(songId, decoderName)
+            }
+        })
         player.addListener(widget)
         queue.onCurrentChanged = { effects.reapplySpeed(); persistence.onTrackChanged() }
 
@@ -259,8 +331,10 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
             settingsRepo.settings.collect {
                 settings = it
                 queue.replayGainMode = it.replayGainMode
+                // queue.preampDb (user preamp) is driven by the output profile controller; 0 dB without a profile.
                 mirrorMode.userSkipSilence = it.skipSilence // stays off while a Jam mirror is loaded
                 fader.setFadeSeconds(it.fadeBetweenSongsSeconds)
+                crossfade.configure(it.overlapCrossfade, it.fadeBetweenSongsSeconds)
             }
         }
         scope.launch { queue.state.collect { queueBus.state.value = it } }
@@ -268,6 +342,7 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
         scope.launch { queue.state.map { it.currentEntry?.uid }.distinctUntilChanged().collect { sleepTimer.onEntryChanged() } }
         scope.launch { effects.eqInfo.collect { publishExtras() } }
         scope.launch { effects.isEqualizerSupported.collect { publishExtras() } }
+        outputs.start()
         restoreJob = scope.launch { restore() }
     }
 
@@ -316,8 +391,11 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
         widget.markStopped()
         sleepTimer.release()
         recorder.release()
+        crossfade.release()
         fader.stop()
         effects.stop()
+        crossfeed.stop()
+        outputs.stop()
         focus.stop()
         noisy.stop()
         queue.release()

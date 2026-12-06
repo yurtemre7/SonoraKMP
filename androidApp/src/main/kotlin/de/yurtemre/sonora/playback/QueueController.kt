@@ -9,9 +9,12 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
-import de.yurtemre.sonora.shared.audio.ReplayGainMath
+import androidx.media3.common.Timeline
+import de.yurtemre.sonora.shared.audio.Gain
+import de.yurtemre.sonora.shared.audio.GainMath
 import de.yurtemre.sonora.shared.model.QueueState
 import de.yurtemre.sonora.shared.model.RepeatMode
+import de.yurtemre.sonora.shared.model.ReplayGainInfo
 import de.yurtemre.sonora.shared.model.ReplayGainMode
 import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.shared.queue.NavAction
@@ -73,7 +76,18 @@ class QueueController(
     var onCurrentChanged: ((QueueState) -> Unit)? = null
 
     var replayGainMode: ReplayGainMode = ReplayGainMode.Off
-        set(value) { field = value; applyReplayGain() }
+        set(value) { field = value; refreshGains() }
+
+    /** User preamp in dB (clamped by [GainMath.compose]); applied together with ReplayGain by the gain stage. */
+    var preampDb: Double = 0.0
+        set(value) { field = value; refreshGains() }
+
+    /**
+     * Gain stage schedule (see [GainSchedule]); null in tests without an audio chain. Set before the first queue is
+     * loaded; the per-period map is rebuilt in [Player.Listener.onTimelineChanged].
+     */
+    var gains: GainSchedule? = null
+        set(value) { field = value; refreshGains() }
 
     private var windowStart = 0
     private var windowEnd = 0
@@ -82,6 +96,8 @@ class QueueController(
     private val songCache = HashMap<Long, Song>()
 
     private val listener = object : Player.Listener {
+        override fun onTimelineChanged(timeline: Timeline, reason: Int) = rebuildGainMap(timeline)
+
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             if (mediaItem == null) return
             syncCurrentFromPlayer(slide = !editing)
@@ -300,9 +316,44 @@ class QueueController(
         }
     }
 
+    /**
+     * Player-level gain for the current entry (ramped). The renderer switches the next track's gain at the exact
+     * boundary on its own; this covers the item transition, new queues, mode/preamp changes, and renderers without
+     * the boundary hook. It must not run on timeline changes: the renderer may already be feeding the next track.
+     */
     private fun applyReplayGain() {
         val song = _state.value.currentEntry?.let { songCache[it.songId] }
-        player.volumes.replayGain = ReplayGainMath.multiplier(song?.replayGain, replayGainMode)
+        gains?.setCurrent(GainMath.compose(song?.replayGain, replayGainMode, preampDb))
+    }
+
+    /** Gain the gain stage would apply to [item] right now (ReplayGain mode and preamp); used by the crossfade tail player. */
+    fun gainFor(item: MediaItem): Gain = GainMath.compose(replayGainOf(item), replayGainMode, preampDb)
+
+    private fun refreshGains() {
+        if (gains == null) return
+        rebuildGainMap(player.wrappedPlayer.currentTimeline)
+        applyReplayGain()
+    }
+
+    /** Rebuilds `periodUid -> Gain` for every window from the ReplayGain tags carried in the item extras. */
+    private fun rebuildGainMap(timeline: Timeline) {
+        val schedule = gains ?: return
+        val window = Timeline.Window()
+        val period = Timeline.Period()
+        val map = HashMap<Any, Gain>()
+        for (i in 0 until timeline.windowCount) {
+            timeline.getWindow(i, window)
+            val uid = timeline.getPeriod(window.firstPeriodIndex, period, true).uid ?: continue
+            map[uid] = GainMath.compose(replayGainOf(window.mediaItem), replayGainMode, preampDb)
+        }
+        schedule.replace(map)
+    }
+
+    private fun replayGainOf(item: MediaItem): ReplayGainInfo? {
+        val extras = item.mediaMetadata.extras ?: return null
+        fun value(key: String): Double? = if (extras.containsKey(key)) extras.getDouble(key) else null
+        val info = ReplayGainInfo(value("rg_track_gain"), value("rg_album_gain"), value("rg_track_peak"), value("rg_album_peak"))
+        return info.takeIf { it.trackGain != null || it.albumGain != null }
     }
 
     /** Builds items for logical range [from, to); every entry gets an item (missing songs → placeholder). */
@@ -318,6 +369,20 @@ class QueueController(
             resolved.map { (e, song) ->
                 song?.let { toMediaItem(e.uid, it, s.playlistContext) } ?: MediaItem.Builder().setMediaId("$ID_PREFIX${e.uid}").build()
             }
+        }
+    }
+
+    /**
+     * Re-reads [ids] into the song cache (their cue points changed). Items already in the player keep their clip; the
+     * new one applies the next time the song is loaded into the queue (a tap, a queue edit that rebuilds it).
+     */
+    fun refreshSongs(ids: Set<Long>) {
+        val known = ids.filter { it in songCache }
+        if (known.isEmpty()) return
+        scope.launch {
+            val fresh = songs(known)
+            known.forEach { songCache.remove(it) } // no suspension between remove and put: nothing sees the gap
+            songCache.putAll(fresh)
         }
     }
 
@@ -343,7 +408,7 @@ class QueueController(
             .setTitle(displayTitle(song))
             .setArtist(song.artist)
             .setAlbumTitle(song.album)
-            .setDurationMs(song.durationMs)
+            .setDurationMs(song.playbackDurationMs)
             .setTrackNumber(song.trackNumber)
             .setGenre(song.genre)
             .setRecordingYear(song.year)
@@ -355,7 +420,18 @@ class QueueController(
                 if (art != null) setArtworkUri(Uri.fromFile(art))
             }
             .build()
-        return MediaItem.Builder().setMediaId("$ID_PREFIX$uid").setUri(uri).setMediaMetadata(meta).build()
+        val item = MediaItem.Builder().setMediaId("$ID_PREFIX$uid").setUri(uri).setMediaMetadata(meta)
+        // User cue points (D-82): the player then reports positions, duration and transitions relative to the clip,
+        // so the seek bar, stats and scrobbles need no special case.
+        if (song.clipStartMs != null || song.clipEndMs != null) {
+            item.setClippingConfiguration(
+                MediaItem.ClippingConfiguration.Builder()
+                    .setStartPositionMs(song.clipStartMs ?: 0L)
+                    .apply { song.clipEndMs?.let { setEndPositionMs(it) } }
+                    .build(),
+            )
+        }
+        return item.build()
     }
 
     private fun RepeatMode.toPlayer() = when (this) {

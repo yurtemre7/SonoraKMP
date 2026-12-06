@@ -100,6 +100,7 @@ import de.yurtemre.sonora.ui.screens.settings.playback.SettingsPlaybackRoute
 import de.yurtemre.sonora.ui.screens.settings.playback.SettingsInterruptionsRoute
 import de.yurtemre.sonora.ui.screens.settings.playback.SettingsQueueRoute
 import de.yurtemre.sonora.ui.screens.settings.playback.SettingsSleepTimerRoute
+import de.yurtemre.sonora.ui.screens.settings.playback.SettingsOutputProfilesRoute
 import de.yurtemre.sonora.ui.screens.settings.playback.SettingsSoundRoute
 import de.yurtemre.sonora.ui.screens.settings.connect.SettingsConnectRoute
 import de.yurtemre.sonora.ui.screens.settings.data.SettingsDataRoute
@@ -140,6 +141,10 @@ fun SonoraAppShell(
     val jamController: JamController = koinInject()
     val jamState by jamController.state.collectAsStateWithLifecycle()
     val jamGuest = remember(jamController) { JamGuestActions(jamController) }
+    // Cue points are ignored while a Jam runs (D-82); the playback service reads this flag.
+    androidx.compose.runtime.LaunchedEffect(jamState) {
+        de.yurtemre.sonora.playback.JamClipPolicy.jamActive = jamState !is de.yurtemre.sonora.jam.JamUiState.Idle
+    }
     var showMiniSleep by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     if (showMiniSleep && jamPlayerUi(jamState).showSleepTimer) de.yurtemre.sonora.ui.screens.nowplaying.sheets.SleepTimerSheet(
         onDismiss = { showMiniSleep = false },
@@ -250,7 +255,8 @@ fun SonoraAppShell(
                 entry<SettingsHomeLayout> { TextWidth { SettingsHomeLayoutRoute(goBack) } }
                 entry<SettingsFormatting> { TextWidth { SettingsFormattingRoute(goBack) } }
                 entry<SettingsPlayback> { TextWidth { SettingsPlaybackRoute(goBack, navigate) } }
-                entry<SettingsSound> { TextWidth { SettingsSoundRoute(goBack) } }
+                entry<SettingsSound> { TextWidth { SettingsSoundRoute(goBack, onOpenOutputProfiles = { navigate(SettingsOutputProfiles) }) } }
+                entry<SettingsOutputProfiles> { TextWidth { SettingsOutputProfilesRoute(goBack) } }
                 entry<SettingsQueue> { TextWidth { SettingsQueueRoute(goBack) } }
                 entry<SettingsInterruptions> { TextWidth { SettingsInterruptionsRoute(goBack) } }
                 entry<SettingsSleepTimer> { TextWidth { SettingsSleepTimerRoute(goBack) } }

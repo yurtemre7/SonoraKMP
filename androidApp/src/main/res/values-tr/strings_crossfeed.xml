@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="crossfeed_title">Kulaklık çapraz besleme</string>
+    <string name="crossfeed_subtitle">Her kanalın bir kısmını diğer kulağa karıştırır; stereo karışımlar kulaklıkta daha az uç duyulur.</string>
+    <string name="crossfeed_off">Kapalı</string>
+    <string name="crossfeed_low">Düşük</string>
+    <string name="crossfeed_medium">Orta</string>
+    <string name="crossfeed_high">Yüksek</string>
+    <string name="crossfeed_headphones_only_title">Yalnızca kulaklıkta</string>
+    <string name="crossfeed_headphones_only_subtitle">Hoparlörde çapraz beslemeyi atlar. Bluetooth hoparlörler kulaklık sayılır.</string>
+</resources>
