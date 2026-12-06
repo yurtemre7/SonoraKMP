@@ -18,6 +18,8 @@ enum class LibraryTab { Songs, Albums, Artists, Playlists;
 @Serializable data class Artist(val name: String) : NavKey
 @Serializable data class Playlist(val id: String) : NavKey
 @Serializable data object Favorites : NavKey
+/** Library > Folders: [path] is a folder of the song tree; empty means the folder that holds all the music. */
+@Serializable data class Folders(val path: String = "") : NavKey
 @Serializable data object RecentlyPlayed : NavKey
 /** Recommended for you: the full list behind the Home row. */
 @Serializable data object Recommended : NavKey

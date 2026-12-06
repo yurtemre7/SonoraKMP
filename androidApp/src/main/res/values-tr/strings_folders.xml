@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="folders_action">Klasörler</string>
+    <string name="folders_title">Klasörler</string>
+    <string name="folders_explainer">Kitaplığın, cihazındaki klasörlere göre sıralı. Bir klasörü açıp içine bak ya da yukarıdaki düğmelerle alt klasörler dahil hepsini çal, karıştır veya kuyruğa ekle.</string>
+    <string name="folders_empty_title">Henüz klasör yok</string>
+    <string name="folders_empty_subtitle">Kitaplığında şarkılar olunca, bulundukları klasörler burada görünür.</string>
+</resources>
