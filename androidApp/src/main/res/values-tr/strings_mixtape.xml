@@ -10,4 +10,23 @@
     <string name="mixtape_receive_decline">Reddet</string>
     <string name="mixtape_sleeve_from">Gönderen: %1$s</string>
     <string name="mixtape_error_invalid">Şarkı listesi geçerli olmadığı için bu karışık kaset alınamıyor.</string>
+    <string name="mixtape_send_menu">Karışık kaset olarak gönder</string>
+    <string name="mixtape_dialog_title">Karışık kaset olarak gönder</string>
+    <string name="mixtape_dialog_hint">Bu çalma listesini ve şarkı dosyalarını, SonoraKMP kurulu yakındaki bir telefona hediye et. Yalnızca bu şarkılar gönderilir; karşı telefonda hiçbir şey değiştirilmez veya silinmez.</string>
+    <string name="mixtape_field_title">Kapak başlığı</string>
+    <string name="mixtape_field_note">Not</string>
+    <string name="mixtape_field_from">Kimden</string>
+    <string name="mixtape_dialog_send">Devam</string>
+    <string name="mixtape_cannot_send">Bu sürüm karışık kaset gönderemiyor.</string>
+    <string name="mixtape_failure_unsupported">Bu telefon karışık kaset alamıyor. İki telefonda da SonoraKMP uygulamasını güncelleyip tekrar dene.</string>
+    <string name="mixtape_done_title">Karışık kaset alındı</string>
+    <plurals name="mixtape_done_songs">
+        <item quantity="one">%1$d şarkı yeni \"%2$s\" çalma listesine eklendi.</item>
+        <item quantity="other">%1$d şarkı yeni \"%2$s\" çalma listesine eklendi.</item>
+    </plurals>
+    <plurals name="mixtape_done_failed">
+        <item quantity="one">%1$d şarkı ulaşmadı.</item>
+        <item quantity="other">%1$d şarkı ulaşmadı.</item>
+    </plurals>
+    <string name="mixtape_done_skipped">Şarkılar kopyalandı ama bu klasör henüz kitaplığının parçası olmadığı için çalma listesi oluşturulamadı. Kitaplığı eşitleyip elle ekleyebilirsin.</string>
 </resources>

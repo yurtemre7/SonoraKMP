@@ -7,6 +7,10 @@ import de.yurtemre.sonora.shared.devicesync.DeviceSyncServer
 import de.yurtemre.sonora.shared.devicesync.FileKind
 import de.yurtemre.sonora.shared.devicesync.Manifest
 import de.yurtemre.sonora.shared.devicesync.ManifestFile
+import de.yurtemre.sonora.shared.devicesync.MixtapeSleeve
+import de.yurtemre.sonora.shared.devicesync.MixtapeSong
+import de.yurtemre.sonora.shared.devicesync.MixtapeWire
+import de.yurtemre.sonora.shared.repo.api.PlaylistRepository
 import de.yurtemre.sonora.shared.devicesync.SyncPaths
 import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.shared.repo.api.DeviceSyncDataRepository
@@ -35,7 +39,31 @@ class SenderManifestBuilder(
     private val library: LibraryRepository,
     private val settings: SettingsRepository,
     private val repo: DeviceSyncDataRepository,
+    private val playlists: PlaylistRepository? = null,
 ) {
+    /**
+     * D-97: the offer for one playlist: only its songs' files (no lyrics, covers, bundle or stats), in playlist order.
+     * Null when the playlist is missing or has nothing sendable.
+     */
+    suspend fun buildMixtape(
+        deviceName: String,
+        playlistId: String,
+        sleeve: MixtapeSleeve,
+    ): Pair<Manifest, AndroidSyncFileSource>? = withContext(Dispatchers.IO) {
+        val playlist = playlists?.playlist(playlistId)?.first() ?: return@withContext null
+        val byId = library.songs.first().associateBy { it.id }
+        val songs = playlist.songIds.mapNotNull { byId[it] }
+        val sources = songs.map { MixtapeSong(it.filePath, it.fileSize ?: File(it.filePath).length(), it.title, it.artist, it.durationMs) }
+        val root = commonRoot(sources.map { it.path })
+        val offer = MixtapeWire.build(
+            DeviceSyncServer.PROTOCOL_VERSION, playlist.name, sleeve, sources, repo.deviceId(), deviceName, root,
+        ) ?: return@withContext null
+        val entries = offer.manifest.files.associate { f ->
+            f.id to AndroidSyncFileSource.Entry(f.relPath, offer.absPathById.getValue(f.id), null, root.orEmpty())
+        }
+        offer.manifest to AndroidSyncFileSource(resolver, entries)
+    }
+
     suspend fun build(deviceName: String): Pair<Manifest, AndroidSyncFileSource> = withContext(Dispatchers.IO) {
         val songs = library.songs.first()
         val s = settings.settings.first()

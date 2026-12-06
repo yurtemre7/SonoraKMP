@@ -175,6 +175,19 @@ class DeviceSyncServer(
             setState(ServerState.Paired(hello.deviceName))
             socket.soTimeout = requestTimeoutMs
             val manifest = manifestProvider()
+            if (manifest.mixtape != null) {
+                // D-97: a mixtape goes only to a receiver that said it understands one, and only when the file list is
+                // exactly the mixtape's tracks. An older receiver gets a clean error instead of a file list it would
+                // treat as a library.
+                if (!hello.mixtape) {
+                    channel.send(Frame.Error(ErrorFrame(ERROR_MIXTAPE_UNSUPPORTED, "Update the receiving app to get mixtapes")))
+                    return ServerState.Waiting
+                }
+                if (!MixtapeWire.isConsistent(manifest) || MixtapeValidator.validate(manifest.mixtape) !is MixtapeResult.Valid) {
+                    channel.send(Frame.Error(ErrorFrame(ERROR_MIXTAPE_INVALID, "Invalid mixtape")))
+                    return ServerState.Waiting
+                }
+            }
             val parts = try {
                 ManifestTransfer.split(manifest)
             } catch (e: ManifestTooLargeException) {
@@ -182,7 +195,7 @@ class DeviceSyncServer(
                 return ServerState.Waiting
             }
             parts.forEach(channel::send)
-            serve(socket, channel, manifest)
+            serve(socket, channel, manifest, mixtapeOnly = manifest.mixtape != null)
             rotateCode()
             return ServerState.Done
         } catch (e: CancellationException) {
@@ -194,7 +207,7 @@ class DeviceSyncServer(
     }
 
     /** Answers requests until the receiver sends DONE. */
-    private fun serve(socket: Socket, channel: SecureChannel, manifest: Manifest) {
+    private fun serve(socket: Socket, channel: SecureChannel, manifest: Manifest, mixtapeOnly: Boolean) {
         val byId = manifest.files.associateBy { it.id }
         while (true) {
             socket.soTimeout = idleTimeoutMs
@@ -202,6 +215,11 @@ class DeviceSyncServer(
             socket.soTimeout = requestTimeoutMs
             when (frame) {
                 is Frame.FingerprintRequestFrame -> {
+                    if (mixtapeOnly) {
+                        // A mixtape receiver has nothing to compare: it only fetches the offered files.
+                        channel.send(Frame.Error(ErrorFrame(ERROR_UNEXPECTED_FRAME, "Unexpected frame")))
+                        throw DeviceSyncProtocolException("Fingerprints are not served for a mixtape")
+                    }
                     val fingerprints = frame.value.ids.distinct().mapNotNull { id ->
                         val file = byId[id] ?: return@mapNotNull null
                         try {
@@ -212,7 +230,14 @@ class DeviceSyncServer(
                     }.toMap()
                     channel.send(Frame.FingerprintsFrame(Fingerprints(fingerprints)))
                 }
-                is Frame.FetchFrame -> sendFiles(channel, frame.value.ids, byId)
+                is Frame.FetchFrame -> {
+                    if (mixtapeOnly && frame.value.ids.any { it !in byId }) {
+                        // Scoped (D-97): one id outside the mixtape ends the session before any byte is sent.
+                        channel.send(Frame.Error(ErrorFrame(ERROR_UNKNOWN_FILE, "Not part of the mixtape")))
+                        throw DeviceSyncProtocolException("Fetch outside the mixtape")
+                    }
+                    sendFiles(channel, frame.value.ids, byId)
+                }
                 Frame.Done -> return
                 else -> {
                     channel.send(Frame.Error(ErrorFrame(ERROR_UNEXPECTED_FRAME, "Unexpected frame")))
@@ -327,6 +352,10 @@ class DeviceSyncServer(
         const val ERROR_UNKNOWN_FILE = "unknown_file"
         const val ERROR_READ_FAILED = "read_failed"
         const val ERROR_UNEXPECTED_FRAME = "unexpected_frame"
+        /** The receiver's HELLO did not announce mixtape support (D-97). */
+        const val ERROR_MIXTAPE_UNSUPPORTED = "mixtape_unsupported"
+        /** The sender's mixtape offer is inconsistent (never sent by this app). */
+        const val ERROR_MIXTAPE_INVALID = "mixtape_invalid"
         /** The manifest exceeds the wire caps ([ManifestTransfer]). */
         const val ERROR_LIBRARY_TOO_LARGE = "library_too_large"
 

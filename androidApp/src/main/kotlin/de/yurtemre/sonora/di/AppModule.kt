@@ -69,12 +69,16 @@ val appModule = module {
     single { DestinationFolder(androidContext()) }
     single {
         val ctx = androidContext()
+        val manifestBuilder = SenderManifestBuilder(ctx.contentResolver, get(), get(), get(), get<de.yurtemre.sonora.shared.repo.api.PlaylistRepository>())
+        val senderSessions = AndroidSenderSessionFactory(
+            manifestBuilder, get(), get(),
+            get<RememberedPeers>(named("sync_peers")),
+        )
         DeviceSyncController(
             scope = get(),
-            senders = AndroidSenderSessionFactory(
-                SenderManifestBuilder(ctx.contentResolver, get(), get(), get()), get(), get(),
-                get<RememberedPeers>(named("sync_peers")),
-            ),
+            senders = senderSessions,
+            mixtapeSenders = AndroidMixtapeSenderFactory(manifestBuilder, senderSessions),
+            mixtapePlaylists = AndroidMixtapePlaylists(get()),
             clients = { DeviceSyncClientAdapter() },
             discovery = AndroidSenderDiscovery(get(), get<RememberedPeers>(named("sync_peers"))),
             storage = AndroidReceiverStorage(

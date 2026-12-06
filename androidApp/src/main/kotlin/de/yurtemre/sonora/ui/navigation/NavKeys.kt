@@ -43,6 +43,8 @@ enum class LibraryTab { Songs, Albums, Artists, Playlists;
 @Serializable data object SettingsPrivacy : NavKey
 @Serializable data object SettingsBackup : NavKey
 @Serializable data object SettingsDeviceSync : NavKey
+/** Device sync opened for sending one playlist as a mixtape (D-97); the sleeve texts travel in the key. */
+@Serializable data class DeviceSyncMixtape(val playlistId: String, val title: String, val note: String, val from: String) : NavKey
 @Serializable data object SettingsInfo : NavKey
 /** Settings sub pages of the hub (SET-01 rework): library, playback pages, general, connect, data, updates. */
 @Serializable data object SettingsLibrary : NavKey

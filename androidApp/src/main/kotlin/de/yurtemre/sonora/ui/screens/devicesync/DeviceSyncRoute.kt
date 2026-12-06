@@ -34,6 +34,7 @@ import de.yurtemre.sonora.devicesync.DeviceSyncState
 import de.yurtemre.sonora.locale.AppLocales
 import de.yurtemre.sonora.permissions.FolderPicker
 import de.yurtemre.sonora.permissions.MediaPermissions
+import de.yurtemre.sonora.shared.devicesync.MixtapeSleeve
 import de.yurtemre.sonora.shared.settings.SettingsRepository
 import de.yurtemre.sonora.ui.components.ConfirmDialog
 import kotlinx.coroutines.flow.first
@@ -42,13 +43,16 @@ import org.koin.compose.koinInject
 
 private enum class SyncRole { Send, Receive }
 
+/** Device sync opened to send one playlist as a mixtape (D-97): "Send" then offers only that playlist. */
+data class MixtapeRequest(val playlistId: String, val sleeve: MixtapeSleeve)
+
 /**
  * Settings › Device sync (DSYNC-01..13): follows [DeviceSyncController.state] and shows one small screen per state.
  * Owns the platform flows: local network (37+, required) and notification (33+, best-effort) permissions, the folder picker (write access), the
  * MediaStore delete confirmation and applying a synced app language.
  */
 @Composable
-fun DeviceSyncRoute(onBack: () -> Unit) {
+fun DeviceSyncRoute(onBack: () -> Unit, mixtape: MixtapeRequest? = null) {
     val controller: DeviceSyncController = koinInject()
     val settingsRepo: SettingsRepository = koinInject()
     val state by controller.state.collectAsStateWithLifecycle()
@@ -58,6 +62,8 @@ fun DeviceSyncRoute(onBack: () -> Unit) {
     var pendingRole by rememberSaveable { mutableStateOf<SyncRole?>(null) }
     var folderError by rememberSaveable { mutableStateOf(false) }
     var autoPicked by rememberSaveable { mutableStateOf(false) }
+    var mixtapeUsed by rememberSaveable { mutableStateOf(false) }
+    var mixtapeRequested by rememberSaveable { mutableStateOf(false) }
     var localeApplied by rememberSaveable { mutableStateOf(false) }
     var launchedDelete by rememberSaveable { mutableStateOf<IntentSender?>(null) }
     var confirmCancel by rememberSaveable { mutableStateOf(false) }
@@ -72,7 +78,13 @@ fun DeviceSyncRoute(onBack: () -> Unit) {
     }
 
     fun start(role: SyncRole) = when (role) {
-        SyncRole.Send -> controller.startSending()
+        SyncRole.Send -> if (mixtape != null && !mixtapeUsed) {
+            // Never falls back to a full library sync: a mixtape is scoped to its playlist.
+            mixtapeUsed = true
+            if (!controller.startSendingMixtape(mixtape.playlistId, mixtape.sleeve)) showMessage(res.getString(R.string.mixtape_cannot_send))
+        } else {
+            controller.startSending()
+        }
         SyncRole.Receive -> controller.startReceiving()
     }
 
@@ -113,6 +125,13 @@ fun DeviceSyncRoute(onBack: () -> Unit) {
         } catch (_: ActivityNotFoundException) {
             pendingRole = null
             if (MediaPermissions.hasLocalNetwork(context)) start(role) else showLocalNetworkDenied()
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        if (mixtape != null && !mixtapeRequested && state is DeviceSyncState.Idle) {
+            mixtapeRequested = true
+            startWithNotifications(SyncRole.Send)
         }
     }
 
@@ -161,8 +180,9 @@ fun DeviceSyncRoute(onBack: () -> Unit) {
     }
 
     val planning = state as? DeviceSyncState.Planning
-    LaunchedEffect(planning?.needsDestination) {
-        if (planning?.needsDestination == true && !autoPicked) {
+    val needsFolder = planning?.needsDestination == true || (state as? DeviceSyncState.MixtapeOffered)?.needsDestination == true
+    LaunchedEffect(needsFolder) {
+        if (needsFolder && !autoPicked) {
             autoPicked = true
             pickFolder()
         }
@@ -201,7 +221,7 @@ fun DeviceSyncRoute(onBack: () -> Unit) {
             is DeviceSyncState.Transferring -> confirmCancel = true
             // Applying (library update, replace, data) is short and must not be cut off: back waits for it.
             is DeviceSyncState.Applying -> showMessage(res.getString(R.string.devicesync_applying_wait))
-            is DeviceSyncState.Finished -> finish()
+            is DeviceSyncState.Finished, is DeviceSyncState.MixtapeReceived -> finish()
             // Preparing and sending (stop the sender), discovery, connecting, planning, failed: back to the start screen.
             else -> controller.cancel()
         }
@@ -226,7 +246,8 @@ fun DeviceSyncRoute(onBack: () -> Unit) {
     // the code), connecting, planning (reviewing the selection), transferring and applying. Only the idle start
     // screen and the end states (finished, failed) let it time out normally.
     val view = LocalView.current
-    val busy = state !is DeviceSyncState.Idle && state !is DeviceSyncState.Finished && state !is DeviceSyncState.Failed
+    val busy = state !is DeviceSyncState.Idle && state !is DeviceSyncState.Finished && state !is DeviceSyncState.Failed &&
+        state !is DeviceSyncState.MixtapeReceived
     DisposableEffect(view, busy) {
         view.keepScreenOn = busy
         onDispose { view.keepScreenOn = false }
@@ -258,6 +279,16 @@ fun DeviceSyncRoute(onBack: () -> Unit) {
             },
             onBack = ::handleBack,
         )
+        is DeviceSyncState.MixtapeOffered -> DeviceSyncMixtapeOfferScreen(
+            s,
+            folderError = folderError,
+            snackbar = snackbar,
+            onPickFolder = ::pickFolder,
+            onAccept = { if (!controller.acceptMixtape()) showMessage(res.getString(R.string.devicesync_start_refused)) },
+            onDecline = controller::cancel,
+            onBack = ::handleBack,
+        )
+        is DeviceSyncState.MixtapeReceived -> DeviceSyncMixtapeReceivedScreen(s, onDone = ::finish, onBack = ::handleBack)
         is DeviceSyncState.Transferring, is DeviceSyncState.Applying ->
             DeviceSyncProgressScreen(s, snackbar, onCancel = { confirmCancel = true }, onBack = ::handleBack)
         is DeviceSyncState.Finished -> {

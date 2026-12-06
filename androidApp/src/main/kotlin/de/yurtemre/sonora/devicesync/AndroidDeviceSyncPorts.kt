@@ -18,6 +18,9 @@ import de.yurtemre.sonora.shared.devicesync.Hello
 import de.yurtemre.sonora.shared.devicesync.Manifest
 import de.yurtemre.sonora.shared.devicesync.ServerState
 import de.yurtemre.sonora.shared.devicesync.SyncFileSink
+import de.yurtemre.sonora.shared.devicesync.SyncFileSource
+import de.yurtemre.sonora.shared.devicesync.MixtapeSleeve
+import de.yurtemre.sonora.shared.repo.api.PlaylistRepository
 import de.yurtemre.sonora.shared.devicesync.TransferProgress
 import de.yurtemre.sonora.shared.platform.TreeUriPaths
 import de.yurtemre.sonora.shared.repo.api.Clock
@@ -44,6 +47,11 @@ class AndroidSenderSessionFactory(
 ) : SenderSessionFactory {
     override suspend fun start(deviceName: String): SenderSession {
         val (manifest, source) = builder.build(deviceName)
+        return startWith(manifest, source, deviceName)
+    }
+
+    /** Starts the server for an already built [manifest] (a library sync or a mixtape offer) and advertises it. */
+    suspend fun startWith(manifest: Manifest, source: SyncFileSource, deviceName: String): SenderSession {
         val server = DeviceSyncServer({ manifest }, source, clock::nowMs)
         var advertisement: AutoCloseable? = null
         val stopAll = {
@@ -271,3 +279,23 @@ suspend fun scanMediaFiles(context: Context, paths: List<String>) {
 
 private const val MEDIA_SCAN_TIMEOUT_MS = 60_000L
 private const val MEDIA_SCAN_PER_FILE_MS = 50L
+
+/** D-97 sender: the scoped offer for one playlist, served by the same server, pairing and encryption as a library sync. */
+class AndroidMixtapeSenderFactory(
+    private val builder: SenderManifestBuilder,
+    private val sessions: AndroidSenderSessionFactory,
+) : MixtapeSenderFactory {
+    override suspend fun start(deviceName: String, playlistId: String, sleeve: MixtapeSleeve): SenderSession {
+        val (manifest, source) = builder.buildMixtape(deviceName, playlistId, sleeve)
+            ?: throw IllegalStateException("Nothing to send in this playlist")
+        return sessions.startWith(manifest, source, deviceName)
+    }
+}
+
+/** D-97 receiver: adds the mixtape as a new playlist; existing playlists are only read (names). */
+class AndroidMixtapePlaylists(private val playlists: PlaylistRepository) : MixtapePlaylists {
+    override suspend fun existingNames(): Set<String> = playlists.playlists.first().mapTo(HashSet()) { it.name }
+
+    override suspend fun create(name: String, songIds: List<Long>, description: String?): String =
+        playlists.create(name, songIds, description).name
+}
