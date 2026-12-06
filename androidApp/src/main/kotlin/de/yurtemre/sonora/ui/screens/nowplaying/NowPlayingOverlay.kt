@@ -50,7 +50,7 @@ import androidx.compose.ui.platform.LocalResources
 import de.yurtemre.sonora.shared.jam.MAX_JAM_QUEUE
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.flowOf
-import de.yurtemre.sonora.shared.library.DurationFormat
+import de.yurtemre.sonora.ui.format.DurationFormat
 import de.yurtemre.sonora.shared.library.notes.LinerNote
 import de.yurtemre.sonora.shared.library.notes.LinerNotes
 import de.yurtemre.sonora.shared.repo.api.LinerNoteRepository

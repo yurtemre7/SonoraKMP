@@ -27,7 +27,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import de.yurtemre.sonora.R
-import de.yurtemre.sonora.shared.library.DurationFormat
+import de.yurtemre.sonora.ui.format.DurationFormat
 import de.yurtemre.sonora.shared.library.notes.LinerNote
 import de.yurtemre.sonora.shared.library.notes.LinerNotes
 import de.yurtemre.sonora.ui.theme.tabular
