@@ -54,6 +54,7 @@ class DeviceSyncClient(
     @Volatile private var socket: Socket? = null
     @Volatile private var channel: SecureChannel? = null
     @Volatile private var files: Map<Int, ManifestFile> = emptyMap()
+    @Volatile private var mixtapeOnly = false
     /** Why the session is over ("closed" / "failed"), or null while usable. */
     @Volatile private var ended: String? = null
 
@@ -78,6 +79,7 @@ class DeviceSyncClient(
             if (manifest.protocol != PROTOCOL_VERSION) throw DeviceSyncProtocolException(ERROR_VERSION_MISMATCH)
             val checked = checkMixtape(manifest, hello)
             files = checked.files.associateBy { it.id }
+            mixtapeOnly = checked.mixtape != null
             this.channel = channel
             checked
         }
@@ -130,7 +132,7 @@ class DeviceSyncClient(
     suspend fun fetch(ids: List<Int>, sink: SyncFileSink, onProgress: (TransferProgress) -> Unit): FetchResult {
         val channel = connectedChannel()
         // Never ask a sender for an id its manifest did not list (a mixtape sender would end the session on it).
-        require(ids.all { it in files }) { "Unknown file id" }
+        require(!mixtapeOnly || ids.all { it in files }) { "Unknown file id" }
         return blocking(socket!!) { receiveFiles(channel, ids, sink, onProgress) }
     }
 
