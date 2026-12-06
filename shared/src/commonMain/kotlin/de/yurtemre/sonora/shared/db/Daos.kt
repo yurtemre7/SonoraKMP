@@ -431,26 +431,92 @@ interface RelinkDao {
     @Query("SELECT t.song_id AS old_id, s.id AS new_id FROM song_stats t JOIN songs s ON s.file_path = t.file_path WHERE t.song_id != s.id AND t.song_id > 0")
     suspend fun statsRelinks(): List<IdRelink>
 
-    @Query("UPDATE OR REPLACE favorite_songs SET song_id = :newId WHERE song_id = :oldId")
-    suspend fun relinkFavorite(oldId: Long, newId: Long)
+    /**
+     * Collision rule (both ids already have a row): the row of [newId] stays and the stale [oldId] row is dropped, so a
+     * favorite is never lost (the song stays a favorite either way). Without a collision the row moves to [newId].
+     */
+    @Transaction
+    suspend fun relinkFavorite(oldId: Long, newId: Long) {
+        moveFavoriteIfFree(oldId, newId)
+        deleteFavorite(oldId)
+    }
+
+    @Query("UPDATE OR IGNORE favorite_songs SET song_id = :newId WHERE song_id = :oldId")
+    suspend fun moveFavoriteIfFree(oldId: Long, newId: Long)
+
+    @Query("DELETE FROM favorite_songs WHERE song_id = :id")
+    suspend fun deleteFavorite(id: Long)
 
     @Query("UPDATE playlist_entries SET song_id = :newId WHERE song_id = :oldId AND file_path IN (SELECT file_path FROM songs WHERE id = :newId)")
     suspend fun relinkPlaylistEntry(oldId: Long, newId: Long)
 
-    @Query("UPDATE OR REPLACE song_stats SET song_id = :newId WHERE song_id = :oldId")
-    suspend fun relinkStats(oldId: Long, newId: Long)
+    /**
+     * Collision rule (both ids already have a row): the counters of both rows are added up into the [newId] row (plays
+     * made under either id count), the later last-played time wins, then the [oldId] row is dropped. Without a collision
+     * the row moves to [newId]. Nothing is silently overwritten.
+     */
+    @Transaction
+    suspend fun relinkStats(oldId: Long, newId: Long) {
+        mergeStatsInto(oldId, newId)
+        moveStatsIfFree(oldId, newId)
+        deleteStats(oldId)
+    }
+
+    @Query(
+        "UPDATE song_stats SET " +
+            "plays = plays + (SELECT o.plays FROM song_stats o WHERE o.song_id = :oldId), " +
+            "skips = skips + (SELECT o.skips FROM song_stats o WHERE o.song_id = :oldId), " +
+            "restarts = restarts + (SELECT o.restarts FROM song_stats o WHERE o.song_id = :oldId), " +
+            "plays_morning = plays_morning + (SELECT o.plays_morning FROM song_stats o WHERE o.song_id = :oldId), " +
+            "plays_afternoon = plays_afternoon + (SELECT o.plays_afternoon FROM song_stats o WHERE o.song_id = :oldId), " +
+            "plays_evening = plays_evening + (SELECT o.plays_evening FROM song_stats o WHERE o.song_id = :oldId), " +
+            "plays_night = plays_night + (SELECT o.plays_night FROM song_stats o WHERE o.song_id = :oldId), " +
+            "last_played_at_ms = MAX(COALESCE(last_played_at_ms, 0), " +
+            "COALESCE((SELECT o.last_played_at_ms FROM song_stats o WHERE o.song_id = :oldId), 0)) " +
+            "WHERE song_id = :newId AND :oldId != :newId AND EXISTS (SELECT 1 FROM song_stats o WHERE o.song_id = :oldId)",
+    )
+    suspend fun mergeStatsInto(oldId: Long, newId: Long)
+
+    @Query("UPDATE OR IGNORE song_stats SET song_id = :newId WHERE song_id = :oldId")
+    suspend fun moveStatsIfFree(oldId: Long, newId: Long)
+
+    @Query("DELETE FROM song_stats WHERE song_id = :id")
+    suspend fun deleteStats(id: Long)
 
     @Query("SELECT r.song_id AS old_id, s.id AS new_id FROM song_ratings r JOIN songs s ON s.file_path = r.file_path WHERE r.song_id != s.id AND r.song_id > 0")
     suspend fun ratingRelinks(): List<IdRelink>
 
-    @Query("UPDATE OR REPLACE song_ratings SET song_id = :newId WHERE song_id = :oldId")
-    suspend fun relinkRating(oldId: Long, newId: Long)
+    /**
+     * Collision rule (both ids already have a row): the [newId] rating stays (it was given after the rescan, so it is
+     * the more recent one) and the stale [oldId] rating is dropped. A song that has a rating keeps a rating.
+     */
+    @Transaction
+    suspend fun relinkRating(oldId: Long, newId: Long) {
+        moveRatingIfFree(oldId, newId)
+        deleteRating(oldId)
+    }
+
+    @Query("UPDATE OR IGNORE song_ratings SET song_id = :newId WHERE song_id = :oldId")
+    suspend fun moveRatingIfFree(oldId: Long, newId: Long)
+
+    @Query("DELETE FROM song_ratings WHERE song_id = :id")
+    suspend fun deleteRating(id: Long)
 
     @Query("SELECT c.song_id AS old_id, s.id AS new_id FROM song_cues c JOIN songs s ON s.file_path = c.file_path WHERE c.song_id != s.id AND c.song_id > 0")
     suspend fun cueRelinks(): List<IdRelink>
 
-    @Query("UPDATE OR REPLACE song_cues SET song_id = :newId WHERE song_id = :oldId")
-    suspend fun relinkCue(oldId: Long, newId: Long)
+    /** Collision rule as for ratings: the [newId] cue stays, the stale [oldId] cue is dropped. */
+    @Transaction
+    suspend fun relinkCue(oldId: Long, newId: Long) {
+        moveCueIfFree(oldId, newId)
+        deleteCue(oldId)
+    }
+
+    @Query("UPDATE OR IGNORE song_cues SET song_id = :newId WHERE song_id = :oldId")
+    suspend fun moveCueIfFree(oldId: Long, newId: Long)
+
+    @Query("DELETE FROM song_cues WHERE song_id = :id")
+    suspend fun deleteCue(id: Long)
 
     @Query("SELECT DISTINCT n.song_id AS old_id, s.id AS new_id FROM liner_notes n JOIN songs s ON s.file_path = n.file_path WHERE n.song_id != s.id AND n.song_id > 0")
     suspend fun linerNoteRelinks(): List<IdRelink>

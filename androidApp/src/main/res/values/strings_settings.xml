@@ -115,7 +115,7 @@
     <string name="settings_local_artist_images">Local artist images</string>
     <string name="settings_local_artist_images_subtitle">Use images like artist.jpg from your music folders</string>
     <string name="settings_visualizer">Visualizer</string>
-    <string name="settings_visualizer_subtitle">Show an animated visualizer on now playing</string>
+    <string name="settings_visualizer_subtitle">Live spectrum bars on now playing, drawn from the audio that is playing. No microphone needed; applies from the next track</string>
     <string name="settings_section_personal">Personal</string>
     <string name="settings_name">Your name</string>
     <string name="settings_name_dialog_title">What should we call you?</string>

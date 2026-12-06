@@ -109,7 +109,7 @@
     <string name="settings_local_artist_images">Yerel sanatçı görselleri</string>
     <string name="settings_local_artist_images_subtitle">Müzik klasörlerindeki artist.jpg gibi görselleri kullan</string>
     <string name="settings_visualizer">Görselleştirici</string>
-    <string name="settings_visualizer_subtitle">Çalan şarkı ekranında animasyonlu görselleştirici göster</string>
+    <string name="settings_visualizer_subtitle">Çalan sesten canlı spektrum çubukları gösterir. Mikrofon gerekmez; sonraki parçadan itibaren geçerli olur</string>
     <string name="settings_section_personal">Kişisel</string>
     <string name="settings_name">Adın</string>
     <string name="settings_name_dialog_title">Sana ne diyelim?</string>

@@ -108,7 +108,7 @@
     <string name="settings_local_artist_images">ローカルのアーティスト画像</string>
     <string name="settings_local_artist_images_subtitle">音楽フォルダ内の artist.jpg などの画像を使います</string>
     <string name="settings_visualizer">ビジュアライザー</string>
-    <string name="settings_visualizer_subtitle">再生画面にアニメーションするビジュアライザーを表示します</string>
+    <string name="settings_visualizer_subtitle">再生中の音声からリアルタイムのスペクトラムを表示します。マイクは不要で、次の曲から反映されます</string>
     <string name="settings_section_personal">パーソナライズ</string>
     <string name="settings_name">あなたの名前</string>
     <string name="settings_name_dialog_title">お名前を教えてください</string>

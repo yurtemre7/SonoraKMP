@@ -220,7 +220,7 @@ fun NowPlayingOverlay(
                 style = style,
                 titleStyle = titleStyle,
                 visualizer = if (showVisualizer) {
-                    { Visualizer(state.isPlaying, Modifier.padding(bottom = 8.dp)) }
+                    { Visualizer(state.isPlaying, Modifier.padding(bottom = 8.dp), live = true) }
                 } else null,
                 elapsed = { LiveElapsed(vm, state.durationMs) },
                 sleepTimerActive = sleepTimer !is SleepTimerUiState.Inactive,
