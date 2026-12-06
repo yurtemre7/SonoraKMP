@@ -9,6 +9,13 @@ import de.yurtemre.sonora.shared.devicesync.FetchResult
 import de.yurtemre.sonora.shared.devicesync.FileKind
 import de.yurtemre.sonora.shared.devicesync.Hello
 import de.yurtemre.sonora.shared.devicesync.Manifest
+import de.yurtemre.sonora.shared.devicesync.ManifestFile
+import de.yurtemre.sonora.shared.devicesync.MixtapeManifest
+import de.yurtemre.sonora.shared.devicesync.MixtapePlanner
+import de.yurtemre.sonora.shared.devicesync.MixtapeResult
+import de.yurtemre.sonora.shared.devicesync.MixtapeSleeve
+import de.yurtemre.sonora.shared.devicesync.MixtapeValidator
+import de.yurtemre.sonora.shared.devicesync.MixtapeWire
 import de.yurtemre.sonora.shared.devicesync.PlanItem
 import de.yurtemre.sonora.shared.devicesync.ReceiverIndex
 import de.yurtemre.sonora.shared.devicesync.ReceiverSong
@@ -69,6 +76,10 @@ class DeviceSyncController(
     private val service: DeviceSyncServiceStarter,
     /** Called once a sender accepted this phone (the receiver side): remembers it for faster searches. */
     private val onConnected: (SyncTarget) -> Unit = {},
+    /** Sender side of a mixtape handoff (D-102); null = this build cannot send mixtapes. */
+    private val mixtapeSenders: MixtapeSenderFactory? = null,
+    /** Receiver side of a mixtape handoff; null = mixtapes are not announced in HELLO, so a sender never offers one. */
+    private val mixtapePlaylists: MixtapePlaylists? = null,
 ) {
     private enum class Role { Sender, Receiver }
 
@@ -103,7 +114,19 @@ class DeviceSyncController(
 
     // ---- commands ----------------------------------------------------------------------------------------------
 
-    fun startSending() {
+    fun startSending() = startSender { senders.start(it) }
+
+    /**
+     * Sender role for one playlist (D-102): like [startSending] but the server offers only [playlistId]'s songs as a
+     * mixtape with [sleeve]. False when this build has no mixtape sender.
+     */
+    fun startSendingMixtape(playlistId: String, sleeve: MixtapeSleeve): Boolean {
+        val factory = mixtapeSenders ?: return false
+        startSender { factory.start(it, playlistId, sleeve) }
+        return true
+    }
+
+    private fun startSender(start: suspend (String) -> SenderSession) {
         val gen = synchronized(lock) {
             resetLocked()
             role = Role.Sender
@@ -113,7 +136,7 @@ class DeviceSyncController(
         }
         launchWork(gen) {
             val session = try {
-                senders.start(deviceName.deviceName())
+                start(deviceName.deviceName())
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -151,6 +174,16 @@ class DeviceSyncController(
     /** Sets the receiver's destination (after OpenDocumentTree + persisted write access); re-plans when connected. */
     fun setDestination(uri: Uri) = synchronized(lock) {
         destination = uri
+        val offered = _state.value as? DeviceSyncState.MixtapeOffered
+        if (offered != null) {
+            _state.value = offered.copy(destination = uri, freeBytes = null)
+            val gen = generation
+            launchWorkLocked(gen) {
+                val free = storageStep { storage.freeBytes(uri) }
+                update(gen) { s -> (s as? DeviceSyncState.MixtapeOffered)?.takeIf { it.destination == uri }?.copy(freeBytes = free) }
+            }
+            return@synchronized
+        }
         val planning = _state.value as? DeviceSyncState.Planning ?: return@synchronized
         // A running plan picks the new destination up before it publishes (see plan()); never cancel it, because
         // cancelling a client call ends the session.
@@ -191,6 +224,26 @@ class DeviceSyncController(
     }
 
     /**
+     * Accepts the offered mixtape (D-102) and starts receiving it. Refuses (false) unless an offer with a writable
+     * destination is showing and its songs fit the free space with the 200 MB margin. Until this call nothing has
+     * been written; [cancel] declines.
+     */
+    fun acceptMixtape(): Boolean {
+        synchronized(lock) {
+            val offered = _state.value as? DeviceSyncState.MixtapeOffered ?: return false
+            val dest = offered.destination ?: return false
+            if (!offered.fits) return false
+            _state.value = DeviceSyncState.Transferring(
+                TransferProgress(-1, 0, 0, 0, offered.summary.totalBytes, 0, offered.summary.songCount, 0),
+            )
+            val gen = generation
+            launchWorkLocked(gen) { receiveMixtape(gen, offered.offer, dest) }
+        }
+        service.ensureRunning()
+        return true
+    }
+
+    /**
      * The device sync screen left the foreground (I4): preparing, discovery (multicast lock), connecting and
      * planning (an open session that blocks the sender) stop, without DONE. Sending, transferring and applying
      * keep running under the foreground service.
@@ -198,7 +251,7 @@ class DeviceSyncController(
     fun onScreenHidden() = synchronized(lock) {
         when (_state.value) {
             DeviceSyncState.Preparing, is DeviceSyncState.Discovering, is DeviceSyncState.Connecting,
-            is DeviceSyncState.Planning -> resetLocked()
+            is DeviceSyncState.Planning, is DeviceSyncState.MixtapeOffered -> resetLocked()
             else -> Unit
         }
     }
@@ -261,7 +314,10 @@ class DeviceSyncController(
         val c = clients.create()
         client = c
         launchWorkLocked(gen) {
-            val hello = Hello(DeviceSyncServer.PROTOCOL_VERSION, data.deviceId(), deviceName.deviceName())
+            val hello = Hello(
+                DeviceSyncServer.PROTOCOL_VERSION, data.deviceId(), deviceName.deviceName(),
+                mixtape = mixtapePlaylists != null,
+            )
             val m = try {
                 c.connect(target.host, target.port, code, hello)
             } catch (e: DeviceSyncAuthException) {
@@ -278,12 +334,97 @@ class DeviceSyncController(
                 val d = storageStep { storage.defaultDestination() }
                 synchronized(lock) { if (gen == generation && destination == null) destination = d }
             }
+            if (m.mixtape != null) {
+                offerMixtape(gen, m)
+                return@launchWorkLocked
+            }
             synchronized(lock) {
                 if (gen != generation) return@launchWorkLocked
                 planInFlight = true
             }
             plan(gen)
         }
+    }
+
+    /** Shows the confirm screen for a mixtape offer; nothing is written yet (D-102). */
+    private suspend fun offerMixtape(gen: Int, m: Manifest) {
+        // The client already checked this; a fake or future client must not skip it.
+        val offer = (MixtapeValidator.validate(m.mixtape ?: return) as? MixtapeResult.Valid)?.manifest
+            ?: throw DeviceSyncProtocolException(DeviceSyncServer.ERROR_MIXTAPE_INVALID)
+        if (mixtapePlaylists == null || !MixtapeWire.isConsistent(m.copy(mixtape = offer))) {
+            throw DeviceSyncProtocolException(DeviceSyncServer.ERROR_MIXTAPE_INVALID)
+        }
+        val dest = synchronized(lock) { destination }
+        val free = if (dest == null) null else storageStep { storage.freeBytes(dest) }
+        set(gen, DeviceSyncState.MixtapeOffered(m.deviceName, offer, dest, free))
+    }
+
+    /**
+     * Writes the accepted mixtape through the safe-write sink below `Mixtapes/<name>/`, rescans, then adds ONE new
+     * playlist (a "(2)" suffix on a name clash). Existing files and playlists are never touched; DONE only at the end.
+     */
+    private suspend fun receiveMixtape(gen: Int, offer: MixtapeManifest, dest: Uri) {
+        val c = synchronized(lock) {
+            if (gen != generation) return
+            checkNotNull(client) { "no client" }
+        }
+        val playlists = checkNotNull(mixtapePlaylists) { "no playlists" }
+        val sink = storageStep { storage.openSink(dest) }
+        try {
+            val scan = storageStep { storage.scan(dest) }
+            val names = storageStep { playlists.existingNames() }
+            val plan = MixtapePlanner.plan(offer, scan.index.existing.keys, names)
+            val files = MixtapeWire.filesFor(offer).associate { it.id to it.copy(relPath = plan.destPaths[it.id]) }
+            val ids = files.keys.sorted()
+            c.fetch(ids, RemappingSink(sink, files)) { set(gen, DeviceSyncState.Transferring(it)) }
+            val committed = sink.committed
+            val root = storage.rootPath(dest)?.trimEnd('/')
+            var songIds = emptyList<Long>()
+            if (root != null && committed.isNotEmpty()) {
+                set(gen, DeviceSyncState.Applying(ApplyStep.LibrarySync))
+                storageStep {
+                    library.indexNewFiles(committed.values.map { "$root/$it" })
+                    library.sync()
+                }
+                songIds = ids.mapNotNull { id -> committed[id]?.let { storageStep { library.songIdByPath("$root/$it") } } }
+            }
+            set(gen, DeviceSyncState.Applying(ApplyStep.Data))
+            val name = if (songIds.isEmpty()) {
+                plan.playlistName
+            } else {
+                dataStep { playlists.create(plan.playlistName, songIds, offer.sleeve.note.ifEmpty { null }) }
+            }
+            c.close()
+            synchronized(lock) {
+                if (client === c) client = null
+                codeUsable = false
+            }
+            set(
+                gen,
+                DeviceSyncState.MixtapeReceived(
+                    playlistName = name,
+                    songs = songIds.size,
+                    failed = ids.size - committed.size,
+                    playlistSkipped = root == null && committed.isNotEmpty(),
+                ),
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw RunFailure(failureOf(e), sink.committed.size, e)
+        }
+    }
+
+    /** Hands the planner's destination path (not the sender's) to the real sink; all other behaviour is the sink's. */
+    private class RemappingSink(
+        private val inner: CommittingSyncFileSink,
+        private val files: Map<Int, ManifestFile>,
+    ) : CommittingSyncFileSink {
+        override val committed: Map<Int, String> get() = inner.committed
+        private fun mapped(file: ManifestFile) = files[file.id] ?: throw IOException("unknown_file")
+        override fun begin(file: ManifestFile) = inner.begin(mapped(file))
+        override fun commit(file: ManifestFile, sha256Hex: String) = inner.commit(mapped(file), sha256Hex)
+        override fun abort(file: ManifestFile) = inner.abort(mapped(file))
     }
 
     /** Plans against the current destination, again if it changed meanwhile, and publishes [DeviceSyncState.Planning]. */
@@ -576,7 +717,8 @@ class DeviceSyncController(
         closeClientLocked()
         // After a wrong code or the cool-down the sender shows another code: the user enters the new one.
         if (reason == DeviceSyncFailure.CodeMismatch || reason == DeviceSyncFailure.TooManyAttempts) codeUsable = false
-        val canRetry = reason != DeviceSyncFailure.VersionMismatch && reason != DeviceSyncFailure.LibraryTooLarge
+        val canRetry = reason != DeviceSyncFailure.VersionMismatch && reason != DeviceSyncFailure.LibraryTooLarge &&
+            reason != DeviceSyncFailure.MixtapeUnsupported
         _state.value = DeviceSyncState.Failed(reason, kept, canRetry)
     }
 
@@ -662,6 +804,7 @@ class DeviceSyncController(
                 DeviceSyncServer.ERROR_VERSION_MISMATCH -> DeviceSyncFailure.VersionMismatch
                 DeviceSyncServer.ERROR_TOO_MANY_ATTEMPTS -> DeviceSyncFailure.TooManyAttempts
                 DeviceSyncServer.ERROR_LIBRARY_TOO_LARGE -> DeviceSyncFailure.LibraryTooLarge
+                DeviceSyncServer.ERROR_MIXTAPE_UNSUPPORTED -> DeviceSyncFailure.MixtapeUnsupported
                 else -> DeviceSyncFailure.Protocol
             }
             is DeviceSyncDataException -> DeviceSyncFailure.DataApply

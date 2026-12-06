@@ -79,6 +79,7 @@ fun failureMessage(reason: DeviceSyncFailure): Int = when (reason) {
     DeviceSyncFailure.SenderStart -> R.string.devicesync_failure_sender
     DeviceSyncFailure.TooManyAttempts -> R.string.devicesync_failure_too_many
     DeviceSyncFailure.LibraryTooLarge -> R.string.devicesync_failure_too_large
+    DeviceSyncFailure.MixtapeUnsupported -> R.string.mixtape_failure_unsupported
     DeviceSyncFailure.Unknown -> R.string.devicesync_failure_unknown
 }
 

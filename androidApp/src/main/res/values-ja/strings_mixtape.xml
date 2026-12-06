@@ -9,4 +9,21 @@
     <string name="mixtape_receive_decline">断る</string>
     <string name="mixtape_sleeve_from">%1$s より</string>
     <string name="mixtape_error_invalid">曲のリストが正しくないため、このミックステープは受け取れません。</string>
+    <string name="mixtape_send_menu">ミックステープとして送る</string>
+    <string name="mixtape_dialog_title">ミックステープとして送る</string>
+    <string name="mixtape_dialog_hint">このプレイリストと曲のファイルを、近くにあるSonoraKMPの入った端末へ贈ります。送られるのはこれらの曲だけで、相手の端末では何も変更・削除されません。</string>
+    <string name="mixtape_field_title">ジャケットのタイトル</string>
+    <string name="mixtape_field_note">メッセージ</string>
+    <string name="mixtape_field_from">送り主</string>
+    <string name="mixtape_dialog_send">次へ</string>
+    <string name="mixtape_cannot_send">このビルドではミックステープを送れません。</string>
+    <string name="mixtape_failure_unsupported">この端末はミックステープを受け取れません。両方の端末のSonoraKMPを更新してからもう一度お試しください。</string>
+    <string name="mixtape_done_title">ミックステープを受け取りました</string>
+    <plurals name="mixtape_done_songs">
+        <item quantity="other">%1$d 曲を新しいプレイリスト「%2$s」に追加しました。</item>
+    </plurals>
+    <plurals name="mixtape_done_failed">
+        <item quantity="other">%1$d 曲は届きませんでした。</item>
+    </plurals>
+    <string name="mixtape_done_skipped">曲はコピーされましたが、このフォルダはまだライブラリに含まれていないため、プレイリストを作成できませんでした。ライブラリを同期して手動で追加してください。</string>
 </resources>

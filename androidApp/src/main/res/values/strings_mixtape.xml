@@ -10,4 +10,23 @@
     <string name="mixtape_receive_decline">Decline</string>
     <string name="mixtape_sleeve_from">From %1$s</string>
     <string name="mixtape_error_invalid">This mixtape can\'t be received because its list of songs is not valid.</string>
+    <string name="mixtape_send_menu">Send as mixtape</string>
+    <string name="mixtape_dialog_title">Send as mixtape</string>
+    <string name="mixtape_dialog_hint">Gift this playlist and its song files to a nearby phone running SonoraKMP. Only these songs are sent, and nothing on the other phone is changed or deleted.</string>
+    <string name="mixtape_field_title">Sleeve title</string>
+    <string name="mixtape_field_note">Note</string>
+    <string name="mixtape_field_from">From</string>
+    <string name="mixtape_dialog_send">Continue</string>
+    <string name="mixtape_cannot_send">This build can\'t send mixtapes.</string>
+    <string name="mixtape_failure_unsupported">This phone can\'t receive mixtapes. Update SonoraKMP on both phones and try again.</string>
+    <string name="mixtape_done_title">Mixtape received</string>
+    <plurals name="mixtape_done_songs">
+        <item quantity="one">%1$d song was added to the new playlist \"%2$s\".</item>
+        <item quantity="other">%1$d songs were added to the new playlist \"%2$s\".</item>
+    </plurals>
+    <plurals name="mixtape_done_failed">
+        <item quantity="one">%1$d song did not arrive.</item>
+        <item quantity="other">%1$d songs did not arrive.</item>
+    </plurals>
+    <string name="mixtape_done_skipped">The songs were copied, but the playlist could not be created because this folder is not part of your library yet. Run a library sync and add them by hand.</string>
 </resources>

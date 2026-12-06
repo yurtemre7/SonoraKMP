@@ -69,7 +69,9 @@ import de.yurtemre.sonora.ui.screens.album.AlbumRoute
 import de.yurtemre.sonora.ui.screens.artist.ArtistRoute
 import de.yurtemre.sonora.ui.screens.changelog.ChangelogRoute
 import de.yurtemre.sonora.ui.screens.debug.DebugCachesRoute
+import de.yurtemre.sonora.shared.devicesync.MixtapeSleeve
 import de.yurtemre.sonora.ui.screens.devicesync.DeviceSyncRoute
+import de.yurtemre.sonora.ui.screens.devicesync.MixtapeRequest
 import de.yurtemre.sonora.ui.screens.jam.JamRoute
 import de.yurtemre.sonora.ui.screens.jam.JamOwnPlaybackDialog
 import de.yurtemre.sonora.ui.screens.jam.jamPlayerUi
@@ -274,6 +276,11 @@ fun SonoraAppShell(
                 entry<SettingsPrivacy> { TextWidth { SettingsPrivacyRoute(goBack) } }
                 entry<SettingsBackup> { TextWidth { SettingsBackupRoute(goBack) } }
                 entry<SettingsDeviceSync> { TextWidth { DeviceSyncRoute(goBack) } }
+                entry<DeviceSyncMixtape> { k ->
+                    TextWidth {
+                        DeviceSyncRoute(goBack, MixtapeRequest(k.playlistId, MixtapeSleeve(k.title, k.note, k.from)))
+                    }
+                }
                 entry<SettingsInfo> { TextWidth { SettingsInfoRoute(goBack, navigate) } }
                 entry<Jam> { key ->
                     TextWidth {

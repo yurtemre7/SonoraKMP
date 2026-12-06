@@ -172,8 +172,74 @@ object MixtapePlanner {
     }
 }
 
-/** Seam for the transport (not wired yet, see D-96): the receiver asks the user before anything is written. */
-fun interface MixtapeConfirm {
-    /** Returns true when the user accepted "Receive mixtape ..." for [summary] from [senderName]. */
-    suspend fun confirm(manifest: MixtapeManifest, summary: MixtapeSummary, senderName: String): Boolean
+/** One library song to put on a mixtape (sender side input of [MixtapeWire.build]). */
+data class MixtapeSong(val path: String, val size: Long, val title: String, val artist: String, val durationMs: Long)
+
+/** A built offer: the wire [manifest] plus the absolute sender path behind each file id. */
+data class MixtapeOffer(val manifest: Manifest, val absPathById: Map<Int, String>)
+
+/** Pure sender/receiver glue between a [MixtapeManifest] and the generic device sync [Manifest] (D-102). */
+object MixtapeWire {
+    /** Files of a mixtape: id = track index, audio only, paths exactly as in the (validated) mixtape manifest. */
+    fun filesFor(m: MixtapeManifest): List<ManifestFile> = m.tracks.mapIndexed { i, t ->
+        ManifestFile(i, t.relPath, t.size, 0L, FileKind.Audio, AudioMeta(t.title, t.artist, "", t.durationMs))
+    }
+
+    /** True when [m] carries a mixtape whose files are exactly its tracks, in order, and nothing else. */
+    fun isConsistent(m: Manifest): Boolean {
+        val mix = m.mixtape ?: return false
+        return m.files == filesFor(mix)
+    }
+
+    /**
+     * Builds the offer for [songs] (playlist order). The relative path is the path below [commonRoot] when it passes
+     * [SyncPaths.sanitize], else a safe `track-N.ext` name. Songs with an unsupported extension or no size are
+     * skipped; the same file twice is sent once. Null when nothing is left or the result is invalid.
+     */
+    fun build(
+        protocol: Int,
+        playlistName: String,
+        sleeve: MixtapeSleeve,
+        songs: List<MixtapeSong>,
+        deviceId: String,
+        deviceName: String,
+        commonRoot: String?,
+    ): MixtapeOffer? {
+        val prefix = commonRoot?.let { if (it.endsWith("/")) it else "$it/" }
+        val tracks = ArrayList<MixtapeTrack>()
+        val abs = ArrayList<String>()
+        val seenPaths = HashSet<String>()
+        val seenRel = HashSet<String>()
+        for (s in songs) {
+            if (s.size <= 0 || !seenPaths.add(s.path)) continue
+            val ext = SyncPaths.extension(s.path)
+            if (ext !in SyncPaths.AUDIO_EXTENSIONS) continue
+            var rel = prefix?.takeIf { s.path.startsWith(it) }?.let { s.path.substring(it.length) }
+            if (rel == null || SyncPaths.sanitize(rel) != rel || SyncPaths.kindOf(rel) != FileKind.Audio) {
+                rel = "track-${tracks.size + 1}.$ext"
+            }
+            if (!seenRel.add(rel.lowercase())) {
+                rel = "track-${tracks.size + 1}.$ext"
+                seenRel.add(rel.lowercase())
+            }
+            tracks += MixtapeTrack(rel, s.size, s.title.cleanField(), s.artist.cleanField(), s.durationMs.coerceAtLeast(0))
+            abs += s.path
+        }
+        val valid = (
+            MixtapeValidator.validate(MixtapeManifest(playlistName = playlistName, sleeve = sleeve, tracks = tracks))
+                as? MixtapeResult.Valid
+            )?.manifest ?: return null
+        val manifest = Manifest(
+            protocol = protocol,
+            deviceId = deviceId,
+            deviceName = deviceName,
+            bundle = SyncBundle("", SyncStats()),
+            files = filesFor(valid),
+            mixtape = valid,
+        )
+        return MixtapeOffer(manifest, abs.mapIndexed { i, p -> i to p }.toMap())
+    }
+
+    private fun String.cleanField(): String =
+        filter { it.code >= 0x20 && it.code != 0x7F }.take(MixtapeLimits.MAX_FIELD)
 }

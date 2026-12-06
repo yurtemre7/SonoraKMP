@@ -14,6 +14,9 @@ import de.yurtemre.sonora.shared.devicesync.FileKind
 import de.yurtemre.sonora.shared.devicesync.Hello
 import de.yurtemre.sonora.shared.devicesync.Manifest
 import de.yurtemre.sonora.shared.devicesync.ManifestFile
+import de.yurtemre.sonora.shared.devicesync.MixtapeSleeve
+import de.yurtemre.sonora.shared.devicesync.MixtapeSong
+import de.yurtemre.sonora.shared.devicesync.MixtapeWire
 import de.yurtemre.sonora.shared.devicesync.ReceiverIndex
 import de.yurtemre.sonora.shared.devicesync.ReceiverSong
 import de.yurtemre.sonora.shared.devicesync.ServerState
@@ -197,6 +200,15 @@ class DeviceSyncControllerTest {
         override suspend fun relinkReplaced(oldToNew: Map<Long, Long>) { log += "relink"; relinks += oldToNew }
     }
 
+    private class FakePlaylists(val existing: Set<String> = emptySet()) : MixtapePlaylists {
+        val created = mutableListOf<Triple<String, List<Long>, String?>>()
+        override suspend fun existingNames() = existing
+        override suspend fun create(name: String, songIds: List<Long>, description: String?): String {
+            created += Triple(name, songIds, description)
+            return name
+        }
+    }
+
     private inner class FakeDeleter(private val needsConfirm: Boolean) : ReplacedFileDeleter {
         val requested = mutableListOf<String>()
         override suspend fun delete(paths: List<String>, destination: Uri, confirm: suspend (IntentSender) -> Boolean): Set<String> {
@@ -239,6 +251,8 @@ class DeviceSyncControllerTest {
         session: FakeSession = FakeSession(),
         senders: SenderSessionFactory = SenderSessionFactory { session },
         onConnected: (SyncTarget) -> Unit = {},
+        mixtapeSenders: MixtapeSenderFactory? = null,
+        mixtapePlaylists: MixtapePlaylists? = null,
     ): DeviceSyncController {
         lateinit var c: DeviceSyncController
         c = DeviceSyncController(
@@ -255,6 +269,8 @@ class DeviceSyncControllerTest {
         clock = { testScheduler.currentTime },
         service = { serviceStarts++; stateAtServiceStart += c.state.value },
         onConnected = onConnected,
+        mixtapeSenders = mixtapeSenders,
+        mixtapePlaylists = mixtapePlaylists,
         )
         return c
     }
@@ -265,6 +281,134 @@ class DeviceSyncControllerTest {
     private val target = SyncTarget("192.168.1.5", 4000, "Sender phone")
 
     // ---- tests -------------------------------------------------------------------------------------------------
+
+    // ---- mixtape (D-102) ----------------------------------------------------------------------------------------
+
+    private val mixtapeOffer = MixtapeWire.build(
+        1, "Road trip", MixtapeSleeve("Side A", "Drive safe", "Mia"),
+        listOf(MixtapeSong("/m/A/one.mp3", 100, "One", "Ann", 1000), MixtapeSong("/m/B/two.flac", 200, "Two", "Bob", 2000)),
+        "tx-device", "Sender phone", "/m",
+    )!!.manifest
+
+    @Test fun mixtapeOfferAsksFirstAndWritesNothing() = runTest {
+        val client = FakeClient(mixtapeOffer)
+        val storage = FakeStorage()
+        val playlists = FakePlaylists()
+        val c = controller(clientFor = { client }, storage = storage, mixtapePlaylists = playlists)
+        c.connect(target, "123456")
+        advanceUntilIdle()
+        assertTrue(client.hello!!.mixtape)
+        val offered = assertIs<DeviceSyncState.MixtapeOffered>(c.state.value)
+        assertEquals("Sender phone", offered.senderName)
+        assertEquals(2, offered.summary.songCount)
+        assertEquals(300, offered.summary.totalBytes)
+        assertTrue(storage.sinks.isEmpty())
+        assertNull(client.fetched)
+        assertTrue(playlists.created.isEmpty())
+        assertFalse(client.closed)
+    }
+
+    @Test fun decliningAMixtapeLeavesWithoutDoneAndWritesNothing() = runTest {
+        val client = FakeClient(mixtapeOffer)
+        val storage = FakeStorage()
+        val playlists = FakePlaylists()
+        val c = controller(clientFor = { client }, storage = storage, mixtapePlaylists = playlists)
+        c.connect(target, "123456")
+        advanceUntilIdle()
+        c.cancel()
+        advanceUntilIdle()
+        assertEquals(DeviceSyncState.Idle, c.state.value)
+        assertTrue(client.aborted)
+        assertFalse(client.closed)
+        assertTrue(storage.sinks.isEmpty())
+        assertTrue(playlists.created.isEmpty())
+    }
+
+    @Test fun acceptingAMixtapeWritesUnderMixtapesAndCreatesOnePlaylistInOrder() = runTest {
+        val client = FakeClient(mixtapeOffer)
+        val storage = FakeStorage()
+        val library = FakeLibrary(idsByPath = mapOf("/dest/Mixtapes/Road trip/one.mp3" to 11L, "/dest/Mixtapes/Road trip/two.flac" to 22L))
+        val playlists = FakePlaylists()
+        val data = FakeData()
+        val c = controller(clientFor = { client }, storage = storage, library = library, data = data, mixtapePlaylists = playlists)
+        c.connect(target, "123456")
+        advanceUntilIdle()
+        assertTrue(c.acceptMixtape())
+        advanceUntilIdle()
+        val done = assertIs<DeviceSyncState.MixtapeReceived>(c.state.value)
+        assertEquals(listOf(0, 1), client.fetched)
+        assertEquals(
+            mapOf(0 to "Mixtapes/Road trip/one.mp3", 1 to "Mixtapes/Road trip/two.flac"),
+            storage.sinks.single().committed,
+        )
+        assertEquals(listOf<Triple<String, List<Long>, String?>>(Triple("Road trip", listOf(11L, 22L), "Drive safe")), playlists.created)
+        assertEquals(2, done.songs)
+        assertEquals(0, done.failed)
+        assertTrue(client.closed)
+        assertNull(data.applied) // a mixtape never applies a data bundle
+    }
+
+    @Test fun mixtapeNameClashGetsASuffixAndExistingFilesAreNeverReused() = runTest {
+        val client = FakeClient(mixtapeOffer)
+        val storage = FakeStorage(index = ReceiverIndex(mapOf("Mixtapes/Road trip/one.mp3" to 5L), emptyList()))
+        val library = FakeLibrary(idsByPath = mapOf("/dest/Mixtapes/Road trip/one (2).mp3" to 11L, "/dest/Mixtapes/Road trip/two.flac" to 22L))
+        val playlists = FakePlaylists(existing = setOf("Road trip"))
+        val c = controller(clientFor = { client }, storage = storage, library = library, mixtapePlaylists = playlists)
+        c.connect(target, "123456")
+        advanceUntilIdle()
+        c.acceptMixtape()
+        advanceUntilIdle()
+        assertEquals("Mixtapes/Road trip/one (2).mp3", storage.sinks.single().committed[0])
+        assertEquals("Road trip (2)", assertIs<DeviceSyncState.MixtapeReceived>(c.state.value).playlistName)
+        assertEquals("Road trip (2)", playlists.created.single().first)
+    }
+
+    @Test fun mixtapeIsRefusedWhenItDoesNotFit() = runTest {
+        val client = FakeClient(mixtapeOffer)
+        val c = controller(clientFor = { client }, storage = FakeStorage(free = 1_000L), mixtapePlaylists = FakePlaylists())
+        c.connect(target, "123456")
+        advanceUntilIdle()
+        assertFalse(c.acceptMixtape())
+        assertIs<DeviceSyncState.MixtapeOffered>(c.state.value)
+        assertNull(client.fetched)
+    }
+
+    @Test fun maliciousMixtapeIsRejectedBeforeAnythingIsShown() = runTest {
+        val evil = mixtapeOffer.mixtape!!.let { it.copy(tracks = listOf(it.tracks[0].copy(relPath = "../../x.mp3"))) }
+        val client = FakeClient(mixtapeOffer.copy(mixtape = evil, files = MixtapeWire.filesFor(evil)))
+        val c = controller(clientFor = { client }, mixtapePlaylists = FakePlaylists())
+        c.connect(target, "123456")
+        advanceUntilIdle()
+        assertIs<DeviceSyncState.Failed>(c.state.value)
+    }
+
+    @Test fun receiverWithoutMixtapeSupportDoesNotAnnounceIt() = runTest {
+        val client = FakeClient(manifest(audio(0, "A/new.mp3", 100)))
+        val c = controller(clientFor = { client })
+        c.connect(target, "123456")
+        advanceUntilIdle()
+        assertFalse(client.hello!!.mixtape)
+    }
+
+    @Test fun sendingAMixtapeUsesTheMixtapeFactoryOnly() = runTest {
+        val session = FakeSession()
+        var asked: Pair<String, MixtapeSleeve>? = null
+        val c = controller(
+            clientFor = { error("unused") },
+            senders = SenderSessionFactory { error("a mixtape must never start a library sync") },
+            mixtapeSenders = MixtapeSenderFactory { _, id, sleeve -> asked = id to sleeve; session },
+        )
+        assertTrue(c.startSendingMixtape("p1", MixtapeSleeve("T", "N", "F")))
+        advanceUntilIdle()
+        assertEquals("p1" to MixtapeSleeve("T", "N", "F"), asked)
+        assertIs<DeviceSyncState.Sending>(c.state.value)
+    }
+
+    @Test fun sendingAMixtapeWithoutAFactoryIsRefused() = runTest {
+        val c = controller(clientFor = { error("unused") })
+        assertFalse(c.startSendingMixtape("p1", MixtapeSleeve()))
+        assertEquals(DeviceSyncState.Idle, c.state.value)
+    }
 
     @Test fun sendHappyPath() = runTest {
         val session = FakeSession()

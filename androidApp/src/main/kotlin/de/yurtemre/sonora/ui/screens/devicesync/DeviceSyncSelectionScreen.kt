@@ -198,7 +198,7 @@ private fun LazyListScope.sectionItems(section: KindSection, plan: TransferPlan,
 }
 
 @Composable
-private fun DestinationCard(destination: Uri?, error: Boolean, onPickFolder: () -> Unit) {
+internal fun DestinationCard(destination: Uri?, error: Boolean, onPickFolder: () -> Unit) {
     val context = LocalContext.current
     val cs = MaterialTheme.colorScheme
     val label = destination?.let { uri ->
