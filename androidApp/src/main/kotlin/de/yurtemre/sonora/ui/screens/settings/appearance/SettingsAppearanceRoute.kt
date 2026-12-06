@@ -5,7 +5,6 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AccountBox
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.BrightnessAuto
@@ -140,13 +139,6 @@ fun SettingsAppearanceRoute(onBack: () -> Unit, onOpenHomeLayout: () -> Unit) {
             SwitchRow(
                 stringResource(R.string.settings_amoled_title), settings.amoledDark, { save { setAmoledDark(it) } },
                 icon = Icons.Outlined.DarkMode, subtitle = stringResource(R.string.settings_amoled_subtitle),
-            )
-        }
-        item(key = "local_images") {
-            SwitchRow(
-                stringResource(R.string.settings_local_artist_images), settings.preferLocalArtistImages,
-                { save { setPreferLocalArtistImages(it) } }, icon = Icons.Outlined.AccountBox,
-                subtitle = stringResource(R.string.settings_local_artist_images_subtitle),
             )
         }
 

@@ -10,7 +10,6 @@
     <string name="online_confirm_turn_on">Aç</string>
     <string name="online_section_extras">Ekstralar</string>
     <string name="online_needs_global">Bu anahtarları kullanmak için yukarıdan çevrimiçi özellikleri açın.</string>
-    <string name="online_not_yet">Bu ekstralar sonraki güncellemelerle gelecek. Özellik yayınlanana kadar anahtarları bir şey yapmaz.</string>
     <string name="online_updates_title">Güncelleme denetimi</string>
     <string name="online_updates_sent">Bu uygulamanın en son sürümünü api.github.com\'dan sorar. Güncellemeler bölümünde kendi anahtarı vardır ve yukarıdaki anahtara bağlı değildir.</string>
     <string name="online_lyrics_title">Şarkı sözleri</string>

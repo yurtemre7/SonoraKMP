@@ -33,6 +33,7 @@ import de.yurtemre.sonora.playback.api.SleepTimerUiState
 import de.yurtemre.sonora.playback.sleep.SleepTimer
 import de.yurtemre.sonora.playback.sleep.SleepTimerHost
 import de.yurtemre.sonora.playback.sleep.SleepTimerNotifier
+import de.yurtemre.sonora.shared.library.Placeholders
 import de.yurtemre.sonora.shared.library.TitleFormatter
 import de.yurtemre.sonora.shared.audio.EqGains
 import de.yurtemre.sonora.shared.audio.SpeedPresets
@@ -201,6 +202,8 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
                 settings.filterTitleArtist,
                 settings.filterTitleVideoTags,
             )
+        }, displayArtist = {
+            if (Placeholders.isUnknownArtist(it.artist)) applicationContext.withAppLocale().getString(R.string.unknown_artist) else it.artist
         })
         // A changed cue point reaches the queue's song cache; it clips the song the next time it is loaded.
         scope.launch {

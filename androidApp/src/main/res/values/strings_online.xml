@@ -10,7 +10,6 @@
     <string name="online_confirm_turn_on">Turn on</string>
     <string name="online_section_extras">Extras</string>
     <string name="online_needs_global">Turn on online features above to use these switches.</string>
-    <string name="online_not_yet">These extras arrive in later updates. Their switches do nothing until the feature ships.</string>
     <string name="online_updates_title">Update check</string>
     <string name="online_updates_sent">Asks api.github.com for the latest release of this app. It has its own switch under Updates and does not depend on the switch above.</string>
     <string name="online_lyrics_title">Lyrics</string>

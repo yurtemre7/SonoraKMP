@@ -3,6 +3,7 @@ package de.yurtemre.sonora.ui.screens.settings.library
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AccountBox
 import androidx.compose.material.icons.outlined.Analytics
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CreateNewFolder
@@ -51,7 +52,7 @@ import org.koin.compose.koinInject
 
 /**
  * Library page of the settings hub: music folder + sync (SET-01), title formatting (SET-03) and statistics.
- * "Prefer local artist images" stays on the Appearance page for now.
+ * Also holds the "Local artist images" switch (moved from Appearance).
  */
 @Composable
 fun SettingsLibraryRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {}) {
@@ -191,6 +192,14 @@ fun SettingsLibraryRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {}) 
                 },
                 icon = Icons.Rounded.VisibilityOff,
                 subtitle = stringResource(R.string.settings_library_nomedia_sub),
+            )
+        }
+        item(key = "local_images") {
+            SwitchRow(
+                stringResource(R.string.settings_local_artist_images), settings.preferLocalArtistImages,
+                { v -> scope.launch { settingsRepository.setPreferLocalArtistImages(v) } },
+                icon = Icons.Outlined.AccountBox,
+                subtitle = stringResource(R.string.settings_local_artist_images_subtitle),
             )
         }
         item(key = "m3u_relative") {
