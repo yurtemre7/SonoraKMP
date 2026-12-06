@@ -48,7 +48,8 @@ class SonoraGainProcessor : BaseAudioProcessor() {
     @Throws(UnhandledAudioFormatException::class)
     override fun onConfigure(inputAudioFormat: AudioFormat): AudioFormat {
         if (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT && inputAudioFormat.encoding != C.ENCODING_PCM_FLOAT) {
-            throw UnhandledAudioFormatException(inputAudioFormat)
+            // NOT_SET makes the processor inactive (skipped); throwing would fail the whole sink configuration.
+            return AudioFormat.NOT_SET
         }
         rampFrames = max(1, inputAudioFormat.sampleRate * RAMP_MS / 1000)
         return inputAudioFormat
