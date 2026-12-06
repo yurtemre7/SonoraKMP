@@ -51,7 +51,7 @@ internal class JamHostSession(
     private var codeExhausted = false
     /** Skip silence on the host ([JamUiState.Hosting.hostSpeedEffectActive]): guests cannot follow it. */
     private var timeEffectActive = false
-    /** Common ground (D-96): the host's room while it is opted in, else null; hashes of this library by hash. */
+    /** Common ground (D-97): the host's room while it is opted in, else null; hashes of this library by hash. */
     private var commonRoom: CommonGroundRoom? = null
     private var commonLocal: Map<String, Song> = emptyMap()
     private val jobs = mutableListOf<Job>()

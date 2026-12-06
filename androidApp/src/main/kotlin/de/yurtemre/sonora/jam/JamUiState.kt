@@ -66,7 +66,7 @@ sealed interface JamUiState {
 }
 
 /**
- * Common ground (D-96) on one phone. [offered]: the Jam offers it (the host opted in; always true for the host).
+ * Common ground (D-97) on one phone. [offered]: the Jam offers it (the host opted in; always true for the host).
  * [enabled]: this phone opted in. [participants]: opted-in phones compared, this one included; [songs] are the songs
  * of this phone's library that every one of them has (empty until two phones took part).
  */

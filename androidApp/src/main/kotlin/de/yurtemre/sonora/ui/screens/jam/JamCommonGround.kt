@@ -21,7 +21,7 @@ import de.yurtemre.sonora.ui.screens.settings.SwitchRow
 import de.yurtemre.sonora.ui.screens.settings.settingsHeader
 
 /**
- * "Songs we all have" (D-96): an opt-in switch (off in every new Jam), what it shares in one sentence, then the count,
+ * "Songs we all have" (D-97): an opt-in switch (off in every new Jam), what it shares in one sentence, then the count,
  * a queue action and the list once two phones took part. A guest sees the section only when the host offers it.
  */
 internal fun LazyListScope.commonGroundSection(

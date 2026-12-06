@@ -18,7 +18,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Common ground (D-96) through the Jam controller: opt-in only, per Jam, salted hashes in, the shared songs out. */
+/** Common ground (D-97) through the Jam controller: opt-in only, per Jam, salted hashes in, the shared songs out. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class JamCommonGroundControllerTest : JamControllerTestBase() {
     private fun hash(salt: String, s: Song) = CommonGround.hash(salt, s.title, s.artist)

@@ -3,7 +3,7 @@ package de.yurtemre.sonora.shared.jam
 import de.yurtemre.sonora.shared.model.Song
 
 /**
- * Common ground: which songs does everyone in a Jam own? Opt-in, per Jam, LAN only (D-96).
+ * Common ground: which songs does everyone in a Jam own? Opt-in, per Jam, LAN only (D-97).
  *
  * Nobody sends a title or an artist. Every opted-in device sends [hash]es instead: a truncated SHA-256 over the Jam's
  * session salt and the normalized (title, artist) of each of its songs. The salt is made by the host when it opts in,

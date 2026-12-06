@@ -62,7 +62,7 @@ internal class JamGuestSession(
     /** Set when this side ends the connection on purpose (the network changed). */
     private var closing: JamEndReason? = null
     private var left = false
-    /** Common ground (D-96), this Jam only: whether the user opted in, the salt the list was sent under, the results. */
+    /** Common ground (D-97), this Jam only: whether the user opted in, the salt the list was sent under, the results. */
     private var commonWanted = false
     private var commonSentSalt: String? = null
     private var commonLocal: Map<String, Song> = emptyMap()
