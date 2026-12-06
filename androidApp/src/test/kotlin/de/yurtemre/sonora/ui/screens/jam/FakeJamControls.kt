@@ -44,6 +44,8 @@ class FakeJamControls : JamControls {
     override fun setGuestsCanControl(allowed: Boolean) { calls += "canControl=$allowed" }
     override fun kick(guestId: String) { calls += "kick=$guestId" }
     override fun newCode() { calls += "newCode" }
+    override fun setCommonGround(enabled: Boolean) { calls += "commonGround=$enabled" }
+    override fun queueCommonGround(): Int { calls += "queueCommon"; return 0 }
     override fun passAux(guestId: String) { calls += "passAux=$guestId" }
     override fun takeAux() { calls += "takeAux" }
     override fun dismissRecap() { calls += "dismissRecap"; recap.value = null }

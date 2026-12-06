@@ -172,12 +172,21 @@ fun JamRoute(join: Boolean, host: JamSettings?, onBack: () -> Unit, onOpenPlayer
                 onCanAdd = vm::setGuestsCanAdd,
                 onCanControl = vm::setGuestsCanControl,
                 onNewCode = vm::newCode,
+                onCommonGround = vm::setCommonGround,
+                onQueueCommon = vm::queueCommonGround,
                 onEnd = vm::requestEnd,
                 onBack = onBack,
             )
         }
         JamScreen.Guest -> (state as? JamUiState.Joined)?.let { s ->
-            JamGuestScreen(s, onOpenPlayer = onOpenPlayer, onLeave = vm::leave, onBack = onBack)
+            JamGuestScreen(
+                s,
+                onOpenPlayer = onOpenPlayer,
+                onLeave = vm::leave,
+                onCommonGround = vm::setCommonGround,
+                onQueueCommon = vm::queueCommonGround,
+                onBack = onBack,
+            )
         }
         JamScreen.Ended -> (state as? JamUiState.Ended)?.let { s ->
             JamEndedScreen(
