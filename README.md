@@ -38,7 +38,7 @@ components. See [docs/DESIGN.md](docs/DESIGN.md).
 - Edit tags for one song or a batch, with optional cover embedding from a local image
 - Synced `.lrc` and plain `.txt` lyrics (word-level highlight for enhanced LRC), or lyrics embedded in the file's tags
 - Cue points and liner notes per song, and embedded chapters in Song info
-- Album "record mode" with Side A and B; CUE sheets as virtual tracks (beta, off by default)
+- Album "record mode" with Side A and B; CUE sheets as virtual tracks (Beta, off by default)
 
 **Playback**
 - Background playback with notification, lock-screen and headset controls
@@ -51,8 +51,11 @@ components. See [docs/DESIGN.md](docs/DESIGN.md).
 - Remembers the position of long tracks; quick settings tile; Now Playing with configurable action buttons and backdrops
 - Smart shuffle (optional): plays songs you skip less and favourites more, and avoids the same artist twice in a row
 - Jam: play the same queue on up to 8 phones on the same Wi-Fi at once, each from its own library; guests join with
-  a 6-digit code or a QR code, no internet or account needed ([how it works](docs/JAM.md)); a session recap and
-  "pass the aux" are included
+  a 6-digit code or a QR code, no internet or account needed ([how it works](docs/JAM.md)); a session recap,
+  "pass the aux" and an opt-in "Songs we all have" list (salted hashes only, off in every new Jam) are included
+- Wake-up alarm: wake to a song, playlist or album from your library, with fade-in and snooze
+- A real spectrum visualizer on Now Playing (off by default); it analyses the audio the app plays and needs no
+  microphone permission
 - Home-screen widget
 - Formats: whatever your phone decodes (MP3, AAC, FLAC, Vorbis, Opus, WAV and more), plus AIFF through a built-in extractor. ALAC, AC-3, E-AC-3, DTS and
   TrueHD are supported through a bundled FFmpeg fallback that is only used when the phone has no decoder of its own.
@@ -75,7 +78,9 @@ components. See [docs/DESIGN.md](docs/DESIGN.md).
 SonoraKMP asks only for what it uses: audio files (the folder you pick), notifications for playback controls,
 the internet for update checks and the optional online features (see Privacy), the camera only while the QR scanner
 for Jam and Device sync is open (never to take or save photos; you can type the code instead), an optional battery
-optimisation exemption (Settings → Playback → Keep playback alive), and (only when you update) permission to hand the download to Android's installer. **Jam** and **Device sync** talk to other phones on your Wi-Fi, so on Android 17 and
+optimisation exemption (Settings → Playback → Keep playback alive), optional boot-complete and full-screen
+notification access for the wake-up alarm (so it survives a reboot and can show over the lock screen; no exact-alarm
+permission), and (only when you update) permission to hand the download to Android's installer. **Jam** and **Device sync** talk to other phones on your Wi-Fi (an optional "Find nearby devices in the background" switch, on by default, only searches while the app is open), so on Android 17 and
 later they ask for **local network access** before they start (Wi-Fi multicast is used for discovery on every
 version). Without it neither feature runs; music playback is unaffected. Nothing leaves your Wi-Fi. The full list is
 in *Settings → Privacy*.
