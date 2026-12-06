@@ -7,6 +7,7 @@ import androidx.navigation3.runtime.NavKey
 import de.yurtemre.sonora.ui.navigation.artistKeyOf
 import de.yurtemre.sonora.ui.navigation.albumKeyOf
 import de.yurtemre.sonora.ui.sheets.rememberSongActionsState
+import de.yurtemre.sonora.ui.sheets.BatchTagEditSheet
 import de.yurtemre.sonora.ui.sheets.SongActionsHost
 import de.yurtemre.sonora.ui.sheets.PlaylistSelectorSheetHost
 import androidx.activity.compose.BackHandler
@@ -16,6 +17,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.platform.testTag
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
@@ -101,12 +106,19 @@ fun AlbumRoute(name: String, artist: String, onBack: () -> Unit, onNavigate: (Na
     val actualFav = a != null && favAlbums.containsKey(a.key())
     var favOverride by remember(actualFav) { mutableStateOf<Boolean?>(null) }
 
+    var albumBatchTagSongs by remember { mutableStateOf<List<Song>?>(null) }
+    albumBatchTagSongs?.let { all -> BatchTagEditSheet(songs = all, onDismiss = { albumBatchTagSongs = null }) }
     DetailScaffold(
         title = a?.name ?: name,
         showTitle = showTitle,
         onBack = onBack,
         snackbar = snackbar,
         bottomBar = { if (selection.active) DetailSelectionBar(selection, tracks, snackbar) },
+        actions = {
+            if (tracks.isNotEmpty()) IconButton(onClick = { albumBatchTagSongs = tracks }, modifier = Modifier.testTag("album_edit_tags")) {
+                Icon(Icons.Rounded.Edit, stringResource(R.string.batch_tag_album_action))
+            }
+        },
     ) { modifier ->
         when {
             a == null -> Unit
@@ -187,6 +199,10 @@ internal fun DetailSelectionBar(selection: SelectionState, songs: List<Song>, sn
     val byId = remember(songs) { songs.associateBy { it.id } }
     fun pick(ids: Set<Long>) = songs.filter { it.id in ids }
     var addToPlaylistIds by remember { mutableStateOf<List<Long>?>(null) }
+    var batchTagSongs by remember { mutableStateOf<List<Song>?>(null) }
+    batchTagSongs?.let { picked ->
+        BatchTagEditSheet(songs = picked, onDismiss = { batchTagSongs = null; selection.clear() })
+    }
     addToPlaylistIds?.let { ids ->
         PlaylistSelectorSheetHost(
             songIds = ids,
@@ -204,5 +220,6 @@ internal fun DetailSelectionBar(selection: SelectionState, songs: List<Song>, sn
         allFavorite = selection.selected.isNotEmpty() && selection.selected.all { byId[it]?.isFavorite == true },
         onFavoriteToggle = { ids, fav -> scope.launch { favorites.setSongsFavorite(pick(ids).associate { it.id to it.filePath }, fav) } },
         shareItems = { ids -> pick(ids).map { ShareHelper.Item(it.filePath, it.id, it.format?.let { f -> "audio/$f" }) } },
+        onEditTags = { batchTagSongs = pick(it) },
     )
 }

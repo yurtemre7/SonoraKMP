@@ -71,6 +71,7 @@ import kotlinx.coroutines.launch
 import androidx.navigation3.runtime.NavKey
 import de.yurtemre.sonora.ui.navigation.albumKeyOf
 import de.yurtemre.sonora.ui.navigation.artistKeyOf
+import de.yurtemre.sonora.ui.sheets.BatchTagEditSheet
 import de.yurtemre.sonora.ui.sheets.PlaylistSelectorSheetHost
 import de.yurtemre.sonora.ui.sheets.SongActionsHost
 import de.yurtemre.sonora.ui.sheets.rememberSongActionsState
@@ -88,6 +89,7 @@ fun SongsTab(
 ) {
     val actions = rememberSongActionsState()
     var addToPlaylistIds by remember { mutableStateOf<List<Long>?>(null) }
+    var batchTagSongs by remember { mutableStateOf<List<Song>?>(null) }
     val playback = koinInject<PlaybackConnection>()
     val favorites = koinInject<FavoritesRepository>()
     val player by playback.player.collectAsStateWithLifecycle()
@@ -183,6 +185,7 @@ fun SongsTab(
                 scope.launch { favorites.setSongsFavorite(pick(ids).associate { it.id to it.filePath }, fav) }
             },
             shareItems = { ids -> pick(ids).map { ShareHelper.Item(it.filePath, it.id, it.format?.let { f -> "audio/$f" }) } },
+            onEditTags = { batchTagSongs = pick(it) },
         )
     }
     SongActionsHost(
@@ -198,6 +201,9 @@ fun SongsTab(
             onDismiss = { addToPlaylistIds = null; selection.clear() },
             onMessage = { snack(it) },
         )
+    }
+    batchTagSongs?.let { picked ->
+        BatchTagEditSheet(songs = picked, onDismiss = { batchTagSongs = null; selection.clear() })
     }
 }
 

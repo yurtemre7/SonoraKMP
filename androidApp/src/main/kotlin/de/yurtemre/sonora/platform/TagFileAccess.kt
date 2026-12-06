@@ -53,6 +53,23 @@ object TagFileAccess {
         return null
     }
 
+    /**
+     * One system prompt for a whole batch, or null when none is needed. API 30+: a single write request
+     * for every [uris] entry this process does not hold the grant for yet. API 29: the first file whose probe throws
+     * RecoverableSecurityException (the caller asks again after each approval, since only one file fits per prompt).
+     */
+    fun writeRequest(context: Context, uris: List<Uri>): IntentSender? {
+        if (Build.VERSION.SDK_INT >= 30) {
+            val missing = uris.filter {
+                context.checkUriPermission(
+                    it, android.os.Process.myPid(), android.os.Process.myUid(), android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+                ) != android.content.pm.PackageManager.PERMISSION_GRANTED
+            }
+            return if (missing.isEmpty()) null else MediaStore.createWriteRequest(context.contentResolver, missing).intentSender
+        }
+        return uris.firstNotNullOfOrNull { writeRequest(context, it) }
+    }
+
     /** The file's real tags as an editable form, or null when the file can't be read (then it must not be edited). */
     suspend fun readEditable(context: Context, uri: Uri, path: String, fallbackTitle: String): TagEdit? = withContext(Dispatchers.IO) {
         val temp = copyOut(context, uri, path.substringAfterLast('.', "")) ?: return@withContext null

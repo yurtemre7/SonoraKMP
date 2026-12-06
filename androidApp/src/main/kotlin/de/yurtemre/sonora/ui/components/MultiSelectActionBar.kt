@@ -11,6 +11,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.PlaylistPlay
@@ -54,6 +55,8 @@ fun MultiSelectActionBar(
     allFavorite: Boolean,
     onFavoriteToggle: (ids: Set<Long>, favorite: Boolean) -> Unit,
     shareItems: (Set<Long>) -> List<ShareHelper.Item>,
+    /** Shown as an "Edit tags" action when non-null (batch tag edit); the caller opens its own sheet. */
+    onEditTags: ((Set<Long>) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -103,6 +106,7 @@ fun MultiSelectActionBar(
             BarAction(Icons.Rounded.Share, R.string.selection_share) {
                 if (!ShareHelper.share(context, shareItems(ids))) snack(res.getString(R.string.selection_snack_share_failed))
             }
+            if (onEditTags != null) BarAction(Icons.Rounded.Edit, R.string.tag_edit_action) { onEditTags(ids) }
             Spacer(Modifier.width(4.dp))
         }
     }
