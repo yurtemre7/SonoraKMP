@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mixtape_receive_title">Receive mixtape \"%1$s\" from %2$s?</string>
+    <plurals name="mixtape_receive_summary">
+        <item quantity="one">%1$d song, %2$d MB</item>
+        <item quantity="other">%1$d songs, %2$d MB</item>
+    </plurals>
+    <string name="mixtape_receive_note">Nothing is written until you accept. Your existing playlists and files stay as they are; the mixtape is added as a new playlist in its own folder.</string>
+    <string name="mixtape_receive_accept">Receive</string>
+    <string name="mixtape_receive_decline">Decline</string>
+    <string name="mixtape_sleeve_from">From %1$s</string>
+    <string name="mixtape_error_invalid">This mixtape can\'t be received because its list of songs is not valid.</string>
+</resources>
