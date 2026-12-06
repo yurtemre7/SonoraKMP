@@ -66,7 +66,7 @@ private const val HAPTIC_SEGMENTS = 20
  * dragging (or always flat with [SeekbarStyle.Flat], which animates nothing) — with the expressive thumb gap and an end stop indicator. Drag is local (haptic tick per 5 %),
  * [onSeek] fires once on release; elapsed / −remaining in tabular figures underneath.
  *
- * [markers] (liner notes, D-93) are drawn as tiny ticks in a strip above the bar; a tap or long press on the strip
+ * [markers] (liner notes, D-94) are drawn as tiny ticks in a strip above the bar; a tap or long press on the strip
  * reports the nearest tick's note id through [onMarkerClick]. The strip exists only when there are markers.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)

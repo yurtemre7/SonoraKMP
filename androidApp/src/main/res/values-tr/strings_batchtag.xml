@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="batch_tag_title">
+        <item quantity="one">%1$d şarkının etiketlerini düzenle</item>
+        <item quantity="other">%1$d şarkının etiketlerini düzenle</item>
+    </plurals>
+    <string name="batch_tag_hint">Boş bıraktığın alanlarda her şarkının kendi değeri korunur. Sonraki ekranda onaylamadan hiçbir şey yazılmaz.</string>
+    <string name="batch_tag_album_action">Bu albümün etiketlerini düzenle</string>
+    <string name="batch_tag_cover_pick">Kapak görseli seç</string>
+    <string name="batch_tag_cover_change">Kapak görselini değiştir</string>
+    <string name="batch_tag_cover_remove">Kaldır</string>
+    <string name="batch_tag_cover_chosen">Kapak görseli seçildi (%1$s). Her dosyadaki ön kapağın yerini alır.</string>
+    <string name="batch_tag_cover_error_read">Bu görsel okunamadı.</string>
+    <string name="batch_tag_cover_error_large">Görsel 8 MB’tan büyük. Daha küçük bir görsel seç.</string>
+    <string name="batch_tag_cover_error_format">JPEG veya PNG görseli seç.</string>
+    <string name="batch_tag_nothing">En az bir alanı doldur veya bir kapak görseli seç.</string>
+    <string name="batch_tag_review">Değişiklikleri gözden geçir</string>
+    <string name="batch_tag_reading">Etiketler okunuyor…</string>
+    <string name="batch_tag_back">Geri</string>
+    <string name="batch_tag_preview_title">Değişiklikleri gözden geçir</string>
+    <plurals name="batch_tag_preview_count">
+        <item quantity="one">%1$d dosya değiştirilecek</item>
+        <item quantity="other">%1$d dosya değiştirilecek</item>
+    </plurals>
+    <plurals name="batch_tag_summary_line">
+        <item quantity="one">%1$s → %2$s (%3$d şarkı)</item>
+        <item quantity="other">%1$s → %2$s (%3$d şarkı)</item>
+    </plurals>
+    <plurals name="batch_tag_cover_line">
+        <item quantity="one">%1$d şarkıya yeni kapak görseli</item>
+        <item quantity="other">%1$d şarkıya yeni kapak görseli</item>
+    </plurals>
+    <plurals name="batch_tag_unchanged">
+        <item quantity="one">%1$d şarkı zaten eşleşiyor, dokunulmayacak</item>
+        <item quantity="other">%1$d şarkı zaten eşleşiyor, dokunulmayacak</item>
+    </plurals>
+    <plurals name="batch_tag_skipped">
+        <item quantity="one">%1$d şarkı düzenlenemiyor (medya kitaplığında yok veya okunamıyor)</item>
+        <item quantity="other">%1$d şarkı düzenlenemiyor (medya kitaplığında yok veya okunamıyor)</item>
+    </plurals>
+    <plurals name="batch_tag_more">
+        <item quantity="one">ve %1$d tane daha</item>
+        <item quantity="other">ve %1$d tane daha</item>
+    </plurals>
+    <string name="batch_tag_empty_value">(boş)</string>
+    <plurals name="batch_tag_confirm">
+        <item quantity="one">%1$d dosyaya yaz</item>
+        <item quantity="other">%1$d dosyaya yaz</item>
+    </plurals>
+    <string name="batch_tag_title_writing">Etiketler yazılıyor</string>
+    <string name="batch_tag_writing">%2$d dosyadan %1$d yazılıyor…</string>
+    <string name="batch_tag_report_title">Sonuç</string>
+    <string name="batch_tag_report_done">%2$d dosyadan %1$d tanesi güncellendi</string>
+    <string name="batch_tag_report_ok">Güncellendi</string>
+    <string name="batch_tag_report_write_failed">Bu dosyaya yazılamadı. Biçim düzenlemeyi desteklemiyor olabilir; özgün dosya korundu.</string>
+    <string name="batch_tag_report_library_failed">Dosya yazıldı ama kitaplık güncellenmedi. Yenilemek için yeniden tara.</string>
+    <string name="batch_tag_report_skipped">Atlandı: medya kitaplığında yok veya okunamıyor</string>
+    <string name="batch_tag_close">Kapat</string>
+</resources>

@@ -1,5 +1,6 @@
 package de.yurtemre.sonora.shared.scan
 
+import de.yurtemre.sonora.shared.library.CoverImage
 import de.yurtemre.sonora.shared.library.TagEdit
 import org.jaudiotagger.audio.AudioFileIO
 import org.jaudiotagger.tag.FieldKey
@@ -74,11 +75,7 @@ object TagWriter {
     private const val FRONT_COVER = 3
 
     /** `image/jpeg` or `image/png` by magic number, else null. */
-    fun imageMime(bytes: ByteArray): String? = when {
-        bytes.size > 3 && bytes[0] == 0xFF.toByte() && bytes[1] == 0xD8.toByte() -> "image/jpeg"
-        bytes.size > 4 && bytes[0] == 0x89.toByte() && bytes[1] == 0x50.toByte() && bytes[2] == 0x4E.toByte() && bytes[3] == 0x47.toByte() -> "image/png"
-        else -> null
-    }
+    fun imageMime(bytes: ByteArray): String? = CoverImage.mimeOf(bytes)
 
     private fun set(tag: Tag, key: FieldKey, value: String) {
         if (value.isEmpty()) {

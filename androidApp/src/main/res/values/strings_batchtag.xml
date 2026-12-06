@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="batch_tag_title">
+        <item quantity="one">Edit tags for %1$d song</item>
+        <item quantity="other">Edit tags for %1$d songs</item>
+    </plurals>
+    <string name="batch_tag_hint">Leave a field blank to keep each song’s own value. Nothing is written until you confirm on the next screen.</string>
+    <string name="batch_tag_album_action">Edit tags for this album</string>
+    <string name="batch_tag_cover_pick">Choose cover image</string>
+    <string name="batch_tag_cover_change">Change cover image</string>
+    <string name="batch_tag_cover_remove">Remove</string>
+    <string name="batch_tag_cover_chosen">Cover image selected (%1$s). It replaces the front cover in every file.</string>
+    <string name="batch_tag_cover_error_read">Couldn’t read that image.</string>
+    <string name="batch_tag_cover_error_large">That image is larger than 8 MB. Pick a smaller one.</string>
+    <string name="batch_tag_cover_error_format">Pick a JPEG or PNG image.</string>
+    <string name="batch_tag_nothing">Fill in at least one field or choose a cover image.</string>
+    <string name="batch_tag_review">Review changes</string>
+    <string name="batch_tag_reading">Reading tags…</string>
+    <string name="batch_tag_back">Back</string>
+    <string name="batch_tag_preview_title">Review changes</string>
+    <plurals name="batch_tag_preview_count">
+        <item quantity="one">%1$d file will be changed</item>
+        <item quantity="other">%1$d files will be changed</item>
+    </plurals>
+    <plurals name="batch_tag_summary_line">
+        <item quantity="one">%1$s → %2$s (%3$d song)</item>
+        <item quantity="other">%1$s → %2$s (%3$d songs)</item>
+    </plurals>
+    <plurals name="batch_tag_cover_line">
+        <item quantity="one">New cover image for %1$d song</item>
+        <item quantity="other">New cover image for %1$d songs</item>
+    </plurals>
+    <plurals name="batch_tag_unchanged">
+        <item quantity="one">%1$d song already matches and is left alone</item>
+        <item quantity="other">%1$d songs already match and are left alone</item>
+    </plurals>
+    <plurals name="batch_tag_skipped">
+        <item quantity="one">%1$d song can’t be edited (not in the media library or unreadable)</item>
+        <item quantity="other">%1$d songs can’t be edited (not in the media library or unreadable)</item>
+    </plurals>
+    <plurals name="batch_tag_more">
+        <item quantity="one">and %1$d more</item>
+        <item quantity="other">and %1$d more</item>
+    </plurals>
+    <string name="batch_tag_empty_value">(empty)</string>
+    <plurals name="batch_tag_confirm">
+        <item quantity="one">Write to %1$d file</item>
+        <item quantity="other">Write to %1$d files</item>
+    </plurals>
+    <string name="batch_tag_title_writing">Writing tags</string>
+    <string name="batch_tag_writing">Writing %1$d of %2$d…</string>
+    <string name="batch_tag_report_title">Result</string>
+    <string name="batch_tag_report_done">%1$d of %2$d files updated</string>
+    <string name="batch_tag_report_ok">Updated</string>
+    <string name="batch_tag_report_write_failed">Couldn’t write this file. The format may not support editing; the original was kept.</string>
+    <string name="batch_tag_report_library_failed">File written, but the library wasn’t updated. Rescan to refresh.</string>
+    <string name="batch_tag_report_skipped">Skipped: not in the media library or unreadable</string>
+    <string name="batch_tag_close">Close</string>
+</resources>

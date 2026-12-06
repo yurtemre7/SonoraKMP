@@ -273,7 +273,7 @@ fun NowPlayingOverlay(
 private fun LiveSeekBar(vm: NowPlayingViewModel, durationMs: Long, isPlaying: Boolean) {
     val position by vm.positionMs.collectAsStateWithLifecycle(0L)
     val duration = maxOf(durationMs, position)
-    // Liner notes (D-93): private ticks at the note positions; the player's positions are clip-relative.
+    // Liner notes (D-94): private ticks at the note positions; the player's positions are clip-relative.
     val notesRepo = koinInject<LinerNoteRepository>()
     val player by vm.player.collectAsStateWithLifecycle()
     val songId = player.currentSong?.id

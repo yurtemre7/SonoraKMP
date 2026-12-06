@@ -169,6 +169,7 @@ fun DetailScaffold(
     onBack: () -> Unit,
     snackbar: SnackbarHostState,
     bottomBar: @Composable () -> Unit = {},
+    actions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {},
     content: @Composable (Modifier) -> Unit,
 ) {
     Scaffold(
@@ -178,6 +179,7 @@ fun DetailScaffold(
                 navigationIcon = {
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.nav_back)) }
                 },
+                actions = actions,
             )
         },
         snackbarHost = { SnackbarHost(snackbar) },

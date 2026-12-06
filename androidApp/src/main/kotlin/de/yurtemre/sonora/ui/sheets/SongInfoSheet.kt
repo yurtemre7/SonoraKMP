@@ -202,7 +202,7 @@ fun SongInfoSheet(song: Song, onDismiss: () -> Unit) {
         suggestion = if (cue != null) null else cueRepo.suggestedStart(song.id, song.filePath, song.durationMs)
     }
     val playingThis = player.currentSong?.id == song.id
-    // Liner notes (D-93): private notes anchored to a time in the file.
+    // Liner notes (D-94): private notes anchored to a time in the file.
     val notesRepo: LinerNoteRepository = koinInject()
     val notes by remember(song.id) { notesRepo.notes(song.id) }.collectAsState(initial = emptyList())
     var noteEdit by remember(song.id) { mutableStateOf<NoteEdit?>(null) }
