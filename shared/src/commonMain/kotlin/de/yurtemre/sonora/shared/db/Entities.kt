@@ -193,6 +193,21 @@ data class SongCueEntity(
 )
 
 /**
+ * A private note anchored to [positionMs] (file time) of a song (roadmap rank 43, liner notes). Keyed like ratings and
+ * cues: [songId] plus [filePath] for the D-49 relink after a rescan. Up to 500 characters of [text]. Not part of
+ * backup v1; never leaves the device.
+ */
+@Entity(tableName = "liner_notes", indices = [Index("song_id"), Index("file_path")])
+data class LinerNoteEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    @ColumnInfo(name = "song_id") val songId: Long,
+    @ColumnInfo(name = "file_path") val filePath: String,
+    @ColumnInfo(name = "position_ms") val positionMs: Long,
+    val text: String,
+    @ColumnInfo(name = "created_at") val createdAt: Long,
+)
+
+/**
  * One virtual track of a CUE sheet (roadmap rank 46): a slice [startMs]..[endMs] (null = end of file) of the audio
  * file [filePath]. [virtualId] is negative (own id space, see `CueVirtualSongs.virtualId`) and the row replaces the
  * parent file in the library while the CUE sheets setting is on. [source] is `cue` (chapters may reuse the table).
