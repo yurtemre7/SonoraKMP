@@ -3,6 +3,7 @@ package de.yurtemre.sonora.shared.db
 import de.yurtemre.sonora.shared.model.Playlist
 import de.yurtemre.sonora.shared.model.R128Info
 import de.yurtemre.sonora.shared.model.ReplayGainInfo
+import de.yurtemre.sonora.shared.model.ReplayGainSource
 import de.yurtemre.sonora.shared.model.Song
 
 fun SongEntity.toModel(favorite: FavoriteSongEntity? = null): Song = Song(
@@ -19,17 +20,20 @@ fun SongEntity.toModel(favorite: FavoriteSongEntity? = null): Song = Song(
     favoriteDateMs = favorite?.favoritedAtMs,
 )
 
-fun Song.toEntity(): SongEntity = SongEntity(
+/** Computed loudness is never stored as tag values: only a [ReplayGainSource.Tag] info reaches the `rg_*` columns. */
+fun Song.toEntity(): SongEntity = tagGain().let { rg -> SongEntity(
     id = id, title = title, artist = artist, album = album, durationMs = durationMs, filePath = filePath,
     artworkPath = artworkPath, format = format, bitrate = bitrate, sampleRate = sampleRate,
     lastModifiedMs = lastModifiedMs, dateAddedMs = dateAddedMs, fileSize = fileSize, hasLyrics = hasLyrics, seedColor = seedColor,
     trackNumber = trackNumber, discNumber = discNumber, albumArtist = albumArtist, genre = genre, year = year, albumId = albumId,
-    rgTrackGain = replayGain?.trackGain, rgAlbumGain = replayGain?.albumGain,
-    rgTrackPeak = replayGain?.trackPeak, rgAlbumPeak = replayGain?.albumPeak, rgScanned = replayGainScanned,
+    rgTrackGain = rg?.trackGain, rgAlbumGain = rg?.albumGain,
+    rgTrackPeak = rg?.trackPeak, rgAlbumPeak = rg?.albumPeak, rgScanned = replayGainScanned,
     durationVerified = durationVerified,
     r128TrackLufs = r128.trackLufs, r128Peak = r128.peak, r128Blocks = r128.blocks,
     r128State = r128.state, r128FileSig = r128.fileSig,
-)
+) }
+
+private fun Song.tagGain(): ReplayGainInfo? = replayGain?.takeIf { it.source == ReplayGainSource.Tag }
 
 /** Entries must belong to this playlist; order by position. */
 fun PlaylistEntity.toModel(entries: List<PlaylistEntryEntity>): Playlist = Playlist(

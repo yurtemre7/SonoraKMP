@@ -179,6 +179,9 @@ class R128Meter(
         /** Highest sample peak across [tracks] (album peak). */
         fun albumPeak(tracks: List<R128Result>): Double = tracks.maxOfOrNull { it.samplePeak } ?: 0.0
 
+        /** Mean K-weighted energy (linear) that reads as [lufs]; the inverse of the meter's loudness formula. */
+        fun energyOf(lufs: Double): Double = 10.0.pow((lufs + 0.691) / 10.0)
+
         /** ReplayGain 2.0 gain in dB (`-18 - lufs`), or null when loudness is unknown. */
         fun replayGainDb(lufs: Double): Double? =
             if (lufs.isFinite()) REPLAYGAIN_TARGET_LUFS - lufs else null

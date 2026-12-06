@@ -3,6 +3,7 @@ package de.yurtemre.sonora.shared.repo.impl
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
 import de.yurtemre.sonora.shared.audio.Mp3Duration
+import de.yurtemre.sonora.shared.audio.ReplayGainMath
 import de.yurtemre.sonora.shared.audio.replaygain.ReplayGainReader
 import kotlin.math.abs
 import de.yurtemre.sonora.shared.db.ArtistImageEntity
@@ -82,7 +83,8 @@ class LibraryRepositoryImpl(
         db.cueTrackDao().observeAll(), settings.cueTracksVisible(),
     ) { rows, favs, cueRows, cueVisible ->
         val byId = favs.associateBy { it.songId }
-        val models = rows.map { it.toModel(byId[it.id]) }
+        // Tag first, else the computed loudness (R128 scan): playback, SongInfo and the ledger all read `replayGain`.
+        val models = ReplayGainMath.withComputed(rows.map { it.toModel(byId[it.id]) })
         // CUE tracks replace their audio file while visible; they carry their own (negative) favorite ids.
         if (cueRows.isEmpty() || !cueVisible) models
         else CueVirtualSongs.apply(models, cueRows).map { s ->
@@ -130,7 +132,8 @@ class LibraryRepositoryImpl(
     }
 
     override suspend fun getSong(id: Long): Song? = if (CueVirtualSongs.isVirtual(id)) getVirtualSong(id) else songDao.getById(id)?.let { e ->
-        e.toModel(db.favoritesDao().getSongs().firstOrNull { it.songId == id })
+        // Alone, a song only gets its track gain from computed loudness (the album gain needs the whole album).
+        ReplayGainMath.withComputed(listOf(e.toModel(db.favoritesDao().getSongs().firstOrNull { it.songId == id }))).single()
     }
     /** A virtual CUE track by its id, wherever the CUE setting stands (a saved queue may still hold it). */
     private suspend fun getVirtualSong(id: Long): Song? {

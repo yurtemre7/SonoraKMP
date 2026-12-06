@@ -11,11 +11,22 @@ enum class ReplayGainMode(override val storageName: String) : StorageEnum {
     }
 }
 
-/** ReplayGain tag values in dB / linear peak (audit/data §9.1). */
+/** Where a song's ReplayGain values come from; shown in SongInfo and the ledger. */
+@Serializable
+enum class ReplayGainSource {
+    /** Read from the file's tags. */
+    Tag,
+
+    /** Measured on this device by the EBU R128 scan (never written to the file). */
+    Computed,
+}
+
+/** ReplayGain values in dB / linear peak (audit/data §9.1), from tags or, as a fallback, computed loudness. */
 @Serializable
 data class ReplayGainInfo(
     val trackGain: Double? = null,
     val albumGain: Double? = null,
     val trackPeak: Double? = null,
     val albumPeak: Double? = null,
+    val source: ReplayGainSource = ReplayGainSource.Tag,
 )
