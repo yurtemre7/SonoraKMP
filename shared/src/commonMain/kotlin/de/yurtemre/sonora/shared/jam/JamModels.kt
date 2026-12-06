@@ -30,6 +30,10 @@ enum class JamRepeat { Off, All, One }
  * [auxGuestId] is the guest the host handed "the aux" to (see [JamHostState]): that guest may add songs and control
  * playback whatever [guestsCanAdd] and [guestsCanControl] say. Additive (protocol stays 1): a build that does not know
  * the field ignores it (its guest simply gets no extra rights), and a frame without it means nobody holds the aux.
+ *
+ * [commonSalt] is the session salt of Common ground ([CommonGround]): set only while the host has opted in. Additive
+ * like [auxGuestId]: a build that does not know it ignores it and never sends [JamCommonHashes], and a frame without
+ * it means the host offers nothing. Never stored; it only travels inside the encrypted Jam channel.
  */
 @Serializable
 data class JamState(
@@ -45,6 +49,7 @@ data class JamState(
     val pitch: Float = 1f,
     val seekCount: Int = 0,
     val auxGuestId: String? = null,
+    val commonSalt: String? = null,
 )
 
 @Serializable
@@ -61,6 +66,19 @@ data class JamAddRequest(val song: JamSong) : JamFrame
 /** Guest → host: several songs at once (at most [MAX_ADD_BATCH]); one request against the host's rate limit. */
 data class JamAddManyRequest(val songs: List<JamSong>) : JamFrame
 data class JamControl(val action: JamAction) : JamFrame
+
+/**
+ * Guest → host, only after the host's state offered a [JamState.commonSalt] and this guest opted in: the
+ * [CommonGround.hash]es (at most [CommonGround.MAX_HASHES]) of its songs under that salt. An empty list opts out again.
+ * A host that does not know this frame is never sent one (it offered no salt).
+ */
+data class JamCommonHashes(val hashes: List<String>) : JamFrame
+
+/**
+ * Host → guest that sent [JamCommonHashes]: the hashes every one of the [participants] opted-in devices (the host
+ * included) has. Only sent to guests that opted in, so a guest that does not know this frame never gets one.
+ */
+data class JamCommonResult(val participants: Int, val hashes: List<String>) : JamFrame
 data class Ping(val id: Long, val sentMs: Long) : JamFrame
 data class Pong(val id: Long, val sentMs: Long, val hostMs: Long) : JamFrame
 data class JamEnd(val reason: String) : JamFrame
