@@ -1,10 +1,13 @@
 package de.yurtemre.sonora
 
 import android.app.Application
+import de.yurtemre.sonora.alarm.AlarmScheduler
 import de.yurtemre.sonora.di.appModule
 import de.yurtemre.sonora.playback.AudioChain
 import de.yurtemre.sonora.playback.CrossfeedProcessor
 import de.yurtemre.sonora.playback.ParametricEqProcessor
+import de.yurtemre.sonora.playback.SpectrumBus
+import de.yurtemre.sonora.playback.SpectrumTapProcessor
 import de.yurtemre.sonora.loudness.R128Scheduling
 import de.yurtemre.sonora.shared.db.SongDao
 import de.yurtemre.sonora.playback.playbackModule
@@ -28,6 +31,7 @@ class SonoraApplication : Application() {
         // The audio chain is read once when the sink is built: register processors before any player exists.
         AudioChain.shared.register(ParametricEqProcessor.shared)
         AudioChain.shared.register(CrossfeedProcessor.shared) // after the EQ: gain, parametric EQ, crossfeed
+        AudioChain.shared.register(SpectrumTapProcessor.shared) // last: the visualizer sees what is heard (D-100)
         startKoin {
             androidContext(this@SonoraApplication)
             modules(sharedModule, appModule, playbackModule)
@@ -35,10 +39,17 @@ class SonoraApplication : Application() {
         // Artist and genre splitting is applied while grouping: feed the saved rules to the groupers, which regroup
         // (no rescan) whenever they change.
         val settings: SettingsRepository by inject()
+        // The audio visualizer tap is part of the chain only while the setting is on (read when the sink is configured).
+        CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
+            settings.settings.map { it.showVisualizer }.distinctUntilChanged().collect { SpectrumBus.shared.enabled = it }
+        }
         CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
             settings.settings.map { it.artistSplitRules to it.genreSplitRules }.distinctUntilChanged()
                 .collect { (artist, genre) -> SplitRules.update(artist, genre) }
         }
+        // Wake-up alarm: arm the next one again at every start (cheap and idempotent), e.g. after "force stop".
+        val alarmScheduler: AlarmScheduler by inject()
+        CoroutineScope(SupervisorJob() + Dispatchers.Default).launch { runCatching { alarmScheduler.reschedule() } }
         // Untagged songs without a computed loudness (after any library sync, or at start): queue the background scan,
         // which waits for charging + idle. Switching the setting off cancels it. KEEP makes repeats harmless.
         val songDao: SongDao by inject()

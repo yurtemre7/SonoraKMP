@@ -13,6 +13,7 @@
     <string name="jam_notif_end">Jam\'i bitir</string>
     <string name="jam_notif_leave">Ayrıl</string>
     <string name="settings_section_jam">Jam</string>
+    <string name="settings_section_nearby">Yakındaki cihazlar</string>
     <string name="settings_speaker_delay">Hoparlör gecikmesi</string>
     <string name="settings_speaker_delay_subtitle">Bluetooth hoparlörün biraz geç kalıyorsa kullan. Jam\'de bu telefonu daha erken (−) ya da geç (+) çaldırır. Yalnızca bu telefon için.</string>
     <string name="settings_speaker_delay_value">%1$s ms</string>
@@ -26,8 +27,8 @@
     <string name="jam_join_body">Aynı Wi-Fi\'daki bir Jam\'e eşlik et</string>
     <string name="jam_open">Jam\'i aç</string>
     <string name="jam_how_it_works">Şarkılar her telefonun kendi kitaplığından çalar; yani akış yok, internet gerekmez. 8 telefona kadar katılabilir.</string>
-    <string name="settings_jam_warm_discovery">Jam\'leri arka planda ara</string>
-    <string name="settings_jam_warm_discovery_subtitle">Uygulama açıkken Wi-Fi\'ındaki Jam\'leri arar; böylece Katıl\'a dokunduğun anda liste hazır olur. Biraz pil harcar. Yerel ağ erişimi gerekir; bu ayar bunu asla istemez.</string>
+    <string name="settings_jam_warm_discovery">Yakındaki cihazları arka planda ara</string>
+    <string name="settings_jam_warm_discovery_subtitle">SonoraKMP açıkken Wi-Fi\'ındaki Jam\'leri ve Cihaz eşitleme gönderenlerini arar; böylece Jam\'i ya da Cihaz eşitleme\'yi açtığın anda liste hazır olur. Yalnızca arar ve daha önce eşitlediğin cihazların yanıt verip vermediğine bakar; hiçbir şey göndermez, hiçbir şeyi kendiliğinden kabul etmez. Biraz pil harcar. Yerel ağ erişimi gerekir; bu ayar bunu asla istemez.</string>
     <string name="settings_perm_jam_title">Jam ve yerel ağ</string>
     <string name="settings_perm_jam_body">Jam, aynı Wi-Fi\'daki diğer telefonları bulur ve onlara katılır (mDNS ve Wi-Fi çoklu yayını; Android 17 ve sonrasında yerel ağ erişimi ister, Cihaz eşitleme de buna ihtiyaç duyar). Uygulama açıkken Jam, arka planda Jam aramayı sürdürebilir (Ayarlar › Bağlan ve paylaş › Jam). Misafirler 6 haneli kodla doğrudan ana cihaza, şifreli olarak bağlanır; hiçbir şey internetten geçmez. Bir Jam sürerken medya ön plan hizmeti arka planda çalmayı sürdürür. Yönlendiricin keşfi engelliyorsa ana cihazın IP adresi ve portuyla da katılabilirsin.</string>
     <string name="jam_local_network_denied">Jam başlatmak ya da katılmak için SonoraKMP\'nin yerel ağa erişmesi gerekir</string>
@@ -155,4 +156,16 @@
     </plurals>
     <string name="jam_recap_save_none">Bu şarkıların hiçbiri bu telefonda yok.</string>
     <string name="jam_recap_save_failed">Çalma listesi kaydedilemedi.</string>
+    <string name="jam_common_title">Ortak müzikler</string>
+    <string name="jam_common_switch">Hepimizde olan şarkılar</string>
+    <string name="jam_common_switch_host">Varsayılan olarak kapalı. Açınca konuklar da katılmayı seçebilir. Telefonlar yalnızca şarkı adı ve sanatçının tuzlu özetlerini bu ağ üzerinde karşılaştırır, hiçbir şey kaydedilmez.</string>
+    <string name="jam_common_switch_guest">Varsayılan olarak kapalı. Telefonun bu Jam\'e yalnızca şarkı adı ve sanatçının tuzlu özetlerini bu ağ üzerinden gönderir, hiçbir şey kaydedilmez.</string>
+    <string name="jam_common_not_offered">Ev sahibi bu Jam için ortak müzikleri açmadı.</string>
+    <string name="jam_common_waiting_host">Bir konuğun katılması bekleniyor.</string>
+    <string name="jam_common_waiting_guest">Diğer telefonların katılması bekleniyor.</string>
+    <plurals name="jam_common_count">
+        <item quantity="one">%2$d telefon karşılaştırıldı, herkeste olan %1$d şarkı</item>
+        <item quantity="other">%2$d telefon karşılaştırıldı, herkeste olan %1$d şarkı</item>
+    </plurals>
+    <string name="jam_common_queue">Hepsini sıraya ekle</string>
 </resources>

@@ -2,6 +2,20 @@ package de.yurtemre.sonora.shared.audio.eq
 
 /** Parses AutoEQ `ParametricEQ.txt`. Never throws; unknown, OFF and malformed lines are ignored. */
 object AutoEqParser {
+    /**
+     * The profile to play: like [parse], but when the text has no `Preamp:` line the preamp is [EqResponse.autoPreampDb]
+     * of its filters, so a boosting profile cannot clip 16-bit output on its own. An explicit preamp (even 0) is kept.
+     */
+    fun parseForPlayback(text: String): EqProfile {
+        val p = parse(text)
+        return if (hasPreamp(text)) p else p.copy(preampDb = EqResponse.autoPreampDb(p.effectiveFilters))
+    }
+
+    private fun hasPreamp(text: String): Boolean = text.lineSequence().any { raw ->
+        val head = raw.trim().split(WS).firstOrNull()?.lowercase()
+        (head == "preamp:" || head == "preamp") && raw.trim().split(WS).drop(1).any { num(it) != null }
+    }
+
     fun parse(text: String): EqProfile {
         var preamp = 0.0
         val filters = ArrayList<EqFilter>()

@@ -31,6 +31,12 @@
     <!-- Optional battery-optimisation exemption, asked only from Settings > Playback > Keep playback alive -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
+    <!-- Wake-up alarm (roadmap 50): one AlarmManager.setAlarmClock alarm needs no exact-alarm permission. The boot
+         receiver re-arms it after a restart; the full-screen intent opens the ringing alarm over the lock screen
+         (API 34+: asked with an in-app rationale, the alarm still rings as a heads-up without it). -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+
     <!-- In-app APK updates (UPD-08) -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
@@ -78,6 +84,31 @@
             android:name=".jam.JamService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
+
+        <!-- Wake-up alarm: rings (foreground service), shows over the lock screen, re-armed by the receiver -->
+        <service
+            android:name=".alarm.AlarmService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+
+        <activity
+            android:name=".alarm.AlarmRingActivity"
+            android:theme="@style/Theme.Sonora.App"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleInstance"
+            android:taskAffinity="" />
+
+        <receiver
+            android:name=".alarm.AlarmReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
 
         <!-- Quick Settings tile: play/pause from the shade -->
         <service

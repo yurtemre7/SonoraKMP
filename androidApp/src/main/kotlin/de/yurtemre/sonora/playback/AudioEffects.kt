@@ -111,9 +111,10 @@ class AudioEffects(
         applyEq(s)
     }
 
-    /** Pushes the stored AutoEQ profile to the processor; an off switch or empty profile is a flat profile (inactive). */
+    /** Pushes the stored AutoEQ profile to the processor; an off switch or empty profile is a flat profile (inactive). A profile without a
+     * `Preamp:` line gets the auto preamp so its boosts cannot clip. */
     private fun applyParametric(s: AppSettings) {
-        parametric.profile = if (s.parametricEqEnabled) AutoEqParser.parse(s.parametricEqProfile.orEmpty()) else EqProfile()
+        parametric.profile = if (s.parametricEqEnabled) AutoEqParser.parseForPlayback(s.parametricEqProfile.orEmpty()) else EqProfile()
     }
 
     private fun applySpeed(s: AppSettings) {

@@ -15,6 +15,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import de.yurtemre.sonora.devicesync.DEVICE_SYNC_WARMUP_DELAY_MS
+import de.yurtemre.sonora.devicesync.DeviceSyncDiscoveryHub
+import de.yurtemre.sonora.devicesync.runDiscoveryWarmup
 import de.yurtemre.sonora.jam.JamDiscoveryHub
 import de.yurtemre.sonora.jam.runJamWarmup
 import de.yurtemre.sonora.permissions.MediaPermissions
@@ -43,6 +46,7 @@ class MainActivity : AppCompatActivity() {
     private val settingsRepository: SettingsRepository by inject()
     private val playback: PlaybackConnection by inject()
     private val jamDiscovery: JamDiscoveryHub by inject()
+    private val deviceSyncDiscovery: DeviceSyncDiscoveryHub by inject()
     private val recordMode: RecordModeController by inject()
 
     @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
@@ -51,14 +55,26 @@ class MainActivity : AppCompatActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         recordMode.start() // follows the queue for "Play as record" (Side A/B label, flip card)
-        // Optional (Settings › Playback › Jam): look for Jams while the app is open, so the join screen is already full.
+        // Optional (Settings › Connect › Find nearby devices in the background): look for Jams and device sync senders
+        // while the app is open, so both screens are already full. One setting, one search per service type; device
+        // sync starts a moment after the Jam so the Jam's NSD operations come first (D-99).
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                runJamWarmup(
-                    enabled = settingsRepository.settings.map { it.jamWarmDiscovery },
-                    localNetworkAllowed = { MediaPermissions.hasLocalNetwork(this@MainActivity) },
-                    warm = jamDiscovery::warm,
-                )
+                launch {
+                    runJamWarmup(
+                        enabled = settingsRepository.settings.map { it.jamWarmDiscovery },
+                        localNetworkAllowed = { MediaPermissions.hasLocalNetwork(this@MainActivity) },
+                        warm = jamDiscovery::warm,
+                    )
+                }
+                launch {
+                    runDiscoveryWarmup(
+                        enabled = settingsRepository.settings.map { it.jamWarmDiscovery },
+                        localNetworkAllowed = { MediaPermissions.hasLocalNetwork(this@MainActivity) },
+                        warm = deviceSyncDiscovery::warm,
+                        startDelayMs = DEVICE_SYNC_WARMUP_DELAY_MS,
+                    )
+                }
             }
         }
         setContent {
