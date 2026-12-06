@@ -45,7 +45,14 @@ internal fun JamStartScreen(starting: Boolean, onStart: () -> Unit, onJoin: () -
 
 /** A guest in a Jam: who hosts, how it is going, and Leave. The player itself is Now Playing. */
 @Composable
-internal fun JamGuestScreen(state: JamUiState.Joined, onOpenPlayer: () -> Unit, onLeave: () -> Unit, onBack: () -> Unit) {
+internal fun JamGuestScreen(
+    state: JamUiState.Joined,
+    onOpenPlayer: () -> Unit,
+    onLeave: () -> Unit,
+    onCommonGround: (Boolean) -> Unit,
+    onQueueCommon: () -> Unit,
+    onBack: () -> Unit,
+) {
     val status = jamPlayerUi(state).status
     SettingsScaffold(stringResource(R.string.jam_title), onBack) {
         item(key = "with") {
@@ -62,6 +69,7 @@ internal fun JamGuestScreen(state: JamUiState.Joined, onOpenPlayer: () -> Unit, 
         } else if (!state.canControl) {
             item(key = "host_only") { SettingsNote(stringResource(R.string.jam_guest_controls_host_only)) }
         }
+        commonGroundSection(state.commonGround, isHost = false, canQueue = state.canAdd, onToggle = onCommonGround, onQueue = onQueueCommon)
         item(key = "actions") {
             ActionsRow {
                 OutlinedButton(onClick = onLeave, modifier = Modifier.heightIn(min = 48.dp)) {
