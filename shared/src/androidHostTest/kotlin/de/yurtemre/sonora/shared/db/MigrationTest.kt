@@ -4,6 +4,7 @@ import androidx.room.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
@@ -16,7 +17,7 @@ import kotlin.test.assertEquals
 /**
  * Builds a v1 database from the exported schema (Room's MigrationTestHelper is instrumentation-only on
  * Android), fills user data, then opens it with Room at the current version: Room runs the migrations
- * and validates the result against the v9 schema.
+ * and validates the result against the v10 schema.
  */
 class MigrationTest {
     @Test
@@ -56,7 +57,7 @@ class MigrationTest {
         try {
             createFromSchema(file, 3)
             val db = Room.databaseBuilder<SonoraDatabase>(HostContext, file.path)
-                .addMigrations(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
+                .addMigrations(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
                 .setDriver(BundledSQLiteDriver())
                 .setQueryCoroutineContext(Dispatchers.IO)
                 .build()
@@ -84,7 +85,7 @@ class MigrationTest {
         try {
             createFromSchema(file, 4)
             val db = Room.databaseBuilder<SonoraDatabase>(HostContext, file.path)
-                .addMigrations(MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
+                .addMigrations(MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
                 .setDriver(BundledSQLiteDriver())
                 .setQueryCoroutineContext(Dispatchers.IO)
                 .build()
@@ -115,7 +116,7 @@ class MigrationTest {
         try {
             createFromSchema(file, 5)
             val db = Room.databaseBuilder<SonoraDatabase>(HostContext, file.path)
-                .addMigrations(MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
+                .addMigrations(MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
                 .setDriver(BundledSQLiteDriver())
                 .setQueryCoroutineContext(Dispatchers.IO)
                 .build()
@@ -153,7 +154,7 @@ class MigrationTest {
         try {
             createFromSchema(file, 6)
             val db = Room.databaseBuilder<SonoraDatabase>(HostContext, file.path)
-                .addMigrations(MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
+                .addMigrations(MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
                 .setDriver(BundledSQLiteDriver())
                 .setQueryCoroutineContext(Dispatchers.IO)
                 .build()
@@ -188,7 +189,7 @@ class MigrationTest {
         try {
             createFromSchema(file, 7)
             val db = Room.databaseBuilder<SonoraDatabase>(HostContext, file.path)
-                .addMigrations(MIGRATION_7_8, MIGRATION_8_9)
+                .addMigrations(MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
                 .setDriver(BundledSQLiteDriver())
                 .setQueryCoroutineContext(Dispatchers.IO)
                 .build()
@@ -228,7 +229,7 @@ class MigrationTest {
         try {
             createFromSchema(file, 8)
             val db = Room.databaseBuilder<SonoraDatabase>(HostContext, file.path)
-                .addMigrations(MIGRATION_8_9)
+                .addMigrations(MIGRATION_8_9, MIGRATION_9_10)
                 .setDriver(BundledSQLiteDriver())
                 .setQueryCoroutineContext(Dispatchers.IO)
                 .build()
@@ -252,6 +253,45 @@ class MigrationTest {
                 assertEquals(setOf(7L, -5L), db.favoritesDao().getSongs().map { it.songId }.toSet())
                 dao.replaceAll(emptyList())
                 assertEquals(emptyList(), dao.getAll())
+            } finally {
+                db.close()
+            }
+        } finally {
+            file.delete()
+            File(file.path + "-wal").delete()
+            File(file.path + "-shm").delete()
+        }
+    }
+
+    /** Only the 9 to 10 step runs: user data survives and the new `liner_notes` table works (insert, order, update, relink by path). */
+    @Test
+    fun v9GainsLinerNotesViaMigration9To10() = runBlocking {
+        val file = File.createTempFile("sonora-migration-v9", ".db").also { it.delete() }
+        try {
+            createFromSchema(file, 9)
+            val db = Room.databaseBuilder<SonoraDatabase>(HostContext, file.path)
+                .addMigrations(MIGRATION_9_10)
+                .setDriver(BundledSQLiteDriver())
+                .setQueryCoroutineContext(Dispatchers.IO)
+                .build()
+            try {
+                assertEquals("Road trip", db.playlistDao().getPlaylists().single().name)
+                assertEquals(12, db.statsDao().getSongStats(7)!!.plays)
+                val dao = db.linerNoteDao()
+                val late = dao.insert(LinerNoteEntity(songId = 7, filePath = "/music/song.mp3", positionMs = 90_000, text = "late", createdAt = 1))
+                val early = dao.insert(LinerNoteEntity(songId = 7, filePath = "/music/song.mp3", positionMs = 5_000, text = "early", createdAt = 2))
+                assertEquals(listOf(early, late), dao.observe(7).first().map { it.id })
+                dao.update(early, 6_000, "edited")
+                assertEquals("edited", dao.get(early)!!.text)
+                // The id of the file changed (rescan): the relink by path moves every note along.
+                val old = db.songDao().getById(7)!!
+                db.songDao().deleteByIds(listOf(7))
+                db.songDao().upsertAll(listOf(old.copy(id = 70)))
+                db.relinkDao().relinkAll()
+                assertEquals(emptyList(), dao.observe(7).first())
+                assertEquals(setOf(early, late), dao.observe(70).first().map { it.id }.toSet())
+                dao.delete(late)
+                assertEquals(1, dao.count(70))
             } finally {
                 db.close()
             }

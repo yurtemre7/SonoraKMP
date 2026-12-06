@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notes_group">Liner notes</string>
+    <string name="notes_add_here">Add note here</string>
+    <string name="notes_add_at">Add at a time</string>
+    <string name="notes_hint_empty">Private notes pinned to a moment in this song. Play it to add one at the current position, or type a time. They stay on this device.</string>
+    <string name="notes_hint_private">Notes are private and stay on this device. They are not part of backups.</string>
+    <string name="notes_dialog_new">New liner note</string>
+    <string name="notes_dialog_edit">Edit liner note</string>
+    <string name="notes_field_time">Time (m:ss)</string>
+    <string name="notes_field_text">Note</string>
+    <string name="notes_counter">%1$d / %2$d</string>
+    <string name="notes_time_invalid">Enter a time like 1:23</string>
+    <string name="notes_saved">Note saved</string>
+    <string name="notes_deleted">Note deleted</string>
+    <string name="notes_limit">Could not save the note. A song holds at most %1$d notes.</string>
+    <string name="notes_edit_action">Edit note at %1$s</string>
+    <string name="notes_ticks_description">%1$d liner notes on this song. Tap a tick to read one.</string>
+    <string name="notes_tick_title">Note at %1$s</string>
+    <string name="notes_jump">Jump there</string>
+    <string name="notes_close">Close</string>
+</resources>

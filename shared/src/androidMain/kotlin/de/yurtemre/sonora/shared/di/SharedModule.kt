@@ -132,6 +132,7 @@ val sharedModule = module {
     single<StatsRepository> { StatsRepositoryImpl(get()) }
     single<RatingsRepository> { RatingsRepositoryImpl(get()) }
     single<CueRepository> { CueRepositoryImpl(get()) }
+    single<LinerNoteRepository> { LinerNoteRepositoryImpl(get()) }
     single<SmartPlaylistRepository> { SmartPlaylistRepositoryImpl(get(), get()) }
     single<WeeklyMixStore> { DataStoreWeeklyMixStore(get()) }
     single<WeeklyMixRepository> {

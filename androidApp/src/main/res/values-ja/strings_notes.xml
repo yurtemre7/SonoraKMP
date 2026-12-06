@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notes_group">ライナーノーツ</string>
+    <string name="notes_add_here">ここにメモを追加</string>
+    <string name="notes_add_at">時刻を指定して追加</string>
+    <string name="notes_hint_empty">この曲の特定の瞬間に付ける非公開メモです。再生して現在位置に追加するか、時刻を入力してください。メモはこの端末にだけ保存されます。</string>
+    <string name="notes_hint_private">メモは非公開で、この端末にだけ保存されます。バックアップには含まれません。</string>
+    <string name="notes_dialog_new">新しいライナーノーツ</string>
+    <string name="notes_dialog_edit">ライナーノーツを編集</string>
+    <string name="notes_field_time">時刻 (m:ss)</string>
+    <string name="notes_field_text">メモ</string>
+    <string name="notes_counter">%1$d / %2$d</string>
+    <string name="notes_time_invalid">1:23 のように入力してください</string>
+    <string name="notes_saved">メモを保存しました</string>
+    <string name="notes_deleted">メモを削除しました</string>
+    <string name="notes_limit">メモを保存できませんでした。1曲につき最大%1$d件までです。</string>
+    <string name="notes_edit_action">%1$sのメモを編集</string>
+    <string name="notes_ticks_description">この曲のライナーノーツは%1$d件です。目盛りをタップすると読めます。</string>
+    <string name="notes_tick_title">%1$sのメモ</string>
+    <string name="notes_jump">その位置へ移動</string>
+    <string name="notes_close">閉じる</string>
+</resources>

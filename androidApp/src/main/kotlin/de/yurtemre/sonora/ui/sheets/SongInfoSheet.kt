@@ -68,8 +68,10 @@ import de.yurtemre.sonora.shared.model.ReplayGainSource
 import de.yurtemre.sonora.playback.JamClipPolicy
 import de.yurtemre.sonora.playback.api.PlaybackConnection
 import de.yurtemre.sonora.shared.library.cue.CuePoints
+import de.yurtemre.sonora.shared.library.notes.LinerNotes
 import de.yurtemre.sonora.shared.library.cue.CueRange
 import de.yurtemre.sonora.shared.repo.api.CueRepository
+import de.yurtemre.sonora.shared.repo.api.LinerNoteRepository
 import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.ui.components.AlbumArt
 import de.yurtemre.sonora.ui.components.ArtSize
@@ -200,6 +202,13 @@ fun SongInfoSheet(song: Song, onDismiss: () -> Unit) {
         suggestion = if (cue != null) null else cueRepo.suggestedStart(song.id, song.filePath, song.durationMs)
     }
     val playingThis = player.currentSong?.id == song.id
+    // Liner notes (D-93): private notes anchored to a time in the file.
+    val notesRepo: LinerNoteRepository = koinInject()
+    val notes by remember(song.id) { notesRepo.notes(song.id) }.collectAsState(initial = emptyList())
+    var noteEdit by remember(song.id) { mutableStateOf<NoteEdit?>(null) }
+    val noteSaved = stringResource(R.string.notes_saved)
+    val noteDeleted = stringResource(R.string.notes_deleted)
+    val noteLimit = stringResource(R.string.notes_limit, LinerNotes.MAX_PER_SONG)
     fun currentFileMs() = CuePoints.fileMs(player.clipStartMs, position.value)
     // Embedded chapters (ID3 CHAP, MP4 chpl), read once per sheet open off the main thread. Virtual CUE tracks have none.
     var chapters by remember(song.id) { mutableStateOf<List<Chapter>>(emptyList()) }
@@ -305,9 +314,53 @@ fun SongInfoSheet(song: Song, onDismiss: () -> Unit) {
                         )
                     }
                 }
+                // Virtual CUE tracks (negative id) have no stable file position of their own: no notes there.
+                if (song.id >= 0) {
+                    item(key = "g_notes") { GroupTitle(stringResource(R.string.notes_group)) }
+                    item(key = "notes_actions") {
+                        LinerNoteActions(
+                            canAddHere = playingThis,
+                            onAddHere = { noteEdit = NoteEdit.New(currentFileMs()) },
+                            onAddAt = { noteEdit = NoteEdit.New(null) },
+                        )
+                    }
+                    notes.forEach { n -> item(key = "note_${n.id}") { LinerNoteRow(n) { noteEdit = NoteEdit.Existing(n) } } }
+                    item(key = "notes_hint") {
+                        Text(
+                            stringResource(if (notes.isEmpty()) R.string.notes_hint_empty else R.string.notes_hint_private),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
+                        )
+                    }
+                }
                 item(key = "bottom") { Spacer(Modifier.navigationBarsPadding().padding(bottom = 16.dp)) }
             }
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
+            noteEdit?.let { edit ->
+                LinerNoteDialog(
+                    edit = edit,
+                    onSave = { positionMs, text ->
+                        noteEdit = null
+                        scope.launch(NonCancellable) {
+                            val ok = when (edit) {
+                                is NoteEdit.New ->
+                                    notesRepo.add(song.id, song.filePath, positionMs, text, song.durationMs, System.currentTimeMillis()) != null
+                                is NoteEdit.Existing -> notesRepo.update(edit.note.id, positionMs, text, song.durationMs)
+                            }
+                            snack(if (ok) noteSaved else noteLimit)
+                        }
+                    },
+                    onDelete = (edit as? NoteEdit.Existing)?.let { e ->
+                        {
+                            noteEdit = null
+                            scope.launch(NonCancellable) { notesRepo.delete(e.note.id) }
+                            snack(noteDeleted)
+                        }
+                    },
+                    onDismiss = { noteEdit = null },
+                )
+            }
         }
     }
 }

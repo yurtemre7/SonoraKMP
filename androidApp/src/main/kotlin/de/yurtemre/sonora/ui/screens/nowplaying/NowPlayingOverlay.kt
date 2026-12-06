@@ -12,9 +12,12 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,6 +49,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalResources
 import de.yurtemre.sonora.shared.jam.MAX_JAM_QUEUE
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.flowOf
+import de.yurtemre.sonora.shared.library.DurationFormat
+import de.yurtemre.sonora.shared.library.notes.LinerNote
+import de.yurtemre.sonora.shared.library.notes.LinerNotes
+import de.yurtemre.sonora.shared.repo.api.LinerNoteRepository
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.navigation3.runtime.NavKey
@@ -264,13 +272,40 @@ fun NowPlayingOverlay(
 @Composable
 private fun LiveSeekBar(vm: NowPlayingViewModel, durationMs: Long, isPlaying: Boolean) {
     val position by vm.positionMs.collectAsStateWithLifecycle(0L)
+    val duration = maxOf(durationMs, position)
+    // Liner notes (D-93): private ticks at the note positions; the player's positions are clip-relative.
+    val notesRepo = koinInject<LinerNoteRepository>()
+    val player by vm.player.collectAsStateWithLifecycle()
+    val songId = player.currentSong?.id
+    val notes by remember(songId) {
+        if (songId == null || songId < 0) flowOf(emptyList<LinerNote>()) else notesRepo.notes(songId)
+    }.collectAsStateWithLifecycle(emptyList())
+    val clipStart = player.clipStartMs.coerceAtLeast(0L)
+    val ticks = remember(notes, duration, clipStart) { LinerNotes.ticks(notes, clipStart + duration, clipStart) }
+    var shown by remember(songId) { mutableStateOf<LinerNote?>(null) }
     WavySeekBar(
         positionMs = position,
-        durationMs = maxOf(durationMs, position),
+        durationMs = duration,
         isPlaying = isPlaying,
         onSeek = vm::seekTo,
         modifier = Modifier.fillMaxWidth(),
+        markers = ticks,
+        onMarkerClick = { id -> shown = notes.firstOrNull { it.id == id } },
     )
+    shown?.let { note ->
+        val time = DurationFormat.clockMs(note.positionMs)
+        AlertDialog(
+            onDismissRequest = { shown = null },
+            title = { Text(stringResource(R.string.notes_tick_title, time)) },
+            text = { Text(note.text) },
+            confirmButton = {
+                TextButton(onClick = { vm.seekTo(LinerNotes.clipRelativeMs(note.positionMs, clipStart).coerceAtLeast(0L)); shown = null }) {
+                    Text(stringResource(R.string.notes_jump))
+                }
+            },
+            dismissButton = { TextButton(onClick = { shown = null }) { Text(stringResource(R.string.notes_close)) } },
+        )
+    }
 }
 
 /** A Jam guest's position without seeking. */
