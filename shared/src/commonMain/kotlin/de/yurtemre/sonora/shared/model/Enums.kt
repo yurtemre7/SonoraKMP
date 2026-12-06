@@ -110,7 +110,7 @@ enum class SongSort(override val storageName: String) : StorageEnum {
 }
 
 enum class AlbumSort(override val storageName: String) : StorageEnum {
-    Name("name"), Artist("artist"), Tracks("tracks"), Recent("recent");
+    Name("name"), Artist("artist"), Tracks("tracks"), Recent("recent"), Colour("colour");
 
     companion object {
         fun fromStorage(value: String?): AlbumSort = enumFromStorage(value, Name)

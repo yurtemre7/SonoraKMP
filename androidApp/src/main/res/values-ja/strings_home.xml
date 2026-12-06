@@ -24,4 +24,24 @@
     <string name="home_action_settings">設定</string>
     <string name="home_title">ホーム</string>
     <string name="home_recommended">おすすめ</string>
+    <string name="home_sort_opt_colour">ジャケットの色</string>
+    <string name="colour_crate_rail">ジャケットの色でアルバムを絞り込む</string>
+    <string name="colour_crate_all">すべての色</string>
+    <plurals name="colour_crate_chip">
+        <item quantity="other">%1$s、アルバム%2$d枚</item>
+    </plurals>
+    <string name="colour_crate_red">赤</string>
+    <string name="colour_crate_orange">オレンジ</string>
+    <string name="colour_crate_yellow">黄</string>
+    <string name="colour_crate_lime">黄緑</string>
+    <string name="colour_crate_green">緑</string>
+    <string name="colour_crate_mint">ミント</string>
+    <string name="colour_crate_cyan">シアン</string>
+    <string name="colour_crate_sky">空色</string>
+    <string name="colour_crate_blue">青</string>
+    <string name="colour_crate_violet">紫</string>
+    <string name="colour_crate_magenta">マゼンタ</string>
+    <string name="colour_crate_pink">ピンク</string>
+    <string name="colour_crate_neutral">グレーと黒</string>
+    <string name="colour_crate_none">色は未取得</string>
 </resources>

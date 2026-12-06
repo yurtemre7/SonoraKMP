@@ -24,4 +24,25 @@
     <string name="home_action_settings">Ayarlar</string>
     <string name="home_title">Ana sayfa</string>
     <string name="home_recommended">Senin için</string>
+    <string name="home_sort_opt_colour">Kapak rengi</string>
+    <string name="colour_crate_rail">Albümleri kapak rengine göre süz</string>
+    <string name="colour_crate_all">Tüm renkler</string>
+    <plurals name="colour_crate_chip">
+        <item quantity="one">%1$s, %2$d albüm</item>
+        <item quantity="other">%1$s, %2$d albüm</item>
+    </plurals>
+    <string name="colour_crate_red">Kırmızı</string>
+    <string name="colour_crate_orange">Turuncu</string>
+    <string name="colour_crate_yellow">Sarı</string>
+    <string name="colour_crate_lime">Limon yeşili</string>
+    <string name="colour_crate_green">Yeşil</string>
+    <string name="colour_crate_mint">Nane</string>
+    <string name="colour_crate_cyan">Camgöbeği</string>
+    <string name="colour_crate_sky">Gök mavisi</string>
+    <string name="colour_crate_blue">Mavi</string>
+    <string name="colour_crate_violet">Mor</string>
+    <string name="colour_crate_magenta">Macenta</string>
+    <string name="colour_crate_pink">Pembe</string>
+    <string name="colour_crate_neutral">Gri ve siyah</string>
+    <string name="colour_crate_none">Henüz renk yok</string>
 </resources>
