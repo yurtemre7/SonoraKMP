@@ -34,9 +34,9 @@ runs:
       id: cache
       uses: actions/cache/restore@v5
       with:
-        key: gradle-${{ runner.os }}-${{ inputs.name }}-v2-${{ hashFiles('gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties', '**/*.gradle.kts', 'gradle.properties') }}
+        key: gradle-${{ runner.os }}-${{ inputs.name }}-v3-${{ hashFiles('gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties', '**/*.gradle.kts') }}
         # Keep this list identical to gradle-cache-save (the cache version is derived from it).
-        # Bump -v2- when the list changes, otherwise an exact hit on the old entry never re-saves.
+        # Bump -v3- when the list changes, otherwise an exact hit on the old entry never re-saves.
         path: |
           ~/.gradle/caches/modules-2
           ~/.gradle/caches/jars-*

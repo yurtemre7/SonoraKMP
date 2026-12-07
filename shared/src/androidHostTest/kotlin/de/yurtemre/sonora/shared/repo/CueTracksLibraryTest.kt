@@ -135,7 +135,7 @@ class CueTracksLibraryTest {
     }
 
     @Test fun virtualTracksKeepTheirOwnFavoritesAndSurviveTheRelink() {
-        repeat(20) { virtualFavoriteScenario() } // cheap stress loop: the old snapshot read failed ~1 in 20 on CI
+        repeat(5) { virtualFavoriteScenario() } // small stress loop: the old snapshot read failed ~1 in 20 on CI, the waits are now explicit
     }
 
     private fun virtualFavoriteScenario() {

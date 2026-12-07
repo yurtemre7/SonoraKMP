@@ -23,13 +23,11 @@ class SpeedLengthTest {
     }
 
     @Test
-    fun normalSpeedIsUnchanged() = assertTrue(SpeedLength.of(180_000, 1f)!!.isUnchanged)
-
-    @Test
-    fun subSecondDifferenceCountsAsUnchanged() = assertTrue(SpeedLength.of(60_000, 1.005f)!!.isUnchanged)
-
-    @Test
-    fun clearDifferenceIsAChange() = assertFalse(SpeedLength.of(180_000, 1.05f)!!.isUnchanged)
+    fun onlyAClearDifferenceCountsAsAChange() {
+        assertTrue(SpeedLength.of(180_000, 1f)!!.isUnchanged)
+        assertTrue(SpeedLength.of(60_000, 1.005f)!!.isUnchanged) // sub-second difference
+        assertFalse(SpeedLength.of(180_000, 1.05f)!!.isUnchanged)
+    }
 
     @Test
     fun unknownLengthOrBadSpeedGivesNull() {
