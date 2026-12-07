@@ -38,8 +38,11 @@ components. See [docs/DESIGN.md](docs/DESIGN.md).
 - Statistics dashboard, a listening diary (heat grid, streaks, CSV/JSON export) and a collector's ledger that
   reports duplicates, track gaps, missing artwork and more (read-only)
 - A weekly mix that refreshes every week from what you play, with a countdown, a "why this?" reason and one-tap save as a playlist
-- Edit tags for one song or a batch, with optional cover embedding from a local image
+- Edit tags for one song or a batch, with optional cover embedding from a local image; look up an album online
+  (MusicBrainz) and optionally embed its Cover Art Archive cover or save it as `folder.jpg` (opt-in, nothing is written
+  until you confirm)
 - Synced `.lrc` and plain `.txt` lyrics (word-level highlight for enhanced LRC), or lyrics embedded in the file's tags
+  (including synced ID3 `SYLT`); share a single lyric line as a card image
 - Cue points and liner notes per song, and embedded chapters in Song info
 - Album "record mode" with Side A and B; CUE sheets as virtual tracks (Beta, off by default)
 
@@ -52,6 +55,8 @@ components. See [docs/DESIGN.md](docs/DESIGN.md).
   crossfeed and per-output audio profiles; speed and pitch presets from slowed to nightcore
 - Sleep timer with "finish this song", stop after a number of songs or at the end of the album, and a fade-out
 - Remembers the position of long tracks; quick settings tile; Now Playing with configurable action buttons and backdrops
+- Tempo (BPM) and energy estimated on the device while charging and idle, for BPM and energy smart-playlist rules and
+  a "similar-energy queue" from any song (estimates, never written to your files)
 - Smart shuffle (optional): plays songs you skip less and favourites more, and avoids the same artist twice in a row
 - Jam: play the same queue on up to 8 phones on the same Wi-Fi at once, each from its own library; guests join with
   a 6-digit code or a QR code, no internet or account needed ([how it works](docs/JAM.md)); a session recap,

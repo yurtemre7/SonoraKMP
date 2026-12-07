@@ -39,6 +39,11 @@ experimental or beta are off by default.
 - **audio:** Per-output audio profiles (EQ, crossfeed, preamp and volume cap per headphone, speaker or Bluetooth device)
 - **sleep-timer:** Stop at the end of the album
 - **lyrics:** Word-level highlight for enhanced LRC
+- **lyrics:** Read synced lyrics embedded in MP3 files (ID3 `SYLT`, millisecond timestamps only); they rank after a sidecar `.lrc` and before the plain embedded lyrics
+- **lyrics:** Long-press a synced lyric line for "Replay from here" or to share that one line as a card image (never a whole lyric; a line fetched from LRCLIB carries a "Lyrics: LRCLIB" credit)
+- **playback:** Headset buttons (Settings › Playback › Interruptions › Headset buttons): remap double and triple press to next, previous, forward 30 s, back 10 s or nothing; one press stays play/pause. With both on Default nothing changes. A remapped single press waits about 350 ms to see if more presses follow
+- **playback:** "Show Bluetooth details" on a Bluetooth output (Output profiles and Song info) lists the link type and the sample rates, encodings and channel counts that Android reports. Asks for the optional `BLUETOOTH_CONNECT` permission (Android 12 and newer) after an explanation, only on tap. The active codec is not shown
+- **audio:** Estimate tempo (BPM) and energy for each song on the device in the same pass as the loudness scan (charging and idle only, nothing written to your files); shown in Song info, usable as BPM and Energy fields in smart playlist rules, and a "Start a similar-energy queue" action in the song menu. The loudness switch is now worded "Analyse loudness and tempo while charging and idle" (same setting, on by default). Estimates can be off by an octave or on music without a steady pulse
 - **stats:** Listening diary with a year heat grid, streaks, "On this day", per-day forgetting, retention choice and CSV or JSON export
 - **stats:** Collector's ledger: a read-only library health report (duplicates, split albums, track gaps, missing artwork, low bitrate, no ReplayGain, lyrics coverage)
 - **jam:** Common ground (opt-in, off in every new Jam): phones that opt in compare salted hashes of title and artist over the encrypted Jam channel and show "Songs we all have" with a "Queue them all" action; no titles or artists are sent
@@ -88,7 +93,7 @@ experimental or beta are off by default.
 
 ### Not yet device-tested
 
-Everything above was verified by unit tests and CI only. Open questions include the All files access flow on different Android versions and phone makers, renaming, moving and deleting on an SD card, mixtape transfer between two phones, audible quality of the gain stage, parametric EQ, crossfeed and output profiles, cue clipping accuracy, alarm behaviour under Doze and OEM battery killers, Common ground with real phones, the visualizer timing, AIFF and FFmpeg playback on hardware, the overlapping crossfade, and the look of new screens.
+Everything above was verified by unit tests and CI only. Open questions include real headset multi-tap timing and what Android reports for Bluetooth outputs, a real SYLT-tagged MP3 and the lyric card's look in Japanese and Turkish, the accuracy of BPM and energy estimates and their battery cost, the album lookup flow with real MusicBrainz and Cover Art Archive answers and `folder.jpg` on an SD card, the All files access flow on different Android versions and phone makers, renaming, moving and deleting on an SD card, mixtape transfer between two phones, audible quality of the gain stage, parametric EQ, crossfeed and output profiles, cue clipping accuracy, alarm behaviour under Doze and OEM battery killers, Common ground with real phones, the visualizer timing, AIFF and FFmpeg playback on hardware, the overlapping crossfade, and the look of new screens.
 
 ### Tests
 
