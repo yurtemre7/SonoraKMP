@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_headset_buttons_header">ヘッドセットのボタン</string>
+    <string name="settings_headset_buttons_note">1回押すと再生・一時停止は今までどおりです。2回と3回押したときの動作を選べます。長押しは無視されます。両方が「標準」のときはAndroidが従来どおり処理し、それ以外では1回押しの後に少し待って続けて押されるか確認します。</string>
+    <string name="settings_headset_double">2回押し</string>
+    <string name="settings_headset_triple">3回押し</string>
+    <string name="headset_action_default_next">標準（次の曲）</string>
+    <string name="headset_action_default_previous">標準（前の曲）</string>
+    <string name="headset_action_next">次の曲</string>
+    <string name="headset_action_previous">前の曲</string>
+    <string name="headset_action_seek_forward">30秒進む</string>
+    <string name="headset_action_seek_back">10秒戻る</string>
+    <string name="headset_action_nothing">何もしない</string>
+
+    <string name="bt_details_show">Bluetoothの詳細を表示</string>
+    <string name="bt_details_show_subtitle">この出力についてAndroidが報告する内容</string>
+    <string name="bt_details_group">Bluetooth出力</string>
+    <string name="bt_details_rationale_title">Bluetoothの詳細を表示しますか？</string>
+    <string name="bt_details_rationale_body">Bluetooth機器が報告する内容を表示するには、接続中のBluetooth機器をSonoraKMPが読み取れるようAndroidに許可する必要があります（付近のデバイスの権限）。データはどこにも送信されず、他の用途にも使われません。許可しなくても再生はこれまでどおり動作し、この項目は非表示のままです。</string>
+    <string name="bt_details_rationale_continue">続ける</string>
+    <string name="bt_details_link">接続方式</string>
+    <string name="bt_details_link_a2dp">Bluetooth A2DP</string>
+    <string name="bt_details_link_le">Bluetooth LE オーディオ</string>
+    <string name="bt_details_link_hearing_aid">Bluetooth補聴器</string>
+    <string name="bt_details_sample_rates">サンプルレート</string>
+    <string name="bt_details_encodings">エンコーディング</string>
+    <string name="bt_details_channels">チャンネル数</string>
+    <string name="bt_details_not_reported">報告なし</string>
+    <string name="bt_details_not_connected">現在は接続されていません。</string>
+    <string name="bt_details_note">Androidが報告した内容です。使用中のコーデック（SBC、AAC、LDACなど）はAndroidから取得できないため表示しません。</string>
+    <string name="settings_perm_bluetooth_title">Bluetoothデバイス</string>
+    <string name="settings_perm_bluetooth_body">Android 12以降：「Bluetoothの詳細を表示」をタップしたときだけ、説明のあとに確認します。接続中のBluetooth出力が報告する内容（サンプルレート、エンコーディング、チャンネル）を表示するために使います。再生やその他の機能は許可なしで動作し、データはどこにも送信されません。</string>
+</resources>

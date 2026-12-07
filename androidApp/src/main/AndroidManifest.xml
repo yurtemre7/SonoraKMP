@@ -17,6 +17,10 @@
     <uses-permission
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="29" />
+    <!-- Bluetooth output details (ROADMAP 34): a runtime permission on API 31+, asked only when the user taps
+         "Show Bluetooth details", with an in-app rationale. Declined or absent, the details stay hidden. Older
+         versions need no permission for the public AudioDeviceInfo data this reads. -->
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 

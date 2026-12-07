@@ -10,7 +10,15 @@ import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.VolumeDown
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import de.yurtemre.sonora.permissions.BluetoothDetailsRationale
+import de.yurtemre.sonora.permissions.detailRows
+import de.yurtemre.sonora.permissions.rememberBluetoothDetails
+import de.yurtemre.sonora.playback.BluetoothOutputInfo
+import java.util.Locale
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.yurtemre.sonora.R
@@ -50,6 +58,14 @@ fun SettingsOutputProfilesRoute(onBack: () -> Unit) {
     val global by settingsRepo.settings.collectAsStateWithLifecycle(AppSettings())
     val scope = rememberCoroutineScope()
     fun save(profile: OutputProfile) { scope.launch { repo.save(profile) } }
+    val context = LocalContext.current
+    val resources = LocalResources.current
+    val bluetooth = rememberBluetoothDetails()
+    BluetoothDetailsRationale(bluetooth)
+    // Read when the details are shown (the connected outputs can change while the page is open; reopen to refresh).
+    val connectedBluetooth = remember(bluetooth.shown, state.known) {
+        if (bluetooth.shown) BluetoothOutputInfo.connected(context) else emptyList()
+    }
 
     SettingsScaffold(stringResource(R.string.output_profiles_title), onBack) {
         item(key = "note") {
@@ -75,6 +91,27 @@ fun SettingsOutputProfilesRoute(onBack: () -> Unit) {
                     },
                     icon = kindIcon(output), subtitle = kindLabel(output),
                 )
+            }
+            if (OutputProfileController.kindOf(output.type) == OutputKind.Bluetooth) {
+                if (!bluetooth.shown) {
+                    item(key = "bt_${output.key}") {
+                        SettingsRow(
+                            stringResource(R.string.bt_details_show), icon = Icons.Rounded.BluetoothAudio,
+                            subtitle = stringResource(R.string.bt_details_show_subtitle),
+                            onClick = { bluetooth.request() },
+                        )
+                    }
+                } else {
+                    val info = connectedBluetooth.firstOrNull { it.type == output.type && it.name == output.name }
+                    if (info == null) {
+                        item(key = "bt_${output.key}") { SettingsNote(stringResource(R.string.bt_details_not_connected)) }
+                    } else {
+                        info.detailRows(resources, Locale.getDefault()).forEachIndexed { i, (label, value) ->
+                            item(key = "bt_${output.key}_$i") { SettingsRow(label, subtitle = value) }
+                        }
+                        item(key = "bt_${output.key}_note") { SettingsNote(stringResource(R.string.bt_details_note)) }
+                    }
+                }
             }
             if (profile != null && profile.enabled) {
                 item(key = "eq_${output.key}") {

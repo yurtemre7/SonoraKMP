@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_headset_buttons_header">Headset buttons</string>
+    <string name="settings_headset_buttons_note">One press still plays or pauses. Choose what two and three presses do. Long presses are ignored. With both on Default, Android handles the button as usual; otherwise a single press waits a moment to see whether more follow.</string>
+    <string name="settings_headset_double">Double press</string>
+    <string name="settings_headset_triple">Triple press</string>
+    <string name="headset_action_default_next">Default (next song)</string>
+    <string name="headset_action_default_previous">Default (previous song)</string>
+    <string name="headset_action_next">Next song</string>
+    <string name="headset_action_previous">Previous song</string>
+    <string name="headset_action_seek_forward">Forward 30 seconds</string>
+    <string name="headset_action_seek_back">Back 10 seconds</string>
+    <string name="headset_action_nothing">Do nothing</string>
+
+    <string name="bt_details_show">Show Bluetooth details</string>
+    <string name="bt_details_show_subtitle">What Android reports about this output</string>
+    <string name="bt_details_group">Bluetooth output</string>
+    <string name="bt_details_rationale_title">Show Bluetooth details?</string>
+    <string name="bt_details_rationale_body">To show what your Bluetooth device reports, Android needs to let SonoraKMP read connected Bluetooth devices (Nearby devices permission). Nothing is sent anywhere and nothing else uses it. Without it, playback works as before and this section stays hidden.</string>
+    <string name="bt_details_rationale_continue">Continue</string>
+    <string name="bt_details_link">Connection</string>
+    <string name="bt_details_link_a2dp">Bluetooth A2DP</string>
+    <string name="bt_details_link_le">Bluetooth LE Audio</string>
+    <string name="bt_details_link_hearing_aid">Bluetooth hearing aid</string>
+    <string name="bt_details_sample_rates">Sample rates</string>
+    <string name="bt_details_encodings">Encodings</string>
+    <string name="bt_details_channels">Channel counts</string>
+    <string name="bt_details_not_reported">Not reported</string>
+    <string name="bt_details_not_connected">Not connected right now.</string>
+    <string name="bt_details_note">Reported by Android. The codec in use (SBC, AAC, LDAC and so on) is not exposed by Android, so it is not shown.</string>
+    <string name="settings_perm_bluetooth_title">Bluetooth devices</string>
+    <string name="settings_perm_bluetooth_body">Android 12 and newer: asked only when you tap Show Bluetooth details, after an explanation. It lets SonoraKMP show what a connected Bluetooth output reports (sample rates, encodings, channels). Playback and everything else work without it, and nothing is sent anywhere.</string>
+</resources>

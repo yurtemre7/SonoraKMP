@@ -112,6 +112,8 @@ class SettingsTest {
             check("parametricEqProfile=null", null, ::setParametricEqProfile) { it.parametricEqProfile }
             check("crossfeedStrength", CrossfeedStrength.High, ::setCrossfeedStrength) { it.crossfeedStrength }
             check("crossfeedHeadphonesOnly", false, ::setCrossfeedHeadphonesOnly) { it.crossfeedHeadphonesOnly }
+            check("headsetDoublePress", HeadsetAction.SeekForward, ::setHeadsetDoublePress) { it.headsetDoublePress }
+            check("headsetTriplePress", HeadsetAction.Nothing, ::setHeadsetTriplePress) { it.headsetTriplePress }
             check("filterTitleFeatures", true, ::setFilterTitleFeatures) { it.filterTitleFeatures }
             check("filterTitleArtist", true, ::setFilterTitleArtist) { it.filterTitleArtist }
             check("filterTitleVideoTags", true, ::setFilterTitleVideoTags) { it.filterTitleVideoTags }
