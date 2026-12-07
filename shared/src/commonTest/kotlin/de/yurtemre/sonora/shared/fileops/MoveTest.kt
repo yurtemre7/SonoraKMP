@@ -67,7 +67,7 @@ class MoveTest {
     }
 
     @Test fun refusesSameFolderMissingDestinationAndMissingSource() {
-        val fs = FakeFileOps("/sd/a/x.mp3" to "1").apply { dirs += "/sd/b" }
+        val fs = FakeFileOps("/sd/a/x.mp3" to "1").apply { dirs += "/sd/b"; dirs += "/sd/a" }
         assertEquals(MovePlanResult.Refused(MoveProblem.SameFolder), MovePlanner.plan(listOf("/sd/a/x.mp3"), "/sd/a", fs))
         assertEquals(MovePlanResult.Refused(MoveProblem.DestinationMissing), MovePlanner.plan(listOf("/sd/a/x.mp3"), "/sd/nope", fs))
         assertEquals(MovePlanResult.Refused(MoveProblem.SourceMissing), MovePlanner.plan(listOf("/sd/a/gone.mp3"), "/sd/b", fs))
