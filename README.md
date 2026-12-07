@@ -28,7 +28,10 @@ components. See [docs/DESIGN.md](docs/DESIGN.md).
 **Library**
 - Plays the music on your device (MediaStore), or a folder you pick; exclude folders, short tracks and `.nomedia` folders
 - Songs, albums, artists and playlists, with search and per-tab sorting; pinch to zoom the album grid, sort albums by
-  cover colour (Colour crate) and a read-only folder browser
+  cover colour (Colour crate) and a folder browser
+- Folder browser with rename, move and delete for songs (multi-select too): deletes go to an app trash with Undo and
+  a 30-day *Recently deleted* list, and favorites, playlists, ratings, stats, cue points and liner notes follow the
+  file. Needs All files access (see Permissions); whole folders cannot be renamed, moved or deleted
 - Playlists with drag-to-reorder and M3U import/export (optionally relative paths); save the current queue as a playlist
 - Favourites, 5-star ratings, rule-based smart playlists, smart lists (recently added, never played, most played) you can
   save as playlists, and a "Dust off" section on Home
@@ -68,6 +71,10 @@ components. See [docs/DESIGN.md](docs/DESIGN.md).
 - Backup and restore to a JSON file (compatible with Flutter Sonora backups)
 - Device sync: send songs, lyrics, covers, playlists, favorites, settings and
   stats to another phone on the same Wi-Fi with a 6-digit code or a QR code (one way, encrypted)
+- Mixtape: gift one playlist to another phone with *Send as mixtape* in the playlist menu. It uses the same
+  encrypted, one-way pairing as Device sync, but only that playlist's song files are served, with a sleeve card
+  (title, note, from). The receiver sees a confirm screen first and nothing is written until they tap Receive; the
+  songs land in `Mixtapes/<playlist>/` and one new playlist is added
 - Light, dark and pitch-black themes; Material You, album-art or custom colours
 - English, Japanese and Turkish, with a per-app language setting
 - Updates itself from GitHub releases, with checksum verification and a
@@ -76,14 +83,14 @@ components. See [docs/DESIGN.md](docs/DESIGN.md).
 ## Permissions
 
 SonoraKMP asks only for what it uses: audio files (the folder you pick), optional file access to rename, move or delete
-songs in Folders (**All files access** on Android 11 and newer, write access on older versions; asked only when you
-tap Rename, Move or Delete, with an explanation first; deleted songs wait 30 days in Settings → Library → Recently deleted;
+songs in Folders (`MANAGE_EXTERNAL_STORAGE`, shown as **All files access**, on Android 11 and newer, and
+`WRITE_EXTERNAL_STORAGE` on Android 10 and older; asked only when you tap Rename, Move or Delete, with an explanation first; deleted songs wait 30 days in Settings → Library → Recently deleted;
 SonoraKMP never changes a file unless you ask, and everything else works without it), notifications for playback controls,
 the internet for update checks and the optional online features (see Privacy), the camera only while the QR scanner
 for Jam and Device sync is open (never to take or save photos; you can type the code instead), an optional battery
 optimisation exemption (Settings → Playback → Keep playback alive), optional boot-complete and full-screen
 notification access for the wake-up alarm (so it survives a reboot and can show over the lock screen; no exact-alarm
-permission), and (only when you update) permission to hand the download to Android's installer. **Jam** and **Device sync** talk to other phones on your Wi-Fi (an optional "Find nearby devices in the background" switch, on by default, only searches while the app is open), so on Android 17 and
+permission), and (only when you update) permission to hand the download to Android's installer. **Jam**, **Device sync** and mixtapes talk to other phones on your Wi-Fi (an optional "Find nearby devices in the background" switch, on by default, only searches while the app is open), so on Android 17 and
 later they ask for **local network access** before they start (Wi-Fi multicast is used for discovery on every
 version). Without it neither feature runs; music playback is unaffected. Nothing leaves your Wi-Fi. The full list is
 in *Settings → Privacy*.
