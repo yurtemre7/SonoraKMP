@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_headset_buttons_header">Kulaklık düğmeleri</string>
+    <string name="settings_headset_buttons_note">Tek basış yine oynatır veya duraklatır. İki ve üç basışın ne yapacağını seçin. Uzun basışlar yok sayılır. İkisi de Varsayılan ise düğmeyi Android her zamanki gibi işler; aksi halde tek basış, devamının gelip gelmediğini görmek için kısa bir süre bekler.</string>
+    <string name="settings_headset_double">Çift basış</string>
+    <string name="settings_headset_triple">Üç basış</string>
+    <string name="headset_action_default_next">Varsayılan (sonraki şarkı)</string>
+    <string name="headset_action_default_previous">Varsayılan (önceki şarkı)</string>
+    <string name="headset_action_next">Sonraki şarkı</string>
+    <string name="headset_action_previous">Önceki şarkı</string>
+    <string name="headset_action_seek_forward">30 saniye ileri</string>
+    <string name="headset_action_seek_back">10 saniye geri</string>
+    <string name="headset_action_nothing">Hiçbir şey yapma</string>
+
+    <string name="bt_details_show">Bluetooth ayrıntılarını göster</string>
+    <string name="bt_details_show_subtitle">Android\'in bu çıkış hakkında bildirdikleri</string>
+    <string name="bt_details_group">Bluetooth çıkışı</string>
+    <string name="bt_details_rationale_title">Bluetooth ayrıntıları gösterilsin mi?</string>
+    <string name="bt_details_rationale_body">Bluetooth cihazınızın bildirdiklerini göstermek için Android\'in SonoraKMP\'nin bağlı Bluetooth cihazlarını okumasına izin vermesi gerekir (Yakındaki cihazlar izni). Hiçbir yere bir şey gönderilmez ve başka hiçbir şey bunu kullanmaz. İzin vermezseniz oynatma eskisi gibi çalışır ve bu bölüm gizli kalır.</string>
+    <string name="bt_details_rationale_continue">Devam</string>
+    <string name="bt_details_link">Bağlantı</string>
+    <string name="bt_details_link_a2dp">Bluetooth A2DP</string>
+    <string name="bt_details_link_le">Bluetooth LE Audio</string>
+    <string name="bt_details_link_hearing_aid">Bluetooth işitme cihazı</string>
+    <string name="bt_details_sample_rates">Örnekleme hızları</string>
+    <string name="bt_details_encodings">Kodlamalar</string>
+    <string name="bt_details_channels">Kanal sayıları</string>
+    <string name="bt_details_not_reported">Bildirilmedi</string>
+    <string name="bt_details_not_connected">Şu anda bağlı değil.</string>
+    <string name="bt_details_note">Android tarafından bildirilir. Kullanılan codec (SBC, AAC, LDAC vb.) Android tarafından sunulmadığı için gösterilmez.</string>
+    <string name="settings_perm_bluetooth_title">Bluetooth cihazları</string>
+    <string name="settings_perm_bluetooth_body">Android 12 ve üstü: yalnızca Bluetooth ayrıntılarını göster\'e dokunduğunuzda, bir açıklamanın ardından istenir. Bağlı bir Bluetooth çıkışının bildirdiklerini (örnekleme hızları, kodlamalar, kanallar) göstermeye yarar. Oynatma ve diğer her şey bu izin olmadan çalışır; hiçbir yere bir şey gönderilmez.</string>
+</resources>
