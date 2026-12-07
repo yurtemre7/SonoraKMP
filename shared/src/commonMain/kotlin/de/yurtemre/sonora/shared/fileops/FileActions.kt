@@ -17,6 +17,14 @@ sealed interface RenameResult {
     data object Failed : RenameResult
 }
 
+sealed interface MoveResult {
+    /** [oldToNew] lists every file that moved (songs, CUE sheets, covers). */
+    data class Done(val oldToNew: Map<String, String>) : MoveResult
+    data class Refused(val reason: Refusal) : MoveResult
+    data class Problem(val problem: MoveProblem) : MoveResult
+    data object Failed : MoveResult
+}
+
 sealed interface DeleteResult {
     data class Done(val entries: List<TrashEntry>) : DeleteResult
     data class Refused(val reason: Refusal) : DeleteResult
@@ -57,6 +65,25 @@ class FileActions(
             return RenameResult.Failed
         }
         return RenameResult.Done(map)
+    }
+
+    /** Moves [songs] with their CUE sheets and covers into the existing folder [destDir]; all or nothing. */
+    suspend fun move(songs: List<Song>, destDir: String, context: FileOpContext): MoveResult {
+        FileOpGuard.check(songs.map { it.filePath }, context)?.let { return MoveResult.Refused(it) }
+        if (songs.any { CueVirtualSongs.isVirtual(it.id) }) return MoveResult.Refused(Refusal.VirtualTrack)
+        val plan = when (val r = MovePlanner.plan(songs.map { it.filePath }, destDir, fs)) {
+            is MovePlanResult.Refused -> return MoveResult.Problem(r.problem)
+            is MovePlanResult.Ready -> r.plan
+        }
+        val map = MoveExecutor.run(plan, fs) ?: return MoveResult.Failed
+        try {
+            remapper.remap(map)
+        } catch (t: Throwable) {
+            MoveExecutor.undo(map, fs)
+            if (t is kotlinx.coroutines.CancellationException) throw t
+            return MoveResult.Failed
+        }
+        return MoveResult.Done(map)
     }
 
     /** Moves [songs] (with their CUE sheets) to the app trash. Virtual CUE tracks are refused. */

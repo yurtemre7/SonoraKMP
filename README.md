@@ -75,9 +75,9 @@ components. See [docs/DESIGN.md](docs/DESIGN.md).
 
 ## Permissions
 
-SonoraKMP asks only for what it uses: audio files (the folder you pick), optional file access to rename or delete
+SonoraKMP asks only for what it uses: audio files (the folder you pick), optional file access to rename, move or delete
 songs in Folders (**All files access** on Android 11 and newer, write access on older versions; asked only when you
-tap Rename or Delete, with an explanation first; deleted songs wait 30 days in Settings → Library → Recently deleted;
+tap Rename, Move or Delete, with an explanation first; deleted songs wait 30 days in Settings → Library → Recently deleted;
 SonoraKMP never changes a file unless you ask, and everything else works without it), notifications for playback controls,
 the internet for update checks and the optional online features (see Privacy), the camera only while the QR scanner
 for Jam and Device sync is open (never to take or save photos; you can type the code instead), an optional battery

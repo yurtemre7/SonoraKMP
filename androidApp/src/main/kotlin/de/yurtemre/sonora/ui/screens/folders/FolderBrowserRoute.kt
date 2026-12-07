@@ -1,6 +1,8 @@
 package de.yurtemre.sonora.ui.screens.folders
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -14,6 +16,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.DriveFileMove
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.MoreVert
@@ -54,10 +57,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import de.yurtemre.sonora.R
 import de.yurtemre.sonora.files.FileService
+import de.yurtemre.sonora.shared.platform.TreeUriPaths
+import de.yurtemre.sonora.ui.components.rememberSelectionState
 import de.yurtemre.sonora.permissions.StorageAccessRationale
 import de.yurtemre.sonora.permissions.rememberStorageAccess
 import de.yurtemre.sonora.playback.api.PlaybackConnection
 import de.yurtemre.sonora.shared.fileops.DeleteResult
+import de.yurtemre.sonora.shared.fileops.MoveResult
 import de.yurtemre.sonora.shared.fileops.Refusal
 import de.yurtemre.sonora.shared.fileops.RenameResult
 import de.yurtemre.sonora.shared.fileops.RestoreResult
@@ -92,7 +98,7 @@ private data class FolderView(
 /**
  * Library > Folders (UI-39): the folder tree derived from the song paths, so it needs no storage permission. Folders
  * open in place (system back goes up one level); play, shuffle and queue work on a folder with everything below it.
- * A song's sheet also offers Rename and Delete (files only, one song at a time): they need file access (asked with an
+ * Long-press selects songs (multi-select bar: Rename for one, Move, Delete); a song's sheet also offers Rename, Move and Delete (files only): they need file access (asked with an
  * in-app rationale), refuse the playing song, and Delete moves the file to Recently deleted with an Undo snackbar.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -108,7 +114,16 @@ fun FolderBrowserRoute(startPath: String, onBack: () -> Unit, onNavigate: (NavKe
     val resources = LocalResources.current
     val files: FileService = koinInject()
     var renameTarget by remember { mutableStateOf<Song?>(null) }
-    var deleteTarget by remember { mutableStateOf<Song?>(null) }
+    var deleteTargets by remember { mutableStateOf<List<Song>?>(null) }
+    var moveTargets by remember { mutableStateOf<List<Song>?>(null) }
+    var moveDest by remember { mutableStateOf<String?>(null) }
+    var pendingMove by remember { mutableStateOf<List<Song>?>(null) }
+    val selection = rememberSelectionState()
+    val folderLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        val picked = uri?.let { TreeUriPaths.treeUriToPath(it) }
+        if (picked != null) moveDest = picked
+        else if (uri != null) scope.launch { snackbar.showSnackbar(resources.getString(R.string.fileops_move_dest_missing)) }
+    }
     val access = rememberStorageAccess(onResult = { granted ->
         if (!granted) scope.launch { snackbar.showSnackbar(resources.getString(R.string.storage_access_denied)) }
     })
@@ -131,7 +146,7 @@ fun FolderBrowserRoute(startPath: String, onBack: () -> Unit, onNavigate: (NavKe
     }
     val v = view
     val atRoot = v == null || v.current == v.root
-    BackHandler(enabled = !atRoot) { v?.let { path = FolderBrowser.parentOf(it.current) } }
+    BackHandler(enabled = !atRoot && !selection.active) { v?.let { path = FolderBrowser.parentOf(it.current) } }
 
     // Items older than 30 days leave Recently deleted whenever the browser opens.
     LaunchedEffect(Unit) { files.trashed() }
@@ -170,15 +185,16 @@ fun FolderBrowserRoute(startPath: String, onBack: () -> Unit, onNavigate: (NavKe
         }
     }
 
-    fun runDelete(song: Song) {
+    fun runDelete(list: List<Song>) {
         scope.launch {
-            val result = files.delete(listOf(song))
+            val result = files.delete(list)
             val entries = when (result) {
                 is DeleteResult.Done -> result.entries
                 is DeleteResult.Partial -> result.entries
                 is DeleteResult.Refused -> emptyList()
             }
             if (entries.isNotEmpty()) {
+                selection.clear()
                 undoDelete(entries)
             } else if (result is DeleteResult.Refused && result.reason == Refusal.NoAccess) {
                 access.request()
@@ -187,6 +203,21 @@ fun FolderBrowserRoute(startPath: String, onBack: () -> Unit, onNavigate: (NavKe
             }
         }
     }
+
+    fun runMove(list: List<Song>, dest: String) {
+        scope.launch {
+            val result = files.move(list, dest)
+            if (result is MoveResult.Refused && result.reason == Refusal.NoAccess) {
+                access.request()
+            } else {
+                if (result is MoveResult.Done) selection.clear()
+                moveMessage(result, resources, list.size)?.let(::message)
+            }
+        }
+    }
+
+    /** Selected songs of the whole library (a selection can span folders after navigating). */
+    fun selectedSongs(): List<Song> = songs.orEmpty().filter { selection.isSelected(it.id) }
 
     fun queued(list: List<Song>, next: Boolean) {
         if (list.isEmpty()) return
@@ -218,6 +249,17 @@ fun FolderBrowserRoute(startPath: String, onBack: () -> Unit, onNavigate: (NavKe
             )
         },
         snackbarHost = { SnackbarHost(snackbar) },
+        bottomBar = {
+            if (selection.active) {
+                FileSelectionBar(
+                    selection = selection,
+                    onSelectAll = { selection.selectAll(v?.listing?.songs.orEmpty().map { it.id }) },
+                    onRename = { if (!access.granted) access.request() else selectedSongs().singleOrNull()?.let { renameTarget = it } },
+                    onMove = { if (!access.granted) access.request() else moveTargets = selectedSongs() },
+                    onDelete = { if (!access.granted) access.request() else deleteTargets = selectedSongs() },
+                )
+            }
+        },
     ) { padding ->
         when {
             v == null -> Box(Modifier.fillMaxSize().padding(padding))
@@ -251,9 +293,11 @@ fun FolderBrowserRoute(startPath: String, onBack: () -> Unit, onNavigate: (NavKe
                         artwork = song.artworkPath,
                         showArtwork = true,
                         isPlaying = player.currentSong?.id == song.id,
-                        onClick = { playback.playSong(song, v.listing.songs) },
-                        onLongClick = { actions.show(song) },
+                        selected = selection.isSelected(song.id),
+                        onClick = { if (!selection.onTap(song.id)) playback.playSong(song, v.listing.songs) },
+                        onLongClick = { selection.onLongPress(song.id) },
                         onMoreClick = { actions.show(song) },
+                        swipeEnabled = !selection.active,
                         swipeActions = de.yurtemre.sonora.ui.components.rememberQueueSwipeActions(song, snackbar),
                         modifier = Modifier.animateItem(),
                     )
@@ -263,6 +307,7 @@ fun FolderBrowserRoute(startPath: String, onBack: () -> Unit, onNavigate: (NavKe
     }
     val renameLabel = stringResource(R.string.fileops_action_rename)
     val deleteLabel = stringResource(R.string.fileops_action_delete)
+    val moveLabel = stringResource(R.string.fileops_action_move)
     val needsAccessText = stringResource(R.string.fileops_needs_access)
     val playingText = stringResource(R.string.fileops_playing_now)
     val virtualText = stringResource(R.string.fileops_virtual_track)
@@ -270,8 +315,28 @@ fun FolderBrowserRoute(startPath: String, onBack: () -> Unit, onNavigate: (NavKe
     renameTarget?.let { song ->
         RenameFileDialog(song, onDismiss = { renameTarget = null }, onConfirm = { name -> renameTarget = null; runRename(song, name) })
     }
-    deleteTarget?.let { song ->
-        DeleteFilesDialog(listOf(song), onDismiss = { deleteTarget = null }, onConfirm = { deleteTarget = null; runDelete(song) })
+    deleteTargets?.let { list ->
+        DeleteFilesDialog(list, onDismiss = { deleteTargets = null }, onConfirm = { deleteTargets = null; runDelete(list) })
+    }
+    moveTargets?.let { list ->
+        MoveDestinationDialog(
+            songs = songs.orEmpty(),
+            root = v?.root ?: "",
+            start = v?.current ?: "",
+            onChoose = { dest -> moveTargets = null; moveDest = dest; pendingMove = list },
+            onOther = { moveTargets = null; pendingMove = list; folderLauncher.launch(null) },
+            onDismiss = { moveTargets = null },
+        )
+    }
+    val pending = pendingMove
+    moveDest?.let { dest ->
+        if (pending != null) {
+            ConfirmMoveDialog(
+                count = pending.size, dest = dest,
+                onDismiss = { moveDest = null; pendingMove = null },
+                onConfirm = { moveDest = null; pendingMove = null; runMove(pending, dest) },
+            )
+        }
     }
     SongActionsHost(
         state = actions,
@@ -285,12 +350,15 @@ fun FolderBrowserRoute(startPath: String, onBack: () -> Unit, onNavigate: (NavKe
                 SongSheetAction(renameLabel, Icons.Rounded.Edit, enabled = renameReason == null, supporting = renameReason) {
                     if (!access.granted) access.request() else if (playing) message(playingText) else renameTarget = song
                 },
+                SongSheetAction(moveLabel, Icons.Rounded.DriveFileMove, enabled = deleteReason == null, supporting = deleteReason) {
+                    if (!access.granted) access.request() else if (deleteReason != null) message(deleteReason) else moveTargets = listOf(song)
+                },
                 SongSheetAction(deleteLabel, Icons.Rounded.DeleteOutline, destructive = true, enabled = deleteReason == null, supporting = deleteReason) {
-                    if (!access.granted) access.request() else if (deleteReason != null) message(deleteReason) else deleteTarget = song
+                    if (!access.granted) access.request() else if (deleteReason != null) message(deleteReason) else deleteTargets = listOf(song)
                 },
             )
         },
-        onSelect = {},
+        onSelect = { selection.onLongPress(it.id) },
         onGoToAlbum = { onNavigate(albumKeyOf(it)) },
         onGoToArtist = { onNavigate(artistKeyOf(it)) },
     )
