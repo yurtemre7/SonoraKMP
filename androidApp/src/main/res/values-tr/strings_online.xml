@@ -18,6 +18,4 @@
     <string name="online_metadata_sent">Aradığınız şarkıların sanatçı, albüm ve adı MusicBrainz\'e (MetaBrainz Foundation) gönderilir.</string>
     <string name="online_cover_art_title">Kapak resmi</string>
     <string name="online_cover_art_sent">Sürüm kimliği Cover Art Archive\'a gönderilir; görsel archive.org\'dan indirilir.</string>
-    <string name="online_listenbrainz_title">ListenBrainz scrobble</string>
-    <string name="online_listenbrainz_sent">Bir şarkıyı bitirdiğinizde adı, sanatçısı, albümü ve zamanı ListenBrainz hesabınıza gönderilir.</string>
 </resources>

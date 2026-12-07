@@ -87,9 +87,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import de.yurtemre.sonora.scrobble.ListenBrainzFlushWorker
-import de.yurtemre.sonora.shared.scrobble.ListenBrainzScrobbler
-import de.yurtemre.sonora.shared.scrobble.ScrobbleTrack
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 
@@ -100,7 +97,6 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
     private val library: LibraryRepository by inject()
     private val stats: StatsRepository by inject()
     private val cueRepo: CueRepository by inject()
-    private val scrobbler: ListenBrainzScrobbler by inject()
     private val stateStore: PlaybackStateStore by inject()
     private val outputRepo: OutputProfileRepository by inject()
     private val positionStore: RememberedPositionStore by inject()
@@ -217,9 +213,7 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
         recorder = ListenStatsRecorder(player, stats, scope, songIdOf = { item ->
             item.mediaId.removePrefix(QueueController.ID_PREFIX).toLongOrNull()
                 ?.let { uid -> queue.state.value.entries.firstOrNull { it.uid == uid }?.songId }
-        }, scrobbler = scrobbler, trackOf = { id ->
-            queue.cachedSong(id)?.let { ScrobbleTrack.of(it.artist, it.title, it.album, it.playbackDurationMs) }
-        }, onListenQueued = { ListenBrainzFlushWorker.schedule(applicationContext) })
+        })
         // All transport routes (UI, notification, Bluetooth, widget) record skip/restart stats.
         player.navigator = object : QueueNavigator {
             // A Jam guest follows the host: local skips (notification, Bluetooth, widget) would diverge, so they

@@ -18,6 +18,4 @@
     <string name="online_metadata_sent">検索する曲のアーティスト、アルバム、タイトルが MusicBrainz（MetaBrainz Foundation）に送信されます。</string>
     <string name="online_cover_art_title">カバーアート</string>
     <string name="online_cover_art_sent">リリース ID が Cover Art Archive に送信され、画像は archive.org からダウンロードされます。</string>
-    <string name="online_listenbrainz_title">ListenBrainz スクロブル</string>
-    <string name="online_listenbrainz_sent">曲を聴き終えると、そのタイトル、アーティスト、アルバム、時刻があなたの ListenBrainz アカウントに送信されます。</string>
 </resources>
