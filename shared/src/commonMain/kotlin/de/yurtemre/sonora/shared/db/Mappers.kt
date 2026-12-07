@@ -1,5 +1,6 @@
 package de.yurtemre.sonora.shared.db
 
+import de.yurtemre.sonora.shared.model.AnalysisInfo
 import de.yurtemre.sonora.shared.model.Playlist
 import de.yurtemre.sonora.shared.model.R128Info
 import de.yurtemre.sonora.shared.model.ReplayGainInfo
@@ -16,6 +17,7 @@ fun SongEntity.toModel(favorite: FavoriteSongEntity? = null): Song = Song(
     replayGainScanned = rgScanned,
     durationVerified = durationVerified,
     r128 = R128Info(r128TrackLufs, r128Peak, r128Blocks, r128State, r128FileSig),
+    analysis = AnalysisInfo(bpm, bpmConfidence, energy, analysisState),
     isFavorite = favorite != null,
     favoriteDateMs = favorite?.favoritedAtMs,
 )
@@ -31,6 +33,7 @@ fun Song.toEntity(): SongEntity = tagGain().let { rg -> SongEntity(
     durationVerified = durationVerified,
     r128TrackLufs = r128.trackLufs, r128Peak = r128.peak, r128Blocks = r128.blocks,
     r128State = r128.state, r128FileSig = r128.fileSig,
+    bpm = analysis.bpm, bpmConfidence = analysis.bpmConfidence, energy = analysis.energy, analysisState = analysis.state,
 ) }
 
 private fun Song.tagGain(): ReplayGainInfo? = replayGain?.takeIf { it.source == ReplayGainSource.Tag }

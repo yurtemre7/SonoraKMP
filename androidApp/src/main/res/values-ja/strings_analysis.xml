@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sheets_info_bpm_label">テンポ</string>
+    <string name="sheets_info_bpm_value">%1$d BPM</string>
+    <string name="sheets_info_bpm_none">はっきりした拍がありません</string>
+    <string name="sheets_info_energy_label">エネルギー</string>
+    <string name="sheets_info_energy_value">%1$d / 100</string>
+    <string name="sheets_info_analysis_source_label">テンポとエネルギーの出典</string>
+    <string name="sheets_info_analysis_source_value">この端末で推定（ファイルには書き込みません）</string>
+
+    <string name="rule_field_bpm">BPM</string>
+    <string name="rule_field_energy">エネルギー</string>
+    <string name="rule_unit_percent">%</string>
+    <string name="rule_hint_energy">0 = おだやか、100 = 激しい。まだ分析されていない曲には一致しません。</string>
+
+    <string name="mood_queue_action">似たエネルギーのキューを開始</string>
+    <string name="mood_queue_unavailable">まだ分析されていません。端末の充電中かつ待機中に分析されます。</string>
+    <string name="mood_queue_empty">似た曲はまだ分析されていません。</string>
+    <string name="mood_queue_started">似たエネルギーの %1$d 曲のキューを開始しました</string>
+</resources>

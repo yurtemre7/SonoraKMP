@@ -8,7 +8,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import java.util.concurrent.TimeUnit
 
-/** What the loudness scan needs from the device before it may run. */
+/** What the background analysis (loudness, tempo, energy) needs from the device before it may run. */
 data class ScanRequirements(
     val charging: Boolean,
     val deviceIdle: Boolean,
@@ -21,7 +21,7 @@ object R128Scheduling {
     const val UNIQUE = "r128_scan"
 
     /**
-     * The scan decodes whole files, so it waits for charging + idle + battery/storage not low. A manual
+     * The analysis decodes whole files, so it waits for charging + idle + battery/storage not low. A manual
      * "Scan now" drops idle (the person is using the phone) but keeps charging, battery and storage.
      */
     fun requirements(manual: Boolean) = ScanRequirements(
@@ -46,7 +46,7 @@ object R128Scheduling {
     /** Queues the background scan; one already queued or running is kept. */
     fun schedule(context: Context) = enqueue(context, manual = false, policy = ExistingWorkPolicy.KEEP)
 
-    /** "Scan loudness now": replaces the waiting job (the scan is checkpointed per song, so nothing is lost). */
+    /** "Analyse now": replaces the waiting job (the scan is checkpointed per song, so nothing is lost). */
     fun scanNow(context: Context) = enqueue(context, manual = true, policy = ExistingWorkPolicy.REPLACE)
 
     fun cancel(context: Context) {

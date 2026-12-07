@@ -3,6 +3,7 @@ package de.yurtemre.sonora.shared.library
 import de.yurtemre.sonora.shared.model.Song
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlin.math.roundToInt
 
 /** What a rule looks at. [ops] lists the operators the editor offers for the field, the first is the default. */
 @Serializable
@@ -17,6 +18,12 @@ enum class RuleField(val ops: List<RuleOp>) {
     LastPlayed(listOf(RuleOp.OlderThanDays, RuleOp.WithinDays)),
     Added(listOf(RuleOp.WithinDays, RuleOp.OlderThanDays)),
     Favorite(listOf(RuleOp.Is)),
+
+    /** Estimated tempo (D-108): a range like [Year], either end open. Songs without a tempo never match. */
+    Bpm(listOf(RuleOp.Between)),
+
+    /** Estimated energy as a whole percent 0..100 (D-108). Songs not analysed never match. */
+    Energy(listOf(RuleOp.AtLeast, RuleOp.AtMost)),
 }
 
 @Serializable
@@ -25,7 +32,8 @@ enum class RuleOp { Is, IsNot, Contains, Between, AtLeast, AtMost, OlderThanDays
 /**
  * One condition. [value] (and [value2], the upper bound of [RuleOp.Between]) are kept as text so the editor can hold
  * half-typed input; [SmartRules.isValid] says whether a rule can be evaluated.
- * Values: text for artist/genre/format, whole numbers elsewhere, `true`/`false` for favourite.
+ * Values: text for artist/genre/format, whole numbers elsewhere (BPM: a range in value / value2 like year; energy:
+ * percent), `true`/`false` for favourite.
  */
 @Serializable
 data class SmartRule(
@@ -57,6 +65,7 @@ class RuleContext(
 /** Pure evaluation of [SmartPlaylist] rules over the library. */
 object SmartRules {
     const val MAX_RATING = 5
+    const val MAX_ENERGY_PERCENT = 100
     private const val DAY_MS = 24L * 60 * 60 * 1000
 
     private val titleThenId: Comparator<Song> = compareBy<Song>({ it.titleLower }, { it.artistLower }, { it.id })
@@ -70,7 +79,7 @@ object SmartRules {
         val v = rule.value.trim()
         return when (rule.field) {
             RuleField.Artist, RuleField.Genre, RuleField.Format -> v.isNotEmpty()
-            RuleField.Year -> {
+            RuleField.Year, RuleField.Bpm -> {
                 val lo = rule.value.trim().toIntOrNull()
                 val hi = rule.value2.trim().toIntOrNull()
                 val loOk = rule.value.isBlank() || lo != null
@@ -80,6 +89,7 @@ object SmartRules {
             RuleField.Rating -> v.toIntOrNull()?.let { it in 0..MAX_RATING } == true
             RuleField.PlayCount, RuleField.SampleRate, RuleField.LastPlayed, RuleField.Added ->
                 v.toLongOrNull()?.let { it >= 0 } == true
+            RuleField.Energy -> v.toIntOrNull()?.let { it in 0..MAX_ENERGY_PERCENT } == true
             RuleField.Favorite -> v == "true" || v == "false"
         }
     }
@@ -109,6 +119,16 @@ object SmartRules {
                 val lo = rule.value.trim().toIntOrNull()
                 val hi = rule.value2.trim().toIntOrNull()
                 (lo == null || y >= lo) && (hi == null || y <= hi)
+            }
+            RuleField.Bpm -> {
+                val bpm = song.analysis.bpm?.roundToInt() ?: return false
+                val lo = rule.value.trim().toIntOrNull()
+                val hi = rule.value2.trim().toIntOrNull()
+                (lo == null || bpm >= lo) && (hi == null || bpm <= hi)
+            }
+            RuleField.Energy -> {
+                val energy = song.analysis.energy ?: return false
+                compare(rule.op, (energy * 100.0).roundToInt().toLong(), v.toLong())
             }
             RuleField.Rating -> compare(rule.op, ctx.rating(song.id).toLong(), v.toLong())
             RuleField.PlayCount -> compare(rule.op, ctx.plays(song.id).toLong(), v.toLong())

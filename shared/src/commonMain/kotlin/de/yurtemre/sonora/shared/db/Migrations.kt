@@ -104,6 +104,16 @@ val MIGRATION_9_10: Migration = object : Migration(9, 10) {
     }
 }
 
+/** v11 adds the tempo / energy analysis columns on `songs` (D-108); existing rows start as "never analysed". */
+val MIGRATION_10_11: Migration = object : Migration(10, 11) {
+    override fun migrate(connection: SQLiteConnection) {
+        connection.execSQL("ALTER TABLE songs ADD COLUMN bpm REAL")
+        connection.execSQL("ALTER TABLE songs ADD COLUMN bpm_confidence REAL NOT NULL DEFAULT 0")
+        connection.execSQL("ALTER TABLE songs ADD COLUMN energy REAL")
+        connection.execSQL("ALTER TABLE songs ADD COLUMN analysis_state INTEGER NOT NULL DEFAULT 0")
+    }
+}
+
 /** Every schema step since v1; playlists, favourites and stats are never dropped (D-68). */
 val SONORA_MIGRATIONS: Array<Migration> =
-    arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
+    arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11)

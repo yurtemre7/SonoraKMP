@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="settings_loudness_scan_title">Scan loudness of untagged songs</string>
-    <string name="settings_loudness_scan_subtitle">Songs without a ReplayGain tag are measured on this phone while it charges and sits idle, so they can play at an even volume. Nothing is written to your files.</string>
-    <string name="settings_loudness_now_title">Scan loudness now</string>
+    <string name="settings_loudness_scan_title">Analyse loudness and tempo while charging and idle</string>
+    <string name="settings_loudness_scan_subtitle">Songs are decoded once on this phone while it charges and sits idle: songs without a ReplayGain tag get a loudness measurement so they play at an even volume, and every song gets an estimated tempo (BPM) and energy for smart playlists and similar-energy queues. Nothing is written to your files.</string>
+    <string name="settings_loudness_now_title">Analyse now</string>
     <string name="settings_loudness_now_subtitle">Starts as soon as the phone is charging, even if you are using it. Songs waiting: %1$d</string>
-    <string name="settings_loudness_now_none">No songs are waiting for a loudness scan.</string>
-    <string name="settings_loudness_now_queued">Loudness scan queued. It runs while the phone is charging.</string>
+    <string name="settings_loudness_now_none">No songs are waiting for analysis.</string>
+    <string name="settings_loudness_now_queued">Analysis queued. It runs while the phone is charging.</string>
 </resources>

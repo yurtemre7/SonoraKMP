@@ -112,6 +112,8 @@ object CueVirtualSongs {
             trackNumber = row.trackNo,
             durationMs = end - row.startMs,
             durationVerified = true,
+            // Tempo / energy describe the whole file, not this slice: a virtual track has none.
+            analysis = de.yurtemre.sonora.shared.model.AnalysisInfo(),
             isFavorite = false,
             favoriteDateMs = null,
             // Always an explicit end so the clip length (the player's duration) is exact for the last track too.

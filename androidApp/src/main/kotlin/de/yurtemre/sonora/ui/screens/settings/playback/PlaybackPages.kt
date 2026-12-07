@@ -68,7 +68,7 @@ fun SettingsSoundRoute(onBack: () -> Unit, onOpenOutputProfiles: () -> Unit = {}
     val repo: SettingsRepository = koinInject()
     val songDao: SongDao = koinInject()
     val s by repo.settings.collectAsStateWithLifecycle(AppSettings())
-    val waiting by songDao.observePendingR128Count().collectAsStateWithLifecycle(0)
+    val waiting by songDao.observePendingScanCount().collectAsStateWithLifecycle(0)
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }

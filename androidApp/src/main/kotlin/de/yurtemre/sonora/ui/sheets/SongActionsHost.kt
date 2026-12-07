@@ -1,6 +1,8 @@
 package de.yurtemre.sonora.ui.sheets
 
 import de.yurtemre.sonora.jam.ranNow
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
@@ -18,10 +20,13 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import de.yurtemre.sonora.R
 import de.yurtemre.sonora.platform.ShareHelper
 import de.yurtemre.sonora.playback.api.PlaybackConnection
+import de.yurtemre.sonora.shared.library.MoodQueue
 import de.yurtemre.sonora.shared.model.Song
+import de.yurtemre.sonora.shared.repo.api.LibraryRepository
 import de.yurtemre.sonora.shared.repo.api.FavoritesRepository
 import de.yurtemre.sonora.shared.repo.api.RatingsRepository
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
@@ -97,6 +102,30 @@ fun SongActionsHost(
     val ratingsRepo: RatingsRepository = koinInject()
     val ratingMap by ratingsRepo.ratings.collectAsState(initial = emptyMap())
     var ratingOverride by remember(song.id, ratingMap) { mutableStateOf<Int?>(null) }
+    // "Start a similar-energy queue" (D-108): needs the song's analysis, which the background scan fills while charging.
+    val library: LibraryRepository = koinInject()
+    val moodReady = MoodQueue.canSeed(song)
+    val moodAction = SongSheetAction(
+        label = resources.getString(R.string.mood_queue_action),
+        icon = Icons.Rounded.Bolt,
+        enabled = moodReady,
+        supporting = if (moodReady) null else resources.getString(R.string.mood_queue_unavailable),
+    ) {
+        // The sheet is gone by the time this runs, so the work (and its snackbar) must outlive the host's scope.
+        scope.launch(NonCancellable) {
+            suspend fun say(msg: String) {
+                snackbarHostState.currentSnackbarData?.dismiss()
+                snackbarHostState.showSnackbar(msg)
+            }
+            if (!moodReady) return@launch say(resources.getString(R.string.mood_queue_unavailable))
+            val queue = MoodQueue.build(song, library.songs.first())
+            if (queue.size < 2) return@launch say(resources.getString(R.string.mood_queue_empty))
+            if (playback.ranNow { playSong(queue.first(), queue) }) {
+                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                say(resources.getString(R.string.mood_queue_started, queue.size))
+            }
+        }
+    }
     // Optimistic favourite state; resynced when the repository emits.
     var favOverride by remember(song.id, favMap) { mutableStateOf<Boolean?>(null) }
     val isFavorite = favOverride ?: favMap?.containsKey(song.id) ?: song.isFavorite
@@ -144,7 +173,7 @@ fun SongActionsHost(
             },
             extraActions = onSelect?.let { sel ->
                 listOf(SongSheetAction(selectLabel, androidx.compose.material.icons.Icons.Rounded.CheckCircle) { sel(song) })
-            }.orEmpty() + extraActions(song),
+            }.orEmpty() + moodAction + extraActions(song),
         )
         SongActionsState.Mode.Playlist -> PlaylistSelectorSheetHost(
             songIds = listOf(song.id),

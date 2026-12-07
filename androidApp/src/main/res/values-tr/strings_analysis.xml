@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sheets_info_bpm_label">Tempo</string>
+    <string name="sheets_info_bpm_value">%1$d BPM</string>
+    <string name="sheets_info_bpm_none">Belirgin bir ritim yok</string>
+    <string name="sheets_info_energy_label">Enerji</string>
+    <string name="sheets_info_energy_value">%1$d / 100</string>
+    <string name="sheets_info_analysis_source_label">Tempo ve enerji kaynağı</string>
+    <string name="sheets_info_analysis_source_value">Bu cihazda tahmin edildi, dosyaya yazılmaz</string>
+
+    <string name="rule_field_bpm">BPM</string>
+    <string name="rule_field_energy">Enerji</string>
+    <string name="rule_unit_percent">%</string>
+    <string name="rule_hint_energy">0 = sakin, 100 = yoğun. Henüz analiz edilmemiş şarkılar eşleşmez.</string>
+
+    <string name="mood_queue_action">Benzer enerjili kuyruk başlat</string>
+    <string name="mood_queue_unavailable">Henüz analiz edilmedi. Telefon şarjdayken ve boştayken yapılır.</string>
+    <string name="mood_queue_empty">Henüz analiz edilmiş benzer şarkı yok.</string>
+    <string name="mood_queue_started">%1$d şarkılık benzer enerjili kuyruk başlatıldı</string>
+</resources>

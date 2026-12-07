@@ -1,5 +1,6 @@
 package de.yurtemre.sonora.shared.library
 
+import de.yurtemre.sonora.shared.model.AnalysisInfo
 import de.yurtemre.sonora.shared.model.Song
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -162,5 +163,27 @@ class SmartRulesTest {
         assertEquals(emptyList(), SmartRulesJson.decode("[]"))
         val withExtra = """[{"field":"Genre","op":"Is","value":"rock","future":1}]"""
         assertEquals(listOf(rule(RuleField.Genre, RuleOp.Is, "rock")), SmartRulesJson.decode(withExtra))
+    }
+
+    private fun analysed(id: Long, bpm: Double?, energy: Double?) =
+        song(id).copy(analysis = AnalysisInfo(bpm, 0.8, energy, AnalysisInfo.STATE_DONE))
+
+    @Test fun bpmRangeMatchesRoundedTempoAndSkipsSongsWithoutOne() {
+        val songs = listOf(analysed(1, 119.6, 0.5), analysed(2, 90.0, 0.5), analysed(3, null, 0.5), song(4))
+        assertEquals(listOf(1L), run(rule(RuleField.Bpm, RuleOp.Between, "120", "130"), songs))
+        assertEquals(listOf(1L, 2L), run(rule(RuleField.Bpm, RuleOp.Between, "", "125"), songs))
+        assertEquals(listOf(1L), run(rule(RuleField.Bpm, RuleOp.Between, "100", ""), songs))
+        assertFalse(SmartRules.isValid(rule(RuleField.Bpm, RuleOp.Between, "", "")))
+        assertFalse(SmartRules.isValid(rule(RuleField.Bpm, RuleOp.Between, "130", "120")))
+        assertFalse(SmartRules.isValid(rule(RuleField.Bpm, RuleOp.AtLeast, "120")))
+    }
+
+    @Test fun energyIsAWholePercentAndSkipsUnanalysedSongs() {
+        val songs = listOf(analysed(1, null, 0.80), analysed(2, null, 0.30), song(3))
+        assertEquals(listOf(1L), run(rule(RuleField.Energy, RuleOp.AtLeast, "60"), songs))
+        assertEquals(listOf(2L), run(rule(RuleField.Energy, RuleOp.AtMost, "30"), songs))
+        assertTrue(SmartRules.isValid(rule(RuleField.Energy, RuleOp.AtLeast, "100")))
+        assertFalse(SmartRules.isValid(rule(RuleField.Energy, RuleOp.AtLeast, "101")))
+        assertFalse(SmartRules.isValid(rule(RuleField.Energy, RuleOp.AtLeast, "")))
     }
 }

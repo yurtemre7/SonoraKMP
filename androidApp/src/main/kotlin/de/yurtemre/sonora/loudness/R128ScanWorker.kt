@@ -11,9 +11,10 @@ import kotlinx.coroutines.withContext
 import org.koin.core.context.GlobalContext
 
 /**
- * Measures the EBU R128 loudness of songs without a ReplayGain tag while the phone charges and idles. Every song is
- * stored as soon as it is done, so a stop (constraints lost, app update, time budget) costs at most the song in
- * flight; the next run continues with what is still pending. Nothing is ever written to the audio files.
+ * Decodes songs once while the phone charges and idles and computes what is missing: the EBU R128 loudness of songs
+ * without a ReplayGain tag, and the tempo (BPM) and energy of every song (D-108). Every song is stored as soon as it is
+ * done, so a stop (constraints lost, app update, time budget) costs at most the song in flight; the next run continues
+ * with what is still pending. Nothing is ever written to the audio files.
  */
 class R128ScanWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
