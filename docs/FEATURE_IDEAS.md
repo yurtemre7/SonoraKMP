@@ -28,7 +28,7 @@ Status: **Planned** · **Done** · Idea (not requested yet) · Not planned (deci
 | Save queue as playlist | Done | #21 |
 | Fade between songs (fade out and in, no overlap) | Done | settings → Playback; a true overlapping crossfade needs a second player and is still an idea |
 | Skip silence | Done | settings → Playback |
-| ListenBrainz scrobbling (opt-in) | Removed | Shipped in #99, removed again by owner decision (SPEC D-106); the token and queue are deleted on update. No Last.fm either |
+| ListenBrainz scrobbling (opt-in) | Removed | Shipped in #99, removed again by owner decision (SPEC D-107); the token and queue are deleted on update. No Last.fm either |
 | Battery optimisation guidance (per-maker steps, optional exemption request) | Done | Settings > Playback > Keep playback alive; bundled text, optional `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`, nothing runs in the background |
 | Smart shuffle (weights skips, favourites and recency; avoids back-to-back artists) | Done | settings → Playback |
 | Jam: synchronized playback on up to 8 phones on the same Wi-Fi (6-digit code, each phone plays its own copy) | Done | settings → Jam, Now Playing menu, weekly mix; see [JAM.md](JAM.md) |

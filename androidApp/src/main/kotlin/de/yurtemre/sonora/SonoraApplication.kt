@@ -48,7 +48,7 @@ class SonoraApplication : Application() {
             settings.settings.map { it.artistSplitRules to it.genreSplitRules }.distinctUntilChanged()
                 .collect { (artist, genre) -> SplitRules.update(artist, genre) }
         }
-        // ListenBrainz was removed (D-106): erase a token, queue and switch left by an older version (idempotent, off the main thread).
+        // ListenBrainz was removed (D-107): erase a token, queue and switch left by an older version (idempotent, off the main thread).
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             LegacyListenBrainzCleanup(filesDir, settings).run()
         }

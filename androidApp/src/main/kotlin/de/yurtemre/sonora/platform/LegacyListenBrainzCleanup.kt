@@ -8,7 +8,7 @@ import java.io.File
 import java.security.KeyStore
 
 /**
- * One-time (idempotent, run at every start) cleanup for the removed ListenBrainz integration (D-106): erases the
+ * One-time (idempotent, run at every start) cleanup for the removed ListenBrainz integration (D-107): erases the
  * encrypted token file, the offline listen queue, the Keystore key that encrypted the token and the feature's own
  * DataStore switch, so nothing of a linked account stays on the device after the update. Runs on [Dispatchers.IO];
  * every step is best effort and a failure in one never blocks the others or the app start.

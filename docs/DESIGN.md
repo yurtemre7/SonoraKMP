@@ -288,7 +288,7 @@ in the small label style. With the switches off the section shows a muted explan
 
 ## 6c-3. ListenBrainz account (removed)
 
-Removed with the ListenBrainz integration (SPEC D-106). Settings → Online features no longer has an account block.
+Removed with the ListenBrainz integration (SPEC D-107). Settings → Online features no longer has an account block.
 
 ## 6d. Collector's ledger
 
