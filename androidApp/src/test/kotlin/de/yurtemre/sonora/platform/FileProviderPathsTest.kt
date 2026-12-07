@@ -30,6 +30,15 @@ class FileProviderPathsTest {
         assertEquals(listOf("cache-path" to "share/", "cache-path" to "updates/"), entries)
     }
 
+    /** Lyric cards (row 24) live in a subfolder of the existing `share/` entry, so file_paths.xml needs no new entry. */
+    @Test fun lyricCardsDirIsInsideTheExposedShareDir() {
+        val card = File(File(app.cacheDir, de.yurtemre.sonora.shared.lyrics.LyricCard.CACHE_SUBDIR), "lyric-card-x-1.png")
+        assertTrue(card.canonicalPath.startsWith(File(app.cacheDir, "share").canonicalPath + File.separator))
+        card.parentFile!!.mkdirs(); card.writeText("x")
+        val uri = androidx.core.content.FileProvider.getUriForFile(app, "${app.packageName}.fileprovider", card)
+        assertEquals("content", uri.scheme)
+    }
+
     @Test fun stageForShareCopiesIntoShareDir() {
         val src = file(java.nio.file.Files.createTempDirectory("music").toFile(), "song.mp3")
         val staged = ShareHelper.stageForShare(app, src)
