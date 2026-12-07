@@ -8,4 +8,9 @@
     <string name="related_open_album">アルバムを開く</string>
     <string name="related_open_artist">アーティストを開く</string>
     <string name="related_empty">関連する曲がライブラリにありません</string>
+    <string name="lyric_line_options">行のオプション</string>
+    <string name="lyric_line_replay">ここから再生</string>
+    <string name="lyric_line_share_card">この行をカードとして共有</string>
+    <string name="lyric_card_credit">歌詞: LRCLIB</string>
+    <string name="lyric_card_failed">カードを作成できませんでした</string>
 </resources>
