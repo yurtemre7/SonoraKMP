@@ -43,4 +43,53 @@ class GridZoomTest {
         assertTrue(GridZoom.isStep(1.3f))
         assertTrue(GridZoom.isStep(0.7f))
     }
+
+    @Test fun thresholdsAreInclusiveAndJustInsideIsDead() {
+        assertTrue(GridZoom.isStep(GridZoom.ZOOM_IN_THRESHOLD))
+        assertTrue(GridZoom.isStep(GridZoom.ZOOM_OUT_THRESHOLD))
+        assertFalse(GridZoom.isStep(GridZoom.ZOOM_IN_THRESHOLD - 0.001f))
+        assertFalse(GridZoom.isStep(GridZoom.ZOOM_OUT_THRESHOLD + 0.001f))
+        assertEquals(3, GridZoom.step(3, GridZoom.ZOOM_IN_THRESHOLD - 0.001f))
+        assertEquals(3, GridZoom.step(3, GridZoom.ZOOM_OUT_THRESHOLD + 0.001f))
+    }
+
+    @Test fun stepAndIsStepAgree() {
+        for (scale in listOf(0.1f, 0.5f, 0.79f, 0.8f, 0.81f, 1f, 1.24f, 1.25f, 1.26f, 4f)) {
+            assertEquals(GridZoom.isStep(scale), GridZoom.step(3, scale) != 3, "scale $scale")
+        }
+    }
+
+    @Test fun degenerateScalesNeverStepOrCrash() {
+        assertEquals(3, GridZoom.step(3, Float.NaN))
+        assertFalse(GridZoom.isStep(Float.NaN))
+        assertEquals(4, GridZoom.step(3, 0f)) // fingers collapsed onto each other: pinch in
+        assertEquals(2, GridZoom.step(3, Float.POSITIVE_INFINITY))
+    }
+
+    @Test fun oneLongPinchStepsMoreThanOnceBecauseTheAccumulatorRestarts() {
+        // the pinch gesture multiplies per-frame zooms and resets to 1 after each step
+        var columns = 5
+        var scale = 1f
+        var steps = 0
+        repeat(60) {
+            scale *= 1.02f
+            if (GridZoom.isStep(scale)) { columns = GridZoom.step(columns, scale); scale = 1f; steps++ }
+        }
+        assertEquals(5, steps) // 1.02^11 = 1.243 stays inside, 1.02^12 = 1.268 steps: one step per 12 frames
+        assertEquals(GridZoom.MIN, columns) // 5 -> 4 -> 3 -> 2, then the last two steps are clamped
+    }
+
+    @Test fun backAndForthInsideTheDeadZoneNeverSteps() {
+        var scale = 1f
+        repeat(100) { i ->
+            scale *= if (i % 2 == 0) 1.1f else 1f / 1.1f
+            assertFalse(GridZoom.isStep(scale))
+        }
+    }
+
+    @Test fun normalizeIsIdempotent() {
+        for (v in listOf(null, -1, 0, 1, 2, 3, 5, 6, Int.MAX_VALUE, Int.MIN_VALUE)) {
+            assertEquals(GridZoom.normalize(v), GridZoom.normalize(GridZoom.normalize(v)))
+        }
+    }
 }
