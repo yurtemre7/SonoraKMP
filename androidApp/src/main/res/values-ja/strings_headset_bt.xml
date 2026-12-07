@@ -20,7 +20,7 @@
     <string name="bt_details_rationale_continue">続ける</string>
     <string name="bt_details_link">接続方式</string>
     <string name="bt_details_link_a2dp">Bluetooth A2DP</string>
-    <string name="bt_details_link_le">Bluetooth LE Audio</string>
+    <string name="bt_details_link_le">Bluetooth LE オーディオ</string>
     <string name="bt_details_link_hearing_aid">Bluetooth補聴器</string>
     <string name="bt_details_sample_rates">サンプルレート</string>
     <string name="bt_details_encodings">エンコーディング</string>

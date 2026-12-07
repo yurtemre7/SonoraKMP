@@ -20,7 +20,7 @@
     <string name="bt_details_rationale_continue">Devam</string>
     <string name="bt_details_link">Bağlantı</string>
     <string name="bt_details_link_a2dp">Bluetooth A2DP</string>
-    <string name="bt_details_link_le">Bluetooth LE Audio</string>
+    <string name="bt_details_link_le">Bluetooth LE Ses</string>
     <string name="bt_details_link_hearing_aid">Bluetooth işitme cihazı</string>
     <string name="bt_details_sample_rates">Örnekleme hızları</string>
     <string name="bt_details_encodings">Kodlamalar</string>
