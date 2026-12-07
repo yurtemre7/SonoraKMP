@@ -173,7 +173,7 @@ fun SongInfoSheet(song: Song, onDismiss: () -> Unit) {
             }
             add(InfoRow(stringResource(R.string.sheets_info_rg_source_label), stringResource(source)))
         }
-        // Tempo and energy come from the on-device analysis (D-105); nothing is read from or written to the file.
+        // Tempo and energy come from the on-device analysis (D-106); nothing is read from or written to the file.
         val analysis = song.analysis
         if (analysis.isDone) {
             add(

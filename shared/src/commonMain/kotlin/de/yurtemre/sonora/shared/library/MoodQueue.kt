@@ -5,7 +5,7 @@ import kotlin.math.abs
 import kotlin.random.Random
 
 /**
- * "Start a similar-energy queue" (D-105): songs whose analysed energy is within [ENERGY_TOLERANCE] of the seed's and,
+ * "Start a similar-energy queue" (D-106): songs whose analysed energy is within [ENERGY_TOLERANCE] of the seed's and,
  * when the seed has a tempo, whose BPM is within [BPM_TOLERANCE] of the seed's, of half of it or of double it (a
  * half-time or double-time feel is the same groove). Pure; the analysis itself runs in the background scan.
  */

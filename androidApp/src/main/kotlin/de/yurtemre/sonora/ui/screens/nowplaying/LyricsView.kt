@@ -2,7 +2,24 @@ package de.yurtemre.sonora.ui.screens.nowplaying
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
+import android.widget.Toast
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
+import de.yurtemre.sonora.platform.LyricCardShare
+import de.yurtemre.sonora.platform.LyricCardStyle
+import de.yurtemre.sonora.shared.lyrics.LyricCard
+import de.yurtemre.sonora.ui.components.displayArtist
+import de.yurtemre.sonora.ui.components.displayTitle
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -96,7 +113,7 @@ fun LyricsView(
         LyricsLoad.None -> GetLyricsEmpty(song, store, { reload++ }, onOpenOnlineSettings, modifier.fillMaxSize())
         is LyricsLoad.Loaded -> Column(modifier.fillMaxSize()) {
             Box(Modifier.weight(1f)) {
-                if (l.lyrics.isSynchronized) SyncedLyrics(l.lyrics, positionMs, onSeek, Modifier)
+                if (l.lyrics.isSynchronized) SyncedLyrics(l.lyrics, positionMs, onSeek, song, l.fromLrclib, Modifier)
                 else PlainLyrics(l.lyrics, Modifier)
             }
             if (l.fromLrclib) Text(
@@ -110,13 +127,45 @@ fun LyricsView(
 }
 
 @Composable
-private fun SyncedLyrics(lyrics: Lyrics, positionMs: Long, onSeek: (Long) -> Unit, modifier: Modifier) {
+private fun SyncedLyrics(
+    lyrics: Lyrics, positionMs: Long, onSeek: (Long) -> Unit, song: Song, fromLrclib: Boolean, modifier: Modifier,
+) {
     val lines = lyrics.lines
     val listState = rememberLazyListState()
     val haptics = LocalHapticFeedback.current
-    val active = remember(lines, positionMs) { lines.indexOfLast { it.timeMs <= positionMs }.coerceAtLeast(0) }
+    var sheetIndex by remember { mutableStateOf<Int?>(null) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val colors = MaterialTheme.colorScheme
+    val cardStyle = LyricCardStyle(
+        background = colors.primaryContainer.toArgb(),
+        foreground = colors.onPrimaryContainer.toArgb(),
+        accent = colors.onPrimaryContainer.copy(alpha = 0.7f).toArgb(),
+        brand = stringResource(R.string.app_title),
+        creditLrclib = stringResource(R.string.lyric_card_credit),
+    )
+    val cardFailed = stringResource(R.string.lyric_card_failed)
     var autoScrolling by remember { mutableStateOf(false) }
     var pausedUntil by remember { mutableLongStateOf(0L) }
+    sheetIndex?.let { idx ->
+        val line = lines.getOrNull(idx)
+        val content = line?.let {
+            LyricCard.contentFor(lines, idx, song.displayTitle(), displayArtist(song.artist), fromLrclib)
+        }
+        if (line == null) sheetIndex = null else LyricLineSheet(
+            line = content?.line ?: line.text,
+            canShare = content != null,
+            onReplay = { pausedUntil = 0L; onSeek(line.timeMs) },
+            onShare = {
+                if (content != null) scope.launch {
+                    val ok = withContext(Dispatchers.IO) { LyricCardShare.share(context, content, line.timeMs, cardStyle) }
+                    if (!ok) Toast.makeText(context, cardFailed, Toast.LENGTH_SHORT).show()
+                }
+            },
+            onDismiss = { sheetIndex = null },
+        )
+    }
+    val active = remember(lines, positionMs) { lines.indexOfLast { it.timeMs <= positionMs }.coerceAtLeast(0) }
 
     // Any user-driven scroll pauses auto-scroll for 4 s.
     LaunchedEffect(listState) {
@@ -165,6 +214,7 @@ private fun SyncedLyrics(lyrics: Lyrics, positionMs: Long, onSeek: (Long) -> Uni
                 if (isActive) 1.06f else 1f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "lyricScale",
             )
             val seekLabel = stringResource(R.string.lyrics_line_seek)
+            val optionsLabel = stringResource(R.string.lyric_line_options)
             val sung = MaterialTheme.colorScheme.primary
             val upcoming = MaterialTheme.colorScheme.onSurfaceVariant
             val reduce = LocalReduceMotion.current
@@ -179,11 +229,18 @@ private fun SyncedLyrics(lyrics: Lyrics, positionMs: Long, onSeek: (Long) -> Uni
                 fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal,
                 modifier = Modifier.fillMaxWidth()
                     .graphicsLayer { scaleX = scale; scaleY = scale; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f) }
-                    .clickable {
-                        haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
-                        pausedUntil = 0L
-                        onSeek(line.timeMs)
-                    }
+                    .combinedClickable(
+                        onLongClickLabel = optionsLabel,
+                        onLongClick = {
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            sheetIndex = i
+                        },
+                        onClick = {
+                            haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+                            pausedUntil = 0L
+                            onSeek(line.timeMs)
+                        },
+                    )
                     .semantics { onClick(label = seekLabel) { onSeek(line.timeMs); true } }
                     .padding(vertical = 10.dp),
             )
@@ -220,6 +277,33 @@ private fun PlainLyrics(lyrics: Lyrics, modifier: Modifier) {
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(24.dp)) {
         itemsIndexed(lyrics.lines, key = { i, _ -> i }) { _, line ->
             Text(line.text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(vertical = 4.dp))
+        }
+    }
+}
+
+/** Long-press sheet for one synced line: replay from its timestamp, or share just that line as a local card. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun LyricLineSheet(line: String, canShare: Boolean, onReplay: () -> Unit, onShare: () -> Unit, onDismiss: () -> Unit) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState()) {
+        Column(Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
+            Text(
+                line,
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 2,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+            )
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.lyric_line_replay)) },
+                leadingContent = { Icon(Icons.Rounded.PlayArrow, null) },
+                modifier = Modifier.clickable { onReplay(); onDismiss() },
+            )
+            if (canShare) ListItem(
+                headlineContent = { Text(stringResource(R.string.lyric_line_share_card)) },
+                leadingContent = { Icon(Icons.Rounded.Share, null) },
+                modifier = Modifier.clickable { onShare(); onDismiss() },
+            )
         }
     }
 }

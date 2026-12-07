@@ -104,7 +104,7 @@ val MIGRATION_9_10: Migration = object : Migration(9, 10) {
     }
 }
 
-/** v11 adds the tempo / energy analysis columns on `songs` (D-105); existing rows start as "never analysed". */
+/** v11 adds the tempo / energy analysis columns on `songs` (D-106); existing rows start as "never analysed". */
 val MIGRATION_10_11: Migration = object : Migration(10, 11) {
     override fun migrate(connection: SQLiteConnection) {
         connection.execSQL("ALTER TABLE songs ADD COLUMN bpm REAL")

@@ -1,11 +1,14 @@
 package de.yurtemre.sonora.shared.scan
 
+import de.yurtemre.sonora.shared.library.chapters.RandomAccessByteSource
 import de.yurtemre.sonora.shared.lyrics.LyricsParser
+import de.yurtemre.sonora.shared.lyrics.SyltReader
 import de.yurtemre.sonora.shared.model.Lyrics
 import android.content.ContentResolver
 import org.jaudiotagger.audio.AudioFileIO
 import org.jaudiotagger.tag.FieldKey
 import java.io.File
+import java.io.RandomAccessFile
 import java.util.logging.Level
 import java.util.logging.Logger
 
@@ -20,10 +23,18 @@ object LyricsLocator {
         try { Logger.getLogger("org.jaudiotagger").level = Level.OFF } catch (_: Throwable) {}
     }
 
-    /** Lyrics stored inside the audio file's tags, parsed like a sidecar (plain or `[mm:ss]` synced); null if none. */
-    fun loadEmbedded(songPath: String): Lyrics? = try {
+    /**
+     * Lyrics stored inside the audio file's tags; null if none. Order: ID3 `SYLT` (synchronised, own frame reader as
+     * jaudiotagger does not expose it) first, then the text tag (USLT / Vorbis LYRICS / MP4 ©lyr) parsed like a
+     * sidecar (plain or `[mm:ss]` synced).
+     */
+    fun loadEmbedded(songPath: String): Lyrics? = embeddedSylt(songPath) ?: try {
         val text = AudioFileIO.read(File(songPath)).tag?.getFirst(FieldKey.LYRICS)
         text?.takeIf { it.isNotBlank() }?.let { LyricsParser.parse(it) }
+    } catch (e: Throwable) { null }
+
+    private fun embeddedSylt(songPath: String): Lyrics? = try {
+        RandomAccessFile(File(songPath), "r").use { SyltReader.read(RandomAccessByteSource(it)) }
     } catch (e: Throwable) { null }
 
     fun find(songPath: String): File? = try {

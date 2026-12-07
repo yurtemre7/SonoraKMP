@@ -8,4 +8,9 @@
     <string name="related_open_album">Albümü aç</string>
     <string name="related_open_artist">Sanatçıyı aç</string>
     <string name="related_empty">Kitaplığında benzer bir şey yok</string>
+    <string name="lyric_line_options">Satır seçenekleri</string>
+    <string name="lyric_line_replay">Buradan çal</string>
+    <string name="lyric_line_share_card">Satırı kart olarak paylaş</string>
+    <string name="lyric_card_credit">Sözler: LRCLIB</string>
+    <string name="lyric_card_failed">Kart oluşturulamadı</string>
 </resources>
