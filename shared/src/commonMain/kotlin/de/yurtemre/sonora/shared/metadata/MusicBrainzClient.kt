@@ -416,7 +416,8 @@ class MusicBrainzClient(
                 }
             }
         if (tracks.isEmpty() || tracks.any { it.title.isEmpty() }) return null
-        return MbTracklist(toRelease(r).copy(trackCount = tracks.size), tracks)
+        val ordered = tracks.sortedWith(compareBy({ it.disc }, { it.position }))
+        return MbTracklist(toRelease(r).copy(trackCount = ordered.size), ordered)
     }
 
     private fun toCandidate(r: Rec): MbCandidate {
