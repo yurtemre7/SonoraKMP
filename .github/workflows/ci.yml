@@ -1,10 +1,9 @@
 name: CI
 
 on:
+  # No paths-ignore on pull_request: a workflow that never starts leaves the required checks pending
+  # forever. The `changes` job skips the Gradle jobs for docs-only PRs instead.
   pull_request:
-    paths-ignore:
-      - "site/**"
-      - "docs/**"
   push:
     branches: [main]
     paths-ignore:
@@ -20,12 +19,36 @@ concurrency:
 permissions:
   contents: read
   actions: read # cache usage report in gradle-cache-save
+  pull-requests: read # changed-file list for the `changes` job
 
 env:
   GRADLE_OPTS: -Dorg.gradle.daemon=false
 
 jobs:
-  # Seconds, no Gradle: fail fast before any runner spins up a JDK.
+  # Docs-only PRs (site/**, docs/** only) skip the Gradle jobs; everything else, and every non-PR run, builds.
+  changes:
+    name: Changed files
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.filter.outputs.code }}
+    steps:
+      - id: filter
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT" != "pull_request" ]]; then echo "code=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          files=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --paginate --jq '.[] | .filename, (.previous_filename // empty)')
+          if [[ -z "$files" ]]; then echo "code=true" >> "$GITHUB_OUTPUT"; exit 0; fi # unknown: build
+          if grep -qvE '^(site|docs)/' <<< "$files"; then code=true; else code=false; fi
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "Code changes: $code" >> "$GITHUB_STEP_SUMMARY"
+
+  # Seconds, no Gradle. Runs in parallel with build and test (they used to wait for it, which put
+  # about 10 s of runner start-up on the critical path of every run).
   checks:
     name: Repo checks
     runs-on: ubuntu-latest
@@ -35,10 +58,11 @@ jobs:
       - run: ./scripts/check_product_name.sh
       - run: ./scripts/check_hardcoded_strings.sh
 
-  # Lint + APK: needs the Android toolchain, runs in parallel with the tests.
+  # Lint + APK: needs the Android toolchain, runs in parallel with the checks and tests.
   build:
     name: Lint and debug build
-    needs: checks
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -112,7 +136,8 @@ jobs:
   # Unit tests on Ubuntu only (fastest). Windows/macOS host tests were dropped to save runner time.
   test:
     name: Unit tests
-    needs: checks
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -153,8 +178,9 @@ jobs:
   ci-ok:
     name: CI passed
     if: ${{ !cancelled() }}
-    needs: [checks, build, test]
+    needs: [changes, checks, build, test]
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - run: |
           [[ "${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}" == "false" ]]

@@ -17,7 +17,8 @@ on:
 
 concurrency:
   group: nightly
-  cancel-in-progress: true
+  # Never cancel: dying between `gh release delete` and `gh release create` leaves no nightly for the updater.
+  cancel-in-progress: false
 
 permissions:
   contents: read
