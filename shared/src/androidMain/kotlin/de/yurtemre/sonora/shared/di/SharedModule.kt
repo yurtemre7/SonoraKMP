@@ -33,9 +33,6 @@ import de.yurtemre.sonora.shared.scan.TreeCueSheetSource
 import de.yurtemre.sonora.shared.lyrics.LrclibClient
 import de.yurtemre.sonora.shared.metadata.MusicBrainzClient
 import de.yurtemre.sonora.shared.net.OnlineClient
-import de.yurtemre.sonora.shared.platform.KeystoreListenBrainzAccountStore
-import de.yurtemre.sonora.shared.scrobble.ListenBrainzAccountStore
-import de.yurtemre.sonora.shared.scrobble.ListenBrainzScrobbler
 import de.yurtemre.sonora.shared.scan.FetchedLyricsStore
 import de.yurtemre.sonora.shared.net.SettingsOnlineGate
 import de.yurtemre.sonora.shared.platform.FileResponseCache
@@ -83,7 +80,7 @@ val sharedModule = module {
     single {
         GitHubReleasesClient(get(), get(), userAgent = OnlineClient.userAgent(get<AppInfo>().versionName))
     }
-    // The one door for online features (lyrics, metadata, cover art, scrobbling). Gated by the Settings switches.
+    // The one door for online features (lyrics, metadata, cover art). Gated by the Settings switches.
     single {
         OnlineClient(
             http = get(),
@@ -96,17 +93,6 @@ val sharedModule = module {
 
     single { LrclibClient(get()) }
     single { MusicBrainzClient(get()) }
-    // ListenBrainz token (Keystore-encrypted) and the offline listen queue: app-private files, never backed up.
-    single<ListenBrainzAccountStore> { KeystoreListenBrainzAccountStore(File(get<Context>().filesDir, "scrobble/listenbrainz.token")) }
-    single {
-        ListenBrainzScrobbler(
-            online = get(),
-            gate = SettingsOnlineGate(get()),
-            accounts = get(),
-            queueStore = FileQueueBlobStore(File(get<Context>().filesDir, "scrobble/listenbrainz_queue.json")),
-            clock = get(),
-        )
-    }
     // LRCLIB lyrics live in app-private storage, never next to the music.
     single { FetchedLyricsStore(File(get<Context>().filesDir, "lyrics")) }
 

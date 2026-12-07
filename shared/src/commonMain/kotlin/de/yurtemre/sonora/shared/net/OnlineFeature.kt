@@ -19,7 +19,6 @@ enum class OnlineFeature(
     Lyrics("lyrics", defaultEnabled = false, requiresGlobalSwitch = true),
     MetadataLookup("metadata_lookup", defaultEnabled = false, requiresGlobalSwitch = true),
     CoverArt("cover_art", defaultEnabled = false, requiresGlobalSwitch = true),
-    ListenBrainz("listenbrainz", defaultEnabled = false, requiresGlobalSwitch = true),
 }
 
 /** Decides whether [feature] may open a socket right now. Consulted by [OnlineClient] before every request. */

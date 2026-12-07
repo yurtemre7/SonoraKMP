@@ -4,7 +4,7 @@
 [![Release](https://github.com/yurtemre7/SonoraKMP/actions/workflows/release.yml/badge.svg)](https://github.com/yurtemre7/SonoraKMP/actions/workflows/release.yml)
 
 A private music player for the music files you own. No account, no analytics.
-Your music never leaves your phone. Optional online extras (lyrics, tag and cover lookup, scrobbling) are off
+Your music never leaves your phone. Optional online extras (lyrics, tag and cover lookup) are off
 unless you turn them on; the update check is the one request that is on by default and has its own switch. SonoraKMP reads your folders, plays them well, and keeps your
 playlists, favourites and listening stats on your phone.
 
@@ -218,13 +218,10 @@ SonoraKMP never uploads your music files. There is no account and no analytics. 
   - Lyrics: title, artist, album and duration of a song, to `lrclib.net`.
   - Metadata lookup (from the tag editor): artist, album and title, to `musicbrainz.org` (MetaBrainz Foundation).
   - Cover art: a release ID to `coverartarchive.org`; the image is downloaded from `archive.org`.
-  - Scrobbling: title, artist, album and time of finished songs, to your own ListenBrainz account
-    (`api.listenbrainz.org`).
 
   Every request carries the user agent `SonoraKMP/<version> ( https://github.com/yurtemre7/SonoraKMP )` and is
   rate limited per host. With the global switch off, no online feature can open a connection. These switches are
-  not part of backups, so a restored backup never turns them on. Your ListenBrainz token is stored encrypted on the
-  device and is never backed up.
+  not part of backups, so a restored backup never turns them on.
 - **Not included:** Last.fm, bundled AutoEQ profiles, APE and WavPack playback, Android Auto, Chromecast and Wear OS.
 
 ## License

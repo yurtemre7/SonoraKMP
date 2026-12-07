@@ -5,7 +5,6 @@ import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -33,14 +32,13 @@ import org.koin.compose.koinInject
 
 /** The extras that have a switch on this page (the update check lives on the Updates page). */
 private val extras = listOf(
-    OnlineFeature.Lyrics, OnlineFeature.MetadataLookup, OnlineFeature.CoverArt, OnlineFeature.ListenBrainz,
+    OnlineFeature.Lyrics, OnlineFeature.MetadataLookup, OnlineFeature.CoverArt
 )
 
 private fun OnlineFeature.icon(): ImageVector = when (this) {
     OnlineFeature.Lyrics -> Icons.Rounded.MusicNote
     OnlineFeature.MetadataLookup -> Icons.Rounded.Search
     OnlineFeature.CoverArt -> Icons.Rounded.Image
-    OnlineFeature.ListenBrainz -> Icons.Rounded.Sync
     OnlineFeature.UpdateCheck -> Icons.Rounded.SystemUpdate
 }
 
@@ -51,7 +49,6 @@ private fun OnlineFeature.title(): String = stringResource(
         OnlineFeature.Lyrics -> R.string.online_lyrics_title
         OnlineFeature.MetadataLookup -> R.string.online_metadata_title
         OnlineFeature.CoverArt -> R.string.online_cover_art_title
-        OnlineFeature.ListenBrainz -> R.string.online_listenbrainz_title
     },
 )
 
@@ -62,7 +59,6 @@ private fun OnlineFeature.sentNote(): String = stringResource(
         OnlineFeature.Lyrics -> R.string.online_lyrics_sent
         OnlineFeature.MetadataLookup -> R.string.online_metadata_sent
         OnlineFeature.CoverArt -> R.string.online_cover_art_sent
-        OnlineFeature.ListenBrainz -> R.string.online_listenbrainz_sent
     },
 )
 
@@ -103,10 +99,6 @@ fun SettingsOnlineRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {}) {
                     icon = feature.icon(), subtitle = feature.sentNote(), enabled = s.onlineFeaturesEnabled,
                 )
             }
-        }
-        settingsHeader("listenbrainz") { stringResource(R.string.lb_section) }
-        item(key = "listenbrainz_account") {
-            ListenBrainzSection(active = s.onlineFeaturesEnabled && s.onlineFeatureEnabled(OnlineFeature.ListenBrainz))
         }
 
         item(key = "update_check") {

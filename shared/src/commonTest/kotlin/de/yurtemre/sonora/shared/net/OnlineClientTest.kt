@@ -63,7 +63,7 @@ class OnlineClientTest {
         })
         val e = assertFailsWith<OnlineDisabledException> { c.get(OnlineFeature.Lyrics, "https://lrclib.net/api/get") }
         assertEquals(OnlineFeature.Lyrics, e.feature)
-        assertFailsWith<OnlineDisabledException> { c.postJson(OnlineFeature.ListenBrainz, "https://api.listenbrainz.org/1/x", "{}") }
+        assertFailsWith<OnlineDisabledException> { c.postJson(OnlineFeature.MetadataLookup, "https://musicbrainz.org/ws/2/x", "{}") }
         assertTrue(seen.isEmpty())
     }
 
