@@ -5,6 +5,8 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import de.yurtemre.sonora.shared.audio.replaygain.ByteArraySource
 import de.yurtemre.sonora.shared.db.SongEntity
 import de.yurtemre.sonora.shared.db.SonoraDatabase
+import de.yurtemre.sonora.shared.db.toModel
+import de.yurtemre.sonora.shared.model.AnalysisInfo
 import de.yurtemre.sonora.shared.model.R128Info
 import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.shared.repo.api.Clock
@@ -36,7 +38,7 @@ class R128StorageTest {
         lastModifiedMs = 100, fileSize = 5_000,
     )
 
-    @Test fun pendingQueryOnlyListsUntaggedNeverScannedSongs() = runBlocking {
+    @Test fun pendingQueryListsSongsWithAnythingLeftToCompute() = runBlocking {
         val db = newDb()
         try {
             val dao = db.songDao()
@@ -46,8 +48,35 @@ class R128StorageTest {
             dao.updateReplayGain(2, "/m/2.mp3", -6.0, null, null, null, true)
             dao.updateReplayGain(4, "/m/4.mp3", null, null, null, null, true)
             dao.writeR128Result(4, "/m/4.mp3", 5_000, 100, null, null, 0, R128Info.STATE_FAILED, "5000:100")
-            assertEquals(listOf(1L), dao.getPendingR128(10).map { it.id })
-            assertEquals(1, dao.countPendingR128())
+            dao.writeAnalysisResult(4, "/m/4.mp3", 5_000, 100, null, 0.0, null, AnalysisInfo.STATE_FAILED)
+            // 1 needs both parts, 2 is tagged but never analysed, 3 is not tag-scanned yet, 4 failed for good.
+            assertEquals(listOf(1L, 2L), dao.getPendingScan(10).map { it.id })
+            assertEquals(2, dao.countPendingScan())
+            dao.writeAnalysisResult(2, "/m/2.mp3", 5_000, 100, 120.0, 0.8, 0.5, AnalysisInfo.STATE_DONE)
+            assertEquals(listOf(1L), dao.getPendingScan(10).map { it.id })
+            // Analysed but never measured (untagged): still pending until the loudness is in.
+            dao.writeAnalysisResult(1, "/m/1.mp3", 5_000, 100, null, 0.1, 0.3, AnalysisInfo.STATE_DONE)
+            assertEquals(listOf(1L), dao.getPendingScan(10).map { it.id })
+            dao.writeR128Result(1, "/m/1.mp3", 5_000, 100, -12.0, 0.8, 5, R128Info.STATE_DONE, "5000:100")
+            assertEquals(emptyList(), dao.getPendingScan(10).map { it.id })
+            assertEquals(0, dao.countPendingScan())
+        } finally { db.close() }
+    }
+
+    @Test fun staleAnalysisWriteIsDroppedWhenFileChanged() = runBlocking {
+        val db = newDb()
+        try {
+            val dao = db.songDao()
+            dao.upsertAll(listOf(entity(1)))
+            assertEquals(0, dao.writeAnalysisResult(1, "/m/1.mp3", 4_000, 100, 120.0, 0.8, 0.5, AnalysisInfo.STATE_DONE))
+            assertEquals(0, dao.getById(1)!!.analysisState)
+            assertEquals(1, dao.writeAnalysisResult(1, "/m/1.mp3", 5_000, 100, 120.0, 0.8, 0.5, AnalysisInfo.STATE_DONE))
+            val row = dao.getById(1)!!
+            assertEquals(120.0, row.bpm)
+            assertEquals(0.8, row.bpmConfidence)
+            assertEquals(0.5, row.energy)
+            assertEquals(AnalysisInfo.STATE_DONE, row.analysisState)
+            assertEquals(AnalysisInfo(120.0, 0.8, 0.5, AnalysisInfo.STATE_DONE), row.toModel().analysis)
         } finally { db.close() }
     }
 
@@ -103,10 +132,14 @@ class R128StorageTest {
             val dao = db.songDao()
             dao.writeR128Result(1, "/m/1.mp3", 5_000, 100, -12.0, 0.8, 50, 1, "5000:100")
             dao.writeR128Result(2, "/m/2.mp3", 5_000, 100, -9.0, 0.7, 40, 1, "5000:100")
+            dao.writeAnalysisResult(1, "/m/1.mp3", 5_000, 100, 128.0, 0.9, 0.7, AnalysisInfo.STATE_DONE)
+            dao.writeAnalysisResult(2, "/m/2.mp3", 5_000, 100, 90.0, 0.6, 0.4, AnalysisInfo.STATE_DONE)
 
             repo.sync() // nothing changed
             assertEquals(-12.0, dao.getById(1)!!.r128TrackLufs)
             assertEquals(50, dao.getById(1)!!.r128Blocks)
+            assertEquals(128.0, dao.getById(1)!!.bpm)
+            assertEquals(AnalysisInfo.STATE_DONE, dao.getById(2)!!.analysisState)
 
             next = listOf(song(1), song(2, mtime = 999)) // song 2 was rewritten
             repo.sync()
@@ -115,6 +148,14 @@ class R128StorageTest {
             val two = dao.getById(2)!!
             assertEquals(0, two.r128State)
             assertNull(two.r128TrackLufs)
+            // Tempo and energy follow the same rule: kept for the untouched file, dropped for the rewritten one.
+            assertEquals(128.0, dao.getById(1)!!.bpm)
+            assertEquals(0.7, dao.getById(1)!!.energy)
+            assertEquals(AnalysisInfo.STATE_DONE, dao.getById(1)!!.analysisState)
+            assertEquals(AnalysisInfo.STATE_NEVER, two.analysisState)
+            assertNull(two.bpm)
+            assertNull(two.energy)
+            assertEquals(0.0, two.bpmConfidence)
         } finally {
             scope.coroutineContext[Job]!!.cancelAndJoin(); db.close()
         }

@@ -1,6 +1,8 @@
 package de.yurtemre.sonora.shared.audio.loudness
 
+import de.yurtemre.sonora.shared.model.AnalysisInfo
 import de.yurtemre.sonora.shared.model.R128Info
+import de.yurtemre.sonora.shared.model.ReplayGainInfo
 import de.yurtemre.sonora.shared.model.Song
 import kotlinx.coroutines.test.runTest
 import kotlin.math.PI
@@ -16,14 +18,18 @@ import kotlin.test.assertTrue
 class LoudnessScanRunnerTest {
     private fun song(id: Long) = Song(id, "t$id", "a", "b", 1, "/m/$id.flac", fileSize = 1000L + id, lastModifiedMs = 50L)
 
-    /** In-memory store: pending = songs without a stored result. [refuse] ids make [write] return false (file changed meanwhile). */
+    /** In-memory store: pending = songs nothing was written for. [refuse] ids make [write] return false (file changed meanwhile). */
     private class FakeStore(songs: List<Song>, val refuse: Set<Long> = emptySet()) : LoudnessStore {
         val results = LinkedHashMap<Long, R128Info>()
+        val analyses = LinkedHashMap<Long, AnalysisInfo>()
+        private val written = LinkedHashSet<Long>()
         private val all = songs
-        override suspend fun pending(limit: Int) = all.filter { it.id !in results }.take(limit)
-        override suspend fun write(song: Song, info: R128Info): Boolean {
+        override suspend fun pending(limit: Int) = all.filter { it.id !in written }.take(limit)
+        override suspend fun write(song: Song, loudness: R128Info?, analysis: AnalysisInfo?): Boolean {
             if (song.id in refuse) return false
-            results[song.id] = info
+            loudness?.let { results[song.id] = it }
+            analysis?.let { analyses[song.id] = it }
+            written += song.id
             return true
         }
     }
@@ -131,5 +137,43 @@ class LoudnessScanRunnerTest {
         val out = runner.run({ false }, budgetMs = 1_000) { clock += 600 }
         assertEquals(LoudnessScanRunner.Outcome.BudgetUsed, out)
         assertEquals(listOf(1L, 2L), store.results.keys.toList())
+    }
+
+    @Test fun oneDecodePassFillsLoudnessAndAnalysis() = runTest {
+        val store = FakeStore(listOf(song(1)))
+        val decoder = FakeDecoder()
+        LoudnessScanRunner(store, decoder).run({ false })
+        assertEquals(listOf("/m/1.flac"), decoder.opened) // one decode, both results
+        assertEquals(R128Info.STATE_DONE, store.results.getValue(1).state)
+        val a = store.analyses.getValue(1)
+        assertEquals(AnalysisInfo.STATE_DONE, a.state)
+        assertTrue(a.energy!! in 0.0..1.0)
+        assertNull(a.bpm) // a steady tone has no pulse
+    }
+
+    @Test fun taggedSongOnlyGetsAnalysisNoLoudness() = runTest {
+        val tagged = song(1).copy(replayGain = ReplayGainInfo(trackGain = -6.0, albumGain = null, trackPeak = null, albumPeak = null))
+        val store = FakeStore(listOf(tagged))
+        LoudnessScanRunner(store, FakeDecoder()).run({ false })
+        assertFalse(1L in store.results)
+        assertEquals(AnalysisInfo.STATE_DONE, store.analyses.getValue(1).state)
+    }
+
+    @Test fun alreadyAnalysedUntaggedSongOnlyGetsLoudness() = runTest {
+        val analysed = song(1).copy(analysis = AnalysisInfo(bpm = 120.0, bpmConfidence = 0.5, energy = 0.5, state = AnalysisInfo.STATE_DONE))
+        val store = FakeStore(listOf(analysed))
+        LoudnessScanRunner(store, FakeDecoder()).run({ false })
+        assertEquals(R128Info.STATE_DONE, store.results.getValue(1).state)
+        assertFalse(1L in store.analyses)
+    }
+
+    @Test fun undecodableFileFailsBothParts() = runTest {
+        val store = FakeStore(listOf(song(1)))
+        LoudnessScanRunner(store, FakeDecoder(broken = setOf("/m/1.flac"))).run({ false })
+        assertEquals(R128Info.STATE_FAILED, store.results.getValue(1).state)
+        val a = store.analyses.getValue(1)
+        assertEquals(AnalysisInfo.STATE_FAILED, a.state)
+        assertNull(a.bpm)
+        assertNull(a.energy)
     }
 }

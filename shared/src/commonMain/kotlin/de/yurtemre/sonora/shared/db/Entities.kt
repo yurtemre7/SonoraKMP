@@ -47,6 +47,14 @@ data class SongEntity(
     @ColumnInfo(name = "r128_state", defaultValue = "0") val r128State: Int = 0,
     /** `size:mtime` of the file the values were computed from; a different signature invalidates them. */
     @ColumnInfo(name = "r128_file_sig") val r128FileSig: String? = null,
+    /** Estimated tempo (beats per minute); null until [analysisState] is 1, and when the song has no clear pulse. Never written to the file. */
+    @ColumnInfo(name = "bpm") val bpm: Double? = null,
+    /** 0..1 strength of the pulse behind [bpm]. */
+    @ColumnInfo(name = "bpm_confidence", defaultValue = "0") val bpmConfidence: Double = 0.0,
+    /** Estimated energy 0..1 (loudness, spectral flux and brightness); null until [analysisState] is 1. */
+    @ColumnInfo(name = "energy") val energy: Double? = null,
+    /** 0 never analysed, 1 done, 2 failed (retried only after the file changes: a changed row is rebuilt without these values). */
+    @ColumnInfo(name = "analysis_state", defaultValue = "0") val analysisState: Int = 0,
 )
 
 /** Song favorite; [filePath] enables relink when MediaStore ids change (D-26/D-49). */

@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="settings_loudness_scan_title">タグのない曲のラウドネスを測定</string>
-    <string name="settings_loudness_scan_subtitle">ReplayGain タグのない曲を、端末の充電中かつ待機中にこの端末上で測定し、音量をそろえて再生できるようにします。ファイルには何も書き込みません。</string>
-    <string name="settings_loudness_now_title">今すぐラウドネスを測定</string>
+    <string name="settings_loudness_scan_title">充電中かつ待機中にラウドネスとテンポを分析</string>
+    <string name="settings_loudness_scan_subtitle">端末の充電中かつ待機中に、この端末上で曲を一度だけデコードして分析します。ReplayGain タグのない曲はラウドネスを測定して音量をそろえ、すべての曲でテンポ（BPM）とエネルギーを推定して、スマートプレイリストや似たエネルギーのキューに使います。ファイルには何も書き込みません。</string>
+    <string name="settings_loudness_now_title">今すぐ分析</string>
     <string name="settings_loudness_now_subtitle">充電を始めるとすぐに開始します（端末を使用中でも実行されます）。待機中の曲: %1$d</string>
-    <string name="settings_loudness_now_none">ラウドネス測定を待っている曲はありません。</string>
-    <string name="settings_loudness_now_queued">ラウドネス測定を予約しました。充電中に実行されます。</string>
+    <string name="settings_loudness_now_none">分析を待っている曲はありません。</string>
+    <string name="settings_loudness_now_queued">分析を予約しました。充電中に実行されます。</string>
 </resources>

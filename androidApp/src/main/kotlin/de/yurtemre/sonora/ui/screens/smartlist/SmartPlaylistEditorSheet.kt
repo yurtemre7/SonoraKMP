@@ -61,6 +61,8 @@ fun RuleField.labelRes(): Int = when (this) {
     RuleField.LastPlayed -> R.string.rule_field_last_played
     RuleField.Added -> R.string.rule_field_added
     RuleField.Favorite -> R.string.rule_field_favorite
+    RuleField.Bpm -> R.string.rule_field_bpm
+    RuleField.Energy -> R.string.rule_field_energy
 }
 
 fun RuleOp.labelRes(): Int = when (this) {
@@ -176,10 +178,12 @@ private fun ValueInput(rule: SmartRule, onChange: (SmartRule) -> Unit) {
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
-        RuleField.Year -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        RuleField.Year, RuleField.Bpm -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Four digits fit a year; a tempo needs three.
+            val maxDigits = if (rule.field == RuleField.Bpm) 3 else 4
             OutlinedTextField(
                 value = rule.value,
-                onValueChange = { onChange(rule.copy(value = digitsOnly(it).take(4))) },
+                onValueChange = { onChange(rule.copy(value = digitsOnly(it).take(maxDigits))) },
                 label = { Text(stringResource(R.string.rule_year_from)) },
                 keyboardOptions = digits,
                 singleLine = true,
@@ -187,7 +191,7 @@ private fun ValueInput(rule: SmartRule, onChange: (SmartRule) -> Unit) {
             )
             OutlinedTextField(
                 value = rule.value2,
-                onValueChange = { onChange(rule.copy(value2 = digitsOnly(it).take(4))) },
+                onValueChange = { onChange(rule.copy(value2 = digitsOnly(it).take(maxDigits))) },
                 label = { Text(stringResource(R.string.rule_year_to)) },
                 keyboardOptions = digits,
                 singleLine = true,
@@ -198,10 +202,11 @@ private fun ValueInput(rule: SmartRule, onChange: (SmartRule) -> Unit) {
             FilterChip(selected = rule.value == "true", onClick = { onChange(rule.copy(value = "true")) }, label = { Text(stringResource(R.string.rule_yes)) })
             FilterChip(selected = rule.value == "false", onClick = { onChange(rule.copy(value = "false")) }, label = { Text(stringResource(R.string.rule_no)) })
         }
-        RuleField.Rating, RuleField.PlayCount, RuleField.SampleRate, RuleField.LastPlayed, RuleField.Added -> {
+        RuleField.Rating, RuleField.PlayCount, RuleField.SampleRate, RuleField.LastPlayed, RuleField.Added, RuleField.Energy -> {
             val unit = when (rule.field) {
                 RuleField.SampleRate -> stringResource(R.string.rule_unit_hz)
                 RuleField.LastPlayed, RuleField.Added -> stringResource(R.string.rule_unit_days)
+                RuleField.Energy -> stringResource(R.string.rule_unit_percent)
                 else -> null
             }
             OutlinedTextField(
@@ -209,7 +214,11 @@ private fun ValueInput(rule: SmartRule, onChange: (SmartRule) -> Unit) {
                 onValueChange = { onChange(rule.copy(value = digitsOnly(it))) },
                 label = { Text(stringResource(R.string.rule_value_label)) },
                 suffix = unit?.let { { Text(it) } },
-                supportingText = if (rule.field == RuleField.Rating) ({ Text(stringResource(R.string.rule_hint_rating)) }) else null,
+                supportingText = when (rule.field) {
+                    RuleField.Rating -> ({ Text(stringResource(R.string.rule_hint_rating)) })
+                    RuleField.Energy -> ({ Text(stringResource(R.string.rule_hint_energy)) })
+                    else -> null
+                },
                 keyboardOptions = digits,
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),

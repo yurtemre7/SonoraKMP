@@ -16,7 +16,7 @@ import kotlinx.coroutines.IO
         PlayEventEntity::class, SongRatingEntity::class, SmartPlaylistEntity::class,
         SongCueEntity::class, CueTrackEntity::class, LinerNoteEntity::class,
     ],
-    version = 10,
+    version = 11,
     exportSchema = true,
 )
 @ConstructedBy(SonoraDatabaseConstructor::class)

@@ -50,11 +50,11 @@ class SonoraApplication : Application() {
         // Wake-up alarm: arm the next one again at every start (cheap and idempotent), e.g. after "force stop".
         val alarmScheduler: AlarmScheduler by inject()
         CoroutineScope(SupervisorJob() + Dispatchers.Default).launch { runCatching { alarmScheduler.reschedule() } }
-        // Untagged songs without a computed loudness (after any library sync, or at start): queue the background scan,
-        // which waits for charging + idle. Switching the setting off cancels it. KEEP makes repeats harmless.
+        // Songs still to analyse (loudness of untagged ones, tempo / energy of all; after any library sync, or at start):
+        // queue the background scan, which waits for charging + idle. Switching the setting off cancels it. KEEP makes repeats harmless.
         val songDao: SongDao by inject()
         CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
-            combine(settings.settings.map { it.scanLoudness }, songDao.observePendingR128Count().map { it > 0 }) { on, pending -> on && pending }
+            combine(settings.settings.map { it.scanLoudness }, songDao.observePendingScanCount().map { it > 0 }) { on, pending -> on && pending }
                 .distinctUntilChanged()
                 .collect { wanted ->
                     runCatching { if (wanted) R128Scheduling.schedule(this@SonoraApplication) else R128Scheduling.cancel(this@SonoraApplication) }

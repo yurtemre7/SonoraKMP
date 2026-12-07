@@ -90,6 +90,7 @@ import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
 import java.time.Instant
 import java.util.Locale
+import kotlin.math.roundToInt
 
 /** A label/value row; [copyable] rows copy their value on tap. */
 private data class InfoRow(val label: String, val value: String, val copyable: Boolean = true)
@@ -171,6 +172,21 @@ fun SongInfoSheet(song: Song, onDismiss: () -> Unit) {
                 ReplayGainSource.Computed -> R.string.sheets_info_rg_source_computed
             }
             add(InfoRow(stringResource(R.string.sheets_info_rg_source_label), stringResource(source)))
+        }
+        // Tempo and energy come from the on-device analysis (D-105); nothing is read from or written to the file.
+        val analysis = song.analysis
+        if (analysis.isDone) {
+            add(
+                InfoRow(
+                    stringResource(R.string.sheets_info_bpm_label),
+                    analysis.bpm?.let { stringResource(R.string.sheets_info_bpm_value, it.roundToInt()) }
+                        ?: stringResource(R.string.sheets_info_bpm_none),
+                ),
+            )
+            analysis.energy?.let {
+                add(InfoRow(stringResource(R.string.sheets_info_energy_label), stringResource(R.string.sheets_info_energy_value, (it * 100).roundToInt())))
+            }
+            add(InfoRow(stringResource(R.string.sheets_info_analysis_source_label), stringResource(R.string.sheets_info_analysis_source_value)))
         }
     }
 

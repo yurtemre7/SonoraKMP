@@ -44,24 +44,38 @@ interface SongDao {
     suspend fun updateReplayGain(id: Long, filePath: String, trackGain: Double?, albumGain: Double?, trackPeak: Double?, albumPeak: Double?, scanned: Boolean)
 
     /**
-     * Untagged songs never scanned for loudness: ReplayGain already looked at the file (rg_scanned) and found no gain.
-     * Failed rows (state 2) stay out until the file changes and [resetR128IfFileChanged] clears them.
+     * Songs the background scan still has to decode (one pass computes whatever is missing): ReplayGain already looked
+     * at the file (rg_scanned) and either the tempo / energy analysis never ran, or the file is untagged and its
+     * loudness was never measured. Failed rows (state 2) stay out until the file changes; a changed file is rebuilt by
+     * the sync without these values.
      */
     @Query(
-        "SELECT * FROM songs WHERE r128_state = 0 AND rg_scanned = 1 AND rg_track_gain IS NULL AND rg_album_gain IS NULL " +
-            "ORDER BY id LIMIT :limit",
+        "SELECT * FROM songs WHERE rg_scanned = 1 AND (analysis_state = 0 OR " +
+            "(r128_state = 0 AND rg_track_gain IS NULL AND rg_album_gain IS NULL)) ORDER BY id LIMIT :limit",
     )
-    suspend fun getPendingR128(limit: Int): List<SongEntity>
+    suspend fun getPendingScan(limit: Int): List<SongEntity>
 
     @Query(
-        "SELECT COUNT(*) FROM songs WHERE r128_state = 0 AND rg_scanned = 1 AND rg_track_gain IS NULL AND rg_album_gain IS NULL",
+        "SELECT COUNT(*) FROM songs WHERE rg_scanned = 1 AND (analysis_state = 0 OR " +
+            "(r128_state = 0 AND rg_track_gain IS NULL AND rg_album_gain IS NULL))",
     )
-    suspend fun countPendingR128(): Int
+    suspend fun countPendingScan(): Int
 
     @Query(
-        "SELECT COUNT(*) FROM songs WHERE r128_state = 0 AND rg_scanned = 1 AND rg_track_gain IS NULL AND rg_album_gain IS NULL",
+        "SELECT COUNT(*) FROM songs WHERE rg_scanned = 1 AND (analysis_state = 0 OR " +
+            "(r128_state = 0 AND rg_track_gain IS NULL AND rg_album_gain IS NULL))",
     )
-    fun observePendingR128Count(): Flow<Int>
+    fun observePendingScanCount(): Flow<Int>
+
+    /** Same guard as [writeR128Result]: only while the row still describes the file the decode began on. */
+    @Query(
+        "UPDATE songs SET bpm = :bpm, bpm_confidence = :confidence, energy = :energy, analysis_state = :state " +
+            "WHERE id = :id AND file_path = :filePath AND file_size IS :fileSize AND last_modified_ms IS :modifiedMs",
+    )
+    suspend fun writeAnalysisResult(
+        id: Long, filePath: String, fileSize: Long?, modifiedMs: Long?,
+        bpm: Double?, confidence: Double, energy: Double?, state: Int,
+    ): Int
 
     /** Guarded by path (a sync may have given this id to another file) and by signature (the file changed since the decode began). */
     @Query(

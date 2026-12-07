@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sheets_info_bpm_label">Tempo</string>
+    <string name="sheets_info_bpm_value">%1$d BPM</string>
+    <string name="sheets_info_bpm_none">No clear pulse</string>
+    <string name="sheets_info_energy_label">Energy</string>
+    <string name="sheets_info_energy_value">%1$d / 100</string>
+    <string name="sheets_info_analysis_source_label">Tempo and energy source</string>
+    <string name="sheets_info_analysis_source_value">Estimated on this device, never written to the file</string>
+
+    <string name="rule_field_bpm">BPM</string>
+    <string name="rule_field_energy">Energy</string>
+    <string name="rule_unit_percent">%</string>
+    <string name="rule_hint_energy">0 = calm, 100 = intense. Songs not analysed yet never match.</string>
+
+    <string name="mood_queue_action">Start a similar-energy queue</string>
+    <string name="mood_queue_unavailable">Not analysed yet. This happens while the phone charges and sits idle.</string>
+    <string name="mood_queue_empty">No similar songs have been analysed yet.</string>
+    <string name="mood_queue_started">Started a similar-energy queue with %1$d songs</string>
+</resources>
