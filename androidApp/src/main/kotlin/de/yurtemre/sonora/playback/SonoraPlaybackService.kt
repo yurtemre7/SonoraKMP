@@ -4,6 +4,14 @@ import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Intent
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.view.KeyEvent
+import androidx.core.content.IntentCompat
+import de.yurtemre.sonora.shared.audio.ClickCounter
+import de.yurtemre.sonora.shared.audio.HeadsetButtons
+import de.yurtemre.sonora.shared.audio.HeadsetOutcome
 import android.util.Log
 import de.yurtemre.sonora.ui.format.withAppLocale
 import androidx.annotation.OptIn
@@ -134,6 +142,11 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
     private val mirroring: Boolean get() = mirrorMode.active
     /** Pauses made for the audio route (unplugged, focus lost); published so a Jam guest stays paused. */
     private var systemPauses = 0L
+
+    // Headset button mapping (ROADMAP 34). Only active when a double or triple press is remapped; see [handleHeadsetButton].
+    private val headsetClicks = ClickCounter()
+    private val headsetHandler = Handler(Looper.getMainLooper())
+    private val headsetFlush = Runnable { headsetClicks.poll(SystemClock.uptimeMillis())?.let(::runHeadsetClicks) }
 
     private val host = object : SleepTimerHost {
         override val isPlaying: Boolean get() = exo.isPlaying
@@ -392,6 +405,7 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
         fader.stop()
         effects.stop()
         crossfeed.stop()
+        headsetHandler.removeCallbacks(headsetFlush)
         outputs.stop()
         focus.stop()
         noisy.stop()
@@ -461,6 +475,9 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
                 ExternalCommand.Reject -> SessionResult.RESULT_ERROR_NOT_SUPPORTED
             }
 
+        override fun onMediaButtonEvent(session: MediaSession, controllerInfo: MediaSession.ControllerInfo, intent: Intent): Boolean =
+            handleHeadsetButton(intent) || super.onMediaButtonEvent(session, controllerInfo, intent)
+
         override fun onCustomCommand(
             session: MediaSession,
             controller: MediaSession.ControllerInfo,
@@ -485,6 +502,43 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
                 else result.set(MediaSession.MediaItemsWithStartPosition(items, exo.currentMediaItemIndex, exo.currentPosition))
             }
             return result
+        }
+    }
+
+    /**
+     * Counts headset button presses when the user remapped double or triple press; true when the event was consumed.
+     * With both on Default (or while a Jam mirror is loaded) nothing is consumed and Media3 keeps its own handling
+     * (single = play/pause, double = next, triple = previous). Long presses are ignored, not counted.
+     */
+    private fun handleHeadsetButton(intent: Intent): Boolean {
+        val s = settings
+        if (mirroring || HeadsetButtons.isDefault(s.headsetDoublePress, s.headsetTriplePress)) {
+            headsetClicks.reset(); headsetHandler.removeCallbacks(headsetFlush)
+            return false
+        }
+        if (intent.action != Intent.ACTION_MEDIA_BUTTON) return false
+        val event = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_KEY_EVENT, KeyEvent::class.java) ?: return false
+        if (event.keyCode != KeyEvent.KEYCODE_HEADSETHOOK && event.keyCode != KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) return false
+        if (event.action != KeyEvent.ACTION_DOWN) return true // the matching key-up
+        if (event.repeatCount > 0 || event.isLongPress) return true // long press: ignored
+        headsetHandler.removeCallbacks(headsetFlush)
+        val now = SystemClock.uptimeMillis()
+        headsetClicks.onClick(now).forEach(::runHeadsetClicks)
+        headsetClicks.deadline?.let { headsetHandler.postDelayed(headsetFlush, (it - now).coerceAtLeast(0L)) }
+        return true
+    }
+
+    private fun runHeadsetClicks(clicks: Int) {
+        when (HeadsetButtons.outcome(clicks, settings.headsetDoublePress, settings.headsetTriplePress)) {
+            HeadsetOutcome.PlayPause -> if (player.isPlaying) player.pause() else player.play()
+            HeadsetOutcome.Next -> player.seekToNext()
+            HeadsetOutcome.Previous -> player.seekToPrevious()
+            HeadsetOutcome.SeekForward -> {
+                val duration = exo.duration.takeIf { it > 0 } ?: Long.MAX_VALUE
+                player.seekTo((exo.currentPosition + HeadsetButtons.SEEK_FORWARD_MS).coerceAtMost(duration))
+            }
+            HeadsetOutcome.SeekBack -> player.seekTo((exo.currentPosition - HeadsetButtons.SEEK_BACK_MS).coerceAtLeast(0L))
+            HeadsetOutcome.Ignore -> Unit
         }
     }
 

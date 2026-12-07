@@ -119,6 +119,10 @@ data class AppSettings(
     val crossfeedStrength: CrossfeedStrength = CrossfeedStrength.Off,
     /** Crossfeed only while headphones are connected (KMP-only key `crossfeed_headphones_only`). */
     val crossfeedHeadphonesOnly: Boolean = true,
+    /** Headset button double press (KMP-only key `headset_double_press`); Default = next. */
+    val headsetDoublePress: HeadsetAction = HeadsetAction.Default,
+    /** Headset button triple press (KMP-only key `headset_triple_press`); Default = previous. */
+    val headsetTriplePress: HeadsetAction = HeadsetAction.Default,
     val scanFolderPath: String? = null,
     val scanFolderUri: String? = null,
     val lastSyncTimestampMs: Long? = null,

@@ -112,6 +112,8 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
     }
     suspend fun setCrossfeedStrength(v: CrossfeedStrength) = put { it[K.CROSSFEED_STRENGTH] = v.storageName }
     suspend fun setCrossfeedHeadphonesOnly(v: Boolean) = put { it[K.CROSSFEED_HEADPHONES_ONLY] = v }
+    suspend fun setHeadsetDoublePress(v: HeadsetAction) = put { it[K.HEADSET_DOUBLE_PRESS] = v.storageName }
+    suspend fun setHeadsetTriplePress(v: HeadsetAction) = put { it[K.HEADSET_TRIPLE_PRESS] = v.storageName }
 
     // ---- Library / display ----
     suspend fun setFilterTitleFeatures(v: Boolean) = put { it[K.FILTER_TITLE_FEATURES] = v }
@@ -295,6 +297,8 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
                 parametricEqProfile = p[K.PARAMETRIC_EQ_PROFILE],
                 crossfeedStrength = CrossfeedStrength.fromStorage(p[K.CROSSFEED_STRENGTH]),
                 crossfeedHeadphonesOnly = p[K.CROSSFEED_HEADPHONES_ONLY] ?: d.crossfeedHeadphonesOnly,
+                headsetDoublePress = HeadsetAction.fromStorage(p[K.HEADSET_DOUBLE_PRESS]),
+                headsetTriplePress = HeadsetAction.fromStorage(p[K.HEADSET_TRIPLE_PRESS]),
                 scanFolderPath = p[K.SCAN_FOLDER_PATH],
                 scanFolderUri = p[K.SCAN_FOLDER_URI],
                 lastSyncTimestampMs = p[K.LAST_SYNC_TIMESTAMP],

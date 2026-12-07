@@ -8,4 +8,9 @@
     <string name="related_open_album">Open album</string>
     <string name="related_open_artist">Open artist</string>
     <string name="related_empty">Nothing related in your library</string>
+    <string name="lyric_line_options">Line options</string>
+    <string name="lyric_line_replay">Replay from here</string>
+    <string name="lyric_line_share_card">Share line as card</string>
+    <string name="lyric_card_credit">Lyrics: LRCLIB</string>
+    <string name="lyric_card_failed">Could not create the card</string>
 </resources>
