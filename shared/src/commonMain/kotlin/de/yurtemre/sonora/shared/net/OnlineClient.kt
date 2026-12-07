@@ -232,7 +232,6 @@ class OnlineClient(
             "musicbrainz.org" to musicBrainz,
             "coverartarchive.org" to musicBrainz,
             "lrclib.net" to HostPolicy("lrclib.net", 1_000),
-            "api.listenbrainz.org" to HostPolicy("api.listenbrainz.org", 1_000),
         )
     }
 }

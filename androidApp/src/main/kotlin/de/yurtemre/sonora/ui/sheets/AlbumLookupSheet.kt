@@ -101,7 +101,7 @@ private sealed interface CoverStage {
 }
 
 /**
- * "Look up album online" (ROADMAP §3.1, D-107). Every network step is an explicit tap: the release search, the
+ * "Look up album online" (ROADMAP §3.1, D-109). Every network step is an explicit tap: the release search, the
  * cover check and the 500 px download when reviewing. Choosing a release only offers things: album, album artist,
  * year and per-track titles when the track count and order match, a cover to embed and a `folder.jpg` to save. The
  * result goes to [onApply], which opens the batch tag editor's preview; nothing is written before its confirm.

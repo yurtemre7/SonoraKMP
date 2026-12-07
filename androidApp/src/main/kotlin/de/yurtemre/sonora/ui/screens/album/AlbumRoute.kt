@@ -116,7 +116,7 @@ fun AlbumRoute(name: String, artist: String, onBack: () -> Unit, onNavigate: (Na
 
     var albumBatchTagSongs by remember { mutableStateOf<List<Song>?>(null) }
     albumBatchTagSongs?.let { all -> BatchTagEditSheet(songs = all, onDismiss = { albumBatchTagSongs = null }) }
-    // Album lookup (D-107): the lookup sheet hands its choice to the batch tag editor, which previews and confirms.
+    // Album lookup (D-109): the lookup sheet hands its choice to the batch tag editor, which previews and confirms.
     var albumLookupOpen by remember { mutableStateOf(false) }
     var albumMenuOpen by remember { mutableStateOf(false) }
     var albumLookupApply by remember { mutableStateOf<AlbumLookupApply?>(null) }

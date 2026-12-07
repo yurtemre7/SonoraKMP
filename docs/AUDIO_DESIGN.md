@@ -39,7 +39,7 @@ in the PR description and CHANGELOG ("needs device check"). Never claim on-devic
 - A second short-lived ExoPlayer plays the outgoing tail; the primary stays the session player. At T-(fade+5 s) build the tail
   player (same factory, `handleAudioFocus=false`, same audio session id), clip to the last fade+5 s, prepare paused. At T-fade:
   `tail.seekTo(primary.currentPosition); tail.play(); primary.seekToNextMediaItem()`, equal-power ramps (sin/cos), then release tail.
-- Session/notification/stats/scrobble see an ordinary early transition (`ListenStatsRecorder` needs an end-reason flag so it counts as completed).
+- Session/notification/stats see an ordinary early transition (`ListenStatsRecorder` needs an end-reason flag so it counts as completed).
 - Skip crossfade: consecutive tracks of one album (gapless stays), repeat-one, Jam guest, manual skip (keep fade-in), track < 3x fade,
   sleep timer ending inside the fade. Pause pauses both; seek/skip aborts the fade. Tail keeps the outgoing item's RG.
 - Battery: two decoders only for fade+5 s; schedule with `player.createMessage` instead of polling.
@@ -80,7 +80,7 @@ in the PR description and CHANGELOG ("needs device check"). Never claim on-devic
 - Unverified: worker cadence under charging+idle on OEM ROMs; MediaCodec PCM for 24-bit/high rate; gapless-boundary gain timing.
 
 ## 5) Cue points + CUE sheets (ranks 42, 46)
-- Playback: `ClippingConfiguration` in `QueueController.toMediaItem` from nullable `Song.clipStartMs/clipEndMs`; positions/stats/scrobbles
+- Playback: `ClippingConfiguration` in `QueueController.toMediaItem` from nullable `Song.clipStartMs/clipEndMs`; positions/stats
   become clip-relative automatically. Ignore cue points in Jam (host sends unclipped).
 - Cue points: `song_cues` table (song_id, start_ms, end_ms?, source user|suggested). Suggestion rule from `play_events`: >= 3 skips within
   +-2 s of the same offset, only when the skip is in the first 20% of the song.

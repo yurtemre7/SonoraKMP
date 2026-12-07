@@ -10,6 +10,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.BatterySaver
+import androidx.compose.material.icons.rounded.BluetoothAudio
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.rounded.FolderOpen
@@ -46,6 +47,8 @@ private val PermissionCards = listOf(
         "notifications", Icons.Rounded.NotificationsActive,
         R.string.settings_perm_notifications_title, R.string.settings_perm_notifications_body,
     ),
+    // BLUETOOTH_CONNECT (API 31+): only when the user taps Show Bluetooth details
+    PrivacyCard("bluetooth", Icons.Rounded.BluetoothAudio, R.string.settings_perm_bluetooth_title, R.string.settings_perm_bluetooth_body),
     // WAKE_LOCK
     PrivacyCard("wake", Icons.Rounded.BatteryChargingFull, R.string.settings_perm_wake_title, R.string.settings_perm_wake_body),
     // INTERNET, ACCESS_NETWORK_STATE

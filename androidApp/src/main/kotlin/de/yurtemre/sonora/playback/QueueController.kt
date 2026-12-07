@@ -443,7 +443,7 @@ class QueueController(
                 .build()
             val item = MediaItem.Builder().setMediaId("$ID_PREFIX$uid").setUri(uri).setMediaMetadata(meta)
             // User cue points (D-82): the player then reports positions, duration and transitions relative to the clip,
-            // so the seek bar, stats and scrobbles need no special case.
+            // so the seek bar and stats need no special case.
             if (song.clipStartMs != null || song.clipEndMs != null) {
                 item.setClippingConfiguration(
                     MediaItem.ClippingConfiguration.Builder()
