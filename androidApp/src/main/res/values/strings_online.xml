@@ -15,7 +15,7 @@
     <string name="online_lyrics_title">Lyrics</string>
     <string name="online_lyrics_sent">Title, artist, album and duration of the song are sent to lrclib.net.</string>
     <string name="online_metadata_title">Metadata lookup</string>
-    <string name="online_metadata_sent">Artist, album and title of the songs you look up are sent to MusicBrainz (MetaBrainz Foundation).</string>
+    <string name="online_metadata_sent">Title, artist and album of a song you look up, or the album name and album artist of an album you look up, are sent to MusicBrainz (MetaBrainz Foundation). The ID of a release you pick is sent there to load its track list.</string>
     <string name="online_cover_art_title">Cover art</string>
-    <string name="online_cover_art_sent">The release ID is sent to the Cover Art Archive; the image is downloaded from archive.org.</string>
+    <string name="online_cover_art_sent">The ID of the release you pick is sent to the Cover Art Archive; previews and images are downloaded from archive.org. An image is only embedded in your files or saved as folder.jpg when you choose so.</string>
 </resources>

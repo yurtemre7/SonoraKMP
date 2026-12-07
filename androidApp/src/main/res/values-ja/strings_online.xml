@@ -15,7 +15,7 @@
     <string name="online_lyrics_title">歌詞</string>
     <string name="online_lyrics_sent">曲のタイトル、アーティスト、アルバム、長さが lrclib.net に送信されます。</string>
     <string name="online_metadata_title">メタデータの検索</string>
-    <string name="online_metadata_sent">検索する曲のアーティスト、アルバム、タイトルが MusicBrainz（MetaBrainz Foundation）に送信されます。</string>
+    <string name="online_metadata_sent">検索する曲のタイトル、アーティスト、アルバム、または検索するアルバムの名前とアルバムアーティストが MusicBrainz（MetaBrainz Foundation）に送信されます。選んだリリースの ID も、トラックリストの取得のために送信されます。</string>
     <string name="online_cover_art_title">カバーアート</string>
-    <string name="online_cover_art_sent">リリース ID が Cover Art Archive に送信され、画像は archive.org からダウンロードされます。</string>
+    <string name="online_cover_art_sent">選んだリリース ID が Cover Art Archive に送信され、プレビューと画像は archive.org からダウンロードされます。画像は、あなたが選んだときにだけファイルに埋め込まれるか folder.jpg として保存されます。</string>
 </resources>

@@ -27,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -42,7 +43,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import de.yurtemre.sonora.R
+import de.yurtemre.sonora.files.FileService
 import de.yurtemre.sonora.platform.TagFileAccess
+import de.yurtemre.sonora.shared.fileops.FolderCoverResult
 import de.yurtemre.sonora.shared.library.BatchField
 import de.yurtemre.sonora.shared.library.BatchPlan
 import de.yurtemre.sonora.shared.library.BatchReport
@@ -71,19 +74,27 @@ private const val MAX_REPORT_OK_ROWS = 50
  * would change -> explicit confirmation -> per-file report. Nothing is written before the confirm button. Each file
  * goes through the same copy / edit / write-back path as the single-song editor ([TagFileAccess.write]), with the
  * same system write prompt (one prompt for the whole batch on API 30+).
+ *
+ * [prefill] (from the album lookup, D-109) starts the same flow with fields, per-song titles, an embedded cover and
+ * an optional `folder.jpg` already filled in: it goes straight to the preview, and nothing is written (files or
+ * `folder.jpg`) before the confirm button there.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun BatchTagEditSheet(songs: List<Song>, onDismiss: () -> Unit) {
+fun BatchTagEditSheet(songs: List<Song>, onDismiss: () -> Unit, prefill: AlbumLookupApply? = null) {
     val context = LocalContext.current
     val library: LibraryRepository = koinInject()
+    val files: FileService = koinInject()
     val scope = rememberCoroutineScope()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val byId = remember(songs) { songs.associateBy { it.id } }
 
-    var phase by remember { mutableStateOf(Phase.Form) }
-    var fields by remember { mutableStateOf(BatchTagFields()) }
-    var cover by remember { mutableStateOf<ByteArray?>(null) }
+    val titles = remember(prefill) { prefill?.titles.orEmpty() }
+    val folder = prefill?.folder
+    var phase by remember { mutableStateOf(if (prefill != null) Phase.Reading else Phase.Form) }
+    var fields by remember { mutableStateOf(prefill?.fields ?: BatchTagFields()) }
+    var cover by remember { mutableStateOf(prefill?.embedCover) }
+    var folderResult by remember { mutableStateOf<FolderCoverResult?>(null) }
     var coverProblem by remember { mutableStateOf<Int?>(null) }
     var showErrors by remember { mutableStateOf(false) }
     var formMessage by remember { mutableStateOf<Int?>(null) }
@@ -137,6 +148,7 @@ fun BatchTagEditSheet(songs: List<Song>, onDismiss: () -> Unit) {
                     out += BatchReport.Entry(item.songId, item.label, outcome)
                     done = out.size - skipped.size
                 }
+                if (folder != null) folderResult = files.saveFolderCover(folder.dir, folder.jpeg, folder.replaceExisting)
                 out
             }
             report = BatchReport(entries)
@@ -164,14 +176,14 @@ fun BatchTagEditSheet(songs: List<Song>, onDismiss: () -> Unit) {
         prompts = 0
         val p = plan ?: return
         val targets = p.toWrite.mapNotNull { uris[it.songId] }
-        val sender = try { TagFileAccess.writeRequest(context, targets) } catch (_: Throwable) { null }
+        val sender = if (targets.isEmpty()) null else try { TagFileAccess.writeRequest(context, targets) } catch (_: Throwable) { null }
         if (sender != null) { prompts = 1; permissionLauncher.launch(IntentSenderRequest.Builder(sender).build()) } else startWrite()
     }
 
     fun review() {
         showErrors = true
         if (fields.error() != null) return
-        if (fields.isEmpty() && cover == null) { formMessage = R.string.batch_tag_nothing; return }
+        if (fields.isEmpty() && cover == null && titles.isEmpty() && folder == null) { formMessage = R.string.batch_tag_nothing; return }
         formMessage = null
         phase = Phase.Reading
         scope.launch {
@@ -185,10 +197,12 @@ fun BatchTagEditSheet(songs: List<Song>, onDismiss: () -> Unit) {
             val ok = loaded.filter { it.second != null && it.third != null }
             skipped = loaded.filter { it.second == null || it.third == null }.map { it.first }
             uris = ok.associate { it.first.id to it.second!! }
-            plan = BatchTagEdit.plan(fields, ok.map { BatchTarget(it.first.id, it.first.title, it.third!!) }, withCover = cover != null)
+            plan = BatchTagEdit.plan(fields, ok.map { BatchTarget(it.first.id, it.first.title, it.third!!) }, withCover = cover != null, titles = titles)
             phase = Phase.Preview
         }
     }
+
+    LaunchedEffect(Unit) { if (prefill != null) review() }
 
     val busy = phase == Phase.Reading || phase == Phase.Writing
     ModalBottomSheet(onDismissRequest = { if (!busy) onDismiss() }, sheetState = sheetState) {
@@ -229,12 +243,13 @@ fun BatchTagEditSheet(songs: List<Song>, onDismiss: () -> Unit) {
                 }
                 Phase.Preview -> {
                     val p = plan ?: return@Column
-                    PreviewBody(p, skipped.size)
+                    PreviewBody(p, skipped.size, folder)
                     if (denied) Text(stringResource(R.string.tag_edit_permission_denied), color = MaterialTheme.colorScheme.error)
                     Row(Modifier.fillMaxWidth().padding(bottom = 16.dp).navigationBarsPadding(), horizontalArrangement = Arrangement.End) {
                         TextButton(onClick = { phase = Phase.Form }) { Text(stringResource(R.string.batch_tag_back)) }
-                        Button(onClick = ::confirm, enabled = p.toWrite.isNotEmpty(), modifier = Modifier.testTag("batch_tag_confirm")) {
-                            Text(pluralStringResource(R.plurals.batch_tag_confirm, p.toWrite.size, p.toWrite.size))
+                        Button(onClick = ::confirm, enabled = p.toWrite.isNotEmpty() || folder != null, modifier = Modifier.testTag("batch_tag_confirm")) {
+                            if (p.toWrite.isEmpty()) Text(stringResource(R.string.album_lookup_confirm_folder_only))
+                            else Text(pluralStringResource(R.plurals.batch_tag_confirm, p.toWrite.size, p.toWrite.size))
                         }
                     }
                 }
@@ -247,7 +262,7 @@ fun BatchTagEditSheet(songs: List<Song>, onDismiss: () -> Unit) {
                 }
                 Phase.Report -> {
                     val r = report ?: return@Column
-                    ReportBody(r, plan?.unchanged ?: 0)
+                    ReportBody(r, plan?.unchanged ?: 0, folderResult, folder)
                     Row(Modifier.fillMaxWidth().padding(bottom = 16.dp).navigationBarsPadding(), horizontalArrangement = Arrangement.End) {
                         Button(onClick = onDismiss, modifier = Modifier.testTag("batch_tag_close")) { Text(stringResource(R.string.batch_tag_close)) }
                     }
@@ -276,7 +291,7 @@ private fun requestPermissionThenWrite(
 }
 
 @Composable
-private fun PreviewBody(plan: BatchPlan, skipped: Int) {
+private fun PreviewBody(plan: BatchPlan, skipped: Int, folder: FolderCoverRequest?) {
     val labels = mapOf(
         BatchField.Artist to stringResource(R.string.sheets_info_artist_label),
         BatchField.AlbumArtist to stringResource(R.string.sheets_info_album_artist_label),
@@ -284,6 +299,7 @@ private fun PreviewBody(plan: BatchPlan, skipped: Int) {
         BatchField.Genre to stringResource(R.string.sheets_info_genre_label),
         BatchField.Year to stringResource(R.string.sheets_info_year_label),
         BatchField.Disc to stringResource(R.string.sheets_info_disc_label),
+        BatchField.Title to stringResource(R.string.sheets_info_title_label),
     )
     val empty = stringResource(R.string.batch_tag_empty_value)
     val n = plan.toWrite.size
@@ -296,6 +312,10 @@ private fun PreviewBody(plan: BatchPlan, skipped: Int) {
         )
     }
     if (plan.coverCount > 0) Text(pluralStringResource(R.plurals.batch_tag_cover_line, plan.coverCount, plan.coverCount), style = MaterialTheme.typography.bodyMedium)
+    if (folder != null) {
+        Text(stringResource(R.string.album_lookup_preview_folder, folder.dir), style = MaterialTheme.typography.bodyMedium)
+        if (folder.replaceExisting) Text(stringResource(R.string.album_lookup_preview_folder_replace), style = MaterialTheme.typography.bodySmall)
+    }
     if (plan.unchanged > 0) Text(pluralStringResource(R.plurals.batch_tag_unchanged, plan.unchanged, plan.unchanged), style = MaterialTheme.typography.bodySmall)
     if (skipped > 0) Text(pluralStringResource(R.plurals.batch_tag_skipped, skipped, skipped), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
     plan.toWrite.take(MAX_PREVIEW_SONGS).forEach { item ->
@@ -313,11 +333,26 @@ private fun PreviewBody(plan: BatchPlan, skipped: Int) {
 }
 
 @Composable
-private fun ReportBody(report: BatchReport, unchanged: Int) {
+private fun ReportBody(report: BatchReport, unchanged: Int, folderResult: FolderCoverResult?, folder: FolderCoverRequest?) {
     Text(stringResource(R.string.batch_tag_report_title), style = MaterialTheme.typography.titleLarge)
     val attempted = report.entries.size - report.count(FileOutcome.Skipped)
     Text(stringResource(R.string.batch_tag_report_done, report.succeeded, attempted), style = MaterialTheme.typography.titleSmall)
     if (unchanged > 0) Text(pluralStringResource(R.plurals.batch_tag_unchanged, unchanged, unchanged), style = MaterialTheme.typography.bodySmall)
+    if (folder != null) {
+        val failed = folderResult !is FolderCoverResult.Saved
+        Text(
+            stringResource(
+                when (folderResult) {
+                    is FolderCoverResult.Saved -> R.string.album_lookup_report_folder_saved
+                    is FolderCoverResult.Exists -> R.string.album_lookup_report_folder_exists
+                    is FolderCoverResult.Refused -> R.string.album_lookup_report_folder_no_access
+                    else -> R.string.album_lookup_report_folder_failed
+                },
+            ),
+            style = MaterialTheme.typography.bodySmall,
+            color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
     val problems = report.entries.filter { it.outcome != FileOutcome.Written }
     val ok = report.entries.filter { it.outcome == FileOutcome.Written }
     (problems + ok.take(MAX_REPORT_OK_ROWS)).forEach { e ->

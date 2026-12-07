@@ -60,6 +60,24 @@ class BatchTagEditTest {
         )
     }
 
+    @Test fun perSongTitlesFromALookupAreDiffedAndLeftOutOfTheSummary() {
+        val p = BatchTagEdit.plan(
+            BatchTagFields(album = "New"),
+            listOf(BatchTarget(1, "One", a), BatchTarget(2, "Two", b), BatchTarget(3, "Three", b.copy(title = "Same"))),
+            withCover = false,
+            titles = mapOf(1L to " First ", 2L to "Two", 3L to "Same", 4L to "Unknown id"),
+        )
+        assertEquals("First", p.items[0].after.title)
+        assertEquals(listOf(BatchField.Album, BatchField.Title), p.items[0].changes.map { it.field }.sortedBy { it.ordinal })
+        assertEquals(listOf(BatchField.Album), p.items[1].changes.map { it.field }) // title already equal
+        assertEquals(listOf(FieldSummary(BatchField.Album, "New", 3)), p.summary())
+    }
+
+    @Test fun blankTitleKeepsTheSongsTitle() {
+        val p = BatchTagEdit.plan(BatchTagFields(), listOf(BatchTarget(1, "One", a)), false, titles = mapOf(1L to "  "))
+        assertTrue(p.items.single().isNoop)
+    }
+
     @Test fun reportCounts() {
         val r = BatchReport(
             listOf(

@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="album_more_options">その他のオプション</string>
+    <string name="album_lookup_menu">アルバムをオンラインで検索</string>
+    <string name="album_lookup_title">アルバムをオンラインで検索</string>
+    <string name="album_lookup_search">MusicBrainzで検索</string>
+    <string name="album_lookup_privacy_note">このアルバムの名前とアルバムアーティストをmusicbrainz.orgに送信します。プレビューを確定するまで何も書き込まれません。</string>
+    <string name="album_lookup_pick">このアルバムに合うリリースを選んでください</string>
+    <string name="album_lookup_none">MusicBrainzに一致するリリースがありません。</string>
+    <string name="album_lookup_quality_strong">高い一致度</string>
+    <string name="album_lookup_quality_good">まずまずの一致度</string>
+    <string name="album_lookup_quality_weak">低い一致度</string>
+    <plurals name="album_lookup_tracks">
+        <item quantity="other">%1$d曲</item>
+    </plurals>
+    <string name="album_lookup_loading_tracks">MusicBrainzからトラックリストを読み込み中…</string>
+    <string name="album_lookup_tracks_failed">このリリースのトラックリストを読み込めませんでした。後でもう一度お試しください。</string>
+    <string name="album_lookup_back">結果に戻る</string>
+    <plurals name="album_lookup_match_ok">
+        <item quantity="other">曲数と順番が一致しています。アルバム、アルバムアーティスト、年、%1$d曲分のタイトルを適用できます。</item>
+    </plurals>
+    <string name="album_lookup_apply_tags">アルバム、アルバムアーティスト、年、曲のタイトルを適用</string>
+    <string name="album_lookup_count_differs">このリリースは%2$d曲、ここのアルバムは%1$d曲で、トラックが対応しないためタグは提案されません。</string>
+    <string name="album_lookup_order_differs">トラック番号がこのリリースと対応しないため、タグは提案されません。</string>
+    <string name="album_lookup_cover_title">カバー</string>
+    <string name="album_lookup_cover_check">Cover Art Archiveにフロントカバーがあるか確認</string>
+    <string name="album_lookup_cover_privacy">リリース ID を coverartarchive.org に送信し、小さなプレビューを archive.org からダウンロードします。元の画像は、下のカバー設定を確認するときにだけダウンロードされます。</string>
+    <string name="album_lookup_cover_found">フロントカバーがあります(500 px)。</string>
+    <string name="album_lookup_embed">Cover Art Archiveのカバーを使う(アルバムのファイルに埋め込む)</string>
+    <string name="album_lookup_folder">アルバムのフォルダにfolder.jpgとして保存</string>
+    <string name="album_lookup_folder_multi">アルバムのファイルが複数のフォルダにあるため、folder.jpgの保存は選べません。</string>
+    <string name="album_lookup_folder_need_access">folder.jpgを保存するには、音楽フォルダ内のファイルを変更する権限が必要です。</string>
+    <string name="album_lookup_folder_allow">ファイルへのアクセスを許可</string>
+    <string name="album_lookup_folder_exists">このフォルダにはすでにfolder.jpgがあります。</string>
+    <string name="album_lookup_folder_replace">既存のfolder.jpgを置き換える</string>
+    <string name="album_lookup_personal_use">Cover Art Archiveの画像は個人利用向けです。ここで選んだ場合にだけ保存または埋め込みます。</string>
+    <string name="album_lookup_attribution">リリース情報: MusicBrainz。カバーアート: Cover Art Archive。</string>
+    <string name="album_lookup_review">変更を確認</string>
+    <string name="album_lookup_review_busy">カバーをダウンロード中…</string>
+    <string name="album_lookup_image_failed">カバーをダウンロードできませんでした。後でもう一度お試しください。</string>
+    <string name="album_lookup_confirm_folder_only">folder.jpgを保存</string>
+    <string name="album_lookup_preview_folder">%1$sにカバーをfolder.jpgとして保存します</string>
+    <string name="album_lookup_preview_folder_replace">既存のfolder.jpgは置き換えられます。</string>
+    <string name="album_lookup_report_folder_saved">folder.jpgを保存しました。</string>
+    <string name="album_lookup_report_folder_exists">folder.jpgはすでにあるため、置き換えませんでした。</string>
+    <string name="album_lookup_report_folder_no_access">folder.jpgは保存されませんでした。音楽フォルダ内のファイルを変更する権限がありません。</string>
+    <string name="album_lookup_report_folder_failed">folder.jpgを保存できませんでした。</string>
+</resources>

@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="album_more_options">Diğer seçenekler</string>
+    <string name="album_lookup_menu">Albümü çevrimiçi ara</string>
+    <string name="album_lookup_title">Albümü çevrimiçi ara</string>
+    <string name="album_lookup_search">MusicBrainz\'te ara</string>
+    <string name="album_lookup_privacy_note">Bu albümün adı ve albüm sanatçısı musicbrainz.org\'a gönderilir. Bir önizlemeyi onaylamadan hiçbir şey yazılmaz.</string>
+    <string name="album_lookup_pick">Bu albüme uyan sürümü seç</string>
+    <string name="album_lookup_none">MusicBrainz\'te eşleşen bir sürüm yok.</string>
+    <string name="album_lookup_quality_strong">Güçlü eşleşme</string>
+    <string name="album_lookup_quality_good">İyi eşleşme</string>
+    <string name="album_lookup_quality_weak">Zayıf eşleşme</string>
+    <plurals name="album_lookup_tracks">
+        <item quantity="one">%1$d parça</item>
+        <item quantity="other">%1$d parça</item>
+    </plurals>
+    <string name="album_lookup_loading_tracks">Parça listesi MusicBrainz\'ten yükleniyor…</string>
+    <string name="album_lookup_tracks_failed">Bu sürümün parça listesi yüklenemedi. Daha sonra tekrar dene.</string>
+    <string name="album_lookup_back">Sonuçlara dön</string>
+    <plurals name="album_lookup_match_ok">
+        <item quantity="one">Parça sayısı ve sırası uyuyor. Albüm, albüm sanatçısı, yıl ve %1$d parça başlığı uygulanabilir.</item>
+        <item quantity="other">Parça sayısı ve sırası uyuyor. Albüm, albüm sanatçısı, yıl ve %1$d parça başlığı uygulanabilir.</item>
+    </plurals>
+    <string name="album_lookup_apply_tags">Albüm, albüm sanatçısı, yıl ve parça başlıklarını uygula</string>
+    <string name="album_lookup_count_differs">Bu sürümde %2$d parça var, buradaki albümde %1$d; parçalar örtüşmediği için etiket önerilmiyor.</string>
+    <string name="album_lookup_order_differs">Parça numaraları bu sürümle örtüşmüyor, bu yüzden etiket önerilmiyor.</string>
+    <string name="album_lookup_cover_title">Kapak</string>
+    <string name="album_lookup_cover_check">Cover Art Archive\'da ön kapak var mı diye bak</string>
+    <string name="album_lookup_cover_privacy">Sürüm kimliği coverartarchive.org\'a gönderilir ve archive.org\'dan küçük bir önizleme indirilir. Tam görsel yalnızca aşağıdaki kapak seçeneklerini incelediğinde indirilir.</string>
+    <string name="album_lookup_cover_found">Bir ön kapak var (500 px).</string>
+    <string name="album_lookup_embed">Cover Art Archive kapağını kullan (albümün dosyalarına göm)</string>
+    <string name="album_lookup_folder">Albümün klasörüne folder.jpg olarak kaydet</string>
+    <string name="album_lookup_folder_multi">Albümün dosyaları birden fazla klasörde olduğu için folder.jpg kaydetme önerilmiyor.</string>
+    <string name="album_lookup_folder_need_access">folder.jpg kaydetmek için müzik klasörlerindeki dosyaları değiştirme erişimi gerekir.</string>
+    <string name="album_lookup_folder_allow">Dosya erişimine izin ver</string>
+    <string name="album_lookup_folder_exists">Bu klasörde zaten bir folder.jpg var.</string>
+    <string name="album_lookup_folder_replace">Mevcut folder.jpg\'in yerine yaz</string>
+    <string name="album_lookup_personal_use">Cover Art Archive görselleri kişisel kullanım içindir. Yalnızca burada seçersen kaydedilir veya gömülür.</string>
+    <string name="album_lookup_attribution">Sürüm verileri: MusicBrainz. Kapak görseli: Cover Art Archive.</string>
+    <string name="album_lookup_review">Değişiklikleri incele</string>
+    <string name="album_lookup_review_busy">Kapak indiriliyor…</string>
+    <string name="album_lookup_image_failed">Kapak indirilemedi. Daha sonra tekrar dene.</string>
+    <string name="album_lookup_confirm_folder_only">folder.jpg kaydet</string>
+    <string name="album_lookup_preview_folder">%1$s içine kapak folder.jpg olarak kaydedilecek</string>
+    <string name="album_lookup_preview_folder_replace">Mevcut folder.jpg\'in yerine yazılacak.</string>
+    <string name="album_lookup_report_folder_saved">folder.jpg kaydedildi.</string>
+    <string name="album_lookup_report_folder_exists">folder.jpg zaten var, yerine yazılmadı.</string>
+    <string name="album_lookup_report_folder_no_access">folder.jpg kaydedilmedi: müzik klasörlerindeki dosyaları değiştirme erişimi yok.</string>
+    <string name="album_lookup_report_folder_failed">folder.jpg kaydedilemedi.</string>
+</resources>
