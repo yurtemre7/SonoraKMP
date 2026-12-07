@@ -4,7 +4,7 @@
 [![Release](https://github.com/yurtemre7/SonoraKMP/actions/workflows/release.yml/badge.svg)](https://github.com/yurtemre7/SonoraKMP/actions/workflows/release.yml)
 
 A private music player for the music files you own. No account, no analytics.
-Your music never leaves your phone. Optional online extras (lyrics, tag and cover lookup, scrobbling) are off
+Your music never leaves your phone. Optional online extras (lyrics, tag and cover lookup) are off
 unless you turn them on; the update check is the one request that is on by default and has its own switch. SonoraKMP reads your folders, plays them well, and keeps your
 playlists, favourites and listening stats on your phone.
 
@@ -44,7 +44,7 @@ components. See [docs/DESIGN.md](docs/DESIGN.md).
 - Album "record mode" with Side A and B; CUE sheets as virtual tracks (Beta, off by default)
 
 **Playback**
-- Background playback with notification, lock-screen and headset controls
+- Background playback with notification, lock-screen and headset controls (double and triple press can be remapped)
 - Gapless playback, ReplayGain (track or album) with a preamp and limiter, a computed loudness fallback for untagged
   songs (scanned while charging and idle), smooth play/pause fades, skip silence, and an optional fade between songs
   (an overlapping crossfade is available as an experimental setting, off by default)
@@ -87,7 +87,7 @@ songs in Folders (`MANAGE_EXTERNAL_STORAGE`, shown as **All files access**, on A
 `WRITE_EXTERNAL_STORAGE` on Android 10 and older; asked only when you tap Rename, Move or Delete, with an explanation first; deleted songs wait 30 days in Settings → Library → Recently deleted;
 SonoraKMP never changes a file unless you ask, and everything else works without it), notifications for playback controls,
 the internet for update checks and the optional online features (see Privacy), the camera only while the QR scanner
-for Jam and Device sync is open (never to take or save photos; you can type the code instead), an optional battery
+for Jam and Device sync is open (never to take or save photos; you can type the code instead), Bluetooth devices (Android 12 and newer, only when you tap **Show Bluetooth details**, with an explanation first; it shows what a connected Bluetooth output reports and nothing else), an optional battery
 optimisation exemption (Settings → Playback → Keep playback alive), optional boot-complete and full-screen
 notification access for the wake-up alarm (so it survives a reboot and can show over the lock screen; no exact-alarm
 permission), and (only when you update) permission to hand the download to Android's installer. **Jam**, **Device sync** and mixtapes talk to other phones on your Wi-Fi (an optional "Find nearby devices in the background" switch, on by default, only searches while the app is open), so on Android 17 and
@@ -218,13 +218,10 @@ SonoraKMP never uploads your music files. There is no account and no analytics. 
   - Lyrics: title, artist, album and duration of a song, to `lrclib.net`.
   - Metadata lookup (from the tag editor): artist, album and title, to `musicbrainz.org` (MetaBrainz Foundation).
   - Cover art: a release ID to `coverartarchive.org`; the image is downloaded from `archive.org`.
-  - Scrobbling: title, artist, album and time of finished songs, to your own ListenBrainz account
-    (`api.listenbrainz.org`).
 
   Every request carries the user agent `SonoraKMP/<version> ( https://github.com/yurtemre7/SonoraKMP )` and is
   rate limited per host. With the global switch off, no online feature can open a connection. These switches are
-  not part of backups, so a restored backup never turns them on. Your ListenBrainz token is stored encrypted on the
-  device and is never backed up.
+  not part of backups, so a restored backup never turns them on.
 - **Not included:** Last.fm, bundled AutoEQ profiles, APE and WavPack playback, Android Auto, Chromecast and Wear OS.
 
 ## License

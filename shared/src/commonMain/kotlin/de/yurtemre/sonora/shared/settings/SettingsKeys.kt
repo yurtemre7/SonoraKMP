@@ -117,6 +117,9 @@ object SettingsKeys {
     val CROSSFEED_STRENGTH = stringPreferencesKey("crossfeed_strength")
     /** KMP-only: apply crossfeed only while headphones are the audio output. */
     val CROSSFEED_HEADPHONES_ONLY = booleanPreferencesKey("crossfeed_headphones_only")
+    /** KMP-only: headset button double and triple press actions. */
+    val HEADSET_DOUBLE_PRESS = stringPreferencesKey("headset_double_press")
+    val HEADSET_TRIPLE_PRESS = stringPreferencesKey("headset_triple_press")
     /** KMP-only, per device (not in backups): JSON of per-output sound profiles and known outputs. */
     val OUTPUT_PROFILES = stringPreferencesKey("output_profiles")
 

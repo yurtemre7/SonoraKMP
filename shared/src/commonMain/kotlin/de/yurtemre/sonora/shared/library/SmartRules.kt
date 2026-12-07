@@ -19,10 +19,10 @@ enum class RuleField(val ops: List<RuleOp>) {
     Added(listOf(RuleOp.WithinDays, RuleOp.OlderThanDays)),
     Favorite(listOf(RuleOp.Is)),
 
-    /** Estimated tempo (D-106): a range like [Year], either end open. Songs without a tempo never match. */
+    /** Estimated tempo (D-108): a range like [Year], either end open. Songs without a tempo never match. */
     Bpm(listOf(RuleOp.Between)),
 
-    /** Estimated energy as a whole percent 0..100 (D-106). Songs not analysed never match. */
+    /** Estimated energy as a whole percent 0..100 (D-108). Songs not analysed never match. */
     Energy(listOf(RuleOp.AtLeast, RuleOp.AtMost)),
 }
 

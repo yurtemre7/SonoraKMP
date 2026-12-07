@@ -34,7 +34,7 @@ data class Song(
     val durationVerified: Boolean = false,
     /** Computed loudness (EBU R128 scan of untagged files); see [R128Info]. Never written back to the file. */
     val r128: R128Info = R128Info(),
-    /** Estimated tempo and energy (on-device analysis, D-106); see [AnalysisInfo]. Never written back to the file. */
+    /** Estimated tempo and energy (on-device analysis, D-108); see [AnalysisInfo]. Never written back to the file. */
     val analysis: AnalysisInfo = AnalysisInfo(),
     val isFavorite: Boolean = false,
     val favoriteDateMs: Long? = null,

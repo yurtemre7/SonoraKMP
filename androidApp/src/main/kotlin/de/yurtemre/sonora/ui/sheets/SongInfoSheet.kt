@@ -39,6 +39,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import de.yurtemre.sonora.permissions.BluetoothDetailsRationale
+import de.yurtemre.sonora.permissions.detailRows
+import de.yurtemre.sonora.permissions.rememberBluetoothDetails
+import de.yurtemre.sonora.playback.BluetoothOutputInfo
 import de.yurtemre.sonora.playback.DecoderInfoBus
 import de.yurtemre.sonora.playback.display
 import org.koin.compose.koinInject
@@ -151,6 +155,10 @@ fun SongInfoSheet(song: Song, onDismiss: () -> Unit) {
         platform = { resources.getString(R.string.sheets_info_decoder_platform, it) },
         ffmpeg = { resources.getString(R.string.sheets_info_decoder_ffmpeg, it) },
     )
+    // Bluetooth output details (ROADMAP 34): only offered while the output is Bluetooth; BLUETOOTH_CONNECT is asked on tap.
+    val bluetooth = rememberBluetoothDetails()
+    BluetoothDetailsRationale(bluetooth)
+    val btOutputs = remember(bluetooth.shown) { BluetoothOutputInfo.connected(context) }
     val rg = song.replayGain
     val audio = buildList {
         song.bitrate?.takeIf { it > 0 }?.let {
@@ -173,7 +181,7 @@ fun SongInfoSheet(song: Song, onDismiss: () -> Unit) {
             }
             add(InfoRow(stringResource(R.string.sheets_info_rg_source_label), stringResource(source)))
         }
-        // Tempo and energy come from the on-device analysis (D-106); nothing is read from or written to the file.
+        // Tempo and energy come from the on-device analysis (D-108); nothing is read from or written to the file.
         val analysis = song.analysis
         if (analysis.isDone) {
             add(
@@ -257,6 +265,29 @@ fun SongInfoSheet(song: Song, onDismiss: () -> Unit) {
                 if (audio.isNotEmpty()) {
                     item(key = "g_audio") { GroupTitle(stringResource(R.string.sheets_info_group_audio)) }
                     audio.forEach { row -> item(key = "a_${row.label}") { ValueRow(row) { copy(row.value) } } }
+                }
+                if (btOutputs.isNotEmpty()) {
+                    item(key = "g_bt") { GroupTitle(stringResource(R.string.bt_details_group)) }
+                    if (!bluetooth.shown) {
+                        item(key = "bt_show") {
+                            TextButton(
+                                onClick = { bluetooth.request() },
+                                modifier = Modifier.padding(horizontal = 12.dp).heightIn(min = 48.dp),
+                            ) { Text(stringResource(R.string.bt_details_show)) }
+                        }
+                    } else {
+                        btOutputs.firstOrNull()?.detailRows(resources, locale)?.forEach { row ->
+                            item(key = "bt_${row.first}") { ValueRow(InfoRow(row.first, row.second, copyable = false)) {} }
+                        }
+                        item(key = "bt_note") {
+                            Text(
+                                stringResource(R.string.bt_details_note),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
+                            )
+                        }
+                    }
                 }
                 if (chapters.isNotEmpty()) {
                     item(key = "g_chapters") { GroupTitle(stringResource(R.string.sheets_chapters_group)) }

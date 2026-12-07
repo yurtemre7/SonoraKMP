@@ -12,7 +12,7 @@ import org.koin.core.context.GlobalContext
 
 /**
  * Decodes songs once while the phone charges and idles and computes what is missing: the EBU R128 loudness of songs
- * without a ReplayGain tag, and the tempo (BPM) and energy of every song (D-106). Every song is stored as soon as it is
+ * without a ReplayGain tag, and the tempo (BPM) and energy of every song (D-108). Every song is stored as soon as it is
  * done, so a stop (constraints lost, app update, time budget) costs at most the song in flight; the next run continues
  * with what is still pending. Nothing is ever written to the audio files.
  */

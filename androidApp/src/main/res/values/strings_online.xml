@@ -18,6 +18,4 @@
     <string name="online_metadata_sent">Artist, album and title of the songs you look up are sent to MusicBrainz (MetaBrainz Foundation).</string>
     <string name="online_cover_art_title">Cover art</string>
     <string name="online_cover_art_sent">The release ID is sent to the Cover Art Archive; the image is downloaded from archive.org.</string>
-    <string name="online_listenbrainz_title">ListenBrainz scrobbling</string>
-    <string name="online_listenbrainz_sent">When you finish a song, its title, artist, album and time are sent to your ListenBrainz account.</string>
 </resources>

@@ -9,6 +9,7 @@ import de.yurtemre.sonora.playback.ParametricEqProcessor
 import de.yurtemre.sonora.playback.SpectrumBus
 import de.yurtemre.sonora.playback.SpectrumTapProcessor
 import de.yurtemre.sonora.loudness.R128Scheduling
+import de.yurtemre.sonora.platform.LegacyListenBrainzCleanup
 import de.yurtemre.sonora.shared.db.SongDao
 import de.yurtemre.sonora.playback.playbackModule
 import de.yurtemre.sonora.shared.di.sharedModule
@@ -46,6 +47,10 @@ class SonoraApplication : Application() {
         CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
             settings.settings.map { it.artistSplitRules to it.genreSplitRules }.distinctUntilChanged()
                 .collect { (artist, genre) -> SplitRules.update(artist, genre) }
+        }
+        // ListenBrainz was removed (D-107): erase a token, queue and switch left by an older version (idempotent, off the main thread).
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            LegacyListenBrainzCleanup(filesDir, settings).run()
         }
         // Wake-up alarm: arm the next one again at every start (cheap and idempotent), e.g. after "force stop".
         val alarmScheduler: AlarmScheduler by inject()

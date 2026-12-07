@@ -102,7 +102,7 @@ fun SongActionsHost(
     val ratingsRepo: RatingsRepository = koinInject()
     val ratingMap by ratingsRepo.ratings.collectAsState(initial = emptyMap())
     var ratingOverride by remember(song.id, ratingMap) { mutableStateOf<Int?>(null) }
-    // "Start a similar-energy queue" (D-106): needs the song's analysis, which the background scan fills while charging.
+    // "Start a similar-energy queue" (D-108): needs the song's analysis, which the background scan fills while charging.
     val library: LibraryRepository = koinInject()
     val moodReady = MoodQueue.canSeed(song)
     val moodAction = SongSheetAction(

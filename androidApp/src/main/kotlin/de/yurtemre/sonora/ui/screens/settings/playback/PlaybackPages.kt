@@ -42,11 +42,13 @@ import de.yurtemre.sonora.shared.db.SongDao
 import de.yurtemre.sonora.shared.audio.TransitionFade
 import de.yurtemre.sonora.shared.model.AppSettings
 import de.yurtemre.sonora.shared.model.CrossfeedStrength
+import de.yurtemre.sonora.shared.model.HeadsetAction
 import de.yurtemre.sonora.shared.model.ReplayGainMode
 import de.yurtemre.sonora.shared.queue.ResumeRule
 import de.yurtemre.sonora.shared.settings.SettingsRepository
 import de.yurtemre.sonora.ui.screens.settings.ChoiceRow
 import de.yurtemre.sonora.ui.screens.settings.ConnectedChoice
+import de.yurtemre.sonora.ui.screens.settings.SettingsNote
 import de.yurtemre.sonora.ui.screens.settings.SettingsRow
 import de.yurtemre.sonora.ui.screens.settings.SettingsScaffold
 import de.yurtemre.sonora.ui.screens.settings.SwitchRow
@@ -256,6 +258,25 @@ fun SettingsInterruptionsRoute(onBack: () -> Unit) {
             )
         }
 
+        settingsHeader("headset_buttons") { stringResource(R.string.settings_headset_buttons_header) }
+        item(key = "headset_note") { SettingsNote(stringResource(R.string.settings_headset_buttons_note)) }
+        item(key = "headset_double") {
+            ChoiceRow(
+                title = stringResource(R.string.settings_headset_double),
+                options = HeadsetAction.entries, selected = s.headsetDoublePress,
+                label = { headsetActionLabel(it, R.string.headset_action_default_next) },
+                onSelect = { save { setHeadsetDoublePress(it) } }, icon = Icons.Rounded.Headset,
+            )
+        }
+        item(key = "headset_triple") {
+            ChoiceRow(
+                title = stringResource(R.string.settings_headset_triple),
+                options = HeadsetAction.entries, selected = s.headsetTriplePress,
+                label = { headsetActionLabel(it, R.string.headset_action_default_previous) },
+                onSelect = { save { setHeadsetTriplePress(it) } }, icon = Icons.Rounded.Headset,
+            )
+        }
+
         settingsHeader("playing") { stringResource(R.string.settings_section_while_playing) }
         item(key = "pause_on_duck") {
             SwitchRow(
@@ -343,3 +364,15 @@ private fun PreampSlider(valueDb: Double, onCommit: (Double) -> Unit) {
         )
     }
 }
+
+@Composable
+private fun headsetActionLabel(action: HeadsetAction, defaultRes: Int): String = stringResource(
+    when (action) {
+        HeadsetAction.Default -> defaultRes
+        HeadsetAction.Next -> R.string.headset_action_next
+        HeadsetAction.Previous -> R.string.headset_action_previous
+        HeadsetAction.SeekForward -> R.string.headset_action_seek_forward
+        HeadsetAction.SeekBack -> R.string.headset_action_seek_back
+        HeadsetAction.Nothing -> R.string.headset_action_nothing
+    },
+)

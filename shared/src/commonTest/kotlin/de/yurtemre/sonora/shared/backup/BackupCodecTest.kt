@@ -134,6 +134,15 @@ class BackupCodecTest {
         assertTrue(SettingsWhitelist.fromBackup(wrong).isEmpty())
     }
 
+    @Test fun oldBackupWithListenBrainzKeysStillRestores() {
+        // ListenBrainz was removed (D-107). Its switches were never exported, but a hand-edited or foreign backup may
+        // carry such keys: they are unknown now and must be ignored, not fail the restore.
+        val doc = BackupCodec.parse(minimal(""","settings":{"online_feature_listenbrainz":true,"listenbrainz_user":"x","volume":1}"""))
+        assertEquals(mapOf<String, SettingValue>("volume" to SettingValue.Decimal(1.0)), doc.settings)
+        val keys = mapOf("online_feature_listenbrainz" to SettingValue.Bool(true), "volume" to SettingValue.Decimal(1.0))
+        assertEquals(mapOf<String, SettingValue>("volume" to SettingValue.Decimal(1.0)), SettingsWhitelist.fromBackup(keys))
+    }
+
     @Test fun jamWarmDiscoveryIsNotBackedUp() {
         val warm = mapOf("jam_warm_discovery" to SettingValue.Bool(false))
         assertTrue(SettingsWhitelist.toBackup(warm).isEmpty())
