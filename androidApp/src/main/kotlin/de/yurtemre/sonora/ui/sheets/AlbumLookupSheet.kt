@@ -1,0 +1,406 @@
+package de.yurtemre.sonora.ui.sheets
+
+import android.graphics.BitmapFactory
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import de.yurtemre.sonora.R
+import de.yurtemre.sonora.files.FileService
+import de.yurtemre.sonora.permissions.StorageAccessRationale
+import de.yurtemre.sonora.permissions.rememberStorageAccess
+import de.yurtemre.sonora.shared.fileops.FolderCover
+import de.yurtemre.sonora.shared.library.AlbumGrouper
+import de.yurtemre.sonora.shared.library.BatchTagFields
+import de.yurtemre.sonora.shared.library.TrackNumbers
+import de.yurtemre.sonora.shared.metadata.AlbumLookup
+import de.yurtemre.sonora.shared.metadata.CoverArtResult
+import de.yurtemre.sonora.shared.metadata.ImageResult
+import de.yurtemre.sonora.shared.metadata.LocalTrack
+import de.yurtemre.sonora.shared.metadata.MatchQuality
+import de.yurtemre.sonora.shared.metadata.MbReleaseSearchResult
+import de.yurtemre.sonora.shared.metadata.MbTracklist
+import de.yurtemre.sonora.shared.metadata.MbTracklistResult
+import de.yurtemre.sonora.shared.metadata.MusicBrainzClient
+import de.yurtemre.sonora.shared.metadata.ScoredRelease
+import de.yurtemre.sonora.shared.metadata.TrackMatch
+import de.yurtemre.sonora.shared.model.Song
+import de.yurtemre.sonora.shared.net.OnlineFeature
+import de.yurtemre.sonora.shared.net.allowsOnline
+import de.yurtemre.sonora.shared.settings.SettingsRepository
+import de.yurtemre.sonora.ui.navigation.LocalOpenOnlineSettings
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.koin.compose.koinInject
+import de.yurtemre.sonora.shared.library.CoverImage as LocalCoverImage
+
+/** A `folder.jpg` the user chose to save; written by the batch sheet only after its confirm. */
+class FolderCoverRequest(val dir: String, val jpeg: ByteArray, val replaceExisting: Boolean)
+
+/** What the user accepted in the album lookup, handed to [BatchTagEditSheet] as its prefill (preview, then confirm). */
+class AlbumLookupApply(
+    val fields: BatchTagFields,
+    val titles: Map<Long, String>,
+    val embedCover: ByteArray?,
+    val folder: FolderCoverRequest?,
+)
+
+private sealed interface Stage {
+    data object Intro : Stage
+    data object Searching : Stage
+    data class Choices(val items: List<ScoredRelease>) : Stage
+    data object NoMatch : Stage
+    data object Failed : Stage
+    data class LoadingTracks(val release: ScoredRelease) : Stage
+    data class Detail(val release: ScoredRelease, val tracklist: MbTracklist?) : Stage
+}
+
+private sealed interface CoverStage {
+    data object Idle : CoverStage
+    data object Busy : CoverStage
+    data class Found(val imageUrl: String, val thumb: ImageBitmap?) : CoverStage
+    data object NotFound : CoverStage
+    data object Failed : CoverStage
+}
+
+/**
+ * "Look up album online" (ROADMAP §3.1, D-107). Every network step is an explicit tap: the release search, the
+ * cover check and the 500 px download when reviewing. Choosing a release only offers things: album, album artist,
+ * year and per-track titles when the track count and order match, a cover to embed and a `folder.jpg` to save. The
+ * result goes to [onApply], which opens the batch tag editor's preview; nothing is written before its confirm.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AlbumLookupSheet(
+    songs: List<Song>,
+    albumName: String,
+    albumArtist: String,
+    onApply: (AlbumLookupApply) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val settings = koinInject<SettingsRepository>()
+    val client = koinInject<MusicBrainzClient>()
+    val files = koinInject<FileService>()
+    val openSettings = LocalOpenOnlineSettings.current
+    val current by settings.settings.collectAsStateWithLifecycle(initialValue = null)
+    val lookupAllowed = current?.allowsOnline(OnlineFeature.MetadataLookup) == true
+    val coverAllowed = current?.allowsOnline(OnlineFeature.CoverArt) == true
+    val scope = rememberCoroutineScope()
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val storage = rememberStorageAccess()
+    StorageAccessRationale(storage)
+
+    val ordered = remember(songs) { AlbumGrouper.sortTracks(songs) }
+    val local = remember(ordered) {
+        ordered.map { s ->
+            val (disc, track) = TrackNumbers.split(s.trackNumber)
+            LocalTrack(s.id, s.title, s.discNumber ?: disc, track)
+        }
+    }
+    val folderDir = remember(songs) { FolderCover.singleFolder(songs.map { it.filePath }) }
+    val existingFolder by produceState<String?>(null, folderDir) { value = folderDir?.let { files.existingFolderCover(it) } }
+
+    var stage by remember { mutableStateOf<Stage>(Stage.Intro) }
+    var applyTags by remember { mutableStateOf(true) }
+    var cover by remember { mutableStateOf<CoverStage>(CoverStage.Idle) }
+    var embed by remember { mutableStateOf(false) }
+    var saveFolder by remember { mutableStateOf(false) }
+    var replaceConfirmed by remember { mutableStateOf(false) }
+    var reviewing by remember { mutableStateOf(false) }
+    var imageError by remember { mutableStateOf(false) }
+
+    fun search() {
+        stage = Stage.Searching
+        scope.launch {
+            stage = when (val r = client.searchReleases(albumName, albumArtist)) {
+                is MbReleaseSearchResult.Found -> {
+                    val ranked = AlbumLookup.rank(r.releases, albumName, albumArtist, local.size)
+                    if (ranked.isEmpty()) Stage.NoMatch else Stage.Choices(ranked)
+                }
+                MbReleaseSearchResult.NotFound -> Stage.NoMatch
+                MbReleaseSearchResult.Failed -> Stage.Failed
+                MbReleaseSearchResult.Disabled -> Stage.Intro
+            }
+        }
+    }
+
+    fun choose(item: ScoredRelease) {
+        stage = Stage.LoadingTracks(item)
+        cover = CoverStage.Idle
+        embed = false
+        saveFolder = false
+        replaceConfirmed = false
+        imageError = false
+        applyTags = true
+        scope.launch {
+            val tl = (client.loadTracklist(item.release.mbid) as? MbTracklistResult.Found)?.tracklist
+            stage = Stage.Detail(item, tl)
+        }
+    }
+
+    fun checkCover(item: ScoredRelease) {
+        cover = CoverStage.Busy
+        scope.launch {
+            cover = when (val r = client.findCovers(item.release.mbid)) {
+                is CoverArtResult.Found -> {
+                    val front = r.images.first()
+                    val bytes = (client.fetchImage(front.thumbUrl) as? ImageResult.Ok)?.bytes
+                    val bmp = bytes?.let {
+                        withContext(Dispatchers.Default) { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() }
+                    }
+                    CoverStage.Found(front.imageUrl, bmp)
+                }
+                CoverArtResult.NotFound -> CoverStage.NotFound
+                CoverArtResult.Failed -> CoverStage.Failed
+                CoverArtResult.Disabled -> CoverStage.Idle
+            }
+        }
+    }
+
+    ModalBottomSheet(onDismissRequest = { if (!reviewing) onDismiss() }, sheetState = sheetState) {
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).testTag("album_lookup_sheet"),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(stringResource(R.string.album_lookup_title), style = MaterialTheme.typography.titleLarge)
+            Text(
+                listOf(albumName, albumArtist).filter { it.isNotBlank() }.joinToString(" · "),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+
+            if (!lookupAllowed) {
+                Note(stringResource(R.string.mb_lookup_online_off))
+                TextButton(onClick = { onDismiss(); openSettings() }) { Text(stringResource(R.string.mb_lookup_open_settings)) }
+            } else {
+                when (val s = stage) {
+                    Stage.Intro, Stage.Searching, Stage.NoMatch, Stage.Failed -> {
+                        OutlinedButton(
+                            onClick = ::search,
+                            enabled = s != Stage.Searching,
+                            modifier = Modifier.testTag("album_lookup_search"),
+                        ) {
+                            Text(stringResource(if (s == Stage.Searching) R.string.mb_lookup_busy else R.string.album_lookup_search))
+                        }
+                        when (s) {
+                            Stage.NoMatch -> Note(stringResource(R.string.album_lookup_none))
+                            Stage.Failed -> Note(stringResource(R.string.mb_lookup_failed))
+                            else -> Note(stringResource(R.string.album_lookup_privacy_note))
+                        }
+                    }
+                    is Stage.Choices -> {
+                        Note(stringResource(R.string.album_lookup_pick))
+                        s.items.forEach { item -> ReleaseRow(item) { choose(item) } }
+                    }
+                    is Stage.LoadingTracks -> Note(stringResource(R.string.album_lookup_loading_tracks))
+                    is Stage.Detail -> {
+                        val release = s.release.release
+                        TextButton(onClick = { stage = Stage.Intro; search() }) { Text(stringResource(R.string.album_lookup_back)) }
+                        Text(release.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Text(releaseMeta(s.release), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+                        val match = s.tracklist?.let { AlbumLookup.matchTracks(local, it.tracks) }
+                        val matched = match as? TrackMatch.Matched
+                        when {
+                            s.tracklist == null -> Note(stringResource(R.string.album_lookup_tracks_failed))
+                            matched != null -> {
+                                Note(pluralStringResource(R.plurals.album_lookup_match_ok, matched.titles.size, matched.titles.size))
+                                CheckRow(applyTags, stringResource(R.string.album_lookup_apply_tags), "album_lookup_apply_tags") { applyTags = it }
+                            }
+                            match is TrackMatch.CountDiffers ->
+                                Note(stringResource(R.string.album_lookup_count_differs, match.local, match.remote))
+                            else -> Note(stringResource(R.string.album_lookup_order_differs))
+                        }
+
+                        Text(stringResource(R.string.album_lookup_cover_title), style = MaterialTheme.typography.titleSmall)
+                        if (!coverAllowed) {
+                            Note(stringResource(R.string.mb_cover_online_off))
+                            TextButton(onClick = { onDismiss(); openSettings() }) { Text(stringResource(R.string.mb_lookup_open_settings)) }
+                        } else {
+                            val c = cover
+                            if (c is CoverStage.Idle || c is CoverStage.Busy) {
+                                OutlinedButton(
+                                    onClick = { checkCover(s.release) },
+                                    enabled = c == CoverStage.Idle,
+                                    modifier = Modifier.testTag("album_lookup_cover_check"),
+                                ) {
+                                    Text(stringResource(if (c == CoverStage.Busy) R.string.mb_cover_busy else R.string.album_lookup_cover_check))
+                                }
+                                Note(stringResource(R.string.album_lookup_cover_privacy))
+                            }
+                            when (c) {
+                                is CoverStage.Found -> {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        c.thumb?.let {
+                                            Image(
+                                                bitmap = it,
+                                                contentDescription = stringResource(R.string.mb_cover_thumb_description),
+                                                contentScale = ContentScale.Crop,
+                                                modifier = Modifier.size(88.dp).clip(RoundedCornerShape(8.dp)),
+                                            )
+                                        }
+                                        Note(stringResource(R.string.album_lookup_cover_found))
+                                    }
+                                    CheckRow(embed, stringResource(R.string.album_lookup_embed), "album_lookup_embed") { embed = it }
+                                    val dir = folderDir
+                                    when {
+                                        dir == null -> Note(stringResource(R.string.album_lookup_folder_multi))
+                                        !storage.granted -> {
+                                            Note(stringResource(R.string.album_lookup_folder_need_access))
+                                            TextButton(onClick = { storage.request() }) { Text(stringResource(R.string.album_lookup_folder_allow)) }
+                                        }
+                                        else -> {
+                                            CheckRow(saveFolder, stringResource(R.string.album_lookup_folder), "album_lookup_folder") { saveFolder = it }
+                                            if (existingFolder != null) {
+                                                Note(stringResource(R.string.album_lookup_folder_exists))
+                                                if (saveFolder) {
+                                                    CheckRow(replaceConfirmed, stringResource(R.string.album_lookup_folder_replace), "album_lookup_folder_replace") { replaceConfirmed = it }
+                                                }
+                                            }
+                                        }
+                                    }
+                                    Note(stringResource(R.string.album_lookup_personal_use))
+                                }
+                                CoverStage.NotFound -> Note(stringResource(R.string.mb_cover_not_found))
+                                CoverStage.Failed -> Note(stringResource(R.string.mb_cover_failed))
+                                else -> {}
+                            }
+                        }
+
+                        val coverReady = cover as? CoverStage.Found
+                        val wantFolder = saveFolder && folderDir != null && storage.granted
+                        val folderOk = !wantFolder || existingFolder == null || replaceConfirmed
+                        val anything = (matched != null && applyTags) || (coverReady != null && (embed || wantFolder))
+                        if (imageError) Text(stringResource(R.string.album_lookup_image_failed), color = MaterialTheme.colorScheme.error)
+                        Button(
+                            enabled = anything && folderOk && !reviewing,
+                            onClick = {
+                                imageError = false
+                                reviewing = true
+                                scope.launch {
+                                    var jpeg: ByteArray? = null
+                                    if (coverReady != null && (embed || wantFolder)) {
+                                        val img = client.fetchImage(coverReady.imageUrl) as? ImageResult.Ok
+                                        if (img == null || LocalCoverImage.problem(img.bytes) != null) {
+                                            imageError = true
+                                            reviewing = false
+                                            return@launch
+                                        }
+                                        jpeg = img.bytes
+                                    }
+                                    val folder = if (wantFolder && jpeg != null && folderDir != null &&
+                                        LocalCoverImage.mimeOf(jpeg) == "image/jpeg"
+                                    ) FolderCoverRequest(folderDir, jpeg, replaceExisting = existingFolder != null) else null
+                                    reviewing = false
+                                    onApply(
+                                        AlbumLookupApply(
+                                            fields = if (matched != null && applyTags) AlbumLookup.fieldsFor(release) else BatchTagFields(),
+                                            titles = if (matched != null && applyTags) matched.titles else emptyMap(),
+                                            embedCover = if (embed) jpeg else null,
+                                            folder = folder,
+                                        ),
+                                    )
+                                }
+                            },
+                            modifier = Modifier.testTag("album_lookup_review"),
+                        ) {
+                            Text(stringResource(if (reviewing) R.string.album_lookup_review_busy else R.string.album_lookup_review))
+                        }
+                    }
+                }
+            }
+
+            Text(
+                stringResource(R.string.album_lookup_attribution),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = 16.dp).navigationBarsPadding(),
+            )
+        }
+    }
+}
+
+@Composable
+private fun Note(text: String) {
+    Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+@Composable
+private fun CheckRow(checked: Boolean, label: String, tag: String, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable { onChange(!checked) }.testTag(tag),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Checkbox(checked = checked, onCheckedChange = null)
+        Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 8.dp))
+    }
+}
+
+@Composable
+private fun releaseMeta(item: ScoredRelease): String {
+    val r = item.release
+    val tracks = r.trackCount?.let { pluralStringResource(R.plurals.album_lookup_tracks, it, it) }
+    return listOfNotNull(
+        r.artist.takeIf { it.isNotBlank() }, r.year?.toString(), tracks,
+        r.country, r.format,
+    ).joinToString(" · ")
+}
+
+@Composable
+private fun ReleaseRow(item: ScoredRelease, onClick: () -> Unit) {
+    val quality = stringResource(
+        when (item.quality) {
+            MatchQuality.Strong -> R.string.album_lookup_quality_strong
+            MatchQuality.Good -> R.string.album_lookup_quality_good
+            MatchQuality.Weak -> R.string.album_lookup_quality_weak
+        },
+    )
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick)
+            .padding(vertical = 6.dp, horizontal = 4.dp).testTag("album_lookup_release"),
+    ) {
+        Text(item.release.title, style = MaterialTheme.typography.bodyLarge)
+        Text(releaseMeta(item), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            quality,
+            style = MaterialTheme.typography.labelMedium,
+            color = if (item.quality == MatchQuality.Weak) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
+        )
+    }
+}

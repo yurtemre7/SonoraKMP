@@ -15,9 +15,9 @@
     <string name="online_lyrics_title">Şarkı sözleri</string>
     <string name="online_lyrics_sent">Şarkının adı, sanatçısı, albümü ve süresi lrclib.net\'e gönderilir.</string>
     <string name="online_metadata_title">Meta veri araması</string>
-    <string name="online_metadata_sent">Aradığınız şarkıların sanatçı, albüm ve adı MusicBrainz\'e (MetaBrainz Foundation) gönderilir.</string>
+    <string name="online_metadata_sent">Aradığınız şarkının adı, sanatçısı ve albümü ya da aradığınız albümün adı ve albüm sanatçısı MusicBrainz\'e (MetaBrainz Foundation) gönderilir. Seçtiğiniz sürümün kimliği de parça listesini yüklemek için oraya gönderilir.</string>
     <string name="online_cover_art_title">Kapak resmi</string>
-    <string name="online_cover_art_sent">Sürüm kimliği Cover Art Archive\'a gönderilir; görsel archive.org\'dan indirilir.</string>
+    <string name="online_cover_art_sent">Seçtiğiniz sürümün kimliği Cover Art Archive\'a gönderilir; önizlemeler ve görseller archive.org\'dan indirilir. Görsel yalnızca siz seçerseniz dosyalarınıza gömülür veya folder.jpg olarak kaydedilir.</string>
     <string name="online_listenbrainz_title">ListenBrainz scrobble</string>
     <string name="online_listenbrainz_sent">Bir şarkıyı bitirdiğinizde adı, sanatçısı, albümü ve zamanı ListenBrainz hesabınıza gönderilir.</string>
 </resources>

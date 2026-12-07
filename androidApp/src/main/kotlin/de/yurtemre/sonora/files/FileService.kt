@@ -9,6 +9,8 @@ import de.yurtemre.sonora.playback.api.PlaybackConnection
 import de.yurtemre.sonora.shared.fileops.DeleteResult
 import de.yurtemre.sonora.shared.fileops.FileActions
 import de.yurtemre.sonora.shared.fileops.FileOpContext
+import de.yurtemre.sonora.shared.fileops.FolderCover
+import de.yurtemre.sonora.shared.fileops.FolderCoverResult
 import de.yurtemre.sonora.shared.fileops.MoveResult
 import de.yurtemre.sonora.shared.fileops.PathRemapper
 import de.yurtemre.sonora.shared.fileops.RenameResult
@@ -78,6 +80,21 @@ class FileService(
     suspend fun restore(entry: TrashEntry): RestoreResult {
         val result = withContext(Dispatchers.IO) { actions.restore(entry, guardState()) }
         if (result is RestoreResult.Done) rescan(result.oldToNew.values)
+        return result
+    }
+
+    /** Path of the `folder.jpg` already in [dir] (any letter case), or null. */
+    suspend fun existingFolderCover(dir: String): String? = withContext(Dispatchers.IO) { FolderCover.existing(dir, fs) }
+
+    /**
+     * Saves [jpeg] as `folder.jpg` in [dir] (see `FolderCover`): needs write access, never replaces an existing file
+     * unless [replaceExisting], writes through a temp file. MediaStore learns about the new file afterwards.
+     */
+    suspend fun saveFolderCover(dir: String, jpeg: ByteArray, replaceExisting: Boolean): FolderCoverResult {
+        val result = withContext(Dispatchers.IO) {
+            FolderCover.write(dir, jpeg, replaceExisting, guardState().hasAccess, fs)
+        }
+        if (result is FolderCoverResult.Saved) rescan(listOf(result.path))
         return result
     }
 

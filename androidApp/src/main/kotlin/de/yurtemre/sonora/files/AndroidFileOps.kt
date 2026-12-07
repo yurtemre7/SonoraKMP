@@ -60,6 +60,13 @@ class AndroidFileOps : FileOps {
         false
     }
 
+    override fun writeBytes(path: String, bytes: ByteArray): Boolean = try {
+        File(path).writeBytes(bytes)
+        true
+    } catch (_: Exception) {
+        false
+    }
+
     override fun hash(path: String): String? = try {
         val digest = MessageDigest.getInstance("SHA-256")
         File(path).inputStream().use { input ->

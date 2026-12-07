@@ -58,5 +58,12 @@ class FakeFileOps(vararg initial: Pair<String, String>) : FileOps {
         return true
     }
 
+    /** Binary content is kept as Latin-1 text so the fake stays a plain string map. */
+    override fun writeBytes(path: String, bytes: ByteArray): Boolean {
+        if (failWrites) return false
+        files[path] = bytes.joinToString("") { (it.toInt() and 0xFF).toChar().toString() }
+        return true
+    }
+
     override fun hash(path: String) = files[path]?.let { "h" + it.hashCode() }
 }

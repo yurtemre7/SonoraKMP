@@ -216,8 +216,11 @@ SonoraKMP never uploads your music files. There is no account and no analytics. 
 - **Online features** (all **off by default**; one global switch plus one switch per feature in
   *Settings → Online features*). Each one sends only what is listed here, to the service named, and nothing else:
   - Lyrics: title, artist, album and duration of a song, to `lrclib.net`.
-  - Metadata lookup (from the tag editor): artist, album and title, to `musicbrainz.org` (MetaBrainz Foundation).
-  - Cover art: a release ID to `coverartarchive.org`; the image is downloaded from `archive.org`.
+  - Metadata lookup (from the tag editor or the album page): the title, artist and album of one song, or the album
+    name and album artist of one album, to `musicbrainz.org` (MetaBrainz Foundation); the ID of a release you pick,
+    to load its track list.
+  - Cover art: the ID of a release you pick to `coverartarchive.org`; previews and images are downloaded from
+    `archive.org`. An image is only embedded in your files or saved as `folder.jpg` when you choose so.
   - Scrobbling: title, artist, album and time of finished songs, to your own ListenBrainz account
     (`api.listenbrainz.org`).
 

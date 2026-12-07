@@ -22,6 +22,9 @@ interface FileOps {
     fun readText(path: String): String?
     fun writeText(path: String, text: String): Boolean
 
+    /** Writes [bytes] to [path] (created or truncated). Callers that must not lose a file write to a temp name first. */
+    fun writeBytes(path: String, bytes: ByteArray): Boolean
+
     /** SHA-256 of the content as lower-case hex; null when unreadable. */
     fun hash(path: String): String?
 }

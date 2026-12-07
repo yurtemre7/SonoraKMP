@@ -37,6 +37,39 @@ sealed interface MbSearchResult {
     data object Failed : MbSearchResult
 }
 
+/** One MusicBrainz release from an album search. [trackCount] is over all discs. */
+data class MbRelease(
+    val mbid: String,
+    val title: String,
+    val artist: String,
+    val year: Int?,
+    val trackCount: Int?,
+    val country: String?,
+    val format: String?,
+    /** MusicBrainz's own search score, 0..100. */
+    val score: Int,
+)
+
+sealed interface MbReleaseSearchResult {
+    /** Up to [MusicBrainzClient.RELEASE_SEARCH_LIMIT] releases in MusicBrainz order; rank them with [AlbumLookup.rank]. */
+    data class Found(val releases: List<MbRelease>) : MbReleaseSearchResult
+    data object NotFound : MbReleaseSearchResult
+    data object Disabled : MbReleaseSearchResult
+    data object Failed : MbReleaseSearchResult
+}
+
+/** One track of a release; [disc] and [position] are 1-based. */
+data class MbTrack(val disc: Int, val position: Int, val title: String)
+
+data class MbTracklist(val release: MbRelease, val tracks: List<MbTrack>)
+
+sealed interface MbTracklistResult {
+    data class Found(val tracklist: MbTracklist) : MbTracklistResult
+    data object NotFound : MbTracklistResult
+    data object Disabled : MbTracklistResult
+    data object Failed : MbTracklistResult
+}
+
 /** A front image of a release in the Cover Art Archive. [thumbUrl] is ~250 px, [imageUrl] ~500 px. */
 data class CoverImage(val id: String, val thumbUrl: String, val imageUrl: String)
 
@@ -100,6 +133,40 @@ class MusicBrainzClient(
     private data class Trk(val number: String? = null)
 
     @Serializable
+    private data class ReleaseSearch(val releases: List<Release> = emptyList())
+
+    @Serializable
+    private data class Release(
+        val id: String = "",
+        val score: Int = 0,
+        val title: String = "",
+        val date: String? = null,
+        val country: String? = null,
+        @SerialName("track-count") val trackCount: Int? = null,
+        @SerialName("artist-credit") val artistCredit: List<Credit> = emptyList(),
+        val media: List<ReleaseMedium> = emptyList(),
+    )
+
+    @Serializable
+    private data class ReleaseMedium(
+        val position: Int? = null,
+        val format: String? = null,
+        @SerialName("track-count") val trackCount: Int? = null,
+        val tracks: List<ReleaseTrack> = emptyList(),
+    )
+
+    @Serializable
+    private data class ReleaseTrack(
+        val position: Int? = null,
+        val number: String? = null,
+        val title: String = "",
+        val recording: ReleaseRecording? = null,
+    )
+
+    @Serializable
+    private data class ReleaseRecording(val title: String? = null)
+
+    @Serializable
     private data class CoverIndex(val images: List<Img> = emptyList())
 
     @Serializable
@@ -144,6 +211,69 @@ class MusicBrainzClient(
         MbSearchResult.Failed
     } catch (e: IOException) {
         MbSearchResult.Failed
+    }
+
+    /**
+     * Release search by album (required) and album artist (optional; blank and "Various Artists" are left out of the
+     * query). `GET musicbrainz.org/ws/2/release?query=...&fmt=json&limit=10`. The track count is not part of the query
+     * (a library may lack a track); [AlbumLookup.rank] uses it to order the answer. One call, only on explicit action.
+     */
+    suspend fun searchReleases(album: String, albumArtist: String): MbReleaseSearchResult = try {
+        if (album.isBlank()) {
+            MbReleaseSearchResult.NotFound
+        } else {
+            val r = online.get(
+                OnlineFeature.MetadataLookup, releaseSearchUrl(album, albumArtist),
+                cacheTtlMs = SEARCH_TTL_MS, negativeTtlMs = MISS_TTL_MS,
+            )
+            when {
+                r.status == 404 -> MbReleaseSearchResult.NotFound
+                !r.isSuccess -> MbReleaseSearchResult.Failed
+                else -> {
+                    val found = parseReleases(r.body)
+                    when {
+                        found == null -> MbReleaseSearchResult.Failed
+                        found.isEmpty() -> MbReleaseSearchResult.NotFound
+                        else -> MbReleaseSearchResult.Found(found)
+                    }
+                }
+            }
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: OnlineDisabledException) {
+        MbReleaseSearchResult.Disabled
+    } catch (e: OnlineHostPausedException) {
+        MbReleaseSearchResult.Failed
+    } catch (e: IOException) {
+        MbReleaseSearchResult.Failed
+    }
+
+    /** Track list of one release: `GET musicbrainz.org/ws/2/release/<mbid>?inc=recordings+artist-credits&fmt=json`. */
+    suspend fun loadTracklist(releaseMbid: String): MbTracklistResult = try {
+        if (!MBID.matches(releaseMbid)) {
+            MbTracklistResult.NotFound
+        } else {
+            val url = URLBuilder(baseUrl).apply {
+                appendPathSegments("ws", "2", "release", releaseMbid)
+                parameters.append("inc", "recordings artist-credits")
+                parameters.append("fmt", "json")
+            }.buildString()
+            val r = online.get(OnlineFeature.MetadataLookup, url, cacheTtlMs = SEARCH_TTL_MS, negativeTtlMs = MISS_TTL_MS)
+            when {
+                r.status == 404 -> MbTracklistResult.NotFound
+                !r.isSuccess -> MbTracklistResult.Failed
+                else -> parseTracklist(r.body)?.let { MbTracklistResult.Found(it) } ?: MbTracklistResult.Failed
+            }
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: OnlineDisabledException) {
+        MbTracklistResult.Disabled
+    } catch (e: OnlineHostPausedException) {
+        MbTracklistResult.Failed
+    } catch (e: IOException) {
+        MbTracklistResult.Failed
     }
 
     /** Front images of a release (`GET coverartarchive.org/release/<mbid>`), at most [MAX_COVERS]. */
@@ -211,6 +341,21 @@ class MusicBrainzClient(
         }.buildString()
     }
 
+    private fun releaseSearchUrl(album: String, albumArtist: String): String {
+        val query = buildList {
+            add("release:${lucene(album)}")
+            if (albumArtist.isNotBlank() && !albumArtist.trim().equals("various artists", ignoreCase = true)) {
+                add("artist:${lucene(albumArtist)}")
+            }
+        }.joinToString(" AND ")
+        return URLBuilder(baseUrl).apply {
+            appendPathSegments("ws", "2", "release")
+            parameters.append("query", query)
+            parameters.append("fmt", "json")
+            parameters.append("limit", RELEASE_SEARCH_LIMIT.toString())
+        }.buildString()
+    }
+
     /** Phrase query; lower-cased and whitespace-collapsed so equal searches share one cache entry. */
     private fun lucene(s: String): String =
         "\"" + s.trim().lowercase().replace(WHITESPACE, " ").replace("\\", "\\\\").replace("\"", "\\\"") + "\""
@@ -233,6 +378,47 @@ class MusicBrainzClient(
             .map(::toCandidate)
     }
 
+    private fun credit(list: List<Credit>): String =
+        list.joinToString("") { (it.name ?: it.artist?.name).orEmpty() + it.joinphrase.orEmpty() }.trim()
+
+    private fun toRelease(r: Release): MbRelease = MbRelease(
+        mbid = r.id,
+        title = r.title.trim(),
+        artist = credit(r.artistCredit),
+        year = r.date?.take(4)?.toIntOrNull()?.takeIf { it in 1..9999 },
+        trackCount = (r.trackCount ?: r.media.sumOf { it.trackCount ?: it.tracks.size }.takeIf { it > 0 })?.takeIf { it > 0 },
+        country = r.country?.trim()?.takeIf { it.isNotEmpty() },
+        format = r.media.mapNotNull { it.format?.trim()?.takeIf { f -> f.isNotEmpty() } }.distinct().joinToString(" + ").ifEmpty { null },
+        score = r.score,
+    )
+
+    private fun parseReleases(body: String): List<MbRelease>? {
+        val parsed = try {
+            json.decodeFromString<ReleaseSearch>(body)
+        } catch (e: IllegalArgumentException) {
+            return null
+        }
+        return parsed.releases.filter { MBID.matches(it.id) && it.title.isNotBlank() }.take(RELEASE_SEARCH_LIMIT).map(::toRelease)
+    }
+
+    private fun parseTracklist(body: String): MbTracklist? {
+        val r = try {
+            json.decodeFromString<Release>(body)
+        } catch (e: IllegalArgumentException) {
+            return null
+        }
+        if (!MBID.matches(r.id) || r.title.isBlank()) return null
+        val tracks = r.media.mapIndexed { i, m -> (m.position?.takeIf { it > 0 } ?: (i + 1)) to m }
+            .sortedBy { it.first }
+            .flatMap { (disc, m) ->
+                m.tracks.mapIndexed { j, t ->
+                    MbTrack(disc, t.position?.takeIf { it > 0 } ?: (j + 1), (t.title.ifBlank { t.recording?.title.orEmpty() }).trim())
+                }
+            }
+        if (tracks.isEmpty() || tracks.any { it.title.isEmpty() }) return null
+        return MbTracklist(toRelease(r).copy(trackCount = tracks.size), tracks)
+    }
+
     private fun toCandidate(r: Rec): MbCandidate {
         // Earliest dated release (an original over later reissues); an undated one only if nothing is dated.
         val valid = r.releases.filter { it.id.isNotBlank() }
@@ -241,7 +427,7 @@ class MusicBrainzClient(
         return MbCandidate(
             recordingMbid = r.id,
             title = r.title.trim(),
-            artist = r.artistCredit.joinToString("") { (it.name ?: it.artist?.name).orEmpty() + it.joinphrase.orEmpty() }.trim(),
+            artist = credit(r.artistCredit),
             album = release?.title?.trim().orEmpty(),
             year = release?.date?.take(4)?.toIntOrNull()?.takeIf { it in 1..9999 },
             releaseMbid = release?.id,
@@ -280,6 +466,7 @@ class MusicBrainzClient(
     companion object {
         const val MAX_CANDIDATES = 5
         const val MAX_COVERS = 4
+        const val RELEASE_SEARCH_LIMIT = 10
         const val MAX_IMAGE_BYTES = 8 * 1024 * 1024
         private val MBID = Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
         private val WHITESPACE = Regex("\\s+")

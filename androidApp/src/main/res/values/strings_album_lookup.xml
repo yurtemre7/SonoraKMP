@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="album_more_options">More options</string>
+    <string name="album_lookup_menu">Look up album online</string>
+    <string name="album_lookup_title">Look up album online</string>
+    <string name="album_lookup_search">Search MusicBrainz</string>
+    <string name="album_lookup_privacy_note">Sends this album’s name and album artist to musicbrainz.org. Nothing is written until you confirm a preview.</string>
+    <string name="album_lookup_pick">Pick the release that matches this album</string>
+    <string name="album_lookup_none">MusicBrainz has no matching release.</string>
+    <string name="album_lookup_quality_strong">Strong match</string>
+    <string name="album_lookup_quality_good">Good match</string>
+    <string name="album_lookup_quality_weak">Weak match</string>
+    <plurals name="album_lookup_tracks">
+        <item quantity="one">%1$d track</item>
+        <item quantity="other">%1$d tracks</item>
+    </plurals>
+    <string name="album_lookup_loading_tracks">Loading the track list from MusicBrainz…</string>
+    <string name="album_lookup_tracks_failed">Could not load this release’s track list. Try again later.</string>
+    <string name="album_lookup_back">Back to results</string>
+    <plurals name="album_lookup_match_ok">
+        <item quantity="one">The track count and order match. Album, album artist, year and %1$d track title can be applied.</item>
+        <item quantity="other">The track count and order match. Album, album artist, year and %1$d track titles can be applied.</item>
+    </plurals>
+    <string name="album_lookup_apply_tags">Apply album, album artist, year and track titles</string>
+    <string name="album_lookup_count_differs">This release has %2$d tracks and the album here has %1$d, so the tracks do not line up and no tags are offered.</string>
+    <string name="album_lookup_order_differs">The track numbers do not line up with this release, so no tags are offered.</string>
+    <string name="album_lookup_cover_title">Cover</string>
+    <string name="album_lookup_cover_check">Check Cover Art Archive for a front cover</string>
+    <string name="album_lookup_cover_privacy">Sends the release ID to coverartarchive.org and downloads a small preview from archive.org. The full image is only downloaded when you review a cover option below.</string>
+    <string name="album_lookup_cover_found">A front cover is available (500 px).</string>
+    <string name="album_lookup_embed">Use cover from Cover Art Archive (embed in the album’s files)</string>
+    <string name="album_lookup_folder">Save as folder.jpg in the album’s folder</string>
+    <string name="album_lookup_folder_multi">Saving folder.jpg is not offered because the album’s files are in more than one folder.</string>
+    <string name="album_lookup_folder_need_access">Saving folder.jpg needs access to change files in your music folders.</string>
+    <string name="album_lookup_folder_allow">Allow file access</string>
+    <string name="album_lookup_folder_exists">A folder.jpg already exists in this folder.</string>
+    <string name="album_lookup_folder_replace">Replace the existing folder.jpg</string>
+    <string name="album_lookup_personal_use">Cover Art Archive images are for personal use. One is only saved or embedded if you choose so here.</string>
+    <string name="album_lookup_attribution">Release data from MusicBrainz. Cover art from Cover Art Archive.</string>
+    <string name="album_lookup_review">Review changes</string>
+    <string name="album_lookup_review_busy">Downloading cover…</string>
+    <string name="album_lookup_image_failed">Could not download the cover. Try again later.</string>
+    <string name="album_lookup_confirm_folder_only">Save folder.jpg</string>
+    <string name="album_lookup_preview_folder">Save a cover as folder.jpg in %1$s</string>
+    <string name="album_lookup_preview_folder_replace">The existing folder.jpg will be replaced.</string>
+    <string name="album_lookup_report_folder_saved">folder.jpg saved.</string>
+    <string name="album_lookup_report_folder_exists">folder.jpg already exists and was not replaced.</string>
+    <string name="album_lookup_report_folder_no_access">folder.jpg was not saved: no access to change files in your music folders.</string>
+    <string name="album_lookup_report_folder_failed">Could not save folder.jpg.</string>
+</resources>

@@ -1,7 +1,10 @@
 package de.yurtemre.sonora.shared.library
 
-/** The fields a batch edit can set. Title, track and lyrics are per song and never part of a batch. */
-enum class BatchField { Artist, AlbumArtist, Album, Genre, Year, Disc }
+/**
+ * The fields a batch edit can set. [Title] is never typed into the batch form: only an album lookup supplies per-song
+ * titles (see `BatchTagEdit.plan`). Track and lyrics are per song and never part of a batch.
+ */
+enum class BatchField { Artist, AlbumArtist, Album, Genre, Year, Disc, Title }
 
 /**
  * What the user typed into the batch form. A blank field means "keep what each song has"; there is no way to
@@ -82,6 +85,7 @@ data class BatchPlan(val items: List<SongPlan>) {
 
     /** Per field and new value, how many songs change; ordered by field, then by count. */
     fun summary(): List<FieldSummary> = items.flatMap { it.changes }
+        .filter { it.field != BatchField.Title } // titles differ per song; the per-song list shows them
         .groupBy { it.field to it.after }
         .map { (k, v) -> FieldSummary(k.first, k.second, v.size) }
         .sortedWith(compareBy({ it.field.ordinal }, { -it.songCount }, { it.after }))
@@ -91,17 +95,25 @@ object BatchTagEdit {
     /**
      * Builds the preview. Pure: it reads nothing and writes nothing. A song whose values already equal the
      * request has no changes (so a repeat of the same batch is a no-op); [withCover] marks every song for a new cover.
+     * [titles] (song id to new title, from an album lookup) sets a title per song; a blank or missing entry keeps it.
      */
-    fun plan(fields: BatchTagFields, targets: List<BatchTarget>, withCover: Boolean): BatchPlan =
+    fun plan(
+        fields: BatchTagFields,
+        targets: List<BatchTarget>,
+        withCover: Boolean,
+        titles: Map<Long, String> = emptyMap(),
+    ): BatchPlan =
         BatchPlan(
             targets.map { t ->
                 val before = t.current.normalized()
-                val after = fields.applyTo(before)
+                val newTitle = titles[t.songId]?.trim().orEmpty()
+                val after = fields.applyTo(before).let { if (newTitle.isNotEmpty()) it.copy(title = newTitle) else it }
                 SongPlan(t.songId, t.label, before, after, diff(before, after), withCover)
             },
         )
 
     private fun diff(b: TagEdit, a: TagEdit): List<FieldChange> = buildList {
+        if (a.title != b.title) add(FieldChange(BatchField.Title, b.title, a.title))
         if (a.artist != b.artist) add(FieldChange(BatchField.Artist, b.artist, a.artist))
         if (a.albumArtist != b.albumArtist) add(FieldChange(BatchField.AlbumArtist, b.albumArtist, a.albumArtist))
         if (a.album != b.album) add(FieldChange(BatchField.Album, b.album, a.album))

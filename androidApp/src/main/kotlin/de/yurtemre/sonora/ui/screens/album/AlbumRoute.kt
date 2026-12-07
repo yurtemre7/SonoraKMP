@@ -7,10 +7,14 @@ import androidx.navigation3.runtime.NavKey
 import de.yurtemre.sonora.ui.navigation.artistKeyOf
 import de.yurtemre.sonora.ui.navigation.albumKeyOf
 import de.yurtemre.sonora.ui.sheets.rememberSongActionsState
+import de.yurtemre.sonora.ui.sheets.AlbumLookupApply
+import de.yurtemre.sonora.ui.sheets.AlbumLookupSheet
 import de.yurtemre.sonora.ui.sheets.BatchTagEditSheet
+import de.yurtemre.sonora.shared.library.Placeholders
 import de.yurtemre.sonora.ui.sheets.SongActionsHost
 import de.yurtemre.sonora.ui.sheets.PlaylistSelectorSheetHost
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
@@ -18,7 +22,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.material3.IconButton
 import androidx.compose.ui.platform.testTag
 import androidx.compose.material.icons.rounded.Album
@@ -108,6 +116,22 @@ fun AlbumRoute(name: String, artist: String, onBack: () -> Unit, onNavigate: (Na
 
     var albumBatchTagSongs by remember { mutableStateOf<List<Song>?>(null) }
     albumBatchTagSongs?.let { all -> BatchTagEditSheet(songs = all, onDismiss = { albumBatchTagSongs = null }) }
+    // Album lookup (D-107): the lookup sheet hands its choice to the batch tag editor, which previews and confirms.
+    var albumLookupOpen by remember { mutableStateOf(false) }
+    var albumMenuOpen by remember { mutableStateOf(false) }
+    var albumLookupApply by remember { mutableStateOf<AlbumLookupApply?>(null) }
+    if (albumLookupOpen && a != null) {
+        AlbumLookupSheet(
+            songs = tracks,
+            albumName = a.name.takeUnless { Placeholders.isUnknownAlbum(it) }.orEmpty(),
+            albumArtist = a.artist.takeUnless { Placeholders.isUnknownArtist(it) }.orEmpty(),
+            onApply = { apply -> albumLookupOpen = false; albumLookupApply = apply },
+            onDismiss = { albumLookupOpen = false },
+        )
+    }
+    albumLookupApply?.let { apply ->
+        BatchTagEditSheet(songs = tracks, prefill = apply, onDismiss = { albumLookupApply = null })
+    }
     DetailScaffold(
         title = a?.name ?: name,
         showTitle = showTitle,
@@ -117,6 +141,18 @@ fun AlbumRoute(name: String, artist: String, onBack: () -> Unit, onNavigate: (Na
         actions = {
             if (tracks.isNotEmpty()) IconButton(onClick = { albumBatchTagSongs = tracks }, modifier = Modifier.testTag("album_edit_tags")) {
                 Icon(Icons.Rounded.Edit, stringResource(R.string.batch_tag_album_action))
+            }
+            if (tracks.isNotEmpty()) Box {
+                IconButton(onClick = { albumMenuOpen = true }, modifier = Modifier.testTag("album_more")) {
+                    Icon(Icons.Rounded.MoreVert, stringResource(R.string.album_more_options))
+                }
+                DropdownMenu(expanded = albumMenuOpen, onDismissRequest = { albumMenuOpen = false }) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.album_lookup_menu)) },
+                        onClick = { albumMenuOpen = false; albumLookupOpen = true },
+                        modifier = Modifier.testTag("album_lookup_online"),
+                    )
+                }
             }
         },
     ) { modifier ->

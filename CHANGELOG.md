@@ -56,6 +56,7 @@ experimental or beta are off by default.
 - **online:** Opt-in online features (Settings › Online features): one global switch plus one per feature, all off by default, with a shared client that sets a user agent, rate limits per host and sends nothing while the switch is off. The update check keeps its own switch and stays on by default
 - **lyrics:** Get synced lyrics from LRCLIB on tap, saved in app-private storage
 - **metadata:** Look up tags and cover art on MusicBrainz and Cover Art Archive from the tag editor; nothing is written until you save
+- **metadata:** Look up an album online from the album page: pick a MusicBrainz release, preview album, album artist, year and track titles (only when the tracks line up), and optionally embed the Cover Art Archive cover or save it as `folder.jpg`; nothing is written until you confirm
 - **scrobble:** Submit listens to your own ListenBrainz account, with an offline queue; the token is stored encrypted on the device
 - **l10n:** Turkish language support, with fresh greetings in English, Japanese and Turkish; translation rules for contributors in `docs/TRANSLATING.md`
 
