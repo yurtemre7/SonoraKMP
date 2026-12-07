@@ -16,7 +16,7 @@ experimental or beta are off by default.
 - **recommend:** "Why this?" explains weekly mix picks from local data
 - **library:** Exclude folders, set a minimum track length and respect `.nomedia` files (Settings › Library › Exclusions)
 - **library:** Configurable artist delimiters, never-split names and optional genre splitting
-- **library:** Read-only folder browser with play, shuffle, play next and add to queue for a folder
+- **library:** Folder browser with play, shuffle, play next and add to queue for a folder (file operations below)
 - **library:** Pinch to zoom the album grid (2 to 5 columns)
 - **library:** Colour crate: sort albums by cover colour and filter them with a colour chip rail
 - **library:** Batch tag edit for several songs with a preview, a per-file report and optional cover embedding from a local image
@@ -47,7 +47,8 @@ experimental or beta are off by default.
 - **jam:** Smart shuffle toggle, a weekly mix with a one-tap save, and Jam over the local network for up to 8 phones; find Jams in the background (Settings › Playback › Jam, on by default)
 - **alarm:** Wake-up alarm (Settings › Playback › Wake-up alarm): wake to a song, playlist, album or the system sound, with repeat days, fade-in and snooze. Needs the optional `RECEIVE_BOOT_COMPLETED` and `USE_FULL_SCREEN_INTENT` permissions; notification and full-screen access are asked with an explanation first
 - **playback:** Real FFT visualizer on Now Playing (off by default, in Appearance); it analyses the audio the app already plays, so it needs no microphone permission, and it rests with audio offload or passthrough
-- **device-sync:** Mixtape manifest, validation and receive planner (groundwork only: sending and receiving a mixtape is not available yet)
+- **device-sync:** Mixtape handoff: gift one playlist to another phone with "Send as mixtape" in the playlist menu. One way, over the same encrypted pairing as Device sync; a sleeve dialog (title, note, from) comes first, and only that playlist's song files are served (no lyrics, covers, stats or other data). The receiver sees a confirm screen with the sleeve card, song count, size and destination, and nothing is written until you tap Receive. Songs go to `Mixtapes/<playlist>/`, never overwriting a file, and one new playlist is added in the sender's order
+- **library:** Folder file operations in the folder browser: rename (a `.cue` and a same-name cover go with it), move to another folder (with an "Other folder..." picker) and delete, for songs only (no folder rename, folder move or recursive delete). Delete goes to an app trash with an Undo snackbar; Settings › Library › Recently deleted restores items for 30 days, then removes them. Favorites, playlists, ratings, stats, cue points and liner notes follow the file. Multi-select in the folder browser (long-press a song) offers Rename (one song), Move and Delete. Needs "All files access" on Android 11 and newer (write access on Android 10 and older), asked only when you tap one of these actions, with an in-app explanation first; nothing changes a file unless you ask
 - **device-sync:** Find Device sync senders in the background like Jams; one shared "Find nearby devices in the background" switch (Settings › Connect, on by default) covers both
 - **system:** Quick settings tile for play and pause
 - **settings:** Battery optimisation guidance with steps per phone maker (optional `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` permission)
@@ -61,6 +62,8 @@ experimental or beta are off by default.
 ### Fixes
 
 - **playback:** Hardening of the audio chain: processors skip unsupported formats instead of failing, AutoEQ profiles without a preamp line get automatic headroom, a platform decoder that fails to start falls back to the next decoder and then FFmpeg, the crossfade tail keeps its EQ and crossfeed, and relinking after a rescan no longer lets a stale row overwrite a newer one (favorites keep one row, ratings and cues keep the newer, stats are summed)
+- **library:** "Local artist images" moved from Settings › Appearance to Settings › Library (same setting, nothing to reconfigure)
+- **playback:** The media session, notification, widget and tile show "Unknown artist" in your language
 - **library:** Show "Unknown artist" and "Unknown album" and the default user name in your language; legacy rows and new rows merge into one group
 - **library:** Search ranks by relevance, covers more fields, ignores punctuation and keeps supplementary-plane letters
 - **settings:** Recover from a corrupt settings file by falling back to defaults instead of crashing
@@ -81,7 +84,11 @@ experimental or beta are off by default.
 
 ### Not yet device-tested
 
-Everything above was verified by unit tests and CI only. Open questions include audible quality of the gain stage, parametric EQ, crossfeed and output profiles, cue clipping accuracy, alarm behaviour under Doze and OEM battery killers, Common ground with real phones, the visualizer timing, AIFF and FFmpeg playback on hardware, the overlapping crossfade, and the look of new screens.
+Everything above was verified by unit tests and CI only. Open questions include the All files access flow on different Android versions and phone makers, renaming, moving and deleting on an SD card, mixtape transfer between two phones, audible quality of the gain stage, parametric EQ, crossfeed and output profiles, cue clipping accuracy, alarm behaviour under Doze and OEM battery killers, Common ground with real phones, the visualizer timing, AIFF and FFmpeg playback on hardware, the overlapping crossfade, and the look of new screens.
+
+### Tests
+
+- More tests for queue persistence, the Home dashboard, Now Playing gestures, media items and a Compose smoke test (internal, no change for users)
 
 ## 1.29.0 - 2026-11-17
 
