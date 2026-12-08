@@ -76,10 +76,12 @@
     <string name="settings_theme_dark">Dark</string>
     <string name="settings_section_colors">Colors</string>
     <string name="settings_color_sleeve">Sleeve</string>
+    <string name="settings_color_greenery">Greenery</string>
     <string name="settings_color_system">Material You</string>
     <string name="settings_color_album">Album art</string>
     <string name="settings_color_custom">Custom</string>
     <string name="settings_color_sleeve_desc">The hand-tuned SonoraKMP palette: cobalt, ink and label yellow.</string>
+    <string name="settings_color_greenery_desc">A botanical green palette: turf green, celadon, sage and warm ochre.</string>
     <string name="settings_color_system_desc">Colors follow your wallpaper.</string>
     <string name="settings_color_album_desc">Colors follow the artwork of the song that is playing. The fallback color is used when nothing is playing.</string>
     <string name="settings_color_custom_desc">One accent color for the whole app.</string>

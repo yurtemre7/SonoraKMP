@@ -101,9 +101,17 @@ fun SettingsAppearanceRoute(onBack: () -> Unit, onOpenHomeLayout: () -> Unit) {
         }
 
         settingsHeader("colors") { stringResource(R.string.settings_section_colors) }
-        item(key = "color_source") {
+        item(key = "color_source_themes") {
             ConnectedChoice(
-                options = ColorSources,
+                options = HandTunedColorSources,
+                selected = settings.themeColorSource,
+                onSelect = { save { setThemeColorSource(it) } },
+                label = { stringResource(it.labelRes) },
+            )
+        }
+        item(key = "color_source_dynamic") {
+            ConnectedChoice(
+                options = DynamicColorSources,
                 selected = settings.themeColorSource,
                 onSelect = { save { setThemeColorSource(it) } },
                 label = { stringResource(it.labelRes) },
@@ -156,8 +164,12 @@ fun SettingsAppearanceRoute(onBack: () -> Unit, onOpenHomeLayout: () -> Unit) {
 
 }
 
-private val ColorSources = listOf(
-    ThemeColorSource.Afterglow, ThemeColorSource.System, ThemeColorSource.AlbumArt, ThemeColorSource.Custom,
+private val HandTunedColorSources = listOf(
+    ThemeColorSource.Afterglow, ThemeColorSource.Greenery,
+)
+
+private val DynamicColorSources = listOf(
+    ThemeColorSource.System, ThemeColorSource.AlbumArt, ThemeColorSource.Custom,
 )
 
 private val ThemeModeSetting.labelRes: Int get() = when (this) {
@@ -174,6 +186,7 @@ private val ThemeModeSetting.icon: ImageVector get() = when (this) {
 
 private val ThemeColorSource.labelRes: Int get() = when (this) {
     ThemeColorSource.Afterglow -> R.string.settings_color_sleeve
+    ThemeColorSource.Greenery -> R.string.settings_color_greenery
     ThemeColorSource.System -> R.string.settings_color_system
     ThemeColorSource.AlbumArt -> R.string.settings_color_album
     ThemeColorSource.Custom -> R.string.settings_color_custom
@@ -181,6 +194,7 @@ private val ThemeColorSource.labelRes: Int get() = when (this) {
 
 private val ThemeColorSource.descRes: Int get() = when (this) {
     ThemeColorSource.Afterglow -> R.string.settings_color_sleeve_desc
+    ThemeColorSource.Greenery -> R.string.settings_color_greenery_desc
     ThemeColorSource.System -> R.string.settings_color_system_desc
     ThemeColorSource.AlbumArt -> R.string.settings_color_album_desc
     ThemeColorSource.Custom -> R.string.settings_color_custom_desc

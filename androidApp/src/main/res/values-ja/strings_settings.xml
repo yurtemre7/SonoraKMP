@@ -69,10 +69,12 @@
     <string name="settings_theme_dark">ダーク</string>
     <string name="settings_section_colors">カラー</string>
     <string name="settings_color_sleeve">Sleeve</string>
+    <string name="settings_color_greenery">Greenery</string>
     <string name="settings_color_system">Material You</string>
     <string name="settings_color_album">アートワーク</string>
     <string name="settings_color_custom">カスタム</string>
     <string name="settings_color_sleeve_desc">SonoraKMPのために調整したパレット。コバルト、インク、ラベルイエロー。</string>
+    <string name="settings_color_greenery_desc">ボタニカルなグリーンのパレット。フォレストグリーン、セラドン、セージ、温かみのあるオークル。</string>
     <string name="settings_color_system_desc">壁紙に合わせて色が変わります。</string>
     <string name="settings_color_album_desc">再生中の曲のアートワークに合わせて色が変わります。何も再生していないときは代替カラーを使います。</string>
     <string name="settings_color_custom_desc">アプリ全体を1つのアクセントカラーで統一します。</string>

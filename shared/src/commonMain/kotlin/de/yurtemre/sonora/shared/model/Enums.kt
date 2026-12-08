@@ -75,7 +75,7 @@ enum class SeekbarStyle(override val storageName: String) : StorageEnum {
 
 /** Theme color source (SPEC §5.3 new key `theme_color_source`; legacy mirrors in audit/settings §9). */
 enum class ThemeColorSource(override val storageName: String) : StorageEnum {
-    Afterglow("afterglow"), System("system"), AlbumArt("album_art"), Custom("custom");
+    Afterglow("afterglow"), Greenery("greenery"), System("system"), AlbumArt("album_art"), Custom("custom");
 
     companion object {
         fun fromStorage(value: String?): ThemeColorSource = enumFromStorage(value, Afterglow)
