@@ -1,31 +1,32 @@
-name: Nightly
+name: Main release
 
-# Builds main every night and replaces the rolling "nightly" pre-release.
-# Skipped when main has not changed since the last nightly.
-# The in-app updater offers it on the Nightly channel only (SPEC §7, D-65); the version comes
-# from the APK asset name and changes on every build (<next patch>-nightly.<YYYYMMDDHHMM>).
+# Builds main on every push/merge and replaces the rolling "main-build" pre-release.
+# Skipped when main has not changed since the last main build.
+# The in-app updater offers it on the Main channel only (SPEC §7, D-65); the version comes
+# from the APK asset name and changes on every build (<next patch>-main.<YYYYMMDDHHMM>).
+# Uses tag "main-build" instead of "main" to avoid colliding with refs/heads/main.
 on:
-  schedule:
-    - cron: "17 3 * * *"
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       force:
-        description: "Build even if main has not changed since the last nightly."
+        description: "Build even if main has not changed since the last main build."
         required: false
         type: boolean
         default: false
 
 concurrency:
-  group: nightly
-  # Never cancel: dying between `gh release delete` and `gh release create` leaves no nightly for the updater.
+  group: main-release
+  # Never cancel: dying between `gh release delete` and `gh release create` leaves no release for the updater.
   cancel-in-progress: false
 
 permissions:
   contents: read
 
 jobs:
-  nightly:
-    name: Build nightly
+  main-release:
+    name: Build main release
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -44,9 +45,9 @@ jobs:
           set -euo pipefail
           git fetch --force --tags
           head=$(git rev-parse HEAD)
-          last=$(git rev-parse -q --verify "refs/tags/nightly^{commit}" 2>/dev/null || true)
+          last=$(git rev-parse -q --verify "refs/tags/main-build^{commit}" 2>/dev/null || true)
           if [[ "$head" == "$last" && "$FORCE" != "true" ]]; then
-            echo "main is unchanged since the last nightly ($head); skipping."
+            echo "main is unchanged since the last main build ($head); skipping."
             echo "skip=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -60,16 +61,16 @@ jobs:
           IFS=. read -r major minor patch <<< "$base"
           stamp=$(date -u +%Y%m%d%H%M)
           short=$(git rev-parse --short=7 HEAD)
-          version="$major.$minor.$((patch + 1))-nightly.$stamp+$short"
+          version="$major.$minor.$((patch + 1))-main.$stamp+$short"
           {
             echo "skip=false"
             echo "version=$version"
-            echo "file_version=$major.$minor.$((patch + 1))-nightly.$stamp"
+            echo "file_version=$major.$minor.$((patch + 1))-main.$stamp"
             echo "short=$short"
             echo "date=$(date -u +%Y-%m-%d)"
             echo "prev=$latest"
           } >> "$GITHUB_OUTPUT"
-          echo "Nightly $version (after ${latest:-no release yet})"
+          echo "Main build $version (after ${latest:-no release yet})"
 
       - uses: ./.github/actions/gradle-setup
         if: steps.version.outputs.skip != 'true'
@@ -84,7 +85,7 @@ jobs:
         run: |
           set -euo pipefail
           if [[ -z "$KEYSTORE_BASE64" || -z "$KEYSTORE_PASSWORD" || -z "$KEY_ALIAS" || -z "$KEY_PASSWORD" ]]; then
-            echo "::error::Missing signing secrets. Nightlies are signed with the release key so they install over releases."
+            echo "::error::Missing signing secrets. Main builds are signed with the release key so they install over releases."
             exit 1
           fi
           keystore="$RUNNER_TEMP/sonora-release.jks"
@@ -144,9 +145,9 @@ jobs:
         run: |
           set -euo pipefail
           {
-            echo "Nightly build of \`main\` at [\`$SHORT\`](https://github.com/$GITHUB_REPOSITORY/commit/$GITHUB_SHA), version \`$VERSION\`."
+            echo "Development build of \`main\` at [\`$SHORT\`](https://github.com/$GITHUB_REPOSITORY/commit/$GITHUB_SHA), version \`$VERSION\`."
             echo
-            echo "Untested development build. It installs over a regular release; the app offers it only on the Nightly update channel."
+            echo "**Warning:** Built automatically on every change to \`main\` and **highly unstable for daily use**. Untested development build that may crash, break, or lose data — keep a backup. Installs over a regular release; offered in-app only on the Main update channel."
             echo
             if [[ -n "$PREV" ]]; then echo "### Changes since $PREV"; else echo "### Changes"; fi
             echo
@@ -154,7 +155,7 @@ jobs:
           } > dist/NOTES.md
           cat dist/NOTES.md >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Replace the nightly release
+      - name: Replace the main-build release
         if: steps.version.outputs.skip != 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -162,11 +163,11 @@ jobs:
           SHORT: ${{ steps.version.outputs.short }}
         run: |
           set -euo pipefail
-          gh release delete nightly --cleanup-tag --yes 2>/dev/null || true
-          git push origin :refs/tags/nightly 2>/dev/null || true
-          gh release create nightly dist/*.apk dist/*.apk.sha256 \
+          gh release delete main-build --cleanup-tag --yes 2>/dev/null || true
+          git push origin :refs/tags/main-build 2>/dev/null || true
+          gh release create main-build dist/*.apk dist/*.apk.sha256 \
             --target "$GITHUB_SHA" \
-            --title "SonoraKMP nightly $DATE ($SHORT)" \
+            --title "SonoraKMP main $DATE ($SHORT)" \
             --notes-file dist/NOTES.md \
             --prerelease \
             --latest=false

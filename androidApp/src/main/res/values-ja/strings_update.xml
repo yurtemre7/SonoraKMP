@@ -27,8 +27,8 @@
     <string name="update_channel_stable_desc">テスト済みのリリースのみ</string>
     <string name="update_channel_prerelease">プレリリース</string>
     <string name="update_channel_prerelease_desc">正式リリース前のベータ版やリリース候補</string>
-    <string name="update_channel_nightly">ナイトリー</string>
-    <string name="update_channel_nightly_desc">最新コードから毎日ビルドされる版</string>
-    <string name="update_channel_nightly_warning">ナイトリー版は未テストのため、不具合やデータ消失が起こる可能性があります。バックアップをお忘れなく。</string>
+    <string name="update_channel_main">Main</string>
+    <string name="update_channel_main_desc">mainブランチに変更があるたびにビルドされる版</string>
+    <string name="update_channel_main_warning">Main版はmainへの変更ごとに自動ビルドされるため、普段使いには極めて不安定です。未テストのため、クラッシュや不具合、データ消失が起こる可能性があります。バックアップをお忘れなく。</string>
     <string name="update_cd_warning">警告</string>
 </resources>

@@ -33,7 +33,16 @@ class UpdateCheckerTest {
         return UpdateChecker(GitHubReleasesClient(HttpClient(engine), clock), clock, local) { online }
     }
 
-    @Test fun offersOnlyNewerVersionPerChannel() = runTest { newerAvailable(); olderOrEqualUpToDate(); prereleaseListMode(); nightlyNewerThanInstalledReleaseOffered(); newerNightlyOfferedOverOlderInstalledNightly(); stableNewerThanInstalledNightlyWins(); preReleaseUserToggleOffGetsNextStable() }
+    @Test fun offersOnlyNewerVersionPerChannel() = runTest {
+        newerAvailable()
+        olderOrEqualUpToDate()
+        prereleaseListMode()
+        mainNewerThanInstalledReleaseOffered()
+        newerMainOfferedOverOlderInstalledMain()
+        newerMainOfferedOverLegacyInstalledNightly()
+        stableNewerThanInstalledMainWins()
+        preReleaseUserToggleOffGetsNextStable()
+    }
 
     private suspend fun newerAvailable() {
         val r = checker("1.28.1-dev") { respond(rel("1.29.0"), HttpStatusCode.OK, json) }.check(UpdateChannel.Stable)
@@ -50,42 +59,53 @@ class UpdateCheckerTest {
     }
 
     private suspend fun prereleaseListMode() {
-        // The rolling "nightly" pre-release (tag is not a version) must never be offered.
-        val nightly = """{"tag_name":"nightly","prerelease":true,"draft":false,"body":"","html_url":"https://x",
-            "assets":[{"name":"sonora-9.9.9-nightly.20991231.apk","browser_download_url":"https://d/n.apk","size":10}]}"""
-        val body = "[$nightly,${rel("1.30.0-beta.2", draft = true)},${rel("1.30.0-beta.1")},${rel("1.29.0")}]"
+        // The rolling "main-build" pre-release (tag is not a version) must never be offered on PreRelease.
+        val mainBuild = """{"tag_name":"main-build","prerelease":true,"draft":false,"body":"","html_url":"https://x",
+            "assets":[{"name":"sonora-9.9.9-main.20991231.apk","browser_download_url":"https://d/n.apk","size":10}]}"""
+        val body = "[$mainBuild,${rel("1.30.0-beta.2", draft = true)},${rel("1.30.0-beta.1")},${rel("1.29.0")}]"
         val r = checker("1.29.0") { respond(body, HttpStatusCode.OK, json) }.check(UpdateChannel.PreRelease)
         assertIs<UpdateCheckResult.Available>(r)
         assertEquals("1.30.0-beta.1", r.version.toString())
         assertTrue(lastPath.contains("/releases?") && lastPath.contains("per_page=20"))
     }
 
-    private fun nightlyRel(v: String) = """{"tag_name":"nightly","prerelease":true,"draft":false,"body":"n","html_url":"https://x",
-        "assets":[{"name":"sonora-$v.apk","browser_download_url":"https://d/n.apk","size":10},
-        {"name":"sonora-$v.apk.sha256","browser_download_url":"https://d/n.sha","size":1}]}"""
+    private fun mainBuildRel(v: String) = """{"tag_name":"main-build","prerelease":true,"draft":false,"body":"m","html_url":"https://x",
+        "assets":[{"name":"sonora-$v.apk","browser_download_url":"https://d/m.apk","size":10},
+        {"name":"sonora-$v.apk.sha256","browser_download_url":"https://d/m.sha","size":1}]}"""
 
-    private fun nightlyChecker(local: String, stable: String, nightly: String?) = checker(local) { req ->
-        if (req.url.encodedPath.endsWith("/releases/tags/nightly")) {
-            if (nightly == null) respond("{}", HttpStatusCode.NotFound, json) else respond(nightlyRel(nightly), HttpStatusCode.OK, json)
+    private fun mainChecker(local: String, stable: String, mainBuild: String?) = checker(local) { req ->
+        if (req.url.encodedPath.endsWith("/releases/tags/main-build")) {
+            if (mainBuild == null) respond("{}", HttpStatusCode.NotFound, json) else respond(mainBuildRel(mainBuild), HttpStatusCode.OK, json)
         } else respond(rel(stable), HttpStatusCode.OK, json)
     }
 
-    private suspend fun nightlyNewerThanInstalledReleaseOffered() {
-        val r = nightlyChecker("1.28.1", "1.28.1", "1.28.2-nightly.202611110317").check(UpdateChannel.Nightly)
+    private suspend fun mainNewerThanInstalledReleaseOffered() {
+        val r = mainChecker("1.28.1", "1.28.1", "1.28.2-main.202611110317").check(UpdateChannel.Main)
         assertIs<UpdateCheckResult.Available>(r)
-        assertEquals("sonora-1.28.2-nightly.202611110317.apk", r.apkAsset.name)
-        // No nightly published (404) is not an error.
-        assertEquals(UpdateCheckResult.UpToDate, nightlyChecker("1.28.1", "1.28.1", null).check(UpdateChannel.Nightly))
+        assertEquals("sonora-1.28.2-main.202611110317.apk", r.apkAsset.name)
+        // No main build published (404) is not an error.
+        assertEquals(UpdateCheckResult.UpToDate, mainChecker("1.28.1", "1.28.1", null).check(UpdateChannel.Main))
     }
 
-    private suspend fun newerNightlyOfferedOverOlderInstalledNightly() {
-        val r = nightlyChecker("1.28.2-nightly.202611100317", "1.28.1", "1.28.2-nightly.202611110317").check(UpdateChannel.Nightly)
+    private suspend fun newerMainOfferedOverOlderInstalledMain() {
+        val r = mainChecker("1.28.2-main.202611100317", "1.28.1", "1.28.2-main.202611110317").check(UpdateChannel.Main)
         assertIs<UpdateCheckResult.Available>(r)
-        assertEquals("1.28.2-nightly.202611110317", r.version.toString())
+        assertEquals("1.28.2-main.202611110317", r.version.toString())
     }
 
-    private suspend fun stableNewerThanInstalledNightlyWins() {
-        val r = nightlyChecker("1.28.2-nightly.202611110317", "1.28.2", "1.28.2-nightly.202611110317").check(UpdateChannel.Nightly)
+    private suspend fun newerMainOfferedOverLegacyInstalledNightly() {
+        val r = mainChecker("1.28.2-nightly.202611100317", "1.28.1", "1.28.2-main.202611110317").check(UpdateChannel.Main)
+        assertIs<UpdateCheckResult.Available>(r)
+        assertEquals("1.28.2-main.202611110317", r.version.toString())
+        // Older or equal main timestamp does not downgrade a newer legacy nightly.
+        assertEquals(
+            UpdateCheckResult.UpToDate,
+            mainChecker("1.28.2-nightly.202611110317", "1.28.1", "1.28.2-main.202611100317").check(UpdateChannel.Main),
+        )
+    }
+
+    private suspend fun stableNewerThanInstalledMainWins() {
+        val r = mainChecker("1.28.2-main.202611110317", "1.28.2", "1.28.2-main.202611110317").check(UpdateChannel.Main)
         assertIs<UpdateCheckResult.Available>(r)
         assertEquals("1.28.2", r.version.toString())
     }

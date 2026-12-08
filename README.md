@@ -83,7 +83,7 @@ components. See [docs/DESIGN.md](docs/DESIGN.md).
 - Light, dark and pitch-black themes; Material You, album-art or custom colours
 - English, Japanese and Turkish, with a per-app language setting
 - Updates itself from GitHub releases, with checksum verification and a
-  choice of channel: Stable, Pre-release or Nightly
+  choice of channel: Stable, Pre-release or Main
 
 ## Permissions
 
@@ -174,11 +174,12 @@ an `.aab`, with release notes generated from the commit history by
 to the full diff). Versions with a hyphen (`release: 1.1.0-beta.1`) become
 pre-releases. The version code is derived from the version name.
 
-**Nightly builds.** Every night, if `main` changed, the
-[nightly workflow](.github/workflows/nightly.yml) replaces the
-[nightly pre-release](https://github.com/yurtemre7/SonoraKMP/releases/tag/nightly)
-with a fresh signed APK. Nightlies install over a release; the in-app updater
-offers them only on the Nightly channel.
+**Main builds.** Every time something is pushed or merged into `main`, the
+[main release workflow](.github/workflows/main-release.yml) replaces the rolling
+[main-build pre-release](https://github.com/yurtemre7/SonoraKMP/releases/tag/main-build)
+with a fresh signed APK. Main builds are untested and **highly unstable for daily
+use**; they install over a regular release and are offered in-app only on the Main
+channel.
 
 To check a release without publishing it, run the workflow manually
 (*Actions → Release → Run workflow*) with **dry run** checked. Artifacts and
