@@ -49,26 +49,43 @@ class UpdateChecker(
                 is FetchResult.Err -> return UpdateCheckResult.Failed(r.reason)
                 is FetchResult.Ok -> r.value ?: return UpdateCheckResult.UpToDate
             }
-            UpdateChannel.Nightly -> {
+            UpdateChannel.Main -> {
                 val stable = when (val r = stableCandidate()) {
                     is FetchResult.Err -> return UpdateCheckResult.Failed(r.reason)
                     is FetchResult.Ok -> r.value
                 }
-                val nightly = when (val r = client.nightly()) {
-                    is FetchResult.Ok -> nightlyVersion(r.value)?.let { r.value to it }
+                val main = when (val r = client.mainBuild()) {
+                    is FetchResult.Ok -> rollingVersion(r.value)?.let { r.value to it }
                     is FetchResult.Err ->
                         if (r.reason == UpdateFailure.Server(404)) null else return UpdateCheckResult.Failed(r.reason)
                 }
-                listOfNotNull(stable, nightly).maxByOrNull { it.second } ?: return UpdateCheckResult.UpToDate
+                listOfNotNull(stable, main).maxByOrNull { it.second } ?: return UpdateCheckResult.UpToDate
             }
         }
         val (release, remote) = candidate
-        if (remote <= local) return UpdateCheckResult.UpToDate
+        if (!isNewer(remote, local, channel)) return UpdateCheckResult.UpToDate
         val apkName = apkAssetName(remote)
         val apk = release.assets.firstOrNull { it.name == apkName }
         val sha = release.assets.firstOrNull { it.name == "$apkName.sha256" }
         if (apk == null || sha == null) return UpdateCheckResult.Failed(UpdateFailure.NoAsset)
         return UpdateCheckResult.Available(release, remote, apk, sha, release.body.orEmpty())
+    }
+
+    /**
+     * Standard SemVer comparison, plus a one-way migration from legacy `<X.Y.Z>-nightly.<ts>` installs to
+     * `<X.Y.Z>-main.<ts>` on [UpdateChannel.Main] (since `"main" < "nightly"` lexicographically in SemVer).
+     */
+    private fun isNewer(remote: SemVer, local: SemVer, channel: UpdateChannel): Boolean {
+        if (remote > local) return true
+        if (channel == UpdateChannel.Main &&
+            remote.major == local.major && remote.minor == local.minor && remote.patch == local.patch &&
+            local.preRelease.firstOrNull() == "nightly" && remote.preRelease.firstOrNull() == "main"
+        ) {
+            val localTs = local.preRelease.getOrNull(1)?.toLongOrNull() ?: return false
+            val remoteTs = remote.preRelease.getOrNull(1)?.toLongOrNull() ?: return false
+            return remoteTs > localTs
+        }
+        return false
     }
 
     /** `/releases/latest`: Ok(null) when it is not a stable release. */
@@ -85,8 +102,8 @@ class UpdateChecker(
         }
     }
 
-    /** Version of the rolling nightly from its `sonora-<version>.apk` asset (needs the `.sha256` too). */
-    private fun nightlyVersion(release: Release): SemVer? {
+    /** Version of the rolling main build from its `sonora-<version>.apk` asset (needs the `.sha256` too). */
+    private fun rollingVersion(release: Release): SemVer? {
         val names = release.assets.map { it.name }.toSet()
         return names.asSequence()
             .filter { it.startsWith("sonora-") && it.endsWith(".apk") && "$it.sha256" in names }

@@ -172,8 +172,8 @@ private fun formatWhen(ms: Long): String {
 }
 
 /**
- * Update channel picker (UPD-03, D-65): connected toggle buttons Stable / Pre-release / Nightly, the selected
- * channel's description, and a short warning when Nightly is chosen.
+ * Update channel picker (UPD-03, D-65): connected toggle buttons Stable / Pre-release / Main, the selected
+ * channel's description, and a warning when Main is chosen.
  */
 @Composable
 fun UpdateChannelPicker(modifier: Modifier = Modifier, viewModel: UpdateViewModel = rememberUpdateViewModel()) {
@@ -182,7 +182,7 @@ fun UpdateChannelPicker(modifier: Modifier = Modifier, viewModel: UpdateViewMode
     val options = listOf(
         UpdateChannel.Stable to R.string.update_channel_stable,
         UpdateChannel.PreRelease to R.string.update_channel_prerelease,
-        UpdateChannel.Nightly to R.string.update_channel_nightly,
+        UpdateChannel.Main to R.string.update_channel_main,
     )
     Column(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
         Text(stringResource(R.string.update_channel_title), style = MaterialTheme.typography.titleMedium)
@@ -221,14 +221,14 @@ fun UpdateChannelPicker(modifier: Modifier = Modifier, viewModel: UpdateViewMode
                 when (channel) {
                     UpdateChannel.Stable -> R.string.update_channel_stable_desc
                     UpdateChannel.PreRelease -> R.string.update_channel_prerelease_desc
-                    UpdateChannel.Nightly -> R.string.update_channel_nightly_desc
+                    UpdateChannel.Main -> R.string.update_channel_main_desc
                 },
             ),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 8.dp),
         )
-        AnimatedVisibility(channel == UpdateChannel.Nightly) {
+        AnimatedVisibility(channel == UpdateChannel.Main) {
             Surface(
                 color = MaterialTheme.colorScheme.errorContainer,
                 contentColor = MaterialTheme.colorScheme.onErrorContainer,
@@ -237,7 +237,7 @@ fun UpdateChannelPicker(modifier: Modifier = Modifier, viewModel: UpdateViewMode
             ) {
                 Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.WarningAmber, stringResource(R.string.update_cd_warning), Modifier.padding(end = 12.dp))
-                    Text(stringResource(R.string.update_channel_nightly_warning), style = MaterialTheme.typography.bodyMedium)
+                    Text(stringResource(R.string.update_channel_main_warning), style = MaterialTheme.typography.bodyMedium)
                 }
             }
         }

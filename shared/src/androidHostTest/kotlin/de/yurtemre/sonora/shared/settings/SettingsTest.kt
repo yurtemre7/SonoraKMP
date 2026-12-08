@@ -135,7 +135,8 @@ class SettingsTest {
             settings.first().let { assertEquals(Triple(1_000L, 50L, 0L), Triple(it.lastSyncTimestampMs, it.lastSyncDurationMs, it.postponeSyncUntilMs)) }
             check("onboarding", true, ::setOnboardingCompleted) { it.onboardingCompleted }
             check("autoCheckUpdates", false, ::setAutoCheckUpdates) { it.autoCheckUpdates }
-            check("updateChannel", UpdateChannel.Nightly, ::setUpdateChannel) { it.updateChannel }
+            check("updateChannel", UpdateChannel.Main, ::setUpdateChannel) { it.updateChannel }
+            assertEquals(UpdateChannel.Main, UpdateChannel.fromStorage("nightly"))
             check("lastUpdateCheck", 123L, ::setLastUpdateCheckMs) { it.lastUpdateCheckMs }
             check("rateLimitReset", 456L, ::setUpdateRateLimitResetMs) { it.updateRateLimitResetMs }
 

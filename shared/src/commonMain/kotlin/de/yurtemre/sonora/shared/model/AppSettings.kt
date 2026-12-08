@@ -186,10 +186,12 @@ data class AppSettings(
 
 /** In-app update channel (SPEC §7, D-65). */
 enum class UpdateChannel(override val storageName: String) : StorageEnum {
-    Stable("stable"), PreRelease("prerelease"), Nightly("nightly");
+    Stable("stable"), PreRelease("prerelease"), Main("main");
 
     companion object {
-        fun fromStorage(value: String?): UpdateChannel = enumFromStorage(value, Stable)
+        /** Legacy `"nightly"` values migrate seamlessly to [Main]. */
+        fun fromStorage(value: String?): UpdateChannel =
+            if (value == "nightly") Main else enumFromStorage(value, Stable)
 
         /** Migration: absent [channel] + legacy `include_prereleases` = true → [PreRelease]. */
         fun fromStored(channel: String?, legacyIncludePrereleases: Boolean?): UpdateChannel =

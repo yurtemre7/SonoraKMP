@@ -27,8 +27,8 @@
     <string name="update_channel_stable_desc">Tested releases only</string>
     <string name="update_channel_prerelease">Pre-release</string>
     <string name="update_channel_prerelease_desc">Betas and release candidates before they ship</string>
-    <string name="update_channel_nightly">Nightly</string>
-    <string name="update_channel_nightly_desc">A fresh build of the latest code every day</string>
-    <string name="update_channel_nightly_warning">Nightly builds are untested and may break or lose data. Keep a backup.</string>
+    <string name="update_channel_main">Main</string>
+    <string name="update_channel_main_desc">A fresh build every time something changes on the main branch</string>
+    <string name="update_channel_main_warning">Main builds are released on every change to main and are highly unstable for daily use. They are untested and may crash, break, or lose data. Keep a backup.</string>
     <string name="update_cd_warning">Warning</string>
 </resources>

@@ -27,8 +27,8 @@
     <string name="update_channel_stable_desc">Yalnızca denenmiş sürümler</string>
     <string name="update_channel_prerelease">Ön sürüm</string>
     <string name="update_channel_prerelease_desc">Yayınlanmadan önce beta ve aday sürümler</string>
-    <string name="update_channel_nightly">Nightly</string>
-    <string name="update_channel_nightly_desc">Her gün en yeni koddan taze bir derleme</string>
-    <string name="update_channel_nightly_warning">Nightly derlemeler denenmemiştir; bozulabilir ya da veri kaybettirebilir. Yedek al.</string>
+    <string name="update_channel_main">Main</string>
+    <string name="update_channel_main_desc">main dalında her değişiklik olduğunda yeni bir derleme</string>
+    <string name="update_channel_main_warning">Main derlemeleri main dalındaki her değişiklikte yayınlanır ve günlük kullanım için oldukça kararsızdır. Denenmemiştir; çökebilir, bozulabilir ya da veri kaybettirebilir. Yedek al.</string>
     <string name="update_cd_warning">Uyarı</string>
 </resources>
