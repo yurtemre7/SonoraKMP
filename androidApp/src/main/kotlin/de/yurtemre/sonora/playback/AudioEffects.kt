@@ -45,6 +45,9 @@ class AudioEffects(
     private val _eqInfo = MutableStateFlow<EqInfo?>(null)
     val eqInfo: StateFlow<EqInfo?> = _eqInfo.asStateFlow()
 
+    private val _isParametricEqActive = MutableStateFlow(false)
+    val isParametricEqActive: StateFlow<Boolean> = _isParametricEqActive.asStateFlow()
+
     private var equalizer: Equalizer? = null
     private var current: AppSettings? = null
     private var job: Job? = null
@@ -67,6 +70,7 @@ class AudioEffects(
         job?.cancel(); job = null
         player.removeAnalyticsListener(analyticsListener)
         parametric.profile = EqProfile()
+        _isParametricEqActive.value = false
         releaseEq()
     }
 
@@ -114,6 +118,7 @@ class AudioEffects(
     /** Pushes the stored AutoEQ profile to the processor; an off switch or empty profile is a flat profile (inactive). A profile without a
      * `Preamp:` line gets the auto preamp so its boosts cannot clip. */
     private fun applyParametric(s: AppSettings) {
+        _isParametricEqActive.value = s.parametricEqEnabled
         parametric.profile = if (s.parametricEqEnabled) AutoEqParser.parseForPlayback(s.parametricEqProfile.orEmpty()) else EqProfile()
     }
 

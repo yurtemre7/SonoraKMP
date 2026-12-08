@@ -28,7 +28,7 @@ data class CrossfadeConditions(val jamGuest: Boolean = false, val sleepTimerRema
  *
  * The [primary] player stays the session player. For each natural transition that [CrossfadePolicy.decide] allows:
  *  - at T-(fade+5 s) a second, short-lived ExoPlayer (the tail) is built from the same factory with
- *    `handleAudioFocus = false`, the same audio session id and its own [AudioChain] ([AudioChain.forTail]: gain plus the same EQ and crossfeed as the main chain), holding the outgoing item clipped
+ *    `handleAudioFocus = false`, the same audio session id and its own [AudioChain] ([AudioChain.forTail]: gain plus the same EQ, crossfeed and tail limiter as the main chain), holding the outgoing item clipped
  *    to its last fade+5 s, prepared paused; the tail gets the outgoing item's gain (ReplayGain and preamp);
  *  - at T-fade the tail seeks to the primary's position and plays, and the primary jumps to the next item
  *    (`seekToNextMediaItem`, reported as an early transition: [onEarlyTransition] lets the stats count the track as
@@ -247,7 +247,7 @@ class CrossfadeController(
     }
 
     private fun tailVolume(progress: Float): Float =
-        (volumes.userVolume * volumes.fade * CrossfadePolicy.outGain(progress)).toFloat().coerceIn(0f, 1f)
+        (minOf(volumes.userVolume, volumes.volumeCap) * volumes.fade * CrossfadePolicy.outGain(progress)).toFloat().coerceIn(0f, 1f)
 
     private fun finishFade() {
         generation++ // the ramp job ends itself; stale messages of the old plan stay dead

@@ -85,15 +85,23 @@ class SonoraGainProcessorTest {
         assertEquals(listOf(b), chain.snapshot().toList())
     }
 
-    @Test fun floatGainAboveZeroDbIsLimitedBelowFullScale() {
+    @Test fun floatGainAboveZeroDbPreservesHeadroomForTailLimiter() {
         val p = SonoraGainProcessor().apply { gain = 4f }
         p.configure(AudioFormat(48000, 1, C.ENCODING_PCM_FLOAT))
         val result = run(p, floatsBuf(0.1f, 0.5f, -0.9f, 1f))
         val got = FloatArray(4).also { result.asFloatBuffer().get(it) }
-        assertEquals(0.4f, got[0], 1e-6f) // below the knee: plain gain
-        assertTrue(got[1] <= 1f && got[1] > 0.9f)
-        assertTrue(got[2] >= -1f && got[2] < -0.9f)
-        assertTrue(got[3] <= 1f)
+        assertArrayEquals(floatArrayOf(0.4f, 2.0f, -3.6f, 4.0f), got, 1e-6f)
+    }
+
+    @Test fun pcm16GainAboveZeroDbSoftLimitsBeforeShortConversion() {
+        val p = SonoraGainProcessor().apply { gain = 2f }
+        p.configure(AudioFormat(48000, 1, C.ENCODING_PCM_16BIT))
+        // 16384 / 32768 = 0.5 -> * 2 = 1.0 -> softLimit(1.0) ≈ 0.9762 (~31987), not hard-clipped to 32767.
+        val result = run(p, shortsBuf(3277, 16384, -16384))
+        val got = ShortArray(3).also { result.asShortBuffer().get(it) }
+        assertEquals(6554.toShort(), got[0]) // below knee: exact 2x
+        assertTrue("soft-limited positive: ${got[1]}", got[1] in 31000 until Short.MAX_VALUE)
+        assertTrue("soft-limited negative: ${got[2]}", got[2] in (Short.MIN_VALUE + 1)..-31000)
     }
 
     @Test fun cutIsNeverLimited() {

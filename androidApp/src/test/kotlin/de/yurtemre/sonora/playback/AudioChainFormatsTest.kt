@@ -32,6 +32,7 @@ class AudioChainFormatsTest {
                 gains.processor,
                 ParametricEqProcessor().also { it.profile = boosts },
                 CrossfeedProcessor().also { it.strength = CrossfeedStrength.Medium },
+                TailLimiterProcessor(),
             ),
         )
     }
@@ -50,7 +51,11 @@ class AudioChainFormatsTest {
             for (p in chain().snapshot()) {
                 val format = AudioFormat(48_000, channels, encoding)
                 val out = p.configure(format) // must not throw UnhandledAudioFormatException
-                val supported = encoding == C.ENCODING_PCM_16BIT || encoding == C.ENCODING_PCM_FLOAT
+                val supported = if (p is TailLimiterProcessor) {
+                    encoding == C.ENCODING_PCM_FLOAT
+                } else {
+                    encoding == C.ENCODING_PCM_16BIT || encoding == C.ENCODING_PCM_FLOAT
+                }
                 if (!supported) {
                     assertEquals("${p.javaClass.simpleName} $encoding/$channels", AudioFormat.NOT_SET, out)
                     assertTrue(!p.isActive)

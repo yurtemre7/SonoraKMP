@@ -60,5 +60,6 @@
     <string name="effects_eq_rock">Rock</string>
     <string name="effects_eq_jazz">Jazz</string>
     <string name="effects_eq_classical">Classical</string>
+    <string name="effects_parametric_eq_override">Parametric EQ is active and replaces these equalizer controls. Adjust it in Settings › Playback › Sound.</string>
     <string name="effects_reset">Reset all effects</string>
 </resources>

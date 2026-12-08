@@ -104,12 +104,13 @@ object EqEditor {
     fun toText(p: EqProfile): String? = normalize(p).takeIf { it.preampDb != 0.0 || it.filters.isNotEmpty() }
         ?.let(AutoEqExporter::export)
 
-    /** Profile from stored text; unset or garbage gives an empty profile. */
-    fun fromText(text: String?): EqProfile = if (text.isNullOrBlank()) EqProfile() else normalize(AutoEqParser.parse(text))
+    /** Profile from stored text; unset or garbage gives an empty profile. Applies auto-preamp when `Preamp:` is absent. */
+    fun fromText(text: String?): EqProfile =
+        if (text.isNullOrBlank()) EqProfile() else normalize(AutoEqParser.parseForPlayback(text))
 
-    /** Parses a user-picked AutoEQ file. Never throws. */
+    /** Parses a user-picked AutoEQ file. Never throws. Applies auto-preamp when `Preamp:` is absent. */
     fun import(text: String): EqImportResult {
-        val parsed = AutoEqParser.parse(text)
+        val parsed = AutoEqParser.parseForPlayback(text)
         if (parsed.filters.isEmpty() && parsed.preampDb == 0.0) return EqImportResult.Invalid
         val filterLines = text.lineSequence().count { it.trim().startsWith("filter", ignoreCase = true) }
         return EqImportResult.Success(normalize(parsed), (filterLines - parsed.filters.size).coerceAtLeast(0))

@@ -244,7 +244,9 @@ class PlaybackConnectionImpl(
             eqMinLevelMb = eq?.minMb ?: 0,
             eqMaxLevelMb = eq?.maxMb ?: 0,
             isEqAvailable = extras.eqSupported && eq != null,
-            activeEqMode = EqGains.mode(s.mfxLofiEnabled, s.mfxReverbEnabled, s.mfxBassBoostEnabled, s.mfxCustomEqEnabled),
+            activeEqMode = EqGains.mode(
+                s.mfxLofiEnabled, s.mfxReverbEnabled, s.mfxBassBoostEnabled, s.mfxCustomEqEnabled, extras.parametricEqActive,
+            ),
         )
     }
 

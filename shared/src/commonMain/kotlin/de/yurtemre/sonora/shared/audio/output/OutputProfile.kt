@@ -53,7 +53,20 @@ object OutputProfiles {
     const val MAX_PREAMP_DB = 12.0
     const val MIN_CAP = 0.1
 
-    fun keyOf(type: Int, productName: String): String = "$type|${productName.trim()}"
+    // Mirrors android.media.AudioDeviceInfo.TYPE_BUILTIN_SPEAKER and TYPE_BUILTIN_SPEAKER_SAFE (API 30+)
+    // so commonMain can canonicalize speaker entries without Android imports.
+    const val TYPE_BUILTIN_SPEAKER = 2
+    const val TYPE_BUILTIN_SPEAKER_SAFE = 24
+
+    fun canonicalType(type: Int): Int =
+        if (type == TYPE_BUILTIN_SPEAKER_SAFE) TYPE_BUILTIN_SPEAKER else type
+
+    fun canonicalKey(key: String): String {
+        val safePrefix = "$TYPE_BUILTIN_SPEAKER_SAFE|"
+        return if (key.startsWith(safePrefix)) "$TYPE_BUILTIN_SPEAKER|${key.removePrefix(safePrefix)}" else key
+    }
+
+    fun keyOf(type: Int, productName: String): String = "${canonicalType(type)}|${productName.trim()}"
 
     /** The output sound is routed to: the highest-priority active device (external beats built-in), first on ties. */
     fun primary(devices: List<OutputDevice>): OutputDevice? =
@@ -88,9 +101,13 @@ object OutputProfiles {
     /** Adds or refreshes [devices] in [known] (newest first, capped at [MAX_KNOWN]). */
     fun remember(known: List<KnownOutput>, devices: List<OutputDevice>, nowMs: Long): List<KnownOutput> {
         if (devices.isEmpty()) return known
-        val seen = devices.map { it.key }.toSet()
-        val kept = known.filter { it.key !in seen }
-        val fresh = devices.distinctBy { it.key }.map { KnownOutput(it.key, it.type, it.productName.trim(), nowMs) }
+        val normalizedDevices = devices.map { device ->
+            val type = canonicalType(device.type)
+            if (type == device.type) device else device.copy(type = type)
+        }
+        val seen = normalizedDevices.map { it.key }.toSet()
+        val kept = known.filter { canonicalKey(it.key) !in seen }
+        val fresh = normalizedDevices.distinctBy { it.key }.map { KnownOutput(it.key, it.type, it.productName.trim(), nowMs) }
         return (fresh + kept).sortedByDescending { it.lastSeenMs }.take(MAX_KNOWN)
     }
 
@@ -108,5 +125,41 @@ object OutputProfiles {
     /** Corrupt or missing input yields an empty state. */
     fun decode(raw: String?): OutputProfilesState =
         if (raw.isNullOrBlank()) OutputProfilesState()
-        else runCatching { json.decodeFromString(OutputProfilesState.serializer(), raw) }.getOrDefault(OutputProfilesState())
+        else runCatching { normalize(json.decodeFromString(OutputProfilesState.serializer(), raw)) }
+            .getOrDefault(OutputProfilesState())
+
+    /**
+     * Migrates any persisted [TYPE_BUILTIN_SPEAKER_SAFE] entries to [TYPE_BUILTIN_SPEAKER] and deduplicates
+     * collisions in `known` (keeping the newest `lastSeenMs`) and `profiles` (preferring an enabled profile).
+     */
+    private fun normalize(state: OutputProfilesState): OutputProfilesState {
+        val safePrefix = "$TYPE_BUILTIN_SPEAKER_SAFE|"
+        val hasLegacyKnown = state.known.any { it.type == TYPE_BUILTIN_SPEAKER_SAFE || it.key.startsWith(safePrefix) }
+        val hasLegacyProfile = state.profiles.any { it.key.startsWith(safePrefix) }
+        if (!hasLegacyKnown && !hasLegacyProfile) return state
+
+        val normalizedKnown = state.known
+            .map { entry ->
+                val type = canonicalType(entry.type)
+                val key = canonicalKey(entry.key)
+                if (type == entry.type && key == entry.key) entry else entry.copy(key = key, type = type)
+            }
+            .groupBy { it.key }
+            .values
+            .map { group -> group.maxBy { it.lastSeenMs } }
+            .sortedByDescending { it.lastSeenMs }
+            .take(MAX_KNOWN)
+
+        val normalizedProfiles = state.profiles
+            .groupBy { canonicalKey(it.key) }
+            .map { (key, group) ->
+                val chosen = group.firstOrNull { it.enabled && it.key == key }
+                    ?: group.firstOrNull { it.enabled }
+                    ?: group.firstOrNull { it.key == key }
+                    ?: group.first()
+                if (chosen.key == key) chosen else chosen.copy(key = key)
+            }
+
+        return OutputProfilesState(profiles = normalizedProfiles, known = normalizedKnown)
+    }
 }

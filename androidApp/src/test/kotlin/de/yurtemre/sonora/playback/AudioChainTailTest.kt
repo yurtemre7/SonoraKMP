@@ -19,6 +19,7 @@ class AudioChainTailTest {
             it.profile = AutoEqParser.parseForPlayback("Filter 1: ON PK Fc 1000 Hz Gain 6.0 dB Q 1.00\n")
         })
         main.register(CrossfeedProcessor().also { it.strength = CrossfeedStrength.High })
+        main.register(TailLimiterProcessor())
         return main
     }
 
@@ -27,7 +28,12 @@ class AudioChainTailTest {
         val tail = AudioChain.forTail(main)
         assertEquals(main.snapshot().map { it.javaClass }, tail.snapshot().map { it.javaClass })
         assertEquals(
-            listOf(SonoraGainProcessor::class.java, ParametricEqProcessor::class.java, CrossfeedProcessor::class.java),
+            listOf(
+                SonoraGainProcessor::class.java,
+                ParametricEqProcessor::class.java,
+                CrossfeedProcessor::class.java,
+                TailLimiterProcessor::class.java,
+            ),
             tail.snapshot().map { it.javaClass },
         )
     }
@@ -47,5 +53,28 @@ class AudioChainTailTest {
     @Test fun tailOfAnEmptyChainStillHasAGainStage() {
         val tail = AudioChain.forTail(AudioChain(GainSchedule(), emptyList()))
         assertEquals(listOf(SonoraGainProcessor::class.java), tail.snapshot().map { it.javaClass })
+    }
+
+    @Test fun tailLimiterTracksTailProcessorsNotMainProcessors() {
+        val main = AudioChain()
+        main.register(ParametricEqProcessor())
+        main.register(CrossfeedProcessor())
+        main.register(TailLimiterProcessor(shouldLimit = { true }))
+        val tail = AudioChain.forTail(main)
+        val tailLimiter = tail.snapshot()[3] as TailLimiterProcessor
+        tailLimiter.configure(androidx.media3.common.audio.AudioProcessor.AudioFormat(48_000, 1, androidx.media3.common.C.ENCODING_PCM_FLOAT))
+        tailLimiter.flush()
+
+        // All tail stages neutral -> bit-exact passthrough even at 0.95f.
+        val buf1 = java.nio.ByteBuffer.allocateDirect(4).order(java.nio.ByteOrder.nativeOrder()).apply { putFloat(0.95f); flip() }
+        tailLimiter.queueInput(buf1)
+        assertEquals(0.95f, tailLimiter.output.order(java.nio.ByteOrder.nativeOrder()).float, 0f)
+
+        // Boosting tail's own gain engages the tail limiter.
+        tail.gains.processor.setGain(2f, immediate = true)
+        val buf2 = java.nio.ByteBuffer.allocateDirect(4).order(java.nio.ByteOrder.nativeOrder()).apply { putFloat(1.5f); flip() }
+        tailLimiter.queueInput(buf2)
+        val limited = tailLimiter.output.order(java.nio.ByteOrder.nativeOrder()).float
+        org.junit.Assert.assertTrue("expected soft-limited output, got $limited", limited > 0.9f && limited <= 1f)
     }
 }

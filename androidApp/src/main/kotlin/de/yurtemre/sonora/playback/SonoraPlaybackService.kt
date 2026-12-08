@@ -352,6 +352,7 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
         scope.launch { queue.state.map { it.currentEntry?.uid }.distinctUntilChanged().collect { sleepTimer.onEntryChanged() } }
         scope.launch { effects.eqInfo.collect { publishExtras() } }
         scope.launch { effects.isEqualizerSupported.collect { publishExtras() } }
+        scope.launch { effects.isParametricEqActive.collect { publishExtras() } }
         outputs.start()
         restoreJob = scope.launch { restore() }
     }
@@ -748,7 +749,7 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
             C.toBundle(
                 C.Extras(
                     sleepTimer.uiState.value, effects.isEqualizerSupported.value, effects.eqInfo.value,
-                    lastError, systemPauses,
+                    lastError, systemPauses, effects.isParametricEqActive.value,
                 ),
             ),
         )

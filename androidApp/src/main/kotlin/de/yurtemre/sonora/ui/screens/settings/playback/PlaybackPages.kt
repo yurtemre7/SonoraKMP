@@ -140,6 +140,13 @@ fun SettingsSoundRoute(onBack: () -> Unit, onOpenOutputProfiles: () -> Unit = {}
         }
         settingsDivider("parametric_eq")
         parametricEqSection(eq)
+        settingsDivider("bt_patch")
+        item(key = "bt_patch") {
+            SwitchRow(
+                stringResource(R.string.mfx_bluetooth_patch), s.bluetoothMfxPatch, { save { setBluetoothMfxPatch(it) } },
+                icon = Icons.Rounded.BluetoothAudio, subtitle = stringResource(R.string.mfx_bluetooth_patch_subtitle),
+            )
+        }
         settingsDivider("crossfeed")
         item(key = "crossfeed") {
             SettingsRow(
@@ -249,12 +256,6 @@ fun SettingsInterruptionsRoute(onBack: () -> Unit) {
                 stringResource(R.string.settings_resume_on_connect), s.resumeOnConnect,
                 { save { setResumeOnConnect(it) } }, icon = Icons.Rounded.Headset,
                 subtitle = stringResource(R.string.settings_resume_on_connect_subtitle),
-            )
-        }
-        item(key = "bt_patch") {
-            SwitchRow(
-                stringResource(R.string.settings_bt_patch), s.bluetoothMfxPatch, { save { setBluetoothMfxPatch(it) } },
-                icon = Icons.Rounded.BluetoothAudio, subtitle = stringResource(R.string.settings_bt_patch_subtitle),
             )
         }
 

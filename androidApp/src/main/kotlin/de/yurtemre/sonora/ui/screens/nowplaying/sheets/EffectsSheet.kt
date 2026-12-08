@@ -23,11 +23,13 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PageSize
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Timelapse
 import androidx.compose.material.icons.rounded.Speed
@@ -68,18 +70,22 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.yurtemre.sonora.R
 import de.yurtemre.sonora.playback.api.MfxUiState
 import de.yurtemre.sonora.playback.api.PlaybackConnection
+import de.yurtemre.sonora.shared.model.AppSettings
 import de.yurtemre.sonora.shared.model.EqMode
 import de.yurtemre.sonora.shared.model.EqPreset
 import de.yurtemre.sonora.shared.model.MfxPreset
+import de.yurtemre.sonora.shared.settings.SettingsRepository
 import de.yurtemre.sonora.ui.format.DurationFormat
 import de.yurtemre.sonora.ui.format.SpeedLength
 import de.yurtemre.sonora.ui.format.currentLocale
@@ -97,8 +103,11 @@ private const val PENDING_PRESET_MS = 3_000L
 fun EffectsSheet(
     onDismiss: () -> Unit,
     connection: PlaybackConnection = koinInject(),
+    settingsRepo: SettingsRepository = koinInject(),
 ) {
     val remote by connection.mfx.collectAsState()
+    val settings by settingsRepo.settings.collectAsStateWithLifecycle(AppSettings())
+    val scope = rememberCoroutineScope()
     val song = connection.player.collectAsState().value.currentSong
     // Optimistic copy: updated immediately on tap, reconciled whenever the player state changes.
     var mfx by remember { mutableStateOf(remote) }
@@ -112,10 +121,11 @@ fun EffectsSheet(
         ) remote.copy(preset = pending.first) else remote.also { pendingPreset = null }
     }
     val haptics = LocalHapticFeedback.current
+    val parametricEqActive = mfx.activeEqMode == EqMode.Parametric
     val hasActiveEffects = !mfx.preset.isNormal ||
         mfx.customSpeed != 1f ||
         mfx.customPitch != 1f ||
-        mfx.activeEqMode != EqMode.Off
+        (mfx.activeEqMode != EqMode.Off && mfx.activeEqMode != EqMode.Parametric)
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -155,6 +165,12 @@ fun EffectsSheet(
             if (mfx.isEqAvailable) {
                 EqualizerSection(
                     mfx = mfx,
+                    parametricEqActive = parametricEqActive,
+                    bluetoothMfxPatch = settings.bluetoothMfxPatch,
+                    onBluetoothMfxPatchToggle = { enabled ->
+                        haptics.performHapticFeedback(HapticFeedbackType.ToggleOn)
+                        scope.launch { settingsRepo.setBluetoothMfxPatch(enabled) }
+                    },
                     onEqToggle = { bass, warmth, lofi ->
                         haptics.performHapticFeedback(HapticFeedbackType.ToggleOn)
                         // PLAY-14: bass/warmth/lo-fi exclude each other; custom EQ is unaffected.
@@ -459,16 +475,46 @@ private fun LengthRow(
 @Composable
 private fun EqualizerSection(
     mfx: MfxUiState,
+    parametricEqActive: Boolean,
+    bluetoothMfxPatch: Boolean,
+    onBluetoothMfxPatchToggle: (Boolean) -> Unit,
     onEqToggle: (bass: Boolean, warmth: Boolean, lofi: Boolean) -> Unit,
     onCustomEqToggle: (Boolean) -> Unit,
     onEqPreset: (EqPreset) -> Unit,
     onBandChange: (Int, Float) -> Unit,
 ) {
+    val controlsEnabled = !parametricEqActive
     SectionCard(
         icon = Icons.Rounded.Equalizer,
         title = stringResource(R.string.effects_eq),
     ) {
-        EqToggles(mfx, onEqToggle)
+        if (parametricEqActive) {
+            Surface(
+                shape = MaterialTheme.shapes.medium,
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier = Modifier.padding(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Info,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.size(18.dp).padding(top = 2.dp),
+                    )
+                    Text(
+                        text = stringResource(R.string.effects_parametric_eq_override),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    )
+                }
+            }
+        }
+
+        EqToggles(mfx, enabled = controlsEnabled, onChange = onEqToggle)
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -477,9 +523,14 @@ private fun EqualizerSection(
             Text(
                 text = stringResource(R.string.effects_custom_eq),
                 style = MaterialTheme.typography.titleSmall,
+                color = if (controlsEnabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f),
             )
-            Switch(checked = mfx.customEqEnabled, onCheckedChange = onCustomEqToggle)
+            Switch(
+                checked = mfx.customEqEnabled,
+                onCheckedChange = onCustomEqToggle,
+                enabled = controlsEnabled,
+            )
         }
 
         FlowRow(
@@ -489,12 +540,55 @@ private fun EqualizerSection(
             EqPreset.entries.forEach { p ->
                 SuggestionChip(
                     onClick = { onEqPreset(p) },
+                    enabled = controlsEnabled,
                     label = { Text(stringResource(eqPresetLabel(p))) },
                 )
             }
         }
 
-        EqBands(mfx, onBandChange)
+        EqBands(mfx, enabled = controlsEnabled, onBand = onBandChange)
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .toggleable(
+                    value = bluetoothMfxPatch,
+                    enabled = controlsEnabled,
+                    role = Role.Switch,
+                    onValueChange = onBluetoothMfxPatchToggle,
+                ),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.mfx_bluetooth_patch),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = if (controlsEnabled) {
+                        MaterialTheme.colorScheme.onSurface
+                    } else {
+                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                    },
+                )
+                Text(
+                    text = stringResource(R.string.mfx_bluetooth_patch_subtitle),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (controlsEnabled) {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
+                    },
+                )
+            }
+            Switch(
+                checked = bluetoothMfxPatch,
+                onCheckedChange = null,
+                enabled = controlsEnabled,
+            )
+        }
     }
 }
 
@@ -578,23 +672,30 @@ private fun RateSlider(
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun EqToggles(mfx: MfxUiState, onChange: (bass: Boolean, warmth: Boolean, lofi: Boolean) -> Unit) {
+private fun EqToggles(
+    mfx: MfxUiState,
+    enabled: Boolean,
+    onChange: (bass: Boolean, warmth: Boolean, lofi: Boolean) -> Unit,
+) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
         ToggleButton(
             checked = mfx.bassBoost,
             onCheckedChange = { onChange(it, mfx.warmth, mfx.loFi) },
+            enabled = enabled,
             modifier = Modifier.weight(1f).height(48.dp),
             shapes = connectedShapes(0, 3),
         ) { Text(stringResource(R.string.effects_bass_boost), maxLines = 1) }
         ToggleButton(
             checked = mfx.warmth,
             onCheckedChange = { onChange(mfx.bassBoost, it, mfx.loFi) },
+            enabled = enabled,
             modifier = Modifier.weight(1f).height(48.dp),
             shapes = connectedShapes(1, 3),
         ) { Text(stringResource(R.string.effects_warmth), maxLines = 1) }
         ToggleButton(
             checked = mfx.loFi,
             onCheckedChange = { onChange(mfx.bassBoost, mfx.warmth, it) },
+            enabled = enabled,
             modifier = Modifier.weight(1f).height(48.dp),
             shapes = connectedShapes(2, 3),
         ) { Text(stringResource(R.string.effects_lofi), maxLines = 1) }
@@ -603,7 +704,7 @@ private fun EqToggles(mfx: MfxUiState, onChange: (bass: Boolean, warmth: Boolean
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun EqBands(mfx: MfxUiState, onBand: (Int, Float) -> Unit) {
+private fun EqBands(mfx: MfxUiState, enabled: Boolean, onBand: (Int, Float) -> Unit) {
     val minDb = mfx.eqMinLevelMb / 100f
     val maxDb = mfx.eqMaxLevelMb / 100f
     if (maxDb <= minDb || mfx.eqBandCenterHz.isEmpty()) return
@@ -636,10 +737,15 @@ private fun EqBands(mfx: MfxUiState, onBand: (Int, Float) -> Unit) {
                         state = state,
                         onValueChange = { state.value = it },
                         onValueChangeFinished = { onBand(band, state.value) },
+                        enabled = enabled,
                         modifier = Modifier.height(160.dp).width(44.dp).semantics { contentDescription = desc },
                         topToBottom = false, // min at the bottom
                     )
-                    Text(label, style = MaterialTheme.typography.labelSmall)
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
         }

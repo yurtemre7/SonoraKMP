@@ -8,6 +8,7 @@ import androidx.media3.common.audio.AudioProcessor.UnhandledAudioFormatException
 import androidx.media3.common.audio.BaseAudioProcessor
 import androidx.media3.common.util.UnstableApi
 import de.yurtemre.sonora.shared.audio.CrossfeedFilter
+import de.yurtemre.sonora.shared.audio.GainMath
 import de.yurtemre.sonora.shared.model.CrossfeedStrength
 import java.nio.ByteBuffer
 import kotlin.math.roundToInt
@@ -78,7 +79,7 @@ class CrossfeedProcessor : BaseAudioProcessor() {
     }
 
     private fun toShort(v: Float): Short =
-        (v * 32768f).roundToInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+        (GainMath.softLimit(v) * 32768f).roundToInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
 
     companion object {
         /** Process-wide instance registered in [AudioChain.shared] at app start and fed by [CrossfeedController]. */

@@ -110,4 +110,96 @@ class OutputProfilesTest {
         assertEquals(OutputProfilesState(), OutputProfiles.decode(null))
         assertEquals(OutputProfilesState(), OutputProfiles.decode("{}"))
     }
+
+    @Test fun decodeDeduplicatesBuiltinSpeakerSafeKeepingNewestAndEnabledProfile() {
+        val legacy = OutputProfilesState(
+            profiles = listOf(
+                OutputProfile("2|Pixel 10 Pro", enabled = false, preampDb = 1.0),
+                OutputProfile(
+                    "24|Pixel 10 Pro",
+                    enabled = true,
+                    eqEnabled = true,
+                    crossfeed = CrossfeedStrength.Medium,
+                    preampDb = -4.0,
+                    volumeCap = 0.8,
+                ),
+            ),
+            known = listOf(
+                KnownOutput("2|Pixel 10 Pro", OutputProfiles.TYPE_BUILTIN_SPEAKER, "Pixel 10 Pro", 100),
+                KnownOutput("8|WH-1000XM5", 8, "WH-1000XM5", 150),
+                KnownOutput("24|Pixel 10 Pro", OutputProfiles.TYPE_BUILTIN_SPEAKER_SAFE, "Pixel 10 Pro", 250),
+            ),
+        )
+        val decoded = OutputProfiles.decode(OutputProfiles.encode(legacy))
+        assertEquals(
+            listOf(
+                KnownOutput("2|Pixel 10 Pro", OutputProfiles.TYPE_BUILTIN_SPEAKER, "Pixel 10 Pro", 250),
+                KnownOutput("8|WH-1000XM5", 8, "WH-1000XM5", 150),
+            ),
+            decoded.known,
+        )
+        assertEquals(
+            listOf(
+                OutputProfile(
+                    "2|Pixel 10 Pro",
+                    enabled = true,
+                    eqEnabled = true,
+                    crossfeed = CrossfeedStrength.Medium,
+                    preampDb = -4.0,
+                    volumeCap = 0.8,
+                ),
+            ),
+            decoded.profiles,
+        )
+    }
+
+    @Test fun decodeMigratesStandaloneSafeSpeakerAndPrefersCanonicalOnEnabledTie() {
+        val standalone = OutputProfilesState(
+            profiles = listOf(OutputProfile("24|Pixel 10 Pro", enabled = true, preampDb = -9.0)),
+            known = listOf(KnownOutput("24|Pixel 10 Pro", OutputProfiles.TYPE_BUILTIN_SPEAKER_SAFE, "Pixel 10 Pro", 500)),
+        )
+        val migrated = OutputProfiles.decode(OutputProfiles.encode(standalone))
+        assertEquals(
+            listOf(KnownOutput("2|Pixel 10 Pro", OutputProfiles.TYPE_BUILTIN_SPEAKER, "Pixel 10 Pro", 500)),
+            migrated.known,
+        )
+        assertEquals(
+            listOf(OutputProfile("2|Pixel 10 Pro", enabled = true, preampDb = -9.0)),
+            migrated.profiles,
+        )
+
+        val bothEnabled = OutputProfilesState(
+            profiles = listOf(
+                OutputProfile("24|Pixel 10 Pro", enabled = true, preampDb = -3.0),
+                OutputProfile("2|Pixel 10 Pro", enabled = true, preampDb = -10.0),
+            ),
+            known = listOf(
+                KnownOutput("2|Pixel 10 Pro", OutputProfiles.TYPE_BUILTIN_SPEAKER, "Pixel 10 Pro", 300),
+                KnownOutput("24|Pixel 10 Pro", OutputProfiles.TYPE_BUILTIN_SPEAKER_SAFE, "Pixel 10 Pro", 200),
+            ),
+        )
+        val resolved = OutputProfiles.decode(OutputProfiles.encode(bothEnabled))
+        assertEquals(1, resolved.profiles.size)
+        assertEquals(-10.0, resolved.profileFor("2|Pixel 10 Pro")?.preampDb)
+        assertEquals(300, resolved.known.single().lastSeenMs)
+    }
+
+    @Test fun rememberDeduplicatesBuiltinSpeakerSafe() {
+        val safeSpeaker = OutputDevice(OutputProfiles.TYPE_BUILTIN_SPEAKER_SAFE, "Pixel 8", OutputKind.Speaker)
+        val remembered = OutputProfiles.remember(emptyList(), listOf(speaker, safeSpeaker), 42)
+        assertEquals(
+            listOf(KnownOutput("2|Pixel 8", OutputProfiles.TYPE_BUILTIN_SPEAKER, "Pixel 8", 42)),
+            remembered,
+        )
+    }
+
+    @Test fun matchMatchesMigratedSpeakerProfileForSafeSpeakerDevice() {
+        val safeSpeaker = OutputDevice(OutputProfiles.TYPE_BUILTIN_SPEAKER_SAFE, "Pixel 10 Pro", OutputKind.Speaker)
+        assertEquals("2|Pixel 10 Pro", safeSpeaker.key)
+        assertEquals("2|Pixel 10 Pro", OutputProfiles.keyOf(OutputProfiles.TYPE_BUILTIN_SPEAKER_SAFE, " Pixel 10 Pro "))
+
+        val profile = OutputProfile("2|Pixel 10 Pro", enabled = true, preampDb = -6.0)
+        val state = OutputProfilesState(profiles = listOf(profile))
+        assertEquals(profile, OutputProfiles.match(listOf(safeSpeaker), state))
+    }
 }
