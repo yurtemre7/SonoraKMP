@@ -2,8 +2,6 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
     <string name="home_card_shuffle_all">Shuffle all</string>
     <string name="home_card_shuffle_all_cd">Shuffle and play your whole library</string>
-    <string name="home_card_scan">Scan library</string>
-    <string name="home_card_scanning">Scanning…</string>
     <string name="home_card_stats_title">At a glance</string>
     <string name="home_card_stats_songs">Songs</string>
     <string name="home_card_stats_plays">Plays</string>
@@ -14,5 +12,4 @@
     <string name="home_card_fav_title">Your favorite</string>
     <string name="home_card_fav_plays" tools:ignore="PluralsCandidate">Played %1$d×</string>
     <string name="home_card_fav_play">Play %1$s</string>
-    <string name="home_scan_count">%1$s of %2$s</string>
 </resources>

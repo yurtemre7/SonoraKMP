@@ -3,7 +3,6 @@ package de.yurtemre.sonora.shared.model
 /** The sections of the Home dashboard that can be reordered and hidden (the title and greeting always stay on top). */
 enum class HomeSection(val key: String) {
     JumpBack("jump_back"),
-    Actions("actions"),
     Glance("glance"),
     Favorite("favorite"),
     Tiles("tiles"),
@@ -19,7 +18,7 @@ data class HomeSectionState(val section: HomeSection, val visible: Boolean = tru
 
 /**
  * The stored Home layout (`home_layout`, KMP-only, per device, not in backups), written as `key:1,key:0` in display
- * order. Unknown keys (for example the removed `recent`) and repeats are dropped; sections missing from the string (for example ones added by a later
+ * order. Unknown keys (for example the removed `recent` and `actions`) and repeats are dropped; sections missing from the string (for example ones added by a later
  * version) are appended at the end, shown. An empty or missing value is the default order.
  */
 object HomeLayout {

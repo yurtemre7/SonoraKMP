@@ -10,10 +10,9 @@ class HomeLayoutTest {
         assertEquals(HomeLayout.default, HomeLayout.parse("garbage"))
     }
 
-    @Test fun defaultPutsJumpBackFirstAndShuffleBelowIt() {
+    @Test fun defaultPutsJumpBackFirst() {
         val order = HomeLayout.default.map { it.section }
         assertEquals(HomeSection.JumpBack, order.first())
-        assertEquals(true, order.indexOf(HomeSection.Actions) > order.indexOf(HomeSection.JumpBack))
     }
 
     @Test fun roundTripKeepsOrderAndVisibility() {
@@ -29,7 +28,7 @@ class HomeLayoutTest {
     }
 
     @Test fun unknownAndRepeatedKeysAreDroppedAndMissingOnesAppended() {
-        val parsed = HomeLayout.parse("weekly:0,nope:1,recent:1,weekly:1,glance:1")
+        val parsed = HomeLayout.parse("weekly:0,nope:1,recent:1,actions:1,weekly:1,glance:1")
         assertEquals(HomeSection.Weekly to false, parsed[0].section to parsed[0].visible)
         assertEquals(HomeSection.Glance, parsed[1].section)
         assertEquals(HomeSection.entries.size, parsed.size)
