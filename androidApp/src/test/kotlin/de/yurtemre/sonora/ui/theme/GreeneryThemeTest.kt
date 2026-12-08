@@ -1,6 +1,7 @@
 package de.yurtemre.sonora.ui.theme
 
 import androidx.compose.material3.ColorScheme
+import androidx.compose.ui.graphics.Color
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -20,9 +21,33 @@ class GreeneryThemeTest {
     @Test
     fun greeneryAmoledUsesPureBlackAndPassesContrast() {
         val amoled = GreeneryDarkScheme.withGreeneryAmoledSurfaces()
-        assertEquals(GreeneryColors.AmoledBackground, amoled.background)
-        assertEquals(GreeneryColors.AmoledBackground, amoled.surface)
+        assertTrueAmoled("GreeneryAmoled", amoled)
         assertAllKeyPairsPass("GreeneryAmoled", amoled)
+    }
+
+    @Test
+    fun sleeveAndNeutralAmoledUsePureBlackAndClearTintAndVariant() {
+        val sleeveAmoled = SleeveDarkScheme.withSleeveAmoledSurfaces()
+        assertTrueAmoled("SleeveAmoled", sleeveAmoled)
+        assertAllKeyPairsPass("SleeveAmoled", sleeveAmoled)
+
+        val neutralAmoled = SleeveDarkScheme.withAmoledSurfaces()
+        assertTrueAmoled("NeutralAmoled", neutralAmoled)
+        assertEquals(AmoledColors.Container, neutralAmoled.surfaceContainer)
+        assertEquals(AmoledColors.SurfaceVariant, neutralAmoled.surfaceVariant)
+        assertAllKeyPairsPass("NeutralAmoled", neutralAmoled)
+    }
+
+    private fun assertTrueAmoled(name: String, s: ColorScheme) {
+        assertEquals("$name background", Color.Black, s.background)
+        assertEquals("$name surface", Color.Black, s.surface)
+        assertEquals("$name surfaceDim", Color.Black, s.surfaceDim)
+        assertEquals("$name surfaceContainerLowest", Color.Black, s.surfaceContainerLowest)
+        assertEquals("$name surfaceTint", Color.Transparent, s.surfaceTint)
+        assertTrue(
+            "$name surfaceVariant luminance should be near-black",
+            ContrastMath.luminance(s.surfaceVariant) < 0.015,
+        )
     }
 
     private fun assertAllKeyPairsPass(name: String, s: ColorScheme) {

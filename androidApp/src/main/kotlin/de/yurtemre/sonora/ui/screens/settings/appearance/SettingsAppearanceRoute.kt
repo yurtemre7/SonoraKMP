@@ -147,6 +147,7 @@ fun SettingsAppearanceRoute(onBack: () -> Unit, onOpenHomeLayout: () -> Unit) {
             SwitchRow(
                 stringResource(R.string.settings_amoled_title), settings.amoledDark, { save { setAmoledDark(it) } },
                 icon = Icons.Outlined.DarkMode, subtitle = stringResource(R.string.settings_amoled_subtitle),
+                enabled = settings.themeMode != ThemeModeSetting.Light,
             )
         }
 

@@ -102,7 +102,7 @@ private fun rememberSchemeFor(
     }
     if (source == ThemeColorSourceUi.Sleeve || source == ThemeColorSourceUi.System || seed == null) {
         val s = if (dark) SleeveDarkScheme else SleeveLightScheme
-        return if (amoled) s.withAmoledSurfaces() else s
+        return if (amoled) s.withSleeveAmoledSurfaces() else s
     }
     val state = rememberDynamicMaterialThemeState(
         seedColor = seed,

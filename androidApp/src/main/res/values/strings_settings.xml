@@ -91,7 +91,7 @@
     <string name="settings_swatch_hint">More colors appear as artwork from your library is analysed.</string>
     <string name="settings_section_display">Display</string>
     <string name="settings_amoled_title">Pitch black dark theme</string>
-    <string name="settings_amoled_subtitle">Pure black surfaces in dark mode, easier on OLED screens</string>
+    <string name="settings_amoled_subtitle">Dark mode only. Uses pure black surfaces, which can help save battery life on AMOLED and OLED displays.</string>
     <string name="settings_section_now_playing">Now playing</string>
     <string name="settings_title_style_title">Title style</string>
     <string name="settings_title_style_sample">Everything In Its Right Place (Live From The Basement)</string>

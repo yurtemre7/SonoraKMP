@@ -84,7 +84,7 @@
     <string name="settings_swatch_hint">ライブラリのアートワークが解析されるにつれて、選べる色が増えます。</string>
     <string name="settings_section_display">表示</string>
     <string name="settings_amoled_title">真っ黒なダークテーマ</string>
-    <string name="settings_amoled_subtitle">ダークモードの背景を純粋な黒にします。有機ELの画面に最適です。</string>
+    <string name="settings_amoled_subtitle">ダークモード時のみ有効です。背景を純粋な黒にすることで、AMOLEDや有機ELディスプレイのバッテリー消費を抑えられます。</string>
     <string name="settings_section_now_playing">再生画面</string>
     <string name="settings_title_style_title">タイトルのスタイル</string>
     <string name="settings_title_style_sample">Everything In Its Right Place (Live From The Basement)</string>
