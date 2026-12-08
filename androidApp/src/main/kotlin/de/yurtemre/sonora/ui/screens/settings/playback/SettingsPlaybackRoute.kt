@@ -61,6 +61,7 @@ fun SettingsPlaybackRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {})
                     } else null,
                     if (s.skipSilence) stringResource(R.string.settings_skip_silence) else null,
                     if (s.parametricEqEnabled) stringResource(R.string.eq_switch_title) else null,
+                    if (s.bluetoothMfxPatch) stringResource(R.string.mfx_bluetooth_patch) else null,
                     if (s.fadeBetweenSongsSeconds > 0) {
                         valueLabel(
                             stringResource(R.string.settings_fade_songs),
@@ -93,7 +94,6 @@ fun SettingsPlaybackRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {})
                     allOff,
                     if (s.pauseOnDisconnect) stringResource(R.string.settings_pause_on_disconnect) else null,
                     if (s.resumeOnConnect) stringResource(R.string.settings_resume_on_connect) else null,
-                    if (s.bluetoothMfxPatch) stringResource(R.string.settings_bt_patch) else null,
                     if (s.pauseOnDuck) stringResource(R.string.settings_pause_on_duck) else null,
                 ),
                 chevron = true,

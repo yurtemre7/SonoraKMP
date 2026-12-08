@@ -60,5 +60,6 @@
     <string name="effects_eq_rock">Rock</string>
     <string name="effects_eq_jazz">Caz</string>
     <string name="effects_eq_classical">Klasik</string>
+    <string name="effects_parametric_eq_override">Parametrik EQ açık olduğu için bu ekolayzır kontrollerinin yerini alır. Ayarlar › Çalma › Ses bölümünden düzenleyebilirsin.</string>
     <string name="effects_reset">Tüm efektleri sıfırla</string>
 </resources>

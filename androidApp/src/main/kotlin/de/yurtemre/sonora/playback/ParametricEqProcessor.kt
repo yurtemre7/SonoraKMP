@@ -7,10 +7,12 @@ import androidx.media3.common.audio.AudioProcessor.StreamMetadata
 import androidx.media3.common.audio.AudioProcessor.UnhandledAudioFormatException
 import androidx.media3.common.audio.BaseAudioProcessor
 import androidx.media3.common.util.UnstableApi
+import de.yurtemre.sonora.shared.audio.GainMath
 import de.yurtemre.sonora.shared.audio.eq.Biquad
 import de.yurtemre.sonora.shared.audio.eq.BiquadCoefficients
 import de.yurtemre.sonora.shared.audio.eq.BiquadState
 import de.yurtemre.sonora.shared.audio.eq.EqProfile
+import de.yurtemre.sonora.shared.audio.eq.EqResponse
 import java.nio.ByteBuffer
 import kotlin.math.pow
 import kotlin.math.roundToInt
@@ -33,6 +35,7 @@ class ParametricEqProcessor : BaseAudioProcessor() {
     /** Snapshot the processing thread last applied (processing-thread only). */
     private var applied: EqProfile? = null
     private var preampGain = 1f
+    private var canBoost = false
     private var states: Array<Array<BiquadState>> = emptyArray() // [channel][filter]
     private var channel = 0
 
@@ -59,6 +62,7 @@ class ParametricEqProcessor : BaseAudioProcessor() {
         states = emptyArray()
         channel = 0
         preampGain = 1f
+        canBoost = false
     }
 
     override fun queueInput(inputBuffer: ByteBuffer) {
@@ -69,9 +73,13 @@ class ParametricEqProcessor : BaseAudioProcessor() {
         val channels = inputAudioFormat.channelCount
         val g = preampGain
         if (inputAudioFormat.encoding == C.ENCODING_PCM_16BIT) {
+            val limit = canBoost
             while (inputBuffer.remaining() >= 2) {
                 val x = inputBuffer.short / 32768f
-                val y = filter(x * g)
+                // Only soft-limit on PCM_16BIT when the EQ can produce net positive boost (> 0 dB);
+                // otherwise quantize directly so neutral/attenuating profiles do not waveshape peaks in (0.9, 1.0].
+                val filtered = filter(x * g)
+                val y = if (limit) GainMath.softLimit(filtered) else filtered
                 out.putShort((y * 32768f).roundToInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort())
                 channel = if (channel + 1 >= channels) 0 else channel + 1
             }
@@ -104,6 +112,7 @@ class ParametricEqProcessor : BaseAudioProcessor() {
         val coeffs = p.effectiveFilters.map { Biquad.design(it, rate) }
             .map { if (Biquad.isStable(it)) it else BiquadCoefficients.Identity }
         preampGain = 10.0.pow(p.preampDb / 20.0).toFloat()
+        canBoost = p.preampDb - EqResponse.autoPreampDb(p.effectiveFilters, rate) > 0.01
         if (states.size != channels || states.firstOrNull()?.size != coeffs.size) {
             states = Array(channels) { Array(coeffs.size) { i -> BiquadState(coeffs[i]) } }
         } else {

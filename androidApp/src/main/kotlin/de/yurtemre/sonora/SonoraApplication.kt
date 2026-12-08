@@ -8,12 +8,14 @@ import de.yurtemre.sonora.playback.CrossfeedProcessor
 import de.yurtemre.sonora.playback.ParametricEqProcessor
 import de.yurtemre.sonora.playback.SpectrumBus
 import de.yurtemre.sonora.playback.SpectrumTapProcessor
+import de.yurtemre.sonora.playback.TailLimiterProcessor
 import de.yurtemre.sonora.loudness.R128Scheduling
 import de.yurtemre.sonora.platform.LegacyListenBrainzCleanup
 import de.yurtemre.sonora.shared.db.SongDao
 import de.yurtemre.sonora.playback.playbackModule
 import de.yurtemre.sonora.shared.di.sharedModule
 import de.yurtemre.sonora.shared.library.SplitRules
+import de.yurtemre.sonora.shared.model.CrossfeedStrength
 import de.yurtemre.sonora.shared.settings.SettingsRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -32,6 +34,15 @@ class SonoraApplication : Application() {
         // The audio chain is read once when the sink is built: register processors before any player exists.
         AudioChain.shared.register(ParametricEqProcessor.shared)
         AudioChain.shared.register(CrossfeedProcessor.shared) // after the EQ: gain, parametric EQ, crossfeed
+        AudioChain.shared.register(
+            TailLimiterProcessor(
+                shouldLimit = {
+                    AudioChain.shared.gains.processor.gain > 1f ||
+                        !ParametricEqProcessor.shared.profile.isFlat ||
+                        CrossfeedProcessor.shared.strength != CrossfeedStrength.Off
+                },
+            ),
+        ) // tail soft-limiter (float only): catches peaks from gain, EQ and crossfeed
         AudioChain.shared.register(SpectrumTapProcessor.shared) // last: the visualizer sees what is heard (D-100)
         startKoin {
             androidContext(this@SonoraApplication)

@@ -74,16 +74,30 @@ class OutputProfileController(
 
     private fun refresh() {
         devices.value = runCatching {
-            audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).mapNotNull(::toOutputDevice)
+            audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+                .mapNotNull(::toOutputDevice)
+                .distinctBy { it.key }
         }.getOrDefault(emptyList())
     }
 
     companion object {
         /** Maps a platform device to an [OutputDevice]; null for types that are not user-facing outputs (earpiece, telephony, ...). */
-        fun toOutputDevice(info: AudioDeviceInfo): OutputDevice? {
-            val kind = kindOf(info.type) ?: return null
-            return OutputDevice(info.type, info.productName?.toString().orEmpty(), kind)
+        fun toOutputDevice(info: AudioDeviceInfo): OutputDevice? =
+            toOutputDevice(info.type, info.productName?.toString().orEmpty())
+
+        internal fun toOutputDevice(type: Int, productName: String): OutputDevice? {
+            val canonical = canonicalType(type)
+            val kind = kindOf(canonical) ?: return null
+            return OutputDevice(canonical, productName, kind)
         }
+
+        /** Collapses Android 11+ safe built-in speaker to [AudioDeviceInfo.TYPE_BUILTIN_SPEAKER] to avoid duplicate speaker entries. */
+        fun canonicalType(type: Int): Int =
+            if (Build.VERSION.SDK_INT >= 30 && type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER_SAFE) {
+                AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
+            } else {
+                type
+            }
 
         fun kindOf(type: Int): OutputKind? = when (type) {
             AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_HEARING_AID -> OutputKind.Bluetooth

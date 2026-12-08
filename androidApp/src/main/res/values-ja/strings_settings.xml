@@ -136,12 +136,12 @@
     <string name="settings_remember_position_subtitle">オーディオブックやポッドキャストなどの長い曲は、前回の続きから再生します。この長さ以上の曲が対象です。</string>
     <string name="settings_remember_position_never">しない</string>
     <string name="settings_replay_gain">音量の均一化</string>
-    <string name="settings_replay_gain_subtitle">ReplayGainタグを使い、曲ごとの音量差を抑えます</string>
+    <string name="settings_replay_gain_subtitle">ReplayGainタグ（タグがない曲は端末でのラウドネス分析・-18 LUFS）を使い、曲ごとの音量差を抑えます</string>
     <string name="settings_replay_gain_off">オフ</string>
     <string name="settings_replay_gain_track">トラック</string>
     <string name="settings_replay_gain_album">アルバム</string>
-    <string name="settings_replay_gain_preamp">ReplayGainプリアンプ</string>
-    <string name="settings_replay_gain_preamp_subtitle">均一化の後、すべての曲の音量を上げ下げします。大きくしすぎると音が歪むことがあり、ピークはリミッターで抑えます。出力プロファイルで上書きできます。</string>
+    <string name="settings_replay_gain_preamp">プリアンプ</string>
+    <string name="settings_replay_gain_preamp_subtitle">音量の均一化がオフでも、すべての曲の音量を上げ下げします。+4 dBで一般的なストリーミングサービス並みの音量になり、ピークはリミッターで抑えます。出力プロファイルで上書きできます。</string>
     <string name="settings_replay_gain_preamp_value">%1$+.1f dB</string>
     <string name="settings_pause_on_duck">通知の音で一時停止</string>
     <string name="settings_pause_on_duck_subtitle">他のアプリが短く音を鳴らすとき、音量を下げずに一時停止します</string>
@@ -149,8 +149,6 @@
     <string name="settings_pause_on_disconnect_subtitle">有線・Bluetoothの両方</string>
     <string name="settings_resume_on_connect">ヘッドホンをつないだら再開</string>
     <string name="settings_resume_on_connect_subtitle">切断で一時停止したときだけ再開します</string>
-    <string name="settings_bt_patch">Bluetoothエフェクト修正</string>
-    <string name="settings_bt_patch_subtitle">一部のBluetooth機器でエフェクトが効かない問題を回避します</string>
     <string name="settings_sleep_default">デフォルトの時間</string>
     <string name="settings_sleep_default_subtitle">スリープタイマーを開いたときに選択されている時間です</string>
     <string name="settings_sleep_fade">フェードアウト</string>

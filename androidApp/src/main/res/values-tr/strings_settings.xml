@@ -143,12 +143,12 @@
     <string name="settings_remember_position_subtitle">Sesli kitap ve podcast gibi uzun şarkılar kaldığın yerden devam eder. Bu süre ve daha uzun şarkılar hatırlanır.</string>
     <string name="settings_remember_position_never">Hiçbir zaman</string>
     <string name="settings_replay_gain">Ses dengeleme</string>
-    <string name="settings_replay_gain_subtitle">ReplayGain etiketleriyle şarkıları benzer ses yüksekliğinde çalar</string>
+    <string name="settings_replay_gain_subtitle">ReplayGain etiketlerini veya etiketsiz şarkılarda cihaz içi ses yüksekliği analizini (-18 LUFS) kullanarak şarkıları benzer ses seviyesinde çalar</string>
     <string name="settings_replay_gain_off">Kapalı</string>
     <string name="settings_replay_gain_track">Parça</string>
     <string name="settings_replay_gain_album">Albüm</string>
-    <string name="settings_replay_gain_preamp">ReplayGain ön yükseltmesi</string>
-    <string name="settings_replay_gain_preamp_subtitle">Dengelemeden sonra tüm şarkıları yükseltir veya kısar. Yüksek değer bozulmaya yol açabilir; tepeleri bir sınırlayıcı tutar. Bir çıkış profili bunu geçersiz kılabilir.</string>
+    <string name="settings_replay_gain_preamp">Ön yükseltme</string>
+    <string name="settings_replay_gain_preamp_subtitle">Ses dengeleme kapalıyken bile tüm şarkıları yükseltir veya kısar. +4 dB tipik dijital müzik servislerinin ses yüksekliğine yakındır; tepeleri sınırlayıcı tutar. Bir çıkış profili bunu geçersiz kılabilir.</string>
     <string name="settings_replay_gain_preamp_value">%1$+.1f dB</string>
     <string name="settings_pause_on_duck">Bildirimde duraklat</string>
     <string name="settings_pause_on_duck_subtitle">Başka bir uygulama kısaca konuşunca sesi kısmak yerine duraklat</string>
@@ -156,8 +156,6 @@
     <string name="settings_pause_on_disconnect_subtitle">Kablolu ya da Bluetooth</string>
     <string name="settings_resume_on_connect">Kulaklık takılınca devam et</string>
     <string name="settings_resume_on_connect_subtitle">Yalnızca çalma kulaklık çıkınca duraklamışsa</string>
-    <string name="settings_bt_patch">Bluetooth efekt yaması</string>
-    <string name="settings_bt_patch_subtitle">Bazı Bluetooth cihazlarda ses efektlerinin uygulanmamasını düzeltir</string>
     <string name="settings_sleep_default">Varsayılan süre</string>
     <string name="settings_sleep_default_subtitle">Uyku sayacını açınca seçili gelir</string>
     <string name="settings_sleep_fade">Ses kısma</string>

@@ -155,12 +155,12 @@
     <string name="settings_remember_position_subtitle">Long songs, like audiobooks and podcasts, pick up where you left off. Songs at least this long are remembered.</string>
     <string name="settings_remember_position_never">Never</string>
     <string name="settings_replay_gain">Volume levelling</string>
-    <string name="settings_replay_gain_subtitle">Uses ReplayGain tags so songs play at a similar loudness</string>
+    <string name="settings_replay_gain_subtitle">Uses ReplayGain tags, or on-device loudness analysis (-18 LUFS) for untagged songs, so tracks play at a similar loudness</string>
     <string name="settings_replay_gain_off">Off</string>
     <string name="settings_replay_gain_track">Track</string>
     <string name="settings_replay_gain_album">Album</string>
-    <string name="settings_replay_gain_preamp">ReplayGain preamp</string>
-    <string name="settings_replay_gain_preamp_subtitle">Raises or lowers every song after levelling. A high value can clip; a limiter catches the peaks. An output profile can override it.</string>
+    <string name="settings_replay_gain_preamp">Preamp</string>
+    <string name="settings_replay_gain_preamp_subtitle">Raises or lowers every song, even when volume levelling is off. +4 dB matches typical streaming loudness; a limiter catches peaks. An output profile can override it.</string>
     <string name="settings_replay_gain_preamp_value">%1$+.1f dB</string>
     <string name="settings_pause_on_duck">Pause for notifications</string>
     <string name="settings_pause_on_duck_subtitle">Pause instead of lowering the volume when another app speaks briefly</string>
@@ -168,8 +168,6 @@
     <string name="settings_pause_on_disconnect_subtitle">Wired or Bluetooth</string>
     <string name="settings_resume_on_connect">Resume when headphones connect</string>
     <string name="settings_resume_on_connect_subtitle">Only after playback was paused by a disconnect</string>
-    <string name="settings_bt_patch">Bluetooth effects patch</string>
-    <string name="settings_bt_patch_subtitle">Fixes audio effects not applying on some Bluetooth devices</string>
     <string name="settings_sleep_default">Default duration</string>
     <string name="settings_sleep_default_subtitle">Preselected when you open the sleep timer</string>
     <string name="settings_sleep_fade">Fade out</string>

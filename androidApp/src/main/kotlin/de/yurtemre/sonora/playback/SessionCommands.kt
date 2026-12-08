@@ -89,6 +89,7 @@ object SessionCommands {
     private const val X_EQ_CENTERS = "x.eq.centers"
     private const val X_EQ_MIN = "x.eq.min"
     private const val X_EQ_MAX = "x.eq.max"
+    private const val X_PARAMETRIC_EQ_ACTIVE = "x.eq.parametric"
     private const val X_ERR_ID = "x.err.id"
     private const val X_ERR_SONG = "x.err.song"
     private const val X_ERR_CODE = "x.err.code"
@@ -110,6 +111,8 @@ object SessionCommands {
         val playbackError: PlaybackErrorEvent? = null,
         /** Count of pauses the service made for the audio route ([PlayerUiState.systemPauseId]). */
         val systemPauseId: Long = 0,
+        /** Effective parametric EQ state from the resolved audio settings (including output profile overrides). */
+        val parametricEqActive: Boolean = false,
     )
 
     /**
@@ -142,6 +145,7 @@ object SessionCommands {
         }
         putLong(X_SYSTEM_PAUSE, e.systemPauseId)
         putBoolean(X_EQ_SUPPORTED, e.eqSupported)
+        putBoolean(X_PARAMETRIC_EQ_ACTIVE, e.parametricEqActive)
         e.eq?.let {
             putIntArray(X_EQ_CENTERS, it.centersHz.toIntArray()); putInt(X_EQ_MIN, it.minMb); putInt(X_EQ_MAX, it.maxMb)
         }
@@ -161,6 +165,9 @@ object SessionCommands {
             b.getLong(X_ERR_ID), if (b.containsKey(X_ERR_SONG)) b.getLong(X_ERR_SONG) else null,
             b.getInt(X_ERR_CODE), b.getBoolean(X_ERR_STOPPED),
         ) else null
-        return Extras(sleep, b.getBoolean(X_EQ_SUPPORTED), eq, err, b.getLong(X_SYSTEM_PAUSE, 0L))
+        return Extras(
+            sleep, b.getBoolean(X_EQ_SUPPORTED), eq, err, b.getLong(X_SYSTEM_PAUSE, 0L),
+            b.getBoolean(X_PARAMETRIC_EQ_ACTIVE),
+        )
     }
 }

@@ -42,8 +42,10 @@ import de.yurtemre.sonora.ui.screens.settings.settingsDivider
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
+private val MaxPreampDb = OutputProfiles.MAX_PREAMP_DB.toInt()
+
 /** null = inherit the global ReplayGain preamp. */
-private val PreampOptionsDb: List<Int?> = listOf(null) + (-6..6).toList()
+private val PreampOptionsDb: List<Int?> = listOf(null) + (-MaxPreampDb..MaxPreampDb).toList()
 private val CapOptionsPercent = listOf(100, 90, 80, 70, 60, 50, 40)
 
 /**
@@ -136,7 +138,7 @@ fun SettingsOutputProfilesRoute(onBack: () -> Unit) {
                     ChoiceRow(
                         title = stringResource(R.string.output_profiles_preamp_title),
                         options = PreampOptionsDb,
-                        selected = profile.preampDb?.toInt()?.coerceIn(-6, 6),
+                        selected = profile.preampDb?.toInt()?.coerceIn(-MaxPreampDb, MaxPreampDb),
                         label = {
                             if (it == null) stringResource(R.string.output_profiles_preamp_global)
                             else stringResource(R.string.output_profiles_preamp_value, it)

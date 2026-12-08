@@ -140,6 +140,31 @@ class EqEditorTest {
         assertEquals(0, r.ignoredLines)
     }
 
+    @Test fun fromTextAppliesAutoPreampWhenMissingAndKeepsExplicitPreamp() {
+        val boosts = "Filter 1: ON PK Fc 1000 Hz Gain 6.0 dB Q 1.00\nFilter 2: ON LSC Fc 105 Hz Gain 4.0 dB Q 0.70\n"
+        val loaded = EqEditor.fromText(boosts)
+        val playback = EqEditor.normalize(AutoEqParser.parseForPlayback(boosts))
+        assertEquals(playback.preampDb, loaded.preampDb)
+        assertTrue(loaded.preampDb <= -6.0, "expected negative auto-preamp, got ${loaded.preampDb}")
+
+        assertEquals(0.0, EqEditor.fromText("Preamp: 0 dB\n$boosts").preampDb)
+        assertEquals(-2.0, EqEditor.fromText("Preamp: -2.0 dB\n$boosts").preampDb)
+    }
+
+    @Test fun importAppliesAutoPreampWhenMissingAndKeepsExplicitPreamp() {
+        val boosts = "Filter 1: ON PK Fc 1000 Hz Gain 6.0 dB Q 1.00\nFilter 2: ON LSC Fc 105 Hz Gain 4.0 dB Q 0.70\n"
+        val imported = assertIs<EqImportResult.Success>(EqEditor.import(boosts))
+        val playback = EqEditor.normalize(AutoEqParser.parseForPlayback(boosts))
+        assertEquals(playback.preampDb, imported.profile.preampDb)
+        assertTrue(imported.profile.preampDb <= -6.0, "expected negative auto-preamp, got ${imported.profile.preampDb}")
+
+        val explicitZero = assertIs<EqImportResult.Success>(EqEditor.import("Preamp: 0 dB\n$boosts"))
+        assertEquals(0.0, explicitZero.profile.preampDb)
+
+        val explicitNeg = assertIs<EqImportResult.Success>(EqEditor.import("Preamp: -2.0 dB\n$boosts"))
+        assertEquals(-2.0, explicitNeg.profile.preampDb)
+    }
+
     @Test fun plotBoundGrowsInSixDbSteps() {
         assertEquals(6.0, EqEditor.plotBoundDb(doubleArrayOf(0.0, 3.0, -2.0)))
         assertEquals(12.0, EqEditor.plotBoundDb(doubleArrayOf(6.5)))

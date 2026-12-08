@@ -60,5 +60,6 @@
     <string name="effects_eq_rock">ロック</string>
     <string name="effects_eq_jazz">ジャズ</string>
     <string name="effects_eq_classical">クラシック</string>
+    <string name="effects_parametric_eq_override">パラメトリックEQが有効なため、こちらのイコライザー設定は無効です。設定 › 再生 › サウンドから調整できます。</string>
     <string name="effects_reset">すべてのエフェクトをリセット</string>
 </resources>

@@ -41,9 +41,30 @@ class CrossfeedMathTest {
     }
 
     @Test
-    fun monoBassKeepsItsLevel() {
+    fun monoSignalIsUnchangedAcrossAllFrequencies() {
+        val strengths = listOf(CrossfeedStrength.Low, CrossfeedStrength.Medium, CrossfeedStrength.High)
+        val freqs = listOf(20.0, 40.0, 200.0, 700.0, 2_000.0, 10_000.0, 18_000.0)
+        for (s in strengths) for (hz in freqs) {
+            assertEquals(1.0, amp(s, hz, mono = true, side = 0), 1e-4, "mono L $s @ $hz Hz")
+            assertEquals(1.0, amp(s, hz, mono = true, side = 1), 1e-4, "mono R $s @ $hz Hz")
+        }
+    }
+
+    @Test
+    fun highFrequencyStereoKeepsDirectLevel() {
         for (s in listOf(CrossfeedStrength.Low, CrossfeedStrength.Medium, CrossfeedStrength.High)) {
-            assertEquals(1.0, amp(s, 40.0, mono = true, side = 0), 0.02)
+            val direct = amp(s, 10_000.0, mono = false, side = 0)
+            assertEquals(1.0, direct, 0.02, "high-freq direct $s")
+        }
+    }
+
+    @Test
+    fun lowFrequencyHardPannedRatioMatchesFeed() {
+        for (s in listOf(CrossfeedStrength.Low, CrossfeedStrength.Medium, CrossfeedStrength.High)) {
+            val direct = amp(s, 40.0, mono = false, side = 0)
+            val cross = amp(s, 40.0, mono = false, side = 1)
+            val expectedFeed = CrossfeedMath.params(s)!!.feedGain
+            assertEquals(expectedFeed, cross / direct, 0.02, "low-freq feed ratio $s")
         }
     }
 
@@ -58,6 +79,26 @@ class CrossfeedMathTest {
     @Test
     fun hardPannedTrebleBarelyLeaks() {
         assertTrue(amp(CrossfeedStrength.High, 10_000.0, mono = false, side = 1) < 0.05)
+    }
+
+    @Test
+    fun peakNeverExceedsUnityForUnitInputs() {
+        val strengths = listOf(CrossfeedStrength.Low, CrossfeedStrength.Medium, CrossfeedStrength.High)
+        val freqs = listOf(40.0, 200.0, 700.0, 3_000.0, 10_000.0)
+        val out = FloatArray(2)
+        for (s in strengths) for (hz in freqs) {
+            // Test mono, hard-panned, and anti-phase steady-state signals.
+            for (rightScale in listOf(1f, 0f, -1f)) {
+                val f = CrossfeedFilter(s, rate)
+                var maxPeak = 0f
+                for (i in 0 until rate / 2) {
+                    val x = sin(2 * PI * hz * i / rate).toFloat()
+                    f.process(x, x * rightScale, out)
+                    maxPeak = maxOf(maxPeak, abs(out[0]), abs(out[1]))
+                }
+                assertTrue(maxPeak <= 1.0f + 1e-6f, "peak=$maxPeak for $s @ $hz Hz (rightScale=$rightScale)")
+            }
+        }
     }
 
     @Test

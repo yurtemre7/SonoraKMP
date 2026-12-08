@@ -14,9 +14,11 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
- * Gain stage (PR 4e of docs/AUDIO_DESIGN.md): ReplayGain times the user preamp as one linear factor, with a soft-knee
- * peak limiter ([GainMath.softLimit]) whenever the factor is above 0 dB. Accepts PCM_16BIT and PCM_FLOAT and outputs
- * the encoding it receives. Always active once configured, so a gain that changes later (next track) needs no sink
+ * Gain stage (PR 4e of docs/AUDIO_DESIGN.md): ReplayGain times the user preamp as one linear factor. Accepts
+ * PCM_16BIT and PCM_FLOAT and outputs the encoding it receives. On PCM_16BIT, applies [GainMath.softLimit] when the
+ * gain is above 0 dB so samples do not hard-clip to Short before reaching downstream stages; on PCM_FLOAT, preserves
+ * full floating-point headroom so downstream EQ cuts can recover peaks and [TailLimiterProcessor] soft-limits once at
+ * the chain tail. Always active once configured, so a gain that changes later (next track) needs no sink
  * reconfiguration; at exactly 1.0 the input is copied unchanged.
  *
  * The target may be set from any thread. [setGain] with `immediate = false` ramps over [RAMP_MS] (no click for a
@@ -98,7 +100,8 @@ class SonoraGainProcessor : BaseAudioProcessor() {
                     val y = GainMath.apply(x, g, limit) * PCM16_SCALE
                     out.putShort(y.roundToInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort())
                 } else {
-                    out.putFloat(GainMath.apply(inputBuffer.float, g, limit))
+                    // Float headroom is preserved through EQ/crossfeed and soft-limited once at TailLimiterProcessor.
+                    out.putFloat(inputBuffer.float * g)
                 }
             }
         }
