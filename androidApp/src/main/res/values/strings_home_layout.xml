@@ -8,7 +8,6 @@
     <string name="home_layout_move_up">Move up</string>
     <string name="home_layout_move_down">Move down</string>
     <string name="home_layout_reset">Reset to default</string>
-    <string name="home_layout_actions">Shuffle and scan</string>
     <string name="home_layout_glance">At a glance</string>
     <string name="home_layout_favorite">Your favorite song</string>
     <string name="home_layout_tiles">Library tiles</string>

@@ -8,7 +8,6 @@
     <string name="home_layout_move_up">上へ移動</string>
     <string name="home_layout_move_down">下へ移動</string>
     <string name="home_layout_reset">初期設定に戻す</string>
-    <string name="home_layout_actions">シャッフルとスキャン</string>
     <string name="home_layout_glance">ひと目でわかる統計</string>
     <string name="home_layout_favorite">お気に入りの曲</string>
     <string name="home_layout_tiles">ライブラリのタイル</string>

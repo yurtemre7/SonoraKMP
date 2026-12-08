@@ -2,14 +2,22 @@ package de.yurtemre.sonora.ui.screens.home.dashboard
 
 import de.yurtemre.sonora.ui.components.displayArtist
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.graphics.graphicsLayer
 import de.yurtemre.sonora.shared.model.HomeSectionState
 import sh.calvin.reorderable.ReorderableItem
@@ -21,8 +29,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -39,6 +45,8 @@ import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -58,6 +66,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -105,6 +114,7 @@ import de.yurtemre.sonora.ui.screens.home.greetingRes
 import de.yurtemre.sonora.ui.screens.home.tabs.WeeklyMixCard
 import de.yurtemre.sonora.ui.screens.settings.appearance.labelRes
 import de.yurtemre.sonora.ui.screens.weekly.WeeklyMixViewModel
+import de.yurtemre.sonora.ui.theme.LocalReduceMotion
 import de.yurtemre.sonora.ui.theme.SleeveShape
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -113,15 +123,14 @@ import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
 /**
- * The Home dashboard: app-name toolbar + greeting, then the sections of [HomeSection] (Jump back in, Shuffle and Scan,
- * stats glance, favourite song, library tiles, Favorites, Recommended, mixes, Recently played) in the user's order.
- * Swiping up past the end opens the Library.
+ * The Home dashboard: app-name toolbar + greeting, then the sections of [HomeSection] (Jump back in, stats glance,
+ * favourite song, library tiles, Favorites, Recommended, mixes, Dust off) in the user's order, plus a Shuffle all
+ * floating action button when idle on Home. Swiping up past the end opens the Library.
  */
 @Composable
 fun HomeDashboard(
     userName: String,
-    isSyncing: Boolean,
-    onScanLibrary: () -> Unit,
+    isHomeActive: Boolean,
     onOpenTab: (LibraryTab) -> Unit,
     onOpenLibrary: () -> Unit,
     onNavigate: (NavKey) -> Unit,
@@ -135,6 +144,7 @@ fun HomeDashboard(
     val playlistRepo = koinInject<PlaylistRepository>()
     val favoritesRepo = koinInject<FavoritesRepository>()
     val vm = viewModel { HomeDashboardViewModel(library, stats, clock, playlistRepo, favoritesRepo) }
+    val player by playback.player.collectAsStateWithLifecycle()
     val favoriteSongs by vm.favoriteSongs.collectAsStateWithLifecycle()
     val searchQuery by vm.query.collectAsStateWithLifecycle()
     val searchResults by vm.searchResults.collectAsStateWithLifecycle()
@@ -155,7 +165,6 @@ fun HomeDashboard(
     val jumpBack by vm.jumpBack.collectAsStateWithLifecycle()
     val dustOff by vm.dustOff.collectAsStateWithLifecycle()
     val hasPlaylistSongs by vm.hasPlayablePlaylist.collectAsStateWithLifecycle()
-    val tasks by library.backgroundTasks.collectAsStateWithLifecycle()
     val weeklyVm = viewModel { WeeklyMixViewModel(weeklyRepo, library.songs.map { it.isNotEmpty() }, clock) }
     val weekly by weeklyVm.ui.collectAsStateWithLifecycle()
     LifecycleResumeEffect(weeklyVm) { weeklyVm.onResume(); onPauseOrDispose { } }
@@ -166,6 +175,7 @@ fun HomeDashboard(
     val downLabel = stringResource(R.string.home_layout_move_down)
     val handleLabel = stringResource(R.string.home_layout_drag_handle)
     val haptics = LocalHapticFeedback.current
+    val reduceMotion = LocalReduceMotion.current
     val threshold = with(LocalDensity.current) { 72.dp.toPx() }
     val swipeUp = remember(threshold, onOpenLibrary) {
         SwipeUpToLibrary(threshold) {
@@ -204,6 +214,13 @@ fun HomeDashboard(
         }
     }
 
+    val hasSongs = (glance?.songCount ?: 0) > 0
+    val hasPlayback = player.currentSong != null || player.isPlaying
+    val showShuffleFab = isHomeActive && hasSongs && !hasPlayback && !searchOpen && !editing
+    val fabExpanded by remember {
+        derivedStateOf { listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset < 60 }
+    }
+
     Box(modifier.fillMaxSize().windowInsetsPadding(SonoraInsets.horizontal)) {
     Box(Modifier.fillMaxSize().nestedScroll(swipeUp).nestedScroll(pullDown)) {
         LazyColumn(Modifier.fillMaxSize(), state = listState, verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -220,11 +237,10 @@ fun HomeDashboard(
             }
             // Sections follow the order and visibility from Settings > Appearance > Home layout; a section whose data
             // is empty adds no item, so the rest closes up. Until the stored layout arrives only the header shows.
-            val hasSongs = (glance?.songCount ?: 0) > 0
             // Whether each section currently adds an item; Move up/down hop over the ones that do not.
             fun present(section: HomeSection): Boolean = when (section) {
                 HomeSection.JumpBack -> jumpBack.isNotEmpty()
-                HomeSection.Actions, HomeSection.Tiles -> true
+                HomeSection.Tiles -> true
                 HomeSection.Glance -> glance != null
                 HomeSection.Favorite -> glance?.favorite != null
                 HomeSection.Favorites -> favoriteSongs.isNotEmpty()
@@ -264,24 +280,6 @@ fun HomeDashboard(
                             )
                         }
                     }
-                    HomeSection.Actions -> sectionItem(section) {
-                        Row(
-                            Modifier.fillMaxWidth().height(IntrinsicSize.Max).padding(horizontal = 16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            ShuffleAllCta(
-                                enabled = hasSongs,
-                                onShuffle = { scope.launch { playback.playShuffled(library.songs.first()) } },
-                                modifier = Modifier.weight(1f).fillMaxHeight(),
-                            )
-                            ScanLibraryCta(
-                                isSyncing = isSyncing,
-                                tasks = tasks,
-                                onScan = onScanLibrary,
-                                modifier = Modifier.weight(1f).fillMaxHeight(),
-                            )
-                        }
-                    }
                     HomeSection.Glance -> glance?.let { g ->
                         sectionItem(section) { StatsGlanceCard(g, onOpenStats = { onNavigate(Stats) }) }
                     }
@@ -312,7 +310,7 @@ fun HomeDashboard(
                         }
                     }
                     // Rows with no data: a short message once the library has songs; nothing at all on a fresh install
-                    // (the Scan CTA already covers that) or while the first stats emission is pending.
+                    // or while the first stats emission is pending.
                     HomeSection.Recommended -> if (recommended.isNotEmpty() || hasSongs) sectionItem(section) {
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             LinkedSectionHeader(stringResource(R.string.home_recommended), onClick = { onNavigate(Recommended) })
@@ -334,8 +332,37 @@ fun HomeDashboard(
                     }
                 }
             }
-            item(key = "end") { Spacer(Modifier.height(16.dp)) }
+            item(key = "end") { Spacer(Modifier.height(if (showShuffleFab) 88.dp else 16.dp)) }
         }
+    }
+    val shuffleDesc = stringResource(R.string.home_card_shuffle_all_cd)
+    AnimatedVisibility(
+        visible = showShuffleFab,
+        modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
+        enter = if (reduceMotion) EnterTransition.None else scaleIn(
+            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+            initialScale = 0.8f,
+        ) + fadeIn(tween(180)) + slideInVertically(
+            animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMedium),
+        ) { it / 3 },
+        exit = if (reduceMotion) ExitTransition.None else scaleOut(
+            animationSpec = tween(150),
+            targetScale = 0.8f,
+        ) + fadeOut(tween(120)) + slideOutVertically(tween(150)) { it / 3 },
+        label = "shuffleFab",
+    ) {
+        ExtendedFloatingActionButton(
+            onClick = {
+                haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+                scope.launch { playback.playShuffled(library.songs.first()) }
+            },
+            expanded = fabExpanded,
+            icon = { Icon(Icons.Rounded.Shuffle, contentDescription = null) },
+            text = { Text(stringResource(R.string.home_card_shuffle_all)) },
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
+            modifier = Modifier.semantics { contentDescription = shuffleDesc },
+        )
     }
     // Outside the nested-scroll box above so scrolling the results never triggers the swipe up or pull down shortcuts.
     AnimatedVisibility(searchOpen, enter = fadeIn() + slideInVertically { -it / 8 }, exit = fadeOut() + slideOutVertically { -it / 8 }) {

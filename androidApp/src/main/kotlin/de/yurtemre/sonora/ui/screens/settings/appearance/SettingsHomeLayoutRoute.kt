@@ -125,7 +125,6 @@ fun SettingsHomeLayoutRoute(onBack: () -> Unit) {
 
 internal val HomeSection.labelRes: Int get() = when (this) {
     HomeSection.JumpBack -> R.string.home_jump_back_in
-    HomeSection.Actions -> R.string.home_layout_actions
     HomeSection.Glance -> R.string.home_layout_glance
     HomeSection.Favorite -> R.string.home_layout_favorite
     HomeSection.Tiles -> R.string.home_layout_tiles

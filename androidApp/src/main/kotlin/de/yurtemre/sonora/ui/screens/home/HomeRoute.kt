@@ -92,8 +92,7 @@ fun HomeRoute(
             when (v) {
                 RootView.Home -> HomeDashboard(
                     userName = header.userName ?: stringResource(R.string.default_user_name),
-                    isSyncing = header.isSyncing,
-                    onScanLibrary = vm::scanLibrary,
+                    isHomeActive = view == RootView.Home,
                     onOpenTab = { t -> onOpenTab(t); onViewChange(RootView.Library) },
                     onOpenLibrary = { onViewChange(RootView.Library) },
                     onNavigate = onNavigate,

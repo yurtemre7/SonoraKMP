@@ -8,7 +8,6 @@
     <string name="home_layout_move_up">Yukarı taşı</string>
     <string name="home_layout_move_down">Aşağı taşı</string>
     <string name="home_layout_reset">Varsayılana sıfırla</string>
-    <string name="home_layout_actions">Karıştır ve tara</string>
     <string name="home_layout_glance">Bir bakışta</string>
     <string name="home_layout_favorite">Favori şarkın</string>
     <string name="home_layout_tiles">Kitaplık kutucukları</string>
