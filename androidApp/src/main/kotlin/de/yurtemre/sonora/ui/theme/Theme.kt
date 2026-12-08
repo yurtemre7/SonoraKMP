@@ -96,9 +96,13 @@ private fun rememberSchemeFor(
         val s = if (dark) dynamicDarkColorScheme(ctx) else dynamicLightColorScheme(ctx)
         return if (amoled) s.withAmoledSurfaces() else s
     }
+    if (source == ThemeColorSourceUi.Greenery) {
+        val s = if (dark) GreeneryDarkScheme else GreeneryLightScheme
+        return if (amoled) s.withGreeneryAmoledSurfaces() else s
+    }
     if (source == ThemeColorSourceUi.Sleeve || source == ThemeColorSourceUi.System || seed == null) {
         val s = if (dark) SleeveDarkScheme else SleeveLightScheme
-        return if (amoled) s.withAmoledSurfaces() else s
+        return if (amoled) s.withSleeveAmoledSurfaces() else s
     }
     val state = rememberDynamicMaterialThemeState(
         seedColor = seed,

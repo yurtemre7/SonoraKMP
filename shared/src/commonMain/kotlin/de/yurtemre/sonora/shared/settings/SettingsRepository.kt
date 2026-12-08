@@ -193,11 +193,11 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
     companion object {
         private val json = Json { ignoreUnknownKeys = true }
 
-        /** (use_material_you, use_dynamic_theme) Flutter mirror; Afterglow has no Flutter equivalent → custom. */
+        /** (use_material_you, use_dynamic_theme) Flutter mirror; built-in themes have no Flutter equivalent → custom. */
         fun legacyMirror(source: ThemeColorSource): Pair<Boolean, Boolean> = when (source) {
             ThemeColorSource.System -> true to false
             ThemeColorSource.AlbumArt -> false to true
-            ThemeColorSource.Custom, ThemeColorSource.Afterglow -> false to false
+            ThemeColorSource.Custom, ThemeColorSource.Afterglow, ThemeColorSource.Greenery -> false to false
         }
 
         /** Flutter derivation (audit/settings §9): materialYou → System, else dynamic → AlbumArt, else Custom. */

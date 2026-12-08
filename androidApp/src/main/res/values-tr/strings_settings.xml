@@ -70,10 +70,12 @@
     <string name="settings_theme_dark">Koyu</string>
     <string name="settings_section_colors">Renkler</string>
     <string name="settings_color_sleeve">Sleeve</string>
+    <string name="settings_color_greenery">Greenery</string>
     <string name="settings_color_system">Material You</string>
     <string name="settings_color_album">Albüm kapağı</string>
     <string name="settings_color_custom">Özel</string>
     <string name="settings_color_sleeve_desc">SonoraKMP\'nin elle ayarlı paleti: kobalt, mürekkep ve etiket sarısı.</string>
+    <string name="settings_color_greenery_desc">Botanik yeşil palet: orman yeşili, seladon, adaçayı ve sıcak okra.</string>
     <string name="settings_color_system_desc">Renkler duvar kâğıdını izler.</string>
     <string name="settings_color_album_desc">Renkler çalan şarkının kapağını izler. Hiçbir şey çalmıyorsa yedek renk kullanılır.</string>
     <string name="settings_color_custom_desc">Tüm uygulama için tek bir vurgu rengi.</string>
@@ -83,7 +85,7 @@
     <string name="settings_swatch_hint">Kitaplığındaki kapaklar incelendikçe daha çok renk belirir.</string>
     <string name="settings_section_display">Ekran</string>
     <string name="settings_amoled_title">Simsiyah koyu tema</string>
-    <string name="settings_amoled_subtitle">Koyu modda saf siyah yüzeyler, OLED ekranlarda daha rahat</string>
+    <string name="settings_amoled_subtitle">Yalnızca koyu modda geçerlidir. Saf siyah yüzeyler kullanır; AMOLED ve OLED ekranlarda pil tasarrufuna yardımcı olabilir.</string>
     <string name="settings_section_now_playing">Çalan şarkı</string>
     <string name="settings_title_style_title">Başlık stili</string>
     <string name="settings_title_style_sample">Everything In Its Right Place (Live From The Basement)</string>

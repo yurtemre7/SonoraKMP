@@ -122,6 +122,7 @@ class MainActivity : AppCompatActivity() {
 
 private fun ThemeColorSource.toUi() = when (this) {
     ThemeColorSource.Afterglow -> ThemeColorSourceUi.Sleeve
+    ThemeColorSource.Greenery -> ThemeColorSourceUi.Greenery
     ThemeColorSource.System -> ThemeColorSourceUi.System
     ThemeColorSource.AlbumArt -> ThemeColorSourceUi.AlbumArt
     ThemeColorSource.Custom -> ThemeColorSourceUi.Custom
