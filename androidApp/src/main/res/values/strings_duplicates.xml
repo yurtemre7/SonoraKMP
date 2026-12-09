@@ -1,8 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="duplicates_resolve_desc">Manage duplicates for %1$s</string>
-    <string name="duplicates_sheet_note">Deleted files go to Recently deleted for 30 days.</string>
+    <string name="duplicates_resolve_desc">Compare and manage duplicates for %1$s</string>
+    <string name="duplicates_sheet_note">Listen to each copy and choose which ones to delete. Deleted files stay in Recently deleted for 30 days.</string>
     <string name="duplicates_best_quality">Best quality</string>
+    <string name="duplicates_select_lower_quality">Select lower quality</string>
+    <string name="duplicates_not_duplicate">Not a duplicate</string>
+    <string name="duplicates_play_desc">Play preview of %1$s</string>
+    <string name="duplicates_pause_desc">Pause preview of %1$s</string>
+    <string name="duplicates_matched_by">Matched by: %1$s</string>
+    <string name="duplicates_signal_exact_file">exact file copy</string>
+    <string name="duplicates_signal_metadata_duration">title, artist &amp; duration</string>
+    <string name="duplicates_signal_same_album">same album</string>
+    <string name="duplicates_signal_loudness">loudness</string>
+    <string name="duplicates_signal_tempo">tempo</string>
+    <string name="duplicates_sample_rate_khz">%1$s kHz</string>
     <string name="duplicates_all_selected_warning">All copies are selected — none will be kept.</string>
     <string name="duplicates_cancel">Cancel</string>
     <string name="duplicates_delete_action">Delete (%1$d)</string>

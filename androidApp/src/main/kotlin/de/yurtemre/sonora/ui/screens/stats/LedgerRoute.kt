@@ -244,6 +244,11 @@ fun LedgerRoute(
         DuplicateResolveSheet(
             finding = finding,
             onDelete = ::runDelete,
+            onIgnore = {
+                vm.ignore(finding.key)
+                showMessage(ignoredMsg)
+                resolving = null
+            },
             onDismiss = { resolving = null },
         )
     }
@@ -270,6 +275,7 @@ private fun FindingRow(
     SettingsRow(
         title = f.subject,
         subtitle = subtitle,
+        onClick = onResolve,
         trailing = {
             if (onResolve != null) {
                 IconButton(onClick = onResolve) {

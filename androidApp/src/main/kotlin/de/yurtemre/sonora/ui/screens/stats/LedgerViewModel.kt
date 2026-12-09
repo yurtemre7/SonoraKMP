@@ -2,6 +2,7 @@ package de.yurtemre.sonora.ui.screens.stats
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import de.yurtemre.sonora.files.FileFingerprint
 import de.yurtemre.sonora.shared.library.CollectorsLedger
 import de.yurtemre.sonora.shared.library.LedgerReport
 import de.yurtemre.sonora.shared.repo.api.LibraryRepository
@@ -19,14 +20,16 @@ import kotlinx.coroutines.launch
 data class LedgerUi(val loaded: Boolean = false, val report: LedgerReport? = null)
 
 /**
- * Collector's ledger. The scan runs on [Dispatchers.Default] only while the screen collects [ui]
+ * Collector's ledger. The scan runs on [Dispatchers.IO] only while the screen collects [ui]
  * (`WhileSubscribed`), so there is no background work; ignoring a finding only re-filters the last scan.
  */
 class LedgerViewModel(
     library: LibraryRepository,
     private val settings: SettingsRepository,
 ) : ViewModel() {
-    private val scan = library.songs.map { CollectorsLedger.scan(it) }.flowOn(Dispatchers.Default)
+    private val scan = library.songs
+        .map { songs -> CollectorsLedger.scan(songs, FileFingerprint.hashSameSizeCandidates(songs)) }
+        .flowOn(Dispatchers.IO)
 
     val ui: StateFlow<LedgerUi> = combine(
         scan, settings.settings.map { it.ledgerIgnored }.distinctUntilChanged(),

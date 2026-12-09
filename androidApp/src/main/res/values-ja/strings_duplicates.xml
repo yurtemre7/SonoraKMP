@@ -1,8 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="duplicates_resolve_desc">%1$sの重複を整理</string>
-    <string name="duplicates_sheet_note">削除したファイルは30日間「最近削除した項目」に残ります。</string>
+    <string name="duplicates_resolve_desc">%1$sの重複を比較して整理</string>
+    <string name="duplicates_sheet_note">各バージョンを聴き比べて、削除するファイルを選んでください。削除したファイルは30日間「最近削除した項目」に残ります。</string>
     <string name="duplicates_best_quality">最高音質</string>
+    <string name="duplicates_select_lower_quality">低音質を自動選択</string>
+    <string name="duplicates_not_duplicate">重複ではない</string>
+    <string name="duplicates_play_desc">%1$sをプレビュー再生</string>
+    <string name="duplicates_pause_desc">%1$sのプレビューを一時停止</string>
+    <string name="duplicates_matched_by">一致理由: %1$s</string>
+    <string name="duplicates_signal_exact_file">同一ファイル</string>
+    <string name="duplicates_signal_metadata_duration">曲名・アーティスト・長さ</string>
+    <string name="duplicates_signal_same_album">同じアルバム</string>
+    <string name="duplicates_signal_loudness">ラウドネス</string>
+    <string name="duplicates_signal_tempo">テンポ</string>
+    <string name="duplicates_sample_rate_khz">%1$s kHz</string>
     <string name="duplicates_all_selected_warning">すべてのコピーが選択されています。残るファイルがありません。</string>
     <string name="duplicates_cancel">キャンセル</string>
     <string name="duplicates_delete_action">削除 (%1$d)</string>

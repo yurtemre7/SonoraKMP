@@ -36,6 +36,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import de.yurtemre.sonora.R
+import de.yurtemre.sonora.files.FileFingerprint
 import de.yurtemre.sonora.permissions.FolderPicker
 import de.yurtemre.sonora.shared.library.CollectorsLedger
 import de.yurtemre.sonora.shared.model.AppSettings
@@ -81,8 +82,9 @@ fun SettingsLibraryRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {}) 
     var localSyncing by remember { mutableStateOf(false) }
     val syncing = repoSyncing || localSyncing
     val duplicateGroups by produceState<Int?>(null, songs, settings.ledgerIgnored) {
-        value = withContext(Dispatchers.Default) {
-            CollectorsLedger.duplicates(songs).count { it.key !in settings.ledgerIgnored }
+        value = withContext(Dispatchers.IO) {
+            val hashes = FileFingerprint.hashSameSizeCandidates(songs)
+            CollectorsLedger.duplicates(songs, hashes).count { it.key !in settings.ledgerIgnored }
         }
     }
 
