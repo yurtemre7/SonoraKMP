@@ -11,7 +11,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.lazy.LazyListScope
@@ -345,10 +344,7 @@ fun HomeDashboard(
         ) + fadeIn(tween(180)) + slideInVertically(
             animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMedium),
         ) { it / 3 },
-        exit = if (reduceMotion) ExitTransition.None else scaleOut(
-            animationSpec = tween(150),
-            targetScale = 0.8f,
-        ) + fadeOut(tween(120)) + slideOutVertically(tween(150)) { it / 3 },
+        exit = ExitTransition.None,
         label = "shuffleFab",
     ) {
         ExtendedFloatingActionButton(
