@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="batch_lyrics_title">Fetch missing lyrics</string>
+    <string name="batch_lyrics_fetching_title">Fetching lyrics…</string>
+    <string name="batch_lyrics_stop">Stop</string>
+    <string name="batch_lyrics_online_off">Turn on Online features › Lyrics to fetch from LRCLIB</string>
+    <string name="batch_lyrics_all_present">All songs already have lyrics</string>
+    <string name="batch_lyrics_progress">%1$d / %2$d · %3$d found</string>
+    <string name="batch_lyrics_progress_with_title">%1$d / %2$d · %3$d found\n%4$s</string>
+    <string name="batch_lyrics_summary">Found %1$d, %2$d not found</string>
+    <string name="batch_lyrics_summary_with_failed">Found %1$d, %2$d not found, %3$d failed</string>
+    <string name="batch_lyrics_summary_cancelled">Stopped · Found %1$d, %2$d not found</string>
+    <string name="batch_lyrics_summary_cancelled_with_failed">Stopped · Found %1$d, %2$d not found, %3$d failed</string>
+    <string name="batch_lyrics_confirm_title">Fetch missing lyrics?</string>
+    <string name="batch_lyrics_confirm_action">Fetch</string>
+    <plurals name="batch_lyrics_missing_count">
+        <item quantity="one">%1$d song without lyrics (LRCLIB)</item>
+        <item quantity="other">%1$d songs without lyrics (LRCLIB)</item>
+    </plurals>
+    <plurals name="batch_lyrics_confirm_message">
+        <item quantity="one">Title, artist, album and duration of %1$d song will be sent to lrclib.net (about 1 song/sec) and saved in app-private storage.</item>
+        <item quantity="other">Title, artist, album and duration of %1$d songs will be sent to lrclib.net (about 1 song/sec) and saved in app-private storage.</item>
+    </plurals>
+</resources>

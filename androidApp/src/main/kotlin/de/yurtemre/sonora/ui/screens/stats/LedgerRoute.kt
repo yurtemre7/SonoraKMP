@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.FactCheck
@@ -16,7 +17,9 @@ import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -28,22 +31,31 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.NavKey
 import de.yurtemre.sonora.R
+import de.yurtemre.sonora.files.FileService
+import de.yurtemre.sonora.permissions.StorageAccessRationale
+import de.yurtemre.sonora.permissions.rememberStorageAccess
+import de.yurtemre.sonora.shared.fileops.DeleteResult
+import de.yurtemre.sonora.shared.fileops.Refusal
+import de.yurtemre.sonora.shared.fileops.RestoreResult
+import de.yurtemre.sonora.shared.fileops.TrashEntry
 import de.yurtemre.sonora.shared.library.LedgerFinding
 import de.yurtemre.sonora.shared.library.LedgerKind
+import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.shared.repo.api.LibraryRepository
 import de.yurtemre.sonora.shared.settings.SettingsRepository
 import de.yurtemre.sonora.ui.components.EmptyState
 import de.yurtemre.sonora.ui.components.SectionHeader
 import de.yurtemre.sonora.ui.navigation.albumKeyOf
+import de.yurtemre.sonora.ui.screens.folders.deleteFailureMessage
 import de.yurtemre.sonora.ui.screens.settings.SettingsRow
 import de.yurtemre.sonora.ui.screens.settings.SettingsScaffold
 import kotlinx.coroutines.launch
@@ -68,21 +80,72 @@ private val LedgerKind.hint: Int get() = when (this) {
 }
 
 /**
- * Collector's ledger: a read-only library health report. Each finding offers Show (opens the song's album) and
- * Ignore (remembered per device in settings). The scan runs only while this screen is open.
+ * Collector's ledger: a library health report. Each finding offers Show (opens the song's album) and
+ * Ignore (remembered per device in settings); duplicate findings also offer deleting redundant copies to Recently
+ * deleted. The scan runs only while this screen is open.
  */
 @Composable
-fun LedgerRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {}) {
+fun LedgerRoute(
+    onBack: () -> Unit,
+    onNavigate: (NavKey) -> Unit = {},
+    initialExpanded: String? = null,
+) {
     val library: LibraryRepository = koinInject()
     val settings: SettingsRepository = koinInject()
+    val files: FileService = koinInject()
     val vm = viewModel { LedgerViewModel(library, settings) }
     val ui by vm.ui.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val resources = LocalResources.current
     // Expanded sections as a comma separated list of kind keys, so it survives rotation.
-    var expandedRaw by rememberSaveable { mutableStateOf("") }
+    var expandedRaw by rememberSaveable(initialExpanded) { mutableStateOf(initialExpanded.orEmpty()) }
     val expanded = expandedRaw.split(',').filter { it.isNotEmpty() }.toSet()
+    var resolving by remember { mutableStateOf<LedgerFinding?>(null) }
     val ignoredMsg = stringResource(R.string.ledger_ignored_done)
+    val access = rememberStorageAccess(onResult = { granted ->
+        if (!granted) scope.launch { snackbar.showSnackbar(resources.getString(R.string.storage_access_denied)) }
+    })
+
+    fun showMessage(text: String) {
+        scope.launch {
+            snackbar.currentSnackbarData?.dismiss()
+            snackbar.showSnackbar(text)
+        }
+    }
+
+    fun undoDelete(entries: List<TrashEntry>) {
+        scope.launch {
+            snackbar.currentSnackbarData?.dismiss()
+            val result = snackbar.showSnackbar(
+                message = resources.getQuantityString(R.plurals.fileops_deleted, entries.size, entries.size),
+                actionLabel = resources.getString(R.string.fileops_undo),
+                duration = SnackbarDuration.Long,
+            )
+            if (result == SnackbarResult.ActionPerformed) {
+                var failed = false
+                entries.forEach { if (files.restore(it) !is RestoreResult.Done) failed = true }
+                showMessage(resources.getString(if (failed) R.string.fileops_trash_restore_failed else R.string.fileops_trash_restored))
+            }
+        }
+    }
+
+    fun runDelete(list: List<Song>) {
+        if (list.isEmpty()) return
+        scope.launch {
+            val result = files.delete(list)
+            val entries = when (result) {
+                is DeleteResult.Done -> result.entries
+                is DeleteResult.Partial -> result.entries
+                is DeleteResult.Refused -> emptyList()
+            }
+            when {
+                entries.isNotEmpty() -> undoDelete(entries)
+                result is DeleteResult.Refused && result.reason == Refusal.NoAccess -> access.request()
+                else -> deleteFailureMessage(result, resources)?.let(::showMessage)
+            }
+        }
+    }
 
     SettingsScaffold(stringResource(R.string.ledger_title), onBack, snackbar) {
         val report = ui.report
@@ -154,11 +217,9 @@ fun LedgerRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {}) {
                             onShow = { f.songs.firstOrNull()?.let { onNavigate(albumKeyOf(it)) } },
                             onIgnore = {
                                 vm.ignore(f.key)
-                                scope.launch {
-                                    snackbar.currentSnackbarData?.dismiss()
-                                    snackbar.showSnackbar(ignoredMsg)
-                                }
+                                showMessage(ignoredMsg)
                             },
+                            onResolve = if (f.kind == LedgerKind.Duplicates) { { resolving = f } } else null,
                         )
                     }
                 }
@@ -177,10 +238,24 @@ fun LedgerRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {}) {
             }
         }
     }
+
+    StorageAccessRationale(access)
+    resolving?.let { finding ->
+        DuplicateResolveSheet(
+            finding = finding,
+            onDelete = ::runDelete,
+            onDismiss = { resolving = null },
+        )
+    }
 }
 
 @Composable
-private fun FindingRow(f: LedgerFinding, onShow: () -> Unit, onIgnore: () -> Unit) {
+private fun FindingRow(
+    f: LedgerFinding,
+    onShow: () -> Unit,
+    onIgnore: () -> Unit,
+    onResolve: (() -> Unit)? = null,
+) {
     val subtitle = when (f.kind) {
         LedgerKind.Duplicates ->
             pluralStringResource(R.plurals.ledger_dup_sub, f.songs.size, f.artist, f.songs.size)
@@ -196,6 +271,11 @@ private fun FindingRow(f: LedgerFinding, onShow: () -> Unit, onIgnore: () -> Uni
         title = f.subject,
         subtitle = subtitle,
         trailing = {
+            if (onResolve != null) {
+                IconButton(onClick = onResolve) {
+                    Icon(Icons.Rounded.DeleteOutline, stringResource(R.string.duplicates_resolve_desc, f.subject))
+                }
+            }
             IconButton(onClick = onShow) {
                 Icon(Icons.AutoMirrored.Rounded.ArrowForward, stringResource(R.string.ledger_show_desc, f.subject))
             }

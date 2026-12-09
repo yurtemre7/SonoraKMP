@@ -117,6 +117,7 @@ import de.yurtemre.sonora.ui.screens.settings.alarm.SettingsAlarmRoute
 import de.yurtemre.sonora.ui.screens.settings.privacy.SettingsPrivacyRoute
 import de.yurtemre.sonora.ui.screens.stats.DiaryRoute
 import de.yurtemre.sonora.ui.screens.stats.StatsRoute
+import de.yurtemre.sonora.shared.library.LedgerKind
 import de.yurtemre.sonora.ui.screens.stats.LedgerRoute
 
 /** Pops everything above the root `Library` entry (tab selection itself is state, not navigation; SPEC §6). */
@@ -256,6 +257,7 @@ fun SonoraAppShell(
                 entry<Stats> { StatsRoute(goBack, navigate) }
                 entry<Diary> { DiaryRoute(goBack) }
                 entry<Ledger> { TextWidth { LedgerRoute(goBack, navigate) } }
+                entry<LedgerDuplicates> { TextWidth { LedgerRoute(goBack, navigate, initialExpanded = LedgerKind.Duplicates.key) } }
                 entry<Settings> { TextWidth { SettingsRoute(goBack, navigate, onOpenUpdates = { navigate(SettingsUpdates) }) } }
                 entry<SettingsAppearance> { TextWidth { SettingsAppearanceRoute(goBack, onOpenHomeLayout = { navigate(SettingsHomeLayout) }) } }
                 entry<SettingsHomeLayout> { TextWidth { SettingsHomeLayoutRoute(goBack) } }

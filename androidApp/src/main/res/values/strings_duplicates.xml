@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="duplicates_resolve_desc">Manage duplicates for %1$s</string>
+    <string name="duplicates_sheet_note">Deleted files go to Recently deleted for 30 days.</string>
+    <string name="duplicates_best_quality">Best quality</string>
+    <string name="duplicates_all_selected_warning">All copies are selected — none will be kept.</string>
+    <string name="duplicates_cancel">Cancel</string>
+    <string name="duplicates_delete_action">Delete (%1$d)</string>
+    <string name="settings_duplicates_title">Find duplicate songs</string>
+    <string name="settings_duplicates_none">No duplicates found</string>
+    <plurals name="settings_duplicates_count">
+        <item quantity="one">%1$d duplicate group found</item>
+        <item quantity="other">%1$d duplicate groups found</item>
+    </plurals>
+</resources>

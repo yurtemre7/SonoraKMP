@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="duplicates_resolve_desc">Kopyaları yönet: %1$s</string>
+    <string name="duplicates_sheet_note">Silinen dosyalar 30 gün boyunca Son silinenler\'de kalır.</string>
+    <string name="duplicates_best_quality">En iyi kalite</string>
+    <string name="duplicates_all_selected_warning">Tüm kopyalar seçili — hiçbiri tutulmayacak.</string>
+    <string name="duplicates_cancel">İptal</string>
+    <string name="duplicates_delete_action">Sil (%1$d)</string>
+    <string name="settings_duplicates_title">Yinelenen şarkıları bul</string>
+    <string name="settings_duplicates_none">Yinelenen şarkı bulunamadı</string>
+    <plurals name="settings_duplicates_count">
+        <item quantity="one">%1$d yinelenen grup bulundu</item>
+        <item quantity="other">%1$d yinelenen grup bulundu</item>
+    </plurals>
+</resources>
