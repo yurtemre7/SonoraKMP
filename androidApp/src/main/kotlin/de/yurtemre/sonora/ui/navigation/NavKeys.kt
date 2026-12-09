@@ -35,6 +35,8 @@ enum class LibraryTab { Songs, Albums, Artists, Playlists;
 @Serializable data object Diary : NavKey
 /** Collector's ledger: read-only library health report. */
 @Serializable data object Ledger : NavKey
+/** Collector's ledger opened directly to the Duplicates section. */
+@Serializable data object LedgerDuplicates : NavKey
 @Serializable data object Settings : NavKey
 @Serializable data object SettingsAppearance : NavKey
 @Serializable data object SettingsHomeLayout : NavKey

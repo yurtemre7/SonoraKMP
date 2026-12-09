@@ -1,5 +1,7 @@
 package de.yurtemre.sonora.shared.library
 
+import de.yurtemre.sonora.shared.model.AnalysisInfo
+import de.yurtemre.sonora.shared.model.R128Info
 import de.yurtemre.sonora.shared.model.ReplayGainInfo
 import de.yurtemre.sonora.shared.model.ReplayGainSource
 import de.yurtemre.sonora.shared.model.Song
@@ -27,8 +29,63 @@ class CollectorsLedgerTest {
         assertTrue(CollectorsLedger.duplicates(listOf(s(1, "X", "A"), s(2, "X", "B"))).isEmpty())
     }
 
+    @Test fun duplicatesRejectUnknownArtist() {
+        assertTrue(CollectorsLedger.duplicates(listOf(s(1, "Track 1", ""), s(2, "Track 1", ""))).isEmpty())
+        assertTrue(
+            CollectorsLedger.duplicates(
+                listOf(s(1, "Track 1", Placeholders.UNKNOWN_ARTIST), s(2, "Track 1", Placeholders.UNKNOWN_ARTIST)),
+            ).isEmpty(),
+        )
+    }
+
     @Test fun duplicatesBeyondToleranceAreNot() {
         assertTrue(CollectorsLedger.duplicates(listOf(s(1, "X", dur = 100_000), s(2, "X", dur = 102_500))).isEmpty())
+    }
+
+    @Test fun duplicatesRejectConflictingAudioAnalysis() {
+        val loud = s(1, "Echo", "Band", dur = 200_000).copy(
+            r128 = R128Info(trackLufs = -8.0, state = R128Info.STATE_DONE),
+        )
+        val quiet = s(2, "Echo", "Band", dur = 200_500).copy(
+            r128 = R128Info(trackLufs = -16.5, state = R128Info.STATE_DONE),
+        )
+        assertTrue(CollectorsLedger.duplicates(listOf(loud, quiet)).isEmpty())
+
+        val slow = s(3, "Pulse", "Band", dur = 200_000).copy(
+            analysis = AnalysisInfo(bpm = 90.0, bpmConfidence = 0.9, energy = 0.5, state = AnalysisInfo.STATE_DONE),
+        )
+        val fast = s(4, "Pulse", "Band", dur = 200_000).copy(
+            analysis = AnalysisInfo(bpm = 128.0, bpmConfidence = 0.9, energy = 0.5, state = AnalysisInfo.STATE_DONE),
+        )
+        assertTrue(CollectorsLedger.duplicates(listOf(slow, fast)).isEmpty())
+    }
+
+    @Test fun duplicatesKeepMatchingAudioAnalysisAndRecordSignals() {
+        val a = s(1, "Echo", "Band", album = "LP", dur = 200_000).copy(
+            r128 = R128Info(trackLufs = -9.2, state = R128Info.STATE_DONE),
+            analysis = AnalysisInfo(bpm = 120.0, bpmConfidence = 0.85, energy = 0.7, state = AnalysisInfo.STATE_DONE),
+        )
+        val b = s(2, "Echo", "Band", album = "LP", dur = 200_400).copy(
+            r128 = R128Info(trackLufs = -9.5, state = R128Info.STATE_DONE),
+            analysis = AnalysisInfo(bpm = 121.0, bpmConfidence = 0.8, energy = 0.72, state = AnalysisInfo.STATE_DONE),
+        )
+        val finding = CollectorsLedger.duplicates(listOf(a, b)).single()
+        assertEquals(setOf(1L, 2L), finding.songs.map { it.id }.toSet())
+        assertTrue(DuplicateSignal.METADATA_DURATION in finding.details)
+        assertTrue(DuplicateSignal.SAME_ALBUM in finding.details)
+        assertTrue(DuplicateSignal.LOUDNESS in finding.details)
+        assertTrue(DuplicateSignal.TEMPO in finding.details)
+    }
+
+    @Test fun duplicatesMatchIdenticalFileHashEvenWithDifferentNames() {
+        val a = s(1, "Track 01", "", album = "", dur = 180_000, path = "/m/downloads/file_a.mp3")
+        val b = s(2, "Real Title", "Real Artist", album = "LP", dur = 180_000, path = "/m/album/real.mp3")
+        val finding = CollectorsLedger.duplicates(
+            listOf(a, b),
+            fileHashes = mapOf(1L to "abc123", 2L to "abc123"),
+        ).single()
+        assertEquals(setOf(1L, 2L), finding.songs.map { it.id }.toSet())
+        assertTrue(DuplicateSignal.EXACT_FILE in finding.details)
     }
 
     @Test fun splitAlbumByDifferentAlbumArtist() {

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="batch_lyrics_title">Eksik sözleri al</string>
+    <string name="batch_lyrics_fetching_title">Sözler alınıyor…</string>
+    <string name="batch_lyrics_stop">Durdur</string>
+    <string name="batch_lyrics_online_off">LRCLIB’den almak için Çevrimiçi özellikler › Sözler’i aç</string>
+    <string name="batch_lyrics_all_present">Tüm şarkıların sözü zaten var</string>
+    <string name="batch_lyrics_progress">%1$d / %2$d · %3$d bulundu</string>
+    <string name="batch_lyrics_progress_with_title">%1$d / %2$d · %3$d bulundu\n%4$s</string>
+    <string name="batch_lyrics_summary">%1$d bulundu, %2$d bulunamadı</string>
+    <string name="batch_lyrics_summary_with_failed">%1$d bulundu, %2$d bulunamadı, %3$d başarısız</string>
+    <string name="batch_lyrics_summary_cancelled">Durduruldu · %1$d bulundu, %2$d bulunamadı</string>
+    <string name="batch_lyrics_summary_cancelled_with_failed">Durduruldu · %1$d bulundu, %2$d bulunamadı, %3$d başarısız</string>
+    <string name="batch_lyrics_confirm_title">Eksik sözler alınsın mı?</string>
+    <string name="batch_lyrics_confirm_action">Al</string>
+    <plurals name="batch_lyrics_missing_count">
+        <item quantity="one">Sözü olmayan %1$d şarkı (LRCLIB)</item>
+        <item quantity="other">Sözü olmayan %1$d şarkı (LRCLIB)</item>
+    </plurals>
+    <plurals name="batch_lyrics_confirm_message">
+        <item quantity="one">%1$d şarkının adı, sanatçısı, albümü ve süresi lrclib.net’e gönderilecek (saniyede yaklaşık 1 şarkı) ve uygulamaya özel depolamaya kaydedilecek.</item>
+        <item quantity="other">%1$d şarkının adı, sanatçısı, albümü ve süresi lrclib.net’e gönderilecek (saniyede yaklaşık 1 şarkı) ve uygulamaya özel depolamaya kaydedilecek.</item>
+    </plurals>
+</resources>

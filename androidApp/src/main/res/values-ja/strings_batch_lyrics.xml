@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="batch_lyrics_title">不足している歌詞を取得</string>
+    <string name="batch_lyrics_fetching_title">歌詞を取得中…</string>
+    <string name="batch_lyrics_stop">停止</string>
+    <string name="batch_lyrics_online_off">LRCLIBから取得するには「オンライン機能 › 歌詞」をオンにしてください</string>
+    <string name="batch_lyrics_all_present">すべての曲に歌詞があります</string>
+    <string name="batch_lyrics_progress">%1$d / %2$d · %3$d件取得</string>
+    <string name="batch_lyrics_progress_with_title">%1$d / %2$d · %3$d件取得\n%4$s</string>
+    <string name="batch_lyrics_summary">%1$d件取得、%2$d件見つからず</string>
+    <string name="batch_lyrics_summary_with_failed">%1$d件取得、%2$d件見つからず、%3$d件失敗</string>
+    <string name="batch_lyrics_summary_cancelled">停止済み · %1$d件取得、%2$d件見つからず</string>
+    <string name="batch_lyrics_summary_cancelled_with_failed">停止済み · %1$d件取得、%2$d件見つからず、%3$d件失敗</string>
+    <string name="batch_lyrics_confirm_title">不足している歌詞を取得しますか？</string>
+    <string name="batch_lyrics_confirm_action">取得</string>
+    <plurals name="batch_lyrics_missing_count">
+        <item quantity="other">歌詞のない曲: %1$d曲 (LRCLIB)</item>
+    </plurals>
+    <plurals name="batch_lyrics_confirm_message">
+        <item quantity="other">%1$d曲のタイトル、アーティスト、アルバム、長さをlrclib.netに送信します（約1曲/秒）。取得した歌詞はアプリ専用ストレージに保存されます。</item>
+    </plurals>
+</resources>

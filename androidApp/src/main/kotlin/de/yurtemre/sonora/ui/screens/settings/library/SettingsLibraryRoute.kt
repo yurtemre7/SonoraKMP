@@ -8,6 +8,7 @@ import androidx.compose.material.icons.outlined.Analytics
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material.icons.rounded.Album
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.FactCheck
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.RestoreFromTrash
@@ -22,6 +23,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -29,17 +31,24 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import de.yurtemre.sonora.R
+import de.yurtemre.sonora.files.FileFingerprint
 import de.yurtemre.sonora.permissions.FolderPicker
+import de.yurtemre.sonora.shared.library.CollectorsLedger
 import de.yurtemre.sonora.shared.model.AppSettings
+import de.yurtemre.sonora.shared.net.OnlineFeature
+import de.yurtemre.sonora.shared.net.allowsOnline
 import de.yurtemre.sonora.shared.repo.api.LibraryRepository
 import de.yurtemre.sonora.shared.repo.api.SyncOutcome
 import de.yurtemre.sonora.shared.settings.SettingsRepository
-import de.yurtemre.sonora.ui.navigation.SettingsFormatting
 import de.yurtemre.sonora.ui.navigation.Ledger
+import de.yurtemre.sonora.ui.navigation.LedgerDuplicates
+import de.yurtemre.sonora.ui.navigation.SettingsFormatting
+import de.yurtemre.sonora.ui.navigation.SettingsOnline
 import de.yurtemre.sonora.ui.navigation.SettingsTrash
 import de.yurtemre.sonora.ui.navigation.Stats
 import de.yurtemre.sonora.shared.platform.TreeUriPaths
@@ -49,7 +58,9 @@ import de.yurtemre.sonora.ui.screens.settings.SettingsRow
 import de.yurtemre.sonora.ui.screens.settings.SettingsScaffold
 import de.yurtemre.sonora.ui.screens.settings.SwitchRow
 import de.yurtemre.sonora.ui.screens.settings.settingsHeader
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
 
 /**
@@ -70,6 +81,12 @@ fun SettingsLibraryRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {}) 
     val snackbar = remember { SnackbarHostState() }
     var localSyncing by remember { mutableStateOf(false) }
     val syncing = repoSyncing || localSyncing
+    val duplicateGroups by produceState<Int?>(null, songs, settings.ledgerIgnored) {
+        value = withContext(Dispatchers.IO) {
+            val hashes = FileFingerprint.hashSameSizeCandidates(songs)
+            CollectorsLedger.duplicates(songs, hashes).count { it.key !in settings.ledgerIgnored }
+        }
+    }
 
     fun runSync() {
         if (localSyncing) return
@@ -245,6 +262,13 @@ fun SettingsLibraryRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {}) 
             onAddDelimiter = { showDelimiterDialog = true }, onAddException = { showExceptionDialog = true },
         )
         // Recently deleted: songs deleted from Folders wait here for 30 days (restore or delete for good).
+        item(key = "batch_lyrics") {
+            BatchLyricsRow(
+                songs = songs,
+                onlineLyricsAllowed = settings.allowsOnline(OnlineFeature.Lyrics),
+                onOpenOnlineSettings = { onNavigate(SettingsOnline) },
+            )
+        }
         item(key = "trash") {
             SettingsRow(
                 stringResource(R.string.fileops_trash_title), icon = Icons.Rounded.RestoreFromTrash,
@@ -266,6 +290,20 @@ fun SettingsLibraryRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {}) 
                 icon = Icons.Outlined.Analytics,
                 chevron = true,
                 onClick = { onNavigate(Stats) },
+            )
+        }
+        item(key = "duplicates") {
+            val count = duplicateGroups
+            SettingsRow(
+                title = stringResource(R.string.settings_duplicates_title),
+                subtitle = when {
+                    count == null -> null
+                    count == 0 -> stringResource(R.string.settings_duplicates_none)
+                    else -> pluralStringResource(R.plurals.settings_duplicates_count, count, count)
+                },
+                icon = Icons.Rounded.ContentCopy,
+                chevron = true,
+                onClick = { onNavigate(LedgerDuplicates) },
             )
         }
         item(key = "ledger") {
