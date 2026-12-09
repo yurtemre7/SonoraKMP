@@ -2,13 +2,17 @@ package de.yurtemre.sonora.files
 
 import de.yurtemre.sonora.shared.model.Song
 import java.io.File
+import java.io.FileInputStream
 import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import java.security.MessageDigest
 
 /**
- * Fast content fingerprint for duplicate detection: only hashes songs that share the exact same non-zero file size,
- * reading up to three 64 KiB windows (head, middle, tail) plus the byte length so unique-sized files perform zero IO.
+ * Two-stage content fingerprint for exact-file duplicate detection:
+ * 1. Unique-sized files perform zero IO.
+ * 2. Same-size candidates are pre-filtered by a fast 3-region sample hash (head, middle, tail + length).
+ * 3. Only files whose sample hashes collide are verified with a full-file SHA-256 so an "exact file copy" match
+ *    never reports a false positive when two same-size files differ outside the sampled regions.
  */
 object FileFingerprint {
     private const val CHUNK_BYTES = 64 * 1024
@@ -25,16 +29,30 @@ object FileFingerprint {
             bySize.getOrPut(size) { ArrayList() }.add(song to file)
         }
         val out = HashMap<Long, String>()
-        for (group in bySize.values) {
+        for ((size, group) in bySize) {
             if (group.size < 2) continue
-            for ((song, file) in group) {
-                fingerprint(file)?.let { out[song.id] = it }
+            if (size <= FULL_HASH_THRESHOLD) {
+                for ((song, file) in group) {
+                    fullSha256(file)?.let { out[song.id] = it }
+                }
+                continue
+            }
+            val bySample = HashMap<String, MutableList<Pair<Song, File>>>()
+            for (entry in group) {
+                val sample = sampleHash(entry.second) ?: continue
+                bySample.getOrPut(sample) { ArrayList() }.add(entry)
+            }
+            for (sampleGroup in bySample.values) {
+                if (sampleGroup.size < 2) continue
+                for ((song, file) in sampleGroup) {
+                    fullSha256(file)?.let { out[song.id] = it }
+                }
             }
         }
         return out
     }
 
-    internal fun fingerprint(file: File): String? {
+    internal fun sampleHash(file: File): String? {
         if (!file.isFile || !file.canRead()) return null
         return runCatching {
             RandomAccessFile(file, "r").use { raf ->
@@ -66,6 +84,22 @@ object FileFingerprint {
                 }
                 md.digest().joinToString("") { "%02x".format(it) }
             }
+        }.getOrNull()
+    }
+
+    internal fun fullSha256(file: File): String? {
+        if (!file.isFile || !file.canRead()) return null
+        return runCatching {
+            val md = MessageDigest.getInstance("SHA-256")
+            val buf = ByteArray(CHUNK_BYTES)
+            FileInputStream(file).use { input ->
+                while (true) {
+                    val n = input.read(buf)
+                    if (n <= 0) break
+                    md.update(buf, 0, n)
+                }
+            }
+            md.digest().joinToString("") { "%02x".format(it) }
         }.getOrNull()
     }
 }

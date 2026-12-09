@@ -36,7 +36,7 @@ class FileFingerprintTest {
 
     @Test
     fun identicalFilesShareFingerprintAndUniqueSizesAreSkipped() {
-        val bytes = ByteArray(256 * 1024) { (it % 251).toByte() }
+        val bytes = ByteArray(300 * 1024) { (it % 251).toByte() }
         val a = File(tempDir, "a.mp3").apply { writeBytes(bytes) }
         val b = File(tempDir, "different_name.mp3").apply { writeBytes(bytes) }
         val unique = File(tempDir, "unique.mp3").apply { writeBytes(ByteArray(1024) { 7 }) }
@@ -48,11 +48,28 @@ class FileFingerprintTest {
     }
 
     @Test
-    fun sameSizeDifferentMiddleContentProducesDifferentFingerprints() {
-        val bytesA = ByteArray(256 * 1024) { 1 }
-        val bytesB = bytesA.copyOf().also { it[128 * 1024] = 99 }
+    fun sameSizeDifferentMiddleContentProducesNoMatch() {
+        val bytesA = ByteArray(300 * 1024) { 1 }
+        val bytesB = bytesA.copyOf().also { it[150 * 1024] = 99 }
         val a = File(tempDir, "a.flac").apply { writeBytes(bytesA) }
         val b = File(tempDir, "b.flac").apply { writeBytes(bytesB) }
+
+        val hashes = FileFingerprint.hashSameSizeCandidates(listOf(songFor(1, a), songFor(2, b)))
+        // Sample hashes already diverge, so neither file needs full-file hashing.
+        assertTrue(hashes.isEmpty())
+    }
+
+    @Test
+    fun sameSizeDifferingOnlyOutsideSampledRegionsAreNotMatched() {
+        // 300 KiB file: sampled regions are [0..64 KiB), [118..182 KiB), and [236..300 KiB).
+        // Offset 80 KiB sits strictly between the head and middle sampled regions.
+        val bytesA = ByteArray(300 * 1024) { (it % 199).toByte() }
+        val bytesB = bytesA.copyOf().also { it[80 * 1024] = (it[80 * 1024].toInt() xor 0xFF).toByte() }
+        val a = File(tempDir, "a.flac").apply { writeBytes(bytesA) }
+        val b = File(tempDir, "b.flac").apply { writeBytes(bytesB) }
+
+        // Confirm the fast sample pre-filter collides, then full-file verification distinguishes them.
+        assertEquals(FileFingerprint.sampleHash(a), FileFingerprint.sampleHash(b))
 
         val hashes = FileFingerprint.hashSameSizeCandidates(listOf(songFor(1, a), songFor(2, b)))
         assertTrue(1L in hashes && 2L in hashes)
