@@ -13,10 +13,10 @@ built with Jetpack Compose and Material 3 Expressive, Android only.
 Website: <https://yurtemre7.github.io/SonoraKMP/>
 
 <p>
-  <img src="images/home.png" width="200" alt="Home screen with recently added albums and the mini player">
-  <img src="images/now-playing.png" width="200" alt="Now playing screen with the album sleeve and seek bar">
-  <img src="images/library.png" width="200" alt="Library screen with an album grid">
-  <img src="images/settings.png" width="200" alt="Settings screen with colour, theme and playback options">
+  <img src="images/home.png" width="200" alt="Home screen with quick stats, recommended albums, Weekly mix and the floating Shuffle all button">
+  <img src="images/now-playing.png" width="200" alt="Now playing screen with the album sleeve, vertical title and wavy seek bar">
+  <img src="images/library.png" width="200" alt="Library screen with an album grid and the mini player">
+  <img src="images/settings.png" width="200" alt="Settings screen grouped into music, app and about sections">
 </p>
 
 It has its own look, "Sleeve": flat colours, Bricolage Grotesque, sentence
