@@ -8,10 +8,10 @@ Plain HTML, CSS and vanilla JS: no framework, no build step.
 | --- | --- |
 | `index.html` | Markup. English copy is inline so the page works without JS. |
 | `styles.css` | Sleeve tokens (docs/DESIGN.md §1, §9) as flat CSS custom properties, light/dark, layout. No gradients, glows or blur. |
-| `app.js` | EN/JA dictionary, theme toggle, latest-release lookup, screenshot fallback. |
+| `app.js` | EN/JA/TR dictionary, theme toggle, latest-release lookup, screenshot fallback. |
 | `favicon.svg` | Flat Cobalt sleeve with two spines (Fog, Label). |
 | `assets/fonts/bricolage-grotesque-latin.woff2` | Bricolage Grotesque, the only family; Latin subset (see below). |
-| `assets/screenshots/` | Phone screenshots (flat typographic-sleeve SVG placeholders for now). |
+| `assets/screenshots/` | Phone screenshots (PNGs shipped in-repo). |
 
 ## Layout
 
@@ -42,16 +42,17 @@ what a screen shows, update the matching `alt*` strings in `app.js` and the
 
 ## Download button
 
-`app.js` calls `https://api.github.com/repos/yurtemre7/SonoraKMP/releases/latest`,
-picks the asset matching `/^sonora-.*\.apk$/` (preferring a universal build if
+`app.js` calls `https://api.github.com/repos/yurtemre7/SonoraKMP/releases?per_page=20`,
+picks the latest stable release (or falls back to the rolling `main-build` pre-release),
+selects the asset matching `/^sonora-.*\.apk$/` (preferring a universal build if
 several exist), shows version, size and date, and links the matching `.sha256`.
 The response is cached in `sessionStorage` for 10 minutes. Without JS, or when
 the API fails or is rate limited, both buttons keep their static href
-`https://github.com/yurtemre7/SonoraKMP/releases/latest`.
+`https://github.com/yurtemre7/SonoraKMP/releases`.
 
 ## Languages
 
-All copy lives in the `I18N` dictionary in `app.js` (`en`, `ja`). Elements use
+All copy lives in the `I18N` dictionary in `app.js` (`en`, `ja`, `tr`). Elements use
 `data-i18n` (text), `data-i18n-html` (trusted HTML from the dictionary only)
 and `data-i18n-attr="attr:key"`. The default comes from `navigator.languages`;
 a choice is stored in `localStorage` (`sonora-lang`) and sets `<html lang>`.

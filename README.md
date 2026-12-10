@@ -36,23 +36,26 @@ components. See [docs/DESIGN.md](docs/DESIGN.md).
 - Favourites, 5-star ratings, rule-based smart playlists, smart lists (recently added, never played, most played) you can
   save as playlists, and a "Dust off" section on Home
 - Statistics dashboard, a listening diary (heat grid, streaks, CSV/JSON export) and a collector's ledger that
-  reports duplicates, track gaps, missing artwork and more (read-only)
-- A weekly mix that refreshes every week from what you play, with a countdown, a "why this?" reason and one-tap save as a playlist
+  reports duplicates, track gaps, missing artwork and more — with an interactive duplicate song finder (multi-signal
+  matching with verified exact-file fingerprinting and audio-analysis checks, built-in A/B audio preview with scrubber,
+  explicit copy selection, and 30-day *Recently deleted* trash)
+- A weekly mix that refreshes every week from what you play, with a countdown, a "why this?" reason and one-tap save as a playlist, plus a floating **Shuffle all** button on Home (hidden while playing)
 - Edit tags for one song or a batch, with optional cover embedding from a local image; look up an album online
   (MusicBrainz) and optionally embed its Cover Art Archive cover or save it as `folder.jpg` (opt-in, nothing is written
   until you confirm)
 - Synced `.lrc` and plain `.txt` lyrics (word-level highlight for enhanced LRC), or lyrics embedded in the file's tags
-  (including synced ID3 `SYLT`); share a single lyric line as a card image
+  (including synced ID3 `SYLT`); share a single lyric line as a card image; opt-in single-song and batch lyrics
+  fetching from LRCLIB (*Settings → Library*)
 - Cue points and liner notes per song, and embedded chapters in Song info
 - Album "record mode" with Side A and B; CUE sheets as virtual tracks (Beta, off by default)
 
 **Playback**
 - Background playback with notification, lock-screen and headset controls (double and triple press can be remapped)
-- Gapless playback, ReplayGain (track or album) with a preamp and limiter, a computed loudness fallback for untagged
+- Gapless playback, ReplayGain (track or album) with a preamp and soft-knee limiter, a computed loudness fallback for untagged
   songs (scanned while charging and idle), smooth play/pause fades, skip silence, and an optional fade between songs
   (an overlapping crossfade is available as an experimental setting, off by default)
-- Equalizer with presets, a parametric EQ with AutoEQ-format import and export (no bundled profiles), headphone
-  crossfeed and per-output audio profiles; speed and pitch presets from slowed to nightcore
+- Equalizer with presets, a parametric EQ with AutoEQ-format import and export (no bundled profiles), loudness-preserving
+  headphone crossfeed, tail limiter and per-output audio profiles; speed and pitch presets from slowed to nightcore
 - Sleep timer with "finish this song", stop after a number of songs or at the end of the album, and a fade-out
 - Remembers the position of long tracks; quick settings tile; Now Playing with configurable action buttons and backdrops
 - Tempo (BPM) and energy estimated on the device while charging and idle, for BPM and energy smart-playlist rules and
@@ -80,7 +83,8 @@ components. See [docs/DESIGN.md](docs/DESIGN.md).
   encrypted, one-way pairing as Device sync, but only that playlist's song files are served, with a sleeve card
   (title, note, from). The receiver sees a confirm screen first and nothing is written until they tap Receive; the
   songs land in `Mixtapes/<playlist>/` and one new playlist is added
-- Light, dark and pitch-black themes; Material You, album-art or custom colours
+- Light, dark and true-black AMOLED themes (to help save battery on OLED displays); Sleeve, **Greenery** botanical
+  green, Material You, album-art or custom colours
 - English, Japanese and Turkish, with a per-app language setting
 - Updates itself from GitHub releases, with checksum verification and a
   choice of channel: Stable, Pre-release or Main

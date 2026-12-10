@@ -5,9 +5,9 @@
   var REPO = 'yurtemre7/SonoraKMP';
   var API = 'https://api.github.com/repos/' + REPO + '/releases?per_page=20';
   var FALLBACK = 'https://github.com/' + REPO + '/releases';
-  var NIGHTLY_PAGE = 'https://github.com/' + REPO + '/releases/tag/nightly';
+  var MAIN_BUILD_PAGE = 'https://github.com/' + REPO + '/releases/tag/main-build';
   var APK_RE = /^sonora-.*\.apk$/i;
-  var CACHE_KEY = 'sonora-release-v2';
+  var CACHE_KEY = 'sonora-release-v3';
   var CACHE_TTL = 10 * 60 * 1000;
 
   var I18N = {
@@ -30,38 +30,40 @@
       gLib: "Library",
       gPlay: "Playback",
       gYours: "Yours",
-      f1t: "Local library and folder sync",
-      f1d: "Point SonoraKMP at your music folders. Files are never copied, and re-scans skip anything unchanged.",
-      f8t: "Playlists and M3U",
-      f8d: "Drag to reorder, swipe to remove, and import or export standard M3U files.",
-      f9t: "Favourites and history",
-      f9d: "Heart what you love and find what you played last night in one tap.",
-      f10t: "Listening stats",
-      f10d: "Total time, top songs, artists and albums and your busiest day, all worked out on your phone.",
-      f2t: "Background playback",
-      f2d: "Keeps playing with the screen off, with full controls in the notification and on the lock screen.",
-      f17t: "Gapless",
-      f17d: "Live albums and DJ mixes play straight through, with no gap between tracks.",
-      f5t: "ReplayGain",
-      f5d: "Track or album levelling, so loud and quiet records sit at the same volume.",
-      f6t: "Synced lyrics",
-      f6d: "Reads .lrc and .txt files next to your songs. Lines follow along, and a tap jumps to that moment.",
-      f4t: "Equalizer, speed and pitch",
-      f4d: "A multi-band EQ with presets, plus one-tap moods from Super Slowed to Nightcore.",
-      f7t: "Sleep timer",
-      f7d: "Pick a preset or your own time, or stop after this song, with a gentle fade at the end.",
-      f13t: "Home screen widget",
-      f13d: "See what’s playing and control it without opening the app.",
+      f1t: "Local library and folder browser",
+      f1d: "Point SonoraKMP at your music folders, exclude folders or short tracks, browse by folder, and rename, move or delete songs with a 30-day Recently deleted trash.",
+      f8t: "Playlists, smart playlists and M3U",
+      f8d: "Drag to reorder, rate songs 1 to 5 stars, build live rule-based smart playlists (including BPM and energy), and import or export M3U files.",
+      f9t: "Favourites, diary and weekly mix",
+      f9d: "Heart your favourites, browse a yearly listening diary and stats dashboard, and get a local weekly mix with a “why this?” note.",
+      f10t: "Collector’s ledger and duplicate finder",
+      f10d: "Spot duplicates, track gaps, split albums and missing art. Compare duplicate copies with built-in A/B audio preview and choose which files to delete.",
+      f18t: "Tag editor and online lookup",
+      f18d: "Edit single or batch tags and embed local covers, or opt in to look up albums and cover art from MusicBrainz and Cover Art Archive.",
+      f2t: "Background playback and controls",
+      f2d: "Keeps playing with the screen off, with lock-screen controls, remappable headset multi-press actions, a quick settings tile and a wake-up alarm.",
+      f17t: "Gapless and broad format support",
+      f17d: "Play live albums and mixes without gaps across MP3, FLAC, Opus, WAV, AIFF and an LGPL FFmpeg fallback for ALAC, AC-3, DTS and TrueHD.",
+      f5t: "ReplayGain, loudness and tempo analysis",
+      f5d: "Track or album levelling with a soft-knee limiter, plus on-device EBU R128 loudness, BPM and energy analysis while charging and idle.",
+      f6t: "Synced lyrics and batch fetch",
+      f6d: "Reads .lrc, .txt and embedded ID3 SYLT lyrics with word-level highlight and lyric cards, plus opt-in single or batch lyrics fetching from LRCLIB.",
+      f4t: "Parametric EQ, crossfeed and output profiles",
+      f4d: "10-band parametric EQ with AutoEQ import/export, loudness-preserving headphone crossfeed, per-output profiles, and speed and pitch moods.",
+      f7t: "Sleep timer and cue points",
+      f7d: "Stop after a timer, a track count or the end of the album with a gentle fade, remember position on long tracks and set per-song cue points.",
+      f13t: "Wi-Fi Jam, visualizer and home widget",
+      f13d: "Play the same queue in sync on up to 8 phones over Wi-Fi with a QR code, enable a real FFT visualizer on Now Playing, or control playback from the home widget.",
       f16t: "Private by design",
-      f16d: "No account, no analytics, no uploads. SonoraKMP only talks to GitHub, for the changelog and updates.",
-      f11t: "Backup and restore",
-      f11d: "Move playlists, favourites, stats and settings to a new phone with one JSON file.",
-      f14t: "English and Japanese",
+      f16d: "No account, no analytics, no uploads. Optional online features for lyrics, tags and cover art are off by default; only the GitHub update check is on.",
+      f11t: "Backup, Device sync and mixtapes",
+      f11d: "Move playlists, favourites, stats and settings with one JSON file, or send your library or a gift mixtape to another phone over encrypted Wi-Fi.",
+      f14t: "English, Japanese and Turkish",
       f14d: "Follows your system language, or pick one in Settings.",
-      f12t: "Your colours",
-      f12d: "Sleeve by default, or Material You, colours from the album art, your own accent and pitch black.",
+      f12t: "Your colours and AMOLED black",
+      f12d: "Sleeve, Greenery, Material You, album-art colours, custom accents and true-black AMOLED mode to help save battery on OLED displays.",
       f15t: "Updates from GitHub",
-      f15d: "SonoraKMP checks GitHub releases and installs the right build for your device. No store needed.",
+      f15d: "SonoraKMP verifies checksums and updates itself from GitHub releases across Stable, Pre-release and Main channels. No store needed.",
       scrTitle: "How it looks",
       altHome: "SonoraKMP home screen with recently added albums and the mini player",
       altNow: "Now Playing screen with the song title running up the left edge beside the album sleeve",
@@ -89,8 +91,8 @@
       relDetail: "{file}, {size}.",
       relSha: "SHA-256 checksum",
       relError: "Couldn’t reach GitHub just now. The button opens the releases page.",
-      nightly: "Nightly builds",
-      relNightly: "No stable release yet. Nightly builds of the latest code are available.",
+      mainBuild: "Main builds",
+      relMainBuild: "No stable release yet. Main builds of the latest code are available.",
       relNone: "No release yet. Follow the releases page for the first build."
     },
     ja: {
@@ -112,38 +114,40 @@
       gLib: "ライブラリ",
       gPlay: "再生",
       gYours: "あなたのデータ",
-      f1t: "ローカルライブラリとフォルダ同期",
-      f1d: "音楽フォルダを指定するだけ。ファイルがコピーされることはなく、再スキャンでは変更のないファイルを飛ばします。",
-      f8t: "プレイリストと M3U",
-      f8d: "ドラッグで並べ替え、スワイプで削除。一般的な M3U ファイルの読み込みと書き出しにも対応しています。",
-      f9t: "お気に入りと再生履歴",
-      f9d: "好きな曲にはハートを。昨夜聴いたあの曲も、履歴からすぐに見つかります。",
-      f10t: "再生統計",
-      f10d: "合計再生時間、よく聴く曲・アーティスト・アルバム、いちばん聴いた日まで。集計はすべて端末の中で行います。",
-      f2t: "バックグラウンド再生",
-      f2d: "画面を消しても再生はそのまま。通知やロック画面からすべて操作できます。",
-      f17t: "ギャップレス再生",
-      f17d: "ライブ盤や DJ ミックスも、曲間に途切れなくそのまま流れます。",
-      f5t: "ReplayGain",
-      f5d: "トラック単位・アルバム単位で音量をそろえるので、曲ごとの音量差を気にせず聴けます。",
-      f6t: "歌詞の同期表示",
-      f6d: "曲と同じフォルダにある .lrc / .txt ファイルを読み込みます。再生に合わせて歌詞が進み、行をタップするとその位置へ移動します。",
-      f4t: "イコライザー・速度・ピッチ",
-      f4d: "プリセット付きのマルチバンドイコライザーに加えて、Super Slowed から Nightcore までワンタップで切り替えられます。",
-      f7t: "スリープタイマー",
-      f7d: "プリセットや好きな時間で設定でき、「この曲が終わったら停止」も選べます。最後はゆっくりフェードアウトします。",
-      f13t: "ホーム画面ウィジェット",
-      f13d: "アプリを開かなくても、再生中の曲の確認や操作ができます。",
+      f1t: "ローカルライブラリとフォルダブラウザ",
+      f1d: "音楽フォルダの指定や除外、短い曲のスキップ、フォルダ単位の閲覧に対応。曲名の変更・移動・削除（30 日間の「最近削除した項目」）もできます。",
+      f8t: "プレイリスト・スマートプレイリスト・M3U",
+      f8d: "ドラッグでの並べ替え、5 段階評価、BPM やエネルギーも使える自動更新スマートプレイリスト、M3U の読み込み・書き出しに対応しています。",
+      f9t: "お気に入り・再生日記・週間ミックス",
+      f9d: "お気に入り登録、年間の再生日記と統計ダッシュボード、ローカルデータで作る「選んだ理由」付きの週間ミックスを楽しめます。",
+      f10t: "コレクター台帳と重複曲の整理",
+      f10d: "重複曲やトラック欠番、分割アルバム、カバー欠落を一覧表示。重複候補はアプリ内で聴き比べて、削除するファイルを自分で選べます。",
+      f18t: "タグ編集とオンライン検索",
+      f18d: "単曲・一括のタグ編集とローカル画像の埋め込みに対応。希望すれば MusicBrainz や Cover Art Archive からアルバム情報とカバーも取得できます。",
+      f2t: "バックグラウンド再生と操作",
+      f2d: "画面を消しても再生を継続。ロック画面操作、ヘッドセット複数回押しの割り当て、クイック設定タイル、目覚ましアラームを備えています。",
+      f17t: "ギャップレス再生と幅広い形式",
+      f17d: "ライブ盤やミックスを途切れなく再生。MP3・FLAC・Opus・WAV・AIFF に加え、LGPL 版 FFmpeg により ALAC・AC-3・DTS・TrueHD も再生できます。",
+      f5t: "ReplayGain・ラウドネス・テンポ解析",
+      f5d: "ソフトニーリミッター付きのトラック／アルバム音量揃えに加え、充電中のアイドル時に端末内で EBU R128 音量・BPM・エネルギーを解析します。",
+      f6t: "同期歌詞と一括取得",
+      f6d: ".lrc / .txt や埋め込み ID3 SYLT の歌詞表示、単語単位のハイライト、歌詞カード共有に加え、LRCLIB からの単曲・一括取得（オプトイン）に対応しています。",
+      f4t: "パラメトリック EQ・クロスフィード・出力プロファイル",
+      f4d: "AutoEQ の入出力に対応した 10 バンドパラメトリック EQ、音量を保つヘッドホン用クロスフィード、出力ごとのプロファイル、速度・ピッチ変更が使えます。",
+      f7t: "スリープタイマーとキューポイント",
+      f7d: "時間・曲数・アルバム終了での停止とフェードアウト、長尺トラックの再生位置記憶、曲ごとのキューポイント設定に対応しています。",
+      f13t: "Wi-Fi Jam・ビジュアライザー・ウィジェット",
+      f13d: "同じ Wi-Fi 上で最大 8 台の端末と QR コードで同時再生。再生画面のリアルタイム FFT ビジュアライザーやホーム画面ウィジェットも備えています。",
       f16t: "プライバシーを最優先に",
-      f16d: "アカウント不要、トラッキングなし、アップロードなし。通信するのは、更新履歴とアップデートの確認で GitHub にアクセスするときだけです。",
-      f11t: "バックアップと復元",
-      f11d: "プレイリスト・お気に入り・統計・設定を、JSON ファイル 1 つで新しい端末へ引き継げます。",
-      f14t: "英語・日本語に対応",
+      f16d: "アカウント不要、トラッキングなし、アップロードなし。歌詞・タグ・カバーのオンライン機能は初期設定でオフ。既定で通信するのは GitHub の更新確認だけです。",
+      f11t: "バックアップ・端末間同期・ミックステープ",
+      f11d: "プレイリストや統計を JSON 1 つで移行できるほか、暗号化された Wi-Fi 経由でライブラリ同期やミックステープの送信ができます。",
+      f14t: "英語・日本語・トルコ語に対応",
       f14d: "システムの言語に合わせて表示します。設定から切り替えることもできます。",
-      f12t: "好きな色で",
-      f12d: "標準の Sleeve のほか、Material You、アルバムアートの色、好きなアクセントカラー、真っ黒な画面から選べます。",
+      f12t: "好きな色と AMOLED ブラック",
+      f12d: "Sleeve、Greenery、Material You、アルバムアートの色、カスタムアクセント、OLED 画面の省電力にも役立つ純黒 AMOLED モードから選べます。",
       f15t: "GitHub からアップデート",
-      f15d: "GitHub のリリースを確認し、お使いの端末に合ったビルドをインストールします。ストアは必要ありません。",
+      f15d: "チェックサムを検証し、Stable・Pre-release・Main の各チャンネルからアプリ内で更新できます。ストアは必要ありません。",
       scrTitle: "アプリの画面",
       altHome: "最近追加したアルバムとミニプレーヤーが表示された SonoraKMP のホーム画面",
       altNow: "アルバムジャケットの左側に曲名が縦に並ぶ再生画面",
@@ -171,9 +175,93 @@
       relDetail: "{file}（{size}）",
       relSha: "SHA-256 チェックサム",
       relError: "GitHub に接続できませんでした。ボタンからはリリース一覧を開けます。",
-      nightly: "ナイトリービルド",
-      relNightly: "安定版はまだありません。最新コードのナイトリービルドを利用できます。",
+      mainBuild: "Main ビルド",
+      relMainBuild: "安定版はまだありません。最新コードの Main ビルドを利用できます。",
       relNone: "まだリリースはありません。最初のビルドはリリース一覧で公開されます。"
+    },
+    tr: {
+      title: "SonoraKMP: sahip olduğun müziği çal",
+      metaDescription: "SonoraKMP, telefonundaki müzik dosyalarını çalan gizlilik odaklı bir Android müzik çalardır. Hesap yok, analiz yok, yükleme yok.",
+      skip: "İçeriğe geç",
+      navLabel: "Ana menü",
+      navFeatures: "Özellikler",
+      navScreens: "Ekranlar",
+      navDownload: "İndir",
+      langLabel: "Dil",
+      themeLabel: "Koyu tema",
+      heroTitle: "Sahip olduğun müziği çal.",
+      heroLede: "SonoraKMP, telefonundaki müzik dosyalarını çalan bir Android müzik çalardır. Hesap yok, analiz yok, yükleme yok.",
+      download: "Android için indir",
+      github: "GitHub kaynak kodu",
+      releaseFallback: "MIT Lisansı altında ücretsiz ve açık kaynaklıdır.",
+      featTitle: "Neler yapar",
+      gLib: "Kitaplık",
+      gPlay: "Oynatma",
+      gYours: "Senin verilerin",
+      f1t: "Yerel kitaplık ve klasör gezgini",
+      f1d: "Müzik klasörlerini seç, istemediğin klasörleri veya kısa parçaları hariç tut, klasörlere göre göz at ve şarkıları 30 günlük Son silinenler çöpüyle yeniden adlandır, taşı veya sil.",
+      f8t: "Çalma listeleri, akıllı listeler ve M3U",
+      f8d: "Sürükleyerek sırala, şarkılara 1–5 yıldız ver, BPM ve enerji dahil kural tabanlı akıllı listeler oluştur ve M3U dosyalarını içe/dışa aktar.",
+      f9t: "Favoriler, günlük ve haftalık karışım",
+      f9d: "Favorilerini işaretle, yıllık dinleme günlüğü ve istatistik panosuna bak, yerel verilerinle “neden bu?” notlu haftalık karışım al.",
+      f10t: "Koleksiyon defteri ve kopya bulucu",
+      f10d: "Yinelenen şarkıları, eksik parçaları, bölünmüş albümleri ve eksik kapakları gör. Kopyaları dahili A/B önizlemeyle dinleyip hangisinin silineceğini kendin seç.",
+      f18t: "Etiket düzenleyici ve çevrimiçi arama",
+      f18d: "Tekli veya toplu etiket düzenle, yerel kapak göm veya istersen MusicBrainz ve Cover Art Archive üzerinden albüm bilgisi ve kapak ara.",
+      f2t: "Arka planda oynatma ve kontroller",
+      f2d: "Ekran kapalıyken çalmaya devam eder; kilit ekranı kontrolleri, özelleştirilebilir kulaklık çoklu basma tuşları, hızlı ayar kutucuğu ve uyandırma alarmı sunar.",
+      f17t: "Aralıksız oynatma ve geniş format desteği",
+      f17d: "Canlı albümleri ve miksleri boşluksuz çalar. MP3, FLAC, Opus, WAV ve AIFF’in yanında LGPL FFmpeg desteğiyle ALAC, AC-3, DTS ve TrueHD açar.",
+      f5t: "ReplayGain, ses yüksekliği ve tempo analizi",
+      f5d: "Yumuşak sınırlayıcılı parça/albüm ses dengeleme ve şarjda boşta beklerken cihaz içi EBU R128 ses yüksekliği, BPM ve enerji analizi.",
+      f6t: "Eşzamanlı şarkı sözleri ve toplu indirme",
+      f6d: ".lrc, .txt ve gömülü ID3 SYLT sözleri, kelime vurgusu ve söz kartı paylaşımı; ayrıca isteğe bağlı tekli veya toplu LRCLIB söz indirme.",
+      f4t: "Parametrik EQ, crossfeed ve çıkış profilleri",
+      f4d: "AutoEQ içe/dışa aktarmalı 10 bant parametrik EQ, ses seviyesini koruyan kulaklık crossfeed’i, çıkışa özel profiller ve hız/perde modları.",
+      f7t: "Uyku zamanlayıcısı ve işaret noktaları",
+      f7d: "Süre, şarkı sayısı veya albüm sonunda yumuşak kısılmayla durdur, uzun parçalarda kaldığın yeri hatırla ve şarkı içi işaret noktaları ekle.",
+      f13t: "Wi-Fi Jam, görselleştirici ve widget",
+      f13d: "Aynı Wi-Fi’da QR kodla 8 telefona kadar eşzamanlı çal, Şimdi Çalıyor’da gerçek FFT görselleştirici aç veya ana ekran widget’ıyla kontrol et.",
+      f16t: "Tasarımı gereği gizli",
+      f16d: "Hesap yok, analiz yok, yükleme yok. Şarkı sözü, etiket ve kapak için çevrimiçi özellikler varsayılan olarak kapalıdır; yalnızca GitHub güncelleme denetimi açıktır.",
+      f11t: "Yedekleme, Cihaz eşitleme ve kaset",
+      f11d: "Listeleri, favorileri, istatistikleri ve ayarları tek JSON dosyasıyla taşı ya da kitaplığını veya hediye bir çalma listesini şifreli Wi-Fi üzerinden gönder.",
+      f14t: "İngilizce, Japonca ve Türkçe",
+      f14d: "Sistem dilini takip eder veya Ayarlar’dan seçebilirsin.",
+      f12t: "Renklerin ve AMOLED siyahı",
+      f12d: "Sleeve, Greenery, Material You, albüm kapağı renkleri, özel vurgular ve OLED ekranlarda pil tasarrufuna yardımcı tam siyah AMOLED modu.",
+      f15t: "GitHub’dan güncellemeler",
+      f15d: "SonoraKMP sağlama toplamlarını doğrular ve Stable, Pre-release veya Main kanallarıyla GitHub sürümlerinden kendi güncellenir. Mağaza gerekmez.",
+      scrTitle: "Nasıl görünür",
+      altHome: "Son eklenen albümler ve mini çalarla SonoraKMP ana ekranı",
+      altNow: "Albüm kapağının sol kenarında şarkı adının yer aldığı Şimdi Çalıyor ekranı",
+      altLib: "Filtre çipleriyle albüm ızgarasını gösteren Kitaplık ekranı",
+      altSet: "Renk, tema ve oynatma seçeneklerinin yer aldığı Ayarlar ekranı",
+      capHome: "Ana ekran",
+      capNow: "Şimdi Çalıyor",
+      capLib: "Kitaplık",
+      capSet: "Ayarlar",
+      dlTitle: "İndir",
+      dlBody: "GitHub’dan APK’yı indir ve telefonunda aç. Android bir kez tarayıcıdan kuruluma izin vermeni isteyebilir. Sonrasında SonoraKMP kendini uygulama içinden günceller.",
+      downloadApk: "APK indir",
+      allReleases: "Tüm sürümler",
+      dlReq: "Android 7.0 veya üzeri gerekir.",
+      footLicense: "SonoraKMP, <a href=\"https://github.com/yurtemre7/SonoraKMP/blob/main/LICENSE\">MIT Lisansı</a> ile yayınlanan ücretsiz ve açık kaynaklı bir yazılımdır.",
+      footSource: "Kaynak kodu",
+      footReleases: "Sürümler",
+      footIssues: "Sorun bildir",
+      footPrivacy: "Bu site çerez veya izleme kullanmaz. Yalnızca en son sürüm için GitHub’a sorar.",
+      relVersion: "Sürüm {v}",
+      relSize: "{size}",
+      relDate: "{date} tarihinde yayınlandı",
+      relJoin: ", ",
+      relEnd: ".",
+      relDetail: "{file}, {size}.",
+      relSha: "SHA-256 sağlama toplamı",
+      relError: "Şu anda GitHub’a ulaşılamadı. Düğme sürümler sayfasını açar.",
+      mainBuild: "Main derlemeleri",
+      relMainBuild: "Henüz kararlı sürüm yok. En son kodun Main derlemeleri mevcut.",
+      relNone: "Henüz sürüm yok. İlk derleme için sürümler sayfasını takip et."
     }
   };
 
@@ -200,11 +288,12 @@
   /* ---------- Language ---------- */
   function detectLang() {
     var saved = store('local', 'sonora-lang');
-    if (saved === 'en' || saved === 'ja') return saved;
+    if (saved === 'en' || saved === 'ja' || saved === 'tr') return saved;
     var langs = navigator.languages || [navigator.language || 'en'];
     for (var i = 0; i < langs.length; i++) {
       var l = String(langs[i]).toLowerCase();
       if (l.indexOf('ja') === 0) return 'ja';
+      if (l.indexOf('tr') === 0) return 'tr';
       if (l.indexOf('en') === 0) return 'en';
     }
     return 'en';
@@ -273,7 +362,8 @@
   function formatDate(iso) {
     if (!iso) return '';
     try {
-      return new Intl.DateTimeFormat(lang === 'ja' ? 'ja-JP' : 'en', { year: 'numeric', month: 'short', day: 'numeric' })
+      var locale = lang === 'ja' ? 'ja-JP' : (lang === 'tr' ? 'tr-TR' : 'en');
+      return new Intl.DateTimeFormat(locale, { year: 'numeric', month: 'short', day: 'numeric' })
         .format(new Date(iso));
     } catch (e) { return iso.slice(0, 10); }
   }
@@ -314,16 +404,16 @@
       if (meta) meta.textContent = releaseFailed ? t('relError') : t('releaseFallback');
       return;
     }
-    if (release.none || release.nightly) {
-      // No stable release: point at the nightly pre-release page (or all releases), never at a 404.
+    if (release.none || release.mainBuild) {
+      // No stable release: point at the rolling main-build pre-release page (or all releases), never at a 404.
       buttons.forEach(function (b) {
         if (!b) return;
-        b.href = release.nightly ? NIGHTLY_PAGE : FALLBACK;
+        b.href = release.mainBuild ? MAIN_BUILD_PAGE : FALLBACK;
         b.removeAttribute('download');
         var label = b.querySelector('[data-i18n]');
-        if (label && release.nightly) label.textContent = t('nightly');
+        if (label && release.mainBuild) label.textContent = t('mainBuild');
       });
-      if (meta) meta.textContent = release.nightly ? t('relNightly') : t('relNone');
+      if (meta) meta.textContent = release.mainBuild ? t('relMainBuild') : t('relNone');
       if (detail) detail.textContent = '';
       return;
     }
@@ -374,10 +464,10 @@
       .then(function (list) {
         if (!Array.isArray(list)) return;
         var stable = list.filter(function (x) { return !x.draft && !x.prerelease; })[0];
-        var nightly = list.filter(function (x) { return x.tag_name === 'nightly'; })[0];
-        // No stable release yet: fall back to the rolling nightly pre-release, else all releases.
-        var json = stable || (nightly ? { nightly: true } : { none: true });
-        release = (json.none || json.nightly) ? json : parseRelease(json);
+        var mainBuild = list.filter(function (x) { return x.tag_name === 'main-build'; })[0];
+        // No stable release yet: fall back to the rolling main-build pre-release, else all releases.
+        var json = stable || (mainBuild ? { mainBuild: true } : { none: true });
+        release = (json.none || json.mainBuild) ? json : parseRelease(json);
         store('session', CACHE_KEY, JSON.stringify({ at: Date.now(), release: release }));
         renderRelease();
       })
