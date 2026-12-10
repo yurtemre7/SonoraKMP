@@ -101,13 +101,12 @@ AAB with `-Psonora.versionName=1.4.0`, creates the tag `v1.4.0`, and publishes a
 git-cliff since the previous `v*` tag. Versions containing `-` are marked as pre-releases. Pushing
 a version whose tag already exists fails. Other pushes to `main` don't release anything.
 
-### Nightly builds
+### Main builds
 
-The **Nightly** workflow builds `main` every night at 03:17 UTC (skipped if nothing changed) and
-replaces the rolling **nightly** pre-release with `sonora-<next>-nightly.<date>.apk` and its
-checksum. Nightlies are signed with the release key, so they install over a release, and they are
-never offered by the in-app updater. Run it by hand from **Actions → Nightly** (tick `force` to
-rebuild an unchanged `main`).
+Every push or merge to `main` runs the **Main build** workflow (`.github/workflows/main-release.yml`),
+which replaces the rolling **main-build** pre-release with a fresh signed APK and checksum. Main builds
+are untested and **highly unstable for daily use**; they install over a regular release and are offered
+in-app only when the **Main** update channel is selected. Run it by hand from **Actions → Main build**.
 
 `versionCode` is derived from the version name in `androidApp/build.gradle.kts`:
 
