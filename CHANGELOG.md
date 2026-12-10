@@ -4,10 +4,24 @@ All notable changes to SonoraKMP. Generated from Conventional Commits.
 
 ## Unreleased
 
-Most of the changes below were built and tested in CI only and have not been checked on a device. Features marked
-experimental or beta are off by default.
+### Features
+
+- **library:** Batch lyrics fetching from LRCLIB in *Settings › Library* (opt-in, respects the *Online features › Lyrics* gate and 1 req/s rate limit, runs in the background while navigating away, with live progress and a Stop button)
+- **library:** Interactive duplicate song finder (*Settings › Library › Find duplicate songs* and Collector's ledger): multi-signal matching combining verified full-file SHA-256 fingerprinting (for byte-identical copies even if renamed or retagged) with metadata, duration and on-device loudness/tempo/energy checks; built-in A/B audio preview with scrubber, explicit copy choice, "Not a duplicate" ignore and 30-day *Recently deleted* trash
+- **ui:** Greenery botanical green theme (*Settings › Appearance*)
+- **home:** Floating **Shuffle all** button on Home replacing the Shuffle and Scan tiles; hides on bottom-page navigation and disappears instantly when playback starts
+
+### Fixes
+
+- **ui:** True-black AMOLED dark mode overrides (`surfaceVariant`, `surfaceTint`, neutral dynamic AMOLED) and a battery-saving note for OLED displays
+- **release:** Sort generated changelogs newest first with commit dates
+
+## 1.30.0 - 2026-12-08
 
 ### Features
+
+- **update:** Rename the Nightly update channel to **Main** and publish a fresh signed `main-build` APK on every push to `main` (marked highly unstable for daily use)
+- **audio:** Loudness-preserving headphone crossfeed, tail limiter, output profile deduplication and clearer EQ UI
 
 - **playlists:** Rule-based smart playlists (artist, genre, year, rating, play count, last played, date added, format, sample rate, favorite; match all or any) that update live, and a 5-star rating in the song menu
 - **playlists:** M3U export can write paths relative to the music folder (Settings › Library, on by default); import matches relative entries by folder

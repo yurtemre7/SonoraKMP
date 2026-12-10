@@ -42,6 +42,7 @@
     <div class="lang" role="group" aria-label="Language" data-i18n-attr="aria-label:langLabel">
       <button type="button" data-lang="en" aria-pressed="true">EN</button>
       <button type="button" data-lang="ja" aria-pressed="false" lang="ja">日本語</button>
+      <button type="button" data-lang="tr" aria-pressed="false" lang="tr">TR</button>
     </div>
     <button type="button" class="theme-toggle" id="theme-toggle" aria-pressed="false" aria-label="Dark theme" data-i18n-attr="aria-label:themeLabel">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path class="sun" d="M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM12 1v3M12 20v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M1 12h3M20 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/><path class="moon" d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
@@ -56,11 +57,11 @@
         <li class="spine spine-cobalt" style="--h:78%;--i:0"><span>Gapless</span></li>
         <li class="spine spine-fog" style="--h:88%;--i:1"><span>Synced lyrics</span></li>
         <li class="spine spine-ink" style="--h:100%;--i:2"><span>SonoraKMP</span></li>
-        <li class="spine spine-label" style="--h:84%;--i:3"><span>ReplayGain</span></li>
-        <li class="spine spine-moss" style="--h:92%;--i:4"><span>Home widget</span></li>
-        <li class="spine spine-cobalt" style="--h:72%;--i:5"><span>Sleep timer</span></li>
-        <li class="spine spine-ink" style="--h:80%;--i:6"><span>M3U playlists</span></li>
-        <li class="spine spine-fog" style="--h:68%;--i:7"><span>Equalizer</span></li>
+        <li class="spine spine-label" style="--h:84%;--i:3"><span>Parametric EQ</span></li>
+        <li class="spine spine-moss" style="--h:92%;--i:4"><span>Greenery</span></li>
+        <li class="spine spine-cobalt" style="--h:72%;--i:5"><span>Wi-Fi Jam</span></li>
+        <li class="spine spine-ink" style="--h:80%;--i:6"><span>ReplayGain</span></li>
+        <li class="spine spine-fog" style="--h:68%;--i:7"><span>Duplicates</span></li>
       </ul>
       <div class="hero-copy">
         <h1 id="hero-title" data-i18n="heroTitle">Play the music you own.</h1>
@@ -86,32 +87,33 @@
       <div class="group">
         <h3 data-i18n="gLib">Library</h3>
         <dl>
-          <div><dt data-i18n="f1t">Local library and folder sync</dt><dd data-i18n="f1d">Point SonoraKMP at your music folders. Files are never copied, and re-scans skip anything unchanged.</dd></div>
-          <div><dt data-i18n="f8t">Playlists and M3U</dt><dd data-i18n="f8d">Drag to reorder, swipe to remove, and import or export standard M3U files.</dd></div>
-          <div><dt data-i18n="f9t">Favourites and history</dt><dd data-i18n="f9d">Heart what you love and find what you played last night in one tap.</dd></div>
-          <div><dt data-i18n="f10t">Listening stats</dt><dd data-i18n="f10d">Total time, top songs, artists and albums and your busiest day, all worked out on your phone.</dd></div>
+          <div><dt data-i18n="f1t">Local library and folder browser</dt><dd data-i18n="f1d">Point SonoraKMP at your music folders, exclude folders or short tracks, browse by folder, and rename, move or delete songs with a 30-day Recently deleted trash.</dd></div>
+          <div><dt data-i18n="f8t">Playlists, smart playlists and M3U</dt><dd data-i18n="f8d">Drag to reorder, rate songs 1 to 5 stars, build live rule-based smart playlists (including BPM and energy), and import or export M3U files.</dd></div>
+          <div><dt data-i18n="f9t">Favourites, diary and weekly mix</dt><dd data-i18n="f9d">Heart your favourites, browse a yearly listening diary and stats dashboard, and get a local weekly mix with a "why this?" note.</dd></div>
+          <div><dt data-i18n="f10t">Collector’s ledger and duplicate finder</dt><dd data-i18n="f10d">Spot duplicates, track gaps, split albums and missing art. Compare duplicate copies with built-in A/B audio preview and choose which files to delete.</dd></div>
+          <div><dt data-i18n="f18t">Tag editor and online lookup</dt><dd data-i18n="f18d">Edit single or batch tags and embed local covers, or opt in to look up albums and cover art from MusicBrainz and Cover Art Archive.</dd></div>
         </dl>
       </div>
       <div class="group">
         <h3 data-i18n="gPlay">Playback</h3>
         <dl>
-          <div><dt data-i18n="f2t">Background playback</dt><dd data-i18n="f2d">Keeps playing with the screen off, with full controls in the notification and on the lock screen.</dd></div>
-          <div><dt data-i18n="f17t">Gapless</dt><dd data-i18n="f17d">Live albums and DJ mixes play straight through, with no gap between tracks.</dd></div>
-          <div><dt data-i18n="f5t">ReplayGain</dt><dd data-i18n="f5d">Track or album levelling, so loud and quiet records sit at the same volume.</dd></div>
-          <div><dt data-i18n="f6t">Synced lyrics</dt><dd data-i18n="f6d">Reads .lrc and .txt files next to your songs. Lines follow along, and a tap jumps to that moment.</dd></div>
-          <div><dt data-i18n="f4t">Equalizer, speed and pitch</dt><dd data-i18n="f4d">A multi-band EQ with presets, plus one-tap moods from Super Slowed to Nightcore.</dd></div>
-          <div><dt data-i18n="f7t">Sleep timer</dt><dd data-i18n="f7d">Pick a preset or your own time, or stop after this song, with a gentle fade at the end.</dd></div>
-          <div><dt data-i18n="f13t">Home screen widget</dt><dd data-i18n="f13d">See what’s playing and control it without opening the app.</dd></div>
+          <div><dt data-i18n="f2t">Background playback and controls</dt><dd data-i18n="f2d">Keeps playing with the screen off, with lock-screen controls, remappable headset multi-press actions, a quick settings tile and a wake-up alarm.</dd></div>
+          <div><dt data-i18n="f17t">Gapless and broad format support</dt><dd data-i18n="f17d">Play live albums and mixes without gaps across MP3, FLAC, Opus, WAV, AIFF and an LGPL FFmpeg fallback for ALAC, AC-3, DTS and TrueHD.</dd></div>
+          <div><dt data-i18n="f5t">ReplayGain, loudness and tempo analysis</dt><dd data-i18n="f5d">Track or album levelling with a soft-knee limiter, plus on-device EBU R128 loudness, BPM and energy analysis while charging and idle.</dd></div>
+          <div><dt data-i18n="f6t">Synced lyrics and batch fetch</dt><dd data-i18n="f6d">Reads .lrc, .txt and embedded ID3 SYLT lyrics with word-level highlight and lyric cards, plus opt-in single or batch lyrics fetching from LRCLIB.</dd></div>
+          <div><dt data-i18n="f4t">Parametric EQ, crossfeed and output profiles</dt><dd data-i18n="f4d">10-band parametric EQ with AutoEQ import/export, loudness-preserving headphone crossfeed, per-output profiles, and speed and pitch moods.</dd></div>
+          <div><dt data-i18n="f7t">Sleep timer and cue points</dt><dd data-i18n="f7d">Stop after a timer, a track count or the end of the album with a gentle fade, remember position on long tracks and set per-song cue points.</dd></div>
+          <div><dt data-i18n="f13t">Wi-Fi Jam, visualizer and home widget</dt><dd data-i18n="f13d">Play the same queue in sync on up to 8 phones over Wi-Fi with a QR code, enable a real FFT visualizer on Now Playing, or control playback from the home widget.</dd></div>
         </dl>
       </div>
       <div class="group">
         <h3 data-i18n="gYours">Yours</h3>
         <dl>
-          <div><dt data-i18n="f16t">Private by design</dt><dd data-i18n="f16d">No account, no analytics, no uploads. SonoraKMP only talks to GitHub, for the changelog and updates.</dd></div>
-          <div><dt data-i18n="f11t">Backup and restore</dt><dd data-i18n="f11d">Move playlists, favourites, stats and settings to a new phone with one JSON file.</dd></div>
-          <div><dt data-i18n="f14t">English and Japanese</dt><dd data-i18n="f14d">Follows your system language, or pick one in Settings.</dd></div>
-          <div><dt data-i18n="f12t">Your colours</dt><dd data-i18n="f12d">Sleeve by default, or Material You, colours from the album art, your own accent and pitch black.</dd></div>
-          <div><dt data-i18n="f15t">Updates from GitHub</dt><dd data-i18n="f15d">SonoraKMP checks GitHub releases and installs the right build for your device. No store needed.</dd></div>
+          <div><dt data-i18n="f16t">Private by design</dt><dd data-i18n="f16d">No account, no analytics, no uploads. Optional online features for lyrics, tags and cover art are off by default; only the GitHub update check is on.</dd></div>
+          <div><dt data-i18n="f11t">Backup, Device sync and mixtapes</dt><dd data-i18n="f11d">Move playlists, favourites, stats and settings with one JSON file, or send your library or a gift mixtape to another phone over encrypted Wi-Fi.</dd></div>
+          <div><dt data-i18n="f14t">English, Japanese and Turkish</dt><dd data-i18n="f14d">Follows your system language, or pick one in Settings.</dd></div>
+          <div><dt data-i18n="f12t">Your colours and AMOLED black</dt><dd data-i18n="f12d">Sleeve, Greenery, Material You, album-art colours, custom accents and true-black AMOLED mode to help save battery on OLED displays.</dd></div>
+          <div><dt data-i18n="f15t">Updates from GitHub</dt><dd data-i18n="f15d">SonoraKMP verifies checksums and updates itself from GitHub releases across Stable, Pre-release and Main channels. No store needed.</dd></div>
         </dl>
       </div>
     </div>
