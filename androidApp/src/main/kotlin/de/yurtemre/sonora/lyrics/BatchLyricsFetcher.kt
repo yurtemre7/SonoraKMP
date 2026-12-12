@@ -37,6 +37,7 @@ class BatchLyricsFetcher(
     private val client: LrclibClient,
     private val store: FetchedLyricsStore,
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    private val onLyricsSaved: suspend (Song) -> Unit = {},
 ) {
     private val scope = CoroutineScope(SupervisorJob() + io)
     private val _progress = MutableStateFlow(BatchLyricsProgress())
@@ -45,7 +46,7 @@ class BatchLyricsFetcher(
     private var activeJob: Job? = null
 
     private fun isMissing(song: Song): Boolean =
-        !song.hasLyrics && song.title.isNotBlank() && song.artist.isNotBlank() && !store.has(song.filePath)
+        song.id > 0L && !song.hasLyrics && song.title.isNotBlank() && song.artist.isNotBlank() && !store.has(song.filePath)
 
     suspend fun missingCount(songs: List<Song>): Int = withContext(io) {
         songs.count(::isMissing)
@@ -77,27 +78,43 @@ class BatchLyricsFetcher(
                 for (song in missing) {
                     _progress.update { it.copy(currentTitle = song.title) }
                     val durationSec = ((song.durationMs + 500) / 1000).toInt()
-                    when (val result = client.find(song.title, song.artist, song.album, durationSec)) {
-                        is LrclibResult.Found -> {
-                            store.save(song.filePath, result.text)
-                            found++
+                    val disabled = try {
+                        when (val result = client.find(song.title, song.artist, song.album, durationSec)) {
+                            is LrclibResult.Found -> {
+                                store.save(song.filePath, result.text)
+                                onLyricsSaved(song)
+                                found++
+                                false
+                            }
+                            LrclibResult.NotFound -> {
+                                notFound++
+                                false
+                            }
+                            LrclibResult.Failed -> {
+                                failed++
+                                false
+                            }
+                            LrclibResult.Disabled -> true
                         }
-                        LrclibResult.NotFound -> notFound++
-                        LrclibResult.Failed -> failed++
-                        LrclibResult.Disabled -> {
-                            _progress.value = BatchLyricsProgress(
-                                running = false,
-                                total = missing.size,
-                                done = done,
-                                found = found,
-                                notFound = notFound,
-                                failed = failed,
-                                currentTitle = null,
-                                cancelled = true,
-                                finished = false,
-                            )
-                            return@launch
-                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Throwable) {
+                        failed++
+                        false
+                    }
+                    if (disabled) {
+                        _progress.value = BatchLyricsProgress(
+                            running = false,
+                            total = missing.size,
+                            done = done,
+                            found = found,
+                            notFound = notFound,
+                            failed = failed,
+                            currentTitle = null,
+                            cancelled = true,
+                            finished = false,
+                        )
+                        return@launch
                     }
                     done++
                     _progress.value = BatchLyricsProgress(
@@ -125,6 +142,8 @@ class BatchLyricsFetcher(
             } catch (e: CancellationException) {
                 _progress.update { it.copy(running = false, cancelled = true, currentTitle = null) }
                 throw e
+            } finally {
+                _progress.update { if (it.running) it.copy(running = false, currentTitle = null) else it }
             }
         }
     }

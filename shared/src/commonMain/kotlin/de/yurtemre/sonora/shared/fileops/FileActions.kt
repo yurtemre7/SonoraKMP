@@ -55,19 +55,19 @@ class FileActions(
             is RenamePlanResult.Refused -> return RenameResult.Problem(r.problem)
             is RenamePlanResult.Ready -> r.plan
         }
-        val map = RenameExecutor.run(plan, fs) ?: return RenameResult.Failed
+        val outcome = RenameExecutor.runWithRollback(plan, fs) ?: return RenameResult.Failed
         try {
-            remapper.remap(map)
+            remapper.remap(outcome.oldToNew)
         } catch (t: Throwable) {
-            // The database could not follow: put the files back so path and file agree again.
-            plan.steps.asReversed().forEach { fs.rename(it.to, it.from) }
+            // The database could not follow: put the CUE texts and files back so path and file agree again.
+            RenameExecutor.undo(outcome, fs)
             if (t is kotlinx.coroutines.CancellationException) throw t
             return RenameResult.Failed
         }
-        return RenameResult.Done(map)
+        return RenameResult.Done(outcome.oldToNew)
     }
 
-    /** Moves [songs] with their CUE sheets and covers into the existing folder [destDir]; all or nothing. */
+    /** Moves [songs] with their CUE sheets, covers and lyrics into the existing folder [destDir]; all or nothing. */
     suspend fun move(songs: List<Song>, destDir: String, context: FileOpContext): MoveResult {
         FileOpGuard.check(songs.map { it.filePath }, context)?.let { return MoveResult.Refused(it) }
         if (songs.any { CueVirtualSongs.isVirtual(it.id) }) return MoveResult.Refused(Refusal.VirtualTrack)
@@ -75,26 +75,27 @@ class FileActions(
             is MovePlanResult.Refused -> return MoveResult.Problem(r.problem)
             is MovePlanResult.Ready -> r.plan
         }
-        val map = MoveExecutor.run(plan, fs) ?: return MoveResult.Failed
+        val outcome = MoveExecutor.runWithRollback(plan, fs) ?: return MoveResult.Failed
         try {
-            remapper.remap(map)
+            remapper.remap(outcome.oldToNew)
         } catch (t: Throwable) {
-            MoveExecutor.undo(map, fs)
+            MoveExecutor.undo(outcome.oldToNew, fs, outcome.originalCueTexts)
             if (t is kotlinx.coroutines.CancellationException) throw t
             return MoveResult.Failed
         }
-        return MoveResult.Done(map)
+        return MoveResult.Done(outcome.oldToNew)
     }
 
-    /** Moves [songs] (with their CUE sheets) to the app trash. Virtual CUE tracks are refused. */
+    /** Moves [songs] (with their CUE sheets and lyrics sidecars) to the app trash. Virtual CUE tracks are refused. */
     fun delete(songs: List<Song>, context: FileOpContext): DeleteResult {
         FileOpGuard.check(songs.map { it.filePath }, context)?.let { return DeleteResult.Refused(it) }
         if (songs.any { CueVirtualSongs.isVirtual(it.id) }) return DeleteResult.Refused(Refusal.VirtualTrack)
         val entries = mutableListOf<TrashEntry>()
         var failed = 0
         for (path in songs.map { it.filePath }.distinct()) {
-            // Covers stay: they are usually shared with the rest of the folder. CUE sheets describe only this file.
-            val paths = listOf(path) + Sidecars.find(path, fs).cues
+            // Covers stay: they are usually shared with the rest of the folder. CUE sheets and same-name lyrics belong only to this file.
+            val found = Sidecars.find(path, fs)
+            val paths = listOf(path) + found.cues + found.lyrics
             val entry = trash.trash(paths)
             if (entry == null) failed++ else entries += entry
         }
@@ -106,7 +107,7 @@ class FileActions(
      * moved then, since it belongs to whatever file holds the original path now.
      */
     fun restore(entry: TrashEntry, context: FileOpContext): RestoreResult {
-        if (!context.hasAccess) return RestoreResult.Failed
+        if (!context.hasAccess || context.transferRunning) return RestoreResult.Failed
         return when (val r = trash.restore(entry.id)) {
             TrashStore.Restored.Missing -> RestoreResult.Missing
             TrashStore.Restored.Failed -> RestoreResult.Failed

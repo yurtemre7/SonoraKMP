@@ -34,4 +34,17 @@ class SidecarsTest {
         assertEquals("FILE \"my song.wav\" WAVE", Sidecars.rewriteFileName("FILE song.wav WAVE", "song.wav", "my song.wav"))
         assertEquals("FILE \"keep.wav\" WAVE", Sidecars.rewriteFileName("FILE \"keep.wav\" WAVE", "other.wav", "x.wav"))
     }
+
+    @Test fun findsSameBaseLyricsSidecarsAndIgnoresUnrelated() {
+        val fs = FakeFileOps(
+            "/m/track.flac" to "a",
+            "/m/track.lrc" to "[00:01.00]hi",
+            "/m/TRACK.TXT" to "plain",
+            "/m/other.lrc" to "[00:02.00]no",
+            "/m/readme.txt" to "notes",
+        )
+        val found = Sidecars.find("/m/track.flac", fs)
+        assertEquals(listOf("/m/TRACK.TXT", "/m/track.lrc"), found.lyrics)
+        assertEquals(listOf("/m/TRACK.TXT", "/m/track.lrc"), found.all)
+    }
 }

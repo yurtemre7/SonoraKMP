@@ -23,6 +23,8 @@ import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
@@ -42,6 +44,7 @@ class FileService(
     private val fs = AndroidFileOps()
     private val trash = TrashStore(File(context.filesDir, "trash").path, fs, System::currentTimeMillis)
     private val actions = FileActions(fs, trash, remapper)
+    private val opLock = Mutex()
 
     /** The guard state right now; read fresh for every action. */
     fun guardState(): FileOpContext = FileOpContext(
@@ -50,20 +53,20 @@ class FileService(
         transferRunning = deviceSync.state.value !is DeviceSyncState.Idle,
     )
 
-    suspend fun rename(song: Song, newBaseName: String): RenameResult {
+    suspend fun rename(song: Song, newBaseName: String): RenameResult = opLock.withLock {
         val result = withContext(Dispatchers.IO) { actions.rename(song, newBaseName, guardState()) }
         if (result is RenameResult.Done) rescan(result.oldToNew.keys + result.oldToNew.values)
-        return result
+        result
     }
 
     /** Moves [songs] with their CUE sheets and covers into the existing folder [destDir]. */
-    suspend fun move(songs: List<Song>, destDir: String): MoveResult {
+    suspend fun move(songs: List<Song>, destDir: String): MoveResult = opLock.withLock {
         val result = withContext(Dispatchers.IO) { actions.move(songs, destDir, guardState()) }
         if (result is MoveResult.Done) rescan(result.oldToNew.keys + result.oldToNew.values)
-        return result
+        result
     }
 
-    suspend fun delete(songs: List<Song>): DeleteResult {
+    suspend fun delete(songs: List<Song>): DeleteResult = opLock.withLock {
         val result = withContext(Dispatchers.IO) {
             trash.purgeExpired()
             actions.delete(songs, guardState())
@@ -74,13 +77,13 @@ class FileService(
             is DeleteResult.Refused -> emptyList()
         }
         if (entries.isNotEmpty()) rescan(entries.flatMap { e -> e.files.map { it.originalPath } })
-        return result
+        result
     }
 
-    suspend fun restore(entry: TrashEntry): RestoreResult {
+    suspend fun restore(entry: TrashEntry): RestoreResult = opLock.withLock {
         val result = withContext(Dispatchers.IO) { actions.restore(entry, guardState()) }
         if (result is RestoreResult.Done) rescan(result.oldToNew.values)
-        return result
+        result
     }
 
     /** Path of the `folder.jpg` already in [dir] (any letter case), or null. */
@@ -104,9 +107,13 @@ class FileService(
         trash.list()
     }
 
-    suspend fun deleteForever(entry: TrashEntry): Boolean = withContext(Dispatchers.IO) { trash.delete(entry.id) }
+    suspend fun deleteForever(entry: TrashEntry): Boolean = opLock.withLock {
+        withContext(Dispatchers.IO) { trash.delete(entry.id) }
+    }
 
-    suspend fun emptyTrash(): Int = withContext(Dispatchers.IO) { trash.emptyAll() }
+    suspend fun emptyTrash(): Int = opLock.withLock {
+        withContext(Dispatchers.IO) { trash.emptyAll() }
+    }
 
     /** MediaStore learns about the changed paths, then the library syncs (relinking by path, D-49). */
     private suspend fun rescan(paths: Collection<String>) {

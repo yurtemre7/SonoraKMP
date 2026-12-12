@@ -96,7 +96,7 @@ val sharedModule = module {
     // LRCLIB lyrics live in app-private storage, never next to the music.
     single { FetchedLyricsStore(File(get<Context>().filesDir, "lyrics")) }
 
-    single { AndroidLibraryScanner(get<Context>()) }
+    single { AndroidLibraryScanner(get<Context>(), fetchedLyricsStore = get()) }
     single<LibraryScanner> { get<AndroidLibraryScanner>() }
     single<LibraryRepository> {
         val scanner = get<AndroidLibraryScanner>()
@@ -117,7 +117,10 @@ val sharedModule = module {
     single<PlaylistRepository> { PlaylistRepositoryImpl(get(), get(), get()) }
     single<FavoritesRepository> { FavoritesRepositoryImpl(get(), get()) }
     single<StatsRepository> { StatsRepositoryImpl(get()) }
-    single<PathRemapper> { PathRemapRepository(get()) }
+    single<PathRemapper> {
+        val lyrics = get<FetchedLyricsStore>()
+        PathRemapRepository(get()) { map -> map.forEach { (old, new) -> lyrics.remap(old, new) } }
+    }
     single<RatingsRepository> { RatingsRepositoryImpl(get()) }
     single<CueRepository> { CueRepositoryImpl(get()) }
     single<LinerNoteRepository> { LinerNoteRepositoryImpl(get()) }

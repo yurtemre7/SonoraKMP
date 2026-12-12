@@ -3,6 +3,7 @@ package de.yurtemre.sonora.files
 import de.yurtemre.sonora.shared.model.Song
 import java.io.File
 import java.nio.file.Files
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -16,6 +17,7 @@ class FileFingerprintTest {
 
     @Before
     fun setUp() {
+        FileFingerprint.clearCache()
         tempDir = Files.createTempDirectory("file-fingerprint-test").toFile()
     }
 
@@ -35,7 +37,7 @@ class FileFingerprintTest {
     )
 
     @Test
-    fun identicalFilesShareFingerprintAndUniqueSizesAreSkipped() {
+    fun identicalFilesShareFingerprintAndUniqueSizesAreSkipped() = runBlocking {
         val bytes = ByteArray(300 * 1024) { (it % 251).toByte() }
         val a = File(tempDir, "a.mp3").apply { writeBytes(bytes) }
         val b = File(tempDir, "different_name.mp3").apply { writeBytes(bytes) }
@@ -48,7 +50,7 @@ class FileFingerprintTest {
     }
 
     @Test
-    fun sameSizeDifferentMiddleContentProducesNoMatch() {
+    fun sameSizeDifferentMiddleContentProducesNoMatch() = runBlocking {
         val bytesA = ByteArray(300 * 1024) { 1 }
         val bytesB = bytesA.copyOf().also { it[150 * 1024] = 99 }
         val a = File(tempDir, "a.flac").apply { writeBytes(bytesA) }
@@ -60,7 +62,7 @@ class FileFingerprintTest {
     }
 
     @Test
-    fun sameSizeDifferingOnlyOutsideSampledRegionsAreNotMatched() {
+    fun sameSizeDifferingOnlyOutsideSampledRegionsAreNotMatched() = runBlocking {
         // 300 KiB file: sampled regions are [0..64 KiB), [118..182 KiB), and [236..300 KiB).
         // Offset 80 KiB sits strictly between the head and middle sampled regions.
         val bytesA = ByteArray(300 * 1024) { (it % 199).toByte() }

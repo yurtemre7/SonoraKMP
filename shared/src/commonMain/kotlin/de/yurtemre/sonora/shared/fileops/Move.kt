@@ -60,8 +60,14 @@ object MovePlanner {
 
 /** Runs a [MovePlan] with [FileMover] (copy, verify, delete original last across volumes); any failure undoes it. */
 object MoveExecutor {
-    /** Old path to new path of every moved file; null when something failed (everything is back where it was). */
-    fun run(plan: MovePlan, fs: FileOps): Map<String, String>? {
+    data class Outcome(
+        val oldToNew: Map<String, String>,
+        /** Rewritten CUE paths (at their final path) mapped to their original text before moving. */
+        val originalCueTexts: Map<String, String>,
+    )
+
+    /** Runs [plan] and returns both the path map and original CUE texts for downstream rollback; null on failure. */
+    fun runWithRollback(plan: MovePlan, fs: FileOps): Outcome? {
         val done = mutableListOf<MoveStep>()
         for (step in plan.steps) {
             if (FileMover.move(step.from, step.to, fs) !is FileMover.Result.Moved) {
@@ -75,16 +81,20 @@ object MoveExecutor {
             val text = fs.readText(fix.cuePath) ?: continue
             val rewritten = Sidecars.rewriteFileName(text, fix.oldAudioName, fix.newAudioName)
             if (rewritten == text) continue
-            originals[fix.cuePath] = text
+            if (fix.cuePath !in originals) originals[fix.cuePath] = text
             if (!fs.writeText(fix.cuePath, rewritten)) {
                 rollback(done, originals, fs)
                 return null
             }
         }
-        return done.associate { it.from to it.to }
+        return Outcome(done.associate { it.from to it.to }, originals)
     }
 
-    fun undo(moved: Map<String, String>, fs: FileOps) {
+    /** Old path to new path of every moved file; null when something failed (everything is back where it was). */
+    fun run(plan: MovePlan, fs: FileOps): Map<String, String>? = runWithRollback(plan, fs)?.oldToNew
+
+    fun undo(moved: Map<String, String>, fs: FileOps, originalCueTexts: Map<String, String> = emptyMap()) {
+        originalCueTexts.forEach { (path, text) -> fs.writeText(path, text) }
         moved.entries.reversed().forEach { (from, to) -> FileMover.move(to, from, fs) }
     }
 

@@ -56,8 +56,14 @@ object RenamePlanner {
 
 /** Runs a [RenamePlan]; any failure puts every file and CUE text back. */
 object RenameExecutor {
-    /** Old path to new path of every renamed file on success; null when something failed (nothing changed). */
-    fun run(plan: RenamePlan, fs: FileOps): Map<String, String>? {
+    data class Outcome(
+        val oldToNew: Map<String, String>,
+        /** Rewritten CUE paths (at their final path) mapped to their original text before renaming. */
+        val originalCueTexts: Map<String, String>,
+    )
+
+    /** Runs [plan] and returns both the path map and original CUE texts for downstream rollback; null on failure. */
+    fun runWithRollback(plan: RenamePlan, fs: FileOps): Outcome? {
         val done = mutableListOf<RenameStep>()
         for (step in plan.steps) {
             if ((!step.to.equals(step.from, ignoreCase = true) && fs.exists(step.to)) || !fs.rename(step.from, step.to)) {
@@ -71,13 +77,21 @@ object RenameExecutor {
             val text = fs.readText(cue) ?: continue
             val rewritten = Sidecars.rewriteFileName(text, plan.oldAudioName, plan.newAudioName)
             if (rewritten == text) continue
-            originals[cue] = text
+            if (cue !in originals) originals[cue] = text
             if (!fs.writeText(cue, rewritten)) {
                 rollback(done, originals, fs)
                 return null
             }
         }
-        return done.associate { it.from to it.to }
+        return Outcome(done.associate { it.from to it.to }, originals)
+    }
+
+    /** Old path to new path of every renamed file on success; null when something failed (nothing changed). */
+    fun run(plan: RenamePlan, fs: FileOps): Map<String, String>? = runWithRollback(plan, fs)?.oldToNew
+
+    fun undo(outcome: Outcome, fs: FileOps) {
+        outcome.originalCueTexts.forEach { (path, text) -> fs.writeText(path, text) }
+        outcome.oldToNew.entries.reversed().forEach { (from, to) -> fs.rename(to, from) }
     }
 
     private fun rollback(done: List<RenameStep>, originalTexts: Map<String, String>, fs: FileOps) {

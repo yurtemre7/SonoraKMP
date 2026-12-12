@@ -40,7 +40,8 @@ fun BatchLyricsRow(
     fetcher: BatchLyricsFetcher = koinInject(),
 ) {
     val progress by fetcher.progress.collectAsStateWithLifecycle()
-    val missing by produceState<Int?>(null, songs, progress.done) {
+    val missing by produceState<Int?>(null, songs, progress.running, onlineLyricsAllowed) {
+        if (progress.running || !onlineLyricsAllowed) return@produceState
         value = fetcher.missingCount(songs)
     }
     var showConfirm by remember { mutableStateOf(false) }

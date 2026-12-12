@@ -39,6 +39,7 @@ import de.yurtemre.sonora.R
 import de.yurtemre.sonora.files.FileFingerprint
 import de.yurtemre.sonora.permissions.FolderPicker
 import de.yurtemre.sonora.shared.library.CollectorsLedger
+import de.yurtemre.sonora.shared.library.LedgerFinding
 import de.yurtemre.sonora.shared.model.AppSettings
 import de.yurtemre.sonora.shared.net.OnlineFeature
 import de.yurtemre.sonora.shared.net.allowsOnline
@@ -81,11 +82,14 @@ fun SettingsLibraryRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {}) 
     val snackbar = remember { SnackbarHostState() }
     var localSyncing by remember { mutableStateOf(false) }
     val syncing = repoSyncing || localSyncing
-    val duplicateGroups by produceState<Int?>(null, songs, settings.ledgerIgnored) {
+    val duplicateFindings by produceState<List<LedgerFinding>?>(null, songs) {
         value = withContext(Dispatchers.IO) {
             val hashes = FileFingerprint.hashSameSizeCandidates(songs)
-            CollectorsLedger.duplicates(songs, hashes).count { it.key !in settings.ledgerIgnored }
+            CollectorsLedger.duplicates(songs, hashes)
         }
+    }
+    val duplicateGroups = remember(duplicateFindings, settings.ledgerIgnored) {
+        duplicateFindings?.count { it.key !in settings.ledgerIgnored }
     }
 
     fun runSync() {

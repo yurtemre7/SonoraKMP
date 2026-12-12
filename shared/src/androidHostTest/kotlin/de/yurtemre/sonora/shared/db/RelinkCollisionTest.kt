@@ -86,4 +86,27 @@ class RelinkCollisionTest {
         db.relinkDao().relinkAll()
         assertEquals(listOf(SongCueEntity(9, "/m/a.mp3", 2_000, 50_000, "user")), db.cueDao().getByIds(listOf(5, 9)))
     }
+
+    @Test fun statsMergePreservesNullLastPlayedAtMs() = withDb { db ->
+        db.statsDao().upsertSongStats(
+            listOf(
+                SongStatsEntity(5, "/m/a.mp3", plays = 2, lastPlayedAtMs = null),
+                SongStatsEntity(9, "/m/a.mp3", plays = 3, lastPlayedAtMs = null),
+            ),
+        )
+        db.relinkDao().relinkAll()
+        val merged = db.statsDao().getAllSongStats().single()
+        assertEquals(9L, merged.songId)
+        assertEquals(5, merged.plays)
+        assertEquals(null, merged.lastPlayedAtMs)
+    }
+
+    @Test fun relinkAllRemapsPlayEventsAndFirstPlayedSongId() = withDb { db ->
+        db.statsDao().upsertSongStats(listOf(SongStatsEntity(5, "/m/a.mp3", plays = 1)))
+        db.statsDao().upsertSummary(StatsSummaryEntity(firstPlayedSongId = 5))
+        db.playEventDao().insert(PlayEventEntity(songId = 5, startedAtMs = 100, endedAtMs = 200, playedMs = 100, endPositionMs = 100, reason = 0))
+        db.relinkDao().relinkAll()
+        assertEquals(listOf(9L), db.playEventDao().getAll().map { it.songId })
+        assertEquals(9L, db.statsDao().getSummary()?.firstPlayedSongId)
+    }
 }

@@ -30,6 +30,19 @@ class FetchedLyricsStore(private val dir: File) {
         null
     }
 
+    fun remap(oldPath: String, newPath: String) {
+        if (oldPath == newPath) return
+        val from = file(oldPath)
+        if (!from.isFile) return
+        val to = file(newPath)
+        if (from == to) return
+        dir.mkdirs()
+        if (!from.renameTo(to)) {
+            to.delete()
+            from.renameTo(to)
+        }
+    }
+
     private fun fnv1a64(s: String): Long {
         var h = -3750763034362895579L // 0xcbf29ce484222325
         for (b in s.encodeToByteArray()) {

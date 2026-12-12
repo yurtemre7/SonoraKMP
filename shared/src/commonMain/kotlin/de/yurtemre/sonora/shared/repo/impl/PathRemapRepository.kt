@@ -10,9 +10,13 @@ import de.yurtemre.sonora.shared.fileops.PathRemapper
  * ratings, cues, liner notes, CUE tracks and the library row to the new path in one Room transaction, reusing the
  * D-49 relink rules (see `RelinkDao.remapPath`). The caller rescans afterwards.
  */
-class PathRemapRepository(private val db: SonoraDatabase) : PathRemapper {
+class PathRemapRepository(
+    private val db: SonoraDatabase,
+    private val onRemapped: (Map<String, String>) -> Unit = {},
+) : PathRemapper {
     override suspend fun remap(oldToNew: Map<String, String>) {
         if (oldToNew.isEmpty()) return
         db.useWriterConnection { c -> c.immediateTransaction { db.relinkDao().remapPaths(oldToNew) } }
+        runCatching { onRemapped(oldToNew) }
     }
 }

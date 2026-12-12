@@ -6,6 +6,7 @@ package de.yurtemre.sonora.shared.fileops
  */
 object Sidecars {
     val COVER_EXTENSIONS = setOf("jpg", "jpeg", "png", "webp")
+    val LYRICS_EXTENSIONS = setOf("lrc", "txt")
     val AUDIO_EXTENSIONS = setOf("mp3", "flac", "ogg", "oga", "opus", "m4a", "aac", "wav", "wma", "aiff", "aif", "ape", "wv", "mka")
 
     /** Names that are a folder's cover rather than one file's: they travel only when no other audio file stays behind. */
@@ -14,8 +15,12 @@ object Sidecars {
     // group 1: the `FILE ` prefix, group 2: a quoted name, group 3: an unquoted name
     private val FILE_LINE = Regex("""(?im)^([ \t]*FILE[ \t]+)(?:"([^"\r\n]*)"|(\S+))""")
 
-    data class Found(val cues: List<String>, val covers: List<String>) {
-        val all: List<String> get() = cues + covers
+    data class Found(
+        val cues: List<String>,
+        val covers: List<String>,
+        val lyrics: List<String> = emptyList(),
+    ) {
+        val all: List<String> get() = cues + covers + lyrics
     }
 
     /** Names of the audio files a CUE sheet refers to. */
@@ -25,9 +30,10 @@ object Sidecars {
     private fun ext(name: String) = FileNaming.extension(name).removePrefix(".").lowercase()
 
     /**
-     * Sidecars of [audioPath] next to it. Same-name covers (`song.jpg`) always belong to the file. With
-     * [includeFolderCovers] (a move, not a rename) `folder.jpg`, `cover.jpg` and friends belong to it only when no
-     * other audio file sits in the folder (except those in [alsoMoving]), since they are shared otherwise.
+     * Sidecars of [audioPath] next to it. Same-name covers (`song.jpg`) and same-name lyrics (`song.lrc`, `song.txt`)
+     * always belong to the file. With [includeFolderCovers] (a move, not a rename) `folder.jpg`, `cover.jpg` and
+     * friends belong to it only when no other audio file sits in the folder (except those in [alsoMoving]), since they
+     * are shared otherwise.
      */
     fun find(audioPath: String, fs: FileOps, includeFolderCovers: Boolean = false, alsoMoving: Set<String> = emptySet()): Found {
         val dir = FileNaming.parent(audioPath)
@@ -48,7 +54,12 @@ object Sidecars {
                 covers += names.filter { name -> ext(name) in COVER_EXTENSIONS && FileNaming.baseName(name).lowercase() in FOLDER_COVER_BASES && name !in covers }
             }
         }
-        return Found(cues.map { FileNaming.join(dir, it) }, covers.map { FileNaming.join(dir, it) })
+        val lyrics = names.filter { name -> ext(name) in LYRICS_EXTENSIONS && FileNaming.baseName(name).equals(base, ignoreCase = true) }
+        return Found(
+            cues.map { FileNaming.join(dir, it) },
+            covers.map { FileNaming.join(dir, it) },
+            lyrics.map { FileNaming.join(dir, it) },
+        )
     }
 
     /** [cueText] with every `FILE` line that names [oldName] now naming [newName]; other lines are untouched. */

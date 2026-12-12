@@ -20,6 +20,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.yurtemre.sonora.R
+import de.yurtemre.sonora.shared.db.SongDao
 import de.yurtemre.sonora.shared.lyrics.LrclibClient
 import de.yurtemre.sonora.shared.lyrics.LrclibResult
 import de.yurtemre.sonora.shared.model.Song
@@ -50,6 +51,7 @@ fun GetLyricsEmpty(
 ) {
     val settings = koinInject<SettingsRepository>()
     val client = koinInject<LrclibClient>()
+    val songDao = koinInject<SongDao>()
     val current by settings.settings.collectAsStateWithLifecycle(initialValue = null)
     val allowed = current?.allowsOnline(OnlineFeature.Lyrics) == true
     var state by remember(song.id) { mutableStateOf(FetchState.Idle) }
@@ -78,7 +80,10 @@ fun GetLyricsEmpty(
                                 val result = client.find(song.title, song.artist, song.album, ((song.durationMs + 500) / 1000).toInt())
                                 state = when (result) {
                                     is LrclibResult.Found -> {
-                                        withContext(Dispatchers.IO) { store.save(song.filePath, result.text) }
+                                        withContext(Dispatchers.IO) {
+                                            store.save(song.filePath, result.text)
+                                            if (song.id > 0L) songDao.updateHasLyrics(listOf(song.id), true)
+                                        }
                                         onFetched()
                                         FetchState.Idle
                                     }

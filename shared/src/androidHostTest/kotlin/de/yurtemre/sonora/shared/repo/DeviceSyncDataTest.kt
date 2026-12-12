@@ -278,6 +278,10 @@ class DeviceSyncDataTest {
         receiver.stats.recordRecent(1, now)
         receiver.stats.recordSkip(1)
         receiver.stats.recordSkip(2)
+        db.ratingDao().upsert(de.yurtemre.sonora.shared.db.SongRatingEntity(1, "/m/Song.mp3", 5))
+        db.cueDao().upsert(de.yurtemre.sonora.shared.db.SongCueEntity(1, "/m/Song.mp3", 1_000, 20_000, "user"))
+        db.linerNoteDao().insert(de.yurtemre.sonora.shared.db.LinerNoteEntity(songId = 1, filePath = "/m/Song.mp3", positionMs = 500, text = "note", createdAt = now))
+        db.playEventDao().insert(de.yurtemre.sonora.shared.db.PlayEventEntity(songId = 1, startedAtMs = now, endedAtMs = now + 1000, playedMs = 1000, endPositionMs = 1000, reason = 0))
 
         receiver.repo.relinkReplaced(mapOf(1L to 2L))
 
@@ -290,6 +294,12 @@ class DeviceSyncDataTest {
         assertEquals(SongStats(plays = 1, skips = 2, restarts = 0, lastPlayedAtMs = now), s.songs.getValue(2))
         assertEquals(2L, s.firstPlayedSongId)
         assertEquals("/m/Song.flac", db.statsDao().getSongStats(2)!!.filePath)
+        assertEquals(listOf(de.yurtemre.sonora.shared.db.SongRatingEntity(2, "/m/Song.flac", 5)), db.ratingDao().getAll())
+        assertEquals(de.yurtemre.sonora.shared.db.SongCueEntity(2, "/m/Song.flac", 1_000, 20_000, "user"), db.cueDao().get(2))
+        val notes = db.linerNoteDao().observe(2).first()
+        assertEquals(1, notes.size)
+        assertEquals("/m/Song.flac", notes.single().filePath)
+        assertEquals(listOf(2L), db.playEventDao().getAll().map { it.songId })
     }
 }
 
