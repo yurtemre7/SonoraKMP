@@ -57,7 +57,7 @@ class SonoraForwardingPlayer(
             volumes.fade = 0.0
             super.play()
         }
-        rampTo(1.0) {}
+        rampTo(1.0, onDone = {})
     }
 
     override fun pause() = pause {}
