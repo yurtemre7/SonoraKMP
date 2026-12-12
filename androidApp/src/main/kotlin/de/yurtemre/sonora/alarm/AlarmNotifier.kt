@@ -37,8 +37,8 @@ class AlarmNotifier(private val context: Context) {
             .setAutoCancel(false)
             .setOnlyAlertOnce(true)
             .setContentIntent(screen)
-            .addAction(0, localized.getString(R.string.alarm_action_snooze), servicePi(AlarmService.ACTION_SNOOZE, REQUEST_SNOOZE))
-            .addAction(0, localized.getString(R.string.alarm_action_dismiss), servicePi(AlarmService.ACTION_DISMISS, REQUEST_DISMISS))
+            .addAction(0, localized.getString(R.string.alarm_action_snooze), receiverPi(AlarmService.ACTION_SNOOZE, REQUEST_SNOOZE, alarm.id))
+            .addAction(0, localized.getString(R.string.alarm_action_dismiss), receiverPi(AlarmService.ACTION_DISMISS, REQUEST_DISMISS, alarm.id))
         if (AlarmPermissions.fullScreenAllowed(context)) builder.setFullScreenIntent(screen, true)
         return builder.build()
     }
@@ -74,10 +74,12 @@ class AlarmNotifier(private val context: Context) {
         )
     }
 
-    private fun servicePi(action: String, requestCode: Int): PendingIntent =
-        PendingIntent.getService(
+    private fun receiverPi(action: String, requestCode: Int, alarmId: String): PendingIntent =
+        PendingIntent.getBroadcast(
             context, requestCode,
-            Intent(context, AlarmService::class.java).setAction(action),
+            Intent(context, AlarmReceiver::class.java)
+                .setAction(action)
+                .putExtra(AlarmReceiver.EXTRA_ALARM_ID, alarmId),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 

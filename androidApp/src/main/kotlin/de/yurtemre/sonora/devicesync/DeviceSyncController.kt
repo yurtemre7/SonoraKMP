@@ -82,6 +82,7 @@ class DeviceSyncController(
     private val mixtapePlaylists: MixtapePlaylists? = null,
 ) {
     private enum class Role { Sender, Receiver }
+    private data class PendingMixtape(val playlistId: String, val sleeve: MixtapeSleeve)
 
     private val lock = Any()
     private val _state = MutableStateFlow<DeviceSyncState>(DeviceSyncState.Idle)
@@ -96,6 +97,7 @@ class DeviceSyncController(
     /** Bumped whenever the session is replaced or cancelled; work of an older generation may not touch [state]. */
     private var generation = 0
     private var role: Role? = null
+    private var pendingMixtape: PendingMixtape? = null
     private var discoveryJob: Job? = null
     private var workJob: Job? = null
     private var client: SyncClient? = null
@@ -122,14 +124,15 @@ class DeviceSyncController(
      */
     fun startSendingMixtape(playlistId: String, sleeve: MixtapeSleeve): Boolean {
         val factory = mixtapeSenders ?: return false
-        startSender { factory.start(it, playlistId, sleeve) }
+        startSender(PendingMixtape(playlistId, sleeve)) { factory.start(it, playlistId, sleeve) }
         return true
     }
 
-    private fun startSender(start: suspend (String) -> SenderSession) {
+    private fun startSender(mixtape: PendingMixtape? = null, start: suspend (String) -> SenderSession) {
         val gen = synchronized(lock) {
             resetLocked()
             role = Role.Sender
+            pendingMixtape = mixtape
             // Visible at once: the walk and the bundle export can take a while; back or Cancel stops them.
             _state.value = DeviceSyncState.Preparing
             generation
@@ -272,11 +275,18 @@ class DeviceSyncController(
      * likely still valid (not rejected, not used up by a finished session, younger than the code lifetime),
      * otherwise it goes back to discovery for a new code.
      */
-    fun retry() = synchronized(lock) {
+    fun retry(): Unit = synchronized(lock) {
         val failed = _state.value as? DeviceSyncState.Failed ?: return@synchronized
         if (!failed.canRetry) return@synchronized
         when (role) {
-            Role.Sender -> startSending() // re-takes the (reentrant) lock
+            Role.Sender -> {
+                val mixtape = pendingMixtape
+                if (mixtape != null) {
+                    startSendingMixtape(mixtape.playlistId, mixtape.sleeve) // re-takes the (reentrant) lock
+                } else {
+                    startSending() // re-takes the (reentrant) lock
+                }
+            }
             Role.Receiver -> {
                 val t = target
                 val c = code
@@ -667,6 +677,7 @@ class DeviceSyncController(
         cancelJobsLocked()
         closeClientLocked()
         role = null
+        pendingMixtape = null
         manifest = null
         destination = null
         target = null

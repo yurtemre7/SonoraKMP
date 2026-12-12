@@ -4,11 +4,12 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -41,12 +42,13 @@ class PackageInstallerHelper(private val context: Context) {
                     session.commit(pi.intentSender)
                 }
             }
+            result.await()
         } catch (t: Throwable) {
             result.cancel()
+            InstallResultBus.clearConfirmation(sessionId)
             runCatching { installer.abandonSession(sessionId) }
-            if (t is kotlinx.coroutines.CancellationException) throw t
-            return@coroutineScope InstallResult.Other(PackageInstaller.STATUS_FAILURE, t.message)
+            if (t is CancellationException) throw t
+            InstallResult.Other(PackageInstaller.STATUS_FAILURE, t.message)
         }
-        result.await()
     }
 }

@@ -198,4 +198,21 @@ class AlarmScheduleTest {
         val now = ms("2026-12-07T07:00:00Z")
         assertNull(AlarmSchedule.next(AlarmSchedule.afterFire(data, "a", now), now, utc))
     }
+
+    @Test
+    fun aSnoozedOneOffAlarmStillSchedulesAndFiresAfterBeingDisabledByAfterFire() {
+        val data = AlarmsData(listOf(alarm(7, 0, id = "once", snooze = 9)))
+        val fireAt = ms("2026-12-07T07:00:00Z")
+        val after = AlarmSchedule.afterFire(data, "once", fireAt)
+        assertEquals(false, after.alarm("once")!!.enabled)
+
+        val snoozed = AlarmSchedule.snooze(after, "once", fireAt)
+        val next = AlarmSchedule.next(snoozed, fireAt, utc)!!
+        assertEquals("once", next.alarmId)
+        assertEquals(ms("2026-12-07T07:09:00Z"), next.atMs)
+        assertTrue(next.isSnooze)
+
+        val afterSnooze = AlarmSchedule.afterFire(snoozed, "once", next.atMs)
+        assertNull(AlarmSchedule.next(afterSnooze, next.atMs, utc))
+    }
 }

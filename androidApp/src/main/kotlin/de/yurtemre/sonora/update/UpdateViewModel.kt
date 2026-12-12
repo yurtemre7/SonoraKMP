@@ -189,7 +189,9 @@ class UpdateViewModel(
 
     fun cancelDownload() {
         val s = _state.value as? UpdateUiState.Install ?: return
-        if (s !is UpdateUiState.Downloading && s !is UpdateUiState.Verifying) return
+        if (s !is UpdateUiState.Downloading && s !is UpdateUiState.Verifying &&
+            s !is UpdateUiState.ReadyToInstall && s !is UpdateUiState.Installing
+        ) return
         installJob?.cancel()
         installJob = null
         _state.value = UpdateUiState.InstallFailed(s.update, InstallError.Cancelled)
@@ -224,16 +226,20 @@ class UpdateViewModel(
             }
         }
         val apk = file ?: return UpdateUiState.InstallFailed(update, InstallError.NoNetwork)
-        _state.value = UpdateUiState.Verifying(update)
-        val expected = installer.expectedSha256(update)
-            ?: return UpdateUiState.InstallFailed(update, InstallError.NoAsset)
-        if (!installer.verify(apk, expected)) return UpdateUiState.InstallFailed(update, InstallError.ChecksumMismatch)
-        _state.value = UpdateUiState.ReadyToInstall(update, apk)
-        _state.value = UpdateUiState.Installing(update)
-        return when (val r = installer.install(apk)) {
-            InstallResult.Success -> UpdateUiState.Installed(update)
-            InstallResult.Cancelled -> UpdateUiState.InstallFailed(update, InstallError.Cancelled)
-            else -> UpdateUiState.InstallFailed(update, InstallError.InstallFailed(r))
+        try {
+            _state.value = UpdateUiState.Verifying(update)
+            val expected = installer.expectedSha256(update)
+                ?: return UpdateUiState.InstallFailed(update, InstallError.NoAsset)
+            if (!installer.verify(apk, expected)) return UpdateUiState.InstallFailed(update, InstallError.ChecksumMismatch)
+            _state.value = UpdateUiState.ReadyToInstall(update, apk)
+            _state.value = UpdateUiState.Installing(update)
+            return when (val r = installer.install(apk)) {
+                InstallResult.Success -> UpdateUiState.Installed(update)
+                InstallResult.Cancelled -> UpdateUiState.InstallFailed(update, InstallError.Cancelled)
+                else -> UpdateUiState.InstallFailed(update, InstallError.InstallFailed(r))
+            }
+        } finally {
+            runCatching { apk.delete() }
         }
     }
 

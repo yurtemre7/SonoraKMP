@@ -51,6 +51,7 @@ class FileActions(
 ) {
     suspend fun rename(song: Song, newBaseName: String, context: FileOpContext): RenameResult {
         FileOpGuard.check(listOf(song.filePath), context)?.let { return RenameResult.Refused(it) }
+        if (CueVirtualSongs.isVirtual(song.id)) return RenameResult.Refused(Refusal.VirtualTrack)
         val plan = when (val r = RenamePlanner.plan(song.filePath, newBaseName, fs)) {
             is RenamePlanResult.Refused -> return RenameResult.Problem(r.problem)
             is RenamePlanResult.Ready -> r.plan

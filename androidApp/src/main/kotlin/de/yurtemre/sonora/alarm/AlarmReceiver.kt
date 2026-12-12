@@ -26,6 +26,32 @@ class AlarmReceiver : BroadcastReceiver(), KoinComponent {
                 scheduler.reschedule()
                 AlarmService.ring(app, id)
             }
+            AlarmService.ACTION_SNOOZE,
+            AlarmService.ACTION_DISMISS,
+            -> {
+                val action = intent.action ?: return
+                val snooze = action == AlarmService.ACTION_SNOOZE
+                AlarmNotifier(app).cancel()
+                val ringing = AlarmRingState.ringing.value
+                if (ringing != null) {
+                    val forwarded = runCatching {
+                        app.startService(Intent(app, AlarmService::class.java).setAction(action))
+                    }.isSuccess
+                    if (!forwarded) {
+                        val id = intent.getStringExtra(EXTRA_ALARM_ID) ?: ringing.alarmId
+                        if (snooze) store.update { AlarmSchedule.snooze(it, id, System.currentTimeMillis()) }
+                        scheduler.reschedule()
+                        AlarmRingState.ringing.value = null
+                        runCatching { app.stopService(Intent(app, AlarmService::class.java)) }
+                    }
+                } else {
+                    val id = intent.getStringExtra(EXTRA_ALARM_ID)
+                    if (snooze && id != null) {
+                        store.update { AlarmSchedule.snooze(it, id, System.currentTimeMillis()) }
+                    }
+                    scheduler.reschedule()
+                }
+            }
             Intent.ACTION_BOOT_COMPLETED,
             Intent.ACTION_MY_PACKAGE_REPLACED,
             Intent.ACTION_TIME_CHANGED,

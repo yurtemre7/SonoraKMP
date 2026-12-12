@@ -8,6 +8,7 @@ import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.media.RingtoneManager
 import android.os.IBinder
+import android.os.PowerManager
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import de.yurtemre.sonora.playback.RAW_PLAYBACK
@@ -61,8 +62,11 @@ class AlarmService : Service(), KoinComponent {
     private val notifier by lazy { AlarmNotifier(this) }
     private var ringJob: Job? = null
     private var timeoutJob: Job? = null
+    private var stopJob: Job? = null
     private var current: Alarm? = null
     private var fallback: MediaPlayer? = null
+    private var wakeLock: PowerManager.WakeLock? = null
+    private var stopping = false
 
     /** The user's own volume, to put back once the fade-in (or the alarm) is over; null while no ramp is in progress. */
     private var restoreVolume: Double? = null
@@ -82,7 +86,16 @@ class AlarmService : Service(), KoinComponent {
     override fun onDestroy() {
         scope.cancel()
         stopFallback()
+        if (musicIssued) {
+            musicIssued = false
+            runCatching { playback.pause() }
+        }
+        restoreVolume?.let {
+            restoreVolume = null
+            runCatching { playback.setUserVolume(it.toFloat()) }
+        }
         AlarmRingState.ringing.value = null
+        releaseWakeLock()
         super.onDestroy()
     }
 
@@ -98,12 +111,18 @@ class AlarmService : Service(), KoinComponent {
         }
         if (alarm == null) {
             ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+            notifier.cancel()
+            releaseWakeLock()
             stopSelf()
             return
         }
+        stopping = false
+        stopJob?.cancel()
+        stopJob = null
         ringJob?.cancel()
         timeoutJob?.cancel()
         stopFallback()
+        acquireWakeLock()
         current = alarm
         AlarmRingState.ringing.value = RingingAlarm(alarm.id, alarm.hour, alarm.minute, alarm.label, alarm.snoozeMinutes)
         ringJob = scope.launch { ring(alarm) }
@@ -171,6 +190,7 @@ class AlarmService : Service(), KoinComponent {
             ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
             ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
         return MediaPlayer().apply {
+            setWakeMode(this@AlarmService, PowerManager.PARTIAL_WAKE_LOCK)
             setAudioAttributes(
                 AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_ALARM)
@@ -196,11 +216,15 @@ class AlarmService : Service(), KoinComponent {
     }
 
     private fun stopRinging(snooze: Boolean) {
+        if (stopping) return
         val alarm = current
         if (alarm == null && restoreVolume == null) {
+            notifier.cancel()
+            releaseWakeLock()
             stopSelf() // nothing is ringing (a stale notification button)
             return
         }
+        stopping = true
         current = null
         timeoutJob?.cancel()
         ringJob?.cancel()
@@ -210,21 +234,38 @@ class AlarmService : Service(), KoinComponent {
             if (snooze) store.update { AlarmSchedule.snooze(it, alarm.id, System.currentTimeMillis()) }
             scheduler.reschedule()
         }
-        val restore = restoreVolume
         val music = musicIssued
-        restoreVolume = null
         musicIssued = false
         // Not tied to the jobs cancelled above. The pause fades out and then brings back the volume it started from
         // (mid-ramp), so the user's own volume is put back only after that.
-        scope.launch {
+        stopJob = scope.launch {
             if (music) {
                 playback.pause()
                 delay(PAUSE_FADE_MS)
             }
-            if (restore != null) playback.setUserVolume(restore.toFloat())
+            restoreVolume?.let {
+                restoreVolume = null
+                playback.setUserVolume(it.toFloat())
+            }
             ServiceCompat.stopForeground(this@AlarmService, ServiceCompat.STOP_FOREGROUND_REMOVE)
             notifier.cancel()
+            releaseWakeLock()
             stopSelf()
+        }
+    }
+
+    private fun acquireWakeLock() {
+        val lock = wakeLock ?: getSystemService(PowerManager::class.java)
+            ?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, WAKE_LOCK_TAG)
+            ?.apply { setReferenceCounted(false) }
+            ?.also { wakeLock = it }
+            ?: return
+        runCatching { lock.acquire(WAKE_LOCK_TIMEOUT_MS) }
+    }
+
+    private fun releaseWakeLock() {
+        wakeLock?.let { lock ->
+            runCatching { if (lock.isHeld) lock.release() }
         }
     }
 
@@ -242,6 +283,8 @@ class AlarmService : Service(), KoinComponent {
         const val ACTION_DISMISS = "de.yurtemre.sonora.action.ALARM_DISMISS"
         const val EXTRA_ALARM_ID = "alarm_id"
 
+        private const val WAKE_LOCK_TAG = "SonoraKMP:AlarmService"
+        private const val WAKE_LOCK_TIMEOUT_MS = AlarmSchedule.RING_TIMEOUT_MS + 60_000L
         private const val LIBRARY_TIMEOUT_MS = 5_000L
         private const val CONNECT_TIMEOUT_MS = 5_000L
         private const val START_TIMEOUT_MS = 12_000L
