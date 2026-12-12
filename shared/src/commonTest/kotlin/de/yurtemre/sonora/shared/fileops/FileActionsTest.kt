@@ -53,6 +53,14 @@ class FileActionsTest {
         assertTrue(remaps.calls.isEmpty())
     }
 
+    @Test fun renameRefusesVirtualCueTracksWithoutTouchingDisk() = runTest {
+        val fs = FakeFileOps("/m/a.mp3" to "x", "/m/a.cue" to "FILE \"a.mp3\" WAVE\n")
+        val remaps = Remaps()
+        assertEquals(RenameResult.Refused(Refusal.VirtualTrack), actions(fs, remaps).rename(song(-5, "/m/a.mp3"), "b", ok))
+        assertEquals(mapOf("/m/a.mp3" to "x", "/m/a.cue" to "FILE \"a.mp3\" WAVE\n"), fs.files)
+        assertTrue(remaps.calls.isEmpty())
+    }
+
     @Test fun renameOntoAnExistingNameChangesNothing() = runTest {
         val fs = FakeFileOps("/m/a.mp3" to "x", "/m/b.mp3" to "y")
         val remaps = Remaps()

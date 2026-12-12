@@ -34,16 +34,14 @@ class TrashStore(private val root: String, private val fs: FileOps, private val 
         val moved = mutableListOf<TrashedFile>()
         for (f in files) {
             if (FileMover.move(f.originalPath, FileNaming.join(dir(id), f.storedName), fs) !is FileMover.Result.Moved) {
-                moved.asReversed().forEach { FileMover.move(FileNaming.join(dir(id), it.storedName), it.originalPath, fs) }
-                removeDir(id, files)
+                rollback(id, moved)
                 return null
             }
             moved += f
         }
         val entry = TrashEntry(id, FileNaming.fileName(paths.first()), now, files)
         if (!fs.writeText(meta(id), TrashPolicy.encode(entry))) {
-            moved.asReversed().forEach { FileMover.move(FileNaming.join(dir(id), it.storedName), it.originalPath, fs) }
-            removeDir(id, files)
+            rollback(id, moved)
             return null
         }
         return entry
@@ -87,6 +85,23 @@ class TrashStore(private val root: String, private val fs: FileOps, private val 
     }
 
     fun emptyAll(): Int = list().count { delete(it.id) }
+
+    private fun rollback(id: String, moved: List<TrashedFile>) {
+        var allRestored = true
+        for (f in moved.asReversed()) {
+            val trashPath = FileNaming.join(dir(id), f.storedName)
+            if (FileMover.move(trashPath, f.originalPath, fs) is FileMover.Result.Moved) {
+                fs.delete(trashPath)
+            } else {
+                // Keep the copy in trash/<id>/ so a failed rollback never destroys the file.
+                allRestored = false
+            }
+        }
+        fs.delete(meta(id))
+        if (allRestored && fs.listNames(dir(id)).isEmpty()) {
+            fs.delete(dir(id))
+        }
+    }
 
     private fun removeDir(id: String, files: List<TrashedFile>) {
         files.forEach { fs.delete(FileNaming.join(dir(id), it.storedName)) }

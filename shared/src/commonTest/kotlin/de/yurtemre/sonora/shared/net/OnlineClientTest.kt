@@ -32,6 +32,8 @@ class OnlineClientTest {
             .let { it.copy(onlineFeatureFlags = it.onlineFeatureFlags + (OnlineFeature.Lyrics to true)) },
         cache: ResponseCache? = null,
         retry: RetryPolicy = RetryPolicy(),
+        gate: OnlineGate = OnlineGate { feature -> settings.allowsOnline(feature) },
+        onDelay: (Long) -> Unit = {},
     ): OnlineClient {
         val engine = MockEngine { req ->
             seen += Seen(req.url.host, now, req.headers[HttpHeaders.UserAgent])
@@ -40,13 +42,13 @@ class OnlineClientTest {
         }
         return OnlineClient(
             http = HttpClient(engine),
-            gate = OnlineGate { feature -> settings.allowsOnline(feature) },
+            gate = gate,
             clock = clock,
             versionName = "1.2.3+4567",
             cache = cache,
             retry = retry,
             random = Random(42),
-            delayFn = { ms -> delays += ms; now += ms },
+            delayFn = { ms -> delays += ms; now += ms; onDelay(ms) },
         )
     }
 
@@ -180,6 +182,22 @@ class OnlineClientTest {
         assertEquals(3, seen.size)
         assertEquals(404, again.status)
         assertTrue(again.fromCache)
+    }
+
+    @Test fun disablingGateDuringRetryBackoffAbortsWithoutSendingAnotherRequest() = runTest {
+        statuses += HttpStatusCode.ServiceUnavailable to noHeaders
+        statuses += HttpStatusCode.OK to noHeaders
+        var allowed = true
+        val c = client(
+            gate = OnlineGate { allowed },
+            onDelay = { allowed = false },
+        )
+        val e = assertFailsWith<OnlineDisabledException> {
+            c.get(OnlineFeature.Lyrics, "https://lrclib.net/api/get")
+        }
+        assertEquals(OnlineFeature.Lyrics, e.feature)
+        assertEquals(1, seen.size)
+        assertEquals(1, delays.size)
     }
 
     @Test fun userAgentFormat() {

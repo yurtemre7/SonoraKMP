@@ -404,6 +404,34 @@ class DeviceSyncControllerTest {
         assertIs<DeviceSyncState.Sending>(c.state.value)
     }
 
+    @Test fun retryingAFailedMixtapeSendRetriesMixtapeAndNeverFullLibrarySync() = runTest {
+        val session = FakeSession()
+        val sleeve = MixtapeSleeve("T", "N", "F")
+        var attempts = 0
+        var asked: Pair<String, MixtapeSleeve>? = null
+        val c = controller(
+            clientFor = { error("unused") },
+            senders = SenderSessionFactory { error("a mixtape retry must never start a library sync") },
+            mixtapeSenders = MixtapeSenderFactory { _, id, s ->
+                attempts++
+                if (attempts == 1) throw IOException("bind failed")
+                asked = id to s
+                session
+            },
+        )
+        assertTrue(c.startSendingMixtape("p1", sleeve))
+        advanceUntilIdle()
+        val failed = assertIs<DeviceSyncState.Failed>(c.state.value)
+        assertEquals(DeviceSyncFailure.SenderStart, failed.reason)
+        assertTrue(failed.canRetry)
+
+        c.retry()
+        advanceUntilIdle()
+        assertEquals(2, attempts)
+        assertEquals("p1" to sleeve, asked)
+        assertIs<DeviceSyncState.Sending>(c.state.value)
+    }
+
     @Test fun sendingAMixtapeWithoutAFactoryIsRefused() = runTest {
         val c = controller(clientFor = { error("unused") })
         assertFalse(c.startSendingMixtape("p1", MixtapeSleeve()))

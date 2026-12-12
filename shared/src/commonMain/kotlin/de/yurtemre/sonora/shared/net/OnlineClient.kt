@@ -130,8 +130,9 @@ class OnlineClient(
         val policy = hostPolicies[host] ?: HostPolicy(host, DEFAULT_MIN_INTERVAL_MS)
         val state = statesLock.withLock { states.getOrPut(policy.group) { HostState() } }
         val response = state.lock.withLock {
+            if (!gate.isAllowed(feature)) throw OnlineDisabledException(feature)
             if (clock.nowMs() < state.pausedUntilMs) throw OnlineHostPausedException(host, state.pausedUntilMs)
-            attempt(state, policy, method, url, headers, body, binary)
+            attempt(feature, state, policy, method, url, headers, body, binary)
         }
 
         if (cacheKey != null) {
@@ -148,6 +149,7 @@ class OnlineClient(
     }
 
     private suspend fun attempt(
+        feature: OnlineFeature,
         state: HostState,
         policy: HostPolicy,
         method: HttpMethod,
@@ -161,6 +163,8 @@ class OnlineClient(
             n++
             val wait = state.nextAllowedMs - clock.nowMs()
             if (wait > 0) delayFn(wait)
+            // Re-check after waiting for the host lock, rate-limit window, or retry backoff.
+            if (!gate.isAllowed(feature)) throw OnlineDisabledException(feature)
             state.nextAllowedMs = clock.nowMs() + policy.minIntervalMs
 
             var throttled: OnlineResponse? = null

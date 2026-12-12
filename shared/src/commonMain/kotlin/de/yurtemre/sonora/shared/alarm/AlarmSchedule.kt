@@ -47,9 +47,8 @@ object AlarmSchedule {
     fun next(data: AlarmsData, nowMs: Long, zone: TimeZone): NextAlarm? {
         var best: NextAlarm? = null
         for (alarm in data.alarms) {
-            if (!alarm.enabled) continue
             val candidates = listOfNotNull(
-                nextFire(alarm, nowMs, zone)?.let { NextAlarm(alarm.id, it, isSnooze = false) },
+                if (alarm.enabled) nextFire(alarm, nowMs, zone)?.let { NextAlarm(alarm.id, it, isSnooze = false) } else null,
                 data.snoozes[alarm.id]?.takeIf { it > nowMs - SNOOZE_GRACE_MS }?.let { NextAlarm(alarm.id, it, isSnooze = true) },
             )
             for (c in candidates) {

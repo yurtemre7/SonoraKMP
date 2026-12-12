@@ -81,11 +81,11 @@ fun UpdateDialog(
                     Text(stringResource(R.string.update2_open_settings))
                 }
                 install is UpdateUiState.InstallFailed -> TextButton(onClick = onRetry) { Text(stringResource(R.string.update_action_retry)) }
-                install is UpdateUiState.Downloading || install is UpdateUiState.Verifying -> TextButton(onClick = {
+                install is UpdateUiState.Downloading || install is UpdateUiState.Verifying ||
+                    install is UpdateUiState.ReadyToInstall || install is UpdateUiState.Installing -> TextButton(onClick = {
                     haptics.performHapticFeedback(HapticFeedbackType.Reject)
                     onCancel()
                 }) { Text(stringResource(R.string.update2_cancel)) }
-                else -> Unit // ready to install / installing: nothing to press, the system takes over
             }
         },
         dismissButton = {

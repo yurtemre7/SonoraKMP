@@ -45,9 +45,15 @@ class UpdateViewModelTest {
         notesMarkdown = "",
     )
 
-    private class FakeInstaller(private val dir: File, private val verifyOk: Boolean) : UpdateInstaller {
+    private class FakeInstaller(
+        private val dir: File,
+        private val verifyOk: Boolean = true,
+        private val sha256: String? = "0".repeat(64),
+        private val installGate: CompletableDeferred<InstallResult>? = null,
+    ) : UpdateInstaller {
         val gate = CompletableDeferred<Unit>()
         var installed = false
+        var installCancelled = false
         override val isSupported = true
         override fun canInstallPackages() = true
         override fun openInstallPermissionSettings() = Unit
@@ -57,9 +63,18 @@ class UpdateViewModelTest {
             emit(DownloadEvent.Progress(100, 100))
             emit(DownloadEvent.Finished(File(dir, "a.apk").apply { writeText("x") }))
         }
-        override suspend fun expectedSha256(update: UpdateCheckResult.Available) = "0".repeat(64)
+        override suspend fun expectedSha256(update: UpdateCheckResult.Available) = sha256
         override suspend fun verify(file: File, expectedHex: String) = verifyOk.also { if (!it) file.delete() }
-        override suspend fun install(file: File): InstallResult { installed = true; return InstallResult.Success }
+        override suspend fun install(file: File): InstallResult {
+            installed = true
+            val g = installGate ?: return InstallResult.Success
+            return try {
+                g.await()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                installCancelled = true
+                throw e
+            }
+        }
     }
 
     @Before fun setUp() = Dispatchers.setMain(dispatcher)
@@ -82,5 +97,37 @@ class UpdateViewModelTest {
         advanceUntilIdle()
         assertEquals(UpdateUiState.InstallFailed(update, InstallError.ChecksumMismatch), vm.state.value)
         assertTrue(!installer.installed && !File(dir, "a.apk").exists())
+    }
+
+    @Test fun missingChecksumDeletesApkAndFails() = runTest(dispatcher) {
+        val installer = FakeInstaller(dir, sha256 = null).apply { gate.complete(Unit) }
+        val vm = vm(installer)
+        vm.downloadAndInstall(update)
+        advanceUntilIdle()
+        assertEquals(UpdateUiState.InstallFailed(update, InstallError.NoAsset), vm.state.value)
+        assertTrue(!installer.installed && !File(dir, "a.apk").exists())
+    }
+
+    @Test fun installSuccessDeletesApk() = runTest(dispatcher) {
+        val installer = FakeInstaller(dir).apply { gate.complete(Unit) }
+        val vm = vm(installer)
+        vm.downloadAndInstall(update)
+        advanceUntilIdle()
+        assertEquals(UpdateUiState.Installed(update), vm.state.value)
+        assertTrue(installer.installed && !File(dir, "a.apk").exists())
+    }
+
+    @Test fun cancelDuringInstallingCancelsSessionAndDeletesApk() = runTest(dispatcher) {
+        val installGate = CompletableDeferred<InstallResult>()
+        val installer = FakeInstaller(dir, installGate = installGate).apply { gate.complete(Unit) }
+        val vm = vm(installer)
+        vm.downloadAndInstall(update)
+        advanceUntilIdle()
+        assertIs<UpdateUiState.Installing>(vm.state.value)
+
+        vm.cancelDownload()
+        advanceUntilIdle()
+        assertEquals(UpdateUiState.InstallFailed(update, InstallError.Cancelled), vm.state.value)
+        assertTrue(installer.installCancelled && !File(dir, "a.apk").exists())
     }
 }

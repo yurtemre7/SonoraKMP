@@ -53,6 +53,23 @@ class TrashStoreTest {
         assertEquals(setOf("/sd/m/a.mp3", "/sd/m/a.cue"), fs.files.keys)
     }
 
+    @Test fun failedRollbackPreservesAudioCopyInTrash() {
+        // The audio moves to trash, writing meta.json fails, and moving the audio back fails too:
+        // the copy in trash/<id>/ must stay intact instead of being deleted.
+        val backing = FakeFileOps("/sd/m/a.mp3" to "audio").apply { failWrites = true }
+        val fs = object : FileOps by backing {
+            override fun copy(from: String, to: String): Boolean {
+                if (from.startsWith("/data/trash/")) return false
+                return backing.copy(from, to)
+            }
+        }
+        val s = TrashStore("/data/trash", fs, { now })
+        assertNull(s.trash(listOf("/sd/m/a.mp3")))
+        val trashCopy = "/data/trash/$now/0-a.mp3"
+        assertEquals("audio", backing.files[trashCopy])
+        assertTrue("/data/trash/$now" in backing.dirs)
+    }
+
     @Test fun purgeRemovesOnlyExpiredItems() {
         val fs = FakeFileOps("/sd/m/a.mp3" to "a", "/sd/m/b.mp3" to "b")
         val s = store(fs)

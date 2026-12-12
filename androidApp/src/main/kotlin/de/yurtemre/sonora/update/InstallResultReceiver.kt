@@ -6,8 +6,11 @@ import android.content.Intent
 import android.content.pm.PackageInstaller
 import android.os.Build
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /** Typed PackageInstaller outcome (UPD-08). */
 sealed interface InstallResult {
@@ -30,14 +33,44 @@ sealed interface InstallResult {
     }
 }
 
-/** Process-wide bus from [InstallResultReceiver] to [PackageInstallerHelper]. */
+/** Confirmation intent from [PackageInstaller.STATUS_PENDING_USER_ACTION], held until a foreground Activity launches it. */
+data class PendingInstallConfirmation(val sessionId: Int, val intent: Intent)
+
+/** Process-wide bus from [InstallResultReceiver] to [PackageInstallerHelper] and the foreground Activity. */
 object InstallResultBus {
     private val _results = MutableSharedFlow<Pair<Int, InstallResult>>(extraBufferCapacity = 8)
     val results: SharedFlow<Pair<Int, InstallResult>> = _results.asSharedFlow()
-    fun post(sessionId: Int, result: InstallResult) { _results.tryEmit(sessionId to result) }
+
+    private val _pendingConfirmation = MutableStateFlow<PendingInstallConfirmation?>(null)
+    val pendingConfirmation: StateFlow<PendingInstallConfirmation?> = _pendingConfirmation.asStateFlow()
+
+    fun post(sessionId: Int, result: InstallResult) {
+        clearConfirmation(sessionId)
+        _results.tryEmit(sessionId to result)
+    }
+
+    fun postConfirmation(sessionId: Int, intent: Intent) {
+        _pendingConfirmation.value = PendingInstallConfirmation(sessionId, intent)
+    }
+
+    /** Atomically consumes the pending confirmation for [sessionId] (or any pending one when null). */
+    fun consumeConfirmation(sessionId: Int? = null): PendingInstallConfirmation? {
+        while (true) {
+            val current = _pendingConfirmation.value ?: return null
+            if (sessionId != null && current.sessionId != sessionId) return null
+            if (_pendingConfirmation.compareAndSet(current, null)) return current
+        }
+    }
+
+    fun clearConfirmation(sessionId: Int) {
+        val current = _pendingConfirmation.value
+        if (current?.sessionId == sessionId) {
+            _pendingConfirmation.compareAndSet(current, null)
+        }
+    }
 }
 
-/** Receives PackageInstaller session status; launches the system confirmation when user action is pending. */
+/** Receives PackageInstaller session status; publishes pending user confirmation to [InstallResultBus]. */
 class InstallResultReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
@@ -52,9 +85,7 @@ class InstallResultReceiver : BroadcastReceiver() {
                 InstallResultBus.post(sessionId, InstallResult.Other(status, "Missing confirmation intent"))
                 return
             }
-            confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            runCatching { context.startActivity(confirm) }
-                .onFailure { InstallResultBus.post(sessionId, InstallResult.Other(status, it.message)) }
+            InstallResultBus.postConfirmation(sessionId, confirm)
             return
         }
         InstallResultBus.post(sessionId, InstallResult.fromStatus(status, intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)))
