@@ -60,7 +60,7 @@ Note: `androidApp` fetches a pinned LGPL FFmpeg decoder AAR on first build (`gra
 - Follow the flat "Sleeve" design system (`docs/DESIGN.md`): Bricolage Grotesque, sentence case, Material 3 Expressive components.
 - Built-in themes include **Sleeve**, **Greenery**, Material You, album-art, and custom accents. In dark mode with **AMOLED** enabled, keep surfaces true black (`Color.Black`) including `surfaceVariant` and `surfaceTint` overrides.
 - Navigation 3 keys live in `androidApp/.../ui/navigation/NavKeys.kt` and routes in `SonoraAppShell.kt`.
-- Home screen uses a floating **Shuffle all** FAB that hides on bottom-page navigation and disappears instantly when playback starts.
+- Home screen uses a floating **Shuffle all** FAB that hides on bottom-page navigation (and during search/edit) and stays visible on Home during playback so users can reshuffle anytime.
 
 ### Database & Settings
 - Any Room schema change requires incrementing the DB version, adding a migration in `shared/.../db/Migrations.kt`, and covering it in `MigrationTest`.
