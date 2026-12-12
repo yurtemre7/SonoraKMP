@@ -9,7 +9,7 @@ All notable changes to SonoraKMP. Generated from Conventional Commits.
 - **library:** Batch lyrics fetching from LRCLIB in *Settings › Library* (opt-in, respects the *Online features › Lyrics* gate and 1 req/s rate limit, runs in the background while navigating away, with live progress and a Stop button)
 - **library:** Interactive duplicate song finder (*Settings › Library › Find duplicate songs* and Collector's ledger): multi-signal matching combining verified full-file SHA-256 fingerprinting (for byte-identical copies even if renamed or retagged) with metadata, duration and on-device loudness/tempo/energy checks; built-in A/B audio preview with scrubber, explicit copy choice, "Not a duplicate" ignore and 30-day *Recently deleted* trash
 - **ui:** Greenery botanical green theme (*Settings › Appearance*)
-- **home:** Floating **Shuffle all** button on Home replacing the Shuffle and Scan tiles; hides on bottom-page navigation and disappears instantly when playback starts
+- **home:** Floating **Shuffle all** button on Home replacing the Shuffle and Scan tiles; hides on bottom-page navigation and stays available on Home to reshuffle and play anytime
 
 ### Fixes
 

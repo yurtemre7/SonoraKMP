@@ -39,7 +39,7 @@ components. See [docs/DESIGN.md](docs/DESIGN.md).
   reports duplicates, track gaps, missing artwork and more — with an interactive duplicate song finder (multi-signal
   matching with verified exact-file fingerprinting and audio-analysis checks, built-in A/B audio preview with scrubber,
   explicit copy selection, and 30-day *Recently deleted* trash)
-- A weekly mix that refreshes every week from what you play, with a countdown, a "why this?" reason and one-tap save as a playlist, plus a floating **Shuffle all** button on Home (hidden while playing)
+- A weekly mix that refreshes every week from what you play, with a countdown, a "why this?" reason and one-tap save as a playlist, plus a floating **Shuffle all** button on Home
 - Edit tags for one song or a batch, with optional cover embedding from a local image; look up an album online
   (MusicBrainz) and optionally embed its Cover Art Archive cover or save it as `folder.jpg` (opt-in, nothing is written
   until you confirm)

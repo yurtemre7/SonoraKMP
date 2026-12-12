@@ -124,7 +124,7 @@ import org.koin.compose.koinInject
 /**
  * The Home dashboard: app-name toolbar + greeting, then the sections of [HomeSection] (Jump back in, stats glance,
  * favourite song, library tiles, Favorites, Recommended, mixes, Dust off) in the user's order, plus a Shuffle all
- * floating action button when idle on Home. Swiping up past the end opens the Library.
+ * floating action button on Home. Swiping up past the end opens the Library.
  */
 @Composable
 fun HomeDashboard(
@@ -143,7 +143,6 @@ fun HomeDashboard(
     val playlistRepo = koinInject<PlaylistRepository>()
     val favoritesRepo = koinInject<FavoritesRepository>()
     val vm = viewModel { HomeDashboardViewModel(library, stats, clock, playlistRepo, favoritesRepo) }
-    val player by playback.player.collectAsStateWithLifecycle()
     val favoriteSongs by vm.favoriteSongs.collectAsStateWithLifecycle()
     val searchQuery by vm.query.collectAsStateWithLifecycle()
     val searchResults by vm.searchResults.collectAsStateWithLifecycle()
@@ -214,8 +213,7 @@ fun HomeDashboard(
     }
 
     val hasSongs = (glance?.songCount ?: 0) > 0
-    val hasPlayback = player.currentSong != null || player.isPlaying
-    val showShuffleFab = isHomeActive && hasSongs && !hasPlayback && !searchOpen && !editing
+    val showShuffleFab = isHomeActive && hasSongs && !searchOpen && !editing
     val fabExpanded by remember {
         derivedStateOf { listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset < 60 }
     }
