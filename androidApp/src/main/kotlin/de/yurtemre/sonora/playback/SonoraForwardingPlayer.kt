@@ -60,11 +60,14 @@ class SonoraForwardingPlayer(
         rampTo(1.0) {}
     }
 
-    override fun pause() {
-        if (transportInterceptor?.invoke(false) == true) return
+    override fun pause() = pause {}
+
+    /** Faded pause with a completion callback (runs after pause finishes, or immediately if already paused/cancelled). */
+    fun pause(onComplete: () -> Unit) {
+        if (transportInterceptor?.invoke(false) == true) { onComplete(); return }
         wantsPlayback = false
-        if (!super.getPlayWhenReady()) { finishFade(); return }
-        rampTo(0.0) { super.pause(); finishFade() }
+        if (!super.getPlayWhenReady()) { finishFade(); onComplete(); return }
+        rampTo(0.0, onDone = { super.pause(); finishFade() }, onFinally = onComplete)
     }
 
     /** Pause without fade (noisy, sleep-timer boundary, focus loss). */
@@ -90,15 +93,19 @@ class SonoraForwardingPlayer(
         if (repeatMode == REPEAT_MODE_ONE || currentPosition > 3_000) super.seekTo(0) else super.seekToPreviousMediaItem()
 
     /** Linear 20-step ramp from the current fade factor; a new ramp cancels (reverses) the old one. */
-    private fun rampTo(target: Double, onDone: () -> Unit) {
+    private fun rampTo(target: Double, onDone: () -> Unit, onFinally: () -> Unit = {}) {
         fadeJob?.cancel()
         fadeJob = scope.launch {
-            for (step in 1..FadeCurve.STEPS) {
-                delay(FadeCurve.STEP_MS)
-                volumes.fade = FadeCurve.next(volumes.fade, target, step)
+            try {
+                for (step in 1..FadeCurve.STEPS) {
+                    delay(FadeCurve.STEP_MS)
+                    volumes.fade = FadeCurve.next(volumes.fade, target, step)
+                }
+                onDone()
+                if (target >= 1.0) finishFade()
+            } finally {
+                onFinally()
             }
-            onDone()
-            if (target >= 1.0) finishFade()
         }
     }
 

@@ -250,6 +250,10 @@ class QueueController(
         if (_state.value.repeat == mode) return
         _state.value = _state.value.copy(repeat = mode)
         player.wrappedPlayer.repeatMode = mode.toPlayer()
+        if (mode == RepeatMode.All && (windowStart > 0 || windowEnd < _state.value.entries.size)) {
+            val t = token
+            scope.launch { fillWholeQueue(t) }
+        }
     }
 
     override fun skipNext() = navigate(_state.value.next())

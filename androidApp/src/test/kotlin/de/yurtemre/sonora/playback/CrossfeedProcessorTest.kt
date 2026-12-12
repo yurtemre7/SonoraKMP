@@ -30,12 +30,34 @@ class CrossfeedProcessorTest {
         ByteBuffer.allocateDirect(v.size * 2).order(ByteOrder.nativeOrder()).also { b -> v.forEach(b::putShort); b.flip() }
 
     @Test
-    fun inactiveWhenOffOrNotStereo() {
-        assertFalse(configured(CrossfeedStrength.Off, 2, C.ENCODING_PCM_FLOAT).isActive)
+    fun inactiveWhenNotStereoAndActiveWhenOffForStereo() {
+        assertFalse(CrossfeedProcessor().isActive)
+        assertTrue(configured(CrossfeedStrength.Off, 2, C.ENCODING_PCM_FLOAT).isActive)
+        assertTrue(configured(CrossfeedStrength.Off, 2, C.ENCODING_PCM_16BIT).isActive)
         assertFalse(configured(CrossfeedStrength.Medium, 1, C.ENCODING_PCM_FLOAT).isActive)
         assertFalse(configured(CrossfeedStrength.Medium, 6, C.ENCODING_PCM_16BIT).isActive)
         assertTrue(configured(CrossfeedStrength.Medium, 2, C.ENCODING_PCM_FLOAT).isActive)
         assertTrue(configured(CrossfeedStrength.Low, 2, C.ENCODING_PCM_16BIT).isActive)
+    }
+
+    @Test
+    fun offPassesThroughBitExactAndActivatesMidTrack() {
+        val p = configured(CrossfeedStrength.Off, 2, C.ENCODING_PCM_FLOAT)
+        val frames = 400
+        val input = floats(*FloatArray(frames * 2) { if (it % 2 == 0) 1f else 0f })
+        val expected = ByteArray(input.remaining()).also { input.duplicate().get(it) }
+        p.queueInput(input)
+        val out = p.output
+        assertTrue(expected.contentEquals(ByteArray(out.remaining()).also { out.get(it) }))
+
+        // Enabling crossfeed mid-track takes effect without reconfiguring the sink.
+        p.strength = CrossfeedStrength.High
+        p.queueInput(floats(*FloatArray(frames * 2) { if (it % 2 == 0) 1f else 0f }))
+        val activeOut = p.output.order(ByteOrder.nativeOrder())
+        var lastL = 0f; var lastR = 0f
+        while (activeOut.remaining() >= 8) { lastL = activeOut.float; lastR = activeOut.float }
+        assertTrue("right=$lastR", lastR > 0.2f)
+        assertTrue("left=$lastL", lastL in 0.5f..1f)
     }
 
     @Test

@@ -11,6 +11,7 @@ import android.os.Handler
 import android.os.Looper
 import androidx.core.content.ContextCompat
 import androidx.media3.common.Player
+import de.yurtemre.sonora.shared.audio.output.OutputKind
 import de.yurtemre.sonora.shared.model.AppSettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -19,7 +20,7 @@ import kotlinx.coroutines.launch
 
 /**
  * PLAY-18/19. Becoming noisy honours `pause_on_disconnect` (FIX D-06: if false keep playing). Resume on
- * reconnect when `resume_on_connect` ∧ paused by disconnect ∧ a non-builtin output appears.
+ * reconnect when `resume_on_connect` ∧ paused by disconnect ∧ an external output (BT/USB/wired/HDMI) is added.
  * The player must not use Media3's own noisy handling (`setHandleAudioBecomingNoisy(false)`).
  */
 class NoisyAndReconnectHandler(
@@ -27,8 +28,12 @@ class NoisyAndReconnectHandler(
     private val player: Player,
     private val settings: Flow<AppSettings>,
     private val scope: CoroutineScope,
+    /** Pause without fade (cancels any active transport fade). */
+    private val pause: () -> Unit = { player.pause() },
     /** Optional faded play (PLAY-19); defaults to plain play(). */
     private val resume: () -> Unit = { player.play() },
+    /** False when auto-resume must be suppressed (e.g. Jam guest mirroring). */
+    private val canResume: () -> Boolean = { true },
     /** Called after a becoming-noisy pause (headphones unplugged): a Jam guest stays paused. */
     private val onPausedByDisconnect: () -> Unit = {},
 ) {
@@ -43,21 +48,31 @@ class NoisyAndReconnectHandler(
     private val noisyReceiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, intent: Intent) {
             if (intent.action != AudioManager.ACTION_AUDIO_BECOMING_NOISY) return
-            if (!current.pauseOnDisconnect || !player.isPlaying) return
-            wasPlayingBeforeDisconnect = true
-            player.pause()
-            onPausedByDisconnect()
+            onBecomingNoisy()
         }
     }
 
     private val deviceCallback = object : AudioDeviceCallback() {
         override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>) {
-            if (!current.resumeOnConnect || !wasPlayingBeforeDisconnect || player.isPlaying) return
-            val outputs = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
-            val external = outputs.any {
-                it.type != AudioDeviceInfo.TYPE_BUILTIN_SPEAKER && it.type != AudioDeviceInfo.TYPE_BUILTIN_EARPIECE
-            }
-            if (external) { wasPlayingBeforeDisconnect = false; resume() }
+            onDevicesAdded(addedDevices.filter { it.isSink }.map { it.type })
+        }
+    }
+
+    internal fun onBecomingNoisy() {
+        val active = player.playWhenReady &&
+            player.playbackState != Player.STATE_IDLE &&
+            player.playbackState != Player.STATE_ENDED
+        if (!current.pauseOnDisconnect || !active) return
+        wasPlayingBeforeDisconnect = true
+        pause()
+        onPausedByDisconnect()
+    }
+
+    internal fun onDevicesAdded(addedSinkTypes: Collection<Int>) {
+        if (!current.resumeOnConnect || !wasPlayingBeforeDisconnect || player.playWhenReady) return
+        if (addedSinkTypes.any(::isExternalOutputType)) {
+            wasPlayingBeforeDisconnect = false
+            if (canResume()) resume()
         }
     }
 
@@ -82,4 +97,11 @@ class NoisyAndReconnectHandler(
 
     /** Clear the flag, e.g. when the user starts playback manually. */
     fun clearDisconnectFlag() { wasPlayingBeforeDisconnect = false }
+
+    companion object {
+        internal fun isExternalOutputType(type: Int): Boolean = when (OutputProfileController.kindOf(type)) {
+            OutputKind.Bluetooth, OutputKind.Usb, OutputKind.Wired, OutputKind.Hdmi -> true
+            OutputKind.Speaker, null -> false
+        }
+    }
 }

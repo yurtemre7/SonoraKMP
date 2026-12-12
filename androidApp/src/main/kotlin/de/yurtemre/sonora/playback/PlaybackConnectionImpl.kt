@@ -38,6 +38,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /**
@@ -111,7 +113,12 @@ class PlaybackConnectionImpl(
     }
 
     init {
-        scope.launch { library.songs.collect { list -> songs = list.associateBy { it.id }; recompute() } }
+        scope.launch {
+            library.songs
+                .map { it.associateBy(Song::id) }
+                .flowOn(Dispatchers.Default)
+                .collect { index -> songs = index; recompute() }
+        }
         scope.launch { queueBus.state.collect { queueState = it; recompute() } }
         scope.launch { settingsRepo.settings.collect { settings = it; recomputeMfx() } }
         scope.launch {

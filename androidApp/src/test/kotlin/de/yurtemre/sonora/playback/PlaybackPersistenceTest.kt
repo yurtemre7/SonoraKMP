@@ -7,8 +7,12 @@ import de.yurtemre.sonora.shared.settings.InMemoryQueueBlobStore
 import de.yurtemre.sonora.shared.settings.PlaybackStateStore
 import de.yurtemre.sonora.shared.settings.QueueBlobStore
 import de.yurtemre.sonora.shared.settings.SavedPlaybackState
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -255,5 +259,27 @@ class PlaybackPersistenceTest {
         val s = PlaybackStateStore(MemoryDataStore(), InMemoryQueueBlobStore())
         s.save(saved())
         assertEquals(saved(), s.load())
+    }
+
+    @Test fun saveNowAndClearOutliveCancelledServiceScope() = runTest {
+        val serviceScope = CoroutineScope(Job() + StandardTestDispatcher(testScheduler))
+        val p = PlaybackPersistence(
+            store, serviceScope, { current }, { position }, { restoreOn }, { periodicTicks++ },
+            writeScope = backgroundScope,
+        )
+        p.saveNow()
+        serviceScope.cancel()
+        runCurrent()
+        assertEquals(saved(), store.load())
+
+        val serviceScope2 = CoroutineScope(Job() + StandardTestDispatcher(testScheduler))
+        val p2 = PlaybackPersistence(
+            store, serviceScope2, { current }, { position }, { restoreOn }, { periodicTicks++ },
+            writeScope = backgroundScope,
+        )
+        p2.clear()
+        serviceScope2.cancel()
+        runCurrent()
+        assertNull(store.load())
     }
 }

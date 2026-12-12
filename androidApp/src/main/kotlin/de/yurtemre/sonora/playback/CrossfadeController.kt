@@ -215,7 +215,20 @@ class CrossfadeController(
 
     private fun startFade(index: Int) {
         val t = tail
-        if (t == null || index != primary.currentMediaItemIndex || !allowed(index, primary.nextMediaItemIndex) || !machine.startFade()) {
+        val nextIndex = primary.nextMediaItemIndex
+        val count = primary.mediaItemCount
+        if (
+            t == null ||
+            index != primary.currentMediaItemIndex ||
+            index < 0 ||
+            index >= count ||
+            nextIndex == C.INDEX_UNSET ||
+            nextIndex == index ||
+            nextIndex < 0 ||
+            nextIndex >= count ||
+            !allowed(index, nextIndex) ||
+            !machine.startFade()
+        ) {
             cancelPlan() // tail not ready in time or conditions changed: an ordinary transition follows
             return
         }
@@ -251,6 +264,7 @@ class CrossfadeController(
 
     private fun finishFade() {
         generation++ // the ramp job ends itself; stale messages of the old plan stay dead
+        messages.clear()
         machine.finish()
         releaseTail()
         rampJob = null

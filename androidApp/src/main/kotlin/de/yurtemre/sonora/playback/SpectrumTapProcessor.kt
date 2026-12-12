@@ -16,9 +16,10 @@ import java.nio.ByteBuffer
  * app is already decoding, only 32 band levels leave this class and they are never stored or sent.
  *
  * PCM_16BIT and PCM_FLOAT, any channel count; other encodings leave the processor inactive (skipped, like
- * [CrossfeedProcessor]). It is also inactive while [SpectrumBus.enabled] (the setting) is off, which ExoPlayer reads when
- * the sink is configured, so toggling the setting applies from the next track. With the setting on but no visualizer on
- * screen it costs one buffer copy and a clock read per buffer. No allocation per buffer.
+ * [CrossfeedProcessor]). Always active once configured for a supported format (never overrides `isActive()`): while
+ * [SpectrumBus.enabled] (the setting) is off it copies the buffer through unchanged with no FFT or clock read, so
+ * toggling the setting takes effect immediately mid-track. With the setting on but no visualizer on screen it costs
+ * one buffer copy and a clock read per buffer. No allocation per buffer.
  *
  * Frames are stamped with the time the audio is due out of the speaker: the tap models the sink as a FIFO that plays
  * what was queued back to back (ExoPlayer fills the AudioTrack ahead of the playhead, so a hop is due "queued audio
@@ -41,8 +42,6 @@ class SpectrumTapProcessor(
     /** Wall-clock time (nanoTime) at which everything handed over so far has been played; 0 = nothing queued. */
     private var queueEndNs = 0L
     private var lastBufferNs = 0L
-
-    override fun isActive(): Boolean = super.isActive() && bus.enabled
 
     override fun onConfigure(inputAudioFormat: AudioFormat): AudioFormat {
         if (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT && inputAudioFormat.encoding != C.ENCODING_PCM_FLOAT) {
@@ -73,6 +72,13 @@ class SpectrumTapProcessor(
     override fun queueInput(inputBuffer: ByteBuffer) {
         val size = inputBuffer.remaining()
         if (size == 0) return
+        if (!bus.enabled) {
+            if (queueEndNs != 0L) restart()
+            val out = replaceOutputBuffer(size)
+            out.put(inputBuffer)
+            out.flip()
+            return
+        }
         val now = clock()
         val frameBytes = channels * bytesPerSample
         val frames = size / frameBytes
