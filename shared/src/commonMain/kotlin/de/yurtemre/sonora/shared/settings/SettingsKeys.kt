@@ -38,6 +38,8 @@ object SettingsKeys {
     /** KMP-only, per device (not in backups): local backup reminder interval & last export time. */
     val BACKUP_REMINDER_INTERVAL = stringPreferencesKey("backup_reminder_interval")
     val LAST_BACKUP_MS = longPreferencesKey("last_backup_ms")
+    /** KMP-only, per device (not in backups): tab-separated `filePath\toffsetMs` per-song lyrics sync offsets. */
+    val LYRICS_OFFSETS = stringPreferencesKey("lyrics_offsets")
     val PREFER_LOCAL_ARTIST_IMAGES = booleanPreferencesKey("prefer_local_artist_images")
     val SHOW_VISUALIZER = booleanPreferencesKey("show_visualizer")
     val IMMERSIVE_MODE = booleanPreferencesKey("immersive_mode")

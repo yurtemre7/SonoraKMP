@@ -101,6 +101,11 @@ fun LyricsView(
     onOpenOnlineSettings: () -> Unit = {},
 ) {
     val store = koinInject<FetchedLyricsStore>()
+    val settingsRepo = koinInject<de.yurtemre.sonora.shared.settings.SettingsRepository>()
+    val offsetMs by remember(song.filePath) { settingsRepo.lyricsOffset(song.filePath) }
+        .collectAsStateWithLifecycle(0L)
+    val offsetScope = rememberCoroutineScope()
+    var showOffsetBar by remember(song.filePath) { mutableStateOf(false) }
     var reload by remember { mutableIntStateOf(0) }
     val load by produceState<LyricsLoad>(LyricsLoad.Loading, song.id, song.filePath, reload) {
         // The user's own sidecar/embedded lyrics win over a copy fetched from LRCLIB.
@@ -114,8 +119,25 @@ fun LyricsView(
         LyricsLoad.Loading -> Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) { LoadingIndicator() }
         LyricsLoad.None -> GetLyricsEmpty(song, store, { reload++ }, onOpenOnlineSettings, modifier.fillMaxSize())
         is LyricsLoad.Loaded -> Column(modifier.fillMaxSize()) {
+            if (l.lyrics.isSynchronized) {
+                LyricsOffsetBar(
+                    offsetMs = offsetMs,
+                    expanded = showOffsetBar,
+                    onToggle = { showOffsetBar = !showOffsetBar },
+                    onAdjust = { next ->
+                        offsetScope.launch { settingsRepo.setLyricsOffset(song.filePath, next) }
+                    },
+                )
+            }
             Box(Modifier.weight(1f)) {
-                if (l.lyrics.isSynchronized) SyncedLyrics(l.lyrics, positionMs, onSeek, song, l.fromLrclib, Modifier)
+                if (l.lyrics.isSynchronized) SyncedLyrics(
+                    lyrics = l.lyrics,
+                    positionMs = { de.yurtemre.sonora.shared.lyrics.LyricsOffset.adjustedPosition(positionMs(), offsetMs) },
+                    onSeek = { lineMs -> onSeek(de.yurtemre.sonora.shared.lyrics.LyricsOffset.seekPositionForLine(lineMs, offsetMs)) },
+                    song = song,
+                    fromLrclib = l.fromLrclib,
+                    modifier = Modifier,
+                )
                 else PlainLyrics(l.lyrics, Modifier)
             }
             if (l.fromLrclib) Text(
@@ -124,6 +146,55 @@ fun LyricsView(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
             )
+        }
+    }
+}
+
+@Composable
+private fun LyricsOffsetBar(
+    offsetMs: Long,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    onAdjust: (Long) -> Unit,
+) {
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+        horizontalAlignment = Alignment.End,
+    ) {
+        androidx.compose.material3.AssistChip(
+            onClick = onToggle,
+            label = {
+                Text(
+                    stringResource(
+                        R.string.lyrics_offset_pill,
+                        de.yurtemre.sonora.shared.lyrics.LyricsOffset.formatTenths(offsetMs),
+                    ),
+                )
+            },
+        )
+        if (expanded) {
+            androidx.compose.foundation.layout.Row(
+                Modifier.fillMaxWidth().padding(top = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                androidx.compose.material3.TextButton(
+                    onClick = { onAdjust(offsetMs - de.yurtemre.sonora.shared.lyrics.LyricsOffset.STEP_LARGE_MS) },
+                ) { Text(stringResource(R.string.lyrics_offset_minus_large)) }
+                androidx.compose.material3.TextButton(
+                    onClick = { onAdjust(offsetMs - de.yurtemre.sonora.shared.lyrics.LyricsOffset.STEP_SMALL_MS) },
+                ) { Text(stringResource(R.string.lyrics_offset_minus_small)) }
+                androidx.compose.material3.TextButton(
+                    onClick = { onAdjust(0L) },
+                    enabled = offsetMs != 0L,
+                ) { Text(stringResource(R.string.lyrics_offset_reset)) }
+                androidx.compose.material3.TextButton(
+                    onClick = { onAdjust(offsetMs + de.yurtemre.sonora.shared.lyrics.LyricsOffset.STEP_SMALL_MS) },
+                ) { Text(stringResource(R.string.lyrics_offset_plus_small)) }
+                androidx.compose.material3.TextButton(
+                    onClick = { onAdjust(offsetMs + de.yurtemre.sonora.shared.lyrics.LyricsOffset.STEP_LARGE_MS) },
+                ) { Text(stringResource(R.string.lyrics_offset_plus_large)) }
+            }
         }
     }
 }
