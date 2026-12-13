@@ -81,7 +81,7 @@ class LibraryRepositoryImpl(
     override val songs: SharedFlow<List<Song>> = combine(
         songDao.observeAll(), db.favoritesDao().observeSongs(),
         db.cueTrackDao().observeAll(), settings.cueTracksVisible(),
-        settings.hiddenSongPaths,
+        settings.hiddenSongPaths(),
     ) { rows, favs, cueRows, cueVisible, hiddenPaths ->
         val byId = favs.associateBy { it.songId }
         // Tag first, else the computed loudness (R128 scan): playback, SongInfo and the ledger all read `replayGain`.
