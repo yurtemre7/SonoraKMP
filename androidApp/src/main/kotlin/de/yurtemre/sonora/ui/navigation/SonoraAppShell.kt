@@ -259,6 +259,7 @@ fun SonoraAppShell(
                 entry<WeeklyMix> { WeeklyMixRoute(goBack, navigate) }
                 entry<Stats> { StatsRoute(goBack, navigate) }
                 entry<Diary> { DiaryRoute(goBack) }
+                entry<YearInReview> { de.yurtemre.sonora.ui.screens.stats.YearInReviewRoute(goBack) }
                 entry<Ledger> { TextWidth { LedgerRoute(goBack, navigate) } }
                 entry<LedgerDuplicates> { TextWidth { LedgerRoute(goBack, navigate, initialExpanded = LedgerKind.Duplicates.key) } }
                 entry<Settings> { TextWidth { SettingsRoute(goBack, navigate, onOpenUpdates = { navigate(SettingsUpdates) }) } }

@@ -177,7 +177,13 @@ fun StatsRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {}) {
                 HorizontalPager(pager, Modifier.fillMaxSize(), key = { it }, beyondViewportPageCount = 1) { index ->
                     val bottom = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = padding.calculateBottomPadding() + 24.dp)
                     when (StatsPage.entries[index]) {
-                        StatsPage.Overview -> OverviewPage(ui, bottom, onOpenRecent = { onNavigate(RecentlyPlayed) }, onOpenDiary = { onNavigate(Diary) })
+                        StatsPage.Overview -> OverviewPage(
+                            ui,
+                            bottom,
+                            onOpenRecent = { onNavigate(RecentlyPlayed) },
+                            onOpenDiary = { onNavigate(Diary) },
+                            onOpenYearReview = { onNavigate(de.yurtemre.sonora.ui.navigation.YearInReview) },
+                        )
                         StatsPage.Songs -> RankedPage(
                             title = stringResource(R.string.stats_top_songs),
                             empty = stringResource(R.string.stats_page_empty),
@@ -260,7 +266,13 @@ private fun fmt(n: Int): String {
 }
 
 @Composable
-private fun OverviewPage(ui: StatsUi, contentPadding: PaddingValues, onOpenRecent: () -> Unit, onOpenDiary: () -> Unit) {
+private fun OverviewPage(
+    ui: StatsUi,
+    contentPadding: PaddingValues,
+    onOpenRecent: () -> Unit,
+    onOpenDiary: () -> Unit,
+    onOpenYearReview: () -> Unit,
+) {
     val cs = MaterialTheme.colorScheme
     val locale = currentLocale()
     Column(
@@ -349,6 +361,17 @@ private fun OverviewPage(ui: StatsUi, contentPadding: PaddingValues, onOpenRecen
                 Text(stringResource(R.string.stats_diary_sub), style = MaterialTheme.typography.bodyMedium, color = cs.onSecondaryContainer)
             }
             Icon(Icons.AutoMirrored.Rounded.ArrowForward, null, tint = cs.onSecondaryContainer)
+        }
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 64.dp).background(cs.primaryContainer, SleeveShape)
+                .clickable(onClick = onOpenYearReview).padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.year_review_title), style = MaterialTheme.typography.titleMedium, color = cs.onPrimaryContainer)
+                Text(stringResource(R.string.year_review_subtitle), style = MaterialTheme.typography.bodyMedium, color = cs.onPrimaryContainer)
+            }
+            Icon(Icons.AutoMirrored.Rounded.ArrowForward, null, tint = cs.onPrimaryContainer)
         }
     }
 }

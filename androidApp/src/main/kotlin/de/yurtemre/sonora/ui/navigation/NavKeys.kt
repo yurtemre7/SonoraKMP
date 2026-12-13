@@ -34,6 +34,7 @@ enum class LibraryTab { Songs, Albums, Artists, Playlists;
 @Serializable data object WeeklyMix : NavKey
 @Serializable data object Stats : NavKey
 @Serializable data object Diary : NavKey
+@Serializable data object YearInReview : NavKey
 /** Collector's ledger: read-only library health report. */
 @Serializable data object Ledger : NavKey
 /** Collector's ledger opened directly to the Duplicates section. */

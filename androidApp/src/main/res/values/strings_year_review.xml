@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="year_review_title">Year in review</string>
+    <string name="year_review_subtitle">Your offline listening summary for the year</string>
+    <string name="year_review_empty">No listening history recorded for %1$d yet</string>
+    <string name="year_review_total_time">Total listening time</string>
+    <string name="year_review_plays_label">Plays</string>
+    <string name="year_review_songs_label">Unique songs</string>
+    <string name="year_review_artists_label">Artists</string>
+    <string name="year_review_days_label">Active days</string>
+    <string name="year_review_top_songs">Top songs</string>
+    <string name="year_review_top_artists">Top artists</string>
+    <string name="year_review_top_album">Top album</string>
+    <string name="year_review_peak_hour">Peak listening hour</string>
+    <string name="year_review_hour_format">%1$02d:00</string>
+    <plurals name="year_review_play_count">
+        <item quantity="one">%1$d play</item>
+        <item quantity="other">%1$d plays</item>
+    </plurals>
+</resources>

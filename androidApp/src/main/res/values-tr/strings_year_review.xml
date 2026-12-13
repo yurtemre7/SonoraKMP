@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="year_review_title">Yıl özeti</string>
+    <string name="year_review_subtitle">Bu yılki çevrimdışı dinleme özetin</string>
+    <string name="year_review_empty">%1$d için henüz dinleme geçmişi yok</string>
+    <string name="year_review_total_time">Toplam dinleme süresi</string>
+    <string name="year_review_plays_label">Çalma</string>
+    <string name="year_review_songs_label">Farklı şarkı</string>
+    <string name="year_review_artists_label">Sanatçı</string>
+    <string name="year_review_days_label">Aktif gün</string>
+    <string name="year_review_top_songs">En çok dinlenen şarkılar</string>
+    <string name="year_review_top_artists">En çok dinlenen sanatçılar</string>
+    <string name="year_review_top_album">En çok dinlenen albüm</string>
+    <string name="year_review_peak_hour">En yoğun dinleme saati</string>
+    <string name="year_review_hour_format">%1$02d:00</string>
+    <plurals name="year_review_play_count">
+        <item quantity="one">%1$d çalma</item>
+        <item quantity="other">%1$d çalma</item>
+    </plurals>
+</resources>
