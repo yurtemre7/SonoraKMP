@@ -44,6 +44,8 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
     suspend fun setTitleStyle(v: TitleStyle) = put { it[K.TITLE_STYLE] = v.storageName }
     suspend fun setSeekbarStyle(v: SeekbarStyle) = put { it[K.SEEKBAR_STYLE] = v.storageName }
     suspend fun setNowPlayingActions(v: List<NowPlayingAction>) = put { it[K.NP_ACTIONS] = NowPlayingActions.serialize(v) }
+    suspend fun setSwipeRightAction(v: SongSwipeAction) = put { it[K.SWIPE_RIGHT_ACTION] = v.storageName }
+    suspend fun setSwipeLeftAction(v: SongSwipeAction) = put { it[K.SWIPE_LEFT_ACTION] = v.storageName }
     suspend fun setPreferLocalArtistImages(v: Boolean) = put { it[K.PREFER_LOCAL_ARTIST_IMAGES] = v }
     suspend fun setShowVisualizer(v: Boolean) = put { it[K.SHOW_VISUALIZER] = v }
     suspend fun setImmersiveMode(v: Boolean) = put { it[K.IMMERSIVE_MODE] = v }
@@ -226,6 +228,8 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
                 titleStyle = TitleStyle.fromStorage(p[K.TITLE_STYLE]),
                 seekbarStyle = SeekbarStyle.fromStorage(p[K.SEEKBAR_STYLE]),
                 nowPlayingActions = NowPlayingActions.parse(p[K.NP_ACTIONS]),
+                swipeRightAction = SongSwipeAction.fromStorage(p[K.SWIPE_RIGHT_ACTION], d.swipeRightAction),
+                swipeLeftAction = SongSwipeAction.fromStorage(p[K.SWIPE_LEFT_ACTION], d.swipeLeftAction),
                 preferLocalArtistImages = p[K.PREFER_LOCAL_ARTIST_IMAGES] ?: d.preferLocalArtistImages,
                 showVisualizer = p[K.SHOW_VISUALIZER] ?: d.showVisualizer,
                 immersiveMode = p[K.IMMERSIVE_MODE] ?: d.immersiveMode,

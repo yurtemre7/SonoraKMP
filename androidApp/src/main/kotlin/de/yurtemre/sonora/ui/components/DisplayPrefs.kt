@@ -8,6 +8,7 @@ import de.yurtemre.sonora.shared.model.NowPlayingAction
 import de.yurtemre.sonora.shared.model.NowPlayingActions
 import de.yurtemre.sonora.shared.model.SeekbarStyle
 import de.yurtemre.sonora.shared.model.Song
+import de.yurtemre.sonora.shared.model.SongSwipeAction
 
 /** Display settings read across the library and player, provided once by `MainActivity`. */
 @Immutable
@@ -18,6 +19,8 @@ data class DisplayPrefs(
     val preferLocalArtistImages: Boolean = true,
     val nowPlayingActions: List<NowPlayingAction> = NowPlayingActions.default,
     val seekbarStyle: SeekbarStyle = SeekbarStyle.Wavy,
+    val swipeRightAction: SongSwipeAction = SongSwipeAction.PlayNext,
+    val swipeLeftAction: SongSwipeAction = SongSwipeAction.AddToQueue,
 )
 
 val LocalDisplayPrefs = compositionLocalOf { DisplayPrefs() }

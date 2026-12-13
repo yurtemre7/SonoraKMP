@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_section_swipes">Song row swipes</string>
+    <string name="settings_swipe_right">Swipe right</string>
+    <string name="settings_swipe_left">Swipe left</string>
+    <string name="settings_swipe_action_play_next">Play next</string>
+    <string name="settings_swipe_action_add_to_queue">Add to queue</string>
+    <string name="settings_swipe_action_favorite">Toggle favourite</string>
+    <string name="settings_swipe_action_off">Off</string>
+    <string name="swipe_favorited">Added %1$s to favourites</string>
+    <string name="swipe_unfavorited">Removed %1$s from favourites</string>
+</resources>

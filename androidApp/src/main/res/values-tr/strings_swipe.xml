@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_section_swipes">Şarkı satırı kaydırmaları</string>
+    <string name="settings_swipe_right">Sağa kaydır</string>
+    <string name="settings_swipe_left">Sola kaydır</string>
+    <string name="settings_swipe_action_play_next">Sıradaki olarak çal</string>
+    <string name="settings_swipe_action_add_to_queue">Sıraya ekle</string>
+    <string name="settings_swipe_action_favorite">Favoriyi değiştir</string>
+    <string name="settings_swipe_action_off">Kapalı</string>
+    <string name="swipe_favorited">%1$s favorilere eklendi</string>
+    <string name="swipe_unfavorited">%1$s favorilerden çıkarıldı</string>
+</resources>

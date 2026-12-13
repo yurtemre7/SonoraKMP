@@ -3,6 +3,8 @@ package de.yurtemre.sonora.ui.screens.settings.general
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.SwipeLeft
+import androidx.compose.material.icons.rounded.SwipeRight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -16,6 +18,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.yurtemre.sonora.R
 import de.yurtemre.sonora.locale.AppLocales
 import de.yurtemre.sonora.shared.model.AppSettings
+import de.yurtemre.sonora.shared.model.SongSwipeAction
 import de.yurtemre.sonora.shared.settings.SettingsRepository
 import de.yurtemre.sonora.ui.screens.settings.ChoiceRow
 import de.yurtemre.sonora.ui.screens.settings.LanguageDialog
@@ -26,7 +29,7 @@ import de.yurtemre.sonora.ui.screens.settings.settingsHeader
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
-/** General page of the settings hub: app language (L10N-03) and the start page (where the app opens). */
+/** General page of the settings hub: app language (L10N-03), start page, and song-row swipe actions. */
 @Composable
 fun SettingsGeneralRoute(onBack: () -> Unit) {
     val repo: SettingsRepository = koinInject()
@@ -56,6 +59,27 @@ fun SettingsGeneralRoute(onBack: () -> Unit) {
                 subtitle = stringResource(R.string.settings_start_page_subtitle),
             )
         }
+        settingsHeader("swipes") { stringResource(R.string.settings_section_swipes) }
+        item(key = "swipe_right") {
+            ChoiceRow(
+                title = stringResource(R.string.settings_swipe_right),
+                options = SongSwipeAction.entries,
+                selected = s.swipeRightAction,
+                label = { swipeActionLabel(it) },
+                onSelect = { scope.launch { repo.setSwipeRightAction(it) } },
+                icon = Icons.Rounded.SwipeRight,
+            )
+        }
+        item(key = "swipe_left") {
+            ChoiceRow(
+                title = stringResource(R.string.settings_swipe_left),
+                options = SongSwipeAction.entries,
+                selected = s.swipeLeftAction,
+                label = { swipeActionLabel(it) },
+                onSelect = { scope.launch { repo.setSwipeLeftAction(it) } },
+                icon = Icons.Rounded.SwipeLeft,
+            )
+        }
     }
 
     if (showLanguage) {
@@ -73,6 +97,16 @@ fun SettingsGeneralRoute(onBack: () -> Unit) {
         )
     }
 }
+
+@Composable
+private fun swipeActionLabel(action: SongSwipeAction): String = stringResource(
+    when (action) {
+        SongSwipeAction.PlayNext -> R.string.settings_swipe_action_play_next
+        SongSwipeAction.AddToQueue -> R.string.settings_swipe_action_add_to_queue
+        SongSwipeAction.ToggleFavorite -> R.string.settings_swipe_action_favorite
+        SongSwipeAction.Off -> R.string.settings_swipe_action_off
+    },
+)
 
 /** Label of the start view in [settings]: Home, or the library tab it opens on. */
 @Composable

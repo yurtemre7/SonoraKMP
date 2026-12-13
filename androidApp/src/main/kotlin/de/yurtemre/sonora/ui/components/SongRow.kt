@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.PlaylistPlay
 import androidx.compose.material3.Icon
@@ -40,6 +41,9 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import de.yurtemre.sonora.playback.api.PlaybackConnection
 import de.yurtemre.sonora.shared.model.Song
+import de.yurtemre.sonora.shared.model.SongSwipeAction
+import de.yurtemre.sonora.shared.repo.api.FavoritesRepository
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import androidx.compose.material3.MaterialTheme
@@ -90,6 +94,8 @@ data class SongSwipeActions(val right: SongSwipe?, val left: SongSwipe?)
 @Composable
 fun rememberQueueSwipeActions(song: Song, snackbar: SnackbarHostState?, left: SongSwipe? = null): SongSwipeActions {
     val playback = koinInject<PlaybackConnection>()
+    val favorites = koinInject<FavoritesRepository>()
+    val prefs = LocalDisplayPrefs.current
     val res = LocalResources.current
     val scope = rememberCoroutineScope()
     val cs = MaterialTheme.colorScheme
@@ -107,13 +113,30 @@ fun rememberQueueSwipeActions(song: Song, snackbar: SnackbarHostState?, left: So
             }
         }
     }
-    val playNext = SongSwipe(
-        res.getString(R.string.songs_play_next), Icons.Rounded.PlaylistPlay, cs.secondaryContainer, cs.onSecondaryContainer,
-    ) { withUndo(res.getString(R.string.sheets_actions_snack_play_next, song.title)) { playback.playNext(listOf(song)) } }
-    val queue = left ?: SongSwipe(
-        res.getString(R.string.songs_add_to_queue), Icons.AutoMirrored.Rounded.QueueMusic, cs.primaryContainer, cs.onPrimaryContainer,
-    ) { withUndo(res.getString(R.string.sheets_actions_snack_queued, song.title)) { playback.addToQueue(listOf(song)) } }
-    return SongSwipeActions(playNext, queue)
+    fun resolve(action: SongSwipeAction): SongSwipe? = when (action) {
+        SongSwipeAction.PlayNext -> SongSwipe(
+            res.getString(R.string.songs_play_next), Icons.Rounded.PlaylistPlay, cs.secondaryContainer, cs.onSecondaryContainer,
+        ) { withUndo(res.getString(R.string.sheets_actions_snack_play_next, song.title)) { playback.playNext(listOf(song)) } }
+        SongSwipeAction.AddToQueue -> SongSwipe(
+            res.getString(R.string.songs_add_to_queue), Icons.AutoMirrored.Rounded.QueueMusic, cs.primaryContainer, cs.onPrimaryContainer,
+        ) { withUndo(res.getString(R.string.sheets_actions_snack_queued, song.title)) { playback.addToQueue(listOf(song)) } }
+        SongSwipeAction.ToggleFavorite -> SongSwipe(
+            res.getString(R.string.settings_swipe_action_favorite), Icons.Rounded.Favorite, cs.tertiaryContainer, cs.onTertiaryContainer,
+        ) {
+            scope.launch {
+                val wasFav = song.id in favorites.favoriteSongs.first()
+                favorites.toggleSong(song.id, song.filePath)
+                if (snackbar != null) {
+                    val msg = res.getString(if (wasFav) R.string.swipe_unfavorited else R.string.swipe_favorited, song.title)
+                    snackbar.currentSnackbarData?.dismiss()
+                    val r = snackbar.showSnackbar(msg, res.getString(R.string.home2_undo), duration = SnackbarDuration.Short)
+                    if (r == SnackbarResult.ActionPerformed) favorites.toggleSong(song.id, song.filePath)
+                }
+            }
+        }
+        SongSwipeAction.Off -> null
+    }
+    return SongSwipeActions(resolve(prefs.swipeRightAction), left ?: resolve(prefs.swipeLeftAction))
 }
 
 /**
