@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="year_review_title">年間の振り返り</string>
+    <string name="year_review_subtitle">オフラインで集計した1年の再生まとめ</string>
+    <string name="year_review_empty">%1$d年の再生履歴はまだありません</string>
+    <string name="year_review_total_time">合計再生時間</string>
+    <string name="year_review_plays_label">再生回数</string>
+    <string name="year_review_songs_label">聴いた曲</string>
+    <string name="year_review_artists_label">アーティスト</string>
+    <string name="year_review_days_label">聴いた日数</string>
+    <string name="year_review_top_songs">よく聴いた曲</string>
+    <string name="year_review_top_artists">よく聴いたアーティスト</string>
+    <string name="year_review_top_album">よく聴いたアルバム</string>
+    <string name="year_review_peak_hour">最も聴いた時間帯</string>
+    <string name="year_review_hour_format">%1$02d:00</string>
+    <plurals name="year_review_play_count">
+        <item quantity="other">%1$d回</item>
+    </plurals>
+</resources>
