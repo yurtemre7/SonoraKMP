@@ -68,6 +68,7 @@ class PlaybackConnectionImpl(
     private var itemsFor: Pair<List<QueueEntry>, Map<Long, Song>>? = null
     private var items: List<QueueItemUi> = emptyList()
     private var lastClosed: Pair<QueueState, Long>? = null
+    private var previousQueue: Pair<QueueState, Long>? = null
 
     /**
      * Optimistic UI (P5-26): a command's expected result is shown at once and kept until the controller/session
@@ -218,7 +219,14 @@ class PlaybackConnectionImpl(
             currentIndex = uiIndex,
             isShuffled = shuffled,
             playlistContext = qs.playlistContext,
+            canUndoQueueChange = previousQueue != null,
         )
+    }
+
+    private fun capturePreviousQueue() {
+        if (queueState.entries.isNotEmpty()) {
+            previousQueue = queueState to (controller?.currentPosition ?: 0L)
+        }
     }
 
     private fun optimisticSkip(offset: Int) {
@@ -263,6 +271,7 @@ class PlaybackConnectionImpl(
     // ---- commands ----
 
     override fun playSong(song: Song, list: List<Song>, playlistId: String?) {
+        capturePreviousQueue()
         pendingUid = null
         pendingSong = Pending(song.id)
         pendingPlaying = Pending(true)
@@ -276,10 +285,14 @@ class PlaybackConnectionImpl(
         )
     }
 
-    override fun playShuffled(list: List<Song>, playlistId: String?) = send(
-        C.SET_QUEUE,
-        Bundle().apply { putLongArray(C.ARG_IDS, ids(list)); putString(C.ARG_PLAYLIST, playlistId); putBoolean(C.ARG_SHUFFLE, true) },
-    )
+    override fun playShuffled(list: List<Song>, playlistId: String?) {
+        capturePreviousQueue()
+        recompute()
+        send(
+            C.SET_QUEUE,
+            Bundle().apply { putLongArray(C.ARG_IDS, ids(list)); putString(C.ARG_PLAYLIST, playlistId); putBoolean(C.ARG_SHUFFLE, true) },
+        )
+    }
 
     override fun setShuffle(enabled: Boolean) = send(C.SET_SHUFFLE, bool(enabled))
     override fun toggleShuffle() {
@@ -312,6 +325,27 @@ class PlaybackConnectionImpl(
         pendingSong = null
         recompute()
         send(C.SKIP_TO, Bundle().apply { putLong(C.ARG_UID, entryUid) })
+    }
+
+    override fun clearUpcomingQueue() {
+        capturePreviousQueue()
+        recompute()
+        send(C.CLEAR_UPCOMING)
+    }
+
+    override fun restorePreviousQueue() {
+        val (q, pos) = previousQueue ?: return
+        previousQueue = null
+        val keepPlaying = _player.value.isPlaying
+        recompute()
+        send(
+            C.RESTORE_QUEUE,
+            Bundle().apply {
+                putString(C.ARG_QUEUE_JSON, C.encodeQueue(q))
+                putLong(C.ARG_POSITION, pos)
+                putBoolean(C.ARG_PLAY, keepPlaying)
+            },
+        )
     }
 
     override fun play() = withController { it.play() }

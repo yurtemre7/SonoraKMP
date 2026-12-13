@@ -16,9 +16,11 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
+import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.MyLocation
+import androidx.compose.material.icons.rounded.ClearAll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -227,11 +229,49 @@ fun UpNextView(
             }
         }
         val currentRow = shown.indexOfFirst { it.entryUid == currentUid }
+        val hasUpcoming = queue.currentIndex in 0 until items.lastIndex
+        val clearedText = stringResource(R.string.up_next_cleared_upcoming)
+        val restoredText = stringResource(R.string.up_next_restored_previous)
         Column(
             modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
             horizontalAlignment = Alignment.End,
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            if (queue.canUndoQueueChange) {
+                SmallFloatingActionButton(onClick = {
+                    connection.restorePreviousQueue()
+                    scope.launch {
+                        snackbarHostState.currentSnackbarData?.dismiss()
+                        snackbarHostState.showSnackbar(message = restoredText, duration = SnackbarDuration.Short)
+                    }
+                }) {
+                    Icon(
+                        Icons.AutoMirrored.Rounded.Undo,
+                        contentDescription = stringResource(R.string.up_next_restore_previous),
+                    )
+                }
+            }
+            if (hasUpcoming) {
+                SmallFloatingActionButton(onClick = {
+                    connection.clearUpcomingQueue()
+                    scope.launch {
+                        snackbarHostState.currentSnackbarData?.dismiss()
+                        val result = snackbarHostState.showSnackbar(
+                            message = clearedText,
+                            actionLabel = undoLabel,
+                            duration = SnackbarDuration.Short,
+                        )
+                        if (result == SnackbarResult.ActionPerformed) {
+                            connection.restorePreviousQueue()
+                        }
+                    }
+                }) {
+                    Icon(
+                        Icons.Rounded.ClearAll,
+                        contentDescription = stringResource(R.string.up_next_clear_upcoming),
+                    )
+                }
+            }
             SmallFloatingActionButton(onClick = { showSaveDialog = true }) {
                 Icon(
                     Icons.AutoMirrored.Filled.PlaylistAdd,

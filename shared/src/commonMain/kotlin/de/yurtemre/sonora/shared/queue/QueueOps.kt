@@ -87,6 +87,14 @@ fun QueueState.skipTo(index: Int): QueueState =
 fun QueueState.cleared(): QueueState =
     copy(entries = emptyList(), original = emptyList(), currentIndex = -1, isShuffled = false, playlistContext = null)
 
+/** Removes every entry after [currentIndex], keeping history and the currently playing entry intact. */
+fun QueueState.clearUpcoming(): QueueState {
+    if (currentIndex !in entries.indices || currentIndex >= entries.lastIndex) return this
+    val kept = entries.subList(0, currentIndex + 1).toList()
+    val keptUids = kept.mapTo(HashSet()) { it.uid }
+    return copy(entries = kept, original = original.filter { it.uid in keptUids })
+}
+
 /**
  * Undo of a remove: insert a fresh entry for [songId] at [index] in the play order (clamped).
  * In [QueueState.original] it goes right after the entry that precedes it in play order (or first),

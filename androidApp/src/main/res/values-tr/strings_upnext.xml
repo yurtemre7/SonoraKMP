@@ -12,4 +12,8 @@
     <string name="up_next_move_up">Yukarı taşı</string>
     <string name="up_next_move_down">Aşağı taşı</string>
     <string name="up_next_drag_handle">Yeniden sırala</string>
+    <string name="up_next_clear_upcoming">Sıradakileri temizle</string>
+    <string name="up_next_cleared_upcoming">Sıradaki şarkılar temizlendi</string>
+    <string name="up_next_restore_previous">Önceki sırayı geri yükle</string>
+    <string name="up_next_restored_previous">Önceki sıra geri yüklendi</string>
 </resources>
