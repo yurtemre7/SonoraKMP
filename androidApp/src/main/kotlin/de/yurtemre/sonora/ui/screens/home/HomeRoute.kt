@@ -21,6 +21,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.NavKey
 import de.yurtemre.sonora.ui.navigation.Favorites
 import de.yurtemre.sonora.ui.navigation.Folders
+import de.yurtemre.sonora.ui.navigation.GenresAndDecades
 import de.yurtemre.sonora.ui.navigation.LibraryTab
 import de.yurtemre.sonora.ui.navigation.RecentlyPlayed
 import de.yurtemre.sonora.ui.navigation.Settings
@@ -106,6 +107,7 @@ fun HomeRoute(
         onRecentlyPlayed = { onNavigate(RecentlyPlayed) },
         onFavorites = { onNavigate(Favorites) },
         onFolders = { onNavigate(Folders()) },
+        onGenresAndDecades = { onNavigate(GenresAndDecades) },
         onSettings = { onNavigate(Settings) },
         snackbarHostState = snackbar,
         onShuffle = {
