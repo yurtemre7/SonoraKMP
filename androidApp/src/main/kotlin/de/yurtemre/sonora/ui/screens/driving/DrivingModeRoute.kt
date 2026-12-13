@@ -79,7 +79,7 @@ fun DrivingModeRoute(
 ) {
     val state by playback.player.collectAsStateWithLifecycle()
     val positionMs by playback.positionMs.collectAsStateWithLifecycle(0L)
-    val favIds by favorites.favoriteSongs.collectAsStateWithLifecycle(emptySet())
+    val favIds by favorites.favoriteSongs.collectAsStateWithLifecycle(emptyMap())
     val jamState by jamController.state.collectAsStateWithLifecycle()
     val jamUi = jamPlayerUi(jamState)
     val guest = jamState.joinedOrNull()
