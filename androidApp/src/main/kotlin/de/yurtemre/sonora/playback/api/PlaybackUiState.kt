@@ -47,6 +47,8 @@ data class QueueUiState(
     val currentIndex: Int = -1,
     val isShuffled: Boolean = false,
     val playlistContext: String? = null,
+    /** True when a previous queue snapshot is available to restore (after clear or replace). */
+    val canUndoQueueChange: Boolean = false,
 ) {
     val isEmpty: Boolean get() = items.isEmpty()
 }

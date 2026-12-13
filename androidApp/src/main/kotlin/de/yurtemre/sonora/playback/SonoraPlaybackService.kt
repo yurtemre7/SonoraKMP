@@ -55,6 +55,7 @@ import de.yurtemre.sonora.shared.model.QueueState
 import de.yurtemre.sonora.shared.model.RepeatMode
 import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.shared.queue.add
+import de.yurtemre.sonora.shared.queue.clearUpcoming
 import de.yurtemre.sonora.shared.queue.cleared
 import de.yurtemre.sonora.shared.queue.currentEntry
 import de.yurtemre.sonora.shared.queue.cycleRepeat
@@ -582,13 +583,14 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
             }
             C.RESTORE_QUEUE -> C.decodeQueue(a.getString(C.ARG_QUEUE_JSON))?.let {
                 userLoaded = true
-                queue.setQueue(it, a.getLong(C.ARG_POSITION), playWhenReady = false)
+                queue.setQueue(it, a.getLong(C.ARG_POSITION), playWhenReady = a.getBoolean(C.ARG_PLAY, false))
             }
             C.PLAY_NEXT -> queue.applyEdit(s.playNext(a.getLongArray(C.ARG_IDS)?.toList().orEmpty()))
             C.ADD_TO_QUEUE -> queue.applyEdit(s.add(a.getLongArray(C.ARG_IDS)?.toList().orEmpty()))
             C.REMOVE -> queue.applyEdit(s.removeByUid(a.getLong(C.ARG_UID)))
             C.MOVE -> queue.applyEdit(s.move(a.getInt(C.ARG_FROM), a.getInt(C.ARG_TO)))
             C.INSERT_AT -> queue.applyEdit(s.insertAt(a.getLong(C.ARG_SONG), a.getInt(C.ARG_TO)))
+            C.CLEAR_UPCOMING -> queue.applyEdit(s.clearUpcoming())
             C.SKIP_TO -> {
                 val idx = s.entries.indexOfFirst { it.uid == a.getLong(C.ARG_UID) }
                 if (idx >= 0) queue.applyEdit(s.skipTo(idx))

@@ -12,4 +12,8 @@
     <string name="up_next_move_up">Move up</string>
     <string name="up_next_move_down">Move down</string>
     <string name="up_next_drag_handle">Reorder</string>
+    <string name="up_next_clear_upcoming">Clear upcoming</string>
+    <string name="up_next_cleared_upcoming">Cleared upcoming songs</string>
+    <string name="up_next_restore_previous">Restore previous queue</string>
+    <string name="up_next_restored_previous">Restored previous queue</string>
 </resources>

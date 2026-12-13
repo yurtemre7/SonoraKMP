@@ -39,6 +39,10 @@ interface PlaybackConnection {
     /** Undo of a remove: insert [songId] at play-order position [logicalIndex]. */
     fun insertQueueItem(songId: Long, logicalIndex: Int)
     fun skipToQueueItem(entryUid: Long)
+    /** Removes all entries after the current song (keeps the current song playing; undoable via [restorePreviousQueue]). */
+    fun clearUpcomingQueue() {}
+    /** Restores the queue snapshot captured before the last clear or replace. */
+    fun restorePreviousQueue() {}
 
     // PLAY-07/09 transport
     fun play()

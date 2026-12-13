@@ -12,4 +12,8 @@
     <string name="up_next_move_up">上へ移動</string>
     <string name="up_next_move_down">下へ移動</string>
     <string name="up_next_drag_handle">並べ替え</string>
+    <string name="up_next_clear_upcoming">以降のキューをクリア</string>
+    <string name="up_next_cleared_upcoming">以降の曲をクリアしました</string>
+    <string name="up_next_restore_previous">前のキューを復元</string>
+    <string name="up_next_restored_previous">前のキューを復元しました</string>
 </resources>
