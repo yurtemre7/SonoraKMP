@@ -41,8 +41,11 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.DpSize
@@ -133,7 +136,7 @@ fun WavySeekBar(
     val stroke = remember(density) { Stroke(width = with(density) { 5.dp.toPx() }, cap = StrokeCap.Round) }
 
     Column(modifier.fillMaxWidth()) {
-        if (markers.isNotEmpty()) NoteTickStrip(markers, onMarkerClick)
+        if (markers.isNotEmpty()) NoteTickStrip(markers, duration, onMarkerClick)
         Slider(
             state = sliderState,
             onValueChange = onValueChange,
@@ -199,11 +202,19 @@ private val TickTapSlop = 24.dp
 
 /** Tiny ticks at the liner-note positions; tap or long press on the strip opens the nearest note. */
 @Composable
-private fun NoteTickStrip(markers: List<NoteTick>, onClick: (Long) -> Unit) {
+private fun NoteTickStrip(markers: List<NoteTick>, durationMs: Long, onClick: (Long) -> Unit) {
     val color = MaterialTheme.colorScheme.tertiary
     val latest by rememberUpdatedState(markers)
     val onClickLatest by rememberUpdatedState(onClick)
     val description = stringResource(R.string.notes_ticks_description, markers.size)
+    val res = LocalResources.current
+    val actions = markers.map { tick ->
+        val at = DurationFormat.position((tick.fraction * durationMs).toLong())
+        CustomAccessibilityAction(res.getString(R.string.notes_tick_title, at)) {
+            onClickLatest(tick.noteId)
+            true
+        }
+    }
     val density = LocalDensity.current
     val slop = with(density) { TickTapSlop.toPx() }
     val inset = with(density) { ThumbSize.width.toPx() / 2 }
@@ -216,7 +227,10 @@ private fun NoteTickStrip(markers: List<NoteTick>, onClick: (Long) -> Unit) {
         Modifier
             .fillMaxWidth()
             .height(TickStripHeight)
-            .semantics { contentDescription = description }
+            .semantics {
+                contentDescription = description
+                customActions = actions
+            }
             .pointerInput(Unit) {
                 detectTapGestures(
                     onTap = { hit(it, size.width.toFloat()) },

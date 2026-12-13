@@ -20,6 +20,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,26 +48,44 @@ import kotlinx.coroutines.withContext
  * still reach the cover below. Songs without synced lyrics get a one-line note instead. [positionMs] is read lazily
  * so position ticks only recompose when the active line changes.
  */
+private sealed interface ArtLyricsLoad {
+    data object Loading : ArtLyricsLoad
+    data object None : ArtLyricsLoad
+    data class Loaded(val lyrics: Lyrics) : ArtLyricsLoad
+}
+
 @Composable
 fun ArtLyricsOverlay(song: Song, positionMs: () -> Long, modifier: Modifier = Modifier) {
     val store = org.koin.compose.koinInject<de.yurtemre.sonora.shared.scan.FetchedLyricsStore>()
-    // Null while loading; loaded once per song.
-    val lyrics by produceState<Lyrics?>(null, song.id, song.filePath) {
-        value = null
-        value = withContext(Dispatchers.IO) { LyricsLocator.load(song.filePath) ?: store.load(song.filePath) }
+    val load by produceState<ArtLyricsLoad>(ArtLyricsLoad.Loading, song.id, song.filePath) {
+        value = ArtLyricsLoad.Loading
+        val loaded = withContext(Dispatchers.IO) { LyricsLocator.load(song.filePath) ?: store.load(song.filePath) }
+        value = if (loaded == null) ArtLyricsLoad.None else ArtLyricsLoad.Loaded(loaded)
     }
-    val synced = lyrics?.takeIf { it.isSynchronized && it.lines.isNotEmpty() }
     Box(modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)), contentAlignment = Alignment.Center) {
-        when {
-            synced != null -> LiveLines(synced, positionMs)
-            lyrics == null -> Unit
-            else -> Text(
-                stringResource(if (lyrics!!.lines.isEmpty()) R.string.lyrics_empty_title else R.string.np_lyrics_art_plain),
+        when (val l = load) {
+            ArtLyricsLoad.Loading -> Unit
+            ArtLyricsLoad.None -> Text(
+                stringResource(R.string.lyrics_empty_title),
                 style = MaterialTheme.typography.titleMedium,
                 color = Color.White.copy(alpha = 0.85f),
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(24.dp),
             )
+            is ArtLyricsLoad.Loaded -> {
+                val synced = l.lyrics.takeIf { it.isSynchronized && it.lines.isNotEmpty() }
+                if (synced != null) {
+                    LiveLines(synced, positionMs)
+                } else {
+                    Text(
+                        stringResource(if (l.lyrics.lines.isEmpty()) R.string.lyrics_empty_title else R.string.np_lyrics_art_plain),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = Color.White.copy(alpha = 0.85f),
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(24.dp),
+                    )
+                }
+            }
         }
     }
 }
@@ -75,7 +94,8 @@ fun ArtLyricsOverlay(song: Song, positionMs: () -> Long, modifier: Modifier = Mo
 private fun LiveLines(lyrics: Lyrics, positionMs: () -> Long) {
     val lines = lyrics.lines
     val reduceMotion = LocalReduceMotion.current
-    val active by remember(lines) { derivedStateOf { lines.indexOfLast { it.timeMs <= positionMs() } } }
+    val currentPositionMs by rememberUpdatedState(positionMs)
+    val active by remember(lines) { derivedStateOf { lines.indexOfLast { it.timeMs <= currentPositionMs() } } }
     Crossfade(
         targetState = active,
         animationSpec = if (reduceMotion) snap() else tween(300),

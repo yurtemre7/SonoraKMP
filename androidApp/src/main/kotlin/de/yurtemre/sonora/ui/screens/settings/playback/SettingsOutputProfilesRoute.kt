@@ -18,7 +18,7 @@ import de.yurtemre.sonora.permissions.BluetoothDetailsRationale
 import de.yurtemre.sonora.permissions.detailRows
 import de.yurtemre.sonora.permissions.rememberBluetoothDetails
 import de.yurtemre.sonora.playback.BluetoothOutputInfo
-import java.util.Locale
+import de.yurtemre.sonora.ui.format.currentLocale
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.yurtemre.sonora.R
@@ -62,6 +62,7 @@ fun SettingsOutputProfilesRoute(onBack: () -> Unit) {
     fun save(profile: OutputProfile) { scope.launch { repo.save(profile) } }
     val context = LocalContext.current
     val resources = LocalResources.current
+    val locale = currentLocale()
     val bluetooth = rememberBluetoothDetails()
     BluetoothDetailsRationale(bluetooth)
     // Read when the details are shown (the connected outputs can change while the page is open; reopen to refresh).
@@ -108,7 +109,7 @@ fun SettingsOutputProfilesRoute(onBack: () -> Unit) {
                     if (info == null) {
                         item(key = "bt_${output.key}") { SettingsNote(stringResource(R.string.bt_details_not_connected)) }
                     } else {
-                        info.detailRows(resources, Locale.getDefault()).forEachIndexed { i, (label, value) ->
+                        info.detailRows(resources, locale).forEachIndexed { i, (label, value) ->
                             item(key = "bt_${output.key}_$i") { SettingsRow(label, subtitle = value) }
                         }
                         item(key = "bt_${output.key}_note") { SettingsNote(stringResource(R.string.bt_details_note)) }

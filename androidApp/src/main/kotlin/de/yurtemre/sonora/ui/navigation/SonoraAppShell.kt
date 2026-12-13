@@ -1,6 +1,7 @@
 package de.yurtemre.sonora.ui.navigation
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.SnackbarDuration
@@ -8,12 +9,12 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.yurtemre.sonora.R
 import de.yurtemre.sonora.playback.api.PlaybackConnection
@@ -187,6 +188,7 @@ fun SonoraAppShell(
             onNext = { jamState.joinedOrNull()?.let(jamGuest::next) ?: playback.skipToNext() },
             onPrevious = { jamState.joinedOrNull()?.let(jamGuest::previous) ?: playback.skipToPrevious() },
             onClose = {
+                nowPlaying.expanded = false
                 playback.closePlayer()
                 scope.launch {
                     snackbar.currentSnackbarData?.dismiss()
@@ -308,15 +310,21 @@ fun SonoraAppShell(
     // to pop, so the shell closes the detail pane (detail first, then the list). Registered before the panes so any
     // screen handler inside the detail (selection, search) still wins.
     BackHandler(enabled = !overlayMode && backStack.size == 2 && !nowPlaying.expanded) { goBack() }
+    val openOnlineSettings: () -> Unit = remember(nowPlaying, backStack) {
+        {
+            nowPlaying.expanded = false
+            backStack.add(SettingsOnline)
+        }
+    }
     CompositionLocalProvider(
         LocalNowPlayingController provides controller,
-        LocalOpenOnlineSettings provides { nowPlaying.expanded = false; navigate(SettingsOnline) },
+        LocalOpenOnlineSettings provides openOnlineSettings,
     ) { Box(Modifier.fillMaxSize()) {
         // While the overlay covers the shell, TalkBack must not reach the content behind it (P6-03).
         Box(Modifier.fillMaxSize().then(if (overlayMode && nowPlaying.expanded) Modifier.clearAndSetSemantics {} else Modifier)) {
         when (widthSizeClass) {
             WindowWidthSizeClass.Compact -> Scaffold(
-                snackbarHost = { SnackbarHost(snackbar) },
+                snackbarHost = { if (!nowPlaying.expanded) SnackbarHost(snackbar) },
                 // Home is a full-screen dashboard: the bar only shows with the Library (and animates in/out with the swap).
                 bottomBar = { val barVisible = showNav && rootView == RootView.Library
                   Column(if (barVisible) Modifier else Modifier.bottomSafePadding()) {
@@ -374,35 +382,59 @@ fun SonoraAppShell(
                         )
                     }
                 }
+                val showNowPlayingPane = nowPlaying.expanded && player.currentSong != null
+                val hasDetail = backStack.size > 1
                 ListDetail(
                     list = { m -> RailContent(hasMini = player.currentSong != null && !nowPlaying.expanded, display = { Box(it) { HomeRoute(rootTab, rootView, { v -> rootView = v }, { t -> rootTab = t }, navigate) } }, mini = mini, modifier = m) },
-                    detail = when {
-                        nowPlaying.expanded && player.currentSong != null -> { m ->
-                            NowPlayingTwoPane(
-                                onCollapse = { nowPlaying.expanded = false },
-                                onOpenAlbum = { nowPlaying.expanded = false; navigate(albumKeyOf(it)) },
-                                onOpenArtist = { nowPlaying.expanded = false; navigate(artistKeyOf(it)) },
-                                snackbarHostState = snackbar,
-                                onJam = { nowPlaying.expanded = false; navigate(it) },
-                                modifier = m.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.End)),
-                            )
+                    detail = if (showNowPlayingPane || hasDetail) {
+                        { m ->
+                            // Keep the detail NavDisplay mounted behind NowPlayingTwoPane so opening/closing
+                            // Now Playing preserves detail saveable state and ViewModels.
+                            Box(m) {
+                                if (hasDetail) {
+                                    display(
+                                        Modifier.fillMaxSize().then(if (showNowPlayingPane) Modifier.clearAndSetSemantics {} else Modifier),
+                                        backStack.drop(1),
+                                    )
+                                }
+                                if (showNowPlayingPane) {
+                                    // Consume pointer events so taps and scrolls cannot leak through to the obscured detail pane.
+                                    Box(
+                                        Modifier.fillMaxSize().pointerInput(Unit) {
+                                            awaitPointerEventScope {
+                                                while (true) {
+                                                    awaitPointerEvent().changes.forEach { it.consume() }
+                                                }
+                                            }
+                                        },
+                                    )
+                                    NowPlayingTwoPane(
+                                        onCollapse = { nowPlaying.expanded = false },
+                                        onOpenAlbum = { nowPlaying.expanded = false; navigate(albumKeyOf(it)) },
+                                        onOpenArtist = { nowPlaying.expanded = false; navigate(artistKeyOf(it)) },
+                                        snackbarHostState = snackbar,
+                                        onJam = { nowPlaying.expanded = false; navigate(it) },
+                                        modifier = Modifier.fillMaxSize()
+                                            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                                            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.End)),
+                                    )
+                                }
+                            }
                         }
-                        backStack.size > 1 -> { m -> display(m, backStack.drop(1)) }
-                        else -> null
-                    },
-                    spineDivider = nowPlaying.expanded && player.currentSong != null,
+                    } else null,
+                    spineDivider = showNowPlayingPane,
                 )
             }
         }
-        if (widthSizeClass != WindowWidthSizeClass.Compact) {
+        }
+        if (overlayMode) NowPlayingSlot(nowPlaying, snackbarHostState = snackbar, onNavigate = navigate)
+        if (widthSizeClass != WindowWidthSizeClass.Compact || nowPlaying.expanded) {
             SnackbarHost(
                 snackbar,
                 Modifier.align(Alignment.BottomCenter).bottomSafePadding()
-                    .padding(bottom = if (player.currentSong != null) 72.dp else 0.dp),
+                    .padding(bottom = if (!nowPlaying.expanded && player.currentSong != null) 72.dp else 0.dp),
             )
         }
-        }
-        if (overlayMode) NowPlayingSlot(nowPlaying, snackbarHostState = snackbar, onNavigate = navigate)
         // Expanded widths show Now Playing as a pane; back collapses it there. Composed (registered) only while
         // expanded and after the panes, so it is the topmost callback and beats the list's handlers.
         if (!overlayMode && nowPlaying.expanded) BackHandler { nowPlaying.expanded = false }

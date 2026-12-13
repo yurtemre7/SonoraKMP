@@ -60,9 +60,8 @@ fun MultiSelectActionBar(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val contextRes = LocalResources.current
+    val res = LocalResources.current
     val scope = rememberCoroutineScope()
-    val res = context.resources
     fun snack(text: String) = scope.launch { snackbarHostState.showSnackbar(text) }
     val ids = selection.selected
     val n = ids.size

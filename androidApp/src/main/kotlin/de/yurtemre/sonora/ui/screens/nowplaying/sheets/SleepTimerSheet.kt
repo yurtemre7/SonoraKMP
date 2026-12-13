@@ -28,7 +28,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -46,6 +45,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.yurtemre.sonora.R
 import de.yurtemre.sonora.playback.api.PlaybackConnection
 import de.yurtemre.sonora.playback.api.SleepTimerUiState
@@ -72,7 +72,7 @@ fun SleepTimerSheet(
     connection: PlaybackConnection = koinInject(),
     settingsRepository: SettingsRepository = koinInject(),
 ) {
-    val state by connection.sleepTimer.collectAsState()
+    val state by connection.sleepTimer.collectAsStateWithLifecycle()
     val haptics = LocalHapticFeedback.current
     var fade by rememberSaveable { mutableIntStateOf(AppSettings().sleepTimerFadeOutSeconds) }
     var finishSong by rememberSaveable { mutableStateOfBool(false) }
@@ -82,7 +82,7 @@ fun SleepTimerSheet(
     var selectedTracks by rememberSaveable { mutableStateOf<Int?>(null) }
     // Stop at the end of the current album run in the queue (runs as a track-count timer).
     var untilAlbum by rememberSaveable { mutableStateOfBool(false) }
-    val queue by connection.queue.collectAsState()
+    val queue by connection.queue.collectAsStateWithLifecycle()
     val albumLeft = remember(queue) { SleepAlbumRun.songsLeft(queue.items.map { it.song }, queue.currentIndex) }
     var customMin by rememberSaveable { mutableFloatStateOf(20f) }
     var defaultsApplied by rememberSaveable { mutableStateOfBool(false) }

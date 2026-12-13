@@ -383,12 +383,15 @@ internal fun SecondaryRow(
                         Icon(Icons.Filled.Speaker, stringResource(R.string.np_output_switcher), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
-                NowPlayingAction.Sleep -> if (jam.showSleepTimer) IconButton(onClick = actions.onSleepTimer) {
-                    Icon(
-                        Icons.Filled.Bedtime,
-                        stringResource(R.string.np_sleep_timer),
-                        tint = if (sleepTimerActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                NowPlayingAction.Sleep -> {
+                    val sleepState = stringResource(if (sleepTimerActive) R.string.np_state_on else R.string.np_state_off)
+                    if (jam.showSleepTimer) IconButton(onClick = actions.onSleepTimer, modifier = Modifier.semantics { stateDescription = sleepState }) {
+                        Icon(
+                            Icons.Filled.Bedtime,
+                            stringResource(R.string.np_sleep_timer),
+                            tint = if (sleepTimerActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
         }

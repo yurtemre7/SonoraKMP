@@ -7,7 +7,6 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -17,6 +16,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.yurtemre.sonora.R
 import de.yurtemre.sonora.platform.ShareHelper
 import de.yurtemre.sonora.playback.api.PlaybackConnection
@@ -90,7 +90,7 @@ fun SongActionsHost(
     val selectLabel = androidx.compose.ui.res.stringResource(R.string.home2_select)
     val playback: PlaybackConnection = koinInject()
     val favorites: FavoritesRepository = koinInject()
-    val favMap by favorites.favoriteSongs.collectAsState(initial = null)
+    val favMap by favorites.favoriteSongs.collectAsStateWithLifecycle(initialValue = null)
     val context = LocalContext.current
     val resources = LocalResources.current
     val haptics = LocalHapticFeedback.current
@@ -100,7 +100,7 @@ fun SongActionsHost(
         snackbarHostState.showSnackbar(msg)
     }
     val ratingsRepo: RatingsRepository = koinInject()
-    val ratingMap by ratingsRepo.ratings.collectAsState(initial = emptyMap())
+    val ratingMap by ratingsRepo.ratings.collectAsStateWithLifecycle(initialValue = emptyMap())
     var ratingOverride by remember(song.id, ratingMap) { mutableStateOf<Int?>(null) }
     // "Start a similar-energy queue" (D-108): needs the song's analysis, which the background scan fills while charging.
     val library: LibraryRepository = koinInject()

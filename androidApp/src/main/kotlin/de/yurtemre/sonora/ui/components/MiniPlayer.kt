@@ -105,6 +105,7 @@ fun MiniPlayer(
     val offsetX = remember { Animatable(0f) }
     var closeDrag by remember { mutableFloatStateOf(0f) }
     var verticalTotal by remember { mutableFloatStateOf(0f) }
+    var dragStartedExpand by remember { mutableStateOf(false) }
     var width by remember { mutableFloatStateOf(1f) }
     /** +1 = next (content enters from the end), −1 = previous. */
     var direction by remember { mutableStateOf(1) }
@@ -135,9 +136,11 @@ fun MiniPlayer(
         verticalTotal += dy
         if (verticalTotal < 0f) {
             closeDrag = 0f
+            dragStartedExpand = true
             cbDrag(dy)
-        } else if (!reduce) {
-            closeDrag = verticalTotal * 0.5f
+        } else {
+            if (dragStartedExpand && expandProgress() > 0f) cbDrag(dy)
+            if (!reduce) closeDrag = verticalTotal * 0.5f
         }
     }
 
@@ -159,16 +162,21 @@ fun MiniPlayer(
             .draggable(
                 state = vertical,
                 orientation = Orientation.Vertical,
-                onDragStarted = { verticalTotal = 0f },
+                onDragStarted = {
+                    verticalTotal = 0f
+                    dragStartedExpand = false
+                },
                 onDragStopped = { v ->
                     if (verticalTotal > threshold || (verticalTotal > 0f && v > fling)) {
+                        if (dragStartedExpand) cbDragStop(v.coerceAtLeast(0f))
                         haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
                         cbClose()
-                    } else if (verticalTotal < 0f) {
+                    } else if (verticalTotal < 0f || dragStartedExpand) {
                         cbDragStop(v)
                     }
                     closeDrag = 0f
                     verticalTotal = 0f
+                    dragStartedExpand = false
                 },
             )
             .draggable(

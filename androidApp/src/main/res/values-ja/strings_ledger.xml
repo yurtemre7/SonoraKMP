@@ -38,4 +38,6 @@
     <plurals name="ledger_computed_value">
         <item quantity="other">%d曲は ReplayGain タグがなく、この端末で測定したラウドネスを使用しています</item>
     </plurals>
+    <string name="ledger_section_expanded">展開済み</string>
+    <string name="ledger_section_collapsed">折りたたみ済み</string>
 </resources>

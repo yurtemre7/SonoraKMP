@@ -31,7 +31,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -43,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.yurtemre.sonora.R
 import de.yurtemre.sonora.playback.RecordModeController
 import de.yurtemre.sonora.playback.api.PlaybackConnection
@@ -70,8 +70,8 @@ fun UpNextView(
     playlists: PlaylistRepository = koinInject(),
     recordMode: RecordModeController = koinInject(),
 ) {
-    val queue by connection.queue.collectAsState()
-    val player by connection.player.collectAsState()
+    val queue by connection.queue.collectAsStateWithLifecycle()
+    val player by connection.player.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
 
@@ -80,7 +80,7 @@ fun UpNextView(
     LaunchedEffect(queue.items) { items = queue.items }
     val currentUid = queue.items.getOrNull(queue.currentIndex)?.entryUid ?: player.currentEntryUid
     // "Play as record": rows carry their side while the queue is that album (RecordModeController tells which).
-    val record by recordMode.view.collectAsState()
+    val record by recordMode.view.collectAsStateWithLifecycle()
     val sideA = stringResource(R.string.record_side_a)
     val sideB = stringResource(R.string.record_side_b)
 

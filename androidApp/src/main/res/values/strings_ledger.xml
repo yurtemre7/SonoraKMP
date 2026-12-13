@@ -41,4 +41,6 @@
         <item quantity="one">%d song has no ReplayGain tag and uses loudness measured on this phone</item>
         <item quantity="other">%d songs have no ReplayGain tag and use loudness measured on this phone</item>
     </plurals>
+    <string name="ledger_section_expanded">Expanded</string>
+    <string name="ledger_section_collapsed">Collapsed</string>
 </resources>

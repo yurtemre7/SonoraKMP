@@ -39,12 +39,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -93,7 +95,7 @@ private const val MANUAL_SCROLL_PAUSE_MS = 4_000L
 @Composable
 fun LyricsView(
     song: Song,
-    positionMs: Long,
+    positionMs: () -> Long,
     onSeek: (Long) -> Unit,
     modifier: Modifier = Modifier,
     onOpenOnlineSettings: () -> Unit = {},
@@ -128,9 +130,10 @@ fun LyricsView(
 
 @Composable
 private fun SyncedLyrics(
-    lyrics: Lyrics, positionMs: Long, onSeek: (Long) -> Unit, song: Song, fromLrclib: Boolean, modifier: Modifier,
+    lyrics: Lyrics, positionMs: () -> Long, onSeek: (Long) -> Unit, song: Song, fromLrclib: Boolean, modifier: Modifier,
 ) {
     val lines = lyrics.lines
+    val latestPositionMs by rememberUpdatedState(positionMs)
     val listState = rememberLazyListState()
     val haptics = LocalHapticFeedback.current
     var sheetIndex by remember { mutableStateOf<Int?>(null) }
@@ -165,7 +168,12 @@ private fun SyncedLyrics(
             onDismiss = { sheetIndex = null },
         )
     }
-    val active = remember(lines, positionMs) { lines.indexOfLast { it.timeMs <= positionMs }.coerceAtLeast(0) }
+    val active by remember(lines) {
+        derivedStateOf {
+            val pos = latestPositionMs()
+            lines.indexOfLast { it.timeMs <= pos }.coerceAtLeast(0)
+        }
+    }
 
     // Any user-driven scroll pauses auto-scroll for 4 s.
     LaunchedEffect(listState) {
@@ -220,7 +228,7 @@ private fun SyncedLyrics(
             val reduce = LocalReduceMotion.current
             val wordHighlight = isActive && line.words.isNotEmpty()
             val text = if (wordHighlight) {
-                wordHighlightText(line, lines.getOrNull(i + 1)?.timeMs, positionMs, sung, upcoming, smooth = !reduce)
+                wordHighlightText(line, lines.getOrNull(i + 1)?.timeMs, latestPositionMs(), sung, upcoming, smooth = !reduce)
             } else AnnotatedString(line.text)
             Text(
                 text = text,

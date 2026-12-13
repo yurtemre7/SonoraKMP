@@ -19,6 +19,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -134,6 +135,10 @@ fun NowPlayingOverlay(
     BackHandler(enabled = view != NowPlayingView.Player || lyricsOnArt) { view = NowPlayingView.Player; lyricsOnArt = false }
 
     val song = state.currentSong
+    val latestOnCollapse by rememberUpdatedState(onCollapse)
+    LaunchedEffect(song == null) {
+        if (song == null) latestOnCollapse()
+    }
     PlayerBackdropView(
         backdrop = backdrop,
         artworkPath = song?.artworkPath,
@@ -246,9 +251,9 @@ fun NowPlayingOverlay(
                     else UpNextView(snackbarHostState ?: remember { SnackbarHostState() }, connection = playback)
                 },
                 lyrics = {
-                    val position by vm.positionMs.collectAsStateWithLifecycle(0L)
+                    val positionState = vm.positionMs.collectAsStateWithLifecycle(0L)
                     LyricsView(
-                        song, position, { if (guest == null) vm.seekTo(it) }, Modifier.fillMaxSize(),
+                        song, { positionState.value }, { if (guest == null) vm.seekTo(it) }, Modifier.fillMaxSize(),
                         onOpenOnlineSettings = { onJam(de.yurtemre.sonora.ui.navigation.SettingsOnline) }, // onJam = shell navigate
                     )
                 },

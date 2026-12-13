@@ -1,6 +1,7 @@
 package de.yurtemre.sonora.ui.screens.stats
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,8 +15,10 @@ import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.FactCheck
 import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
@@ -35,6 +38,8 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -84,6 +89,7 @@ private val LedgerKind.hint: Int get() = when (this) {
  * Ignore (remembered per device in settings); duplicate findings also offer deleting redundant copies to Recently
  * deleted. The scan runs only while this screen is open.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun LedgerRoute(
     onBack: () -> Unit,
@@ -150,7 +156,11 @@ fun LedgerRoute(
     SettingsScaffold(stringResource(R.string.ledger_title), onBack, snackbar) {
         val report = ui.report
         when {
-            report == null -> Unit
+            report == null -> item(key = "loading") {
+                Box(Modifier.fillParentMaxSize(), contentAlignment = Alignment.Center) {
+                    LoadingIndicator()
+                }
+            }
             report.songCount == 0 -> item(key = "empty") {
                 EmptyState(
                     icon = Icons.Rounded.FactCheck,
@@ -187,8 +197,12 @@ fun LedgerRoute(
                     if (findings.isEmpty()) continue
                     val open = kind.key in expanded
                     item(key = "section_${kind.key}", contentType = "section") {
+                        val stateDesc = stringResource(
+                            if (open) R.string.ledger_section_expanded else R.string.ledger_section_collapsed,
+                        )
                         Column(
                             Modifier.fillMaxWidth()
+                                .semantics { stateDescription = stateDesc }
                                 .clickable(role = Role.Button) {
                                     val next = if (open) expanded - kind.key else expanded + kind.key
                                     expandedRaw = next.joinToString(",")

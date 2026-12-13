@@ -1,5 +1,6 @@
 package de.yurtemre.sonora.ui.screens.stats
 
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import de.yurtemre.sonora.shared.model.Song
@@ -68,7 +69,10 @@ class DiaryViewModel(
     private val settings: SettingsRepository,
     private val nowMs: () -> Long = System::currentTimeMillis,
     private val zone: () -> TimeZone = { TimeZone.currentSystemDefault() },
-    private val weekStart: () -> DayOfWeek = { DayOfWeek.valueOf(WeekFields.of(Locale.getDefault()).firstDayOfWeek.name) },
+    private val weekStart: () -> DayOfWeek = {
+        val locale = AppCompatDelegate.getApplicationLocales().get(0) ?: Locale.getDefault()
+        DayOfWeek.valueOf(WeekFields.of(locale).firstDayOfWeek.name)
+    },
 ) : ViewModel() {
     private val year = MutableStateFlow<Int?>(null)
     private val selected = MutableStateFlow<LocalDate?>(null)
