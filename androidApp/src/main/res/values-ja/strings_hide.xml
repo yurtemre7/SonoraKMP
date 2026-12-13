@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hide_song_action">ライブラリから非表示</string>
+    <string name="hide_song_snack">「%1$s」を非表示にしました</string>
+    <string name="hide_song_undo">元に戻す</string>
+    <string name="settings_hidden_songs_title">非表示の曲</string>
+    <string name="settings_hidden_songs_none">非表示の曲はありません</string>
+    <string name="settings_hidden_songs_unhide">再表示</string>
+    <string name="settings_hidden_songs_unhide_all">すべて再表示</string>
+    <string name="settings_hidden_songs_close">閉じる</string>
+    <plurals name="settings_hidden_songs_count">
+        <item quantity="other">%1$d曲が非表示</item>
+    </plurals>
+</resources>

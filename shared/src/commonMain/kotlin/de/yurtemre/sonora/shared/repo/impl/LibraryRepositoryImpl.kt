@@ -81,15 +81,17 @@ class LibraryRepositoryImpl(
     override val songs: SharedFlow<List<Song>> = combine(
         songDao.observeAll(), db.favoritesDao().observeSongs(),
         db.cueTrackDao().observeAll(), settings.cueTracksVisible(),
-    ) { rows, favs, cueRows, cueVisible ->
+        settings.hiddenSongPaths(),
+    ) { rows, favs, cueRows, cueVisible, hiddenPaths ->
         val byId = favs.associateBy { it.songId }
         // Tag first, else the computed loudness (R128 scan): playback, SongInfo and the ledger all read `replayGain`.
         val models = ReplayGainMath.withComputed(rows.map { it.toModel(byId[it.id]) })
         // CUE tracks replace their audio file while visible; they carry their own (negative) favorite ids.
-        if (cueRows.isEmpty() || !cueVisible) models
+        val expanded = if (cueRows.isEmpty() || !cueVisible) models
         else CueVirtualSongs.apply(models, cueRows).map { s ->
             if (s.id >= 0) s else byId[s.id]?.let { s.copy(isFavorite = true, favoriteDateMs = it.favoritedAtMs) } ?: s
         }
+        if (hiddenPaths.isEmpty()) expanded else expanded.filterNot { it.filePath in hiddenPaths }
     }.flowOn(Dispatchers.Default).shareHot(scope)
     override val artistImages: Flow<Map<String, String>> =
         db.artistImageDao().observeAll().map { l -> l.associate { it.artistKey to it.path } }

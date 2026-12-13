@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hide_song_action">Kütüphaneden gizle</string>
+    <string name="hide_song_snack">“%1$s” kütüphaneden gizlendi</string>
+    <string name="hide_song_undo">Geri al</string>
+    <string name="settings_hidden_songs_title">Gizlenen şarkılar</string>
+    <string name="settings_hidden_songs_none">Gizlenen şarkı yok</string>
+    <string name="settings_hidden_songs_unhide">Göster</string>
+    <string name="settings_hidden_songs_unhide_all">Tümünü göster</string>
+    <string name="settings_hidden_songs_close">Kapat</string>
+    <plurals name="settings_hidden_songs_count">
+        <item quantity="one">%1$d gizli şarkı</item>
+        <item quantity="other">%1$d gizli şarkı</item>
+    </plurals>
+</resources>

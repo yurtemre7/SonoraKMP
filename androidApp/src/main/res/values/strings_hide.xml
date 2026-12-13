@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hide_song_action">Hide from library</string>
+    <string name="hide_song_snack">Hid “%1$s” from library</string>
+    <string name="hide_song_undo">Undo</string>
+    <string name="settings_hidden_songs_title">Hidden songs</string>
+    <string name="settings_hidden_songs_none">No hidden songs</string>
+    <string name="settings_hidden_songs_unhide">Unhide</string>
+    <string name="settings_hidden_songs_unhide_all">Unhide all</string>
+    <string name="settings_hidden_songs_close">Close</string>
+    <plurals name="settings_hidden_songs_count">
+        <item quantity="one">%1$d hidden song</item>
+        <item quantity="other">%1$d hidden songs</item>
+    </plurals>
+</resources>

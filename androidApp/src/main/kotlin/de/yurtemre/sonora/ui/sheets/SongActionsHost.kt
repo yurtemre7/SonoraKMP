@@ -4,6 +4,7 @@ import de.yurtemre.sonora.jam.ranNow
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
@@ -104,6 +105,7 @@ fun SongActionsHost(
     var ratingOverride by remember(song.id, ratingMap) { mutableStateOf<Int?>(null) }
     // "Start a similar-energy queue" (D-108): needs the song's analysis, which the background scan fills while charging.
     val library: LibraryRepository = koinInject()
+    val settingsRepo: de.yurtemre.sonora.shared.settings.SettingsRepository = koinInject()
     val moodReady = MoodQueue.canSeed(song)
     val moodAction = SongSheetAction(
         label = resources.getString(R.string.mood_queue_action),
@@ -123,6 +125,23 @@ fun SongActionsHost(
             if (playback.ranNow { playSong(queue.first(), queue) }) {
                 haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                 say(resources.getString(R.string.mood_queue_started, queue.size))
+            }
+        }
+    }
+    val hideAction = SongSheetAction(
+        label = resources.getString(R.string.hide_song_action),
+        icon = Icons.Rounded.VisibilityOff,
+    ) {
+        scope.launch(NonCancellable) {
+            settingsRepo.hideSong(song.filePath)
+            snackbarHostState.currentSnackbarData?.dismiss()
+            val res = snackbarHostState.showSnackbar(
+                message = resources.getString(R.string.hide_song_snack, song.title),
+                actionLabel = resources.getString(R.string.hide_song_undo),
+                duration = androidx.compose.material3.SnackbarDuration.Short,
+            )
+            if (res == androidx.compose.material3.SnackbarResult.ActionPerformed) {
+                settingsRepo.unhideSong(song.filePath)
             }
         }
     }
@@ -173,7 +192,7 @@ fun SongActionsHost(
             },
             extraActions = onSelect?.let { sel ->
                 listOf(SongSheetAction(selectLabel, androidx.compose.material.icons.Icons.Rounded.CheckCircle) { sel(song) })
-            }.orEmpty() + moodAction + extraActions(song),
+            }.orEmpty() + moodAction + hideAction + extraActions(song),
         )
         SongActionsState.Mode.Playlist -> PlaylistSelectorSheetHost(
             songIds = listOf(song.id),

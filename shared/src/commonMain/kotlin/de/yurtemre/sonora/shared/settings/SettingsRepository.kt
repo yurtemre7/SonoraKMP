@@ -43,6 +43,23 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
 
     suspend fun clearSearchHistory() = put { it.remove(K.SEARCH_HISTORY) }
 
+    /** File paths hidden from library browsing and shuffle (per device, never deletes files). */
+    val hiddenSongPaths: Flow<Set<String>> = dataStore.data
+        .map { it[K.HIDDEN_SONG_PATHS].orEmpty() }
+        .distinctUntilChanged()
+
+    suspend fun hideSong(filePath: String) = put { prefs ->
+        val cur = prefs[K.HIDDEN_SONG_PATHS].orEmpty()
+        prefs[K.HIDDEN_SONG_PATHS] = cur + filePath
+    }
+
+    suspend fun unhideSong(filePath: String) = put { prefs ->
+        val next = prefs[K.HIDDEN_SONG_PATHS].orEmpty() - filePath
+        if (next.isEmpty()) prefs.remove(K.HIDDEN_SONG_PATHS) else prefs[K.HIDDEN_SONG_PATHS] = next
+    }
+
+    suspend fun unhideAllSongs() = put { it.remove(K.HIDDEN_SONG_PATHS) }
+
     // ---- Appearance ----
     suspend fun setThemeMode(v: ThemeModeSetting) = put { it[K.THEME_MODE] = v.storageName }
 

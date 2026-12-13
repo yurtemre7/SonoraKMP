@@ -19,7 +19,11 @@ import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -279,6 +283,63 @@ fun SettingsLibraryRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {}) 
                 subtitle = stringResource(R.string.fileops_trash_subtitle), chevron = true,
                 onClick = { onNavigate(SettingsTrash) },
             )
+        }
+        item(key = "hidden_songs") {
+            val hiddenPaths by settingsRepository.hiddenSongPaths.collectAsStateWithLifecycle(emptySet())
+            var showHiddenDialog by remember { mutableStateOf(false) }
+            SettingsRow(
+                title = stringResource(R.string.settings_hidden_songs_title),
+                subtitle = if (hiddenPaths.isEmpty()) stringResource(R.string.settings_hidden_songs_none)
+                else pluralStringResource(R.plurals.settings_hidden_songs_count, hiddenPaths.size, hiddenPaths.size),
+                icon = Icons.Rounded.VisibilityOff,
+                onClick = { if (hiddenPaths.isNotEmpty()) showHiddenDialog = true },
+            )
+            if (showHiddenDialog && hiddenPaths.isNotEmpty()) {
+                androidx.compose.material3.AlertDialog(
+                    onDismissRequest = { showHiddenDialog = false },
+                    title = { androidx.compose.material3.Text(stringResource(R.string.settings_hidden_songs_title)) },
+                    text = {
+                        androidx.compose.foundation.lazy.LazyColumn(
+                            modifier = androidx.compose.ui.Modifier.heightIn(max = 320.dp),
+                        ) {
+                            items(hiddenPaths.sorted(), key = { it }) { path ->
+                                androidx.compose.foundation.layout.Row(
+                                    modifier = androidx.compose.ui.Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                                ) {
+                                    androidx.compose.material3.Text(
+                                        text = path.substringAfterLast('/'),
+                                        style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+                                        maxLines = 1,
+                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                        modifier = androidx.compose.ui.Modifier.weight(1f),
+                                    )
+                                    androidx.compose.material3.TextButton(
+                                        onClick = { scope.launch { settingsRepository.unhideSong(path) } },
+                                    ) {
+                                        androidx.compose.material3.Text(stringResource(R.string.settings_hidden_songs_unhide))
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    confirmButton = {
+                        androidx.compose.material3.TextButton(
+                            onClick = {
+                                showHiddenDialog = false
+                                scope.launch { settingsRepository.unhideAllSongs() }
+                            },
+                        ) {
+                            androidx.compose.material3.Text(stringResource(R.string.settings_hidden_songs_unhide_all))
+                        }
+                    },
+                    dismissButton = {
+                        androidx.compose.material3.TextButton(onClick = { showHiddenDialog = false }) {
+                            androidx.compose.material3.Text(stringResource(R.string.settings_hidden_songs_close))
+                        }
+                    },
+                )
+            }
         }
         item(key = "formatting") {
             SettingsRow(
