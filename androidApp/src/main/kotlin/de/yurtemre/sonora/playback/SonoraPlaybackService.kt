@@ -351,7 +351,7 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
         recorder.start()
         scope.launch {
             favoritesRepo.favoriteSongs.collect { ids ->
-                favoriteIds = ids
+                favoriteIds = ids.keys
                 updateButtons(timerActive)
             }
         }
