@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="backup_reminder_title">Backup reminder</string>
+    <string name="backup_reminder_subtitle">Remind you to export a local backup copy</string>
+    <string name="backup_reminder_off">Off</string>
+    <string name="backup_reminder_30d">Every 30 days</string>
+    <string name="backup_reminder_60d">Every 60 days</string>
+    <string name="backup_reminder_90d">Every 90 days</string>
+    <string name="backup_reminder_due">Backup recommended — export a fresh copy to keep your playlists and stats safe</string>
+    <string name="backup_reminder_never">No backup exported on this device yet</string>
+    <string name="backup_reminder_today">Last backed up today</string>
+    <plurals name="backup_reminder_days_ago">
+        <item quantity="one">Last backed up %1$d day ago</item>
+        <item quantity="other">Last backed up %1$d days ago</item>
+    </plurals>
+</resources>

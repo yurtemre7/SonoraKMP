@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="backup_reminder_title">Yedekleme hatırlatıcısı</string>
+    <string name="backup_reminder_subtitle">Yerel bir yedek dışa aktarmanı hatırlat</string>
+    <string name="backup_reminder_off">Kapalı</string>
+    <string name="backup_reminder_30d">Her 30 günde bir</string>
+    <string name="backup_reminder_60d">Her 60 günde bir</string>
+    <string name="backup_reminder_90d">Her 90 günde bir</string>
+    <string name="backup_reminder_due">Yedekleme önerilir — çalma listelerini ve istatistiklerini korumak için yeni bir kopya dışa aktar</string>
+    <string name="backup_reminder_never">Bu cihazda henüz yedek dışa aktarılmadı</string>
+    <string name="backup_reminder_today">Son yedekleme: bugün</string>
+    <plurals name="backup_reminder_days_ago">
+        <item quantity="one">Son yedekleme: %1$d gün önce</item>
+        <item quantity="other">Son yedekleme: %1$d gün önce</item>
+    </plurals>
+</resources>

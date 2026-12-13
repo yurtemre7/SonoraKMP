@@ -60,6 +60,20 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
 
     suspend fun unhideAllSongs() = put { it.remove(K.HIDDEN_SONG_PATHS) }
 
+    /** Local backup reminder interval and last successful export epoch ms (0 = never). */
+    val backupReminderState: Flow<Pair<de.yurtemre.sonora.shared.backup.BackupReminderInterval, Long>> = dataStore.data
+        .map { p ->
+            de.yurtemre.sonora.shared.backup.BackupReminderInterval.fromStorage(p[K.BACKUP_REMINDER_INTERVAL]) to
+                (p[K.LAST_BACKUP_MS] ?: 0L)
+        }
+        .distinctUntilChanged()
+
+    suspend fun setBackupReminderInterval(v: de.yurtemre.sonora.shared.backup.BackupReminderInterval) =
+        put { it[K.BACKUP_REMINDER_INTERVAL] = v.storageName }
+
+    suspend fun recordBackupCompleted(nowMs: Long) =
+        put { it[K.LAST_BACKUP_MS] = nowMs }
+
     // ---- Appearance ----
     suspend fun setThemeMode(v: ThemeModeSetting) = put { it[K.THEME_MODE] = v.storageName }
 

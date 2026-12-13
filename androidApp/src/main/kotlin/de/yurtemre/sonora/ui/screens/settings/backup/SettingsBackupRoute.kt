@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.SettingsBackupRestore
 import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -31,15 +32,20 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.yurtemre.sonora.R
 import de.yurtemre.sonora.locale.AppLocales
+import de.yurtemre.sonora.shared.backup.BackupReminder
+import de.yurtemre.sonora.shared.backup.BackupReminderInterval
 import de.yurtemre.sonora.shared.repo.api.BackupExportResult
 import de.yurtemre.sonora.shared.repo.api.BackupRepository
 import de.yurtemre.sonora.shared.repo.api.BackupRestoreResult
 import de.yurtemre.sonora.shared.settings.SettingsRepository
 import de.yurtemre.sonora.ui.components.ConfirmDialog
+import de.yurtemre.sonora.ui.screens.settings.ChoiceRow
 import de.yurtemre.sonora.ui.screens.settings.SettingsNote
 import de.yurtemre.sonora.ui.screens.settings.SettingsRow
 import de.yurtemre.sonora.ui.screens.settings.SettingsScaffold
@@ -66,6 +72,10 @@ fun SettingsBackupRoute(onBack: () -> Unit) {
     var busy by remember { mutableStateOf<BackupBusy?>(null) }
     var pendingRestore by rememberSaveable { mutableStateOf<String?>(null) }
 
+    val reminderState by settingsRepo.backupReminderState.collectAsStateWithLifecycle(BackupReminderInterval.Off to 0L)
+    val (reminderInterval, lastBackupMs) = reminderState
+    val nowMs = remember(lastBackupMs) { System.currentTimeMillis() }
+
     fun show(message: String) = scope.showLong(snackbar, message)
 
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -74,6 +84,7 @@ fun SettingsBackupRoute(onBack: () -> Unit) {
         scope.launch {
             val msg = when (val r = backup.export(uri.toString())) {
                 BackupExportResult.Success -> {
+                    settingsRepo.recordBackupCompleted(System.currentTimeMillis())
                     haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                     contextRes.getString(R.string.backup_export_success)
                 }
@@ -112,6 +123,11 @@ fun SettingsBackupRoute(onBack: () -> Unit) {
             }
         },
     ) {
+        if (BackupReminder.isDue(reminderInterval, lastBackupMs, nowMs)) {
+            item(key = "reminder_due") {
+                SettingsNote(stringResource(R.string.backup_reminder_due))
+            }
+        }
         item(key = "export") {
             SettingsRow(
                 stringResource(R.string.settings_backup_export_title), icon = Icons.Rounded.UploadFile,
@@ -124,6 +140,23 @@ fun SettingsBackupRoute(onBack: () -> Unit) {
                 stringResource(R.string.settings_backup_import_title), icon = Icons.Rounded.SettingsBackupRestore,
                 subtitle = stringResource(R.string.settings_backup_import_body), enabled = busy == null, chevron = true,
                 onClick = { launchSafely { importLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) } },
+            )
+        }
+        item(key = "reminder") {
+            val days = BackupReminder.daysSince(lastBackupMs, nowMs)
+            val statusSub = when {
+                days == null -> stringResource(R.string.backup_reminder_never)
+                days == 0 -> stringResource(R.string.backup_reminder_today)
+                else -> pluralStringResource(R.plurals.backup_reminder_days_ago, days, days)
+            }
+            ChoiceRow(
+                title = stringResource(R.string.backup_reminder_title),
+                subtitle = statusSub,
+                options = BackupReminderInterval.entries,
+                selected = reminderInterval,
+                label = { backupReminderLabel(it) },
+                onSelect = { scope.launch { settingsRepo.setBackupReminderInterval(it) } },
+                icon = Icons.Rounded.NotificationsActive,
             )
         }
         item(key = "contents") {
@@ -167,6 +200,16 @@ private fun CoroutineScope.showLong(host: SnackbarHostState, message: String) {
         job.join()
     }
 }
+
+@Composable
+private fun backupReminderLabel(interval: BackupReminderInterval): String = stringResource(
+    when (interval) {
+        BackupReminderInterval.Off -> R.string.backup_reminder_off
+        BackupReminderInterval.Days30 -> R.string.backup_reminder_30d
+        BackupReminderInterval.Days60 -> R.string.backup_reminder_60d
+        BackupReminderInterval.Days90 -> R.string.backup_reminder_90d
+    },
+)
 
 private fun defaultFileName(): String = "sonora-backup-${LocalDate.now()}.json"
 
