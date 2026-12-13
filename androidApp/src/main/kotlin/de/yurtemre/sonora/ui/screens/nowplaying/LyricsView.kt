@@ -110,11 +110,14 @@ fun LyricsView(
     var showOffsetBar by remember(song.filePath) { mutableStateOf(false) }
     var reload by remember { mutableIntStateOf(0) }
     val load by produceState<LyricsLoad>(LyricsLoad.Loading, song.id, song.filePath, reload) {
+        value = LyricsLoad.Loading
         // The user's own sidecar/embedded lyrics win over a copy fetched from LRCLIB.
         value = withContext(Dispatchers.IO) {
-            LyricsLocator.load(song.filePath)?.let { LyricsLoad.Loaded(it, fromLrclib = false) }
-                ?: store.load(song.filePath)?.let { LyricsLoad.Loaded(it, fromLrclib = true) }
-                ?: LyricsLoad.None
+            runCatching {
+                LyricsLocator.load(song.filePath)?.let { LyricsLoad.Loaded(it, fromLrclib = false) }
+                    ?: store.load(song.filePath)?.let { LyricsLoad.Loaded(it, fromLrclib = true) }
+                    ?: LyricsLoad.None
+            }.getOrDefault(LyricsLoad.None)
         }
     }
     when (val l = load) {
@@ -132,15 +135,17 @@ fun LyricsView(
                 )
             }
             Box(Modifier.weight(1f)) {
-                if (l.lyrics.isSynchronized) SyncedLyrics(
-                    lyrics = l.lyrics,
-                    positionMs = { de.yurtemre.sonora.shared.lyrics.LyricsOffset.adjustedPosition(positionMs(), offsetMs) },
-                    onSeek = { lineMs -> onSeek(de.yurtemre.sonora.shared.lyrics.LyricsOffset.seekPositionForLine(lineMs, offsetMs)) },
-                    song = song,
-                    fromLrclib = l.fromLrclib,
-                    modifier = Modifier,
-                )
-                else PlainLyrics(l.lyrics, Modifier)
+                androidx.compose.runtime.key(song.id, song.filePath) {
+                    if (l.lyrics.isSynchronized) SyncedLyrics(
+                        lyrics = l.lyrics,
+                        positionMs = { de.yurtemre.sonora.shared.lyrics.LyricsOffset.adjustedPosition(positionMs(), offsetMs) },
+                        onSeek = { lineMs -> onSeek(de.yurtemre.sonora.shared.lyrics.LyricsOffset.seekPositionForLine(lineMs, offsetMs)) },
+                        song = song,
+                        fromLrclib = l.fromLrclib,
+                        modifier = Modifier,
+                    )
+                    else PlainLyrics(l.lyrics, Modifier)
+                }
             }
             if (l.fromLrclib) Text(
                 stringResource(R.string.lyrics_credit_lrclib),
@@ -254,7 +259,9 @@ private fun SyncedLyrics(
             if (scrolling && !autoScrolling) pausedUntil = System.currentTimeMillis() + MANUAL_SCROLL_PAUSE_MS
         }
     }
-    LaunchedEffect(active, pausedUntil) {
+    LaunchedEffect(active, pausedUntil, lines) {
+        if (lines.isEmpty()) return@LaunchedEffect
+        val target = active.coerceIn(0, lines.lastIndex)
         val wait = pausedUntil - System.currentTimeMillis()
         if (wait > 0) delay(wait)
         // Wait for the first layout (opening the view) before measuring.
@@ -262,13 +269,13 @@ private fun SyncedLyrics(
         autoScrolling = true
         try {
             // Far away: jump near it first so the line is laid out and can be measured.
-            if (listState.layoutInfo.visibleItemsInfo.none { it.index == active }) {
-                listState.scrollToItem(active)
-                snapshotFlow { listState.layoutInfo.visibleItemsInfo.any { it.index == active } }.first { it } // next layout
+            if (listState.layoutInfo.visibleItemsInfo.none { it.index == target }) {
+                listState.scrollToItem(target)
+                snapshotFlow { listState.layoutInfo.visibleItemsInfo.any { it.index == target } }.first { it } // next layout
             }
             // Centre the line's middle on the viewport's middle (works for wrapped multi-line entries too).
             val info = listState.layoutInfo
-            val item = info.visibleItemsInfo.firstOrNull { it.index == active }
+            val item = info.visibleItemsInfo.firstOrNull { it.index == target }
             if (item != null) {
                 val viewportCenter = (info.viewportStartOffset + info.viewportEndOffset) / 2f
                 val delta = item.offset + item.size / 2f - viewportCenter
