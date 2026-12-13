@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="jam_perm_fetch">Eksik şarkıları misafirlere aktar</string>
+    <string name="jam_perm_fetch_subtitle">Misafirler şifreli Jam bağlantısı üzerinden sıradaki eksik şarkıları geçici olarak indirebilir</string>
+    <string name="jam_fetch_from_host">Sunucudan %1$s şarkısını indir</string>
+    <string name="jam_fetching_from_host">Sunucudan indiriliyor…</string>
+    <string name="jam_fetched_temp">Bu Jam için geçici</string>
+    <string name="jam_fetch_failed">İndirilemedi — tekrar denemek için dokun</string>
+</resources>

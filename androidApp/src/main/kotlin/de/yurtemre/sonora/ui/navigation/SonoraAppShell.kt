@@ -294,7 +294,7 @@ fun SonoraAppShell(
                     TextWidth {
                         JamRoute(
                             join = key.join,
-                            host = if (key.host) JamSettings(key.guestsCanAdd, key.guestsCanControl) else null,
+                            host = if (key.host) JamSettings(key.guestsCanAdd, key.guestsCanControl, key.allowGuestFetch) else null,
                             onBack = goBack,
                             onOpenPlayer = { if (player.currentSong != null) controller.expand() },
                         )

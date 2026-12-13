@@ -57,6 +57,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import java.io.File
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.qualifier.named
@@ -172,6 +173,30 @@ val appModule = module {
                 onJoined = { h, p, n -> jamPeers.remember(RememberedPeer(n, h, p)) },
                 createPlaylist = { name, ids -> playlists.create(name, ids) },
                 debugLog = if (BuildConfig.DEBUG) { msg -> android.util.Log.d("SonoraJam", msg) } else null,
+                readSongBytes = { song ->
+                    kotlinx.coroutines.withContext(Dispatchers.IO) {
+                        val file = java.io.File(song.filePath)
+                        if (!file.isFile || !file.canRead()) return@withContext null
+                        val size = file.length()
+                        if (size <= 0L || size > de.yurtemre.sonora.shared.jam.MAX_FETCH_BYTES) return@withContext null
+                        val ext = file.extension.lowercase().filter { it.isLetterOrDigit() }.take(8).ifEmpty { "audio" }
+                        ext to file.readBytes()
+                    }
+                },
+                saveFetchedSong = { _, ext, bytes ->
+                    kotlinx.coroutines.withContext(Dispatchers.IO) {
+                        val dir = java.io.File(ctx.cacheDir, "jam-cache").apply { mkdirs() }
+                        val safeExt = ext.lowercase().filter { it.isLetterOrDigit() }.take(8).ifEmpty { "audio" }
+                        val file = java.io.File(dir, "jam_${System.nanoTime()}.$safeExt")
+                        file.writeBytes(bytes)
+                        file.absolutePath
+                    }
+                },
+                clearFetchedCache = {
+                    scope.launch(Dispatchers.IO) {
+                        runCatching { java.io.File(ctx.cacheDir, "jam-cache").deleteRecursively() }
+                    }
+                },
             ),
         )
     }

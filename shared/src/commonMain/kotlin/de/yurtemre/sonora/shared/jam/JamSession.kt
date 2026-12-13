@@ -38,7 +38,11 @@ enum class JamError {
 
 class JamException(val error: JamError) : Exception(error.name)
 
-data class JamSettings(val guestsCanAdd: Boolean = true, val guestsCanControl: Boolean = false)
+data class JamSettings(
+    val guestsCanAdd: Boolean = true,
+    val guestsCanControl: Boolean = false,
+    val allowGuestFetch: Boolean = false,
+)
 
 data class GuestInfo(val name: String)
 
@@ -62,7 +66,16 @@ data class JamHostState(
     companion object {
         fun initial(settings: JamSettings = JamSettings()) = JamHostState(
             guests = emptyMap(),
-            state = JamState(emptyList(), 0, false, 0, 0, settings.guestsCanAdd, settings.guestsCanControl),
+            state = JamState(
+                queue = emptyList(),
+                index = 0,
+                playing = false,
+                positionMs = 0,
+                hostTimeMs = 0,
+                guestsCanAdd = settings.guestsCanAdd,
+                guestsCanControl = settings.guestsCanControl,
+                allowGuestFetch = settings.allowGuestFetch,
+            ),
             settings = settings,
         )
     }
@@ -109,6 +122,9 @@ sealed interface JamEvent {
 
     /** A guest's [JamCommonHashes] (Common ground); the reducer ignores it, the host's session handles it. */
     data class CommonHashes(val id: String, val hashes: List<String>) : JamEvent
+
+    /** A guest's [JamFetchRequest] for a missing queue song; the reducer ignores it, the host's session handles it. */
+    data class FetchRequest(val id: String, val song: JamSong) : JamEvent
     data class HostAction(val action: de.yurtemre.sonora.shared.jam.HostAction) : JamEvent
 }
 
@@ -144,7 +160,7 @@ fun JamHostState.apply(event: JamEvent): JamHostState = when (event) {
     is JamEvent.GuestLeft -> copy(guests = guests - event.id)
     is JamEvent.AddRequest -> guestAdd(event.id, listOf(event.song))
     is JamEvent.AddManyRequest -> guestAdd(event.id, event.songs)
-    is JamEvent.CommonHashes -> this
+    is JamEvent.CommonHashes, is JamEvent.FetchRequest -> this
     is JamEvent.Control ->
         if (!mayControl(event.id)) this
         else withState(state.perform(event.action, event.hostTimeMs))
@@ -158,7 +174,11 @@ fun JamHostState.apply(event: JamEvent): JamHostState = when (event) {
         is HostAction.Previous -> withState(state.step(-1, a.hostTimeMs))
         is HostAction.SetSettings -> copy(
             settings = a.settings,
-            state = state.copy(guestsCanAdd = a.settings.guestsCanAdd, guestsCanControl = a.settings.guestsCanControl),
+            state = state.copy(
+                guestsCanAdd = a.settings.guestsCanAdd,
+                guestsCanControl = a.settings.guestsCanControl,
+                allowGuestFetch = a.settings.allowGuestFetch,
+            ),
         )
         is HostAction.AddSong -> withState(state.copy(queue = state.queue + a.song))
         is HostAction.SetRepeat -> withState(state.copy(repeat = a.repeat))

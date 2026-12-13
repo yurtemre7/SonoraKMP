@@ -11,16 +11,22 @@ import de.yurtemre.sonora.shared.jam.JamControl
 import de.yurtemre.sonora.shared.jam.JamEnd
 import de.yurtemre.sonora.shared.jam.JamError
 import de.yurtemre.sonora.shared.jam.JamException
+import de.yurtemre.sonora.shared.jam.JamFetchChunk
+import de.yurtemre.sonora.shared.jam.JamFetchError
+import de.yurtemre.sonora.shared.jam.JamFetchRequest
 import de.yurtemre.sonora.shared.jam.JamFrame
 import de.yurtemre.sonora.shared.jam.JamRecap
 import de.yurtemre.sonora.shared.jam.JamRecapTracker
 import de.yurtemre.sonora.shared.jam.JamServer
+import de.yurtemre.sonora.shared.jam.JamSong
 import de.yurtemre.sonora.shared.jam.JamState
 import de.yurtemre.sonora.shared.jam.JamStateFrame
 import de.yurtemre.sonora.shared.jam.MAX_ADD_BATCH
 import de.yurtemre.sonora.shared.jam.MAX_JAM_QUEUE
 import de.yurtemre.sonora.shared.jam.jamAddRequests
 import de.yurtemre.sonora.shared.model.Song
+import java.io.ByteArrayOutputStream
+import java.util.Base64
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -68,6 +74,16 @@ internal class JamGuestSession(
     private var commonLocal: Map<String, Song> = emptyMap()
     private var commonResult: Set<String> = emptySet()
     private var commonParticipants = 0
+    /** Ephemeral missing-song fetches for this Jam only (cleared on leave/end). */
+    private val fetching = HashSet<JamSong>()
+    private val fetchFailed = HashSet<JamSong>()
+    private val fetchBuffers = HashMap<JamSong, FetchBuffer>()
+    private var nextTempSongId = -1_000_000L
+
+    private class FetchBuffer(val totalChunks: Int, val extension: String) {
+        val chunks: Array<ByteArray?> = arrayOfNulls(totalChunks)
+        var receivedCount = 0
+    }
     /** Who was there and what played, kept in memory for the recap (never sent anywhere). */
     private val recap = JamRecapTracker(env.nowMs()).also {
         it.person("host", target.hostName, isHost = true)
@@ -104,6 +120,15 @@ internal class JamGuestSession(
         systemPauseWatch?.cancel()
         link.close()
         mirror.restore()
+        clearFetched()
+    }
+
+    private fun clearFetched() {
+        fetching.clear()
+        fetchFailed.clear()
+        fetchBuffers.clear()
+        library.clearFetched()
+        env.clearFetchedCache()
     }
 
     /** Wi-Fi went away or changed: end the connection cleanly (finish the song), offer a rejoin. */
@@ -253,6 +278,7 @@ internal class JamGuestSession(
             playback.player.first { !it.isPlaying && !it.isBuffering }
         }
         mirror.restore()
+        clearFetched()
         closeWatch?.cancel()
         systemPauseWatch?.cancel()
         publish(JamUiState.Ended(reason, rejoin = target.takeIf { reason == JamEndReason.NetworkChanged }))
@@ -267,12 +293,86 @@ internal class JamGuestSession(
     private fun clockState() =
         if (synchronized(link.clock) { link.clock.offsetMs() } == null) JamSyncState.Syncing else JamSyncState.InSync
 
+    // ---- missing song fetch ----------------------------------------------------------------------------------------
+
+    /** Requests a missing queue song from the host (only when the host enabled [JamState.allowGuestFetch]). */
+    fun requestFetch(song: JamSong): Boolean {
+        val s = state ?: return false
+        if (!s.allowGuestFetch || left || closing != null || sync == JamSyncState.Ending) return false
+        if (library.match(song) != null || song in fetching) return false
+        if (!link.send(JamFetchRequest(song))) return false
+        fetchFailed.remove(song)
+        fetching.add(song)
+        publishJoined()
+        return true
+    }
+
+    private fun onFetchChunk(frame: JamFetchChunk) {
+        if (left) return
+        val bytes = runCatching { Base64.getDecoder().decode(frame.dataBase64) }.getOrNull() ?: run {
+            onFetchFailed(frame.song)
+            return
+        }
+        val buf = fetchBuffers.getOrPut(frame.song) { FetchBuffer(frame.totalChunks, frame.extension) }
+        if (buf.totalChunks != frame.totalChunks || frame.chunkIndex !in buf.chunks.indices) {
+            onFetchFailed(frame.song)
+            return
+        }
+        if (buf.chunks[frame.chunkIndex] == null) buf.receivedCount++
+        buf.chunks[frame.chunkIndex] = bytes
+        if (buf.receivedCount < buf.totalChunks) return
+
+        fetchBuffers.remove(frame.song)
+        val out = ByteArrayOutputStream()
+        for (chunk in buf.chunks) {
+            if (chunk == null) {
+                onFetchFailed(frame.song)
+                return
+            }
+            out.write(chunk)
+        }
+        val assembled = out.toByteArray()
+        scope.launch {
+            val path = runCatching { env.saveFetchedSong(frame.song, buf.extension, assembled) }.getOrNull()
+            if (left) {
+                env.clearFetchedCache()
+                return@launch
+            }
+            if (path == null) {
+                onFetchFailed(frame.song)
+                return@launch
+            }
+            val tempSong = Song(
+                id = nextTempSongId--,
+                title = frame.song.title,
+                artist = frame.song.artist,
+                album = frame.song.album,
+                durationMs = frame.song.durationMs,
+                filePath = path,
+            )
+            library.putFetched(frame.song, tempSong)
+            fetching.remove(frame.song)
+            fetchFailed.remove(frame.song)
+            publishJoined()
+            state?.let { latest -> if (sync != JamSyncState.Syncing) player.onState(latest) }
+        }
+    }
+
+    private fun onFetchFailed(song: JamSong) {
+        fetching.remove(song)
+        fetchBuffers.remove(song)
+        fetchFailed.add(song)
+        publishJoined()
+    }
+
     // ---- mirroring -------------------------------------------------------------------------------------------------
 
     private fun onFrame(frame: JamFrame) {
         when (frame) {
             is JamStateFrame -> onState(frame.state)
             is JamCommonResult -> onCommonResult(frame)
+            is JamFetchChunk -> onFetchChunk(frame)
+            is JamFetchError -> onFetchFailed(frame.song)
             else -> Unit
         }
     }
@@ -349,7 +449,16 @@ internal class JamGuestSession(
         publish(
             JamUiState.Joined(
                 hostName = target.hostName,
-                queue = s?.queue?.map { JamQueueItem(it, library.match(it) != null) }.orEmpty(),
+                queue = s?.queue?.map { song ->
+                    val available = library.match(song) != null
+                    val fState = when {
+                        song in fetching -> JamFetchState.Fetching
+                        library.isFetched(song) -> JamFetchState.Fetched
+                        song in fetchFailed -> JamFetchState.Failed
+                        else -> JamFetchState.None
+                    }
+                    JamQueueItem(song, available, fState)
+                }.orEmpty(),
                 index = s?.index ?: 0,
                 playing = s?.playing ?: false,
                 canAdd = s?.let { it.guestsCanAdd || hasAux(it) } ?: false,
@@ -365,6 +474,7 @@ internal class JamGuestSession(
                     participants = commonParticipants,
                     songs = commonSongs(),
                 ),
+                allowGuestFetch = s?.allowGuestFetch ?: false,
             ),
         )
     }

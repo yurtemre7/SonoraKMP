@@ -10,6 +10,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -31,7 +32,8 @@ import de.yurtemre.sonora.ui.screens.settings.SwitchRow
 
 /**
  * Choose what guests may do, then start: "Guests can add songs" (default on), "Guests can skip and pause"
- * (default off). [onStart] gets the choice; the caller starts the Jam (and plays a queue first, if it has one).
+ * (default off), and "Stream missing songs to guests" (default off). [onStart] gets the choice; the caller starts
+ * the Jam (and plays a queue first, if it has one).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -39,6 +41,7 @@ fun JamStartSheet(onDismiss: () -> Unit, onStart: (JamSettings) -> Unit) {
     val defaults = JamSettings()
     var canAdd by rememberSaveable { mutableStateOf(defaults.guestsCanAdd) }
     var canControl by rememberSaveable { mutableStateOf(defaults.guestsCanControl) }
+    var allowFetch by rememberSaveable { mutableStateOf(defaults.allowGuestFetch) }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 16.dp).navigationBarsPadding(),
@@ -55,22 +58,31 @@ fun JamStartSheet(onDismiss: () -> Unit, onStart: (JamSettings) -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 24.dp),
             )
-            JamPermissionRows(canAdd, { canAdd = it }, canControl, { canControl = it })
+            JamPermissionRows(
+                canAdd = canAdd,
+                onCanAdd = { canAdd = it },
+                canControl = canControl,
+                onCanControl = { canControl = it },
+                allowFetch = allowFetch,
+                onAllowFetch = { allowFetch = it },
+            )
             Button(
-                onClick = { onStart(JamSettings(guestsCanAdd = canAdd, guestsCanControl = canControl)) },
+                onClick = { onStart(JamSettings(guestsCanAdd = canAdd, guestsCanControl = canControl, allowGuestFetch = allowFetch)) },
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).heightIn(min = 48.dp),
             ) { Text(stringResource(R.string.jam_start_button)) }
         }
     }
 }
 
-/** The two guest permissions as switch rows (start sheet and host screen). */
+/** The guest permissions as switch rows (start sheet and host screen). */
 @Composable
 internal fun JamPermissionRows(
     canAdd: Boolean,
     onCanAdd: (Boolean) -> Unit,
     canControl: Boolean,
     onCanControl: (Boolean) -> Unit,
+    allowFetch: Boolean = false,
+    onAllowFetch: (Boolean) -> Unit = {},
 ) {
     Column {
         SwitchRow(
@@ -80,6 +92,10 @@ internal fun JamPermissionRows(
         SwitchRow(
             stringResource(R.string.jam_perm_control), canControl, onCanControl,
             icon = Icons.Rounded.SkipNext, subtitle = stringResource(R.string.jam_perm_control_subtitle),
+        )
+        SwitchRow(
+            stringResource(R.string.jam_perm_fetch), allowFetch, onAllowFetch,
+            icon = Icons.Rounded.Download, subtitle = stringResource(R.string.jam_perm_fetch_subtitle),
         )
     }
 }

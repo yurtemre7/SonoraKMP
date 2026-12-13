@@ -311,6 +311,7 @@ class JamViewModel(
 
     fun setGuestsCanAdd(allowed: Boolean) = jam.setGuestsCanAdd(allowed)
     fun setGuestsCanControl(allowed: Boolean) = jam.setGuestsCanControl(allowed)
+    fun setAllowGuestFetch(allowed: Boolean) = jam.setAllowGuestFetch(allowed)
     fun newCode() = jam.newCode()
     fun setCommonGround(enabled: Boolean) = jam.setCommonGround(enabled)
     fun queueCommonGround() = jam.queueCommonGround()

@@ -267,15 +267,19 @@ fun NowPlayingOverlay(
                     }
                 },
                 upNext = {
-                    if (guest != null) JamQueueView(guest, onAdd = { s ->
-                        val sent = joined?.let { guestActions.add(it, listOf(s)) } ?: return@JamQueueView
-                        val message = if (sent > 0) res.getString(R.string.jam_add_sent, s.title)
-                        else res.getString(R.string.jam_queue_full, MAX_JAM_QUEUE)
-                        if (snackbarHostState != null) scope.launch {
-                            snackbarHostState.currentSnackbarData?.dismiss()
-                            snackbarHostState.showSnackbar(message)
-                        }
-                    })
+                    if (guest != null) JamQueueView(
+                        guest,
+                        onAdd = { s ->
+                            val sent = joined?.let { guestActions.add(it, listOf(s)) } ?: return@JamQueueView
+                            val message = if (sent > 0) res.getString(R.string.jam_add_sent, s.title)
+                            else res.getString(R.string.jam_queue_full, MAX_JAM_QUEUE)
+                            if (snackbarHostState != null) scope.launch {
+                                snackbarHostState.currentSnackbarData?.dismiss()
+                                snackbarHostState.showSnackbar(message)
+                            }
+                        },
+                        onFetch = { jamSong -> jamController.requestFetch(jamSong) },
+                    )
                     else if (upNext != null) upNext()
                     else UpNextView(snackbarHostState ?: remember { SnackbarHostState() }, connection = playback)
                 },

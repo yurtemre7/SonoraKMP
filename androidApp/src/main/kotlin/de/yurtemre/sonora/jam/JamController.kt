@@ -48,6 +48,12 @@ class JamEnvironment(
     val createPlaylist: suspend (name: String, songIds: List<Long>) -> Unit = { _, _ -> },
     /** A fresh random session salt for Common ground (memory only, never stored or sent beyond the Jam). */
     val newSalt: () -> String = { randomSalt() },
+    /** Reads a local song's audio bytes for a guest fetch (extension to bytes, or null if unreadable / too large). */
+    val readSongBytes: suspend (Song) -> Pair<String, ByteArray>? = { null },
+    /** Saves a fetched Jam song to an ephemeral cache file and returns its local file path (null on failure). */
+    val saveFetchedSong: suspend (song: de.yurtemre.sonora.shared.jam.JamSong, extension: String, bytes: ByteArray) -> String? = { _, _, _ -> null },
+    /** Deletes all ephemeral fetched Jam cache files when leaving or ending a Jam. */
+    val clearFetchedCache: () -> Unit = {},
 )
 
 internal fun randomSalt(): String {
@@ -199,6 +205,10 @@ class JamController(
         hostSession?.let { it.setSettings(it.settings.copy(guestsCanControl = allowed)) }
     }
 
+    override fun setAllowGuestFetch(allowed: Boolean) {
+        hostSession?.let { it.setSettings(it.settings.copy(allowGuestFetch = allowed)) }
+    }
+
     override fun kick(guestId: String) {
         hostSession?.kick(guestId)
     }
@@ -224,6 +234,7 @@ class JamController(
     override fun requestNext() { guestSession?.request(JamAction.Next) }
     override fun requestPrevious() { guestSession?.request(JamAction.Previous) }
     override fun requestAdd(songs: List<Song>): Int = guestSession?.requestAdd(songs) ?: 0
+    override fun requestFetch(song: de.yurtemre.sonora.shared.jam.JamSong): Boolean = guestSession?.requestFetch(song) ?: false
 
     override fun setCommonGround(enabled: Boolean) {
         hostSession?.setCommonGround(enabled)

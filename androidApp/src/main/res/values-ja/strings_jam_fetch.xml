@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="jam_perm_fetch">ゲストに未所持の曲を共有</string>
+    <string name="jam_perm_fetch_subtitle">ゲストは暗号化されたJam接続でキュー内の未所持曲を一時的に取得できます</string>
+    <string name="jam_fetch_from_host">ホストから%1$sを取得</string>
+    <string name="jam_fetching_from_host">ホストから取得中…</string>
+    <string name="jam_fetched_temp">このJamの間だけ一時保存</string>
+    <string name="jam_fetch_failed">取得できませんでした — タップして再試行</string>
+</resources>

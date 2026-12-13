@@ -53,6 +53,8 @@ sealed interface JamUiState {
         val hasAux: Boolean = false,
         /** Common ground as this guest sees it: [CommonGroundUi.offered] once the host opted in. */
         val commonGround: CommonGroundUi = CommonGroundUi(),
+        /** True when the host opted in to streaming missing queue songs over the encrypted Jam channel. */
+        val allowGuestFetch: Boolean = false,
     ) : JamUiState
 
     /** The Jam is over; [rejoin] is set when the guest can join the same host again (with the code). */
@@ -82,7 +84,13 @@ data class CommonGroundUi(
 
 data class JamGuestUi(val id: String, val name: String)
 
-data class JamQueueItem(val song: JamSong, val available: Boolean)
+enum class JamFetchState { None, Fetching, Fetched, Failed }
+
+data class JamQueueItem(
+    val song: JamSong,
+    val available: Boolean,
+    val fetchState: JamFetchState = JamFetchState.None,
+)
 
 enum class JamSyncState {
     /** The clock offset is not measured yet; playback starts on the uncorrected clock. */

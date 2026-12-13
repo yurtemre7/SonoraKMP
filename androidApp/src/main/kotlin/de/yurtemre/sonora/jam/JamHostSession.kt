@@ -3,10 +3,13 @@ package de.yurtemre.sonora.jam
 import de.yurtemre.sonora.playback.api.PlaybackConnection
 import de.yurtemre.sonora.shared.jam.CommonGround
 import de.yurtemre.sonora.shared.jam.CommonGroundRoom
+import de.yurtemre.sonora.shared.jam.FETCH_CHUNK_BYTES
 import de.yurtemre.sonora.shared.jam.HostAction
 import de.yurtemre.sonora.shared.jam.JamAction
 import de.yurtemre.sonora.shared.jam.JamCommonResult
 import de.yurtemre.sonora.shared.jam.JamEvent
+import de.yurtemre.sonora.shared.jam.JamFetchChunk
+import de.yurtemre.sonora.shared.jam.JamFetchError
 import de.yurtemre.sonora.shared.jam.JamHostState
 import de.yurtemre.sonora.shared.jam.JamRecap
 import de.yurtemre.sonora.shared.jam.JamRecapTracker
@@ -16,6 +19,7 @@ import de.yurtemre.sonora.shared.jam.JamSong
 import de.yurtemre.sonora.shared.jam.JamSongMatcher
 import de.yurtemre.sonora.shared.jam.JamStateFrame
 import de.yurtemre.sonora.shared.jam.apply
+import java.util.Base64
 import de.yurtemre.sonora.shared.model.RepeatMode
 import de.yurtemre.sonora.shared.model.Song
 import kotlinx.coroutines.CoroutineScope
@@ -55,6 +59,7 @@ internal class JamHostSession(
     private var commonRoom: CommonGroundRoom? = null
     private var commonLocal: Map<String, Song> = emptyMap()
     private val jobs = mutableListOf<Job>()
+    private val fetchJobs = HashMap<String, Job>()
     private var advertisement: AutoCloseable? = null
     private var lastBroadcastAtMs = 0L
     private var lastBroadcastUid: Long? = null
@@ -101,6 +106,10 @@ internal class JamHostSession(
 
     fun setSettings(settings: JamSettings) {
         hostState = hostState.apply(JamEvent.HostAction(HostAction.SetSettings(settings)))
+        if (!settings.allowGuestFetch) {
+            fetchJobs.values.forEach { it.cancel() }
+            fetchJobs.clear()
+        }
         broadcastState()
         publishUi()
     }
@@ -109,6 +118,7 @@ internal class JamHostSession(
 
     /** A guest that is removed takes its aux with it (its ticket is revoked: it cannot come back as the same guest). */
     fun kick(guestId: String) {
+        fetchJobs.remove(guestId)?.cancel()
         if (hostState.state.auxGuestId == guestId) takeAux()
         transport.kick(guestId)
     }
@@ -185,6 +195,8 @@ internal class JamHostSession(
     }
 
     fun end() {
+        fetchJobs.values.forEach { it.cancel() }
+        fetchJobs.clear()
         jobs.forEach { it.cancel() }
         runCatching { advertisement?.close() }
         transport.stop()
@@ -256,6 +268,7 @@ internal class JamHostSession(
                 publishUi()
             }
             is JamEvent.GuestLeft -> {
+                fetchJobs.remove(event.id)?.cancel()
                 hostState = hostState.apply(event)
                 if (commonRoom?.guestIds?.contains(event.id) == true) {
                     commonRoom?.remove(event.id)
@@ -269,6 +282,7 @@ internal class JamHostSession(
                 room.submit(event.id, event.hashes) // an empty list opts out
                 pushCommon()
             }
+            is JamEvent.FetchRequest -> onFetchRequest(event.id, event.song)
             is JamEvent.AddRequest, is JamEvent.AddManyRequest -> {
                 val now = synced()
                 val after = now.apply(event)
@@ -291,6 +305,46 @@ internal class JamHostSession(
                 }
             }
             is JamEvent.HostAction -> Unit
+        }
+    }
+
+    /**
+     * Streams a missing queue song to an authenticated guest in bounded chunks over the encrypted Jam channel.
+     * Only served when [JamSettings.allowGuestFetch] is enabled and [song] is currently in the host's Jam queue.
+     */
+    private fun onFetchRequest(guestId: String, song: JamSong) {
+        if (guestId !in hostState.guests) return
+        if (!hostState.settings.allowGuestFetch) {
+            transport.sendTo(guestId, JamFetchError(song, "disabled"))
+            return
+        }
+        val localSong = playback.queue.value.items.firstOrNull { it.song.toJamSong() == song }?.song
+        if (localSong == null) {
+            transport.sendTo(guestId, JamFetchError(song, "not_found"))
+            return
+        }
+        fetchJobs.remove(guestId)?.cancel()
+        fetchJobs[guestId] = scope.launch {
+            val loaded = runCatching { env.readSongBytes(localSong) }.getOrNull()
+            if (loaded == null) {
+                transport.sendTo(guestId, JamFetchError(song, "too_large"))
+                return@launch
+            }
+            val (ext, bytes) = loaded
+            if (bytes.isEmpty()) {
+                transport.sendTo(guestId, JamFetchError(song, "error"))
+                return@launch
+            }
+            val encoder = Base64.getEncoder()
+            val totalChunks = ((bytes.size + FETCH_CHUNK_BYTES - 1) / FETCH_CHUNK_BYTES).coerceAtLeast(1)
+            for (i in 0 until totalChunks) {
+                if (!hostState.settings.allowGuestFetch || guestId !in hostState.guests) return@launch
+                val start = i * FETCH_CHUNK_BYTES
+                val end = minOf(start + FETCH_CHUNK_BYTES, bytes.size)
+                val encoded = encoder.encodeToString(bytes.copyOfRange(start, end))
+                transport.sendTo(guestId, JamFetchChunk(song, i, totalChunks, ext, encoded))
+                if (i + 1 < totalChunks) delay(FETCH_CHUNK_PACE_MS)
+            }
         }
     }
 
@@ -327,5 +381,7 @@ internal class JamHostSession(
         const val KEEPALIVE_MS = 30_000L
         /** A position this far from the extrapolated one is a seek (well above player jitter). */
         const val SEEK_TOLERANCE_MS = 600L
+        /** Brief pacing between 512 KB fetch chunks so the 64-frame outbox never saturates and pings stay responsive. */
+        const val FETCH_CHUNK_PACE_MS = 20L
     }
 }

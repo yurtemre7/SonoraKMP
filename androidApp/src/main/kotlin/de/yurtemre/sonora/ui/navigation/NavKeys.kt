@@ -76,10 +76,16 @@ enum class LibraryTab { Songs, Albums, Artists, Playlists;
     val host: Boolean = false,
     val guestsCanAdd: Boolean = true,
     val guestsCanControl: Boolean = false,
+    val allowGuestFetch: Boolean = false,
 ) : NavKey {
     companion object {
         fun hosting(settings: de.yurtemre.sonora.shared.jam.JamSettings) =
-            Jam(host = true, guestsCanAdd = settings.guestsCanAdd, guestsCanControl = settings.guestsCanControl)
+            Jam(
+                host = true,
+                guestsCanAdd = settings.guestsCanAdd,
+                guestsCanControl = settings.guestsCanControl,
+                allowGuestFetch = settings.allowGuestFetch,
+            )
     }
 }
 @Serializable data object Changelog : NavKey

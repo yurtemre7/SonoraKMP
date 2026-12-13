@@ -59,6 +59,7 @@ internal fun JamHostScreen(
     onTakeAux: () -> Unit,
     onCanAdd: (Boolean) -> Unit,
     onCanControl: (Boolean) -> Unit,
+    onAllowFetch: (Boolean) -> Unit = {},
     onNewCode: () -> Unit,
     onCommonGround: (Boolean) -> Unit,
     onQueueCommon: () -> Unit,
@@ -123,7 +124,14 @@ internal fun JamHostScreen(
 
         settingsHeader("permissions") { stringResource(R.string.jam_permissions_title) }
         item(key = "permissions") {
-            JamPermissionRows(state.settings.guestsCanAdd, onCanAdd, state.settings.guestsCanControl, onCanControl)
+            JamPermissionRows(
+                canAdd = state.settings.guestsCanAdd,
+                onCanAdd = onCanAdd,
+                canControl = state.settings.guestsCanControl,
+                onCanControl = onCanControl,
+                allowFetch = state.settings.allowGuestFetch,
+                onAllowFetch = onAllowFetch,
+            )
         }
 
         commonGroundSection(state.commonGround, isHost = true, canQueue = true, onToggle = onCommonGround, onQueue = onQueueCommon)
