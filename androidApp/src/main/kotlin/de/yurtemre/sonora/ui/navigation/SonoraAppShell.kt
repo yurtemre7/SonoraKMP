@@ -310,7 +310,7 @@ fun SonoraAppShell(
     // to pop, so the shell closes the detail pane (detail first, then the list). Registered before the panes so any
     // screen handler inside the detail (selection, search) still wins.
     BackHandler(enabled = !overlayMode && backStack.size == 2 && !nowPlaying.expanded) { goBack() }
-    val openOnlineSettings = remember(nowPlaying, backStack) {
+    val openOnlineSettings: () -> Unit = remember(nowPlaying, backStack) {
         {
             nowPlaying.expanded = false
             backStack.add(SettingsOnline)
