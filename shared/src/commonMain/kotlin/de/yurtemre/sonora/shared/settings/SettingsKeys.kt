@@ -33,6 +33,8 @@ object SettingsKeys {
     val NOTIFICATION_ACTION = stringPreferencesKey("notification_action")
     /** KMP-only, per device (not in backups): newline-separated recent search queries. */
     val SEARCH_HISTORY = stringPreferencesKey("search_history")
+    /** KMP-only, per device (not in backups): file paths hidden from library browsing & shuffle. */
+    val HIDDEN_SONG_PATHS = stringSetPreferencesKey("hidden_song_paths")
     val PREFER_LOCAL_ARTIST_IMAGES = booleanPreferencesKey("prefer_local_artist_images")
     val SHOW_VISUALIZER = booleanPreferencesKey("show_visualizer")
     val IMMERSIVE_MODE = booleanPreferencesKey("immersive_mode")
