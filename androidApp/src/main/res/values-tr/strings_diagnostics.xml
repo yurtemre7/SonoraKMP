@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="diagnostics_title">Tanılama ve günlükler</string>
+    <string name="diagnostics_settings_subtitle">Mevcut ve önceki oturumdaki hata, uyarı ve çökmeleri incele</string>
+    <string name="diagnostics_settings_crashed">Önceki oturum çöktü — incelemek için dokun</string>
+    <string name="diagnostics_tab_current">Mevcut oturum</string>
+    <string name="diagnostics_tab_previous">Önceki oturum</string>
+    <string name="diagnostics_tab_previous_crash">Önceki (çökme)</string>
+    <string name="diagnostics_filter_all">Tümü (%1$d)</string>
+    <string name="diagnostics_filter_crashes">Çökmeler (%1$d)</string>
+    <string name="diagnostics_filter_errors">Hatalar (%1$d)</string>
+    <string name="diagnostics_filter_warnings">Uyarılar (%1$d)</string>
+    <string name="diagnostics_copy">Raporu kopyala</string>
+    <string name="diagnostics_copied">Tanılama raporu kopyalandı</string>
+    <string name="diagnostics_share">Günlük dosyasını paylaş</string>
+    <string name="diagnostics_share_title">SonoraKMP tanılamasını paylaş</string>
+    <string name="diagnostics_share_failed">Tanılama paylaşılamadı</string>
+    <string name="diagnostics_clear">Günlükleri temizle</string>
+    <string name="diagnostics_empty_title">Kayıt yok</string>
+    <string name="diagnostics_empty_subtitle">Bu oturum için yerel olarak kaydedilen hatalar, uyarılar ve çökmeler burada görünür.</string>
+    <string name="diagnostics_tap_trace">Yığın izini görmek için dokun</string>
+</resources>

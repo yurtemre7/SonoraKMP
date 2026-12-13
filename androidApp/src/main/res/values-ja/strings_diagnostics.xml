@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="diagnostics_title">診断とログ</string>
+    <string name="diagnostics_settings_subtitle">現在と前回のセッションのエラー・警告・クラッシュを確認</string>
+    <string name="diagnostics_settings_crashed">前回のセッションがクラッシュしました — タップして確認</string>
+    <string name="diagnostics_tab_current">現在のセッション</string>
+    <string name="diagnostics_tab_previous">前回のセッション</string>
+    <string name="diagnostics_tab_previous_crash">前回 (クラッシュ)</string>
+    <string name="diagnostics_filter_all">すべて (%1$d)</string>
+    <string name="diagnostics_filter_crashes">クラッシュ (%1$d)</string>
+    <string name="diagnostics_filter_errors">エラー (%1$d)</string>
+    <string name="diagnostics_filter_warnings">警告 (%1$d)</string>
+    <string name="diagnostics_copy">レポートをコピー</string>
+    <string name="diagnostics_copied">診断レポートをコピーしました</string>
+    <string name="diagnostics_share">ログを共有</string>
+    <string name="diagnostics_share_title">SonoraKMP診断ログを共有</string>
+    <string name="diagnostics_share_failed">診断ログを共有できませんでした</string>
+    <string name="diagnostics_clear">ログを消去</string>
+    <string name="diagnostics_empty_title">ログはありません</string>
+    <string name="diagnostics_empty_subtitle">このセッションでローカル記録されたエラー・警告・クラッシュがここに表示されます。</string>
+    <string name="diagnostics_tap_trace">タップしてスタックトレースを表示</string>
+</resources>

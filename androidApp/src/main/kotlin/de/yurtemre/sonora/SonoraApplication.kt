@@ -31,6 +31,7 @@ import org.koin.core.context.startKoin
 class SonoraApplication : Application() {
     override fun onCreate() {
         super.onCreate()
+        de.yurtemre.sonora.diagnostics.DiagnosticsLog.install(this)
         // The audio chain is read once when the sink is built: register processors before any player exists.
         AudioChain.shared.register(ParametricEqProcessor.shared)
         AudioChain.shared.register(CrossfeedProcessor.shared) // after the EQ: gain, parametric EQ, crossfeed
