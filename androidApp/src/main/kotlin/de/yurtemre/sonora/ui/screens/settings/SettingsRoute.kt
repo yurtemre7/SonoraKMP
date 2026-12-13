@@ -125,6 +125,18 @@ fun SettingsRoute(
                 onClick = { onNavigate(SettingsInfo) },
             )
         }
+        item(key = "diagnostics") {
+            val prevCrashed = de.yurtemre.sonora.diagnostics.DiagnosticsLog.previousSummary.hasCrash
+            SettingsRow(
+                stringResource(R.string.diagnostics_title),
+                icon = Icons.Rounded.BugReport,
+                subtitle = stringResource(
+                    if (prevCrashed) R.string.diagnostics_settings_crashed else R.string.diagnostics_settings_subtitle,
+                ),
+                chevron = true,
+                onClick = { onNavigate(de.yurtemre.sonora.ui.navigation.Diagnostics) },
+            )
+        }
         if (BuildConfig.DEBUG) {
             settingsHeader("debug") { stringResource(R.string.settings_section_developer) }
             item(key = "debug") {

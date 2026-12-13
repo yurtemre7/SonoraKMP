@@ -101,6 +101,7 @@ class JamController(
             throw e
         } catch (e: Exception) {
             transport.stop()
+            de.yurtemre.sonora.diagnostics.DiagnosticsLog.error("Jam", "Failed to start hosting Jam", e)
             if (gen == generation) _state.value = JamUiState.HostFailed
             throw IOException("Jam server did not start", e)
         }
@@ -115,6 +116,7 @@ class JamController(
         hostSession = session
         session.start()
         env.startService()
+        de.yurtemre.sonora.diagnostics.DiagnosticsLog.info("Jam", "Hosting Jam on port $port")
         return HostSession(code, port)
     }
 
@@ -128,7 +130,9 @@ class JamController(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            if (gen == generation) _state.value = JamUiState.Error((e as? JamException)?.error ?: JamError.HostGone)
+            val err = (e as? JamException)?.error ?: JamError.HostGone
+            de.yurtemre.sonora.diagnostics.DiagnosticsLog.warn("Jam", "Failed to join Jam ($err)", e)
+            if (gen == generation) _state.value = JamUiState.Error(err)
             return
         }
         if (gen != generation) { // left (or started hosting) while connecting
@@ -141,7 +145,10 @@ class JamController(
             publish = { ui ->
                 if (guestSession === session) {
                     // The host ended it (or it is gone): the recap shows now, once; leaving later adds nothing.
-                    if (ui is JamUiState.Ended && _state.value !is JamUiState.Ended) showRecap(session.recap())
+                    if (ui is JamUiState.Ended && _state.value !is JamUiState.Ended) {
+                        de.yurtemre.sonora.diagnostics.DiagnosticsLog.info("Jam", "Guest Jam ended (${ui.reason})")
+                        showRecap(session.recap())
+                    }
                     _state.value = ui
                 }
             },
@@ -151,6 +158,7 @@ class JamController(
         session.start()
         runCatching { env.onJoined(host, port, hostName) }
         env.startService()
+        de.yurtemre.sonora.diagnostics.DiagnosticsLog.info("Jam", "Joined Jam hosted by $hostName")
     }
 
     /** Ends hosting (for everyone) or leaves as a guest (own queue back). Idempotent. */

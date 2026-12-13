@@ -90,6 +90,7 @@ enum class LibraryTab { Songs, Albums, Artists, Playlists;
 }
 @Serializable data object Changelog : NavKey
 @Serializable data object Licenses : NavKey
+@Serializable data object Diagnostics : NavKey
 @Serializable data object DebugCaches : NavKey
 @Serializable data object DrivingMode : NavKey
 

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="diagnostics_title">Diagnostics &amp; logs</string>
+    <string name="diagnostics_settings_subtitle">Inspect errors, warnings, and crashes from this and the previous session</string>
+    <string name="diagnostics_settings_crashed">Previous session crashed — tap to inspect</string>
+    <string name="diagnostics_tab_current">Current session</string>
+    <string name="diagnostics_tab_previous">Previous session</string>
+    <string name="diagnostics_tab_previous_crash">Previous (crash)</string>
+    <string name="diagnostics_filter_all">All (%1$d)</string>
+    <string name="diagnostics_filter_crashes">Crashes (%1$d)</string>
+    <string name="diagnostics_filter_errors">Errors (%1$d)</string>
+    <string name="diagnostics_filter_warnings">Warnings (%1$d)</string>
+    <string name="diagnostics_copy">Copy report</string>
+    <string name="diagnostics_copied">Diagnostics report copied</string>
+    <string name="diagnostics_share">Share log file</string>
+    <string name="diagnostics_share_title">Share SonoraKMP diagnostics</string>
+    <string name="diagnostics_share_failed">Could not share diagnostics</string>
+    <string name="diagnostics_clear">Clear logs</string>
+    <string name="diagnostics_empty_title">No entries</string>
+    <string name="diagnostics_empty_subtitle">Errors, warnings, and crashes recorded locally for this session will appear here.</string>
+    <string name="diagnostics_tap_trace">Tap to view stack trace</string>
+</resources>

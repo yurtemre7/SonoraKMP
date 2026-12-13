@@ -302,6 +302,7 @@ fun SonoraAppShell(
                 }
                 entry<Changelog> { TextWidth { ChangelogRoute(goBack) } }
                 entry<Licenses> { TextWidth { LicensesRoute(goBack) } }
+                entry<Diagnostics> { de.yurtemre.sonora.ui.screens.diagnostics.DiagnosticsRoute(goBack) }
                 entry<DebugCaches> { DebugCachesRoute(goBack) }
                 entry<DrivingMode> { de.yurtemre.sonora.ui.screens.driving.DrivingModeRoute(onExit = goBack) }
             },

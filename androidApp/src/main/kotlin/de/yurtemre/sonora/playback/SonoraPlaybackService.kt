@@ -831,6 +831,11 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
         val stop = !skippable || atEnd || consecutiveErrors >= exo.mediaItemCount.coerceAtLeast(1)
         Log.w(TAG, "Playback error ${error.errorCodeName} on song $songId (${consecutiveErrors} in a row, " +
             if (stop) "stopping)" else "skipping)", error)
+        de.yurtemre.sonora.diagnostics.DiagnosticsLog.error(
+            "Playback",
+            "Playback error ${error.errorCodeName} on song $songId (${consecutiveErrors} in a row, ${if (stop) "stopping" else "skipping"})",
+            error,
+        )
         lastError = C.PlaybackErrorEvent((lastError?.id ?: 0L) + 1, songId, error.errorCode, stop)
         publishExtras()
         if (stop) {
