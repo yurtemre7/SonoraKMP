@@ -26,6 +26,9 @@ object SettingsKeys {
     val SEEKBAR_STYLE = stringPreferencesKey("seekbar_style")
     /** KMP-only, per device (not in backups): comma list of the shown Now Playing actions, see `NowPlayingActions`. */
     val NP_ACTIONS = stringPreferencesKey("np_actions")
+    /** KMP-only, per device (not in backups): configurable song-row swipe actions, see `SongSwipeAction`. */
+    val SWIPE_RIGHT_ACTION = stringPreferencesKey("swipe_right_action")
+    val SWIPE_LEFT_ACTION = stringPreferencesKey("swipe_left_action")
     val PREFER_LOCAL_ARTIST_IMAGES = booleanPreferencesKey("prefer_local_artist_images")
     val SHOW_VISUALIZER = booleanPreferencesKey("show_visualizer")
     val IMMERSIVE_MODE = booleanPreferencesKey("immersive_mode")

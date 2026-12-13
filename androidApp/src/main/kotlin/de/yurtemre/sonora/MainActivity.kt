@@ -105,6 +105,8 @@ class MainActivity : AppCompatActivity() {
                     settings.preferLocalArtistImages,
                     settings.nowPlayingActions,
                     settings.seekbarStyle,
+                    settings.swipeRightAction,
+                    settings.swipeLeftAction,
                 )
                 CompositionLocalProvider(LocalDisplayPrefs provides prefs, LocalAudioPlaying provides audioPlaying) {
                     GateHost {

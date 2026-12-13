@@ -22,6 +22,9 @@ data class AppSettings(
     val seekbarStyle: SeekbarStyle = SeekbarStyle.Wavy,
     /** Shown secondary Now Playing buttons in order (KMP-only key `np_actions`, per device, not in backups). */
     val nowPlayingActions: List<NowPlayingAction> = NowPlayingActions.default,
+    /** Configurable song-row swipe actions (KMP-only, per device, not in backups). */
+    val swipeRightAction: SongSwipeAction = SongSwipeAction.PlayNext,
+    val swipeLeftAction: SongSwipeAction = SongSwipeAction.AddToQueue,
     val preferLocalArtistImages: Boolean = true,
     val showVisualizer: Boolean = false,
     val immersiveMode: Boolean = false,

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_section_swipes">曲行のスワイプ操作</string>
+    <string name="settings_swipe_right">右スワイプ</string>
+    <string name="settings_swipe_left">左スワイプ</string>
+    <string name="settings_swipe_action_play_next">次に再生</string>
+    <string name="settings_swipe_action_add_to_queue">キューに追加</string>
+    <string name="settings_swipe_action_favorite">お気に入りを切り替え</string>
+    <string name="settings_swipe_action_off">オフ</string>
+    <string name="swipe_favorited">%1$sをお気に入りに追加しました</string>
+    <string name="swipe_unfavorited">%1$sをお気に入りから削除しました</string>
+</resources>
