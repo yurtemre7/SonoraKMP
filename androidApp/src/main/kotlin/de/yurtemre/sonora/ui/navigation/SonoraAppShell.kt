@@ -166,7 +166,7 @@ fun SonoraAppShell(
     val closedMsg = stringResource(R.string.miniplayer_closed)
     val undoLabel = stringResource(R.string.miniplayer_undo)
     val mini: @Composable () -> Unit = {
-        if (player.currentSong != null) MiniPlayer(
+        if (player.currentSong != null && backStack.lastOrNull() != DrivingMode) MiniPlayer(
             state = player,
             progress = { if (player.durationMs > 0) position.value.toFloat() / player.durationMs else 0f },
             onOpen = openNowPlaying,
@@ -301,6 +301,7 @@ fun SonoraAppShell(
                 entry<Changelog> { TextWidth { ChangelogRoute(goBack) } }
                 entry<Licenses> { TextWidth { LicensesRoute(goBack) } }
                 entry<DebugCaches> { DebugCachesRoute(goBack) }
+                entry<DrivingMode> { de.yurtemre.sonora.ui.screens.driving.DrivingModeRoute(onExit = goBack) }
             },
         )
     }

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="driving_mode_title">Sürüş modu</string>
+    <string name="driving_mode_open">Sürüş modunu aç</string>
+    <string name="driving_mode_exit">Sürüş modundan çık</string>
+    <string name="driving_mode_keep_screen_on">Ekranı açık tut</string>
+    <string name="driving_mode_nothing_playing">Çalan şarkı yok</string>
+</resources>

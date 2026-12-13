@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -188,6 +189,9 @@ fun NowPlayingOverlay(
                     }
                 }
                 if (song != null) {
+                    IconButton(onClick = { onJam(de.yurtemre.sonora.ui.navigation.DrivingMode) }) {
+                        Icon(Icons.Rounded.DirectionsCar, stringResource(R.string.driving_mode_open))
+                    }
                     IconButton(onClick = { showInfo = true }) {
                         Icon(Icons.Outlined.Info, stringResource(R.string.song_info))
                     }
