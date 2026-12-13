@@ -131,6 +131,16 @@ private fun LiveLines(lyrics: Lyrics, positionMs: () -> Long) {
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.graphicsLayer { scaleX = scale; scaleY = scale },
             )
+            lines.getOrNull(index)?.secondaryText?.let { sub ->
+                Text(
+                    sub,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = Color.White.copy(alpha = 0.78f),
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
             Text(
                 lines.getOrNull(index + 1)?.text.orEmpty(),
                 style = MaterialTheme.typography.titleMedium,

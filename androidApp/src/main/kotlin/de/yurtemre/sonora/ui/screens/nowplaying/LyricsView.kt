@@ -303,11 +303,7 @@ private fun SyncedLyrics(
             val text = if (wordHighlight) {
                 wordHighlightText(line, lines.getOrNull(i + 1)?.timeMs, latestPositionMs(), sung, upcoming, smooth = !reduce)
             } else AnnotatedString(line.text)
-            Text(
-                text = text,
-                color = color,
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal,
+            Column(
                 modifier = Modifier.fillMaxWidth()
                     .graphicsLayer { scaleX = scale; scaleY = scale; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f) }
                     .combinedClickable(
@@ -324,7 +320,22 @@ private fun SyncedLyrics(
                     )
                     .semantics { onClick(label = seekLabel) { onSeek(line.timeMs); true } }
                     .padding(vertical = 10.dp),
-            )
+            ) {
+                Text(
+                    text = text,
+                    color = color,
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal,
+                )
+                line.secondaryText?.let { sub ->
+                    Text(
+                        text = sub,
+                        color = color.copy(alpha = if (isActive) 0.8f else 0.65f),
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
+            }
         }
     }
     }
