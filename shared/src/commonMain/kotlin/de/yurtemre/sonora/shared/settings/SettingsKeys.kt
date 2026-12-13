@@ -35,6 +35,9 @@ object SettingsKeys {
     val SEARCH_HISTORY = stringPreferencesKey("search_history")
     /** KMP-only, per device (not in backups): file paths hidden from library browsing & shuffle. */
     val HIDDEN_SONG_PATHS = stringSetPreferencesKey("hidden_song_paths")
+    /** KMP-only, per device (not in backups): local backup reminder interval & last export time. */
+    val BACKUP_REMINDER_INTERVAL = stringPreferencesKey("backup_reminder_interval")
+    val LAST_BACKUP_MS = longPreferencesKey("last_backup_ms")
     val PREFER_LOCAL_ARTIST_IMAGES = booleanPreferencesKey("prefer_local_artist_images")
     val SHOW_VISUALIZER = booleanPreferencesKey("show_visualizer")
     val IMMERSIVE_MODE = booleanPreferencesKey("immersive_mode")
