@@ -5,8 +5,10 @@ import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.BatterySaver
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Headset
+import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.Timer
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -134,8 +136,31 @@ fun SettingsPlaybackRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {})
                 onClick = { onNavigate(SettingsBattery) },
             )
         }
+        item(key = "notification_action") {
+            val scope = androidx.compose.runtime.rememberCoroutineScope()
+            de.yurtemre.sonora.ui.screens.settings.ChoiceRow(
+                title = stringResource(R.string.settings_notification_action_title),
+                subtitle = stringResource(R.string.settings_notification_action_subtitle),
+                options = de.yurtemre.sonora.shared.model.NotificationAction.entries,
+                selected = s.notificationAction,
+                label = { notificationActionLabel(it) },
+                onSelect = { scope.launch { repo.setNotificationAction(it) } },
+                icon = Icons.Rounded.Notifications,
+            )
+        }
     }
 }
+
+@Composable
+private fun notificationActionLabel(action: de.yurtemre.sonora.shared.model.NotificationAction): String = stringResource(
+    when (action) {
+        de.yurtemre.sonora.shared.model.NotificationAction.Close -> R.string.settings_notification_action_close
+        de.yurtemre.sonora.shared.model.NotificationAction.Favorite -> R.string.settings_notification_action_favorite
+        de.yurtemre.sonora.shared.model.NotificationAction.Repeat -> R.string.settings_notification_action_repeat
+        de.yurtemre.sonora.shared.model.NotificationAction.Shuffle -> R.string.settings_notification_action_shuffle
+        de.yurtemre.sonora.shared.model.NotificationAction.None -> R.string.settings_notification_action_none
+    },
+)
 
 /** The non-null [parts] joined with a middle dot, or [empty] when none is set. */
 private fun summary(empty: String, vararg parts: String?): String = parts.filterNotNull().joinToString(" · ").ifEmpty { empty }

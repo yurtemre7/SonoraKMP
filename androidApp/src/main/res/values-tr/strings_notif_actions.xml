@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_notification_action_title">Bildirim düğmesi</string>
+    <string name="settings_notification_action_subtitle">Oynatma bildirimi ve kilit ekranındaki ek düğme</string>
+    <string name="settings_notification_action_close">Oynatıcıyı kapat</string>
+    <string name="settings_notification_action_favorite">Favori</string>
+    <string name="settings_notification_action_repeat">Tekrarla</string>
+    <string name="settings_notification_action_shuffle">Karıştır</string>
+    <string name="settings_notification_action_none">Yok</string>
+    <string name="notification_action_favorite">Favoriyi değiştir</string>
+    <string name="notification_action_repeat">Tekrar modunu değiştir</string>
+    <string name="notification_action_shuffle">Karıştırmayı değiştir</string>
+</resources>
