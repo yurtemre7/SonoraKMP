@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_recent_title">Son aramalar</string>
+    <string name="search_recent_clear">Temizle</string>
+    <string name="search_recent_remove">Son aramayı kaldır</string>
+    <string name="search_filter_favorites">Favoriler</string>
+    <string name="search_filter_lossless">Kayıpsız</string>
+    <string name="search_filter_has_lyrics">Şarkı sözlü</string>
+    <string name="search_filter_never_played">Hiç çalınmamış</string>
+</resources>

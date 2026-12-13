@@ -1,6 +1,7 @@
 package de.yurtemre.sonora.ui.screens.home.dashboard
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,40 +11,62 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.yurtemre.sonora.R
 import de.yurtemre.sonora.playback.api.PlaybackConnection
+import de.yurtemre.sonora.shared.library.SearchFilters
+import de.yurtemre.sonora.shared.library.SearchQuickFilter
 import de.yurtemre.sonora.shared.model.Song
+import de.yurtemre.sonora.shared.repo.api.FavoritesRepository
+import de.yurtemre.sonora.shared.repo.api.StatsRepository
+import de.yurtemre.sonora.shared.settings.SettingsRepository
 import de.yurtemre.sonora.ui.components.EmptyState
 import de.yurtemre.sonora.ui.components.SonoraInsets
 import de.yurtemre.sonora.ui.components.SongRow
 import de.yurtemre.sonora.ui.components.displayTitle
 import de.yurtemre.sonora.ui.screens.home.SearchField
 import de.yurtemre.sonora.ui.theme.PillShape
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import org.koin.compose.koinInject
 
 /**
  * The search layer of the Home dashboard, opened by pulling the dashboard down or by the [SearchCta]. Lists the songs
- * matching the query (all songs while it is blank); tapping one, or Play / Shuffle, starts a session from that list.
+ * matching the query and active quick filters; shows local recent searches when the query is blank.
  */
 @Composable
 fun HomeSearchPanel(
@@ -53,13 +76,89 @@ fun HomeSearchPanel(
     onQueryChange: (String) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    settingsRepo: SettingsRepository = koinInject(),
+    favoritesRepo: FavoritesRepository = koinInject(),
+    statsRepo: StatsRepository = koinInject(),
 ) {
     BackHandler(onBack = onClose)
     val focus = LocalFocusManager.current
+    val scope = rememberCoroutineScope()
+    val history by settingsRepo.searchHistory.collectAsStateWithLifecycle(emptyList())
+    val favIds by remember(favoritesRepo) { favoritesRepo.favoriteSongs.map { it.keys } }
+        .collectAsStateWithLifecycle(emptySet())
+    val playedIds by remember(statsRepo) {
+        statsRepo.snapshot.map { snap -> snap.songs.filterValues { it.plays > 0 }.keys }
+    }.collectAsStateWithLifecycle(emptySet())
+    var activeFilters by remember { mutableStateOf(emptySet<SearchQuickFilter>()) }
+    val filtered = remember(results, activeFilters, favIds, playedIds) {
+        SearchFilters.apply(results, activeFilters, favIds, playedIds)
+    }
+
+    fun saveQueryIfNeeded() {
+        val trimmed = query.trim()
+        if (trimmed.isNotEmpty()) scope.launch { settingsRepo.addSearchHistory(trimmed) }
+    }
+
     Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(SonoraInsets.top).imePadding()) {
-            SearchField(query, onQueryChange, onClose)
-            if (results.isEmpty()) {
+            SearchField(query, onQueryChange, onClose, onSearchSubmit = ::saveQueryIfNeeded)
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                SearchQuickFilter.entries.forEach { filter ->
+                    val selected = filter in activeFilters
+                    FilterChip(
+                        selected = selected,
+                        onClick = { activeFilters = if (selected) activeFilters - filter else activeFilters + filter },
+                        label = { Text(searchFilterLabel(filter)) },
+                    )
+                }
+            }
+            if (query.isBlank() && history.isNotEmpty()) {
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        stringResource(R.string.search_recent_title),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = { scope.launch { settingsRepo.clearSearchHistory() } }) {
+                        Text(stringResource(R.string.search_recent_clear))
+                    }
+                }
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    history.forEach { recent ->
+                        InputChip(
+                            selected = false,
+                            onClick = { onQueryChange(recent) },
+                            label = { Text(recent) },
+                            leadingIcon = { Icon(Icons.Rounded.History, null, Modifier.size(16.dp)) },
+                            trailingIcon = {
+                                IconButton(
+                                    onClick = { scope.launch { settingsRepo.removeSearchHistory(recent) } },
+                                    modifier = Modifier.size(20.dp),
+                                ) {
+                                    Icon(Icons.Rounded.Close, stringResource(R.string.search_recent_remove), Modifier.size(14.dp))
+                                }
+                            },
+                        )
+                    }
+                }
+            }
+            if (filtered.isEmpty()) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     EmptyState(
                         icon = Icons.Rounded.SearchOff,
@@ -73,29 +172,29 @@ fun HomeSearchPanel(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(
-                        pluralStringResource(R.plurals.home_search_count, results.size, results.size),
+                        pluralStringResource(R.plurals.home_search_count, filtered.size, filtered.size),
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.weight(1f),
                     )
-                    FilledTonalButton(onClick = { focus.clearFocus(); playback.playSong(results.first(), results) }) {
+                    FilledTonalButton(onClick = { saveQueryIfNeeded(); focus.clearFocus(); playback.playSong(filtered.first(), filtered) }) {
                         Icon(Icons.Rounded.PlayArrow, null)
                         Text(stringResource(R.string.home_search_play), Modifier.padding(start = 4.dp))
                     }
-                    Button(onClick = { focus.clearFocus(); playback.playShuffled(results) }) {
+                    Button(onClick = { saveQueryIfNeeded(); focus.clearFocus(); playback.playShuffled(filtered) }) {
                         Icon(Icons.Rounded.Shuffle, null)
                         Text(stringResource(R.string.home_search_shuffle), Modifier.padding(start = 4.dp))
                     }
                 }
                 LazyColumn(Modifier.fillMaxSize()) {
-                    items(results, key = { it.id }) { song ->
+                    items(filtered, key = { it.id }) { song ->
                         SongRow(
                             title = song.displayTitle(),
                             artist = song.artist,
                             durationMs = song.durationMs,
                             artwork = song.artworkPath,
                             showArtwork = true,
-                            onClick = { focus.clearFocus(); playback.playSong(song, results) },
+                            onClick = { saveQueryIfNeeded(); focus.clearFocus(); playback.playSong(song, filtered) },
                         )
                     }
                 }
@@ -103,6 +202,16 @@ fun HomeSearchPanel(
         }
     }
 }
+
+@Composable
+private fun searchFilterLabel(filter: SearchQuickFilter): String = stringResource(
+    when (filter) {
+        SearchQuickFilter.Favorites -> R.string.search_filter_favorites
+        SearchQuickFilter.Lossless -> R.string.search_filter_lossless
+        SearchQuickFilter.HasLyrics -> R.string.search_filter_has_lyrics
+        SearchQuickFilter.NeverPlayed -> R.string.search_filter_never_played
+    },
+)
 
 /** The search pill under the Home greeting: the visible way into the search (pulling the dashboard down is the shortcut). */
 @Composable
