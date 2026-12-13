@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ab_loop_title">A–B loop</string>
+    <string name="ab_loop_open">Open A–B loop controls</string>
+    <string name="ab_loop_subtitle">Repeat a section of this song</string>
+    <string name="ab_loop_point_a">Point A</string>
+    <string name="ab_loop_point_b">Point B</string>
+    <string name="ab_loop_set_a">Set A</string>
+    <string name="ab_loop_set_b">Set B</string>
+    <string name="ab_loop_unset">Not set</string>
+    <string name="ab_loop_nudge_back">−0.5 s</string>
+    <string name="ab_loop_nudge_forward">+0.5 s</string>
+    <string name="ab_loop_nudge_a_back">Move point A earlier by 0.5 seconds</string>
+    <string name="ab_loop_nudge_a_forward">Move point A later by 0.5 seconds</string>
+    <string name="ab_loop_nudge_b_back">Move point B earlier by 0.5 seconds</string>
+    <string name="ab_loop_nudge_b_forward">Move point B later by 0.5 seconds</string>
+    <string name="ab_loop_jump_a">Jump to A</string>
+    <string name="ab_loop_clear">Clear loop</string>
+    <string name="ab_loop_badge_a">A %1$s</string>
+    <string name="ab_loop_badge_range">A–B %1$s–%2$s</string>
+    <string name="ab_loop_status_off">Mark point A to start a loop</string>
+    <string name="ab_loop_status_pending">Point A set at %1$s — mark point B to loop</string>
+    <string name="ab_loop_status_active">Looping %1$s to %2$s</string>
+</resources>

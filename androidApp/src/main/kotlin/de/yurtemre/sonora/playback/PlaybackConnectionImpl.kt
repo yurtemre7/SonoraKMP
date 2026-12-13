@@ -201,6 +201,7 @@ class PlaybackConnectionImpl(
             playlistContext = qs.playlistContext,
             systemPauseId = extras.systemPauseId,
             clipStartMs = c?.currentMediaItem?.clippingConfiguration?.startPositionMs ?: 0L,
+            abLoop = extras.abLoop?.takeIf { it.songId == song?.id },
         )
         if (itemsFor?.first !== qs.entries || itemsFor?.second !== songs) {
             items = qs.entries.mapNotNull { e -> songs[e.songId]?.let { QueueItemUi(e.uid, it) } }
@@ -401,6 +402,23 @@ class PlaybackConnectionImpl(
             snapshot?.let { putString(C.ARG_QUEUE_JSON, C.encodeQueue(it.queue)); putLong(C.ARG_POSITION, it.positionMs) }
         },
     )
+
+    override fun setAbLoopA(positionMs: Long?) = send(
+        C.AB_LOOP_SET_A,
+        Bundle().apply { positionMs?.let { putLong(C.ARG_POSITION, it) } },
+    )
+
+    override fun setAbLoopB(positionMs: Long?) = send(
+        C.AB_LOOP_SET_B,
+        Bundle().apply { positionMs?.let { putLong(C.ARG_POSITION, it) } },
+    )
+
+    override fun setAbLoopRange(startMs: Long, endMs: Long) = send(
+        C.AB_LOOP_SET_RANGE,
+        Bundle().apply { putLong(C.ARG_START_MS, startMs); putLong(C.ARG_END_MS, endMs) },
+    )
+
+    override fun clearAbLoop() = send(C.AB_LOOP_CLEAR)
 
     private fun bool(v: Boolean) = Bundle().apply { putBoolean(C.ARG_ENABLED, v) }
     private fun float(v: Float) = Bundle().apply { putFloat(C.ARG_VALUE, v) }

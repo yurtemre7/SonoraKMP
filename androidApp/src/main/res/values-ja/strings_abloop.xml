@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ab_loop_title">A–Bリピート</string>
+    <string name="ab_loop_open">A–Bリピートの操作を開く</string>
+    <string name="ab_loop_subtitle">曲の一部を繰り返し再生します</string>
+    <string name="ab_loop_point_a">ポイントA</string>
+    <string name="ab_loop_point_b">ポイントB</string>
+    <string name="ab_loop_set_a">Aを設定</string>
+    <string name="ab_loop_set_b">Bを設定</string>
+    <string name="ab_loop_unset">未設定</string>
+    <string name="ab_loop_nudge_back">−0.5秒</string>
+    <string name="ab_loop_nudge_forward">+0.5秒</string>
+    <string name="ab_loop_nudge_a_back">ポイントAを0.5秒前に移動</string>
+    <string name="ab_loop_nudge_a_forward">ポイントAを0.5秒後ろに移動</string>
+    <string name="ab_loop_nudge_b_back">ポイントBを0.5秒前に移動</string>
+    <string name="ab_loop_nudge_b_forward">ポイントBを0.5秒後ろに移動</string>
+    <string name="ab_loop_jump_a">Aへ移動</string>
+    <string name="ab_loop_clear">リピートを解除</string>
+    <string name="ab_loop_badge_a">A %1$s</string>
+    <string name="ab_loop_badge_range">A–B %1$s–%2$s</string>
+    <string name="ab_loop_status_off">ポイントAを設定してリピートを開始します</string>
+    <string name="ab_loop_status_pending">ポイントAを%1$sに設定しました — Bを設定するとリピートします</string>
+    <string name="ab_loop_status_active">%1$sから%2$sをリピート再生中</string>
+</resources>

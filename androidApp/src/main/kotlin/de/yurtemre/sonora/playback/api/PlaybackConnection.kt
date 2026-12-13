@@ -97,6 +97,12 @@ interface PlaybackConnection {
 
     /** Ends the Jam mirror: [snapshot] comes back paused (null leaves an empty queue) and persistence resumes. */
     fun endMirror(snapshot: QueueSnapshot?)
+
+    // A–B section repeat (clears automatically on song change or Jam mirror)
+    fun setAbLoopA(positionMs: Long? = null) {}
+    fun setAbLoopB(positionMs: Long? = null) {}
+    fun setAbLoopRange(startMs: Long, endMs: Long) {}
+    fun clearAbLoop() {}
 }
 
 /** A queue with its position, as [PlaybackConnection.queueSnapshot] returns it. */

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ab_loop_title">A–B döngüsü</string>
+    <string name="ab_loop_open">A–B döngüsü denetimlerini aç</string>
+    <string name="ab_loop_subtitle">Bu şarkının bir bölümünü tekrarla</string>
+    <string name="ab_loop_point_a">A noktası</string>
+    <string name="ab_loop_point_b">B noktası</string>
+    <string name="ab_loop_set_a">A ayarla</string>
+    <string name="ab_loop_set_b">B ayarla</string>
+    <string name="ab_loop_unset">Ayarlanmadı</string>
+    <string name="ab_loop_nudge_back">−0,5 sn</string>
+    <string name="ab_loop_nudge_forward">+0,5 sn</string>
+    <string name="ab_loop_nudge_a_back">A noktasını 0,5 saniye geriye al</string>
+    <string name="ab_loop_nudge_a_forward">A noktasını 0,5 saniye ileriye al</string>
+    <string name="ab_loop_nudge_b_back">B noktasını 0,5 saniye geriye al</string>
+    <string name="ab_loop_nudge_b_forward">B noktasını 0,5 saniye ileriye al</string>
+    <string name="ab_loop_jump_a">A noktasına git</string>
+    <string name="ab_loop_clear">Döngüyü temizle</string>
+    <string name="ab_loop_badge_a">A %1$s</string>
+    <string name="ab_loop_badge_range">A–B %1$s–%2$s</string>
+    <string name="ab_loop_status_off">Döngü başlatmak için A noktasını işaretle</string>
+    <string name="ab_loop_status_pending">A noktası %1$s — döngü için B noktasını işaretle</string>
+    <string name="ab_loop_status_active">%1$s – %2$s arası tekrarlanıyor</string>
+</resources>

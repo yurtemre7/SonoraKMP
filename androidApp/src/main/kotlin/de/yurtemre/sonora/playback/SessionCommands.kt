@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.media3.session.SessionCommand
 import de.yurtemre.sonora.playback.api.PlayerUiState
 import de.yurtemre.sonora.playback.api.SleepTimerUiState
+import de.yurtemre.sonora.shared.audio.AbLoopState
 import de.yurtemre.sonora.shared.model.QueueState
 import kotlinx.serialization.json.Json
 
@@ -42,13 +43,17 @@ object SessionCommands {
     const val SET_MIRROR = P + "SET_MIRROR"
     const val END_MIRROR = P + "END_MIRROR"
     const val SET_MIRROR_RATE = P + "SET_MIRROR_RATE"
+    const val AB_LOOP_SET_A = P + "AB_LOOP_SET_A"
+    const val AB_LOOP_SET_B = P + "AB_LOOP_SET_B"
+    const val AB_LOOP_SET_RANGE = P + "AB_LOOP_SET_RANGE"
+    const val AB_LOOP_CLEAR = P + "AB_LOOP_CLEAR"
 
     val ALL = listOf(
         SET_QUEUE, RESTORE_QUEUE, PLAY_NEXT, ADD_TO_QUEUE, REMOVE, MOVE, INSERT_AT, SKIP_TO, SET_SHUFFLE, TOGGLE_SHUFFLE,
         CYCLE_REPEAT, SKIP_NEXT, SKIP_PREVIOUS, SET_VOLUME, SET_SPEED, SET_PITCH, SET_MFX_PRESET, SET_BASS_BOOST, SET_WARMTH,
         SET_LOFI, SET_CUSTOM_EQ, SET_EQ_BAND, APPLY_EQ_PRESET, RESET_EFFECTS, SLEEP_START, SLEEP_START_TRACKS, SLEEP_EXTEND,
         SLEEP_STOP, CLOSE_PLAYER, SET_MIRROR, END_MIRROR,
-        SET_MIRROR_RATE,
+        SET_MIRROR_RATE, AB_LOOP_SET_A, AB_LOOP_SET_B, AB_LOOP_SET_RANGE, AB_LOOP_CLEAR,
     )
 
     fun command(action: String) = SessionCommand(action, Bundle.EMPTY)
@@ -76,6 +81,8 @@ object SessionCommands {
     const val ARG_INDEX = "index"
     const val ARG_PLAY = "play"
     const val ARG_REPEAT_ONE = "repeatOne"
+    const val ARG_START_MS = "startMs"
+    const val ARG_END_MS = "endMs"
 
     // Session extras keys
     private const val X_SLEEP_KIND = "x.sleep.kind"
@@ -95,6 +102,9 @@ object SessionCommands {
     private const val X_ERR_CODE = "x.err.code"
     private const val X_ERR_STOPPED = "x.err.stopped"
     private const val X_SYSTEM_PAUSE = "x.pause.system"
+    private const val X_AB_SONG = "x.ab.song"
+    private const val X_AB_START = "x.ab.start"
+    private const val X_AB_END = "x.ab.end"
 
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -113,6 +123,8 @@ object SessionCommands {
         val systemPauseId: Long = 0,
         /** Effective parametric EQ state from the resolved audio settings (including output profile overrides). */
         val parametricEqActive: Boolean = false,
+        /** Active or pending A–B section repeat, or null when off. */
+        val abLoop: AbLoopState? = null,
     )
 
     /**
@@ -149,6 +161,11 @@ object SessionCommands {
         e.eq?.let {
             putIntArray(X_EQ_CENTERS, it.centersHz.toIntArray()); putInt(X_EQ_MIN, it.minMb); putInt(X_EQ_MAX, it.maxMb)
         }
+        e.abLoop?.let { loop ->
+            putLong(X_AB_SONG, loop.songId)
+            putLong(X_AB_START, loop.startMs)
+            loop.endMs?.let { putLong(X_AB_END, it) }
+        }
     }
 
     fun fromBundle(b: Bundle): Extras {
@@ -165,9 +182,14 @@ object SessionCommands {
             b.getLong(X_ERR_ID), if (b.containsKey(X_ERR_SONG)) b.getLong(X_ERR_SONG) else null,
             b.getInt(X_ERR_CODE), b.getBoolean(X_ERR_STOPPED),
         ) else null
+        val abLoop = if (b.containsKey(X_AB_SONG)) AbLoopState(
+            songId = b.getLong(X_AB_SONG),
+            startMs = b.getLong(X_AB_START, 0L),
+            endMs = if (b.containsKey(X_AB_END)) b.getLong(X_AB_END) else null,
+        ) else null
         return Extras(
             sleep, b.getBoolean(X_EQ_SUPPORTED), eq, err, b.getLong(X_SYSTEM_PAUSE, 0L),
-            b.getBoolean(X_PARAMETRIC_EQ_ACTIVE),
+            b.getBoolean(X_PARAMETRIC_EQ_ACTIVE), abLoop,
         )
     }
 }

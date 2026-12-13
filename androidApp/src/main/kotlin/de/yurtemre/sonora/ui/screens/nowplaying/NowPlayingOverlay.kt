@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -107,6 +108,7 @@ fun NowPlayingOverlay(
     var lyricsOnArt by rememberSaveable { mutableStateOf(false) }
     var showEffects by rememberSaveable { mutableStateOf(false) }
     var showSleep by rememberSaveable { mutableStateOf(false) }
+    var showAbLoop by rememberSaveable { mutableStateOf(false) }
     var showInfo by rememberSaveable { mutableStateOf(false) }
     var showJamStart by rememberSaveable { mutableStateOf(false) }
     // Jam: a guest's player mirrors the host, so controls that would diverge are hidden or become requests.
@@ -130,6 +132,18 @@ fun NowPlayingOverlay(
     // A Jam guest has no effects or sleep timer sheet (one opened before joining closes with the join).
     if (showEffects && jamUi.showMfxControls) EffectsSheet(onDismiss = { showEffects = false }, connection = playback)
     if (showSleep && jamUi.showSleepTimer) SleepTimerSheet(onDismiss = { showSleep = false }, connection = playback)
+    if (showAbLoop && jamUi.showSeek && state.currentSong != null) {
+        de.yurtemre.sonora.ui.screens.nowplaying.sheets.AbLoopSheet(
+            loop = state.abLoop,
+            durationMs = state.durationMs,
+            onSetA = playback::setAbLoopA,
+            onSetB = playback::setAbLoopB,
+            onSetRange = playback::setAbLoopRange,
+            onJumpTo = playback::seekTo,
+            onClear = playback::clearAbLoop,
+            onDismiss = { showAbLoop = false },
+        )
+    }
 
     // Composed after the slot's handler, so it wins while a secondary view is open.
     BackHandler(enabled = view != NowPlayingView.Player || lyricsOnArt) { view = NowPlayingView.Player; lyricsOnArt = false }
@@ -161,6 +175,17 @@ fun NowPlayingOverlay(
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     MfxBadge(mfx, onClick = if (jamUi.showMfxControls) openMfx else null)
                     if (jamUi.showSleepTimer) SleepTimerBadge(sleepTimer, onClick = openSleep)
+                    if (jamUi.showSeek) {
+                        de.yurtemre.sonora.ui.screens.nowplaying.sheets.AbLoopBadge(
+                            loop = state.abLoop,
+                            onClick = { showAbLoop = true },
+                        )
+                    }
+                }
+                if (song != null && jamUi.showSeek && state.abLoop == null) {
+                    IconButton(onClick = { showAbLoop = true }) {
+                        Icon(Icons.Rounded.Repeat, stringResource(R.string.ab_loop_open))
+                    }
                 }
                 if (song != null) {
                     IconButton(onClick = { showInfo = true }) {
@@ -296,6 +321,7 @@ private fun LiveSeekBar(vm: NowPlayingViewModel, durationMs: Long, isPlaying: Bo
         modifier = Modifier.fillMaxWidth(),
         markers = ticks,
         onMarkerClick = { id -> shown = notes.firstOrNull { it.id == id } },
+        loopRange = player.abLoop?.fractionRange(duration),
     )
     shown?.let { note ->
         val time = DurationFormat.clockMs(note.positionMs)
