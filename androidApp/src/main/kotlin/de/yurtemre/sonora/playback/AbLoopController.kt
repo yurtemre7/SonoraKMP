@@ -1,9 +1,11 @@
 package de.yurtemre.sonora.playback
 
+import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.PlayerMessage
 import de.yurtemre.sonora.shared.audio.AbLoopState
@@ -14,6 +16,7 @@ import de.yurtemre.sonora.shared.audio.AbLoopState
  * Schedules a repeating ExoPlayer [PlayerMessage] at [AbLoopState.endMs] so looping happens on the player's
  * own clock (zero polling, works with the screen off) and clears automatically on track change or mirror mode.
  */
+@OptIn(UnstableApi::class)
 internal class AbLoopController(
     private val exo: ExoPlayer,
     private val currentSongId: () -> Long?,
