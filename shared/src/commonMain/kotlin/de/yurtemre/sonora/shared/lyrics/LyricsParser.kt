@@ -46,10 +46,28 @@ object LyricsParser {
         }
         if (anyStamp) {
             if (timed.isEmpty()) return null
-            return Lyrics(timed.sortedBy { it.timeMs }, isSynchronized = true)
+            return Lyrics(mergeSameTimestamp(timed.sortedBy { it.timeMs }), isSynchronized = true)
         }
         val plain = lines.filterNot { metaTag.containsMatchIn(it) }.map { LyricLine(0, it) }
         return if (plain.isEmpty()) null else Lyrics(plain, isSynchronized = false)
+    }
+
+    /** Groups bilingual/dual LRC lines sharing a timestamp: first line stays primary, later ones become [LyricLine.secondaryText]. */
+    private fun mergeSameTimestamp(sorted: List<LyricLine>): List<LyricLine> {
+        if (sorted.size < 2) return sorted
+        val merged = ArrayList<LyricLine>(sorted.size)
+        for (line in sorted) {
+            val prev = merged.lastOrNull()
+            if (prev != null && prev.timeMs == line.timeMs) {
+                if (!prev.text.equals(line.text, ignoreCase = false)) {
+                    val nextSecondary = if (prev.secondaryText.isNullOrEmpty()) line.text else "${prev.secondaryText}\n${line.text}"
+                    merged[merged.lastIndex] = prev.copy(secondaryText = nextSecondary)
+                }
+            } else {
+                merged += line
+            }
+        }
+        return merged
     }
 
     private fun stampMs(min: Long, sec: Long, frac: String): Long {
