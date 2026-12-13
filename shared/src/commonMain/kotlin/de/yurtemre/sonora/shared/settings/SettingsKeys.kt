@@ -31,6 +31,8 @@ object SettingsKeys {
     val SWIPE_LEFT_ACTION = stringPreferencesKey("swipe_left_action")
     /** KMP-only, per device (not in backups): extra media notification action, see `NotificationAction`. */
     val NOTIFICATION_ACTION = stringPreferencesKey("notification_action")
+    /** KMP-only, per device (not in backups): newline-separated recent search queries. */
+    val SEARCH_HISTORY = stringPreferencesKey("search_history")
     val PREFER_LOCAL_ARTIST_IMAGES = booleanPreferencesKey("prefer_local_artist_images")
     val SHOW_VISUALIZER = booleanPreferencesKey("show_visualizer")
     val IMMERSIVE_MODE = booleanPreferencesKey("immersive_mode")

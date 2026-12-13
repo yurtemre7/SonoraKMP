@@ -34,7 +34,13 @@ import de.yurtemre.sonora.ui.theme.PillShape
 
 /** In-place search field of the Home header (DESIGN §6b.3); focuses itself when it appears. */
 @Composable
-fun SearchField(query: String, onQueryChange: (String) -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier) {
+fun SearchField(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+    onSearchSubmit: () -> Unit = {},
+) {
     val focus = LocalFocusManager.current
     val requester = remember { FocusRequester() }
     LaunchedEffect(Unit) { requester.requestFocus() }
@@ -53,7 +59,7 @@ fun SearchField(query: String, onQueryChange: (String) -> Unit, onClose: () -> U
             shape = PillShape,
             textStyle = MaterialTheme.typography.bodyLarge,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
+            keyboardActions = KeyboardActions(onSearch = { onSearchSubmit(); focus.clearFocus() }),
             colors = TextFieldDefaults.colors(
                 focusedIndicatorColor = Color.Transparent,
                 unfocusedIndicatorColor = Color.Transparent,

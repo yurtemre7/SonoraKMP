@@ -22,6 +22,27 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
 
     val settings: Flow<AppSettings> = dataStore.data.map(::read).distinctUntilChanged()
 
+    /** Local-only recent search queries (never backed up or synced). */
+    val searchHistory: Flow<List<String>> = dataStore.data
+        .map { de.yurtemre.sonora.shared.library.SearchHistory.parse(it[K.SEARCH_HISTORY]) }
+        .distinctUntilChanged()
+
+    suspend fun addSearchHistory(query: String) = put { prefs ->
+        val cur = de.yurtemre.sonora.shared.library.SearchHistory.parse(prefs[K.SEARCH_HISTORY])
+        val next = de.yurtemre.sonora.shared.library.SearchHistory.record(cur, query)
+        if (next.isEmpty()) prefs.remove(K.SEARCH_HISTORY)
+        else prefs[K.SEARCH_HISTORY] = de.yurtemre.sonora.shared.library.SearchHistory.serialize(next)
+    }
+
+    suspend fun removeSearchHistory(query: String) = put { prefs ->
+        val cur = de.yurtemre.sonora.shared.library.SearchHistory.parse(prefs[K.SEARCH_HISTORY])
+        val next = de.yurtemre.sonora.shared.library.SearchHistory.remove(cur, query)
+        if (next.isEmpty()) prefs.remove(K.SEARCH_HISTORY)
+        else prefs[K.SEARCH_HISTORY] = de.yurtemre.sonora.shared.library.SearchHistory.serialize(next)
+    }
+
+    suspend fun clearSearchHistory() = put { it.remove(K.SEARCH_HISTORY) }
+
     // ---- Appearance ----
     suspend fun setThemeMode(v: ThemeModeSetting) = put { it[K.THEME_MODE] = v.storageName }
 
