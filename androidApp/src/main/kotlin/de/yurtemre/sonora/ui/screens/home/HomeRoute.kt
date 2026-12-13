@@ -106,6 +106,7 @@ fun HomeRoute(
         onRecentlyPlayed = { onNavigate(RecentlyPlayed) },
         onFavorites = { onNavigate(Favorites) },
         onFolders = { onNavigate(Folders()) },
+        onGenresAndDecades = { onNavigate(GenresAndDecades) },
         onSettings = { onNavigate(Settings) },
         snackbarHostState = snackbar,
         onShuffle = {
