@@ -25,6 +25,8 @@ data class AppSettings(
     /** Configurable song-row swipe actions (KMP-only, per device, not in backups). */
     val swipeRightAction: SongSwipeAction = SongSwipeAction.PlayNext,
     val swipeLeftAction: SongSwipeAction = SongSwipeAction.AddToQueue,
+    /** Extra media notification / lock-screen button when no sleep timer runs (KMP-only, per device, not in backups). */
+    val notificationAction: NotificationAction = NotificationAction.Close,
     val preferLocalArtistImages: Boolean = true,
     val showVisualizer: Boolean = false,
     val immersiveMode: Boolean = false,

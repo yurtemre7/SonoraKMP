@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_notification_action_title">通知のアクション</string>
+    <string name="settings_notification_action_subtitle">再生通知とロック画面に表示する追加ボタン</string>
+    <string name="settings_notification_action_close">プレーヤーを閉じる</string>
+    <string name="settings_notification_action_favorite">お気に入り</string>
+    <string name="settings_notification_action_repeat">リピート</string>
+    <string name="settings_notification_action_shuffle">シャッフル</string>
+    <string name="settings_notification_action_none">なし</string>
+    <string name="notification_action_favorite">お気に入りを切り替え</string>
+    <string name="notification_action_repeat">リピートを切り替え</string>
+    <string name="notification_action_shuffle">シャッフルを切り替え</string>
+</resources>

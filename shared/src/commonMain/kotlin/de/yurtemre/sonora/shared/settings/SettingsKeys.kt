@@ -29,6 +29,8 @@ object SettingsKeys {
     /** KMP-only, per device (not in backups): configurable song-row swipe actions, see `SongSwipeAction`. */
     val SWIPE_RIGHT_ACTION = stringPreferencesKey("swipe_right_action")
     val SWIPE_LEFT_ACTION = stringPreferencesKey("swipe_left_action")
+    /** KMP-only, per device (not in backups): extra media notification action, see `NotificationAction`. */
+    val NOTIFICATION_ACTION = stringPreferencesKey("notification_action")
     val PREFER_LOCAL_ARTIST_IMAGES = booleanPreferencesKey("prefer_local_artist_images")
     val SHOW_VISUALIZER = booleanPreferencesKey("show_visualizer")
     val IMMERSIVE_MODE = booleanPreferencesKey("immersive_mode")

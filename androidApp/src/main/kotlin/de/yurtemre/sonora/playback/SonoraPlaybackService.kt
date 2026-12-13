@@ -105,6 +105,7 @@ import org.koin.core.component.inject
 class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
     private val settingsRepo: SettingsRepository by inject()
     private val library: LibraryRepository by inject()
+    private val favoritesRepo: de.yurtemre.sonora.shared.repo.api.FavoritesRepository by inject()
     private val stats: StatsRepository by inject()
     private val cueRepo: CueRepository by inject()
     private val stateStore: PlaybackStateStore by inject()
@@ -132,6 +133,8 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
     private lateinit var abLoop: AbLoopController
     private var session: MediaLibrarySession? = null
     private var settings = AppSettings()
+    private var favoriteIds: Set<Long> = emptySet()
+    private var timerActive = false
     private var songIndexState: StateFlow<Map<Long, Song>?> = MutableStateFlow(null)
     private var statsState: StateFlow<Map<Long, SongStats>?> = MutableStateFlow(null)
     private var restoreJob: Job? = null
@@ -346,6 +349,15 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
         )
         updateButtons(false)
         recorder.start()
+        scope.launch {
+            favoritesRepo.favoriteSongs.collect { ids ->
+                favoriteIds = ids
+                updateButtons(timerActive)
+            }
+        }
+        scope.launch {
+            queue.state.collect { updateButtons(timerActive) }
+        }
 
         scope.launch {
             settingsRepo.settings.first().let {
@@ -356,7 +368,9 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
                 queue.restoreRepeat(it.repeatMode)
             }
             settingsRepo.settings.collect {
+                val prevNotif = settings.notificationAction
                 settings = it
+                if (prevNotif != it.notificationAction) updateButtons(timerActive)
                 queue.replayGainMode = it.replayGainMode
                 // queue.preampDb is driven by the output profile controller (global preamp unless a profile overrides it).
                 mirrorMode.userSkipSilence = it.skipSilence // stays off while a Jam mirror is loaded
@@ -645,6 +659,10 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
             C.SLEEP_EXTEND -> extendTimer(a.getLong(C.ARG_SECONDS, SLEEP_EXTEND_SEC))
             C.SLEEP_STOP -> sleepTimer.stop()
             C.CLOSE_PLAYER -> closePlayer()
+            C.TOGGLE_FAVORITE -> {
+                val song = queue.state.value.currentEntry?.songId?.let(queue::cachedSong)
+                if (song != null) scope.launch { favoritesRepo.toggleSong(song.id, song.filePath) }
+            }
             C.SET_MIRROR -> setMirror(
                 a.getLongArray(C.ARG_IDS)?.toList().orEmpty(), a.getInt(C.ARG_INDEX), a.getLong(C.ARG_POSITION),
                 a.getBoolean(C.ARG_PLAY), a.getBoolean(C.ARG_REPEAT_ONE),
@@ -763,8 +781,20 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
         }
     }
 
-    private fun updateButtons(timerActive: Boolean) {
-        session?.setMediaButtonPreferences(NotificationButtons.build(this, timerActive))
+    private fun updateButtons(active: Boolean) {
+        timerActive = active
+        val q = queue.state.value
+        val curId = q.currentEntry?.songId
+        session?.setMediaButtonPreferences(
+            NotificationButtons.build(
+                this,
+                active,
+                action = settings.notificationAction,
+                isFavorite = curId != null && curId in favoriteIds,
+                repeat = q.repeat,
+                isShuffled = q.isShuffled,
+            ),
+        )
     }
 
     /** The player paused for the audio route: tell controllers (a Jam guest must not be restarted by the host). */
