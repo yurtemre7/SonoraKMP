@@ -87,7 +87,7 @@ fun HomeSearchPanel(
     val favIds by remember(favoritesRepo) { favoritesRepo.favoriteSongs.map { it.keys } }
         .collectAsStateWithLifecycle(emptySet())
     val playedIds by remember(statsRepo) {
-        statsRepo.snapshot.map { snap -> snap.songs.filterValues { it.playCount > 0 }.keys }
+        statsRepo.snapshot.map { snap -> snap.songs.filterValues { it.plays > 0 }.keys }
     }.collectAsStateWithLifecycle(emptySet())
     var activeFilters by remember { mutableStateOf(emptySet<SearchQuickFilter>()) }
     val filtered = remember(results, activeFilters, favIds, playedIds) {
