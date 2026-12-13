@@ -158,22 +158,35 @@ class DeviceSyncDataRepositoryImpl(
         val songDao = db.songDao()
         db.useWriterConnection { c ->
             c.immediateTransaction {
-                val pairs = oldToNew.filter { (old, new) -> old != new && songDao.getById(new) != null }
+                val existingNew = oldToNew.values.distinct().chunked(DB_CHUNK)
+                    .flatMap { songDao.getByIds(it) }
+                    .mapTo(HashSet()) { it.id }
+                val pairs = oldToNew.filter { (old, new) -> old != new && new in existingNew }
                 if (pairs.isEmpty()) return@immediateTransaction
                 for ((old, new) in pairs) {
                     relinkDao.relinkFavorite(old, new)
                     playlistDao.relinkSongId(old, new)
+                    relinkDao.relinkRating(old, new)
+                    relinkDao.relinkCue(old, new)
+                    relinkDao.relinkLinerNotes(old, new)
+                    relinkDao.relinkPlayEvents(old, new)
                 }
                 db.statsDao().moveSongStats(pairs)
                 val newIds = pairs.values.distinct()
-                relinkDao.refreshFavoritePaths(newIds)
-                relinkDao.refreshPlaylistPaths(newIds)
-                relinkDao.refreshStatsPaths(newIds)
+                newIds.chunked(DB_CHUNK).forEach { chunk ->
+                    relinkDao.refreshFavoritePaths(chunk)
+                    relinkDao.refreshPlaylistPaths(chunk)
+                    relinkDao.refreshStatsPaths(chunk)
+                    relinkDao.refreshRatingPaths(chunk)
+                    relinkDao.refreshCuePaths(chunk)
+                    relinkDao.refreshLinerNotePaths(chunk)
+                }
             }
         }
     }
 
     private companion object {
+        const val DB_CHUNK = 500
         const val DEVICE_ID_FILE = "device_sync/device_id"
         const val PEERS_DIR = "device_sync/peers"
         val ID_PATTERN = Regex("[A-Za-z0-9-]{1,64}")

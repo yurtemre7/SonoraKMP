@@ -133,13 +133,13 @@ class LibraryRepositoryImpl(
 
     override suspend fun getSong(id: Long): Song? = if (CueVirtualSongs.isVirtual(id)) getVirtualSong(id) else songDao.getById(id)?.let { e ->
         // Alone, a song only gets its track gain from computed loudness (the album gain needs the whole album).
-        ReplayGainMath.withComputed(listOf(e.toModel(db.favoritesDao().getSongs().firstOrNull { it.songId == id }))).single()
+        ReplayGainMath.withComputed(listOf(e.toModel(db.favoritesDao().getSong(id)))).single()
     }
     /** A virtual CUE track by its id, wherever the CUE setting stands (a saved queue may still hold it). */
     private suspend fun getVirtualSong(id: Long): Song? {
         val row = db.cueTrackDao().get(id) ?: return null
         val parent = songDao.getByPath(row.filePath)?.toModel() ?: return null
-        val fav = db.favoritesDao().getSongs().firstOrNull { it.songId == id }
+        val fav = db.favoritesDao().getSong(id)
         return CueVirtualSongs.toSong(parent, row)?.let { s -> if (fav == null) s else s.copy(isFavorite = true, favoriteDateMs = fav.favoritedAtMs) }
     }
     override suspend fun getSongByPath(filePath: String): Song? = songDao.getByPath(filePath)?.let { getSong(it.id) }
@@ -172,7 +172,15 @@ class LibraryRepositoryImpl(
                     result.artistImages?.let { m -> replaceArtistImages(m) }
                     if (stale.isNotEmpty() || changed.isNotEmpty()) db.relinkDao().relinkAll() // D-49
                     val oldIdByPath = cached.associate { it.filePath to it.id }
-                    merged.mapNotNull { s -> oldIdByPath[s.filePath]?.takeIf { it != s.id }?.let { it to s.id } }.toMap()
+                    val remapped = merged.mapNotNull { s -> oldIdByPath[s.filePath]?.takeIf { it != s.id }?.let { it to s.id } }.toMap()
+                    if (remapped.isNotEmpty()) {
+                        val relinkDao = db.relinkDao()
+                        remapped.forEach { (oldId, newId) ->
+                            relinkDao.relinkPlayEvents(oldId, newId)
+                            relinkDao.relinkFirstPlayedSong(oldId, newId)
+                        }
+                    }
+                    remapped
                 }
             }
             val duration = clock.nowMs() - start
@@ -389,7 +397,7 @@ class LibraryRepositoryImpl(
     suspend fun shouldShowSyncReminder(): Boolean {
         val last = settings.lastSyncMs() ?: return false
         val now = clock.nowMs()
-        return songDao.getAll().isNotEmpty() && last < now - REMINDER_MS && now >= settings.postponeUntilMs()
+        return songDao.count() > 0 && last < now - REMINDER_MS && now >= settings.postponeUntilMs()
     }
 
     suspend fun postponeSyncReminder() = settings.setPostponeUntil(clock.nowMs() + REMINDER_MS)
@@ -398,7 +406,7 @@ class LibraryRepositoryImpl(
         if (artworkBySongId.isEmpty()) return
         db.useWriterConnection { c ->
             c.immediateTransaction {
-                val rows = songDao.getAll().filter { it.id in artworkBySongId }
+                val rows = artworkBySongId.keys.chunked(DB_CHUNK).flatMap { songDao.getByIds(it) }
                 songDao.upsertAll(rows.map { it.copy(artworkPath = artworkBySongId[it.id]) })
             }
         }

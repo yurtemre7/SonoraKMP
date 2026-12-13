@@ -6,6 +6,10 @@ import java.io.FileInputStream
 import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
 /**
  * Two-stage content fingerprint for exact-file duplicate detection:
@@ -18,7 +22,16 @@ object FileFingerprint {
     private const val CHUNK_BYTES = 64 * 1024
     private const val FULL_HASH_THRESHOLD = CHUNK_BYTES * 3L
 
-    fun hashSameSizeCandidates(songs: List<Song>): Map<Long, String> {
+    // filePath -> (fileSig "$size:$lastModifiedMs" to hash)
+    private val sampleCache = ConcurrentHashMap<String, Pair<String, String>>()
+    private val fullCache = ConcurrentHashMap<String, Pair<String, String>>()
+
+    internal fun clearCache() {
+        sampleCache.clear()
+        fullCache.clear()
+    }
+
+    suspend fun hashSameSizeCandidates(songs: List<Song>): Map<Long, String> {
         val bySize = HashMap<Long, MutableList<Pair<Song, File>>>()
         for (song in songs) {
             if (song.id <= 0L) continue // virtual CUE track shares the album image file
@@ -33,23 +46,53 @@ object FileFingerprint {
             if (group.size < 2) continue
             if (size <= FULL_HASH_THRESHOLD) {
                 for ((song, file) in group) {
-                    fullSha256(file)?.let { out[song.id] = it }
+                    currentCoroutineContext().ensureActive()
+                    cachedFullSha256(file)?.let { out[song.id] = it }
                 }
                 continue
             }
             val bySample = HashMap<String, MutableList<Pair<Song, File>>>()
             for (entry in group) {
-                val sample = sampleHash(entry.second) ?: continue
+                currentCoroutineContext().ensureActive()
+                val sample = cachedSampleHash(entry.second) ?: continue
                 bySample.getOrPut(sample) { ArrayList() }.add(entry)
             }
             for (sampleGroup in bySample.values) {
                 if (sampleGroup.size < 2) continue
                 for ((song, file) in sampleGroup) {
-                    fullSha256(file)?.let { out[song.id] = it }
+                    currentCoroutineContext().ensureActive()
+                    cachedFullSha256(file)?.let { out[song.id] = it }
                 }
             }
         }
         return out
+    }
+
+    private fun fileSig(file: File): String? {
+        if (!file.isFile || !file.canRead()) return null
+        val len = file.length()
+        if (len <= 0L) return null
+        return "$len:${file.lastModified()}"
+    }
+
+    private suspend fun cachedSampleHash(file: File): String? {
+        currentCoroutineContext().ensureActive()
+        val sig = fileSig(file) ?: return null
+        val key = file.path
+        sampleCache[key]?.takeIf { it.first == sig }?.let { return it.second }
+        val hash = sampleHash(file) ?: return null
+        sampleCache[key] = sig to hash
+        return hash
+    }
+
+    private suspend fun cachedFullSha256(file: File): String? {
+        currentCoroutineContext().ensureActive()
+        val sig = fileSig(file) ?: return null
+        val key = file.path
+        fullCache[key]?.takeIf { it.first == sig }?.let { return it.second }
+        val hash = fullSha256(file) ?: return null
+        fullCache[key] = sig to hash
+        return hash
     }
 
     internal fun sampleHash(file: File): String? {
@@ -87,19 +130,24 @@ object FileFingerprint {
         }.getOrNull()
     }
 
-    internal fun fullSha256(file: File): String? {
+    internal suspend fun fullSha256(file: File): String? {
         if (!file.isFile || !file.canRead()) return null
-        return runCatching {
+        return try {
             val md = MessageDigest.getInstance("SHA-256")
             val buf = ByteArray(CHUNK_BYTES)
             FileInputStream(file).use { input ->
                 while (true) {
+                    currentCoroutineContext().ensureActive()
                     val n = input.read(buf)
                     if (n <= 0) break
                     md.update(buf, 0, n)
                 }
             }
             md.digest().joinToString("") { "%02x".format(it) }
-        }.getOrNull()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Throwable) {
+            null
+        }
     }
 }

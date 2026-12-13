@@ -35,10 +35,17 @@ class PlaylistRepositoryImpl(
     private suspend inline fun <T> tx(crossinline block: suspend () -> T): T =
         db.useWriterConnection { c -> c.immediateTransaction { block() } }
 
-    private suspend fun pathOf(id: Long): String? = songs.getById(id)?.filePath
+    private suspend fun pathsOf(ids: Collection<Long>): Map<Long, String> {
+        if (ids.isEmpty()) return emptyMap()
+        return buildMap {
+            ids.distinct().chunked(DB_CHUNK).forEach { chunk ->
+                songs.getByIds(chunk).forEach { put(it.id, it.filePath) }
+            }
+        }
+    }
 
     private suspend fun writeEntries(id: String, songIds: List<Long>) {
-        val paths = songIds.distinct().associateWith { pathOf(it) }
+        val paths = pathsOf(songIds)
         dao.setEntries(id, songIds) { paths[it] }
     }
 
@@ -92,7 +99,13 @@ class PlaylistRepositoryImpl(
 
     override suspend fun exportM3u(id: String, relativeTo: String?): String {
         val p = dao.getPlaylist(id) ?: error("No playlist $id")
-        val list = dao.getEntries(id).mapNotNull { songs.getById(it.songId)?.toModel() }
+        val entries = dao.getEntries(id)
+        val byId = buildMap {
+            entries.map { it.songId }.distinct().chunked(DB_CHUNK).forEach { chunk ->
+                songs.getByIds(chunk).forEach { put(it.id, it.toModel()) }
+            }
+        }
+        val list = entries.mapNotNull { byId[it.songId] }
         val path = files.cachePath("share/" + M3uCodec.exportFileName(p.name))
         files.writeText(path, M3uCodec.encode(list, m3uDir = relativeTo, musicRoot = relativeTo))
         return path
@@ -117,11 +130,11 @@ class PlaylistRepositoryImpl(
     }
 
     override suspend fun upsertAll(playlists: List<Playlist>) = tx {
+        val paths = pathsOf(playlists.flatMap { it.songIds })
         var pos = dao.maxPosition()
         for (p in playlists) {
             val existing: PlaylistEntity? = dao.getPlaylist(p.id)
             val entity = p.toEntity(existing?.createdAtMs ?: (p.id.toLongOrNull() ?: clock.nowMs()), existing?.position ?: ++pos)
-            val paths = p.songIds.distinct().associateWith { pathOf(it) }
             dao.upsertWithEntries(entity, p.toEntryEntities { paths[it] })
         }
     }
@@ -130,5 +143,9 @@ class PlaylistRepositoryImpl(
         val covers = dao.getPlaylists().mapNotNull { it.coverPath }
         dao.clearAll()
         covers.forEach { files.delete(it) }
+    }
+
+    private companion object {
+        const val DB_CHUNK = 500
     }
 }

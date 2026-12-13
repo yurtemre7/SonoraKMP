@@ -222,4 +222,92 @@ class BatchLyricsFetcherTest {
         assertFalse(store.has(songs[1].filePath))
         assertFalse(store.has(songs[2].filePath))
     }
+
+    @Test
+    fun skipsVirtualCueTracksWithNonPositiveIds() = runBlocking {
+        val cueZero = song(0, title = "Cue Track 1").copy(filePath = "/music/album.flac")
+        val cueNeg = song(-1, title = "Cue Track 2").copy(filePath = "/music/album.flac")
+        val real = song(10, title = "Real Track")
+
+        val requestedTitles = Collections.synchronizedList(mutableListOf<String>())
+        val lrclib = client { req ->
+            req.url.parameters["track_name"]?.let { requestedTitles += it }
+            HttpStatusCode.OK to syncedTrackJson("[00:01.00]Lyrics")
+        }
+        val fetcher = BatchLyricsFetcher(lrclib, store, io = Dispatchers.IO)
+        val songs = listOf(cueZero, cueNeg, real)
+
+        assertEquals(1, fetcher.missingCount(songs))
+
+        fetcher.start(songs)
+        val p = withTimeout(5_000) { fetcher.progress.first { !it.running && it.finished } }
+
+        assertEquals(1, p.total)
+        assertEquals(1, p.done)
+        assertEquals(1, p.found)
+        assertEquals(listOf("Real Track"), requestedTitles.toList())
+        assertFalse(store.has("/music/album.flac"))
+        assertTrue(store.has(real.filePath))
+    }
+
+    @Test
+    fun invokesOnLyricsSavedForFoundHitsOnly() = runBlocking {
+        val hitSong = song(1, title = "Hit")
+        val missSong = song(2, title = "Miss")
+        val savedIds = Collections.synchronizedList(mutableListOf<Long>())
+
+        val lrclib = client { req ->
+            when (req.url.parameters["track_name"]) {
+                "Hit" -> HttpStatusCode.OK to syncedTrackJson("[00:01.00]Found")
+                else -> HttpStatusCode.NotFound to if (req.url.encodedPath == "/api/search") "[]" else "{}"
+            }
+        }
+        val fetcher = BatchLyricsFetcher(
+            client = lrclib,
+            store = store,
+            io = Dispatchers.IO,
+            onLyricsSaved = { savedIds += it.id },
+        )
+
+        fetcher.start(listOf(hitSong, missSong))
+        val p = withTimeout(5_000) { fetcher.progress.first { !it.running && it.finished } }
+
+        assertFalse(p.running)
+        assertTrue(p.finished)
+        assertEquals(1, p.found)
+        assertEquals(1, p.notFound)
+        assertEquals(listOf(hitSong.id), savedIds.toList())
+    }
+
+    @Test
+    fun countsFailedAndFinishesCleanlyWhenOnLyricsSavedThrows() = runBlocking {
+        val first = song(1, title = "Boom")
+        val second = song(2, title = "Good")
+
+        val lrclib = client {
+            HttpStatusCode.OK to syncedTrackJson("[00:01.00]Line")
+        }
+        val fetcher = BatchLyricsFetcher(
+            client = lrclib,
+            store = store,
+            io = Dispatchers.IO,
+            onLyricsSaved = { s ->
+                if (s.id == first.id) error("simulated db error")
+            },
+        )
+
+        fetcher.start(listOf(first, second))
+        val p = withTimeout(5_000) { fetcher.progress.first { !it.running && it.finished } }
+
+        assertFalse(p.running)
+        assertTrue(p.finished)
+        assertFalse(p.cancelled)
+        assertEquals(2, p.total)
+        assertEquals(2, p.done)
+        assertEquals(1, p.found)
+        assertEquals(0, p.notFound)
+        assertEquals(1, p.failed)
+        assertNull(p.currentTitle)
+        assertTrue(store.has(second.filePath))
+    }
 }

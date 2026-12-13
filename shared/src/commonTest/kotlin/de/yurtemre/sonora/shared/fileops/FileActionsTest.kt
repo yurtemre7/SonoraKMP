@@ -76,11 +76,30 @@ class FileActionsTest {
         assertEquals(setOf("/m/a.mp3"), fs.files.keys)
     }
 
-    @Test fun deleteTrashesTheSongWithItsCueButNotTheSharedCover() {
-        val fs = FakeFileOps("/sd/m/a.mp3" to "x", "/sd/m/a.cue" to "c", "/sd/m/folder.jpg" to "f", "/sd/m/b.mp3" to "y")
+    @Test fun aDatabaseFailureRestoresRewrittenCueContentsAndFilePaths() = runTest {
+        val originalCue = "PERFORMER \"X\"\nFILE \"a.flac\" WAVE\n  TRACK 01 AUDIO\n"
+        val fs = FakeFileOps(
+            "/m/a.flac" to "audio",
+            "/m/a.cue" to originalCue,
+            "/m/other.cue" to originalCue,
+            "/m/a.lrc" to "[00:01.00]line",
+        )
+        val remaps = Remaps().apply { fail = true }
+        assertEquals(RenameResult.Failed, actions(fs, remaps).rename(song(1, "/m/a.flac"), "b", ok))
+        assertEquals(setOf("/m/a.flac", "/m/a.cue", "/m/other.cue", "/m/a.lrc"), fs.files.keys)
+        assertEquals(originalCue, fs.files["/m/a.cue"])
+        assertEquals(originalCue, fs.files["/m/other.cue"])
+        assertEquals("[00:01.00]line", fs.files["/m/a.lrc"])
+    }
+
+    @Test fun deleteTrashesTheSongWithItsCueAndLyricsButNotTheSharedCover() {
+        val fs = FakeFileOps(
+            "/sd/m/a.mp3" to "x", "/sd/m/a.cue" to "c", "/sd/m/a.lrc" to "l", "/sd/m/a.txt" to "t",
+            "/sd/m/folder.jpg" to "f", "/sd/m/b.mp3" to "y",
+        )
         val r = assertIs<DeleteResult.Done>(actions(fs).delete(listOf(song(1, "/sd/m/a.mp3")), ok))
         assertEquals(1, r.entries.size)
-        assertEquals(listOf("/sd/m/a.mp3", "/sd/m/a.cue"), r.entries.single().files.map { it.originalPath })
+        assertEquals(listOf("/sd/m/a.mp3", "/sd/m/a.cue", "/sd/m/a.lrc", "/sd/m/a.txt"), r.entries.single().files.map { it.originalPath })
         assertEquals(setOf("/sd/m/folder.jpg", "/sd/m/b.mp3"), fs.files.keys.filter { it.startsWith("/sd") }.toSet())
     }
 
@@ -107,10 +126,12 @@ class FileActionsTest {
         assertNotNull(fs.files["/sd/m/b (2).mp3"])
     }
 
-    @Test fun restoreNeedsAccess() {
+    @Test fun restoreNeedsAccessAndNoActiveTransfer() {
         val fs = FakeFileOps("/sd/m/a.mp3" to "x")
         val a = actions(fs)
         val done = assertIs<DeleteResult.Done>(a.delete(listOf(song(1, "/sd/m/a.mp3")), ok))
         assertEquals(RestoreResult.Failed, a.restore(done.entries.single(), ok.copy(hasAccess = false)))
+        assertEquals(RestoreResult.Failed, a.restore(done.entries.single(), ok.copy(transferRunning = true)))
+        assertTrue("/sd/m/a.mp3" !in fs.files)
     }
 }

@@ -134,10 +134,23 @@ object CollectorsLedger {
             }
             return r
         }
+        val members = HashMap<Int, MutableList<Int>>()
+        fun membersOf(root: Int): List<Int> = members[root] ?: listOf(root)
         fun union(a: Int, b: Int) {
             val ra = find(a)
             val rb = find(b)
-            if (ra != rb) parent[ra] = rb
+            if (ra == rb) return
+            val ma = members.remove(ra) ?: mutableListOf(ra)
+            val mb = members.remove(rb) ?: mutableListOf(rb)
+            if (ma.size <= mb.size) {
+                mb.addAll(ma)
+                members[rb] = mb
+                parent[ra] = rb
+            } else {
+                ma.addAll(mb)
+                members[ra] = ma
+                parent[rb] = ra
+            }
         }
 
         val exactPairMatched = BooleanArray(n)
@@ -175,15 +188,27 @@ object CollectorsLedger {
             fun flush() {
                 if (cluster.size >= 2) {
                     // Partition cluster by audio-analysis compatibility so distinct recordings (e.g. live vs studio)
-                    // with different loudness/tempo/energy are not merged together.
+                    // with different loudness/tempo/energy are not merged together, even transitively via an unscanned track.
                     for (aPos in cluster.indices) {
                         val aIdx = cluster[aPos]
                         for (bPos in aPos + 1 until cluster.size) {
                             val bIdx = cluster[bPos]
-                            if (audioCompatible(songs[aIdx], songs[bIdx])) {
+                            val ra = find(aIdx)
+                            val rb = find(bIdx)
+                            if (ra == rb) {
+                                if (audioCompatible(songs[aIdx], songs[bIdx])) {
+                                    metaPairMatched[aIdx] = true
+                                    metaPairMatched[bIdx] = true
+                                }
+                                continue
+                            }
+                            val compA = membersOf(ra)
+                            val compB = membersOf(rb)
+                            val allCompatible = compA.all { x -> compB.all { y -> audioCompatible(songs[x], songs[y]) } }
+                            if (allCompatible) {
                                 metaPairMatched[aIdx] = true
                                 metaPairMatched[bIdx] = true
-                                union(aIdx, bIdx)
+                                union(ra, rb)
                             }
                         }
                     }

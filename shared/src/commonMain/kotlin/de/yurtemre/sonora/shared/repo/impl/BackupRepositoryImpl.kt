@@ -12,11 +12,15 @@ import de.yurtemre.sonora.shared.repo.api.FileStore
 import de.yurtemre.sonora.shared.repo.api.StatsRepository
 import de.yurtemre.sonora.shared.settings.SettingsRepository
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /**
  * BAK-01..05 over Room + DataStore. Restore writes DataStore first, then all DB changes in one immediate
- * transaction; if the DB write fails the DataStore snapshot taken before the restore is written back.
+ * transaction; if the DB write fails or is cancelled the DataStore snapshot taken before the restore is written back.
  */
 class BackupRepositoryImpl(
     db: SonoraDatabase,
@@ -28,23 +32,26 @@ class BackupRepositoryImpl(
     private val appVersion: String,
 ) : BackupRepository {
     private val data = BackupDataAccess(db, settings, clock)
+    private val opLock = Mutex()
 
-    override suspend fun export(uri: String): BackupExportResult = try {
-        val prefs = data.readPrefs()
-        val doc = BackupCodec.buildExport(
-            library = data.library(), playlists = data.playlists(),
-            favoriteAlbums = data.favoriteAlbums(), favoriteArtists = data.favoriteArtists(),
-            stats = stats.snapshot.first(), storedSettings = data.storedSettings(prefs),
-            appVersion = appVersion, nowMs = clock.nowMs(),
-        )
-        files.writeUriText(uri, BackupCodec.encode(doc))
-        BackupExportResult.Success
-    } catch (e: CancellationException) {
-        throw e
-    } catch (_: BackupError.LibraryEmpty) {
-        BackupExportResult.LibraryEmpty
-    } catch (e: Throwable) {
-        BackupExportResult.WriteFailed(e)
+    override suspend fun export(uri: String): BackupExportResult = opLock.withLock {
+        try {
+            val prefs = data.readPrefs()
+            val doc = BackupCodec.buildExport(
+                library = data.library(), playlists = data.playlists(),
+                favoriteAlbums = data.favoriteAlbums(), favoriteArtists = data.favoriteArtists(),
+                stats = stats.snapshot.first(), storedSettings = data.storedSettings(prefs),
+                appVersion = appVersion, nowMs = clock.nowMs(),
+            )
+            files.writeUriText(uri, BackupCodec.encode(doc))
+            BackupExportResult.Success
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: BackupError.LibraryEmpty) {
+            BackupExportResult.LibraryEmpty
+        } catch (e: Throwable) {
+            BackupExportResult.WriteFailed(e)
+        }
     }
 
     override suspend fun restore(uri: String): BackupRestoreResult {
@@ -57,33 +64,36 @@ class BackupRepositoryImpl(
         } catch (e: Throwable) {
             return BackupRestoreResult.Malformed("read failed: ${e.message}")
         }
-        stats.pauseRecording()
-        try {
-            val prefsBefore = data.readPrefs()
-            val plan = try {
-                RestorePlanner.plan(doc, data.restoreState(prefsBefore), clock.nowMs())
-            } catch (e: BackupError) {
-                return e.toResult()
-            }
+        return opLock.withLock {
+            stats.pauseRecording()
             try {
-                data.applySettings(plan)
-                data.applyDb(plan)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Throwable) {
-                // Room rolled its transaction back itself; restore DataStore from the snapshot.
-                val rolledBack = runCatching { data.writePrefs(prefsBefore) }.isSuccess
-                return BackupRestoreResult.WriteFailed(e, rolledBack)
+                val prefsBefore = data.readPrefs()
+                val plan = try {
+                    RestorePlanner.plan(doc, data.restoreState(prefsBefore), clock.nowMs())
+                } catch (e: BackupError) {
+                    return@withLock e.toResult()
+                }
+                try {
+                    data.applySettings(plan)
+                    data.applyDb(plan)
+                } catch (e: CancellationException) {
+                    withContext(NonCancellable) { runCatching { data.writePrefs(prefsBefore) } }
+                    throw e
+                } catch (e: Throwable) {
+                    // Room rolled its transaction back itself; restore DataStore from the snapshot.
+                    val rolledBack = runCatching { withContext(NonCancellable) { data.writePrefs(prefsBefore) } }.isSuccess
+                    return@withLock BackupRestoreResult.WriteFailed(e, rolledBack)
+                }
+                val c = plan.counts
+                BackupRestoreResult.Success(
+                    playlists = c.playlistsRestored,
+                    favorites = c.favoriteSongsRestored + c.favoriteAlbumsAndArtistsRestored,
+                    unmatchedSongs = c.unmatchedSongs,
+                    localeChanged = c.localeChanged,
+                )
+            } finally {
+                stats.resumeRecording()
             }
-            val c = plan.counts
-            return BackupRestoreResult.Success(
-                playlists = c.playlistsRestored,
-                favorites = c.favoriteSongsRestored + c.favoriteAlbumsAndArtistsRestored,
-                unmatchedSongs = c.unmatchedSongs,
-                localeChanged = c.localeChanged,
-            )
-        } finally {
-            stats.resumeRecording()
         }
     }
 

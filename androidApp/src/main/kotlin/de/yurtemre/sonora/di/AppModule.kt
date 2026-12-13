@@ -39,6 +39,7 @@ import de.yurtemre.sonora.jam.JamPlaybackGuard
 import de.yurtemre.sonora.playback.RAW_PLAYBACK
 import de.yurtemre.sonora.jam.jamSpeakerDelay
 import de.yurtemre.sonora.jam.ServerHostTransport
+import de.yurtemre.sonora.shared.db.SongDao
 import de.yurtemre.sonora.shared.devicesync.PairingCode
 import de.yurtemre.sonora.shared.di.AppInfo
 import de.yurtemre.sonora.shared.jam.JAM_PROTOCOL_VERSION
@@ -78,7 +79,14 @@ val appModule = module {
     single { FileService(androidContext(), get(), get(), get(), get()) }
 
     // Batch lyrics fetcher (LRCLIB): survives leaving Settings while a run is active.
-    single { BatchLyricsFetcher(get(), get()) }
+    single {
+        val songDao = get<SongDao>()
+        BatchLyricsFetcher(
+            client = get(),
+            store = get(),
+            onLyricsSaved = { song -> songDao.updateHasLyrics(listOf(song.id), true) },
+        )
+    }
 
     // Device sync (DSYNC-01..13)
     single { DeviceSyncDiscovery(androidContext()) }

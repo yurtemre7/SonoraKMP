@@ -20,6 +20,12 @@ interface SongDao {
     @Query("SELECT * FROM songs WHERE id = :id")
     suspend fun getById(id: Long): SongEntity?
 
+    @Query("SELECT * FROM songs WHERE id IN (:ids)")
+    suspend fun getByIds(ids: List<Long>): List<SongEntity>
+
+    @Query("SELECT COUNT(*) FROM songs")
+    suspend fun count(): Int
+
     @Query("SELECT * FROM songs WHERE file_path = :path")
     suspend fun getByPath(path: String): SongEntity?
 
@@ -214,6 +220,12 @@ interface FavoritesDao {
 
     @Query("SELECT * FROM favorite_songs")
     suspend fun getSongs(): List<FavoriteSongEntity>
+
+    @Query("SELECT * FROM favorite_songs WHERE song_id = :songId")
+    suspend fun getSong(songId: Long): FavoriteSongEntity?
+
+    @Query("SELECT EXISTS(SELECT 1 FROM favorite_songs WHERE song_id = :songId)")
+    suspend fun isFavorite(songId: Long): Boolean
 
     @Upsert suspend fun upsertSongs(items: List<FavoriteSongEntity>)
     @Upsert suspend fun upsertAlbum(item: FavoriteAlbumEntity)
@@ -486,8 +498,8 @@ interface RelinkDao {
             "plays_afternoon = plays_afternoon + (SELECT o.plays_afternoon FROM song_stats o WHERE o.song_id = :oldId), " +
             "plays_evening = plays_evening + (SELECT o.plays_evening FROM song_stats o WHERE o.song_id = :oldId), " +
             "plays_night = plays_night + (SELECT o.plays_night FROM song_stats o WHERE o.song_id = :oldId), " +
-            "last_played_at_ms = MAX(COALESCE(last_played_at_ms, 0), " +
-            "COALESCE((SELECT o.last_played_at_ms FROM song_stats o WHERE o.song_id = :oldId), 0)) " +
+            "last_played_at_ms = NULLIF(MAX(COALESCE(last_played_at_ms, 0), " +
+            "COALESCE((SELECT o.last_played_at_ms FROM song_stats o WHERE o.song_id = :oldId), 0)), 0) " +
             "WHERE song_id = :newId AND :oldId != :newId AND EXISTS (SELECT 1 FROM song_stats o WHERE o.song_id = :oldId)",
     )
     suspend fun mergeStatsInto(oldId: Long, newId: Long)
@@ -540,7 +552,13 @@ interface RelinkDao {
     @Query("UPDATE liner_notes SET song_id = :newId WHERE song_id = :oldId")
     suspend fun relinkLinerNotes(oldId: Long, newId: Long)
 
-    /** Sets the stored path of [ids]' favorites / playlist entries / stats to their library song's path (D-72). */
+    @Query("UPDATE play_events SET song_id = :newId WHERE song_id = :oldId")
+    suspend fun relinkPlayEvents(oldId: Long, newId: Long)
+
+    @Query("UPDATE stats_summary SET first_played_song_id = :newId WHERE id = 0 AND first_played_song_id = :oldId")
+    suspend fun relinkFirstPlayedSong(oldId: Long, newId: Long)
+
+    /** Sets the stored path of [ids]' favorites / playlist entries / stats / ratings / cues / liner notes to their library song's path (D-72). */
     @Query("UPDATE favorite_songs SET file_path = (SELECT file_path FROM songs WHERE songs.id = favorite_songs.song_id) WHERE song_id IN (:ids) AND song_id IN (SELECT id FROM songs)")
     suspend fun refreshFavoritePaths(ids: List<Long>)
 
@@ -549,6 +567,15 @@ interface RelinkDao {
 
     @Query("UPDATE song_stats SET file_path = (SELECT file_path FROM songs WHERE songs.id = song_stats.song_id) WHERE song_id IN (:ids) AND song_id IN (SELECT id FROM songs)")
     suspend fun refreshStatsPaths(ids: List<Long>)
+
+    @Query("UPDATE song_ratings SET file_path = (SELECT file_path FROM songs WHERE songs.id = song_ratings.song_id) WHERE song_id IN (:ids) AND song_id IN (SELECT id FROM songs)")
+    suspend fun refreshRatingPaths(ids: List<Long>)
+
+    @Query("UPDATE song_cues SET file_path = (SELECT file_path FROM songs WHERE songs.id = song_cues.song_id) WHERE song_id IN (:ids) AND song_id IN (SELECT id FROM songs)")
+    suspend fun refreshCuePaths(ids: List<Long>)
+
+    @Query("UPDATE liner_notes SET file_path = (SELECT file_path FROM songs WHERE songs.id = liner_notes.song_id) WHERE song_id IN (:ids) AND song_id IN (SELECT id FROM songs)")
+    suspend fun refreshLinerNotePaths(ids: List<Long>)
 
     /** Fills missing paths of playlist entries / stats from the current library. */
     @Query("UPDATE playlist_entries SET file_path = (SELECT file_path FROM songs WHERE songs.id = playlist_entries.song_id) WHERE file_path IS NULL")
@@ -577,6 +604,8 @@ interface RelinkDao {
             relinkCue(oldId, newId)
             relinkLinerNotes(oldId, newId)
             moveVirtualPlaylistEntries(oldId, newId)
+            relinkPlayEvents(oldId, newId)
+            relinkFirstPlayedSong(oldId, newId)
         }
         val moved = cueTracksOf(oldPath)
         if (moved.isNotEmpty()) {
@@ -646,12 +675,17 @@ interface RelinkDao {
 
     @Transaction
     suspend fun relinkAll() {
-        favoriteRelinks().forEach { relinkFavorite(it.oldId, it.newId) }
-        playlistRelinks().forEach { relinkPlaylistEntry(it.oldId, it.newId) }
-        statsRelinks().forEach { relinkStats(it.oldId, it.newId) }
-        ratingRelinks().forEach { relinkRating(it.oldId, it.newId) }
-        cueRelinks().forEach { relinkCue(it.oldId, it.newId) }
-        linerNoteRelinks().forEach { relinkLinerNotes(it.oldId, it.newId) }
+        val remapped = LinkedHashSet<IdRelink>()
+        favoriteRelinks().forEach { remapped += it; relinkFavorite(it.oldId, it.newId) }
+        playlistRelinks().forEach { remapped += it; relinkPlaylistEntry(it.oldId, it.newId) }
+        statsRelinks().forEach { remapped += it; relinkStats(it.oldId, it.newId) }
+        ratingRelinks().forEach { remapped += it; relinkRating(it.oldId, it.newId) }
+        cueRelinks().forEach { remapped += it; relinkCue(it.oldId, it.newId) }
+        linerNoteRelinks().forEach { remapped += it; relinkLinerNotes(it.oldId, it.newId) }
+        remapped.forEach {
+            relinkPlayEvents(it.oldId, it.newId)
+            relinkFirstPlayedSong(it.oldId, it.newId)
+        }
         backfillPlaylistPaths()
         backfillStatsPaths()
     }

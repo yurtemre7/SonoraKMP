@@ -60,6 +60,21 @@ class CollectorsLedgerTest {
         assertTrue(CollectorsLedger.duplicates(listOf(slow, fast)).isEmpty())
     }
 
+    @Test fun duplicatesDoNotBridgeIncompatibleTracksViaUnscannedTrack() {
+        val loud = s(1, "Echo", "Band", dur = 200_000).copy(
+            r128 = R128Info(trackLufs = -8.0, state = R128Info.STATE_DONE),
+        )
+        val unscanned = s(2, "Echo", "Band", dur = 200_200)
+        val quiet = s(3, "Echo", "Band", dur = 200_400).copy(
+            r128 = R128Info(trackLufs = -16.5, state = R128Info.STATE_DONE),
+        )
+        val findings = CollectorsLedger.duplicates(listOf(loud, unscanned, quiet))
+        assertEquals(1, findings.size)
+        val ids = findings.single().songs.map { it.id }.toSet()
+        assertTrue(!(1L in ids && 3L in ids))
+        assertEquals(setOf(1L, 2L), ids)
+    }
+
     @Test fun duplicatesKeepMatchingAudioAnalysisAndRecordSignals() {
         val a = s(1, "Echo", "Band", album = "LP", dur = 200_000).copy(
             r128 = R128Info(trackLufs = -9.2, state = R128Info.STATE_DONE),

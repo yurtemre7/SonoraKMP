@@ -137,4 +137,21 @@ class MoveTest {
         assertEquals(MoveResult.Failed, a.move(listOf(song(1, "/sd/a/x.mp3")), "/sd/b", ok))
         assertEquals(setOf("/sd/a/x.mp3"), fs.files.keys)
     }
+
+    @Test fun aDatabaseFailureRestoresRewrittenCueContentsAndMovesFilesBack() = runTest {
+        val originalCue = "FILE \"x.flac\" WAVE\n"
+        val fs = FakeFileOps(
+            "/sd/a/x.flac" to "new",
+            "/sd/a/x.cue" to originalCue,
+            "/sd/a/x.lrc" to "[00:01.00]hi",
+            "/sd/b/x.flac" to "keep",
+        ).apply { dirs += "/sd/b" }
+        val remaps = Remaps().apply { fail = true }
+        val a = FileActions(fs, TrashStore("/data/trash", fs, { 1L }), remaps)
+        assertEquals(MoveResult.Failed, a.move(listOf(song(1, "/sd/a/x.flac")), "/sd/b", ok))
+        assertEquals(setOf("/sd/a/x.flac", "/sd/a/x.cue", "/sd/a/x.lrc", "/sd/b/x.flac"), fs.files.keys)
+        assertEquals(originalCue, fs.files["/sd/a/x.cue"])
+        assertEquals("[00:01.00]hi", fs.files["/sd/a/x.lrc"])
+        assertEquals("keep", fs.files["/sd/b/x.flac"])
+    }
 }
