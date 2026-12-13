@@ -74,6 +74,18 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
     suspend fun recordBackupCompleted(nowMs: Long) =
         put { it[K.LAST_BACKUP_MS] = nowMs }
 
+    /** Per-song lyrics sync offset in ms (0 = default; positive = lyrics appear earlier). */
+    fun lyricsOffset(filePath: String): Flow<Long> = dataStore.data
+        .map { de.yurtemre.sonora.shared.lyrics.LyricsOffset.parseMap(it[K.LYRICS_OFFSETS])[filePath] ?: 0L }
+        .distinctUntilChanged()
+
+    suspend fun setLyricsOffset(filePath: String, offsetMs: Long) = put { prefs ->
+        val map = de.yurtemre.sonora.shared.lyrics.LyricsOffset.parseMap(prefs[K.LYRICS_OFFSETS]).toMutableMap()
+        val clamped = de.yurtemre.sonora.shared.lyrics.LyricsOffset.clamp(offsetMs)
+        if (clamped == 0L) map.remove(filePath) else map[filePath] = clamped
+        val encoded = de.yurtemre.sonora.shared.lyrics.LyricsOffset.serializeMap(map)
+        if (encoded.isEmpty()) prefs.remove(K.LYRICS_OFFSETS) else prefs[K.LYRICS_OFFSETS] = encoded
+    }
     // ---- Appearance ----
     suspend fun setThemeMode(v: ThemeModeSetting) = put { it[K.THEME_MODE] = v.storageName }
 
