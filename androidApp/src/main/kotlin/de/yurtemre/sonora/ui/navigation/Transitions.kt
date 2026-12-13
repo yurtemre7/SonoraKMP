@@ -15,7 +15,6 @@ import androidx.compose.animation.core.animateDp
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -62,17 +61,19 @@ private val PredictiveCorner = 32.dp
  */
 internal fun <T : Any> predictiveBackCorners(): NavEntryDecorator<T> = NavEntryDecorator { entry ->
     val transition = LocalNavAnimatedContentScope.current.transition
-    val corner by transition.animateDp(label = "predictiveCorner") { if (it == EnterExitState.PostExit) PredictiveCorner else 0.dp }
+    val corner = transition.animateDp(label = "predictiveCorner") { if (it == EnterExitState.PostExit) PredictiveCorner else 0.dp }
     // A back gesture in progress (public API; Transition.isSeeking is library-restricted) on the outgoing entry.
     val dispatcher = LocalNavigationEventDispatcherOwner.current?.navigationEventDispatcher
     val idle = remember { MutableStateFlow<NavigationEventTransitionState>(NavigationEventTransitionState.Idle) }
-    val gesture by (dispatcher?.transitionState ?: idle).collectAsState()
-    val seeking = gesture is NavigationEventTransitionState.InProgress && transition.targetState == EnterExitState.PostExit
+    val gesture = (dispatcher?.transitionState ?: idle).collectAsState()
     Box(
         Modifier.graphicsLayer {
+            val seeking = gesture.value is NavigationEventTransitionState.InProgress &&
+                transition.targetState == EnterExitState.PostExit
             if (seeking) {
-                shape = RoundedCornerShape(corner)
-                clip = true
+                val c = corner.value
+                shape = RoundedCornerShape(c)
+                clip = c > 0.dp
             }
         },
     ) { entry.Content() }

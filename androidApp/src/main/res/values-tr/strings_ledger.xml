@@ -41,4 +41,6 @@
         <item quantity="one">%d şarkının ReplayGain etiketi yok ve bu telefonda ölçülen ses seviyesini kullanıyor</item>
         <item quantity="other">%d şarkının ReplayGain etiketi yok ve bu telefonda ölçülen ses seviyesini kullanıyor</item>
     </plurals>
+    <string name="ledger_section_expanded">Açık</string>
+    <string name="ledger_section_collapsed">Kapalı</string>
 </resources>

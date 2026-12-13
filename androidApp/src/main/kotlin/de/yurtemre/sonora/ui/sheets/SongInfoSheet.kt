@@ -34,7 +34,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
@@ -150,7 +150,7 @@ fun SongInfoSheet(song: Song, onDismiss: () -> Unit) {
         fmt?.let { add(InfoRow(stringResource(R.string.sheets_info_format_label), it.uppercase(Locale.ROOT))) }
     }
     val resources = LocalResources.current
-    val decoder by koinInject<DecoderInfoBus>().state.collectAsState()
+    val decoder by koinInject<DecoderInfoBus>().state.collectAsStateWithLifecycle()
     val decoderRow = decoder?.takeIf { it.songId == song.id }?.display(
         platform = { resources.getString(R.string.sheets_info_decoder_platform, it) },
         ffmpeg = { resources.getString(R.string.sheets_info_decoder_ffmpeg, it) },
@@ -200,10 +200,10 @@ fun SongInfoSheet(song: Song, onDismiss: () -> Unit) {
 
     val cueRepo: CueRepository = koinInject()
     val playback: PlaybackConnection = koinInject()
-    val cues by cueRepo.userCues.collectAsState(initial = emptyMap())
-    val player by playback.player.collectAsState()
+    val cues by cueRepo.userCues.collectAsStateWithLifecycle(initialValue = emptyMap())
+    val player by playback.player.collectAsStateWithLifecycle()
     // A State, not delegated: the 200 ms ticker must not recompose the sheet; it is only read when a button is tapped.
-    val position = playback.positionMs.collectAsState(initial = 0L)
+    val position = playback.positionMs.collectAsStateWithLifecycle(initialValue = 0L)
     val cue = cues[song.id]
     val cueInvalid = stringResource(R.string.sheets_cue_invalid)
     val cueSaved = stringResource(R.string.sheets_cue_saved)
@@ -228,7 +228,7 @@ fun SongInfoSheet(song: Song, onDismiss: () -> Unit) {
     val playingThis = player.currentSong?.id == song.id
     // Liner notes (D-94): private notes anchored to a time in the file.
     val notesRepo: LinerNoteRepository = koinInject()
-    val notes by remember(song.id) { notesRepo.notes(song.id) }.collectAsState(initial = emptyList())
+    val notes by remember(song.id) { notesRepo.notes(song.id) }.collectAsStateWithLifecycle(initialValue = emptyList())
     var noteEdit by remember(song.id) { mutableStateOf<NoteEdit?>(null) }
     val noteSaved = stringResource(R.string.notes_saved)
     val noteDeleted = stringResource(R.string.notes_deleted)

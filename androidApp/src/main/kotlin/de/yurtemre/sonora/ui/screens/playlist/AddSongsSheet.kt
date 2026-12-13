@@ -37,7 +37,6 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.yurtemre.sonora.R
 import de.yurtemre.sonora.shared.repo.api.LibraryRepository
 import de.yurtemre.sonora.ui.components.SongRow
@@ -56,7 +56,7 @@ import org.koin.compose.koinInject
 @Composable
 internal fun AddSongsSheet(existing: Set<Long>, onAdd: (List<Long>) -> Unit, onDismiss: () -> Unit) {
     val library: LibraryRepository = koinInject()
-    val songs by library.songs.collectAsState(initial = emptyList())
+    val songs by library.songs.collectAsStateWithLifecycle(initialValue = emptyList())
     var query by rememberSaveable { mutableStateOf("") }
     var picked by remember { mutableStateOf(linkedSetOf<Long>()) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)

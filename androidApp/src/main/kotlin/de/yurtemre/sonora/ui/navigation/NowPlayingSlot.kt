@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavKey
 import de.yurtemre.sonora.ui.screens.nowplaying.NowPlayingOverlay
@@ -112,7 +113,13 @@ fun NowPlayingSlot(
     onNavigate: (NavKey) -> Unit = {},
 ) {
     val spec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
-    SideEffect { state.spec = spec }
+    val containerHeight = LocalWindowInfo.current.containerSize.height.toFloat()
+    SideEffect {
+        state.spec = spec
+        if (containerHeight > 0f && (!state.visible || state.heightPx <= 1f)) {
+            state.heightPx = containerHeight
+        }
+    }
     // Composed only while expanded so the callback is (re)registered when the overlay opens: the back dispatcher
     // gives the most recently registered callback priority, so this wins over NavDisplay and every screen's
     // BackHandler (selection mode, search) composed before. Handlers inside the overlay (Up next, sheets) are
@@ -120,6 +127,9 @@ fun NowPlayingSlot(
     if (state.expanded) PredictiveBackHandler { progress ->
         try {
             progress.collect { state.backProgress = it.progress }
+            val start = (1f - BACK_TRAVEL * state.backProgress).coerceIn(0f, 1f)
+            state.progress.snapTo(start)
+            state.backProgress = 0f
             state.expanded = false
         } catch (e: CancellationException) {
             throw e

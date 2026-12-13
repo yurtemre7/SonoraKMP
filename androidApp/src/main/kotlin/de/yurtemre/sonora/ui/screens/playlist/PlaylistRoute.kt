@@ -160,8 +160,7 @@ private fun PlaylistDetailScreen(
     onNavigate: ((NavKey) -> Unit)?,
 ) {
     val context = LocalContext.current
-    val contextRes = LocalResources.current
-    val res = context.resources
+    val res = LocalResources.current
     val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val playback: PlaybackConnection = koinInject()

@@ -7,6 +7,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -14,12 +15,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
@@ -52,7 +51,9 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -68,7 +69,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import de.yurtemre.sonora.R
 import de.yurtemre.sonora.ui.theme.LocalReduceMotion
-import de.yurtemre.sonora.ui.theme.PillShape
 import de.yurtemre.sonora.ui.theme.SleeveRowShape
 import de.yurtemre.sonora.ui.theme.tabular
 import de.yurtemre.sonora.ui.theme.SonoraTheme
@@ -238,7 +238,7 @@ private fun SongRowContent(
     ) {
         Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
             when {
-                selected -> Icon(Icons.Rounded.CheckCircle, null, tint = cs.primary)
+                selected -> Icon(Icons.Rounded.CheckCircle, null, tint = cs.onPrimaryContainer)
                 isPlaying -> EqualizerBars(cs.primary)
                 showArtwork -> AlbumArt(artwork, title, Modifier.size(48.dp), shape = SleeveRowShape, decorative = true)
                 else -> Text(
@@ -252,14 +252,30 @@ private fun SongRowContent(
             Text(
                 title, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.titleMedium,
-                color = if (isPlaying) cs.primary else cs.onSurface,
+                color = when {
+                    selected -> cs.onPrimaryContainer
+                    isPlaying -> cs.primary
+                    else -> cs.onSurface
+                },
             )
-            Text(artistText, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
+            Text(
+                artistText, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (selected) cs.onPrimaryContainer else cs.onSurfaceVariant,
+            )
             if (!supportingText.isNullOrBlank()) {
-                Text(supportingText, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium, color = cs.primary)
+                Text(
+                    supportingText, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (selected) cs.onPrimaryContainer else cs.primary,
+                )
             }
         }
-        Text(duration, style = MaterialTheme.typography.labelMedium.tabular(), color = cs.onSurfaceVariant)
+        Text(
+            duration,
+            style = MaterialTheme.typography.labelMedium.tabular(),
+            color = if (selected) cs.onPrimaryContainer else cs.onSurfaceVariant,
+        )
     }
 }
 
@@ -281,9 +297,19 @@ private fun EqualizerBars(color: Color) {
             t.animateFloat(0.25f, 1f, infiniteRepeatable(tween(ms), RepeatMode.Reverse), label = "bar$i")
         }
     }
-    Row(Modifier.size(18.dp), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.Bottom) {
-        heights.forEach { h ->
-            Box(Modifier.width(4.dp).fillMaxHeight(h.value).clip(PillShape).background(color))
+    Canvas(Modifier.size(18.dp)) {
+        val barWidth = 4.dp.toPx()
+        val gap = 2.dp.toPx()
+        val startX = (size.width - (heights.size * barWidth + (heights.size - 1) * gap)) / 2f
+        val radius = CornerRadius(barWidth / 2f, barWidth / 2f)
+        heights.forEachIndexed { i, h ->
+            val barHeight = size.height * h.value
+            drawRoundRect(
+                color = color,
+                topLeft = Offset(startX + i * (barWidth + gap), size.height - barHeight),
+                size = Size(barWidth, barHeight),
+                cornerRadius = radius,
+            )
         }
     }
 }

@@ -33,7 +33,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -44,8 +43,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -55,6 +54,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.yurtemre.sonora.R
 import de.yurtemre.sonora.shared.model.Playlist
 import de.yurtemre.sonora.shared.repo.api.PlaylistRepository
@@ -82,7 +82,7 @@ fun PlaylistSelectorSheet(
     val multi = songIds.size != 1
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
-    val res = LocalContext.current.resources
+    val res = LocalResources.current
     val snackbar = remember { SnackbarHostState() }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     // Optimistic membership overrides (single mode) until the repository flow catches up.
@@ -231,7 +231,7 @@ private fun SelectorRow(p: Playlist, contains: Boolean, showState: Boolean, onCl
 @Composable
 fun PlaylistSelectorSheetHost(songIds: List<Long>, onDismiss: () -> Unit, onMessage: (String) -> Unit = {}) {
     val repo: PlaylistRepository = koinInject()
-    val playlists by repo.playlists.collectAsState(initial = emptyList())
+    val playlists by repo.playlists.collectAsStateWithLifecycle(initialValue = emptyList())
     val scope = rememberCoroutineScope()
     PlaylistSelectorSheet(
         songIds = songIds,

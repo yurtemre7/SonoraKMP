@@ -198,20 +198,15 @@ private fun FastScrollerImpl(
     val fraction = (if (dragging) dragFraction else listFraction).coerceIn(0f, 1f)
     fun sectionAt(index: Int) = currentStarts.indexOfLast { it <= index }.coerceAtLeast(0)
     val section = sectionAt((fraction * (total() - 1).coerceAtLeast(0)).roundToInt())
-
-    fun dragTo(f: Float) {
-        val t = total()
-        if (t <= 0) return
-        val idx = (f.coerceIn(0f, 1f) * (t - 1)).roundToInt()
-        if (sectionAt(idx) != section) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-        dragFraction = f.coerceIn(0f, 1f)
-        scope.launch { scrollTo(idx) }
-    }
+    val currentTotal by rememberUpdatedState(total)
+    val currentScrollTo by rememberUpdatedState(scrollTo)
+    val currentSection by rememberUpdatedState(section)
 
     val a11yLabel = stringResource(R.string.home2_index_label)
     AnimatedVisibility(shown || dragging, modifier.fillMaxHeight(), enter = fadeIn(), exit = fadeOut()) {
         BoxWithConstraints(Modifier.fillMaxHeight().width(48.dp).padding(vertical = 8.dp)) {
             val trackPx = (constraints.maxHeight - with(LocalDensity.current) { ThumbHeight.toPx() }).coerceAtLeast(1f)
+            val currentTrackPx by rememberUpdatedState(trackPx)
             val thumbY = with(LocalDensity.current) { (fraction * trackPx).toDp() }
             Box(
                 Modifier
@@ -229,11 +224,29 @@ private fun FastScrollerImpl(
                         }
                     }
                     .pointerInput(Unit) {
+                        var lastHapticSection = -1
+                        fun dragTo(y: Float) {
+                            val t = currentTotal()
+                            if (t <= 0) return
+                            val f = ((y - ThumbHeight.toPx() / 2) / currentTrackPx).coerceIn(0f, 1f)
+                            val idx = (f * (t - 1)).roundToInt()
+                            val newSection = currentStarts.indexOfLast { it <= idx }.coerceAtLeast(0)
+                            if (newSection != lastHapticSection) {
+                                lastHapticSection = newSection
+                                haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                            }
+                            dragFraction = f
+                            scope.launch { currentScrollTo(idx) }
+                        }
                         detectVerticalDragGestures(
-                            onDragStart = { o -> dragging = true; dragTo((o.y - ThumbHeight.toPx() / 2) / trackPx) },
-                            onDragEnd = { dragging = false },
-                            onDragCancel = { dragging = false },
-                        ) { change, _ -> change.consume(); dragTo((change.position.y - ThumbHeight.toPx() / 2) / trackPx) }
+                            onDragStart = { o ->
+                                dragging = true
+                                lastHapticSection = currentSection
+                                dragTo(o.y)
+                            },
+                            onDragEnd = { dragging = false; lastHapticSection = -1 },
+                            onDragCancel = { dragging = false; lastHapticSection = -1 },
+                        ) { change, _ -> change.consume(); dragTo(change.position.y) }
                     },
             ) {
                 Row(

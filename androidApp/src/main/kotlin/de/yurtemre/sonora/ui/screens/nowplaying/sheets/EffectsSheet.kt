@@ -52,7 +52,6 @@ import androidx.compose.material3.VerticalSlider
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -105,10 +104,10 @@ fun EffectsSheet(
     connection: PlaybackConnection = koinInject(),
     settingsRepo: SettingsRepository = koinInject(),
 ) {
-    val remote by connection.mfx.collectAsState()
+    val remote by connection.mfx.collectAsStateWithLifecycle()
     val settings by settingsRepo.settings.collectAsStateWithLifecycle(AppSettings())
     val scope = rememberCoroutineScope()
-    val song = connection.player.collectAsState().value.currentSong
+    val song = connection.player.collectAsStateWithLifecycle().value.currentSong
     // Optimistic copy: updated immediately on tap, reconciled whenever the player state changes.
     var mfx by remember { mutableStateOf(remote) }
     // A just-picked preset wins over updates that still carry the previous one (settings write in flight),

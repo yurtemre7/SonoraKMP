@@ -11,13 +11,13 @@ import androidx.compose.material.icons.outlined.Album
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.yurtemre.sonora.R
 import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.shared.repo.api.LibraryRepository
@@ -39,7 +39,7 @@ fun RelatedView(
     modifier: Modifier = Modifier,
     library: LibraryRepository = koinInject(),
 ) {
-    val songs by library.songs.collectAsState(initial = emptyList())
+    val songs by library.songs.collectAsStateWithLifecycle(initialValue = emptyList())
     val haptics = LocalHapticFeedback.current
     val (album, artist) = remember(songs, song.id) {
         val albumSongs = songs.filter {
