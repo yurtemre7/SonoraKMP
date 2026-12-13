@@ -80,6 +80,7 @@ import de.yurtemre.sonora.shared.settings.SavedPlaybackState
 import de.yurtemre.sonora.shared.settings.SettingsRepository
 import de.yurtemre.sonora.widget.WidgetActions
 import de.yurtemre.sonora.widget.WidgetUpdater
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -155,10 +156,13 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
         override val positionMs: Long get() = exo.currentPosition
         override val durationMs: Long
             get() = exo.duration.takeIf { it > 0 } ?: currentSongId?.let(queue::cachedSong)?.playbackDurationMs ?: 0L
-        override val userVolume: Double get() = player.volumes.userVolume
-        override fun applyVolume(volume: Double) { player.volumes.userVolume = volume }
-        override fun pauseImmediate() = player.pauseImmediately()
-        override fun finalizeStop() = player.pause()
+        override val userVolume: Double get() = 1.0 // SleepTimer drives VolumeComposer.sleepFade, leaving userVolume untouched
+        override fun applyVolume(volume: Double) { player.volumes.sleepFade = volume }
+        override fun pauseImmediate() {
+            player.pauseImmediately()
+            player.volumes.sleepFade = 1.0
+        }
+        override fun finalizeStop() = player.pause { player.volumes.sleepFade = 1.0 }
         override fun updateControls(active: Boolean) = updateButtons(active)
     }
 
@@ -245,6 +249,7 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
             stateStore, scope, snapshot = ::snapshot, positionMs = { exo.currentPosition },
             restoreEnabled = { settingsRepo.settings.first().restoreLastPlayedSong },
             onPeriodic = { positionMemory.rememberCurrent() },
+            writeScope = persistScope,
         )
         positionMemory = PositionMemory(
             exo, positionStore, scope,
@@ -265,10 +270,19 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
         effects = AudioEffects(exo, outputs.settings, scope).also { it.start() }
         crossfeed = CrossfeedController(this, outputs.settings, scope).also { it.start() }
         mirrorMode = JamMirrorMode(persistence, applyRate = { speed, pitch -> effects.mirrorRate = if (speed == null || pitch == null) null else speed to pitch }, setSkipSilence = { exo.skipSilenceEnabled = it })
-        focus = AudioFocusController(this, exo, settingsRepo.settings, scope, onPermanentLoss = ::onSystemPause)
-            .also { it.start() }
+        focus = AudioFocusController(
+            this, exo, settingsRepo.settings, scope,
+            pause = { player.pauseImmediately() },
+            resume = { player.play() },
+            canResume = { !mirroring },
+            onPermanentLoss = ::onSystemPause,
+        ).also { it.start() }
         noisy = NoisyAndReconnectHandler(
-            this, exo, settingsRepo.settings, scope, resume = { player.play() }, onPausedByDisconnect = ::onSystemPause,
+            this, exo, settingsRepo.settings, scope,
+            pause = { player.pauseImmediately() },
+            resume = { player.play() },
+            canResume = { !mirroring },
+            onPausedByDisconnect = ::onSystemPause,
         ).also { it.start() }
         widget = WidgetUpdater(this, player)
         sleepTimer = SleepTimer(scope, host, SleepTimerNotifier(this, ComponentName(this, SonoraPlaybackService::class.java)))
@@ -496,11 +510,16 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
         ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
             val result = SettableFuture.create<MediaSession.MediaItemsWithStartPosition>()
             scope.launch {
-                restoreJob?.join()
-                if (exo.mediaItemCount == 0) restore()
-                val items = List(exo.mediaItemCount) { exo.getMediaItemAt(it) }
-                if (items.isEmpty()) result.setException(UnsupportedOperationException("nothing to resume"))
-                else result.set(MediaSession.MediaItemsWithStartPosition(items, exo.currentMediaItemIndex, exo.currentPosition))
+                try {
+                    restoreJob?.join()
+                    if (exo.mediaItemCount == 0) restore()
+                    val items = List(exo.mediaItemCount) { exo.getMediaItemAt(it) }
+                    if (items.isEmpty()) result.setException(UnsupportedOperationException("nothing to resume"))
+                    else result.set(MediaSession.MediaItemsWithStartPosition(items, exo.currentMediaItemIndex, exo.currentPosition))
+                } catch (t: Throwable) {
+                    result.setException(t)
+                    if (t is CancellationException) throw t
+                }
             }
             return result
         }
@@ -780,11 +799,17 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
         }
         // Next in the window; past the window edge the queue reloads around the next logical item (repeat-all wraps).
         val next = exo.currentMediaItemIndex + 1
-        if (next < exo.mediaItemCount) exo.seekTo(next, 0)
-        else if (q.repeat == RepeatMode.All && exo.mediaItemCount == q.entries.size) exo.seekTo(0, 0)
-        else queue.skipNext()
-        exo.prepare()
-        exo.playWhenReady = true
+        if (next < exo.mediaItemCount) {
+            exo.seekTo(next, 0)
+            exo.prepare()
+            exo.playWhenReady = true
+        } else if (q.repeat == RepeatMode.All && exo.mediaItemCount == q.entries.size) {
+            exo.seekTo(0, 0)
+            exo.prepare()
+            exo.playWhenReady = true
+        } else {
+            queue.skipNext()
+        }
     }
 
     // ---- persistence ----
@@ -832,5 +857,7 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
         const val CHANNEL_ID = "playback"
         const val SLEEP_EXTEND_SEC = 60L
         private const val TAG = "SonoraPlayback"
+        /** Single-threaded process-lifetime I/O scope so final writes outlive service teardown and stay FIFO-ordered. */
+        private val persistScope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
     }
 }

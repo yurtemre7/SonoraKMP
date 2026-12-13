@@ -97,14 +97,31 @@ class ParametricEqProcessorTest {
         assertEquals(-6.0, gainDb(src[0], out[0]), 0.05)
     }
 
-    @Test fun flatProfileIsInactive() {
+    @Test fun flatProfilePassesThroughAndActivatesMidTrack() {
+        assertFalse(ParametricEqProcessor().isActive)
         val zeroGain = EqProfile(0.0, listOf(EqFilter(EqFilterType.PEAK, 1000.0, 0.0, 1.0)))
-        for (flat in listOf(EqProfile(), zeroGain)) {
-            val p = ParametricEqProcessor().also { it.profile = flat }
-            p.configure(AudioFormat(rate, 2, C.ENCODING_PCM_16BIT))
-            assertFalse(p.isActive)
+        for (enc in listOf(C.ENCODING_PCM_16BIT, C.ENCODING_PCM_FLOAT)) {
+            for (flat in listOf(EqProfile(), zeroGain)) {
+                val p = configured(flat, 2, enc)
+                assertTrue(p.isActive)
+                val input = encode(sine(1000.0, 0.05, doubleArrayOf(0.25, -0.5)), enc)
+                val expected = ByteArray(input.remaining()).also { input.duplicate().get(it) }
+                p.queueInput(input)
+                val out = p.output
+                val actual = ByteArray(out.remaining()).also { out.get(it) }
+                assertTrue("encoding=$enc", expected.contentEquals(actual))
+            }
         }
-        assertTrue(configured(peak6, 2, C.ENCODING_PCM_16BIT).isActive)
+        // Toggling from flat to a boosting profile mid-track takes effect without reconfiguring the sink.
+        val enc = C.ENCODING_PCM_FLOAT
+        val p = configured(EqProfile(), 1, enc)
+        assertTrue(p.isActive)
+        val src = sine(1000.0, 1.0, doubleArrayOf(0.1))
+        val flatOut = process(p, encode(src, enc), 1, enc)
+        assertEquals(0.0, gainDb(src[0], flatOut[0]), 0.01)
+        p.profile = peak6
+        val boostedOut = process(p, encode(src, enc), 1, enc)
+        assertEquals(6.0, gainDb(src[0], boostedOut[0]), 0.1)
     }
 
     @Test fun outputEncodingMatchesInput() {

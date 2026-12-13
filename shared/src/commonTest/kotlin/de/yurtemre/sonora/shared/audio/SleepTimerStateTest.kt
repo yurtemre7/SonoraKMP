@@ -127,4 +127,18 @@ class SleepTimerStateTest {
         )
         assertTrue(SleepTimerEffect.UpdateNotification(0, true) in next.state.on(changed(3L)).effects)
     }
+
+    @Test
+    fun finishSongFadeOutRestoresOriginalVolumeOnFinalize() {
+        var s = SleepTimerState.Idle.on(SleepTimerEvent.Start(1, finishSong = true, fadeOutSec = 5, userVolume = 0.8)).state
+        s = s.on(SleepTimerEvent.Tick(playing = true, currentSongId = 7L, userVolume = 0.8)).state
+        assertTrue(s.isFinishingSong)
+        val fading = s.on(SleepTimerEvent.FinishPoll(true, 7L, positionMs = 97_500, durationMs = 100_000))
+        assertEquals(SleepTimerEffect.ApplyVolume(0.4), fading.effects.single())
+        val end = fading.state.on(SleepTimerEvent.FinishPoll(true, 7L, positionMs = 99_900, durationMs = 100_000))
+        assertEquals(SleepTimerState.Idle, end.state)
+        val pauseIdx = end.effects.indexOf(SleepTimerEffect.PauseImmediate)
+        val restoreIdx = end.effects.indexOf(SleepTimerEffect.ApplyVolume(0.8))
+        assertTrue(pauseIdx >= 0 && restoreIdx > pauseIdx, "volume must be restored after PauseImmediate")
+    }
 }

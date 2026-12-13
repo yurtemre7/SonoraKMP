@@ -16,9 +16,9 @@ import kotlin.math.roundToInt
 /**
  * Bauer-style crossfeed stage (PR 3d of docs/AUDIO_DESIGN.md), stereo only, PCM_16BIT and PCM_FLOAT in and out.
  * Non-stereo (or other encoding) input leaves the processor inactive, so it is skipped. [strength] may be set from any
- * thread; [Off] makes the processor inactive. ExoPlayer evaluates activity when the sink is configured, so a change
- * between Off and a strength applies from the next track or sink reconfigure, while a change between two strengths
- * applies at the start of the next buffer.
+ * thread. Always active once configured for stereo PCM (never overrides `isActive()`), passing input through unchanged
+ * when [CrossfeedStrength.Off] so any strength change (including Off <-> active) takes effect at the start of the next
+ * buffer.
  */
 @OptIn(UnstableApi::class)
 class CrossfeedProcessor : BaseAudioProcessor() {
@@ -28,8 +28,6 @@ class CrossfeedProcessor : BaseAudioProcessor() {
     private var filter: CrossfeedFilter? = null
     private var filterStrength = CrossfeedStrength.Off
     private val frame = FloatArray(2)
-
-    override fun isActive(): Boolean = super.isActive() && strength != CrossfeedStrength.Off
 
     @Throws(UnhandledAudioFormatException::class)
     override fun onConfigure(inputAudioFormat: AudioFormat): AudioFormat {
@@ -51,7 +49,9 @@ class CrossfeedProcessor : BaseAudioProcessor() {
         if (size == 0) return
         val s = strength
         val out = replaceOutputBuffer(size)
-        if (s == CrossfeedStrength.Off) { // switched off mid-stream: pass through until the sink is reconfigured
+        if (s == CrossfeedStrength.Off) {
+            filter = null
+            filterStrength = CrossfeedStrength.Off
             out.put(inputBuffer)
             out.flip()
             return

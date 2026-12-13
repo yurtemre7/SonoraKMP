@@ -22,6 +22,8 @@ class PlaybackPersistence(
     private val restoreEnabled: suspend () -> Boolean,
     /** Called with every periodic position save while playing (cheap, in-memory consumers only). */
     private val onPeriodic: () -> Unit = {},
+    /** Scope for one-shot writes ([saveNow], [clear]); pass a process-lifetime I/O scope so writes outlive teardown. */
+    private val writeScope: CoroutineScope = scope,
 ) {
     private var periodic: Job? = null
 
@@ -75,7 +77,7 @@ class PlaybackPersistence(
         if (mirroring) return
         pendingSave?.cancel(); pendingSave = null
         val s = snapshot() ?: return
-        scope.launch { store.save(s) }
+        writeScope.launch { store.save(s) }
     }
 
     /** Saved state to load (paused, seek to [SavedPlaybackState.positionMs]); null if disabled or none saved. */
@@ -87,7 +89,7 @@ class PlaybackPersistence(
         if (mirroring) return // the saved session is a Jam guest's own queue: it must survive
         periodic?.cancel(); periodic = null
         pendingSave?.cancel(); pendingSave = null
-        scope.launch { store.clear() }
+        writeScope.launch { store.clear() }
     }
 
     companion object {

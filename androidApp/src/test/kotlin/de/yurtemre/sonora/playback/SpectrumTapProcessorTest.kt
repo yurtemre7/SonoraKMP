@@ -41,13 +41,32 @@ class SpectrumTapProcessorTest {
     private fun peakBand(out: FloatArray): Int = out.indices.maxByOrNull { out[it] }!!
 
     @Test
-    fun inactiveWhenSettingOffOrFormatUnsupported() {
-        assertFalse(processor(enabled = false).isActive)
+    fun inactiveOnlyWhenFormatUnsupported() {
+        assertTrue(processor(enabled = false).isActive)
         assertTrue(processor().isActive)
         assertTrue(processor(channels = 1, encoding = C.ENCODING_PCM_FLOAT).isActive)
         assertTrue(processor(channels = 6).isActive)
         assertFalse(processor(encoding = C.ENCODING_PCM_8BIT).isActive)
         assertFalse(processor(encoding = C.ENCODING_PCM_24BIT).isActive)
+    }
+
+    @Test
+    fun disabledPassesThroughBitExactAndActivatesMidTrack() {
+        bus.register()
+        val p = processor(enabled = false)
+        val input = sine16(0.5f, 1000f)
+        val expected = ByteArray(input.remaining()).also { input.duplicate().get(it) }
+        p.queueInput(input)
+        val out = p.output
+        assertTrue(expected.contentEquals(ByteArray(out.remaining()).also { out.get(it) }))
+        assertEquals(-1L, bus.sample(FloatArray(SpectrumBus.BANDS), now + 10_000_000_000L))
+
+        // Toggling the visualizer setting on mid-track starts publishing without reconfiguring the sink.
+        bus.enabled = true
+        p.queueInput(sine16(0.5f, 1000f))
+        val bands = FloatArray(SpectrumBus.BANDS)
+        assertTrue(bus.sample(bands, now + 2_000_000_000L) >= 0)
+        assertEquals(17, peakBand(bands))
     }
 
     @Test

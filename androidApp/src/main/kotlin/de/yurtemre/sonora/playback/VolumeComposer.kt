@@ -9,16 +9,27 @@ import de.yurtemre.sonora.shared.audio.ReplayGainMath
  * [fade] is the play/pause ramp, [transition] the "fade between songs" factor.
  */
 class VolumeComposer(private val player: Player) {
+    private var lastApplied = Float.NaN
+
     var userVolume: Double = 1.0
         set(value) { field = value.coerceIn(0.0, 1.0); apply() }
     var fade: Double = 1.0
         set(value) { field = value.coerceIn(0.0, 1.0); apply() }
     var transition: Double = 1.0
         set(value) { field = value.coerceIn(0.0, 1.0); apply() }
+    /** Sleep-timer fade-out multiplier (1.0 when not fading); keeps [userVolume] untouched. */
+    var sleepFade: Double = 1.0
+        set(value) { field = value.coerceIn(0.0, 1.0); apply() }
     /** Output-profile ceiling on the user volume (1.0 = none, see OutputProfileController). */
     var volumeCap: Double = 1.0
         set(value) { field = value.coerceIn(0.0, 1.0); apply() }
-    val effective: Double get() = ReplayGainMath.effectiveVolume(minOf(userVolume, volumeCap), fade * transition, 1.0)
+    val effective: Double
+        get() = ReplayGainMath.effectiveVolume(minOf(userVolume, volumeCap), fade * transition * sleepFade, 1.0)
 
-    fun apply() { player.volume = effective.toFloat() }
+    fun apply() {
+        val target = effective.toFloat()
+        if (target == lastApplied) return
+        lastApplied = target
+        player.volume = target
+    }
 }

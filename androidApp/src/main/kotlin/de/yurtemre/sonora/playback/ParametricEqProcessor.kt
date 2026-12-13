@@ -24,8 +24,9 @@ import kotlin.math.roundToInt
  * [profile] may be set from any thread. The processing thread picks up the new immutable snapshot at the start of the
  * next buffer and designs the coefficients for the current stream sample rate (so every stream rate is correct and a
  * change never races [onConfigure]). While the filter count is unchanged the filter state is kept, so live edits do
- * not click. A flat profile makes the processor inactive, so ExoPlayer skips it; ExoPlayer evaluates activity when the
- * sink is configured, so switching between flat and non-flat takes effect on the next track or reconfigure.
+ * not click. Always active once configured for a supported PCM format (never overrides `isActive()`), passing input
+ * through unchanged when [EqProfile.isFlat] is true so toggling between flat and non-flat takes effect immediately at
+ * the start of the next buffer.
  */
 @OptIn(UnstableApi::class)
 class ParametricEqProcessor : BaseAudioProcessor() {
@@ -38,8 +39,6 @@ class ParametricEqProcessor : BaseAudioProcessor() {
     private var canBoost = false
     private var states: Array<Array<BiquadState>> = emptyArray() // [channel][filter]
     private var channel = 0
-
-    override fun isActive(): Boolean = super.isActive() && !profile.isFlat
 
     @Throws(UnhandledAudioFormatException::class)
     override fun onConfigure(inputAudioFormat: AudioFormat): AudioFormat {
@@ -68,7 +67,21 @@ class ParametricEqProcessor : BaseAudioProcessor() {
     override fun queueInput(inputBuffer: ByteBuffer) {
         val size = inputBuffer.remaining()
         if (size == 0) return
-        sync(profile)
+        val p = profile
+        if (p.isFlat) {
+            if (applied !== p) {
+                applied = p
+                states = emptyArray()
+                channel = 0
+                preampGain = 1f
+                canBoost = false
+            }
+            val out = replaceOutputBuffer(size)
+            out.put(inputBuffer)
+            out.flip()
+            return
+        }
+        sync(p)
         val out = replaceOutputBuffer(size)
         val channels = inputAudioFormat.channelCount
         val g = preampGain

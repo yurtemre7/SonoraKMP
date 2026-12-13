@@ -124,13 +124,13 @@ object SleepTimerReducer {
         // Finishing the last counted song: any other entry means playback moved past it.
         if (state.isFinishingSong && state.lastEntryId != null) {
             val moved = e.entryId != null && e.entryId != state.lastEntryId
-            return if (moved) finalize(immediatePause = true) else SleepTimerTransition(state)
+            return if (moved) finalize(state, immediatePause = true) else SleepTimerTransition(state)
         }
         val left = state.tracksRemaining ?: return SleepTimerTransition(state)
         val id = e.entryId ?: return SleepTimerTransition(state)
         // First entry seen (timer started with nothing playing) is song 1, not a change.
         val remaining = if (state.lastEntryId == null || id == state.lastEntryId) left else left - 1
-        if (remaining <= 0) return finalize(immediatePause = true)
+        if (remaining <= 0) return finalize(state, immediatePause = true)
         if (remaining == 1 && e.playing && e.songId != null) return handOverToFinishSong(state, e.songId, id, e.userVolume)
         val effects = if (remaining != left) listOf(SleepTimerEffect.UpdateTracksNotification(remaining)) else emptyList()
         return SleepTimerTransition(state.copy(tracksRemaining = remaining, lastEntryId = id), effects)
@@ -158,7 +158,7 @@ object SleepTimerReducer {
                     listOf(SleepTimerEffect.ApplyVolume(e.userVolume), SleepTimerEffect.UpdateNotification(0, true)),
                 )
             } else {
-                finalize()
+                finalize(state)
             }
         }
         var s = state.copy(remainingSec = remaining)
@@ -174,12 +174,12 @@ object SleepTimerReducer {
 
     private fun poll(state: SleepTimerState, e: SleepTimerEvent.FinishPoll): SleepTimerTransition {
         if (!state.isFinishingSong || state.remainingSec == null) return SleepTimerTransition(state)
-        if (!e.playing) return finalize()
+        if (!e.playing) return finalize(state)
         if (e.currentSongId == null || (state.targetSongId != null && e.currentSongId != state.targetSongId)) {
-            return finalize(immediatePause = true)
+            return finalize(state, immediatePause = true)
         }
         val remainingMs = e.durationMs - e.positionMs
-        if (remainingMs <= FINISH_BOUNDARY_MS || e.positionMs >= e.durationMs) return finalize(immediatePause = true)
+        if (remainingMs <= FINISH_BOUNDARY_MS || e.positionMs >= e.durationMs) return finalize(state, immediatePause = true)
         if (state.fadeOutSec > 0 && remainingMs / 1000 <= state.fadeOutSec) {
             val fraction = remainingMs.toDouble() / (state.fadeOutSec * 1000.0)
             return SleepTimerTransition(
@@ -193,11 +193,14 @@ object SleepTimerReducer {
     private const val FINISH_BOUNDARY_MS = 250L
 
     /** State is cleared up front, so a timer started while the finalize pause fade runs survives. */
-    private fun finalize(immediatePause: Boolean = false): SleepTimerTransition = SleepTimerTransition(
+    private fun finalize(state: SleepTimerState, immediatePause: Boolean = false): SleepTimerTransition = SleepTimerTransition(
         SleepTimerState.Idle,
         buildList {
             add(SleepTimerEffect.CancelNotification)
-            if (immediatePause) add(SleepTimerEffect.PauseImmediate)
+            if (immediatePause) {
+                add(SleepTimerEffect.PauseImmediate)
+                if (state.isFadingOut) add(SleepTimerEffect.ApplyVolume(state.originalVolume))
+            }
             add(SleepTimerEffect.FinalizeStop)
             add(SleepTimerEffect.UpdateControls(false))
         },

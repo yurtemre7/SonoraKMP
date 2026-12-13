@@ -28,6 +28,12 @@ class AudioFocusController(
     private val player: ExoPlayer,
     private val settings: Flow<AppSettings>,
     private val scope: CoroutineScope,
+    /** Pause without fade (cancels any active transport fade). */
+    private val pause: () -> Unit = { player.pause() },
+    /** Resume on focus gain (e.g. faded play). */
+    private val resume: () -> Unit = { player.play() },
+    /** False when auto-resume on focus gain must be suppressed (e.g. Jam guest mirroring). */
+    private val canResume: () -> Boolean = { true },
     /** Called after a pause for a permanent focus loss (custom focus mode): a Jam guest stays paused. */
     private val onPermanentLoss: () -> Unit = {},
 ) {
@@ -35,22 +41,34 @@ class AudioFocusController(
     private val attrs = AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build()
     private var custom = false
     private var request: AudioFocusRequestCompat? = null
-    private var hasFocus = false
-    private var pausedByFocus = false
+    internal var hasFocus = false
+        private set
+    internal var pausedByFocus = false
+        private set
     private var job: Job? = null
 
-    private val focusListener = AudioManager.OnAudioFocusChangeListener { change ->
+    private val focusListener = AudioManager.OnAudioFocusChangeListener { change -> onFocusChange(change) }
+
+    internal fun onFocusChange(change: Int) {
         when (change) {
             AudioManager.AUDIOFOCUS_GAIN -> {
                 hasFocus = true
-                if (pausedByFocus) { pausedByFocus = false; player.play() }
+                if (pausedByFocus) {
+                    pausedByFocus = false
+                    if (canResume()) resume() else abandon()
+                }
             }
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT, AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
-                if (player.isPlaying || player.playWhenReady) { pausedByFocus = true; player.pause() }
+                hasFocus = false
+                if (player.isPlaying || player.playWhenReady) {
+                    pausedByFocus = true
+                    pause()
+                }
             }
             AudioManager.AUDIOFOCUS_LOSS -> {
-                hasFocus = false; pausedByFocus = false
-                player.pause()
+                hasFocus = false
+                pausedByFocus = false
+                pause()
                 abandon()
                 onPermanentLoss()
             }
@@ -60,7 +78,19 @@ class AudioFocusController(
     private val playerListener = object : Player.Listener {
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
             if (!custom) return
-            if (playWhenReady) { pausedByFocus = false; requestFocus() }
+            if (playWhenReady) {
+                pausedByFocus = false
+                requestFocus()
+            } else if (!pausedByFocus) {
+                abandon()
+            }
+        }
+
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            if (!custom) return
+            if (playbackState == Player.STATE_ENDED || playbackState == Player.STATE_IDLE) {
+                abandon()
+            }
         }
     }
 
@@ -82,7 +112,9 @@ class AudioFocusController(
         custom = enabled
         if (enabled) {
             player.setAudioAttributes(attrs, false)
-            if (player.playWhenReady) requestFocus()
+            if (player.playWhenReady && player.playbackState != Player.STATE_IDLE && player.playbackState != Player.STATE_ENDED) {
+                requestFocus()
+            }
         } else {
             abandon()
             player.setAudioAttributes(attrs, true)
@@ -97,7 +129,7 @@ class AudioFocusController(
             .setOnAudioFocusChangeListener(focusListener)
             .build().also { request = it }
         hasFocus = AudioManagerCompat.requestAudioFocus(audioManager, req) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
-        if (!hasFocus) player.pause()
+        if (!hasFocus) pause()
     }
 
     private fun abandon() {
