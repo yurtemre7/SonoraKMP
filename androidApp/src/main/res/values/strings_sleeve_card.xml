@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sleeve_card_share_action">Share sleeve card</string>
+    <string name="sleeve_card_share_failed">Could not create sleeve card</string>
+</resources>

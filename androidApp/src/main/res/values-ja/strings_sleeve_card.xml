@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sleeve_card_share_action">スリーブカードを共有</string>
+    <string name="sleeve_card_share_failed">スリーブカードを作成できませんでした</string>
+</resources>
