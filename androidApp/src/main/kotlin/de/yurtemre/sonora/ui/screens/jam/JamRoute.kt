@@ -171,6 +171,7 @@ fun JamRoute(join: Boolean, host: JamSettings?, onBack: () -> Unit, onOpenPlayer
                 onTakeAux = vm::takeAux,
                 onCanAdd = vm::setGuestsCanAdd,
                 onCanControl = vm::setGuestsCanControl,
+                onAllowFetch = vm::setAllowGuestFetch,
                 onNewCode = vm::newCode,
                 onCommonGround = vm::setCommonGround,
                 onQueueCommon = vm::queueCommonGround,
@@ -237,11 +238,17 @@ private const val ACTION_REJOIN = "rejoin"
 private const val ACTION_RETRY = "retry"
 private const val ACTION_HOST = "host:"
 
-/** "host:<add>:<control>" with 1/0 flags. */
+/** "host:<add>:<control>:<fetch>" with 1/0 flags. */
 private fun hostAction(settings: JamSettings): String =
-    ACTION_HOST + (if (settings.guestsCanAdd) "1" else "0") + ":" + (if (settings.guestsCanControl) "1" else "0")
+    ACTION_HOST + (if (settings.guestsCanAdd) "1" else "0") + ":" +
+        (if (settings.guestsCanControl) "1" else "0") + ":" +
+        (if (settings.allowGuestFetch) "1" else "0")
 
 private fun hostSettingsOf(action: String): JamSettings {
     val flags = action.removePrefix(ACTION_HOST).split(':')
-    return JamSettings(guestsCanAdd = flags.getOrNull(0) == "1", guestsCanControl = flags.getOrNull(1) == "1")
+    return JamSettings(
+        guestsCanAdd = flags.getOrNull(0) == "1",
+        guestsCanControl = flags.getOrNull(1) == "1",
+        allowGuestFetch = flags.getOrNull(2) == "1",
+    )
 }

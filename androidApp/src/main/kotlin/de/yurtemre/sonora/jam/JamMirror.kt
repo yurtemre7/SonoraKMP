@@ -156,6 +156,19 @@ internal data class LocalView(val songId: Long?, val playing: Boolean, val posit
 internal class JamLibrary(private val library: () -> List<Song>) {
     private var source: List<Song>? = null
     private val cache = HashMap<JamSong, Song?>()
+    private val fetched = LinkedHashMap<JamSong, Song>()
+
+    fun putFetched(jamSong: JamSong, song: Song) {
+        fetched[jamSong] = song
+        cache.clear()
+    }
+
+    fun isFetched(jamSong: JamSong): Boolean = jamSong in fetched
+
+    fun clearFetched() {
+        fetched.clear()
+        cache.clear()
+    }
 
     fun songs(): List<Song> {
         val current = library()
@@ -163,10 +176,11 @@ internal class JamLibrary(private val library: () -> List<Song>) {
             source = current
             cache.clear()
         }
-        return current
+        return if (fetched.isEmpty()) current else current + fetched.values
     }
 
     fun match(song: JamSong): Song? {
+        fetched[song]?.let { return it }
         val all = songs()
         return cache.getOrPut(song) { JamSongMatcher.match(song, all) }
     }

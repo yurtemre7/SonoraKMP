@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="jam_perm_fetch">Stream missing songs to guests</string>
+    <string name="jam_perm_fetch_subtitle">Guests can temporarily fetch queue songs they don\'t have over the encrypted Jam connection</string>
+    <string name="jam_fetch_from_host">Fetch %1$s from host</string>
+    <string name="jam_fetching_from_host">Fetching from host…</string>
+    <string name="jam_fetched_temp">Temporary for this Jam</string>
+    <string name="jam_fetch_failed">Could not fetch — tap to retry</string>
+</resources>

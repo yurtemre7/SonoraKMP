@@ -42,6 +42,7 @@ class FakeJamControls : JamControls {
     override fun endJam() { calls += "endJam"; state.value = JamUiState.Idle }
     override fun setGuestsCanAdd(allowed: Boolean) { calls += "canAdd=$allowed" }
     override fun setGuestsCanControl(allowed: Boolean) { calls += "canControl=$allowed" }
+    override fun setAllowGuestFetch(allowed: Boolean) { calls += "allowFetch=$allowed" }
     override fun kick(guestId: String) { calls += "kick=$guestId" }
     override fun newCode() { calls += "newCode" }
     override fun setCommonGround(enabled: Boolean) { calls += "commonGround=$enabled" }
@@ -56,4 +57,5 @@ class FakeJamControls : JamControls {
     override fun requestNext() { calls += "next" }
     override fun requestPrevious() { calls += "previous" }
     override fun requestAdd(songs: List<Song>): Int { added += songs; return songs.size }
+    override fun requestFetch(song: de.yurtemre.sonora.shared.jam.JamSong): Boolean { calls += "fetch=${song.title}"; return true }
 }

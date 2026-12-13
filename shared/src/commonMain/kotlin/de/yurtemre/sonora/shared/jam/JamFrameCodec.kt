@@ -22,6 +22,9 @@ object JamFrameCodec {
     private const val T_ADD_MANY = 9
     private const val T_COMMON_HASHES = 10
     private const val T_COMMON_RESULT = 11
+    private const val T_FETCH_REQUEST = 12
+    private const val T_FETCH_CHUNK = 13
+    private const val T_FETCH_ERROR = 14
 
     @Serializable private class AddP(val song: JamSong)
     @Serializable private class AddManyP(val songs: List<JamSong>)
@@ -32,6 +35,15 @@ object JamFrameCodec {
     @Serializable private class CommonHashesP(val hashes: List<String>)
     @Serializable private class CommonResultP(val participants: Int, val hashes: List<String>)
     @Serializable private class WelcomeP(val guestId: String, val reconnectKey: String)
+    @Serializable private class FetchRequestP(val song: JamSong)
+    @Serializable private class FetchChunkP(
+        val song: JamSong,
+        val chunkIndex: Int,
+        val totalChunks: Int,
+        val extension: String,
+        val dataBase64: String,
+    )
+    @Serializable private class FetchErrorP(val song: JamSong, val reason: String)
 
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
@@ -50,6 +62,12 @@ object JamFrameCodec {
             is JamCommonHashes -> T_COMMON_HASHES to json.encodeToString(CommonHashesP.serializer(), CommonHashesP(frame.hashes))
             is JamCommonResult ->
                 T_COMMON_RESULT to json.encodeToString(CommonResultP.serializer(), CommonResultP(frame.participants, frame.hashes))
+            is JamFetchRequest -> T_FETCH_REQUEST to json.encodeToString(FetchRequestP.serializer(), FetchRequestP(frame.song))
+            is JamFetchChunk -> T_FETCH_CHUNK to json.encodeToString(
+                FetchChunkP.serializer(),
+                FetchChunkP(frame.song, frame.chunkIndex, frame.totalChunks, frame.extension, frame.dataBase64),
+            )
+            is JamFetchError -> T_FETCH_ERROR to json.encodeToString(FetchErrorP.serializer(), FetchErrorP(frame.song, frame.reason))
         }
         val payload = text.encodeToByteArray()
         checkLength(payload.size)
@@ -90,6 +108,7 @@ object JamFrameCodec {
                 T_PING -> json.decodeFromString(PingP.serializer(), text).let { Ping(it.id, it.sentMs) }
                 T_PONG -> json.decodeFromString(PongP.serializer(), text).let { Pong(it.id, it.sentMs, it.hostMs) }
                 T_END -> JamEnd(json.decodeFromString(EndP.serializer(), text).reason)
+                T_WELCOME -> json.decodeFromString(WelcomeP.serializer(), text).let { JamWelcome(it.guestId, it.reconnectKey) }
                 T_ADD_MANY -> json.decodeFromString(AddManyP.serializer(), text).songs.let { songs ->
                     if (songs.size > MAX_ADD_BATCH) throw DeviceSyncProtocolException("Too many songs in one jam add: ${songs.size}")
                     JamAddManyRequest(songs)
@@ -98,7 +117,16 @@ object JamFrameCodec {
                 T_COMMON_RESULT -> json.decodeFromString(CommonResultP.serializer(), text).let {
                     JamCommonResult(it.participants.coerceIn(0, MAX_GUESTS + 1), checkHashes(it.hashes))
                 }
-                else -> json.decodeFromString(WelcomeP.serializer(), text).let { JamWelcome(it.guestId, it.reconnectKey) }
+                T_FETCH_REQUEST -> JamFetchRequest(json.decodeFromString(FetchRequestP.serializer(), text).song)
+                T_FETCH_CHUNK -> json.decodeFromString(FetchChunkP.serializer(), text).let {
+                    if (it.totalChunks !in 1..MAX_FETCH_CHUNKS || it.chunkIndex !in 0 until it.totalChunks) {
+                        throw DeviceSyncProtocolException("Invalid jam fetch chunk bounds: ${it.chunkIndex}/${it.totalChunks}")
+                    }
+                    val safeExt = it.extension.lowercase().filter { c -> c.isLetterOrDigit() }.take(8).ifEmpty { "audio" }
+                    JamFetchChunk(it.song, it.chunkIndex, it.totalChunks, safeExt, it.dataBase64)
+                }
+                T_FETCH_ERROR -> json.decodeFromString(FetchErrorP.serializer(), text).let { JamFetchError(it.song, it.reason) }
+                else -> throw DeviceSyncProtocolException("Unknown jam frame type $type")
             }
         } catch (e: SerializationException) {
             throw DeviceSyncProtocolException("Malformed jam payload: ${e.message}")
@@ -114,7 +142,7 @@ object JamFrameCodec {
     }
 
     private fun checkType(type: Int) {
-        if (type !in T_HELLO..T_COMMON_RESULT) throw DeviceSyncProtocolException("Unknown jam frame type $type")
+        if (type !in T_HELLO..T_FETCH_ERROR) throw DeviceSyncProtocolException("Unknown jam frame type $type")
     }
 
     private fun checkLength(length: Int) {

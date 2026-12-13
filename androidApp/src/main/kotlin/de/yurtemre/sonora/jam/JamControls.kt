@@ -30,6 +30,8 @@ interface JamControls {
     fun endJam()
     fun setGuestsCanAdd(allowed: Boolean)
     fun setGuestsCanControl(allowed: Boolean)
+    /** Host: allow guests to fetch missing queue songs temporarily over the encrypted Jam channel. */
+    fun setAllowGuestFetch(allowed: Boolean) {}
     fun kick(guestId: String)
 
     /** Host: hand queue control (add songs, play, pause, skip) to [guestId]; a previous holder loses it. */
@@ -57,4 +59,7 @@ interface JamControls {
     fun requestPrevious()
     /** Sends [songs] to the host (in batches, up to the Jam queue cap); returns how many were sent. */
     fun requestAdd(songs: List<Song>): Int
+
+    /** Guest: request the host to stream a missing [song] temporarily for this Jam. */
+    fun requestFetch(song: de.yurtemre.sonora.shared.jam.JamSong): Boolean = false
 }
