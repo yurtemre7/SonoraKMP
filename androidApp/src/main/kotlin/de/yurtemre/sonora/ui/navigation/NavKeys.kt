@@ -83,6 +83,7 @@ enum class LibraryTab { Songs, Albums, Artists, Playlists;
 @Serializable data object Changelog : NavKey
 @Serializable data object Licenses : NavKey
 @Serializable data object DebugCaches : NavKey
+@Serializable data object DrivingMode : NavKey
 
 /** Album key for [song], matching what `AlbumGrouper.find` resolves (album artist, else first parsed artist). */
 fun albumKeyOf(song: de.yurtemre.sonora.shared.model.Song): Album =

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="driving_mode_title">Driving mode</string>
+    <string name="driving_mode_open">Open driving mode</string>
+    <string name="driving_mode_exit">Exit driving mode</string>
+    <string name="driving_mode_keep_screen_on">Keep screen on</string>
+    <string name="driving_mode_nothing_playing">Nothing playing</string>
+</resources>

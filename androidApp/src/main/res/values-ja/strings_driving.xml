@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="driving_mode_title">ドライブモード</string>
+    <string name="driving_mode_open">ドライブモードを開く</string>
+    <string name="driving_mode_exit">ドライブモードを終了</string>
+    <string name="driving_mode_keep_screen_on">画面をオンに保つ</string>
+    <string name="driving_mode_nothing_playing">再生中の曲はありません</string>
+</resources>
