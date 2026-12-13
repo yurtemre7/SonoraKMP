@@ -128,6 +128,7 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
     private lateinit var positionMemory: PositionMemory
     private lateinit var widget: WidgetUpdater
     private lateinit var sleepTimer: SleepTimer
+    private lateinit var abLoop: AbLoopController
     private var session: MediaLibrarySession? = null
     private var settings = AppSettings()
     private var songIndexState: StateFlow<Map<Long, Song>?> = MutableStateFlow(null)
@@ -262,6 +263,7 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
             active = { !mirroring },
         )
         fader = TransitionFader(exo, player.volumes, scope)
+        abLoop = AbLoopController(exo, currentSongId = { queue.state.value.currentEntry?.songId }, onChanged = ::publishExtras)
         // Output profiles overlay the global settings; effects and crossfeed follow the overlaid flow.
         outputs = OutputProfileController(
             this, settingsRepo.settings, outputRepo, scope,
@@ -415,6 +417,7 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
         positionMemory.release()
         widget.markStopped()
         sleepTimer.release()
+        abLoop.release()
         recorder.release()
         crossfade.release()
         fader.stop()
@@ -646,6 +649,10 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
             )
             C.SET_MIRROR_RATE -> mirrorMode.setRate(a.getFloat(C.ARG_VALUE, 1f), a.getFloat(C.ARG_PITCH, 1f))
             C.END_MIRROR -> endMirror(C.decodeQueue(a.getString(C.ARG_QUEUE_JSON)), a.getLong(C.ARG_POSITION))
+            C.AB_LOOP_SET_A -> if (!mirroring) abLoop.setPointA(if (a.containsKey(C.ARG_POSITION)) a.getLong(C.ARG_POSITION) else null)
+            C.AB_LOOP_SET_B -> if (!mirroring) abLoop.setPointB(if (a.containsKey(C.ARG_POSITION)) a.getLong(C.ARG_POSITION) else null)
+            C.AB_LOOP_SET_RANGE -> if (!mirroring) abLoop.setRange(a.getLong(C.ARG_START_MS), a.getLong(C.ARG_END_MS))
+            C.AB_LOOP_CLEAR -> abLoop.clear()
         }
     }
 
@@ -696,6 +703,7 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
      */
     private fun closePlayer() {
         sleepTimer.stop()
+        abLoop.clear()
         val stop = {
             player.pauseImmediately()
             queue.setQueue(queue.state.value.cleared(), 0, playWhenReady = false)
@@ -722,6 +730,7 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
         if (starting) {
             userLoaded = true
             sleepTimer.stop()
+            abLoop.clear()
         }
         val edit = mirrorEdit(queue.state.value, queue.latestState, mirroring, ids, index, positionMs, play, repeatOne)
         mirrorMode.begin {
@@ -768,7 +777,7 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
             C.toBundle(
                 C.Extras(
                     sleepTimer.uiState.value, effects.isEqualizerSupported.value, effects.eqInfo.value,
-                    lastError, systemPauses, effects.isParametricEqActive.value,
+                    lastError, systemPauses, effects.isParametricEqActive.value, abLoop.state,
                 ),
             ),
         )

@@ -1,5 +1,6 @@
 package de.yurtemre.sonora.playback.api
 
+import de.yurtemre.sonora.shared.audio.AbLoopState
 import de.yurtemre.sonora.shared.model.EqMode
 import de.yurtemre.sonora.shared.model.MfxPreset
 import de.yurtemre.sonora.shared.model.RepeatMode
@@ -34,6 +35,8 @@ data class PlayerUiState(
      * the position in the file is `clipStartMs + position` (cue editor, D-82).
      */
     val clipStartMs: Long = 0,
+    /** Active or pending A–B section repeat for the current song, or null when off. */
+    val abLoop: AbLoopState? = null,
 )
 
 data class QueueItemUi(val entryUid: Long, val song: Song)

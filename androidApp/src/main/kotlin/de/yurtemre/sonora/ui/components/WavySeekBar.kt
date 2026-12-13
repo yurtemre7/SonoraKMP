@@ -83,6 +83,7 @@ fun WavySeekBar(
     style: SeekbarStyle = LocalDisplayPrefs.current.seekbarStyle,
     markers: List<NoteTick> = emptyList(),
     onMarkerClick: (Long) -> Unit = {},
+    loopRange: Pair<Float, Float?>? = null,
 ) {
     val flat = style == SeekbarStyle.Flat
     val reduceMotion = LocalReduceMotion.current || flat
@@ -129,6 +130,7 @@ fun WavySeekBar(
         // Not secondaryContainer: in Sleeve that is Label yellow, reserved for small fills (DESIGN §2).
         inactiveTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
     )
+    val loopColor = MaterialTheme.colorScheme.tertiary
     val active = pressed || dragged
     val waving = isPlaying && !active && !reduceMotion
     val density = LocalDensity.current
@@ -176,6 +178,38 @@ fun WavySeekBar(
                         wavelength = WavyProgressIndicatorDefaults.LinearDeterminateWavelength,
                         waveSpeed = if (reduceMotion) 0.dp else WavyProgressIndicatorDefaults.LinearDeterminateWavelength / 2,
                     )
+                    if (loopRange != null) {
+                        Canvas(Modifier.fillMaxWidth().height(ThumbSize.height)) {
+                            val inset = ThumbSize.width.toPx() / 2f
+                            val usable = (size.width - 2f * inset).coerceAtLeast(1f)
+                            val ax = inset + loopRange.first.coerceIn(0f, 1f) * usable
+                            val bx = loopRange.second?.let { inset + it.coerceIn(0f, 1f) * usable }
+                            val pinW = 2.5.dp.toPx()
+                            val pinH = 22.dp.toPx()
+                            val pinTop = (size.height - pinH) / 2f
+                            if (bx != null && bx > ax) {
+                                val bandH = 12.dp.toPx()
+                                drawRoundRect(
+                                    color = loopColor.copy(alpha = 0.25f),
+                                    topLeft = Offset(ax, (size.height - bandH) / 2f),
+                                    size = androidx.compose.ui.geometry.Size(bx - ax, bandH),
+                                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(bandH / 2f),
+                                )
+                                drawRoundRect(
+                                    color = loopColor,
+                                    topLeft = Offset(bx - pinW / 2f, pinTop),
+                                    size = androidx.compose.ui.geometry.Size(pinW, pinH),
+                                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(pinW / 2f),
+                                )
+                            }
+                            drawRoundRect(
+                                color = loopColor,
+                                topLeft = Offset(ax - pinW / 2f, pinTop),
+                                size = androidx.compose.ui.geometry.Size(pinW, pinH),
+                                cornerRadius = androidx.compose.ui.geometry.CornerRadius(pinW / 2f),
+                            )
+                        }
+                    }
                 }
             },
         )
