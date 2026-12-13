@@ -4,8 +4,17 @@ import de.yurtemre.sonora.jam.ranNow
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.ui.graphics.toArgb
+import de.yurtemre.sonora.platform.SleeveCardContent
+import de.yurtemre.sonora.platform.SleeveCardShare
+import de.yurtemre.sonora.platform.SleeveCardStyle
+import de.yurtemre.sonora.shared.library.DurationFormat
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -145,6 +154,40 @@ fun SongActionsHost(
             }
         }
     }
+    val cs = MaterialTheme.colorScheme
+    val brand = resources.getString(R.string.app_title)
+    val sleeveCardAction = SongSheetAction(
+        label = resources.getString(R.string.sleeve_card_share_action),
+        icon = Icons.Rounded.Image,
+    ) {
+        val ext = song.filePath.substringAfterLast('.', "").uppercase()
+        val meta = listOfNotNull(
+            ext.takeIf { it.isNotEmpty() },
+            song.year?.takeIf { it > 0 }?.toString(),
+            DurationFormat.position(song.durationMs),
+        ).joinToString(" · ")
+        val card = SleeveCardContent(
+            title = song.title,
+            artist = song.artist,
+            album = song.album,
+            metaLine = meta,
+            artworkPath = song.artworkPath,
+        )
+        val style = SleeveCardStyle(
+            background = cs.surfaceContainerHigh.toArgb(),
+            surface = cs.surfaceContainerHighest.toArgb(),
+            foreground = cs.onSurface.toArgb(),
+            accent = cs.onSurfaceVariant.toArgb(),
+            brand = brand,
+        )
+        scope.launch(NonCancellable) {
+            val ok = withContext(Dispatchers.IO) { SleeveCardShare.share(context, card, style) }
+            if (!ok) {
+                snackbarHostState.currentSnackbarData?.dismiss()
+                snackbarHostState.showSnackbar(resources.getString(R.string.sleeve_card_share_failed))
+            }
+        }
+    }
     // Optimistic favourite state; resynced when the repository emits.
     var favOverride by remember(song.id, favMap) { mutableStateOf<Boolean?>(null) }
     val isFavorite = favOverride ?: favMap?.containsKey(song.id) ?: song.isFavorite
@@ -192,7 +235,7 @@ fun SongActionsHost(
             },
             extraActions = onSelect?.let { sel ->
                 listOf(SongSheetAction(selectLabel, androidx.compose.material.icons.Icons.Rounded.CheckCircle) { sel(song) })
-            }.orEmpty() + moodAction + hideAction + extraActions(song),
+            }.orEmpty() + moodAction + sleeveCardAction + hideAction + extraActions(song),
         )
         SongActionsState.Mode.Playlist -> PlaylistSelectorSheetHost(
             songIds = listOf(song.id),
