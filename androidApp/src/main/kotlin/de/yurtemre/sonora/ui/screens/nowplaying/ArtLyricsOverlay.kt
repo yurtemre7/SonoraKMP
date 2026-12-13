@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -59,7 +60,9 @@ fun ArtLyricsOverlay(song: Song, positionMs: () -> Long, modifier: Modifier = Mo
     val store = org.koin.compose.koinInject<de.yurtemre.sonora.shared.scan.FetchedLyricsStore>()
     val load by produceState<ArtLyricsLoad>(ArtLyricsLoad.Loading, song.id, song.filePath) {
         value = ArtLyricsLoad.Loading
-        val loaded = withContext(Dispatchers.IO) { LyricsLocator.load(song.filePath) ?: store.load(song.filePath) }
+        val loaded = withContext(Dispatchers.IO) {
+            runCatching { LyricsLocator.load(song.filePath) ?: store.load(song.filePath) }.getOrNull()
+        }
         value = if (loaded == null) ArtLyricsLoad.None else ArtLyricsLoad.Loaded(loaded)
     }
     Box(modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)), contentAlignment = Alignment.Center) {
@@ -75,7 +78,9 @@ fun ArtLyricsOverlay(song: Song, positionMs: () -> Long, modifier: Modifier = Mo
             is ArtLyricsLoad.Loaded -> {
                 val synced = l.lyrics.takeIf { it.isSynchronized && it.lines.isNotEmpty() }
                 if (synced != null) {
-                    LiveLines(synced, positionMs)
+                    key(song.id, song.filePath) {
+                        LiveLines(synced, positionMs)
+                    }
                 } else {
                     Text(
                         stringResource(if (l.lyrics.lines.isEmpty()) R.string.lyrics_empty_title else R.string.np_lyrics_art_plain),
@@ -122,7 +127,7 @@ private fun LiveLines(lyrics: Lyrics, positionMs: () -> Long) {
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                if (index >= 0) lines[index].text.ifBlank { "♪" } else "♪",
+                lines.getOrNull(index)?.text?.ifBlank { "♪" } ?: "♪",
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
                 color = Color.White,
