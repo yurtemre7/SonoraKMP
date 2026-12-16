@@ -61,6 +61,7 @@ import de.yurtemre.sonora.shared.model.CornerColors
 import de.yurtemre.sonora.shared.model.CornerPalette
 import de.yurtemre.sonora.shared.model.PlayerBackdrop
 import de.yurtemre.sonora.ui.theme.LocalReduceMotion
+import de.yurtemre.sonora.ui.theme.LocalSleeveExtras
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.max
@@ -301,10 +302,11 @@ private val BLOB_FX = intArrayOf(1, 2, 3, 2)
 private val BLOB_FY = intArrayOf(2, 1, 2, 3)
 private val BLOB_PHASE = floatArrayOf(0f, 1.7f, 3.1f, 4.4f)
 
-/** The cover in two colours (darkest corner for shadows, brightest for highlights), blurred 24dp, scrim >= 0.7. */
+/** The cover in two theme-following colours (see [DuotoneMath]), blurred 24dp, scrim >= 0.7. */
 @Composable
 private fun DuotoneLayer(path: String, palette: CornerPalette) {
-    val filter = remember(palette) { duotoneFilter(palette) }
+    val dark = LocalSleeveExtras.current.isDark
+    val filter = remember(palette, dark) { duotoneFilter(palette, dark) }
     Cover(path, Modifier.fillMaxSize(), blur = 24.dp, colorFilter = filter)
     Scrim(max(0.7f, rememberScrimAlpha(palette)))
 }
@@ -398,13 +400,31 @@ internal fun DrawScope.drawCorners(image: ImageBitmap, alpha: Float = 1f, colorF
     }
 }
 
-/** Greyscale, then shadows -> darkest corner and highlights -> brightest corner. */
-private fun duotoneFilter(p: CornerPalette): ColorFilter {
-    val corners = listOf(p.topStart, p.topEnd, p.bottomStart, p.bottomEnd).map { Color(it) }
-    val dark = lerp(corners.minBy { it.luminance() }, Color.Black, 0.25f)
-    val light = lerp(corners.maxBy { it.luminance() }, Color.White, 0.15f)
+/**
+ * The two colours a Duotone cover is mapped to: the darkest and brightest of the four cover corners, both pulled toward
+ * the theme's background side so the image never leaves the corner range the scrim is solved for. Dark theme: shadows
+ * toward black, highlights slightly toward black. Light theme: shadows toward white, highlights slightly toward white.
+ */
+internal object DuotoneMath {
+    private const val SHADOW_PULL = 0.25f
+    private const val LIGHT_SHADOW_PULL = 0.35f
+    private const val HIGHLIGHT_PULL = 0.15f
+
+    /** (shadow, highlight) for [palette] in the resolved theme, [dark] or light. */
+    fun endpoints(palette: CornerPalette, dark: Boolean): Pair<Color, Color> {
+        val corners = listOf(palette.topStart, palette.topEnd, palette.bottomStart, palette.bottomEnd).map { Color(it or 0xFF000000.toInt()) }
+        val darkest = corners.minBy { it.luminance() }
+        val brightest = corners.maxBy { it.luminance() }
+        val pull = if (dark) Color.Black else Color.White
+        return lerp(darkest, pull, if (dark) SHADOW_PULL else LIGHT_SHADOW_PULL) to lerp(brightest, pull, HIGHLIGHT_PULL)
+    }
+}
+
+/** Greyscale, then shadows -> [DuotoneMath] shadow colour and highlights -> its highlight colour. */
+private fun duotoneFilter(p: CornerPalette, dark: Boolean): ColorFilter {
+    val (shadow, highlight) = DuotoneMath.endpoints(p, dark)
     fun row(d: Float, l: Float) = floatArrayOf((l - d) * 0.2126f, (l - d) * 0.7152f, (l - d) * 0.0722f, 0f, d * 255f)
-    val values = row(dark.red, light.red) + row(dark.green, light.green) + row(dark.blue, light.blue) +
+    val values = row(shadow.red, highlight.red) + row(shadow.green, highlight.green) + row(shadow.blue, highlight.blue) +
         floatArrayOf(0f, 0f, 0f, 1f, 0f)
     return ColorFilter.colorMatrix(ColorMatrix(values))
 }

@@ -25,7 +25,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -40,11 +39,12 @@ import de.yurtemre.sonora.shared.model.Lyrics
 import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.shared.scan.LyricsLocator
 import de.yurtemre.sonora.ui.theme.LocalReduceMotion
+import de.yurtemre.sonora.ui.theme.ThemeContrast
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Lyrics shown over the cover (first tap on Lyrics): the cover dimmed under the previous / current / next line of
+ * Lyrics shown over the cover (first tap on Lyrics): the cover veiled in the theme surface under the previous / current / next line of
  * synced lyrics. Fills its parent (the sleeve) and takes no touches, so swiping to skip and tapping for immersive
  * still reach the cover below. Songs without synced lyrics get a one-line note instead. [positionMs] is read lazily
  * so position ticks only recompose when the active line changes.
@@ -65,13 +65,19 @@ fun ArtLyricsOverlay(song: Song, positionMs: () -> Long, modifier: Modifier = Mo
         }
         value = if (loaded == null) ArtLyricsLoad.None else ArtLyricsLoad.Loaded(loaded)
     }
-    Box(modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)), contentAlignment = Alignment.Center) {
+    // The veil is the theme surface (light in light mode, dark in dark mode, true black on AMOLED) at the opacity
+    // that keeps the dimmest text at 4.5:1 over any cover; the text is the theme's own onSurface colours.
+    val cs = MaterialTheme.colorScheme
+    val veil = remember(cs.surface, cs.onSurface, cs.onSurfaceVariant) {
+        ThemeContrast.veilAlpha(cs.surface, listOf(cs.onSurface, cs.onSurfaceVariant))
+    }
+    Box(modifier.fillMaxSize().background(cs.surface.copy(alpha = veil)), contentAlignment = Alignment.Center) {
         when (val l = load) {
             ArtLyricsLoad.Loading -> Unit
             ArtLyricsLoad.None -> Text(
                 stringResource(R.string.lyrics_empty_title),
                 style = MaterialTheme.typography.titleMedium,
-                color = Color.White.copy(alpha = 0.85f),
+                color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(24.dp),
             )
@@ -85,7 +91,7 @@ fun ArtLyricsOverlay(song: Song, positionMs: () -> Long, modifier: Modifier = Mo
                     Text(
                         stringResource(if (l.lyrics.lines.isEmpty()) R.string.lyrics_empty_title else R.string.np_lyrics_art_plain),
                         style = MaterialTheme.typography.titleMedium,
-                        color = Color.White.copy(alpha = 0.85f),
+                        color = MaterialTheme.colorScheme.onSurface,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.padding(24.dp),
                     )
@@ -121,7 +127,7 @@ private fun LiveLines(lyrics: Lyrics, positionMs: () -> Long) {
             Text(
                 lines.getOrNull(index - 1)?.text.orEmpty(),
                 style = MaterialTheme.typography.titleMedium,
-                color = Color.White.copy(alpha = 0.6f),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -130,7 +136,7 @@ private fun LiveLines(lyrics: Lyrics, positionMs: () -> Long) {
                 lines.getOrNull(index)?.text?.ifBlank { "♪" } ?: "♪",
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
-                color = Color.White,
+                color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center,
                 maxLines = 4,
                 overflow = TextOverflow.Ellipsis,
@@ -140,7 +146,7 @@ private fun LiveLines(lyrics: Lyrics, positionMs: () -> Long) {
                 Text(
                     sub,
                     style = MaterialTheme.typography.titleSmall,
-                    color = Color.White.copy(alpha = 0.78f),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -149,7 +155,7 @@ private fun LiveLines(lyrics: Lyrics, positionMs: () -> Long) {
             Text(
                 lines.getOrNull(index + 1)?.text.orEmpty(),
                 style = MaterialTheme.typography.titleMedium,
-                color = Color.White.copy(alpha = 0.6f),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,

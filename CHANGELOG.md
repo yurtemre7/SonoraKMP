@@ -15,6 +15,7 @@ All notable changes to SonoraKMP. Generated from Conventional Commits.
 
 ### Fixes
 
+- **ui:** The app now follows the Appearance setting everywhere: lyrics on the cover use the theme surface and text colours, Duotone backdrops follow light and dark, status and navigation bar icons match the app theme instead of the system's, the alarm screen uses your theme, and placeholder sleeves, artist initials, colour swatch ticks and the square widget cover keep readable contrast
 - **player:** Readable cover-led Now Playing styles in the light theme: buttons and the seek track are translucent glass over the cover, Split tone fades into its colour without a hard edge, and the status bar icons stay light over the cover
 - **ui:** True-black AMOLED dark mode overrides (`surfaceVariant`, `surfaceTint`, neutral dynamic AMOLED) and a battery-saving note for OLED displays
 - **release:** Sort generated changelogs newest first with commit dates

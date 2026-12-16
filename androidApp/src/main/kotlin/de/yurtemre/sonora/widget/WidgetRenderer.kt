@@ -33,7 +33,7 @@ object WidgetRenderer {
     // Square widget cover: longest side in px (ARGB ≈ 700 KB at most, under the binder limit).
     private const val COVER_MAX_PX = 420f
     private const val SQUARE_DEFAULT_DP = 160
-    private const val COVER_SCRIM_COLOR = 0x73000000
+    private const val COVER_SCRIM_COLOR = 0x99000000.toInt()
 
     private val executor = Executors.newSingleThreadExecutor()
 

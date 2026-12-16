@@ -11,7 +11,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -20,6 +19,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import de.yurtemre.sonora.R
 import de.yurtemre.sonora.ui.theme.SonoraTheme
+import de.yurtemre.sonora.ui.theme.ThemeContrast
 import de.yurtemre.sonora.ui.theme.sleeveStyle
 
 /** Cookie9Sided avatar; without an image it is a flat fill with the artist's initial (DESIGN §3). */
@@ -40,7 +40,7 @@ fun ArtistAvatar(
             contentAlignment = Alignment.Center,
         ) {
             val sp = with(LocalDensity.current) { (minOf(maxWidth, maxHeight) * 0.42f).toSp().value.toInt().coerceIn(12, 96) }
-            Text(initial, color = Color.White, style = sleeveStyle(sp, sp, 800, 75f))
+            Text(initial, color = ThemeContrast.onColorFor(fill), style = sleeveStyle(sp, sp, 800, 75f))
         }
         return
     }
