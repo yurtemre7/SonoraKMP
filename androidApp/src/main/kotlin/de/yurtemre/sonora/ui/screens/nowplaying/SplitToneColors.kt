@@ -11,7 +11,7 @@ internal data class SplitToneColors(val tone: Int, val onTone: Int)
 
 /**
  * Pure colour maths for the Split tone style. The tone is the cover's bottom edge (average of the two bottom
- * corners, the part the fade starts from) pulled towards black into a dark, muted version; a cover with a very
+ * corners, the part the fade starts from) lightly pulled towards black (just enough to give the text its contrast and to keep the join with the cover seamless); a cover with a very
  * light bottom edge keeps a light tone instead. The text is white or near-black, whichever has the higher WCAG
  * contrast on the tone, which is always at least 4.5:1 (the two contrasts cross at about 4.58:1).
  */
@@ -19,7 +19,7 @@ internal object SplitToneMath {
     const val LIGHT_TEXT = 0xFFFFFFFF.toInt()
     const val DARK_TEXT = 0xFF111114.toInt()
     private const val FALLBACK = 0xFF1B1B20.toInt()
-    private const val DARKEN = 0.45f
+    private const val DARKEN = 0.22f
     private const val LIGHT_COVER_LUMINANCE = 0.5
 
     fun colors(palette: CornerPalette?, seed: Int?): SplitToneColors {

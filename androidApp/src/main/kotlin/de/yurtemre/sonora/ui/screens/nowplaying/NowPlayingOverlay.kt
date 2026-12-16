@@ -28,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
@@ -168,6 +169,10 @@ fun NowPlayingOverlay(
         // Cover-led styles (Poster, Cinema, Magazine, Spotlight, Split tone, Polaroid) paint the cover behind the header and controls, which turn light.
         val coverMode = if (song != null && view == NowPlayingView.Player) coverMode(style, maxWidth > maxHeight) else CoverMode.None
         if (song != null && coverMode != CoverMode.None) CoverLayer(song, coverMode, isPlaying = state.isPlaying)
+        val navLight = if (song != null && coverMode == CoverMode.SplitTone) {
+            SplitToneMath.luminance(rememberSplitTone(song).second.toArgb()) > 0.5
+        } else true
+        CoverSystemBars(coverMode != CoverMode.None, lightNavIcons = navLight)
         OnCoverTheme(coverMode != CoverMode.None) {
         Column(Modifier.fillMaxSize().then(dragModifier).safeDrawingPadding()) {
             Row(

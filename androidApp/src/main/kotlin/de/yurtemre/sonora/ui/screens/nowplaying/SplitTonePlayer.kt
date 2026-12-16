@@ -44,16 +44,34 @@ internal fun rememberSplitTone(song: Song): Pair<Color, Color> {
     return tone to onTone
 }
 
-/** Split tone cover: the top scrim of Poster, then the lower 55% fades into the solid [rememberSplitTone] colour. */
+/** Where the fade into the tone starts and ends, as fractions of the screen height; the cover ends below [FADE_END]. */
+private const val FADE_START = 0.38f
+private const val FADE_END = 0.68f
+private const val COVER_FRACTION = 0.74f
+
+/** Eased (smoothstep) gradient stops from transparent to the solid [tone], so the fade has no visible edge. */
+internal fun splitToneFadeStops(tone: Color): Array<Pair<Float, Color>> {
+    val steps = 8
+    return Array(steps + 1) { i ->
+        val t = i / steps.toFloat()
+        val eased = t * t * (3f - 2f * t)
+        (FADE_START + (FADE_END - FADE_START) * t) to tone.copy(alpha = eased)
+    }
+}
+
+/**
+ * Split tone cover: the top scrim of Poster, then the cover eases into the solid [rememberSplitTone] colour. The fade
+ * is fully opaque before the cover ends, so the join is invisible.
+ */
 @Composable
 internal fun SplitToneLayer(song: Song) {
     val (tone, _) = rememberSplitTone(song)
     Box(Modifier.fillMaxSize().background(tone)) {
-        FullBleedCover(song, Modifier.fillMaxHeight(0.62f).align(Alignment.TopCenter))
+        FullBleedCover(song, Modifier.fillMaxHeight(COVER_FRACTION).align(Alignment.TopCenter))
         EdgeScrim(top = true, heightFraction = 0.22f, strong = 0.55f)
         Box(
-            Modifier.fillMaxWidth().fillMaxHeight(0.55f).align(Alignment.BottomCenter).background(
-                Brush.verticalGradient(0f to tone.copy(alpha = 0f), 0.4f to tone.copy(alpha = 0.9f), 0.62f to tone),
+            Modifier.fillMaxSize().background(
+                Brush.verticalGradient(*splitToneFadeStops(tone)),
             ),
         )
     }
