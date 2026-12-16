@@ -8,6 +8,7 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
 import kotlin.random.Random
 import kotlin.test.Test
@@ -92,10 +93,43 @@ class OnlineClientTest {
 
     @Test fun sameHostRequestsAreSpacedByTheMinimumInterval() = runTest {
         val c = client()
-        repeat(3) { c.get(OnlineFeature.Lyrics, "https://lrclib.net/api/get?n=$it") }
+        repeat(3) { c.get(OnlineFeature.Lyrics, "https://lyrics.example/api/get?n=$it") }
         assertEquals(3, seen.size)
         assertTrue(seen[1].atMs - seen[0].atMs >= 1_000)
         assertTrue(seen[2].atMs - seen[1].atMs >= 1_000)
+    }
+
+    @Test fun lrclibAllowsTenConcurrentRequestsAtATime() = runTest {
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val allTenInFlight = kotlinx.coroutines.CompletableDeferred<Unit>()
+        var inFlight = 0
+        var maxObserved = 0
+        val settings = AppSettings(onlineFeaturesEnabled = true)
+            .let { it.copy(onlineFeatureFlags = it.onlineFeatureFlags + (OnlineFeature.Lyrics to true)) }
+        val engine = MockEngine { req ->
+            inFlight++
+            if (inFlight > maxObserved) maxObserved = inFlight
+            if (inFlight == OnlineClient.LRCLIB_MAX_CONCURRENCY) allTenInFlight.complete(Unit)
+            gate.await()
+            inFlight--
+            respond("ok-${req.url.encodedQuery}", HttpStatusCode.OK)
+        }
+        val online = OnlineClient(
+            http = HttpClient(engine),
+            gate = OnlineGate { settings.allowsOnline(it) },
+            clock = clock,
+            versionName = "1.2.3+1",
+            delayFn = { ms -> now += ms },
+        )
+        val jobs = (1..15).map { i ->
+            async { online.get(OnlineFeature.Lyrics, "https://lrclib.net/api/get?n=$i") }
+        }
+        allTenInFlight.await()
+        assertEquals(10, inFlight)
+        assertEquals(10, maxObserved)
+        gate.complete(Unit)
+        jobs.forEach { assertEquals(200, it.await().status) }
+        assertEquals(10, maxObserved)
     }
 
     @Test fun musicBrainzAndCoverArtArchiveShareOneBudget() = runTest {

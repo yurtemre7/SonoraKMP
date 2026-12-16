@@ -33,9 +33,12 @@ class FileResponseCache(private val dir: File) : ResponseCache {
         try {
             dir.mkdirs()
             val f = fileFor(key)
-            val tmp = File(dir, f.name + ".tmp")
+            val tmp = File(dir, "${f.name}.${Thread.currentThread().id}.tmp")
             tmp.writeText("${value.expiresAtMs}\n${value.status}\n${value.body}")
-            if (!tmp.renameTo(f)) { f.delete(); tmp.renameTo(f) }
+            if (!tmp.renameTo(f)) {
+                f.delete()
+                if (!tmp.renameTo(f)) tmp.delete()
+            }
         } catch (e: Exception) {
             // cache is best effort
         }

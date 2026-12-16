@@ -168,7 +168,7 @@ class BatchLyricsFetcherTest {
             allowed.set(false) // turn off gate after first song
             HttpStatusCode.OK to syncedTrackJson("[00:01.00]First")
         }
-        val fetcher = BatchLyricsFetcher(lrclib, store, io = Dispatchers.IO)
+        val fetcher = BatchLyricsFetcher(lrclib, store, io = Dispatchers.IO, concurrency = 1)
         val songs = listOf(song(1, title = "One"), song(2, title = "Two"), song(3, title = "Three"))
 
         fetcher.start(songs)
@@ -201,7 +201,7 @@ class BatchLyricsFetcherTest {
             }
             HttpStatusCode.OK to syncedTrackJson("[00:01.00]$track")
         }
-        val fetcher = BatchLyricsFetcher(lrclib, store, io = Dispatchers.IO)
+        val fetcher = BatchLyricsFetcher(lrclib, store, io = Dispatchers.IO, concurrency = 1)
         val songs = listOf(song(1, title = "One"), song(2, title = "Two"), song(3, title = "Three"))
 
         fetcher.start(songs)
@@ -221,6 +221,45 @@ class BatchLyricsFetcherTest {
         assertTrue(store.has(songs[0].filePath))
         assertFalse(store.has(songs[1].filePath))
         assertFalse(store.has(songs[2].filePath))
+    }
+
+    @Test
+    fun fetchesTenSongsAtATimeConcurrently() = runBlocking {
+        val inFlight = java.util.concurrent.atomic.AtomicInteger(0)
+        val maxInFlight = java.util.concurrent.atomic.AtomicInteger(0)
+        val allTenStarted = CompletableDeferred<Unit>()
+        val releaseWave = CompletableDeferred<Unit>()
+
+        val lrclib = client { req ->
+            val current = inFlight.incrementAndGet()
+            maxInFlight.updateAndGet { prev -> maxOf(prev, current) }
+            if (current == BatchLyricsFetcher.DEFAULT_CONCURRENCY) {
+                allTenStarted.complete(Unit)
+            }
+            releaseWave.await()
+            inFlight.decrementAndGet()
+            val track = req.url.parameters["track_name"].orEmpty()
+            HttpStatusCode.OK to syncedTrackJson("[00:01.00]$track")
+        }
+        // Uses default concurrency (10).
+        val fetcher = BatchLyricsFetcher(lrclib, store, io = Dispatchers.IO)
+        val songs = (1L..25L).map { song(it, title = "Track $it") }
+
+        fetcher.start(songs)
+        withTimeout(5_000) { allTenStarted.await() }
+        assertEquals(10, inFlight.get())
+        assertEquals(10, maxInFlight.get())
+
+        releaseWave.complete(Unit)
+        val p = withTimeout(5_000) { fetcher.progress.first { !it.running && it.finished } }
+
+        assertEquals(25, p.total)
+        assertEquals(25, p.done)
+        assertEquals(25, p.found)
+        assertEquals(0, p.notFound)
+        assertEquals(0, p.failed)
+        assertEquals(10, maxInFlight.get())
+        songs.forEach { assertTrue(store.has(it.filePath)) }
     }
 
     @Test

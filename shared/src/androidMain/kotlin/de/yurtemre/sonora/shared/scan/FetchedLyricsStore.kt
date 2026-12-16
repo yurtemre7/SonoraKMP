@@ -16,11 +16,11 @@ class FetchedLyricsStore(private val dir: File) {
     fun save(songPath: String, text: String) {
         dir.mkdirs()
         val target = file(songPath)
-        val tmp = File(dir, target.name + ".tmp")
+        val tmp = File(dir, "${target.name}.${Thread.currentThread().id}.tmp")
         tmp.writeText(text)
         if (!tmp.renameTo(target)) {
             target.delete()
-            tmp.renameTo(target)
+            if (!tmp.renameTo(target)) tmp.delete()
         }
     }
 

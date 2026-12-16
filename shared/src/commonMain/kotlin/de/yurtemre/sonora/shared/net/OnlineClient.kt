@@ -14,15 +14,21 @@ import io.ktor.http.Url
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.io.IOException
 import kotlin.random.Random
 
 /**
- * Minimum spacing between request starts for a host. Hosts with the same [group] share one budget and one queue
- * (MusicBrainz and the Cover Art Archive share 1 req/s, ROADMAP §3.2).
+ * Rate and concurrency policy for a host. Hosts with the same [group] share one budget and semaphore
+ * (MusicBrainz and the Cover Art Archive share 1 req/s, ROADMAP §3.2; LRCLIB allows up to 10 concurrent lookups).
  */
-data class HostPolicy(val group: String, val minIntervalMs: Long)
+data class HostPolicy(
+    val group: String,
+    val minIntervalMs: Long,
+    val maxConcurrency: Int = 1,
+)
 
 data class RetryPolicy(
     /** Total attempts per call, including the first. */
@@ -51,7 +57,8 @@ data class OnlineResponse(
  *  - refuses every request, before anything else happens and without opening a socket, unless [gate] allows the
  *    feature (global *Online features* switch and the feature's own switch);
  *  - sends the shared `User-Agent`;
- *  - serializes requests per host group and keeps [HostPolicy.minIntervalMs] between their starts;
+ *  - bounds concurrent requests per host group ([HostPolicy.maxConcurrency]) and keeps [HostPolicy.minIntervalMs]
+ *    between their starts;
  *  - retries 429/503 (and I/O errors) with exponential backoff plus jitter, honouring `Retry-After`;
  *  - optionally caches successful responses (and, if asked, 404s) in [cache].
  *
@@ -70,7 +77,8 @@ class OnlineClient(
 ) {
     val userAgent: String = userAgent(versionName)
 
-    private class HostState {
+    private class HostState(maxConcurrency: Int) {
+        val semaphore = Semaphore(maxConcurrency.coerceAtLeast(1))
         val lock = Mutex()
         var nextAllowedMs = 0L
         var pausedUntilMs = 0L
@@ -78,6 +86,7 @@ class OnlineClient(
 
     private val states = HashMap<String, HostState>()
     private val statesLock = Mutex()
+    private val cacheLock = Mutex()
 
     /**
      * GET [url]. [cacheTtlMs] (null = do not cache) applies to 2xx answers, [negativeTtlMs] to 404.
@@ -122,17 +131,20 @@ class OnlineClient(
         val host = Url(url).host.lowercase()
         val cacheKey = if (method == HttpMethod.Get && cache != null && !binary) "GET $url" else null
         if (cacheKey != null) {
-            cache?.get(cacheKey, clock.nowMs())?.let {
-                return OnlineResponse(it.status, it.body, emptyMap(), fromCache = true)
+            val cached = cacheLock.withLock { cache?.get(cacheKey, clock.nowMs()) }
+            if (cached != null) {
+                return OnlineResponse(cached.status, cached.body, emptyMap(), fromCache = true)
             }
         }
 
         val policy = hostPolicies[host] ?: HostPolicy(host, DEFAULT_MIN_INTERVAL_MS)
-        val state = statesLock.withLock { states.getOrPut(policy.group) { HostState() } }
-        val response = state.lock.withLock {
-            if (!gate.isAllowed(feature)) throw OnlineDisabledException(feature)
-            if (clock.nowMs() < state.pausedUntilMs) throw OnlineHostPausedException(host, state.pausedUntilMs)
-            attempt(feature, state, policy, method, url, headers, body, binary)
+        val state = statesLock.withLock { states.getOrPut(policy.group) { HostState(policy.maxConcurrency) } }
+        val response = state.semaphore.withPermit {
+            state.lock.withLock {
+                if (!gate.isAllowed(feature)) throw OnlineDisabledException(feature)
+                if (clock.nowMs() < state.pausedUntilMs) throw OnlineHostPausedException(host, state.pausedUntilMs)
+            }
+            attempt(feature, host, state, policy, method, url, headers, body, binary)
         }
 
         if (cacheKey != null) {
@@ -142,7 +154,9 @@ class OnlineClient(
                 else -> null
             }
             if (ttl != null && ttl > 0) {
-                cache?.put(cacheKey, CachedResponse(response.status, response.body, clock.nowMs() + ttl))
+                cacheLock.withLock {
+                    cache?.put(cacheKey, CachedResponse(response.status, response.body, clock.nowMs() + ttl))
+                }
             }
         }
         return response
@@ -150,6 +164,7 @@ class OnlineClient(
 
     private suspend fun attempt(
         feature: OnlineFeature,
+        host: String,
         state: HostState,
         policy: HostPolicy,
         method: HttpMethod,
@@ -161,11 +176,19 @@ class OnlineClient(
         var n = 0
         while (true) {
             n++
-            val wait = state.nextAllowedMs - clock.nowMs()
+            val wait = state.lock.withLock {
+                if (!gate.isAllowed(feature)) throw OnlineDisabledException(feature)
+                if (clock.nowMs() < state.pausedUntilMs) throw OnlineHostPausedException(host, state.pausedUntilMs)
+                val scheduledAt = maxOf(clock.nowMs(), state.nextAllowedMs)
+                state.nextAllowedMs = scheduledAt + policy.minIntervalMs
+                scheduledAt - clock.nowMs()
+            }
             if (wait > 0) delayFn(wait)
-            // Re-check after waiting for the host lock, rate-limit window, or retry backoff.
+            // Re-check after waiting for the rate-limit window or retry backoff.
             if (!gate.isAllowed(feature)) throw OnlineDisabledException(feature)
-            state.nextAllowedMs = clock.nowMs() + policy.minIntervalMs
+            state.lock.withLock {
+                if (clock.nowMs() < state.pausedUntilMs) throw OnlineHostPausedException(host, state.pausedUntilMs)
+            }
 
             var throttled: OnlineResponse? = null
             try {
@@ -190,18 +213,20 @@ class OnlineClient(
                 throw e
             } catch (e: IOException) {
                 if (n >= retry.maxAttempts) {
-                    pause(state)
+                    state.lock.withLock { pause(state) }
                     throw e
                 }
             }
 
             val retryAfterMs = throttled?.let { retryAfterMs(it.headers) }
             if (n >= retry.maxAttempts || (retryAfterMs != null && retryAfterMs > retry.maxDelayMs)) {
-                pause(state)
+                state.lock.withLock { pause(state) }
                 return throttled ?: error("unreachable: I/O failures rethrow on the last attempt")
             }
             val backoff = retryAfterMs ?: backoffMs(n)
-            state.nextAllowedMs = maxOf(state.nextAllowedMs, clock.nowMs() + backoff)
+            state.lock.withLock {
+                state.nextAllowedMs = maxOf(state.nextAllowedMs, clock.nowMs() + backoff)
+            }
         }
     }
 
@@ -225,17 +250,18 @@ class OnlineClient(
     companion object {
         const val PROJECT_URL = "https://github.com/yurtemre7/SonoraKMP"
         const val DEFAULT_MIN_INTERVAL_MS = 1_000L
+        const val LRCLIB_MAX_CONCURRENCY = 10
 
         /** `SonoraKMP/<version> ( https://github.com/yurtemre7/SonoraKMP )`; build metadata (`+code`) is dropped. */
         fun userAgent(versionName: String): String = "SonoraKMP/${versionName.substringBefore('+')} ( $PROJECT_URL )"
 
         private val musicBrainz = HostPolicy("musicbrainz", 1_000)
 
-        /** ROADMAP §3.2: MusicBrainz and the Cover Art Archive share a 1 req/s budget; the others self-limit to 1 req/s. */
+        /** ROADMAP §3.2: MusicBrainz and the Cover Art Archive share a 1 req/s budget; LRCLIB allows 10 concurrent lookups. */
         val DEFAULT_HOST_POLICIES: Map<String, HostPolicy> = mapOf(
             "musicbrainz.org" to musicBrainz,
             "coverartarchive.org" to musicBrainz,
-            "lrclib.net" to HostPolicy("lrclib.net", 1_000),
+            "lrclib.net" to HostPolicy("lrclib.net", minIntervalMs = 0L, maxConcurrency = LRCLIB_MAX_CONCURRENCY),
         )
     }
 }

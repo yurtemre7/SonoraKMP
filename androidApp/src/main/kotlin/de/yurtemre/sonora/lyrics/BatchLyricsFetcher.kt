@@ -4,6 +4,8 @@ import de.yurtemre.sonora.shared.lyrics.LrclibClient
 import de.yurtemre.sonora.shared.lyrics.LrclibResult
 import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.shared.scan.FetchedLyricsStore
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -15,6 +17,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withContext
 
 data class BatchLyricsProgress(
@@ -30,13 +33,15 @@ data class BatchLyricsProgress(
 )
 
 /**
- * Fetches missing lyrics sequentially from LRCLIB via [LrclibClient] and persists hits into [FetchedLyricsStore].
+ * Fetches missing lyrics from LRCLIB via [LrclibClient] (up to [concurrency] songs in parallel, default 10)
+ * and persists hits into [FetchedLyricsStore].
  * Runs in its own [CoroutineScope] so an active batch continues even if the user navigates away from Settings.
  */
 class BatchLyricsFetcher(
     private val client: LrclibClient,
     private val store: FetchedLyricsStore,
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    private val concurrency: Int = DEFAULT_CONCURRENCY,
     private val onLyricsSaved: suspend (Song) -> Unit = {},
 ) {
     private val scope = CoroutineScope(SupervisorJob() + io)
@@ -57,6 +62,13 @@ class BatchLyricsFetcher(
         if (activeJob?.isActive == true || _progress.value.running) return
         _progress.value = BatchLyricsProgress(running = true)
         activeJob = scope.launch {
+            val stateLock = Any()
+            var done = 0
+            var found = 0
+            var notFound = 0
+            var failed = 0
+            val inFlightTitles = LinkedHashMap<Long, String>()
+            val disabled = AtomicBoolean(false)
             try {
                 val missing = songs.filter(::isMissing)
                 if (missing.isEmpty()) {
@@ -64,45 +76,86 @@ class BatchLyricsFetcher(
                     return@launch
                 }
 
-                var done = 0
-                var found = 0
-                var notFound = 0
-                var failed = 0
-
                 _progress.value = BatchLyricsProgress(
                     running = true,
                     total = missing.size,
                     currentTitle = missing.first().title,
                 )
 
-                for (song in missing) {
-                    _progress.update { it.copy(currentTitle = song.title) }
-                    val durationSec = ((song.durationMs + 500) / 1000).toInt()
-                    val disabled = try {
-                        when (val result = client.find(song.title, song.artist, song.album, durationSec)) {
-                            is LrclibResult.Found -> {
-                                store.save(song.filePath, result.text)
-                                onLyricsSaved(song)
-                                found++
-                                false
+                val nextIndex = AtomicInteger(0)
+                val workerCount = minOf(concurrency.coerceAtLeast(1), missing.size)
+
+                supervisorScope {
+                    val parentJob = coroutineContext[Job]
+                    repeat(workerCount) {
+                        launch {
+                            val myJob = coroutineContext[Job]
+                            while (!disabled.get()) {
+                                val idx = nextIndex.getAndIncrement()
+                                if (idx >= missing.size) break
+                                val song = missing[idx]
+                                synchronized(stateLock) {
+                                    inFlightTitles[song.id] = song.title
+                                    _progress.update { p ->
+                                        if (p.running) p.copy(currentTitle = inFlightTitles.values.firstOrNull() ?: song.title) else p
+                                    }
+                                }
+                                val durationSec = ((song.durationMs + 500) / 1000).toInt()
+                                var songFound = false
+                                var songNotFound = false
+                                var songFailed = false
+                                var songDisabled = false
+                                try {
+                                    when (val result = client.find(song.title, song.artist, song.album, durationSec)) {
+                                        is LrclibResult.Found -> {
+                                            store.save(song.filePath, result.text)
+                                            onLyricsSaved(song)
+                                            songFound = true
+                                        }
+                                        LrclibResult.NotFound -> songNotFound = true
+                                        LrclibResult.Failed -> songFailed = true
+                                        LrclibResult.Disabled -> songDisabled = true
+                                    }
+                                } catch (e: CancellationException) {
+                                    throw e
+                                } catch (_: Throwable) {
+                                    songFailed = true
+                                }
+                                if (songDisabled) {
+                                    if (disabled.compareAndSet(false, true)) {
+                                        parentJob?.children?.forEach { child ->
+                                            if (child !== myJob) child.cancel()
+                                        }
+                                    }
+                                    break
+                                }
+                                if (disabled.get()) break
+                                synchronized(stateLock) {
+                                    inFlightTitles.remove(song.id)
+                                    if (songFound) found++
+                                    if (songNotFound) notFound++
+                                    if (songFailed) failed++
+                                    done++
+                                    if (!disabled.get()) {
+                                        _progress.value = BatchLyricsProgress(
+                                            running = true,
+                                            total = missing.size,
+                                            done = done,
+                                            found = found,
+                                            notFound = notFound,
+                                            failed = failed,
+                                            currentTitle = inFlightTitles.values.firstOrNull() ?: song.title,
+                                        )
+                                    }
+                                }
                             }
-                            LrclibResult.NotFound -> {
-                                notFound++
-                                false
-                            }
-                            LrclibResult.Failed -> {
-                                failed++
-                                false
-                            }
-                            LrclibResult.Disabled -> true
                         }
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (_: Throwable) {
-                        failed++
-                        false
                     }
-                    if (disabled) {
+                }
+
+                synchronized(stateLock) {
+                    inFlightTitles.clear()
+                    if (disabled.get()) {
                         _progress.value = BatchLyricsProgress(
                             running = false,
                             total = missing.size,
@@ -114,33 +167,35 @@ class BatchLyricsFetcher(
                             cancelled = true,
                             finished = false,
                         )
-                        return@launch
+                    } else {
+                        _progress.value = BatchLyricsProgress(
+                            running = false,
+                            total = missing.size,
+                            done = done,
+                            found = found,
+                            notFound = notFound,
+                            failed = failed,
+                            currentTitle = null,
+                            cancelled = false,
+                            finished = true,
+                        )
                     }
-                    done++
+                }
+            } catch (e: CancellationException) {
+                synchronized(stateLock) {
+                    inFlightTitles.clear()
                     _progress.value = BatchLyricsProgress(
-                        running = true,
-                        total = missing.size,
+                        running = false,
+                        total = _progress.value.total,
                         done = done,
                         found = found,
                         notFound = notFound,
                         failed = failed,
-                        currentTitle = song.title,
+                        currentTitle = null,
+                        cancelled = true,
+                        finished = false,
                     )
                 }
-
-                _progress.value = BatchLyricsProgress(
-                    running = false,
-                    total = missing.size,
-                    done = done,
-                    found = found,
-                    notFound = notFound,
-                    failed = failed,
-                    currentTitle = null,
-                    cancelled = false,
-                    finished = true,
-                )
-            } catch (e: CancellationException) {
-                _progress.update { it.copy(running = false, cancelled = true, currentTitle = null) }
                 throw e
             } finally {
                 _progress.update { if (it.running) it.copy(running = false, currentTitle = null) else it }
@@ -162,5 +217,9 @@ class BatchLyricsFetcher(
         _progress.update {
             if (!it.running && (it.finished || it.cancelled)) BatchLyricsProgress() else it
         }
+    }
+
+    companion object {
+        const val DEFAULT_CONCURRENCY = 10
     }
 }
