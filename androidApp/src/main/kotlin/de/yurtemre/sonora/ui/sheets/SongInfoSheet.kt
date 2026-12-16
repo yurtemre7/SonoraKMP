@@ -78,7 +78,6 @@ import de.yurtemre.sonora.shared.repo.api.CueRepository
 import de.yurtemre.sonora.shared.repo.api.LinerNoteRepository
 import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.ui.components.AlbumArt
-import de.yurtemre.sonora.ui.components.ArtSize
 import de.yurtemre.sonora.ui.format.DateFormats
 import de.yurtemre.sonora.ui.format.DurationFormat
 import de.yurtemre.sonora.ui.format.SizeFormat
@@ -503,7 +502,7 @@ private fun Header(song: Song) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        AlbumArt(song.artworkPath, song.album, Modifier.size(72.dp), size = ArtSize.Small, shape = SleeveShape, artist = song.artist)
+        AlbumArt(song.artworkPath, song.album, Modifier.size(72.dp), shape = SleeveShape, artist = song.artist)
         Column(Modifier.weight(1f)) {
             Text(
                 stringResource(R.string.sheets_info_title),

@@ -68,7 +68,6 @@ import de.yurtemre.sonora.shared.model.AlbumGroup
 import de.yurtemre.sonora.shared.model.AlbumSort
 import de.yurtemre.sonora.shared.repo.api.FavoritesRepository
 import de.yurtemre.sonora.ui.components.AlbumArt
-import de.yurtemre.sonora.ui.components.ArtSize
 import de.yurtemre.sonora.ui.components.Bin
 import de.yurtemre.sonora.ui.components.BinKey
 import de.yurtemre.sonora.ui.components.EmptyState
@@ -240,7 +239,6 @@ private fun AlbumCell(
                 model = album.songs.firstNotNullOfOrNull { it.artworkPath },
                 title = album.name,
                 modifier = Modifier.fillMaxWidth().aspectRatio(1f),
-                size = ArtSize.Medium,
                 decorative = true,
                 artist = album.artist,
             )

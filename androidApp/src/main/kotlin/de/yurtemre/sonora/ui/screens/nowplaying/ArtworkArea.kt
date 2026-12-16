@@ -30,7 +30,7 @@ import de.yurtemre.sonora.R
 import de.yurtemre.sonora.playback.api.QueueUiState
 import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.ui.components.AlbumArt
-import de.yurtemre.sonora.ui.components.ArtSize
+import de.yurtemre.sonora.ui.components.fullArt
 import de.yurtemre.sonora.ui.theme.SleeveShape
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
@@ -126,7 +126,7 @@ private fun Sleeve(song: Song, click: Modifier, modifier: Modifier) {
         model = song.artworkPath,
         title = song.album,
         artist = song.artist,
-        size = ArtSize.Large,
+        fullRes = song.fullArt(),
         shape = SleeveShape,
         modifier = modifier.fillMaxWidth().aspectRatio(1f).then(click),
     )

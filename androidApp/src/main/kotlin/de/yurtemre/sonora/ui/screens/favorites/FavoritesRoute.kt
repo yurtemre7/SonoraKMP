@@ -91,7 +91,6 @@ import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.shared.repo.api.FavoritesRepository
 import de.yurtemre.sonora.shared.repo.api.LibraryRepository
 import de.yurtemre.sonora.ui.components.AlbumArt
-import de.yurtemre.sonora.ui.components.ArtSize
 import de.yurtemre.sonora.ui.components.ArtistAvatar
 import de.yurtemre.sonora.ui.components.EmptyState
 import de.yurtemre.sonora.ui.components.MultiSelectActionBar
@@ -358,7 +357,6 @@ private fun AlbumCarousel(albums: List<AlbumGroup>, onOpen: (AlbumGroup) -> Unit
                 model = album.songs.firstOrNull { it.artworkPath != null }?.artworkPath,
                 title = album.name,
                 artist = album.artist,
-                size = ArtSize.Medium,
                 modifier = Modifier.fillMaxSize(),
             )
         }

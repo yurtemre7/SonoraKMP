@@ -29,7 +29,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.ui.components.AlbumArt
-import de.yurtemre.sonora.ui.components.ArtSize
 import de.yurtemre.sonora.ui.components.backdrop.BlurSupported
 import de.yurtemre.sonora.ui.components.displayArtist
 import de.yurtemre.sonora.ui.components.displayTitle
@@ -48,7 +47,7 @@ private const val PRINT_TILT_DEGREES = -3.5f
 internal fun PolaroidLayer(song: Song) {
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         val blur = if (BlurSupported) Modifier.blur(48.dp, BlurredEdgeTreatment.Rectangle) else Modifier
-        AlbumArt(song.artworkPath, song.album, Modifier.fillMaxSize().then(blur), ArtSize.Small, RectangleShape, decorative = true, artist = song.artist)
+        AlbumArt(song.artworkPath, song.album, Modifier.fillMaxSize().then(blur), RectangleShape, decorative = true, artist = song.artist)
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)))
         EdgeScrim(top = true, heightFraction = 0.2f, strong = 0.4f)
         EdgeScrim(top = false, heightFraction = 0.5f, strong = 0.7f)
