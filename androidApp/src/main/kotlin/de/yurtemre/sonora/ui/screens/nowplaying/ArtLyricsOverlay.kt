@@ -26,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -39,7 +40,6 @@ import de.yurtemre.sonora.shared.model.Lyrics
 import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.shared.scan.LyricsLocator
 import de.yurtemre.sonora.ui.theme.LocalReduceMotion
-import de.yurtemre.sonora.ui.theme.ThemeContrast
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -69,7 +69,13 @@ fun ArtLyricsOverlay(song: Song, positionMs: () -> Long, modifier: Modifier = Mo
     // that keeps the dimmest text at 4.5:1 over any cover; the text is the theme's own onSurface colours.
     val cs = MaterialTheme.colorScheme
     val veil = remember(cs.surface, cs.onSurface, cs.onSurfaceVariant) {
-        ThemeContrast.veilAlpha(cs.surface, listOf(cs.onSurface, cs.onSurfaceVariant))
+        // The cover is unknown, so solve against the worst cases (black and white) with the shared scrim solver.
+        val covers = listOf(0xFF000000.toInt(), 0xFFFFFFFF.toInt())
+        val scrim = cs.surface.toArgb() or 0xFF000000.toInt()
+        maxOf(
+            CoverScrimMath.regionAlpha(covers, scrim, cs.onSurface.toArgb() or 0xFF000000.toInt()),
+            CoverScrimMath.regionAlpha(covers, scrim, cs.onSurfaceVariant.toArgb() or 0xFF000000.toInt()),
+        )
     }
     Box(modifier.fillMaxSize().background(cs.surface.copy(alpha = veil)), contentAlignment = Alignment.Center) {
         when (val l = load) {

@@ -38,19 +38,21 @@ private val PrintSide = 14.dp
 private val PrintTop = 14.dp
 private val PrintBottom = 44.dp
 private const val PRINT_TILT_DEGREES = -3.5f
+private const val VEIL_ALPHA = 0.5f
 
 /**
  * Polaroid backdrop: the cover blurred (RenderEffect on Android 12+; below that the small 128 px decode is simply
- * scaled up, which looks soft the same way) and darkened, with shade at the top and the bottom.
+ * scaled up, which looks soft the same way) under a veil of the theme surface (light in the light theme, dark in the
+ * dark one), with the surface fading in at the top and the bottom.
  */
 @Composable
-internal fun PolaroidLayer(song: Song) {
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
+internal fun PolaroidLayer(song: Song, scrims: CoverScrims) {
+    Box(Modifier.fillMaxSize().background(scrims.scrim)) {
         val blur = if (BlurSupported) Modifier.blur(48.dp, BlurredEdgeTreatment.Rectangle) else Modifier
         AlbumArt(song.artworkPath, song.album, Modifier.fillMaxSize().then(blur), RectangleShape, decorative = true, artist = song.artist)
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)))
-        EdgeScrim(top = true, heightFraction = 0.2f, strong = 0.4f)
-        EdgeScrim(top = false, heightFraction = 0.5f, strong = 0.7f)
+        Box(Modifier.fillMaxSize().background(scrims.scrim.copy(alpha = VEIL_ALPHA)))
+        EdgeScrim(top = true, heightFraction = 0.2f, scrim = scrims.scrim, peak = scrims.topPeak)
+        EdgeScrim(top = false, heightFraction = 0.65f, scrim = scrims.scrim, peak = scrims.bottomPeak)
     }
 }
 

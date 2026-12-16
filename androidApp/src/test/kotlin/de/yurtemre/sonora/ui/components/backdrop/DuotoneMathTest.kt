@@ -5,7 +5,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import de.yurtemre.sonora.shared.model.CornerColors
 import de.yurtemre.sonora.shared.model.CornerPalette
-import de.yurtemre.sonora.ui.theme.ContrastMath
+import de.yurtemre.sonora.ui.screens.nowplaying.CoverScrimMath
 import de.yurtemre.sonora.ui.theme.SleeveDarkScheme
 import de.yurtemre.sonora.ui.theme.SleeveLightScheme
 import de.yurtemre.sonora.ui.theme.ThemeContrast
@@ -50,8 +50,8 @@ class DuotoneMathTest {
                 val scrim = maxOf(0.7f, CornerColors.scrimAlpha(p, cs.surface.toArgb(), cs.onSurface.toArgb()))
                 val (shadow, highlight) = DuotoneMath.endpoints(p, dark)
                 for (image in listOf(shadow, highlight)) {
-                    val bg = ThemeContrast.over(cs.surface, scrim, image)
-                    assertTrue("dark=$dark $p", ContrastMath.ratio(cs.onSurface, bg) >= ThemeContrast.MIN_TEXT)
+                    val c = CoverScrimMath.contrastOver(cs.onSurface.toArgb() or 0xFF000000.toInt(), cs.surface.toArgb() or 0xFF000000.toInt(), scrim, image.toArgb())
+                    assertTrue("dark=$dark $p $c", c >= ThemeContrast.MIN_TEXT)
                 }
             }
         }

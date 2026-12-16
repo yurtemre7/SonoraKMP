@@ -142,7 +142,7 @@ internal fun StyleArtwork(
                 if (style != NowPlayingStyle.Gallery) {
                     Box(
                         Modifier.fillMaxSize().background(
-                            Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = if (style == NowPlayingStyle.Poster) 0.7f else 0.95f))),
+                            Brush.verticalGradient(listOf(Color.Transparent, cs.surface.copy(alpha = if (style == NowPlayingStyle.Poster) 0.8f else 0.95f))),
                         ),
                     )
                 }

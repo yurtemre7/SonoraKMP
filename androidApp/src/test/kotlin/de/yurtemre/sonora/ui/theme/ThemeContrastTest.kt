@@ -1,6 +1,8 @@
 package de.yurtemre.sonora.ui.theme
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import de.yurtemre.sonora.ui.screens.nowplaying.CoverScrimMath
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -36,7 +38,7 @@ class ThemeContrastTest {
     }
 
     @Test
-    fun veilKeepsThemeTextReadableOverAnyCover() {
+    fun lyricsVeilKeepsThemeTextReadableOverAnyCover() {
         val schemes = mapOf(
             "SleeveLight" to SleeveLightScheme,
             "SleeveDark" to SleeveDarkScheme,
@@ -45,22 +47,17 @@ class ThemeContrastTest {
             "GreeneryDark" to GreeneryDarkScheme,
             "GreeneryAmoled" to GreeneryDarkScheme.withGreeneryAmoledSurfaces(),
         )
+        val worst = listOf(0xFF000000.toInt(), 0xFFFFFFFF.toInt())
         for ((name, cs) in schemes) {
-            val texts = listOf(cs.onSurface, cs.onSurfaceVariant)
-            val alpha = ThemeContrast.veilAlpha(cs.surface, texts)
-            assertTrue("$name veil $alpha", alpha in 0.35f..0.95f)
-            for (cover in listOf(Color.Black, Color.White, Color(0xFF808080), Color(0xFFFF0000))) {
-                val bg = ThemeContrast.over(cs.surface, alpha, cover)
-                texts.forEach { t -> assertTrue("$name $t on $cover", ContrastMath.ratio(t, bg) >= ThemeContrast.MIN_TEXT) }
+            val scrim = cs.surface.toArgb() or 0xFF000000.toInt()
+            for (text in listOf(cs.onSurface, cs.onSurfaceVariant)) {
+                val t = text.toArgb() or 0xFF000000.toInt()
+                val alpha = CoverScrimMath.regionAlpha(worst, scrim, t)
+                assertTrue("$name veil $alpha", alpha < CoverScrimMath.MAX_ALPHA)
+                for (cover in worst + listOf(0xFF808080.toInt(), 0xFFFF0000.toInt())) {
+                    assertTrue("$name on $cover", CoverScrimMath.contrastOver(t, scrim, alpha, cover) >= ThemeContrast.MIN_TEXT)
+                }
             }
         }
-    }
-
-    @Test
-    fun veilFollowsTheTheme() {
-        // Light theme veils are light, dark theme veils are dark: the veil is the surface, never black.
-        val light = ThemeContrast.over(SleeveLightScheme.surface, ThemeContrast.veilAlpha(SleeveLightScheme.surface, listOf(SleeveLightScheme.onSurface)), Color.Black)
-        val dark = ThemeContrast.over(SleeveDarkScheme.surface, ThemeContrast.veilAlpha(SleeveDarkScheme.surface, listOf(SleeveDarkScheme.onSurface)), Color.White)
-        assertTrue(ContrastMath.luminance(light) > ContrastMath.luminance(dark))
     }
 }

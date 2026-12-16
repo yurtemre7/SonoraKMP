@@ -19,10 +19,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.rememberUpdatedState
@@ -50,6 +53,7 @@ import de.yurtemre.sonora.playback.api.QueueUiState
 import de.yurtemre.sonora.shared.model.NowPlayingStyle
 import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.ui.components.AlbumArt
+import de.yurtemre.sonora.ui.components.backdrop.rememberCornerPalette
 import de.yurtemre.sonora.ui.components.fullArt
 import de.yurtemre.sonora.ui.components.displayArtist
 import de.yurtemre.sonora.ui.components.displayTitle
@@ -85,24 +89,78 @@ internal fun coverMode(style: NowPlayingStyle, landscape: Boolean): CoverMode = 
 /** Styles whose cover layer paints the whole screen, so the player backdrop setting has nothing to show. */
 internal val NowPlayingStyle.ignoresBackdrop: Boolean get() = coverMode(this, landscape = false) != CoverMode.None
 
-private val LightOnCover = Color.White
+/** The app's own colour scheme, kept while [OnCoverTheme] overrides parts of it, so a style can still reach the real surfaces. */
+internal val LocalBaseColorScheme = staticCompositionLocalOf<ColorScheme?> { null }
 
-/** Light text and icons for everything drawn over a cover: the colour scheme is overridden for [content]. */
 @Composable
-internal fun OnCoverTheme(enabled: Boolean, color: Color = LightOnCover, content: @Composable () -> Unit) {
+internal fun baseColorScheme(): ColorScheme = LocalBaseColorScheme.current ?: MaterialTheme.colorScheme
+
+/**
+ * What a cover-led style paints over the cover, all derived from the app theme: [scrim] is the theme surface (the
+ * colour the cover fades into), [backdrop] the colour the controls stand on (the Split tone field, else [scrim]),
+ * [secondary] the artist line colour that reaches 4.5:1, and the peak alphas of the header and bottom scrims.
+ */
+@Immutable
+internal class CoverScrims(
+    val scrim: Color,
+    val backdrop: Color,
+    val secondary: Color,
+    val topPeak: Float,
+    val bottomPeak: Float,
+    val darkStatusIcons: Boolean,
+    val darkNavIcons: Boolean,
+)
+
+/** The share of the bottom peak that reaches the screen edge (Magazine keeps a softer shade under its panel). */
+internal const val MAGAZINE_SHADE = 0.7f
+
+@Composable
+internal fun rememberCoverScrims(song: Song?, mode: CoverMode): CoverScrims {
+    val cs = baseColorScheme()
+    val palette = rememberCornerPalette(song?.artworkPath, song?.seedColor)
+    val split = if (mode == CoverMode.SplitTone && song != null) rememberSplitToneColors(song) else null
+    return remember(cs.surface, cs.onSurface, cs.onSurfaceVariant, palette, song?.seedColor, mode, split) {
+        val r = CoverScrimMath.regions(
+            palette, song?.seedColor, cs.surface.toArgb(), cs.onSurface.toArgb(), cs.onSurfaceVariant.toArgb(),
+            navShare = if (mode == CoverMode.Magazine) MAGAZINE_SHADE else 1f,
+        )
+        val nav = when {
+            split != null -> split.tone
+            mode == CoverMode.Cinema -> cs.surface.toArgb()
+            else -> r.navBackground
+        }
+        CoverScrims(
+            scrim = cs.surface,
+            backdrop = split?.let { Color(it.tone) } ?: cs.surface,
+            secondary = Color(split?.onToneVariant ?: r.secondary),
+            topPeak = r.topPeak,
+            bottomPeak = r.bottomPeak,
+            darkStatusIcons = CoverScrimMath.prefersDarkIcons(r.statusBackground),
+            darkNavIcons = CoverScrimMath.prefersDarkIcons(nav),
+        )
+    }
+}
+
+/**
+ * The app's own colours for everything drawn over a cover: the theme's onSurface text and icons, a readable artist
+ * colour and accent, and translucent glass containers, so a cover-led style follows Light, Dark, System, Material You,
+ * album-art themes and AMOLED. The colour scheme is overridden for [content] only where the cover needs it.
+ */
+@Composable
+internal fun OnCoverTheme(enabled: Boolean, scrims: CoverScrims, content: @Composable () -> Unit) {
     if (!enabled) {
         content()
         return
     }
-    val cs = MaterialTheme.colorScheme
-    val light = remember(cs, color) {
-        val c = CoverSchemeMath.colors(color.toArgb(), cs.primary.toArgb(), cs.inversePrimary.toArgb())
+    val cs = baseColorScheme()
+    val scheme = remember(cs, scrims.backdrop, scrims.secondary) {
+        val c = CoverSchemeMath.colors(
+            cs.onSurface.toArgb(), scrims.secondary.toArgb(), scrims.backdrop.toArgb(),
+            cs.primary.toArgb(), cs.onPrimary.toArgb(), cs.inversePrimary.toArgb(),
+        )
         cs.copy(
             onSurface = Color(c.onSurface),
             onSurfaceVariant = Color(c.onSurfaceVariant),
-            surface = Color(c.surface),
-            surfaceContainerLow = Color(c.surfaceContainerLow),
-            surfaceContainerHigh = Color(c.surfaceContainerHigh),
             surfaceContainerLowest = Color(c.surfaceContainerLowest),
             surfaceContainer = Color(c.surfaceContainer),
             surfaceContainerHighest = Color(c.surfaceContainerHighest),
@@ -115,20 +173,25 @@ internal fun OnCoverTheme(enabled: Boolean, color: Color = LightOnCover, content
             onPrimaryContainer = Color(c.onPrimary),
         )
     }
-    MaterialTheme(colorScheme = light, typography = MaterialTheme.typography, shapes = MaterialTheme.shapes) {
-        CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides color, content = content)
+    MaterialTheme(colorScheme = scheme, typography = MaterialTheme.typography, shapes = MaterialTheme.shapes) {
+        CompositionLocalProvider(
+            LocalBaseColorScheme provides cs,
+            androidx.compose.material3.LocalContentColor provides scheme.onSurface,
+            content = content,
+        )
     }
 }
 
 /**
- * Light system bar icons while a cover-led style is on screen (the cover sits behind the status bar even in the
- * light theme), restored when it leaves. [lightNavIcons] follows the colour under the navigation bar.
+ * System bar icons that follow the colour under the bars while a cover-led style is on screen ([darkStatusIcons] and
+ * [darkNavIcons] come from the scrim colour composited over the cover, so normally the theme's standard: dark icons
+ * in the light theme, light in the dark one). The old appearance is restored when it leaves.
  */
 @Composable
-internal fun CoverSystemBars(active: Boolean, lightNavIcons: Boolean = true) {
+internal fun CoverSystemBars(active: Boolean, darkStatusIcons: Boolean, darkNavIcons: Boolean) {
     val view = androidx.compose.ui.platform.LocalView.current
     if (view.isInEditMode) return
-    androidx.compose.runtime.DisposableEffect(active, lightNavIcons, view) {
+    androidx.compose.runtime.DisposableEffect(active, darkStatusIcons, darkNavIcons, view) {
         val window = (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window
             ?: generateSequence(view.context) { (it as? android.content.ContextWrapper)?.baseContext }
                 .filterIsInstance<android.app.Activity>().firstOrNull()?.window
@@ -136,8 +199,8 @@ internal fun CoverSystemBars(active: Boolean, lightNavIcons: Boolean = true) {
         val controller = androidx.core.view.WindowCompat.getInsetsController(window, view)
         val oldStatus = controller.isAppearanceLightStatusBars
         val oldNav = controller.isAppearanceLightNavigationBars
-        controller.isAppearanceLightStatusBars = false
-        controller.isAppearanceLightNavigationBars = !lightNavIcons
+        controller.isAppearanceLightStatusBars = darkStatusIcons
+        controller.isAppearanceLightNavigationBars = darkNavIcons
         onDispose {
             controller.isAppearanceLightStatusBars = oldStatus
             controller.isAppearanceLightNavigationBars = oldNav
@@ -148,28 +211,36 @@ internal fun CoverSystemBars(active: Boolean, lightNavIcons: Boolean = true) {
 /** The cover layer behind the header and the controls: the whole screen (Poster) or its upper part (Cinema). */
 @Composable
 internal fun CoverLayer(song: Song, mode: CoverMode, modifier: Modifier = Modifier, isPlaying: Boolean = false) {
+    val s = rememberCoverScrims(song, mode)
     BoxWithConstraints(modifier.fillMaxSize()) {
         val landscape = maxWidth > maxHeight
         when (mode) {
             CoverMode.None -> Unit
             CoverMode.Poster -> {
                 AlbumArt(song.artworkPath, song.album, Modifier.fillMaxSize(), RectangleShape, decorative = true, artist = song.artist, fullRes = song.fullArt())
-                // Vertical shadows: the header at the top, the title and controls at the bottom (or the right in landscape).
-                Box(Modifier.fillMaxWidth().fillMaxHeight(0.22f).align(Alignment.TopCenter).background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.55f), Color.Transparent))))
+                // The theme's surface fades in: at the top for the header, at the bottom (or the right in landscape) for the title and controls.
+                EdgeScrim(top = true, heightFraction = 0.22f, scrim = s.scrim, peak = s.topPeak)
                 if (landscape) {
-                    Box(Modifier.fillMaxHeight().fillMaxWidth(0.62f).align(Alignment.CenterEnd).background(Brush.horizontalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.82f)))))
+                    Box(Modifier.fillMaxHeight().fillMaxWidth(0.62f).align(Alignment.CenterEnd).background(Brush.horizontalGradient(*scrimStops(s.scrim, s.bottomPeak, solidFirst = false))))
                 } else {
-                    Box(Modifier.fillMaxWidth().fillMaxHeight(0.62f).align(Alignment.BottomCenter).background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.55f), Color.Black.copy(alpha = 0.92f)))))
+                    EdgeScrim(top = false, heightFraction = 0.7f, scrim = s.scrim, peak = s.bottomPeak)
                 }
             }
-            CoverMode.Magazine -> MagazineLayer(song)
-            CoverMode.Spotlight -> SpotlightLayer(song, isPlaying)
-            CoverMode.SplitTone -> SplitToneLayer(song)
-            CoverMode.Polaroid -> PolaroidLayer(song)
+            CoverMode.Magazine -> MagazineLayer(song, s)
+            CoverMode.Spotlight -> SpotlightLayer(song, isPlaying, s)
+            CoverMode.SplitTone -> SplitToneLayer(song, s)
+            CoverMode.Polaroid -> PolaroidLayer(song, s)
             CoverMode.Cinema -> {
-                Box(Modifier.fillMaxSize().background(Color.Black))
+                Box(Modifier.fillMaxSize().background(s.scrim))
                 AlbumArt(song.artworkPath, song.album, Modifier.fillMaxWidth().fillMaxHeight(0.62f).align(Alignment.TopCenter), RectangleShape, decorative = true, artist = song.artist, fullRes = song.fullArt())
-                Box(Modifier.fillMaxWidth().fillMaxHeight(0.62f).align(Alignment.TopCenter).background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.5f), 0.3f to Color.Transparent, 0.65f to Color.Transparent, 1f to Color.Black)))
+                Box(
+                    Modifier.fillMaxWidth().fillMaxHeight(0.62f).align(Alignment.TopCenter).background(
+                        Brush.verticalGradient(
+                            0f to s.scrim.copy(alpha = s.topPeak), 0.3f to s.scrim.copy(alpha = 0f), 0.6f to s.scrim.copy(alpha = 0f),
+                            0.85f to s.scrim.copy(alpha = 0.55f), 1f to s.scrim,
+                        ),
+                    ),
+                )
             }
         }
     }
@@ -374,14 +445,18 @@ internal fun FullBleedCover(song: Song, modifier: Modifier = Modifier) {
     AlbumArt(song.artworkPath, song.album, modifier.fillMaxSize(), RectangleShape, decorative = true, artist = song.artist, fullRes = song.fullArt())
 }
 
-/** A vertical scrim from [from] at the top to [to] at the bottom of a box of [heightFraction], aligned [top] or bottom. */
+/** Gradient stops of the theme [scrim] at [peak] alpha, solid at the start (top or left) or at the end, easing out along [CoverScrimMath.FADE]. */
+internal fun scrimStops(scrim: Color, peak: Float, solidFirst: Boolean): Array<Pair<Float, Color>> {
+    val stops = CoverScrimMath.FADE.map { (d, share) -> (if (solidFirst) d else 1f - d) to scrim.copy(alpha = (share * peak).coerceIn(0f, 1f)) }
+    return (if (solidFirst) stops else stops.reversed()).toTypedArray()
+}
+
+/** A vertical scrim of the theme [scrim] over [heightFraction] of the layer, solid ([peak] alpha) at the top or bottom edge. */
 @Composable
-internal fun BoxScope.EdgeScrim(top: Boolean, heightFraction: Float, strong: Float, soft: Float = 0f) {
-    val colors = if (top) listOf(Color.Black.copy(alpha = strong), Color.Black.copy(alpha = soft))
-    else listOf(Color.Black.copy(alpha = soft), Color.Black.copy(alpha = strong))
+internal fun BoxScope.EdgeScrim(top: Boolean, heightFraction: Float, scrim: Color, peak: Float) {
     Box(
         Modifier.fillMaxWidth().fillMaxHeight(heightFraction)
             .align(if (top) Alignment.TopCenter else Alignment.BottomCenter)
-            .background(Brush.verticalGradient(colors)),
+            .background(Brush.verticalGradient(*scrimStops(scrim, peak, solidFirst = top))),
     )
 }

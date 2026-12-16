@@ -55,13 +55,16 @@ private const val DRIFT_SCALE_MIN = 1.08f
 private const val DRIFT_SCALE_MAX = 1.15f
 private const val AUTO_HIDE_MS = 4_000L
 
+/** Alpha of the theme-surface vignette at the corners. */
+private const val VIGNETTE_ALPHA = 0.6f
+
 /**
  * Spotlight cover: a slow Ken Burns drift (scale 1.08 to 1.15 with a small translation, one loop in about 26 s) that
  * only advances while [isPlaying] and holds its frame when paused. Under reduce motion the cover is still. A radial
- * vignette darkens the edges and a bottom gradient sits under the controls.
+ * vignette of the theme surface colour fades the edges and a bottom gradient sits under the controls.
  */
 @Composable
-internal fun SpotlightLayer(song: Song, isPlaying: Boolean) {
+internal fun SpotlightLayer(song: Song, isPlaying: Boolean, scrims: CoverScrims) {
     val reduceMotion = LocalReduceMotion.current
     // Loop phase in 0..1: advanced by hand so pausing freezes it and resuming continues from the same frame.
     var phase by remember { mutableFloatStateOf(0f) }
@@ -92,15 +95,15 @@ internal fun SpotlightLayer(song: Song, isPlaying: Boolean) {
             Modifier.fillMaxSize().drawWithCache {
                 val brush = Brush.radialGradient(
                     0.5f to Color.Transparent,
-                    1f to Color.Black.copy(alpha = 0.68f),
+                    1f to scrims.scrim.copy(alpha = VIGNETTE_ALPHA),
                     center = Offset(size.width / 2f, size.height / 2f),
                     radius = hypot(size.width, size.height) / 2f,
                 )
                 onDrawBehind { drawRect(brush) }
             },
         )
-        EdgeScrim(top = true, heightFraction = 0.2f, strong = 0.45f)
-        EdgeScrim(top = false, heightFraction = 0.55f, strong = 0.9f)
+        EdgeScrim(top = true, heightFraction = 0.2f, scrim = scrims.scrim, peak = scrims.topPeak)
+        EdgeScrim(top = false, heightFraction = 0.7f, scrim = scrims.scrim, peak = scrims.bottomPeak)
     }
 }
 
