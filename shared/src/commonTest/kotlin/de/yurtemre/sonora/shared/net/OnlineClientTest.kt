@@ -4,11 +4,16 @@ import de.yurtemre.sonora.shared.model.AppSettings
 import de.yurtemre.sonora.shared.repo.api.Clock
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.MockEngineConfig
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlin.random.Random
 import kotlin.test.Test
@@ -100,36 +105,49 @@ class OnlineClientTest {
     }
 
     @Test fun lrclibAllowsTenConcurrentRequestsAtATime() = runTest {
-        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
-        val allTenInFlight = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val gate = CompletableDeferred<Unit>()
+        val allTenInFlight = CompletableDeferred<Unit>()
+        val countLock = Mutex()
         var inFlight = 0
         var maxObserved = 0
         val settings = AppSettings(onlineFeaturesEnabled = true)
             .let { it.copy(onlineFeatureFlags = it.onlineFeatureFlags + (OnlineFeature.Lyrics to true)) }
-        val engine = MockEngine { req ->
-            inFlight++
-            if (inFlight > maxObserved) maxObserved = inFlight
-            if (inFlight == OnlineClient.LRCLIB_MAX_CONCURRENCY) allTenInFlight.complete(Unit)
-            gate.await()
-            inFlight--
-            respond("ok-${req.url.encodedQuery}", HttpStatusCode.OK)
+        val config = MockEngineConfig().apply {
+            dispatcher = StandardTestDispatcher(testScheduler)
+            addHandler { req ->
+                val cur = countLock.withLock {
+                    inFlight++
+                    if (inFlight > maxObserved) maxObserved = inFlight
+                    inFlight
+                }
+                if (cur == OnlineClient.LRCLIB_MAX_CONCURRENCY) allTenInFlight.complete(Unit)
+                gate.await()
+                countLock.withLock { inFlight-- }
+                respond("ok-${req.url.encodedQuery}", HttpStatusCode.OK)
+            }
         }
-        val online = OnlineClient(
-            http = HttpClient(engine),
-            gate = OnlineGate { settings.allowsOnline(it) },
-            clock = clock,
-            versionName = "1.2.3+1",
-            delayFn = { ms -> now += ms },
-        )
-        val jobs = (1..15).map { i ->
-            async { online.get(OnlineFeature.Lyrics, "https://lrclib.net/api/get?n=$i") }
+        val http = HttpClient(MockEngine(config))
+        try {
+            val online = OnlineClient(
+                http = http,
+                gate = OnlineGate { settings.allowsOnline(it) },
+                clock = clock,
+                versionName = "1.2.3+1",
+                delayFn = { ms -> now += ms },
+            )
+            val jobs = (1..15).map { i ->
+                async { online.get(OnlineFeature.Lyrics, "https://lrclib.net/api/get?n=$i") }
+            }
+            allTenInFlight.await()
+            testScheduler.advanceUntilIdle()
+            assertEquals(10, countLock.withLock { inFlight })
+            assertEquals(10, countLock.withLock { maxObserved })
+            gate.complete(Unit)
+            jobs.forEach { assertEquals(200, it.await().status) }
+            assertEquals(10, countLock.withLock { maxObserved })
+        } finally {
+            http.close()
         }
-        allTenInFlight.await()
-        assertEquals(10, inFlight)
-        assertEquals(10, maxObserved)
-        gate.complete(Unit)
-        jobs.forEach { assertEquals(200, it.await().status) }
-        assertEquals(10, maxObserved)
     }
 
     @Test fun musicBrainzAndCoverArtArchiveShareOneBudget() = runTest {
