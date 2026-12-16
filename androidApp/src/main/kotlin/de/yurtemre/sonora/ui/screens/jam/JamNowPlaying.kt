@@ -10,10 +10,12 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ExitToApp
+import androidx.compose.material.icons.rounded.GroupAdd
 import androidx.compose.material.icons.rounded.Groups
-import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.ui.graphics.vector.ImageVector
+import de.yurtemre.sonora.ui.components.AppMenuItem
+import de.yurtemre.sonora.ui.components.AppMenuSectionHeader
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -98,26 +100,24 @@ fun JamBanner(
 }
 
 /**
- * Now Playing's "More options": Start a Jam / Join a Jam outside a Jam; Open Jam while hosting; Open Jam and Leave
- * for a guest.
+ * The Jam group of Now Playing's "More options" menu: a "Jam" section header, then Start a Jam / Join a Jam
+ * outside a Jam; Open Jam while hosting; Open Jam and Leave (error colour) for a guest. [onItemClick] runs first
+ * (to close the menu).
  */
 @Composable
-fun JamMenu(ui: JamPlayerUi, onStart: () -> Unit, onJoin: () -> Unit, onOpen: () -> Unit, onLeave: () -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        IconButton(onClick = { open = true }) {
-            Icon(Icons.Rounded.MoreVert, stringResource(R.string.cd_more_options))
-        }
-        DropdownMenu(open, onDismissRequest = { open = false }) {
-            val items = when (ui.role) {
-                JamRole.None -> listOf(R.string.jam_start to onStart, R.string.jam_join to onJoin)
-                JamRole.Host -> listOf(R.string.jam_open to onOpen)
-                JamRole.Guest -> listOf(R.string.jam_open to onOpen, R.string.jam_leave_jam to onLeave)
-            }
-            items.forEach { (label, action) ->
-                DropdownMenuItem(text = { Text(stringResource(label)) }, onClick = { open = false; action() })
-            }
-        }
+fun JamMenuItems(ui: JamPlayerUi, onItemClick: () -> Unit, onStart: () -> Unit, onJoin: () -> Unit, onOpen: () -> Unit, onLeave: () -> Unit) {
+    data class Entry(val icon: ImageVector, val label: Int, val action: () -> Unit, val destructive: Boolean = false)
+    val items = when (ui.role) {
+        JamRole.None -> listOf(Entry(Icons.Rounded.Groups, R.string.jam_start, onStart), Entry(Icons.Rounded.GroupAdd, R.string.jam_join, onJoin))
+        JamRole.Host -> listOf(Entry(Icons.Rounded.Groups, R.string.jam_open, onOpen))
+        JamRole.Guest -> listOf(
+            Entry(Icons.Rounded.Groups, R.string.jam_open, onOpen),
+            Entry(Icons.AutoMirrored.Rounded.ExitToApp, R.string.jam_leave_jam, onLeave, destructive = true),
+        )
+    }
+    AppMenuSectionHeader(stringResource(R.string.jam_title))
+    items.forEach { e ->
+        AppMenuItem(e.icon, stringResource(e.label), { onItemClick(); e.action() }, e.destructive)
     }
 }
 
