@@ -96,7 +96,6 @@ import de.yurtemre.sonora.shared.repo.api.FavoritesRepository
 import de.yurtemre.sonora.shared.repo.api.LibraryRepository
 import de.yurtemre.sonora.shared.repo.api.PlaylistRepository
 import de.yurtemre.sonora.ui.components.AlbumArt
-import de.yurtemre.sonora.ui.components.ArtSize
 import de.yurtemre.sonora.ui.components.ConfirmDialog
 import de.yurtemre.sonora.ui.screens.devicesync.MixtapeSleeveDialog
 import de.yurtemre.sonora.ui.components.EmptyState
@@ -483,7 +482,6 @@ private fun Header(
                 .aspectRatio(1f)
                 .clickable(onClickLabel = stringResource(R.string.playlist_detail_change_cover), onClick = onCoverClick)
                 .semantics { contentDescription = coverDesc },
-            size = ArtSize.Medium,
             shape = SleeveShape,
             decorative = true,
         )

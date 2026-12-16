@@ -38,6 +38,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
@@ -49,7 +50,7 @@ import de.yurtemre.sonora.playback.api.QueueUiState
 import de.yurtemre.sonora.shared.model.NowPlayingStyle
 import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.ui.components.AlbumArt
-import de.yurtemre.sonora.ui.components.ArtSize
+import de.yurtemre.sonora.ui.components.fullArt
 import de.yurtemre.sonora.ui.components.displayArtist
 import de.yurtemre.sonora.ui.components.displayTitle
 import de.yurtemre.sonora.ui.screens.jam.LocalJamPlayerUi
@@ -152,7 +153,7 @@ internal fun CoverLayer(song: Song, mode: CoverMode, modifier: Modifier = Modifi
         when (mode) {
             CoverMode.None -> Unit
             CoverMode.Poster -> {
-                AlbumArt(song.artworkPath, song.album, Modifier.fillMaxSize(), ArtSize.Large, androidx.compose.ui.graphics.RectangleShape, decorative = true, artist = song.artist)
+                AlbumArt(song.artworkPath, song.album, Modifier.fillMaxSize(), RectangleShape, decorative = true, artist = song.artist, fullRes = song.fullArt())
                 // Vertical shadows: the header at the top, the title and controls at the bottom (or the right in landscape).
                 Box(Modifier.fillMaxWidth().fillMaxHeight(0.22f).align(Alignment.TopCenter).background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.55f), Color.Transparent))))
                 if (landscape) {
@@ -167,7 +168,7 @@ internal fun CoverLayer(song: Song, mode: CoverMode, modifier: Modifier = Modifi
             CoverMode.Polaroid -> PolaroidLayer(song)
             CoverMode.Cinema -> {
                 Box(Modifier.fillMaxSize().background(Color.Black))
-                AlbumArt(song.artworkPath, song.album, Modifier.fillMaxWidth().fillMaxHeight(0.62f).align(Alignment.TopCenter), ArtSize.Large, androidx.compose.ui.graphics.RectangleShape, decorative = true, artist = song.artist)
+                AlbumArt(song.artworkPath, song.album, Modifier.fillMaxWidth().fillMaxHeight(0.62f).align(Alignment.TopCenter), RectangleShape, decorative = true, artist = song.artist, fullRes = song.fullArt())
                 Box(Modifier.fillMaxWidth().fillMaxHeight(0.62f).align(Alignment.TopCenter).background(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.5f), 0.3f to Color.Transparent, 0.65f to Color.Transparent, 1f to Color.Black)))
             }
         }
@@ -370,7 +371,7 @@ internal fun CoverControls(c: CoverPaneContext, extras: Boolean = !c.immersive) 
 /** The cover cropped over the whole layer (no rounding), the base of every full-bleed look. */
 @Composable
 internal fun FullBleedCover(song: Song, modifier: Modifier = Modifier) {
-    AlbumArt(song.artworkPath, song.album, modifier.fillMaxSize(), ArtSize.Large, androidx.compose.ui.graphics.RectangleShape, decorative = true, artist = song.artist)
+    AlbumArt(song.artworkPath, song.album, modifier.fillMaxSize(), RectangleShape, decorative = true, artist = song.artist, fullRes = song.fullArt())
 }
 
 /** A vertical scrim from [from] at the top to [to] at the bottom of a box of [heightFraction], aligned [top] or bottom. */

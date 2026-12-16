@@ -38,7 +38,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.yurtemre.sonora.playback.api.PlaybackConnection
 import de.yurtemre.sonora.shared.model.PlayerBackdrop
-import de.yurtemre.sonora.ui.components.ArtSize
 import de.yurtemre.sonora.ui.components.AlbumArt
 import de.yurtemre.sonora.ui.components.backdrop.DEMO_COVER
 import de.yurtemre.sonora.ui.components.backdrop.PlayerBackdropView
@@ -143,7 +142,7 @@ internal fun PreviewCard(
 @Composable
 internal fun PreviewCover(modifier: Modifier = Modifier, artworkPath: String? = null) {
     if (artworkPath != null) {
-        AlbumArt(artworkPath, "", modifier, size = ArtSize.Medium, shape = SleeveShape, decorative = true)
+        AlbumArt(artworkPath, "", modifier, shape = SleeveShape, decorative = true)
         return
     }
     val cs = MaterialTheme.colorScheme

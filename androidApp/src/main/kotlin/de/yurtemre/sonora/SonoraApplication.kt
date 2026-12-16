@@ -1,6 +1,15 @@
 package de.yurtemre.sonora
 
 import android.app.Application
+import coil3.ImageLoader
+import coil3.PlatformContext
+import coil3.SingletonImageLoader
+import coil3.disk.DiskCache
+import coil3.disk.directory
+import de.yurtemre.sonora.shared.scan.ArtworkPolicy
+import de.yurtemre.sonora.ui.components.FullArtFetcher
+import de.yurtemre.sonora.ui.components.FullArtKeyer
+import java.io.File
 import de.yurtemre.sonora.alarm.AlarmScheduler
 import de.yurtemre.sonora.di.appModule
 import de.yurtemre.sonora.playback.AudioChain
@@ -28,7 +37,26 @@ import org.koin.android.ext.android.inject
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.context.startKoin
 
-class SonoraApplication : Application() {
+class SonoraApplication : Application(), SingletonImageLoader.Factory {
+    /**
+     * The app-wide Coil loader: besides the defaults it serves [FullArt] (the original cover of a song, loaded on
+     * demand for full-screen views) with its own disk cache bounded to [ArtworkPolicy.FULL_DISK_CACHE_BYTES].
+     * No network fetcher is registered, so nothing can load from the internet through it.
+     */
+    override fun newImageLoader(context: PlatformContext): ImageLoader =
+        ImageLoader.Builder(context)
+            .components {
+                add(FullArtKeyer())
+                add(FullArtFetcher.Factory(context))
+            }
+            .diskCache {
+                DiskCache.Builder()
+                    .directory(File(cacheDir, "full_art"))
+                    .maxSizeBytes(ArtworkPolicy.FULL_DISK_CACHE_BYTES)
+                    .build()
+            }
+            .build()
+
     override fun onCreate() {
         super.onCreate()
         de.yurtemre.sonora.diagnostics.DiagnosticsLog.install(this)
