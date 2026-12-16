@@ -6,30 +6,59 @@ import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.roundToInt
 
-/** The solid field of the Split tone style and the colour of the text on it (both opaque ARGB). */
-internal data class SplitToneColors(val tone: Int, val onTone: Int)
+/** The solid field of the Split tone style and the colours of the text on it (all opaque ARGB). */
+internal data class SplitToneColors(val tone: Int, val onTone: Int, val onToneVariant: Int)
 
 /**
- * Pure colour maths for the Split tone style. The tone is the cover's bottom edge (average of the two bottom
- * corners, the part the fade starts from) lightly pulled towards black (just enough to give the text its contrast and to keep the join with the cover seamless); a cover with a very
- * light bottom edge keeps a light tone instead. The text is white or near-black, whichever has the higher WCAG
- * contrast on the tone, which is always at least 4.5:1 (the two contrasts cross at about 4.58:1).
+ * Pure colour maths for the Split tone style, driven by the app theme. The tone starts from the cover's bottom edge
+ * (average of the two bottom corners, where the fade starts) and is pushed towards the theme's [surface]: lighter and
+ * softer in the light theme, darker in the dark one and nearly true black with AMOLED. The text is the theme's
+ * onSurface; the tone is then moved further towards the surface (and, if the theme itself cannot give 4.5:1, towards
+ * white or black) until that text reaches WCAG AA on it. The artist line uses onSurfaceVariant only while it passes too.
  */
 internal object SplitToneMath {
     const val LIGHT_TEXT = 0xFFFFFFFF.toInt()
     const val DARK_TEXT = 0xFF111114.toInt()
-    private const val FALLBACK = 0xFF1B1B20.toInt()
-    private const val DARKEN = 0.22f
-    private const val LIGHT_COVER_LUMINANCE = 0.5
+    private const val BLACK = 0xFF000000.toInt()
+    private const val MIN_CONTRAST = 4.5
+    private const val PUSH_LIGHT = 0.55f
+    private const val PUSH_DARK = 0.40f
+    private const val PUSH_AMOLED = 0.72f
+    private const val AMOLED_LUMINANCE = 0.005
+    private const val STEP = 0.04f
 
-    fun colors(palette: CornerPalette?, seed: Int?): SplitToneColors {
+    fun colors(palette: CornerPalette?, seed: Int?, surface: Int, onSurface: Int, onSurfaceVariant: Int): SplitToneColors {
+        val surf = surface or ALPHA
+        val text = onSurface or ALPHA
         val base = when {
-            palette != null -> mix(palette.bottomStart, palette.bottomEnd, 0.5f)
-            seed != null -> seed
-            else -> return SplitToneColors(FALLBACK, LIGHT_TEXT)
-        } or ALPHA
-        val tone = if (luminance(base) > LIGHT_COVER_LUMINANCE) mix(base, 0xFF000000.toInt(), 0.08f) else mix(base, 0xFF000000.toInt(), DARKEN)
-        return SplitToneColors(tone or ALPHA, onColorFor(tone))
+            palette != null -> mix(palette.bottomStart or ALPHA, palette.bottomEnd or ALPHA, 0.5f)
+            seed != null -> seed or ALPHA
+            else -> surf
+        }
+        val lum = luminance(surf)
+        val push = when {
+            lum < AMOLED_LUMINANCE -> PUSH_AMOLED
+            lum < 0.5 -> PUSH_DARK
+            else -> PUSH_LIGHT
+        }
+        var tone = mix(base, surf, push)
+        // Towards the surface first (the theme guarantees its own text reads on it) ...
+        var t = push
+        while (contrast(text, tone) < MIN_CONTRAST && t < 1f) {
+            t = min(1f, t + STEP)
+            tone = mix(base, surf, t)
+        }
+        // ... and, for a theme whose text does not read on its own surface, towards white or black.
+        if (contrast(text, tone) < MIN_CONTRAST) {
+            val extreme = if (contrast(text, LIGHT_TEXT) >= contrast(text, BLACK)) LIGHT_TEXT else BLACK
+            var e = 0f
+            while (contrast(text, tone) < MIN_CONTRAST && e < 1f) {
+                e = min(1f, e + STEP)
+                tone = mix(tone, extreme, e)
+            }
+        }
+        val variant = (onSurfaceVariant or ALPHA).takeIf { contrast(it, tone) >= MIN_CONTRAST } ?: text
+        return SplitToneColors(tone or ALPHA, text, variant)
     }
 
     /** White or near-black text, whichever contrasts more with [background]. */
@@ -51,13 +80,13 @@ internal object SplitToneMath {
         return 0.2126 * channel(16) + 0.7152 * channel(8) + 0.0722 * channel(0)
     }
 
-    private fun mix(a: Int, b: Int, t: Float): Int {
+    internal fun mix(a: Int, b: Int, t: Float): Int {
         fun ch(shift: Int): Int {
             val x = (a ushr shift) and 0xFF
             val y = (b ushr shift) and 0xFF
             return (x + (y - x) * t).roundToInt().coerceIn(0, 255)
         }
-        return (ch(16) shl 16) or (ch(8) shl 8) or ch(0)
+        return ALPHA or (ch(16) shl 16) or (ch(8) shl 8) or ch(0)
     }
 
     private const val ALPHA = 0xFF000000.toInt()

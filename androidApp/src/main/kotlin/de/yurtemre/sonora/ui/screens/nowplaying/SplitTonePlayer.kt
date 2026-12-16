@@ -22,7 +22,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -33,15 +37,22 @@ import de.yurtemre.sonora.ui.components.displayAlbum
 import de.yurtemre.sonora.ui.components.displayArtist
 import de.yurtemre.sonora.ui.components.displayTitle
 
-/** The tone and text colour for [song]'s cover, eased when the song (and so the cover) changes. */
+/** The Split tone colours for [song]'s cover under the current app theme (surface, onSurface and onSurfaceVariant of the base scheme). */
 @Composable
-internal fun rememberSplitTone(song: Song): Pair<Color, Color> {
+internal fun rememberSplitToneColors(song: Song): SplitToneColors {
+    val cs = baseColorScheme()
     val palette = rememberCornerPalette(song.artworkPath, song.seedColor)
-    val colors = remember(palette, song.seedColor) { SplitToneMath.colors(palette, song.seedColor) }
-    val spec = tween<Color>(durationMillis = 450)
-    val tone by animateColorAsState(Color(colors.tone), spec, label = "splitTone")
-    val onTone by animateColorAsState(Color(colors.onTone), spec, label = "splitOnTone")
-    return tone to onTone
+    return remember(palette, song.seedColor, cs.surface, cs.onSurface, cs.onSurfaceVariant) {
+        SplitToneMath.colors(palette, song.seedColor, cs.surface.toArgb(), cs.onSurface.toArgb(), cs.onSurfaceVariant.toArgb())
+    }
+}
+
+/** The tone for [song]'s cover, eased when the song (and so the cover) changes. */
+@Composable
+internal fun rememberSplitTone(song: Song): Color {
+    val colors = rememberSplitToneColors(song)
+    val tone by animateColorAsState(Color(colors.tone), tween<Color>(durationMillis = 450), label = "splitTone")
+    return tone
 }
 
 /** Where the fade into the tone starts and ends, as fractions of the screen height; the cover ends below [FADE_END]. */
@@ -60,15 +71,16 @@ internal fun splitToneFadeStops(tone: Color): Array<Pair<Float, Color>> {
 }
 
 /**
- * Split tone cover: the top scrim of Poster, then the cover eases into the solid [rememberSplitTone] colour. The fade
- * is fully opaque before the cover ends, so the join is invisible.
+ * Split tone cover: the header scrim of Poster, then the cover eases into the solid [rememberSplitTone] colour. The
+ * fade is fully opaque before the cover ends, so the join is invisible; [SplitTonePane] adds its own ramp, so the
+ * title block never sits on the still-fading cover.
  */
 @Composable
-internal fun SplitToneLayer(song: Song) {
-    val (tone, _) = rememberSplitTone(song)
+internal fun SplitToneLayer(song: Song, scrims: CoverScrims) {
+    val tone = rememberSplitTone(song)
     Box(Modifier.fillMaxSize().background(tone)) {
         FullBleedCover(song, Modifier.fillMaxHeight(COVER_FRACTION).align(Alignment.TopCenter))
-        EdgeScrim(top = true, heightFraction = 0.22f, strong = 0.55f)
+        EdgeScrim(top = true, heightFraction = 0.22f, scrim = scrims.scrim, peak = scrims.topPeak)
         Box(
             Modifier.fillMaxSize().background(
                 Brush.verticalGradient(*splitToneFadeStops(tone)),
@@ -77,40 +89,61 @@ internal fun SplitToneLayer(song: Song) {
     }
 }
 
+/** Height of the ramp the title block brings with it above its top edge. */
+private val TONE_RAMP = 72.dp
+private val PANE_PADDING = 16.dp
+
 /**
- * Split tone: the text block (accent bar, title, artist and album) stands on the solid colour field, with the
- * controls under it. Everything on the field is light or dark depending on the field's luminance; the cover above it
- * still taps to immersive and swipes to skip.
+ * Paints the tone as an opaque field from this block's top edge down (and a smooth ramp above it), so what stands on
+ * it never sits on the still-fading cover whatever the screen height or title length. Draws past the block's width
+ * to the pane's side padding.
+ */
+private fun Modifier.toneField(tone: Color): Modifier = drawBehind {
+    val ramp = TONE_RAMP.toPx()
+    val pad = PANE_PADDING.toPx()
+    val steps = 8
+    val brush = Brush.verticalGradient(
+        *Array(steps + 1) { i ->
+            val t = i / steps.toFloat()
+            t to tone.copy(alpha = t * t * (3f - 2f * t))
+        },
+        startY = -ramp,
+        endY = 0f,
+    )
+    drawRect(brush, topLeft = Offset(-pad, -ramp), size = Size(size.width + 2 * pad, ramp))
+    drawRect(tone, topLeft = Offset(-pad, 0f), size = Size(size.width + 2 * pad, size.height + 4000f))
+}
+
+/**
+ * Split tone: the text block (accent bar, title, artist and album) stands on the opaque colour field, with the
+ * controls under it. The text is the theme's onSurface on a tone that was adjusted to give it 4.5:1; the cover above
+ * the field still taps to immersive and swipes to skip.
  */
 @Composable
 internal fun SplitTonePane(c: CoverPaneContext) {
-    val (_, onTone) = rememberSplitTone(c.song)
-    OnCoverTheme(enabled = true, color = onTone) {
-        Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-            Box(Modifier.weight(1f).fillMaxWidth()) {
-                CoverTapArea(c.actions, c.immersive, c.lyricsOnArt, c.artLyrics, Modifier.fillMaxSize())
-                if (!c.lyricsOnArt) {
-                    Column(Modifier.align(Alignment.BottomStart).padding(bottom = 8.dp)) {
-                        Box(Modifier.width(40.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(MaterialTheme.colorScheme.onSurface))
-                        Spacer(Modifier.height(10.dp))
-                        Text(
-                            c.song.displayTitle(),
-                            style = MaterialTheme.typography.headlineLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            displayArtist(c.song.artist) + " · " + displayAlbum(c.song.album),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.height(48.dp).fillMaxWidth().clickable { c.actions.onOpenArtist(c.song) },
-                        )
-                    }
-                }
+    val tone = rememberSplitTone(c.song)
+    Column(Modifier.fillMaxSize().padding(horizontal = PANE_PADDING)) {
+        CoverTapArea(c.actions, c.immersive, c.lyricsOnArt, c.artLyrics, Modifier.weight(1f).fillMaxWidth())
+        Column(Modifier.fillMaxWidth().toneField(tone)) {
+            if (!c.lyricsOnArt) {
+                Box(Modifier.width(40.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(MaterialTheme.colorScheme.onSurface))
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    c.song.displayTitle(),
+                    style = MaterialTheme.typography.headlineLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    displayArtist(c.song.artist) + " · " + displayAlbum(c.song.album),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.height(48.dp).fillMaxWidth().clickable { c.actions.onOpenArtist(c.song) },
+                )
             }
             CoverControls(c)
             Spacer(Modifier.height(16.dp))
