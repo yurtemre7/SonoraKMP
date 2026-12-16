@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_np_style_poster">ポスター</string>
+    <string name="settings_np_style_poster_desc">カバーが画面全体に広がり、下部の暗い影の上にタイトルと操作ボタンを表示します。スワイプでスキップできます。</string>
+    <string name="settings_np_style_cinema">シネマ</string>
+    <string name="settings_np_style_cinema_desc">上部のカバーが黒い背景へ溶け込み、その下に操作ボタンを配置します。映画のポスターのようなレイアウトです。</string>
+    <string name="settings_np_style_gallery">ギャラリー</string>
+    <string name="settings_np_style_gallery_desc">深い影をまとった大きなカバーカードを浮かべ、その下にタイトルを中央揃えで表示します。</string>
+</resources>

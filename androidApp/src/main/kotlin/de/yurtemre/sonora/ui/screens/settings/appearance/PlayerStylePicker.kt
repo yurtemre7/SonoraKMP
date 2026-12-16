@@ -1,7 +1,12 @@
 package de.yurtemre.sonora.ui.screens.settings.appearance
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import de.yurtemre.sonora.ui.theme.SleeveShape
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -114,6 +119,20 @@ internal fun StyleArtwork(
                 PreviewCover(Modifier.align(Alignment.CenterStart).size(side), artworkPath)
             }
         }
+        NowPlayingStyle.Poster, NowPlayingStyle.Cinema, NowPlayingStyle.Gallery -> {
+            // A miniature of the cover-led layouts: full-bleed (Poster), top-fading (Cinema) or a shadowed card (Gallery).
+            val shape = if (style == NowPlayingStyle.Gallery) SleeveShape else androidx.compose.ui.graphics.RectangleShape
+            Box(Modifier.size(size).shadow(if (style == NowPlayingStyle.Gallery) 8.dp else 0.dp, shape)) {
+                PreviewCover(Modifier.fillMaxSize(), artworkPath)
+                if (style != NowPlayingStyle.Gallery) {
+                    Box(
+                        Modifier.fillMaxSize().background(
+                            Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = if (style == NowPlayingStyle.Poster) 0.7f else 0.95f))),
+                        ),
+                    )
+                }
+            }
+        }
         NowPlayingStyle.Minimalist -> Column(Modifier.height(size), verticalArrangement = Arrangement.Bottom) {
             Text(time, style = timeStyle, color = cs.onSurface)
             Text(artist, style = MaterialTheme.typography.titleMedium, color = cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -125,10 +144,16 @@ internal val NowPlayingStyle.labelRes: Int get() = when (this) {
     NowPlayingStyle.Modern -> R.string.settings_np_style_modern
     NowPlayingStyle.Vinyl -> R.string.settings_np_style_vinyl
     NowPlayingStyle.Minimalist -> R.string.settings_np_style_minimalist
+    NowPlayingStyle.Poster -> R.string.settings_np_style_poster
+    NowPlayingStyle.Cinema -> R.string.settings_np_style_cinema
+    NowPlayingStyle.Gallery -> R.string.settings_np_style_gallery
 }
 
 internal val NowPlayingStyle.descRes: Int get() = when (this) {
     NowPlayingStyle.Modern -> R.string.settings_np_style_modern_desc
     NowPlayingStyle.Vinyl -> R.string.settings_np_style_vinyl_desc
     NowPlayingStyle.Minimalist -> R.string.settings_np_style_minimalist_desc
+    NowPlayingStyle.Poster -> R.string.settings_np_style_poster_desc
+    NowPlayingStyle.Cinema -> R.string.settings_np_style_cinema_desc
+    NowPlayingStyle.Gallery -> R.string.settings_np_style_gallery_desc
 }

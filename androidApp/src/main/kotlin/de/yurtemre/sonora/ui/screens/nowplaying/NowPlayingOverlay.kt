@@ -164,6 +164,11 @@ fun NowPlayingOverlay(
         androidx.compose.runtime.CompositionLocalProvider(
             androidx.compose.material3.LocalContentColor provides androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
         ) {
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+        // Cover-led styles (Poster, Cinema) paint the cover behind the header and controls, which turn light.
+        val coverMode = if (song != null && view == NowPlayingView.Player) coverMode(style, maxWidth > maxHeight) else CoverMode.None
+        if (song != null && coverMode != CoverMode.None) CoverLayer(song, coverMode)
+        OnCoverTheme(coverMode != CoverMode.None) {
         Column(Modifier.fillMaxSize().then(dragModifier).safeDrawingPadding()) {
             Row(
                 Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp),
@@ -301,6 +306,8 @@ fun NowPlayingOverlay(
                 },
             )
             }
+        }
+        }
         }
         }
     }
