@@ -23,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -31,13 +32,20 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.yurtemre.sonora.R
+import de.yurtemre.sonora.shared.model.AppSettings
+import de.yurtemre.sonora.shared.model.ThemeColorSource
+import de.yurtemre.sonora.shared.settings.SettingsRepository
+import de.yurtemre.sonora.toUi
 import de.yurtemre.sonora.ui.theme.SonoraTheme
+import org.koin.android.ext.android.inject
 
 /**
  * The alarm over the lock screen: the time, Snooze and Dismiss. Shown by the alarm notification's full-screen intent
  * (when the system allows it) or by tapping the notification; it closes itself as soon as nothing rings any more.
  */
 class AlarmRingActivity : AppCompatActivity() {
+    private val settingsRepository: SettingsRepository by inject()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
@@ -50,7 +58,20 @@ class AlarmRingActivity : AppCompatActivity() {
         }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         setContent {
-            SonoraTheme {
+            // The user's Appearance setting (mode, colour source, AMOLED), not the defaults; no song seed here, so
+            // Album art uses the chosen swatch.
+            val settings by settingsRepository.settings.collectAsStateWithLifecycle<AppSettings?>(null)
+            val s = settings ?: AppSettings()
+            val seed = when (s.themeColorSource) {
+                ThemeColorSource.AlbumArt, ThemeColorSource.Custom -> Color(s.defaultThemeColor.toInt())
+                else -> null
+            }
+            SonoraTheme(
+                colorSource = s.themeColorSource.toUi(),
+                themeMode = s.themeMode.toUi(),
+                amoled = s.amoledDark,
+                seedColor = seed,
+            ) {
                 RingScreen(
                     onSnooze = { send(AlarmService.ACTION_SNOOZE) },
                     onDismiss = { send(AlarmService.ACTION_DISMISS) },

@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import de.yurtemre.sonora.ui.theme.SleeveColors
 import de.yurtemre.sonora.ui.theme.SleeveShape
 import de.yurtemre.sonora.ui.theme.SonoraTheme
+import de.yurtemre.sonora.ui.theme.ThemeContrast
 import de.yurtemre.sonora.ui.theme.sleeveStyle
 
 private val SleeveFills = listOf(SleeveColors.Cobalt, SleeveColors.Ink, SleeveColors.Moss)
@@ -34,6 +35,7 @@ fun sleeveColorFor(title: String): Color = SleeveFills[(title.hashCode() and 0x7
 @Composable
 fun PlaceholderArt(title: String, modifier: Modifier = Modifier, artist: String? = null) {
     val fill = remember(title) { sleeveColorFor(title) }
+    val onFill = remember(fill) { ThemeContrast.onColorFor(fill) }
     BoxWithConstraints(modifier.clip(SleeveShape).background(fill)) {
         val side = minOf(maxWidth, maxHeight)
         if (side < 56.dp) return@BoxWithConstraints
@@ -46,12 +48,12 @@ fun PlaceholderArt(title: String, modifier: Modifier = Modifier, artist: String?
         ) {
             if (!artist.isNullOrBlank()) {
                 Text(
-                    artist, color = Color.White.copy(alpha = 0.85f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    artist, color = onFill.copy(alpha = 0.85f), maxLines = 1, overflow = TextOverflow.Ellipsis,
                     style = sleeveStyle(artistSp, (artistSp * 1.3f).toInt(), 400),
                 )
             }
             Text(
-                title, color = Color.White, maxLines = 3, overflow = TextOverflow.Ellipsis,
+                title, color = onFill, maxLines = 3, overflow = TextOverflow.Ellipsis,
                 style = sleeveStyle(titleSp, (titleSp * 1.05f).toInt(), 800, 75f),
             )
         }

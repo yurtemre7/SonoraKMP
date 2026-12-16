@@ -122,7 +122,7 @@ class MainActivity : AppCompatActivity() {
     }
 }
 
-private fun ThemeColorSource.toUi() = when (this) {
+internal fun ThemeColorSource.toUi() = when (this) {
     ThemeColorSource.Afterglow -> ThemeColorSourceUi.Sleeve
     ThemeColorSource.Greenery -> ThemeColorSourceUi.Greenery
     ThemeColorSource.System -> ThemeColorSourceUi.System
@@ -130,7 +130,7 @@ private fun ThemeColorSource.toUi() = when (this) {
     ThemeColorSource.Custom -> ThemeColorSourceUi.Custom
 }
 
-private fun ThemeModeSetting.toUi() = when (this) {
+internal fun ThemeModeSetting.toUi() = when (this) {
     ThemeModeSetting.System -> ThemeModeUi.System
     ThemeModeSetting.Light -> ThemeModeUi.Light
     ThemeModeSetting.Dark -> ThemeModeUi.Dark

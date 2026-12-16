@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import com.materialkolor.dynamicColorScheme
 import de.yurtemre.sonora.R
 import de.yurtemre.sonora.ui.theme.LocalSleeveExtras
+import de.yurtemre.sonora.ui.theme.ThemeContrast
 
 /**
  * Accent swatches (SET-02): 56 dp circles painted as a 3-slice pie of the seed's primary / secondary / tertiary.
@@ -88,6 +89,6 @@ private fun SeedSwatch(seed: Int, selected: Boolean, onClick: () -> Unit, modifi
                 drawArc(c, startAngle = -90f + 120f * i, sweepAngle = 120f, useCenter = true)
             }
         }
-        if (selected) Icon(Icons.Rounded.Check, null, tint = Color.White, modifier = Modifier.size(24.dp))
+        if (selected) Icon(Icons.Rounded.Check, null, tint = ThemeContrast.onColorForAll(slices), modifier = Modifier.size(24.dp))
     }
 }

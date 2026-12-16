@@ -1,5 +1,8 @@
 package de.yurtemre.sonora.ui.theme
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.os.Build
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
@@ -19,13 +22,16 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
 import com.materialkolor.Contrast
 import com.materialkolor.PaletteStyle
 import com.materialkolor.ktx.animateColorScheme
@@ -62,6 +68,7 @@ fun SonoraTheme(
         ThemeModeUi.Dark -> true
     }
     val pitchBlack = amoled && dark
+    SystemBarIcons(dark)
 
     val scheme = rememberSchemeFor(colorSource, dark, pitchBlack, seedColor)
     val reduceMotion = rememberReduceMotion()
@@ -138,4 +145,32 @@ private fun SonoraThemePreview() {
             }
         }
     }
+}
+
+/**
+ * Status and navigation bar icons follow the app's resolved theme (Appearance: Light / Dark / System), not the
+ * system's: with the app on Light and the phone on dark (or the other way round) `enableEdgeToEdge()` alone picks
+ * icons for the wrong background. Cover-led Now Playing styles that need other icons set them themselves.
+ */
+@Composable
+private fun SystemBarIcons(dark: Boolean) {
+    val view = LocalView.current
+    if (view.isInEditMode) return
+    // Keyed on the resolved flag only: colour animations recompose the theme every frame, and cover-led Now Playing
+    // styles set their own icons while they are open.
+    DisposableEffect(dark, view) {
+        val window = view.context.findActivity()?.window
+        if (window != null) {
+            val controller = WindowCompat.getInsetsController(window, view)
+            controller.isAppearanceLightStatusBars = !dark
+            controller.isAppearanceLightNavigationBars = !dark
+        }
+        onDispose { }
+    }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }
