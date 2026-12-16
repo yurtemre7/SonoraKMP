@@ -6,13 +6,9 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.Build
 import android.util.Size
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
@@ -21,23 +17,21 @@ import java.util.concurrent.Executors
 
 /**
  * LIB-05: album thumbnails in `cacheDir/album_art` (~512 px longest side, JPEG q88; the original cover is
- * loaded on demand for full-screen views, see the artwork design doc). `art_album_<id>.jpg` holds the
- * thumbnail, `.ver` the generation that wrote it and `.none` marks "no art" (only written after every source
+ * loaded on demand for full-screen views, see the artwork design doc). `art_album_<id>.<stamp>.jpg` holds
+ * the thumbnail (a new name per write, so the path changes whenever it is regenerated), `.ver` the generation and name and `.none` marks "no art" (only written after every source
  * failed, never retried within a generation). Source order is [ArtworkPolicy.SOURCE_ORDER]: embedded
  * picture, folder image, then the MediaStore thumbnail. A thumbnail of an older generation keeps being served
- * until its replacement is complete (`.jpg.tmp` + rename, see [ArtworkStore]).
+ * until its replacement is complete (temp file + rename to a new name, see [ArtworkStore]).
  */
 class ArtworkCache(private val context: Context) {
 
     val dir: File = File(context.cacheDir, "album_art")
     private val store = ArtworkStore(dir)
-    private val bgScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    fun artFile(albumId: Long) = store.artFile(albumId)
     fun noneMarker(albumId: Long) = store.noneMarker(albumId)
 
-    /** Stamps a thumbnail copied in by the scanner (folder art from a tree Uri) as current. */
-    fun markCurrent(albumId: Long) = store.markCurrent(albumId)
+    /** Stores a thumbnail produced by [produce] (folder art copied in by the scanner) under a fresh versioned name. */
+    fun write(albumId: Long, produce: (tmp: File) -> Boolean): String? = store.write(albumId, produce)
 
     /** Cached path (possibly of an older generation, still served), or null (unknown or known to have no art). */
     fun cachedPath(albumId: Long): String? = store.cachedPath(albumId)
@@ -165,21 +159,7 @@ class ArtworkCache(private val context: Context) {
         return result
     }
 
-    /** Warm mode: extracts in the background and reports found paths via [onExtracted] (D-20: caller patches DB rows). */
-    fun extractInBackground(
-        albumIds: Collection<Long>,
-        sources: Map<Long, Source> = emptyMap(),
-        onExtracted: suspend (Map<Long, String>) -> Unit) {
-        val ids = albumIds.filter { needsExtraction(it) }.distinct()
-        if (ids.isEmpty()) return
-        bgScope.launch {
-            val found = HashMap<Long, String>()
-            for (id in ids) extract(id, sources[id])?.let { found[id] = it }
-            if (found.isNotEmpty()) runCatching { onExtracted(found) }
-        }
-    }
-
-    /** Deletes cache entries (jpg / ver / none / jpg.tmp) whose album id is not in [keepAlbumIds]. */
+    /** Deletes cache entries (versioned jpg / ver / none / tmp), and stale thumbnails of kept albums, whose album id is not in [keepAlbumIds]. */
     fun prune(keepAlbumIds: Set<Long>) = store.prune(keepAlbumIds)
 
     companion object {

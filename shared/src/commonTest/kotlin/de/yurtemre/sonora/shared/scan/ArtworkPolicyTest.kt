@@ -58,11 +58,11 @@ class ArtworkPolicyTest {
         assertNotEquals(base, ArtworkPolicy.fullKey("/m/b.mp3", 100, 5000))
     }
 
-    @Test fun thumbKeyChangesWhenThumbnailIsRewritten() {
-        val base = ArtworkPolicy.thumbKey("/c/art_album_1.jpg", 1000, 40_000)
-        assertEquals(base, ArtworkPolicy.thumbKey("/c/art_album_1.jpg", 1000, 40_000))
-        assertNotEquals(base, ArtworkPolicy.thumbKey("/c/art_album_1.jpg", 2000, 40_000))
-        assertNotEquals(base, ArtworkPolicy.thumbKey("/c/art_album_1.jpg", 1000, 52_000))
+    @Test fun mediaStoreRowIsOnlyUsedForItsOwnFile() {
+        assertTrue(ArtworkPolicy.isSameFile("/m/a.mp3", "/m/a.mp3"))
+        assertFalse(ArtworkPolicy.isSameFile("/m/other.mp3", "/m/a.mp3")) // a colliding folder-scan id
+        assertFalse(ArtworkPolicy.isSameFile(null, "/m/a.mp3"))
+        assertFalse(ArtworkPolicy.isSameFile("", "/m/a.mp3"))
     }
 
     @Test fun capsAreBounded() {

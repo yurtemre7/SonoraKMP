@@ -38,21 +38,36 @@ class FullArtKeyer : Keyer<FullArt> {
     override fun key(data: FullArt, options: Options): String = ArtworkPolicy.fullKey(data.filePath, data.lastModifiedMs, data.fileSize)
 }
 
+/** Small bounded, thread-safe set of keys; the least recently used one is dropped first. */
+internal class BoundedKeySet(private val capacity: Int) {
+    private val map = object : LinkedHashMap<String, Boolean>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Boolean>?): Boolean = size > capacity
+    }
+    @Synchronized fun contains(key: String): Boolean = map[key] == true
+    @Synchronized fun add(key: String) { map[key] = true }
+}
+
+/** Songs for which every source came up empty, keyed like the cover itself (path + mtime + size). */
+internal val noFullArt = BoundedKeySet(512)
+
 class FullArtFetcher(
     private val data: FullArt,
     private val appContext: Context,
     private val imageLoader: ImageLoader,
+    private val options: Options,
 ) : Fetcher {
     override suspend fun fetch(): FetchResult? = withContext(Dispatchers.IO) {
         val key = ArtworkPolicy.fullKey(data.filePath, data.lastModifiedMs, data.fileSize)
+        val missKey = key + if (data.thumbPath != null) "+t" else ""
+        if (noFullArt.contains(missKey)) return@withContext null
         val disk = imageLoader.diskCache
-        if (disk != null) {
+        if (disk != null && options.diskCachePolicy.readEnabled) {
             disk.openSnapshot(key)?.let { snap ->
                 return@withContext SourceFetchResult(ImageSource(snap.data, disk.fileSystem, key, snap), null, DataSource.DISK)
             }
         }
         val embedded = ArtworkSources.embeddedPicture(appContext, data.filePath, data.songId)
-        if (embedded != null && disk != null) {
+        if (embedded != null && disk != null && options.diskCachePolicy.writeEnabled) {
             val editor = disk.openEditor(key)
             if (editor != null) {
                 try {
@@ -70,12 +85,15 @@ class FullArtFetcher(
         }
         val file = ArtworkSources.folderArt(data.filePath)
             ?: data.thumbPath?.let(::File)?.takeIf { it.isFile && it.length() > 0 }
-            ?: return@withContext null
+        if (file == null) {
+            noFullArt.add(missKey)
+            return@withContext null
+        }
         SourceFetchResult(ImageSource(file.toOkioPath(), FileSystem.SYSTEM), null, DataSource.DISK)
     }
 
     class Factory(private val appContext: Context) : Fetcher.Factory<FullArt> {
         override fun create(data: FullArt, options: Options, imageLoader: ImageLoader): Fetcher =
-            FullArtFetcher(data, appContext.applicationContext, imageLoader)
+            FullArtFetcher(data, appContext.applicationContext, imageLoader, options)
     }
 }
