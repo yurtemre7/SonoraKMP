@@ -38,6 +38,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -94,10 +95,52 @@ internal fun OnCoverTheme(enabled: Boolean, color: Color = LightOnCover, content
     }
     val cs = MaterialTheme.colorScheme
     val light = remember(cs, color) {
-        cs.copy(onSurface = color, onSurfaceVariant = color.copy(alpha = 0.78f))
+        val c = CoverSchemeMath.colors(color.toArgb(), cs.primary.toArgb(), cs.inversePrimary.toArgb())
+        cs.copy(
+            onSurface = Color(c.onSurface),
+            onSurfaceVariant = Color(c.onSurfaceVariant),
+            surface = Color(c.surface),
+            surfaceContainerLow = Color(c.surfaceContainerLow),
+            surfaceContainerHigh = Color(c.surfaceContainerHigh),
+            surfaceContainerLowest = Color(c.surfaceContainerLowest),
+            surfaceContainer = Color(c.surfaceContainer),
+            surfaceContainerHighest = Color(c.surfaceContainerHighest),
+            surfaceVariant = Color(c.surfaceVariant),
+            outline = Color(c.outline),
+            outlineVariant = Color(c.outlineVariant),
+            primary = Color(c.primary),
+            onPrimary = Color(c.onPrimary),
+            primaryContainer = Color(c.primary),
+            onPrimaryContainer = Color(c.onPrimary),
+        )
     }
     MaterialTheme(colorScheme = light, typography = MaterialTheme.typography, shapes = MaterialTheme.shapes) {
         CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides color, content = content)
+    }
+}
+
+/**
+ * Light system bar icons while a cover-led style is on screen (the cover sits behind the status bar even in the
+ * light theme), restored when it leaves. [lightNavIcons] follows the colour under the navigation bar.
+ */
+@Composable
+internal fun CoverSystemBars(active: Boolean, lightNavIcons: Boolean = true) {
+    val view = androidx.compose.ui.platform.LocalView.current
+    if (view.isInEditMode) return
+    androidx.compose.runtime.DisposableEffect(active, lightNavIcons, view) {
+        val window = (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window
+            ?: generateSequence(view.context) { (it as? android.content.ContextWrapper)?.baseContext }
+                .filterIsInstance<android.app.Activity>().firstOrNull()?.window
+        if (!active || window == null) return@DisposableEffect onDispose { }
+        val controller = androidx.core.view.WindowCompat.getInsetsController(window, view)
+        val oldStatus = controller.isAppearanceLightStatusBars
+        val oldNav = controller.isAppearanceLightNavigationBars
+        controller.isAppearanceLightStatusBars = false
+        controller.isAppearanceLightNavigationBars = !lightNavIcons
+        onDispose {
+            controller.isAppearanceLightStatusBars = oldStatus
+            controller.isAppearanceLightNavigationBars = oldNav
+        }
     }
 }
 
