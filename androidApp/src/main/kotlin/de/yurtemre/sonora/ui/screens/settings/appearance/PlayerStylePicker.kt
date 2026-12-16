@@ -28,6 +28,13 @@ import androidx.compose.material.icons.rounded.ArtTrack
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -55,7 +62,7 @@ internal fun PlayerStylePicker(
     selected: NowPlayingStyle,
     backdrop: PlayerBackdrop,
     art: PreviewArt,
-    onSelect: (NowPlayingStyle) -> Unit,
+    onPreview: (NowPlayingStyle, Offset) -> Unit,
 ) {
     Column(Modifier.fillMaxWidth()) {
         SettingsRow(stringResource(R.string.settings_np_style_title), icon = Icons.Rounded.ArtTrack)
@@ -67,8 +74,12 @@ internal fun PlayerStylePicker(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             items(NowPlayingStyle.entries, key = { it.storageName }) { style ->
-                PreviewCard(stringResource(style.labelRes), selected = style == selected, onClick = { onSelect(style) }) {
-                    PlayerStyleMock(style, sample, artist, backdrop, art)
+                // The card opens the full-screen preview from where it sits; the centre is where the zoom starts.
+                var center by remember { mutableStateOf(Offset.Unspecified) }
+                Box(Modifier.onGloballyPositioned { center = it.boundsInWindow().center }) {
+                    PreviewCard(stringResource(style.labelRes), selected = style == selected, onClick = { onPreview(style, center) }) {
+                        PlayerStyleMock(style, sample, artist, backdrop, art)
+                    }
                 }
             }
         }
@@ -80,6 +91,10 @@ internal fun PlayerStylePicker(
 
 @Composable
 private fun PlayerStyleMock(style: NowPlayingStyle, title: String, artist: String, backdrop: PlayerBackdrop, art: PreviewArt) {
+    if (style.hasScreenMock) {
+        CoverStyleMock(style, art.artworkPath, art.seed, title, artist, Modifier.size(PREVIEW_WIDTH, PREVIEW_HEIGHT).clearAndSetSemantics { })
+        return
+    }
     PreviewBackdrop(backdrop, art) {
         Column(
             Modifier.fillMaxSize().padding(PREVIEW_PAD).clearAndSetSemantics { },
@@ -133,6 +148,8 @@ internal fun StyleArtwork(
                 }
             }
         }
+        NowPlayingStyle.Magazine, NowPlayingStyle.Spotlight, NowPlayingStyle.SplitTone, NowPlayingStyle.Polaroid ->
+            CoverStyleMock(style, artworkPath, null, null, null, Modifier.size(size))
         NowPlayingStyle.Minimalist -> Column(Modifier.height(size), verticalArrangement = Arrangement.Bottom) {
             Text(time, style = timeStyle, color = cs.onSurface)
             Text(artist, style = MaterialTheme.typography.titleMedium, color = cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -147,6 +164,10 @@ internal val NowPlayingStyle.labelRes: Int get() = when (this) {
     NowPlayingStyle.Poster -> R.string.settings_np_style_poster
     NowPlayingStyle.Cinema -> R.string.settings_np_style_cinema
     NowPlayingStyle.Gallery -> R.string.settings_np_style_gallery
+    NowPlayingStyle.Magazine -> R.string.settings_np_style_magazine
+    NowPlayingStyle.Spotlight -> R.string.settings_np_style_spotlight
+    NowPlayingStyle.SplitTone -> R.string.settings_np_style_split_tone
+    NowPlayingStyle.Polaroid -> R.string.settings_np_style_polaroid
 }
 
 internal val NowPlayingStyle.descRes: Int get() = when (this) {
@@ -156,4 +177,8 @@ internal val NowPlayingStyle.descRes: Int get() = when (this) {
     NowPlayingStyle.Poster -> R.string.settings_np_style_poster_desc
     NowPlayingStyle.Cinema -> R.string.settings_np_style_cinema_desc
     NowPlayingStyle.Gallery -> R.string.settings_np_style_gallery_desc
+    NowPlayingStyle.Magazine -> R.string.settings_np_style_magazine_desc
+    NowPlayingStyle.Spotlight -> R.string.settings_np_style_spotlight_desc
+    NowPlayingStyle.SplitTone -> R.string.settings_np_style_split_tone_desc
+    NowPlayingStyle.Polaroid -> R.string.settings_np_style_polaroid_desc
 }

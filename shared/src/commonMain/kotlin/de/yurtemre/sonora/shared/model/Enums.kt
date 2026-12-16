@@ -20,7 +20,8 @@ enum class RepeatMode(override val storageName: String) : StorageEnum {
 
 /** Now-playing layout (audit/settings §1, `now_playing_style`). */
 enum class NowPlayingStyle(override val storageName: String) : StorageEnum {
-    Modern("modern"), Vinyl("vinyl"), Minimalist("minimalist"), Poster("poster"), Cinema("cinema"), Gallery("gallery");
+    Modern("modern"), Vinyl("vinyl"), Minimalist("minimalist"), Poster("poster"), Cinema("cinema"), Gallery("gallery"),
+    Magazine("magazine"), Spotlight("spotlight"), SplitTone("split_tone"), Polaroid("polaroid");
 
     companion object {
         fun fromStorage(value: String?): NowPlayingStyle = enumFromStorage(value, Modern)

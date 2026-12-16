@@ -10,6 +10,8 @@ All notable changes to SonoraKMP. Generated from Conventional Commits.
 - **library:** Interactive duplicate song finder (*Settings › Library › Find duplicate songs* and Collector's ledger): multi-signal matching combining verified full-file SHA-256 fingerprinting (for byte-identical copies even if renamed or retagged) with metadata, duration and on-device loudness/tempo/energy checks; built-in A/B audio preview with scrubber, explicit copy choice, "Not a duplicate" ignore and 30-day *Recently deleted* trash
 - **ui:** Greenery botanical green theme (*Settings › Appearance*)
 - **home:** Floating **Shuffle all** button on Home replacing the Shuffle and Scan tiles; hides on bottom-page navigation and stays available on Home to reshuffle and play anytime
+- **player:** Four more cover-led Now Playing styles: Magazine (huge headline on top, controls in a frosted panel), Spotlight (slowly drifting cover, tap for the extra controls), Split tone (the cover fades into a colour from the artwork) and Polaroid (a tilted print on a blurred cover)
+- **settings:** Tapping a player style opens a full-screen preview you can swipe through, showing the song that is playing now, with a live background picker and a *Use this style* button
 
 ### Fixes
 

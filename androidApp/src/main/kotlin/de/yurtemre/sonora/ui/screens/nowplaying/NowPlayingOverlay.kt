@@ -165,9 +165,9 @@ fun NowPlayingOverlay(
             androidx.compose.material3.LocalContentColor provides androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
         ) {
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
-        // Cover-led styles (Poster, Cinema) paint the cover behind the header and controls, which turn light.
+        // Cover-led styles (Poster, Cinema, Magazine, Spotlight, Split tone, Polaroid) paint the cover behind the header and controls, which turn light.
         val coverMode = if (song != null && view == NowPlayingView.Player) coverMode(style, maxWidth > maxHeight) else CoverMode.None
-        if (song != null && coverMode != CoverMode.None) CoverLayer(song, coverMode)
+        if (song != null && coverMode != CoverMode.None) CoverLayer(song, coverMode, isPlaying = state.isPlaying)
         OnCoverTheme(coverMode != CoverMode.None) {
         Column(Modifier.fillMaxSize().then(dragModifier).safeDrawingPadding()) {
             Row(

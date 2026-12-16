@@ -6,4 +6,14 @@
     <string name="settings_np_style_cinema_desc">Üstteki kapak siyah bir zemine karışır, kontroller altta yer alır; bir film afişi gibi.</string>
     <string name="settings_np_style_gallery">Galeri</string>
     <string name="settings_np_style_gallery_desc">Derin gölgeli büyük, yüzen bir kapak kartı; başlık altında ortalanır.</string>
+    <string name="settings_np_style_magazine">Dergi</string>
+    <string name="settings_np_style_magazine_desc">Kapak tüm ekranı kaplar; üstte dev, kalın bir başlık, altta buzlu bir panelde tüm kontroller yer alır.</string>
+    <string name="settings_np_style_spotlight">Spot ışığı</string>
+    <string name="settings_np_style_spotlight_desc">Müzik çalarken kapak yumuşak bir vinyet içinde yavaşça kayar. Yalnızca arama çubuğu ve oynatma düğmeleri görünür; gerisi için kapağa dokunun, kontrolleri gizlemek için basılı tutun.</string>
+    <string name="settings_np_style_split_tone">İki tonlu</string>
+    <string name="settings_np_style_split_tone_desc">Kapak, albüm kapağından alınan düz bir renge karışır; yazılar okunaklı kalması için açık veya koyu renge döner.</string>
+    <string name="settings_np_style_polaroid">Polaroid</string>
+    <string name="settings_np_style_polaroid_desc">Bulanık bir kapak ekranı doldurur; üzerinde hafif eğik, net bir anlık fotoğraf baskısı ve altında elle yazılmış gibi başlık durur.</string>
+    <string name="np_spotlight_extras_show">Daha fazla kontrol göster</string>
+    <string name="np_spotlight_extras_hide">Daha fazla kontrolü gizle</string>
 </resources>

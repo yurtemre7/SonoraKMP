@@ -6,4 +6,14 @@
     <string name="settings_np_style_cinema_desc">上部のカバーが黒い背景へ溶け込み、その下に操作ボタンを配置します。映画のポスターのようなレイアウトです。</string>
     <string name="settings_np_style_gallery">ギャラリー</string>
     <string name="settings_np_style_gallery_desc">深い影をまとった大きなカバーカードを浮かべ、その下にタイトルを中央揃えで表示します。</string>
+    <string name="settings_np_style_magazine">マガジン</string>
+    <string name="settings_np_style_magazine_desc">カバーを全画面に広げ、上部に大きな太字のタイトル、下部のすりガラス風パネルにすべての操作ボタンを配置します。</string>
+    <string name="settings_np_style_spotlight">スポットライト</string>
+    <string name="settings_np_style_spotlight_desc">再生中はカバーがゆっくり動き、周囲が柔らかく暗くなります。シークバーと再生ボタンだけを表示し、カバーをタップすると残りの操作が現れ、長押しすると操作ボタンを隠せます。</string>
+    <string name="settings_np_style_split_tone">スプリットトーン</string>
+    <string name="settings_np_style_split_tone_desc">カバーがアートワークから取った単色へ溶け込み、文字は読みやすいように明るい色か暗い色に切り替わります。</string>
+    <string name="settings_np_style_polaroid">ポラロイド</string>
+    <string name="settings_np_style_polaroid_desc">ぼかしたカバーを背景に、少し傾いたインスタント写真風のプリントを表示し、その下にタイトルを手書き風に添えます。</string>
+    <string name="np_spotlight_extras_show">ほかの操作を表示</string>
+    <string name="np_spotlight_extras_hide">ほかの操作を隠す</string>
 </resources>

@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -24,6 +25,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -49,41 +55,55 @@ import de.yurtemre.sonora.ui.screens.jam.LocalJamPlayerUi
 import de.yurtemre.sonora.ui.theme.SleeveShape
 
 /** How a cover-led style paints the screen behind the controls. */
-internal enum class CoverMode { None, Poster, Cinema }
+internal enum class CoverMode { None, Poster, Cinema, Magazine, Spotlight, SplitTone, Polaroid }
 
-/** The cover-led styles (Poster, Cinema, Gallery) draw their own layout while the player pane is shown. */
+/** The cover-led styles (Poster, Cinema, Gallery, Magazine, Spotlight, Split tone, Polaroid) draw their own layout while the player pane is shown. */
 internal val NowPlayingStyle.isCoverLed: Boolean
-    get() = this == NowPlayingStyle.Poster || this == NowPlayingStyle.Cinema || this == NowPlayingStyle.Gallery
+    get() = when (this) {
+        NowPlayingStyle.Modern, NowPlayingStyle.Vinyl, NowPlayingStyle.Minimalist -> false
+        NowPlayingStyle.Poster, NowPlayingStyle.Cinema, NowPlayingStyle.Gallery,
+        NowPlayingStyle.Magazine, NowPlayingStyle.Spotlight, NowPlayingStyle.SplitTone, NowPlayingStyle.Polaroid -> true
+    }
 
-/** Cinema and Gallery fall back to the full-bleed Poster when the screen is landscape (no room for a tall cover). */
-internal fun coverMode(style: NowPlayingStyle, landscape: Boolean): CoverMode = when {
-    style == NowPlayingStyle.Poster -> CoverMode.Poster
-    style == NowPlayingStyle.Cinema -> if (landscape) CoverMode.Poster else CoverMode.Cinema
-    style == NowPlayingStyle.Gallery && landscape -> CoverMode.Poster
-    else -> CoverMode.None
+/**
+ * Every cover-led style but Poster falls back to the full-bleed Poster when the screen is landscape (no room for a
+ * tall cover, a title block or a print).
+ */
+internal fun coverMode(style: NowPlayingStyle, landscape: Boolean): CoverMode = when (style) {
+    NowPlayingStyle.Poster -> CoverMode.Poster
+    NowPlayingStyle.Cinema -> if (landscape) CoverMode.Poster else CoverMode.Cinema
+    NowPlayingStyle.Magazine -> if (landscape) CoverMode.Poster else CoverMode.Magazine
+    NowPlayingStyle.Spotlight -> if (landscape) CoverMode.Poster else CoverMode.Spotlight
+    NowPlayingStyle.SplitTone -> if (landscape) CoverMode.Poster else CoverMode.SplitTone
+    NowPlayingStyle.Polaroid -> if (landscape) CoverMode.Poster else CoverMode.Polaroid
+    NowPlayingStyle.Gallery, NowPlayingStyle.Modern, NowPlayingStyle.Vinyl, NowPlayingStyle.Minimalist ->
+        if (style == NowPlayingStyle.Gallery && landscape) CoverMode.Poster else CoverMode.None
 }
+
+/** Styles whose cover layer paints the whole screen, so the player backdrop setting has nothing to show. */
+internal val NowPlayingStyle.ignoresBackdrop: Boolean get() = coverMode(this, landscape = false) != CoverMode.None
 
 private val LightOnCover = Color.White
 
 /** Light text and icons for everything drawn over a cover: the colour scheme is overridden for [content]. */
 @Composable
-internal fun OnCoverTheme(enabled: Boolean, content: @Composable () -> Unit) {
+internal fun OnCoverTheme(enabled: Boolean, color: Color = LightOnCover, content: @Composable () -> Unit) {
     if (!enabled) {
         content()
         return
     }
     val cs = MaterialTheme.colorScheme
-    val light = remember(cs) {
-        cs.copy(onSurface = LightOnCover, onSurfaceVariant = LightOnCover.copy(alpha = 0.78f))
+    val light = remember(cs, color) {
+        cs.copy(onSurface = color, onSurfaceVariant = color.copy(alpha = 0.78f))
     }
     MaterialTheme(colorScheme = light, typography = MaterialTheme.typography, shapes = MaterialTheme.shapes) {
-        CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides LightOnCover, content = content)
+        CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides color, content = content)
     }
 }
 
 /** The cover layer behind the header and the controls: the whole screen (Poster) or its upper part (Cinema). */
 @Composable
-internal fun CoverLayer(song: Song, mode: CoverMode, modifier: Modifier = Modifier) {
+internal fun CoverLayer(song: Song, mode: CoverMode, modifier: Modifier = Modifier, isPlaying: Boolean = false) {
     BoxWithConstraints(modifier.fillMaxSize()) {
         val landscape = maxWidth > maxHeight
         when (mode) {
@@ -98,6 +118,10 @@ internal fun CoverLayer(song: Song, mode: CoverMode, modifier: Modifier = Modifi
                     Box(Modifier.fillMaxWidth().fillMaxHeight(0.62f).align(Alignment.BottomCenter).background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.55f), Color.Black.copy(alpha = 0.92f)))))
                 }
             }
+            CoverMode.Magazine -> MagazineLayer(song)
+            CoverMode.Spotlight -> SpotlightLayer(song, isPlaying)
+            CoverMode.SplitTone -> SplitToneLayer(song)
+            CoverMode.Polaroid -> PolaroidLayer(song)
             CoverMode.Cinema -> {
                 Box(Modifier.fillMaxSize().background(Color.Black))
                 AlbumArt(song.artworkPath, song.album, Modifier.fillMaxWidth().fillMaxHeight(0.62f).align(Alignment.TopCenter), ArtSize.Large, androidx.compose.ui.graphics.RectangleShape, decorative = true, artist = song.artist)
@@ -157,6 +181,17 @@ internal fun CoverPlayer(
             }
             return@BoxWithConstraints
         }
+        val pane = CoverPaneContext(
+            song, state, isFavorite, immersive, view, onViewChange, actions, seekBar, visualizer,
+            sleepTimerActive, mfxActive, lyricsOnArt, artLyrics, queue, onSkipTo,
+        )
+        when (style) {
+            NowPlayingStyle.Magazine -> return@BoxWithConstraints MagazinePane(pane)
+            NowPlayingStyle.Spotlight -> return@BoxWithConstraints SpotlightPane(pane)
+            NowPlayingStyle.SplitTone -> return@BoxWithConstraints SplitTonePane(pane)
+            NowPlayingStyle.Polaroid -> return@BoxWithConstraints PolaroidPane(pane)
+            else -> Unit
+        }
         Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
             if (asGallery) {
                 BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
@@ -182,15 +217,21 @@ internal fun CoverPlayer(
 
 /** The part of a full-bleed cover that is not a control: tap toggles immersive, a horizontal swipe skips. */
 @Composable
-private fun CoverTapArea(
+internal fun CoverTapArea(
     actions: PlayerActions,
     immersive: Boolean,
     lyricsOnArt: Boolean,
     artLyrics: @Composable () -> Unit,
     modifier: Modifier,
+    onTap: (() -> Unit)? = null,
+    onLongPress: (() -> Unit)? = null,
+    tapLabel: String? = null,
+    longPressLabel: String? = null,
 ) {
     val jam = LocalJamPlayerUi.current
     var drag by remember { mutableFloatStateOf(0f) }
+    val latestTap by rememberUpdatedState(onTap ?: actions.onToggleImmersive)
+    val latestLong by rememberUpdatedState(onLongPress)
     Box(
         modifier
             .pointerInput(jam.showSkip) {
@@ -205,7 +246,15 @@ private fun CoverTapArea(
                     onHorizontalDrag = { _, delta -> drag += delta },
                 )
             }
-            .clickable(onClick = actions.onToggleImmersive),
+            .then(
+                if (onLongPress == null) Modifier.clickable(onClickLabel = tapLabel) { latestTap() }
+                else Modifier
+                    .pointerInput(Unit) { detectTapGestures(onTap = { latestTap() }, onLongPress = { latestLong?.invoke() }) }
+                    .semantics {
+                        onClick(label = tapLabel) { latestTap(); true }
+                        onLongClick(label = longPressLabel) { latestLong?.invoke(); true }
+                    },
+            ),
     ) {
         if (lyricsOnArt) Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.45f))) { artLyrics() }
     }
@@ -215,7 +264,7 @@ private const val SWIPE_SKIP_PX = 120f
 
 /** Title and artist; the artist opens the artist page. Centred under the Gallery card, start-aligned on a cover. */
 @Composable
-private fun CoverTitle(song: Song, actions: PlayerActions, centered: Boolean, modifier: Modifier = Modifier) {
+internal fun CoverTitle(song: Song, actions: PlayerActions, centered: Boolean, modifier: Modifier = Modifier) {
     val align = if (centered) TextAlign.Center else TextAlign.Start
     Column(
         modifier.fillMaxWidth(),
@@ -243,3 +292,52 @@ private fun CoverTitle(song: Song, actions: PlayerActions, centered: Boolean, mo
 }
 
 private fun Modifier.heightIn48(): Modifier = this.then(Modifier.height(48.dp))
+
+/** Everything a cover-led pane needs, so the per-style panes share one parameter. */
+internal class CoverPaneContext(
+    val song: Song,
+    val state: PlayerUiState,
+    val isFavorite: Boolean,
+    val immersive: Boolean,
+    val view: NowPlayingView,
+    val onViewChange: (NowPlayingView) -> Unit,
+    val actions: PlayerActions,
+    val seekBar: @Composable () -> Unit,
+    val visualizer: (@Composable () -> Unit)?,
+    val sleepTimerActive: Boolean,
+    val mfxActive: Boolean,
+    val lyricsOnArt: Boolean,
+    val artLyrics: @Composable () -> Unit,
+    val queue: QueueUiState?,
+    val onSkipTo: (Long) -> Unit,
+)
+
+/** The control stack all cover-led panes share: visualizer, seek bar, transport and (unless hidden) secondary row and view switcher. */
+@Composable
+internal fun CoverControls(c: CoverPaneContext, extras: Boolean = !c.immersive) {
+    c.visualizer?.invoke()
+    c.seekBar()
+    Transport(c.state, c.actions)
+    if (extras) {
+        SecondaryRow(c.state, c.isFavorite, c.actions, c.sleepTimerActive, c.mfxActive)
+        ViewSwitcher(c.view, c.onViewChange, c.lyricsOnArt)
+    }
+}
+
+/** The cover cropped over the whole layer (no rounding), the base of every full-bleed look. */
+@Composable
+internal fun FullBleedCover(song: Song, modifier: Modifier = Modifier) {
+    AlbumArt(song.artworkPath, song.album, modifier.fillMaxSize(), ArtSize.Large, androidx.compose.ui.graphics.RectangleShape, decorative = true, artist = song.artist)
+}
+
+/** A vertical scrim from [from] at the top to [to] at the bottom of a box of [heightFraction], aligned [top] or bottom. */
+@Composable
+internal fun BoxScope.EdgeScrim(top: Boolean, heightFraction: Float, strong: Float, soft: Float = 0f) {
+    val colors = if (top) listOf(Color.Black.copy(alpha = strong), Color.Black.copy(alpha = soft))
+    else listOf(Color.Black.copy(alpha = soft), Color.Black.copy(alpha = strong))
+    Box(
+        Modifier.fillMaxWidth().fillMaxHeight(heightFraction)
+            .align(if (top) Alignment.TopCenter else Alignment.BottomCenter)
+            .background(Brush.verticalGradient(colors)),
+    )
+}
