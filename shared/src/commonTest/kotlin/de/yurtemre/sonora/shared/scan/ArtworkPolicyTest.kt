@@ -58,6 +58,13 @@ class ArtworkPolicyTest {
         assertNotEquals(base, ArtworkPolicy.fullKey("/m/b.mp3", 100, 5000))
     }
 
+    @Test fun thumbKeyChangesWhenThumbnailIsRewritten() {
+        val base = ArtworkPolicy.thumbKey("/c/art_album_1.jpg", 1000, 40_000)
+        assertEquals(base, ArtworkPolicy.thumbKey("/c/art_album_1.jpg", 1000, 40_000))
+        assertNotEquals(base, ArtworkPolicy.thumbKey("/c/art_album_1.jpg", 2000, 40_000))
+        assertNotEquals(base, ArtworkPolicy.thumbKey("/c/art_album_1.jpg", 1000, 52_000))
+    }
+
     @Test fun capsAreBounded() {
         assertTrue(ArtworkPolicy.FULL_MAX_SIDE <= 2048)
         assertEquals(200L * 1024 * 1024, ArtworkPolicy.FULL_DISK_CACHE_BYTES)

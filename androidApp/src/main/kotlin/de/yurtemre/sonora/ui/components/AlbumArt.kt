@@ -20,6 +20,7 @@ import coil3.request.maxBitmapSize
 import coil3.size.Size
 import de.yurtemre.sonora.shared.scan.ArtworkPolicy
 import de.yurtemre.sonora.R
+import java.io.File
 import de.yurtemre.sonora.ui.theme.SleeveShape
 import de.yurtemre.sonora.ui.theme.SonoraTheme
 
@@ -48,7 +49,15 @@ fun AlbumArt(
         if (model == null) {
             PlaceholderArt(title, Modifier.matchParentSize(), artist)
         } else {
-            val request = remember(model) { ImageRequest.Builder(context).data(model).crossfade(true).build() }
+            val request = remember(model) {
+                // A thumbnail file is regenerated in place: key the caches by mtime and size so the new one shows.
+                val key = (model as? String)?.takeIf { it.startsWith("/") }?.let { p ->
+                    File(p).let { f -> ArtworkPolicy.thumbKey(p, f.lastModified(), f.length()) }
+                }
+                ImageRequest.Builder(context).data(model).crossfade(true)
+                    .apply { if (key != null) { memoryCacheKey(key); diskCacheKey(key) } }
+                    .build()
+            }
             SubcomposeAsyncImage(
                 model = request,
                 contentDescription = desc,
