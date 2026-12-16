@@ -28,7 +28,6 @@ fun ArtistAvatar(
     model: Any?,
     name: String,
     modifier: Modifier = Modifier,
-    size: ArtSize = ArtSize.Small,
 ) {
     val desc = stringResource(R.string.cd_artist_avatar, name)
     val shape = MaterialShapes.Cookie9Sided.toShape()
@@ -48,7 +47,6 @@ fun ArtistAvatar(
         model = model,
         title = name,
         modifier = modifier.semantics { contentDescription = desc },
-        size = size,
         shape = shape,
         decorative = true,
     )

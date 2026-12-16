@@ -57,7 +57,6 @@ import de.yurtemre.sonora.shared.repo.api.FavoritesRepository
 import de.yurtemre.sonora.shared.repo.api.LibraryRepository
 import de.yurtemre.sonora.shared.repo.api.StatsRepository
 import de.yurtemre.sonora.ui.components.AlbumArt
-import de.yurtemre.sonora.ui.components.ArtSize
 import de.yurtemre.sonora.ui.components.ArtistAvatar
 import de.yurtemre.sonora.ui.components.EmptyState
 import de.yurtemre.sonora.ui.components.SectionHeader
@@ -157,7 +156,7 @@ fun ArtistRoute(
                         onPlay = { playback.playSong(tracks.first(), tracks) },
                         onShuffle = { playback.playShuffled(tracks) },
                         art = { m ->
-                            ArtistAvatar(preferredArtistImage(a.localImagePath) ?: tracks.firstNotNullOfOrNull { it.artworkPath }, a.name, m.aspectRatio(1f), ArtSize.Large)
+                            ArtistAvatar(preferredArtistImage(a.localImagePath) ?: tracks.firstNotNullOfOrNull { it.artworkPath }, a.name, m.aspectRatio(1f))
                         },
                     )
                 }
@@ -220,7 +219,7 @@ private fun AlbumCard(album: AlbumGroup, onClick: () -> Unit) {
     Column(
         Modifier.width(140.dp).combinedClickable(role = Role.Button, onClick = onClick),
     ) {
-        AlbumArt(album.songs.firstNotNullOfOrNull { it.artworkPath }, album.name, Modifier.size(140.dp), ArtSize.Medium, artist = album.artist, decorative = true)
+        AlbumArt(album.songs.firstNotNullOfOrNull { it.artworkPath }, album.name, Modifier.size(140.dp), artist = album.artist, decorative = true)
         Text(displayAlbum(album.name), Modifier.fillMaxWidth().padding(top = 8.dp), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(
             pluralStringResource(R.plurals.track_count, album.songs.size, album.songs.size),

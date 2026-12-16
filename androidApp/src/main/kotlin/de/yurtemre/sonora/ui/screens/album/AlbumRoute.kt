@@ -58,7 +58,7 @@ import de.yurtemre.sonora.shared.repo.api.LibraryRepository
 import de.yurtemre.sonora.shared.repo.api.StatsRepository
 import de.yurtemre.sonora.shared.stats.AlbumPlaythroughs
 import de.yurtemre.sonora.ui.components.AlbumArt
-import de.yurtemre.sonora.ui.components.ArtSize
+import de.yurtemre.sonora.ui.components.fullArt
 import de.yurtemre.sonora.ui.components.EmptyState
 import de.yurtemre.sonora.ui.components.MultiSelectActionBar
 import de.yurtemre.sonora.ui.components.SectionHeader
@@ -183,7 +183,7 @@ fun AlbumRoute(name: String, artist: String, onBack: () -> Unit, onNavigate: (Na
                             onPlayAsRecord = if (tracks.size >= 2) ({ recordMode.playAsRecord(tracks) }) else null,
                             badge = if (heardTimes > 0) pluralStringResource(R.plurals.record_heard_badge, heardTimes, heardTimes) else null,
                             art = { m ->
-                                AlbumArt(tracks.firstNotNullOfOrNull { it.artworkPath }, a.name, m.aspectRatio(1f), ArtSize.Large, artist = a.artist)
+                                AlbumArt(tracks.firstNotNullOfOrNull { it.artworkPath }, a.name, m.aspectRatio(1f), artist = a.artist, fullRes = tracks.firstOrNull { it.artworkPath != null }?.fullArt())
                             },
                         )
                     }

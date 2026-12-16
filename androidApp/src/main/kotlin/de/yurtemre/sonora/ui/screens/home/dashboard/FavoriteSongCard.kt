@@ -25,7 +25,6 @@ import androidx.compose.ui.unit.dp
 import de.yurtemre.sonora.R
 import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.ui.components.AlbumArt
-import de.yurtemre.sonora.ui.components.ArtSize
 import de.yurtemre.sonora.ui.components.displayTitle
 import de.yurtemre.sonora.ui.theme.SleeveShape
 
@@ -50,7 +49,7 @@ fun FavoriteSongCard(song: Song, plays: Int, onPlay: () -> Unit, modifier: Modif
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            AlbumArt(song.artworkPath, song.album, Modifier.size(72.dp), size = ArtSize.Medium, decorative = true, artist = song.artist)
+            AlbumArt(song.artworkPath, song.album, Modifier.size(72.dp), decorative = true, artist = song.artist)
             Column(Modifier.weight(1f)) {
                 Text(
                     stringResource(R.string.home_card_fav_title),
