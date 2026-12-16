@@ -26,6 +26,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.isSpecified
 import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.ui.components.displayArtist
 import de.yurtemre.sonora.ui.components.displayTitle
