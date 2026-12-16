@@ -27,7 +27,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.toArgb
+import de.yurtemre.sonora.ui.screens.nowplaying.SplitToneMath
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -59,20 +60,23 @@ internal fun CoverStyleMock(
     modifier: Modifier = Modifier,
 ) {
     val cs = MaterialTheme.colorScheme
-    Box(modifier.clipToBounds().background(Color.Black)) {
+    // The same theme-following colours as the real screens: the surface is the scrim, onSurface the text.
+    val scrim = cs.surface
+    val ink = cs.onSurface
+    Box(modifier.clipToBounds().background(scrim)) {
         when (style) {
             NowPlayingStyle.Magazine -> {
                 MockCover(artworkPath, Modifier.fillMaxSize())
-                Box(Modifier.fillMaxWidth().fillMaxHeight(0.5f).background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.8f), Color.Transparent))))
-                Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(0.4f).background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.55f)))))
+                Box(Modifier.fillMaxWidth().fillMaxHeight(0.5f).background(Brush.verticalGradient(listOf(scrim.copy(alpha = 0.85f), Color.Transparent))))
+                Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(0.4f).background(Brush.verticalGradient(listOf(Color.Transparent, scrim.copy(alpha = 0.6f)))))
                 Column(Modifier.align(Alignment.TopStart).padding(12.dp)) {
-                    MockText(title, MaterialTheme.typography.headlineMedium, 0.85f, FontWeight.ExtraBold, maxLines = 2)
+                    MockText(title, MaterialTheme.typography.headlineMedium, 0.85f, FontWeight.ExtraBold, ink, maxLines = 2)
                     Spacer(Modifier.height(4.dp))
-                    MockText(artist, MaterialTheme.typography.titleSmall, 0.6f, FontWeight.Normal, alpha = 0.8f)
+                    MockText(artist, MaterialTheme.typography.titleSmall, 0.6f, FontWeight.Normal, ink, alpha = 0.8f)
                 }
                 Box(
                     Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(8.dp)
-                        .clip(RoundedCornerShape(20.dp)).background(Color.Black.copy(alpha = 0.55f)).padding(horizontal = 14.dp, vertical = 10.dp),
+                        .clip(RoundedCornerShape(20.dp)).background(cs.surfaceContainer.copy(alpha = 0.84f)).padding(horizontal = 14.dp, vertical = 10.dp),
                 ) { PreviewControls() }
             }
             NowPlayingStyle.Spotlight -> {
@@ -80,33 +84,33 @@ internal fun CoverStyleMock(
                 Box(
                     Modifier.fillMaxSize().drawWithCache {
                         val brush = Brush.radialGradient(
-                            0.45f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.75f),
+                            0.45f to Color.Transparent, 1f to scrim.copy(alpha = 0.6f),
                             center = Offset(size.width / 2f, size.height / 2f), radius = hypot(size.width, size.height) / 2f,
                         )
                         onDrawBehind { drawRect(brush) }
                     },
                 )
-                Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(0.55f).background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.9f)))))
+                Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(0.55f).background(Brush.verticalGradient(listOf(Color.Transparent, scrim.copy(alpha = 0.92f)))))
                 Column(Modifier.align(Alignment.BottomStart).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    MockText(title, MaterialTheme.typography.titleLarge, 0.6f, FontWeight.Bold)
+                    MockText(title, MaterialTheme.typography.titleLarge, 0.6f, FontWeight.Bold, ink)
                     PreviewControls()
                 }
             }
             NowPlayingStyle.SplitTone -> {
-                val tone = lerp(seed ?: cs.primary, Color.Black, 0.5f)
+                val tone = Color(SplitToneMath.colors(null, (seed ?: cs.primary).toArgb(), scrim.toArgb(), ink.toArgb(), cs.onSurfaceVariant.toArgb()).tone)
                 Box(Modifier.fillMaxSize().background(tone))
                 MockCover(artworkPath, Modifier.fillMaxWidth().fillMaxHeight(0.62f).align(Alignment.TopCenter))
                 Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(0.6f).background(Brush.verticalGradient(0f to tone.copy(alpha = 0f), 0.4f to tone.copy(alpha = 0.9f), 0.65f to tone)))
                 Column(Modifier.align(Alignment.BottomStart).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Box(Modifier.width(24.dp).height(3.dp).clip(CircleShape).background(Color.White))
-                    MockText(title, MaterialTheme.typography.titleLarge, 0.6f, FontWeight.Bold)
+                    Box(Modifier.width(24.dp).height(3.dp).clip(CircleShape).background(ink))
+                    MockText(title, MaterialTheme.typography.titleLarge, 0.6f, FontWeight.Bold, ink)
                     PreviewControls()
                 }
             }
             else -> {
                 // Polaroid
                 MockCover(artworkPath, Modifier.fillMaxSize().then(if (BlurSupported) Modifier.blur(20.dp) else Modifier))
-                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)))
+                Box(Modifier.fillMaxSize().background(scrim.copy(alpha = 0.5f)))
                 Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(
                         Modifier.width(86.dp)
@@ -115,7 +119,7 @@ internal fun CoverStyleMock(
                             .padding(start = 6.dp, end = 6.dp, top = 6.dp, bottom = 20.dp),
                     ) { MockCover(artworkPath, Modifier.fillMaxWidth().aspectRatio(1f)) }
                     Spacer(Modifier.height(6.dp))
-                    MockText(title, MaterialTheme.typography.titleMedium, 0.45f, FontWeight.Bold, FontFamily.Cursive)
+                    MockText(title, MaterialTheme.typography.titleMedium, 0.45f, FontWeight.Bold, ink, FontFamily.Cursive)
                     Spacer(Modifier.weight(1f))
                     PreviewControls()
                 }
@@ -132,23 +136,24 @@ private fun MockCover(artworkPath: String?, modifier: Modifier) {
     }
 }
 
-/** White text in the miniature, or a rounded bar of [barWidth] of the width when there is no [text]. */
+/** Text in [color] in the miniature, or a rounded bar of [barWidth] of the width when there is no [text]. */
 @Composable
 private fun MockText(
     text: String?,
     style: TextStyle,
     barWidth: Float,
     weight: FontWeight,
+    color: Color,
     family: FontFamily? = null,
     alpha: Float = 1f,
     maxLines: Int = 1,
 ) {
     if (text == null) {
-        Box(Modifier.fillMaxWidth(barWidth).height(8.dp).clip(CircleShape).background(Color.White.copy(alpha = alpha)))
+        Box(Modifier.fillMaxWidth(barWidth).height(8.dp).clip(CircleShape).background(color.copy(alpha = alpha)))
         return
     }
     Text(
-        text, style = style, fontWeight = weight, fontFamily = family, color = Color.White.copy(alpha = alpha),
+        text, style = style, fontWeight = weight, fontFamily = family, color = color.copy(alpha = alpha),
         maxLines = maxLines, overflow = TextOverflow.Ellipsis,
     )
 }

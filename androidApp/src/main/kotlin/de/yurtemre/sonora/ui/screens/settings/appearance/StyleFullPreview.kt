@@ -107,6 +107,7 @@ import de.yurtemre.sonora.ui.screens.nowplaying.CoverMode
 import de.yurtemre.sonora.ui.screens.nowplaying.MinimalTime
 import de.yurtemre.sonora.ui.screens.nowplaying.NowPlayingView
 import de.yurtemre.sonora.ui.screens.nowplaying.OnCoverTheme
+import de.yurtemre.sonora.ui.screens.nowplaying.rememberCoverScrims
 import de.yurtemre.sonora.ui.screens.nowplaying.PlayerActions
 import de.yurtemre.sonora.ui.screens.nowplaying.PlayerView
 import de.yurtemre.sonora.ui.screens.nowplaying.coverMode
@@ -326,7 +327,7 @@ private fun StylePage(
     val cs = MaterialTheme.colorScheme
     val mode = coverMode(style, landscape = false)
     val duration = maxOf(state.durationMs, positionMs)
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
+    Box(Modifier.fillMaxSize().background(cs.surface)) {
         Box(Modifier.fillMaxSize().graphicsLayer { translationX = coverShift() }) {
             PlayerBackdropView(
                 backdrop = backdrop,
@@ -338,7 +339,7 @@ private fun StylePage(
                 if (mode != CoverMode.None) CoverLayer(song, mode, isPlaying = state.isPlaying)
             }
         }
-        OnCoverTheme(mode != CoverMode.None) {
+        OnCoverTheme(mode != CoverMode.None, rememberCoverScrims(song, mode)) {
             CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
                 Column(Modifier.fillMaxSize().safeDrawingPadding()) {
                     // The header the real screen has, drawn but not interactive.

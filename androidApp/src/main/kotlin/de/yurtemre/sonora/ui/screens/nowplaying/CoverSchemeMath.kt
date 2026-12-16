@@ -2,14 +2,14 @@ package de.yurtemre.sonora.ui.screens.nowplaying
 
 import kotlin.math.roundToInt
 
-/** The colours [OnCoverTheme] overrides, as ARGB ints so the derivation is a pure, testable function. */
+/**
+ * The colours [OnCoverTheme] overrides on top of the app's own scheme, as ARGB ints so the derivation is a pure,
+ * testable function. The opaque surfaces (sheets and dialogs opened from the player) are not here: they stay the
+ * theme's real ones.
+ */
 internal data class CoverSchemeColors(
     val onSurface: Int,
     val onSurfaceVariant: Int,
-    /** Opaque surfaces (sheets and dialogs opened from the player keep a readable background). */
-    val surface: Int,
-    val surfaceContainerLow: Int,
-    val surfaceContainerHigh: Int,
     /** Translucent glass: toggle buttons, the seek track and chips on top of the cover. */
     val surfaceContainerLowest: Int,
     val surfaceContainer: Int,
@@ -23,35 +23,46 @@ internal data class CoverSchemeColors(
 )
 
 /**
- * Pure derivation of a coherent "on cover" colour scheme from the [content] colour (light over a dark cover, or the
- * dark text of a light Split tone field). Containers are the content colour at low alpha, so they read as glass over
- * any cover whatever the app theme; the accent is whichever of [primary] and [inversePrimary] contrasts more with the
- * side of the cover the content is not on.
+ * Pure derivation of the "on cover" colours from the app theme. Content is the theme's onSurface (and
+ * [onSurfaceVariant] where the scrim maths found it readable); containers are the content colour at low alpha, so they
+ * read as glass over the scrim in the light and the dark theme alike. The accent is the theme's primary while it holds
+ * [ACCENT_CONTRAST] against the [scrim] (the theme surface, or the Split tone field), else inversePrimary if that is
+ * better.
  */
 internal object CoverSchemeMath {
-    private const val DARK_SURFACE = 0xFF1C1C21.toInt()
-    private const val LIGHT_SURFACE = 0xFFF4F4F8.toInt()
+    /** Non-text contrast (WCAG 1.4.11) the accent needs against the colour under it. */
+    const val ACCENT_CONTRAST = 3.0
 
-    fun colors(content: Int, primary: Int, inversePrimary: Int): CoverSchemeColors {
-        val opaque = content or ALPHA
-        val lightContent = SplitToneMath.luminance(opaque) > 0.5
-        val base = if (lightContent) DARK_SURFACE else LIGHT_SURFACE
-        val backdrop = if (lightContent) 0xFF000000.toInt() else 0xFFFFFFFF.toInt()
-        val accent = listOf(primary or ALPHA, inversePrimary or ALPHA).maxBy { SplitToneMath.contrast(it, backdrop) }
+    fun colors(
+        onSurface: Int,
+        onSurfaceVariant: Int,
+        scrim: Int,
+        primary: Int,
+        onPrimary: Int,
+        inversePrimary: Int,
+    ): CoverSchemeColors {
+        val content = onSurface or ALPHA
+        val under = scrim or ALPHA
+        val p = primary or ALPHA
+        val ip = inversePrimary or ALPHA
+        val accent = when {
+            SplitToneMath.contrast(p, under) >= ACCENT_CONTRAST -> p
+            SplitToneMath.contrast(ip, under) > SplitToneMath.contrast(p, under) -> ip
+            else -> p
+        }
+        val on = (onPrimary or ALPHA).takeIf { accent == p && SplitToneMath.contrast(it, accent) >= 4.5 }
+            ?: SplitToneMath.onColorFor(accent)
         return CoverSchemeColors(
-            onSurface = opaque,
-            onSurfaceVariant = withAlpha(opaque, 0.78f),
-            surface = base,
-            surfaceContainerLow = base,
-            surfaceContainerHigh = base,
-            surfaceContainerLowest = withAlpha(opaque, 0.08f),
-            surfaceContainer = withAlpha(opaque, 0.16f),
-            surfaceContainerHighest = withAlpha(opaque, 0.26f),
-            surfaceVariant = withAlpha(opaque, 0.20f),
-            outline = withAlpha(opaque, 0.60f),
-            outlineVariant = withAlpha(opaque, 0.30f),
+            onSurface = content,
+            onSurfaceVariant = onSurfaceVariant or ALPHA,
+            surfaceContainerLowest = withAlpha(content, 0.08f),
+            surfaceContainer = withAlpha(content, 0.16f),
+            surfaceContainerHighest = withAlpha(content, 0.26f),
+            surfaceVariant = withAlpha(content, 0.20f),
+            outline = withAlpha(content, 0.60f),
+            outlineVariant = withAlpha(content, 0.30f),
             primary = accent,
-            onPrimary = SplitToneMath.onColorFor(accent),
+            onPrimary = on,
         )
     }
 

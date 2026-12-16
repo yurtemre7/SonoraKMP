@@ -15,6 +15,7 @@ All notable changes to SonoraKMP. Generated from Conventional Commits.
 
 ### Fixes
 
+- **player:** Cover-led Now Playing styles (Poster, Cinema, Gallery, Magazine, Spotlight, Split tone, Polaroid) follow the app theme (Light, Dark, System, AMOLED) instead of forcing a dark look: scrims, text, buttons and system bar icons use the theme colours, with text kept at 4.5:1 contrast or better
 - **player:** Readable cover-led Now Playing styles in the light theme: buttons and the seek track are translucent glass over the cover, Split tone fades into its colour without a hard edge, and the status bar icons stay light over the cover
 - **ui:** True-black AMOLED dark mode overrides (`surfaceVariant`, `surfaceTint`, neutral dynamic AMOLED) and a battery-saving note for OLED displays
 - **release:** Sort generated changelogs newest first with commit dates

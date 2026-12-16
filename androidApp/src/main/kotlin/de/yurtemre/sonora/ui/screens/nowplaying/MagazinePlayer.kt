@@ -21,7 +21,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
@@ -31,30 +30,33 @@ import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.ui.components.displayArtist
 import de.yurtemre.sonora.ui.components.displayTitle
 
-/** Magazine cover: a heavy top scrim for the headline and a soft bottom shade under the control panel. */
+/** Magazine cover: a theme-coloured top scrim for the headline and a softer bottom shade under the control panel. */
 @Composable
-internal fun MagazineLayer(song: Song) {
+internal fun MagazineLayer(song: Song, scrims: CoverScrims) {
     Box(Modifier.fillMaxSize()) {
         FullBleedCover(song)
-        EdgeScrim(top = true, heightFraction = 0.42f, strong = 0.78f)
-        EdgeScrim(top = false, heightFraction = 0.38f, strong = 0.6f)
+        EdgeScrim(top = true, heightFraction = 0.55f, scrim = scrims.scrim, peak = scrims.topPeak)
+        EdgeScrim(top = false, heightFraction = 0.38f, scrim = scrims.scrim, peak = scrims.bottomPeak * MAGAZINE_SHADE)
     }
 }
+
+/** The panel is the theme's surfaceContainer at this alpha, so the cover still shows through a little. */
+private const val PANEL_ALPHA = 0.84f
 
 /**
  * Magazine: the headline (a very large bold title, up to three lines, shrinking until it fits, and the artist) sits
  * at the top under the header; the cover is free in the middle (tap = immersive, swipe = skip) and every control
- * lives in a dark translucent rounded panel at the bottom. There is no title near the controls.
+ * lives in a translucent rounded panel of the theme's surface container at the bottom. There is no title near the controls.
  */
 @Composable
 internal fun MagazinePane(c: CoverPaneContext) {
-    val cs = MaterialTheme.colorScheme
+    val base = baseColorScheme()
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         if (!c.lyricsOnArt) MagazineHeadline(c.song, c.actions)
         CoverTapArea(c.actions, c.immersive, c.lyricsOnArt, c.artLyrics, Modifier.weight(1f).fillMaxWidth())
         val shape = RoundedCornerShape(32.dp)
-        // Dark, themed tint at ~62% so light text keeps its contrast over any cover.
-        val panel = lerp(cs.surface, Color.Black, 0.72f).copy(alpha = 0.62f)
+        // The real theme container at ~84%: the theme's own text keeps its contrast over any cover.
+        val panel = base.surfaceContainer.copy(alpha = PANEL_ALPHA)
         Column(
             Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 12.dp)
                 .shadow(14.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
@@ -76,7 +78,7 @@ private fun MagazineHeadline(song: Song, actions: PlayerActions) {
             style = base.copy(
                 fontSize = base.fontSize.scaled(scale),
                 lineHeight = base.lineHeight.scaled(scale),
-                shadow = Shadow(Color.Black.copy(alpha = 0.5f), blurRadius = 12f),
+                shadow = Shadow(baseColorScheme().surface.copy(alpha = 0.5f), blurRadius = 12f),
             ),
             fontWeight = FontWeight.ExtraBold,
             color = MaterialTheme.colorScheme.onSurface,
