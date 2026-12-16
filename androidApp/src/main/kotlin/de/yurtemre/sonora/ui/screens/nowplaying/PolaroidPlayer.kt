@@ -29,7 +29,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.ui.components.AlbumArt
-import de.yurtemre.sonora.ui.components.ArtSize
 import de.yurtemre.sonora.ui.components.backdrop.BlurSupported
 import de.yurtemre.sonora.ui.components.displayArtist
 import de.yurtemre.sonora.ui.components.displayTitle
@@ -50,7 +49,7 @@ private const val VEIL_ALPHA = 0.5f
 internal fun PolaroidLayer(song: Song, scrims: CoverScrims) {
     Box(Modifier.fillMaxSize().background(scrims.scrim)) {
         val blur = if (BlurSupported) Modifier.blur(48.dp, BlurredEdgeTreatment.Rectangle) else Modifier
-        AlbumArt(song.artworkPath, song.album, Modifier.fillMaxSize().then(blur), ArtSize.Small, RectangleShape, decorative = true, artist = song.artist)
+        AlbumArt(song.artworkPath, song.album, Modifier.fillMaxSize().then(blur), RectangleShape, decorative = true, artist = song.artist)
         Box(Modifier.fillMaxSize().background(scrims.scrim.copy(alpha = VEIL_ALPHA)))
         EdgeScrim(top = true, heightFraction = 0.2f, scrim = scrims.scrim, peak = scrims.topPeak)
         EdgeScrim(top = false, heightFraction = 0.65f, scrim = scrims.scrim, peak = scrims.bottomPeak)

@@ -41,6 +41,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
@@ -52,8 +53,8 @@ import de.yurtemre.sonora.playback.api.QueueUiState
 import de.yurtemre.sonora.shared.model.NowPlayingStyle
 import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.ui.components.AlbumArt
-import de.yurtemre.sonora.ui.components.ArtSize
 import de.yurtemre.sonora.ui.components.backdrop.rememberCornerPalette
+import de.yurtemre.sonora.ui.components.fullArt
 import de.yurtemre.sonora.ui.components.displayArtist
 import de.yurtemre.sonora.ui.components.displayTitle
 import de.yurtemre.sonora.ui.screens.jam.LocalJamPlayerUi
@@ -216,7 +217,7 @@ internal fun CoverLayer(song: Song, mode: CoverMode, modifier: Modifier = Modifi
         when (mode) {
             CoverMode.None -> Unit
             CoverMode.Poster -> {
-                AlbumArt(song.artworkPath, song.album, Modifier.fillMaxSize(), ArtSize.Large, androidx.compose.ui.graphics.RectangleShape, decorative = true, artist = song.artist)
+                AlbumArt(song.artworkPath, song.album, Modifier.fillMaxSize(), RectangleShape, decorative = true, artist = song.artist, fullRes = song.fullArt())
                 // The theme's surface fades in: at the top for the header, at the bottom (or the right in landscape) for the title and controls.
                 EdgeScrim(top = true, heightFraction = 0.22f, scrim = s.scrim, peak = s.topPeak)
                 if (landscape) {
@@ -231,7 +232,7 @@ internal fun CoverLayer(song: Song, mode: CoverMode, modifier: Modifier = Modifi
             CoverMode.Polaroid -> PolaroidLayer(song, s)
             CoverMode.Cinema -> {
                 Box(Modifier.fillMaxSize().background(s.scrim))
-                AlbumArt(song.artworkPath, song.album, Modifier.fillMaxWidth().fillMaxHeight(0.62f).align(Alignment.TopCenter), ArtSize.Large, androidx.compose.ui.graphics.RectangleShape, decorative = true, artist = song.artist)
+                AlbumArt(song.artworkPath, song.album, Modifier.fillMaxWidth().fillMaxHeight(0.62f).align(Alignment.TopCenter), RectangleShape, decorative = true, artist = song.artist, fullRes = song.fullArt())
                 Box(
                     Modifier.fillMaxWidth().fillMaxHeight(0.62f).align(Alignment.TopCenter).background(
                         Brush.verticalGradient(
@@ -441,7 +442,7 @@ internal fun CoverControls(c: CoverPaneContext, extras: Boolean = !c.immersive) 
 /** The cover cropped over the whole layer (no rounding), the base of every full-bleed look. */
 @Composable
 internal fun FullBleedCover(song: Song, modifier: Modifier = Modifier) {
-    AlbumArt(song.artworkPath, song.album, modifier.fillMaxSize(), ArtSize.Large, androidx.compose.ui.graphics.RectangleShape, decorative = true, artist = song.artist)
+    AlbumArt(song.artworkPath, song.album, modifier.fillMaxSize(), RectangleShape, decorative = true, artist = song.artist, fullRes = song.fullArt())
 }
 
 /** Gradient stops of the theme [scrim] at [peak] alpha, solid at the start (top or left) or at the end, easing out along [CoverScrimMath.FADE]. */

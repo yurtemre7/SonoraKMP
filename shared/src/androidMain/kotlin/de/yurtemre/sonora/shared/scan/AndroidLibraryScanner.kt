@@ -287,7 +287,7 @@ class AndroidLibraryScanner(
                 val input = if (file.canRead()) file.inputStream() else resolver.openInputStream(treeImages.getValue(candidate.lowercase()))
                 input?.use { i -> tmp.outputStream().use { i.copyTo(it) } }
                 if (tmp.length() > 0 && tmp.renameTo(target)) {
-                    artworkCache.noneMarker(albumId).delete()
+                    artworkCache.markCurrent(albumId)
                     out[albumId] = target.absolutePath
                 } else tmp.delete()
             }

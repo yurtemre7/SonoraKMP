@@ -62,7 +62,7 @@ import de.yurtemre.sonora.playback.api.PlaybackConnection
 import de.yurtemre.sonora.shared.library.DurationFormat
 import de.yurtemre.sonora.shared.repo.api.FavoritesRepository
 import de.yurtemre.sonora.ui.components.AlbumArt
-import de.yurtemre.sonora.ui.components.ArtSize
+import de.yurtemre.sonora.ui.components.fullArt
 import de.yurtemre.sonora.ui.components.displayArtist
 import de.yurtemre.sonora.ui.components.displayTitle
 import de.yurtemre.sonora.ui.screens.jam.jamPlayerUi
@@ -202,7 +202,7 @@ fun DrivingModeRoute(
                                     model = song.artworkPath,
                                     title = song.displayTitle(),
                                     artist = song.artist,
-                                    size = ArtSize.Large,
+                                    fullRes = song.fullArt(),
                                     shape = DrivingArtShape,
                                     modifier = Modifier.fillMaxSize(),
                                 )
@@ -249,7 +249,7 @@ fun DrivingModeRoute(
                                 model = song.artworkPath,
                                 title = song.displayTitle(),
                                 artist = song.artist,
-                                size = ArtSize.Large,
+                                fullRes = song.fullArt(),
                                 shape = DrivingArtShape,
                                 modifier = Modifier.fillMaxSize(),
                             )

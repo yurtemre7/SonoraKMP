@@ -13,6 +13,8 @@ All notable changes to SonoraKMP. Generated from Conventional Commits.
 - **player:** Four more cover-led Now Playing styles: Magazine (huge headline on top, controls in a frosted panel), Spotlight (slowly drifting cover, tap for the extra controls), Split tone (the cover fades into a colour from the artwork) and Polaroid (a tilted print on a blurred cover)
 - **settings:** Tapping a player style opens a full-screen preview you can swipe through, showing the song that is playing now, with a live background picker and a *Use this style* button
 
+- **artwork:** Sharper album covers: thumbnails are rebuilt from the embedded picture (then a folder image, the system thumbnail last) at 512 px, and Now Playing, Driving mode and the album header load the original cover on demand at full screen resolution; existing thumbnails are upgraded in the background without losing the old ones meanwhile
+
 ### Fixes
 
 - **player:** Cover-led Now Playing styles (Poster, Cinema, Gallery, Magazine, Spotlight, Split tone, Polaroid) follow the app theme (Light, Dark, System, AMOLED) instead of forcing a dark look: scrims, text, buttons and system bar icons use the theme colours, with text kept at 4.5:1 contrast or better

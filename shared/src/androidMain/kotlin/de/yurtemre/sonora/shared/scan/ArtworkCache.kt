@@ -4,7 +4,6 @@ import android.content.ContentUris
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.media.MediaMetadataRetriever
 import android.os.Build
 import android.util.Size
 import kotlinx.coroutines.CoroutineScope
@@ -21,63 +20,66 @@ import java.io.FileNotFoundException
 import java.util.concurrent.Executors
 
 /**
- * LIB-05: MediaStore album-art cache in `cacheDir/album_art`.
- * `art_album_<id>.jpg` holds art, `art_album_<id>.none` marks "no art" (never retried) and is only
- * written after every fallback failed: MediaStore thumbnail → MediaMetadataRetriever (path / content
- * Uri) → [TagReader] picture (incl. Ogg `METADATA_BLOCK_PICTURE`). Markers from older builds (without
- * [MARKER_VERSION]) are ignored so those albums are retried. Writes go through `.jpg.tmp` + rename.
+ * LIB-05: album thumbnails in `cacheDir/album_art` (~512 px longest side, JPEG q88; the original cover is
+ * loaded on demand for full-screen views, see the artwork design doc). `art_album_<id>.jpg` holds the
+ * thumbnail, `.ver` the generation that wrote it and `.none` marks "no art" (only written after every source
+ * failed, never retried within a generation). Source order is [ArtworkPolicy.SOURCE_ORDER]: embedded
+ * picture, folder image, then the MediaStore thumbnail. A thumbnail of an older generation keeps being served
+ * until its replacement is complete (`.jpg.tmp` + rename, see [ArtworkStore]).
  */
 class ArtworkCache(private val context: Context) {
 
     val dir: File = File(context.cacheDir, "album_art")
+    private val store = ArtworkStore(dir)
     private val bgScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    fun artFile(albumId: Long) = File(dir, "art_album_$albumId.jpg")
-    fun noneMarker(albumId: Long) = File(dir, "art_album_$albumId.none")
+    fun artFile(albumId: Long) = store.artFile(albumId)
+    fun noneMarker(albumId: Long) = store.noneMarker(albumId)
 
-    /** Cached path, or null (unknown or known to have no art). */
-    fun cachedPath(albumId: Long): String? =
-        artFile(albumId).takeIf { it.isFile && it.length() > 0 }?.absolutePath
+    /** Stamps a thumbnail copied in by the scanner (folder art from a tree Uri) as current. */
+    fun markCurrent(albumId: Long) = store.markCurrent(albumId)
 
-    /** A song of the album whose embedded picture can serve as fallback. */
+    /** Cached path (possibly of an older generation, still served), or null (unknown or known to have no art). */
+    fun cachedPath(albumId: Long): String? = store.cachedPath(albumId)
+
+    /** A song of the album whose own file serves as source. */
     data class Source(val filePath: String, val songId: Long)
 
-    /** True when the album still needs an extraction attempt. */
-    fun needsExtraction(albumId: Long): Boolean =
-        albumId > 0 && cachedPath(albumId) == null && !hasValidMarker(albumId)
-
-    private fun hasValidMarker(albumId: Long): Boolean =
-        runCatching { noneMarker(albumId).let { it.isFile && it.readText() == MARKER_VERSION } }.getOrDefault(false)
+    /** True when the album still needs an extraction (or a regeneration of an older thumbnail). */
+    fun needsExtraction(albumId: Long): Boolean = store.needsExtraction(albumId)
 
     /**
-     * Extracts one album's art. Returns path, or null. The `.none` marker is written only when the
-     * MediaStore thumbnail and every embedded-picture fallback came back empty; other errors retry later.
+     * Extracts one album's thumbnail. Returns its path, or null. A failed regeneration keeps the previous
+     * thumbnail (and returns its path). The `.none` marker is written only when no source had art.
      */
     fun extract(albumId: Long, source: Source? = null): String? {
         if (albumId <= 0) return null
-        cachedPath(albumId)?.let { return it }
-        if (hasValidMarker(albumId)) return null
-        dir.mkdirs()
-        val target = artFile(albumId)
-        val tmp = File(dir, "art_album_$albumId.jpg.tmp")
+        if (!store.needsExtraction(albumId)) return store.cachedPath(albumId)
         var transientError = false
-        val fromStore = try {
-            fromMediaStore(albumId, tmp)
-        } catch (_: FileNotFoundException) {
-            false
-        } catch (_: Throwable) {
-            transientError = true
-            false
-        }
-        val ok = fromStore || (source != null && fromEmbedded(source, tmp))
-        return when {
-            ok && tmp.length() > 0 && tmp.renameTo(target) -> target.absolutePath
-            else -> {
-                tmp.delete()
-                if (!transientError || source != null) markNone(albumId)
-                null
+        val picked = ArtworkPolicy.firstAvailable { src ->
+            val path = store.write(albumId) { tmp ->
+                when (src) {
+                    ArtSource.Embedded -> source != null && fromEmbedded(source, tmp)
+                    ArtSource.FolderFile -> source != null && fromFolder(source, tmp)
+                    ArtSource.MediaStore -> try {
+                        fromMediaStore(albumId, tmp)
+                    } catch (_: FileNotFoundException) {
+                        false
+                    } catch (_: Throwable) {
+                        transientError = true
+                        false
+                    }
+                }
             }
+            path
         }
+        if (picked != null) return picked.second
+        val old = store.cachedPath(albumId)
+        if (!transientError || source != null) {
+            // Definitive: nothing better exists. Keep an old thumbnail, stamp it so it is not retried every sync.
+            if (old != null) store.markCurrent(albumId) else store.markNone(albumId)
+        }
+        return old
     }
 
     private fun fromMediaStore(albumId: Long, tmp: File): Boolean {
@@ -96,42 +98,27 @@ class ArtworkCache(private val context: Context) {
         return tmp.length() > 0
     }
 
-    /** MediaMetadataRetriever (path, then content Uri), then [TagReader]; re-encoded as ≤720 px q90 JPEG. */
     private fun fromEmbedded(source: Source, tmp: File): Boolean {
-        val bytes = retrieverPicture { it.setDataSource(source.filePath) }
-            ?: retrieverPicture {
-                it.setDataSource(context, ContentUris.withAppendedId(AUDIO_URI, source.songId))
-            }
-            ?: runCatching { TagReader.read(File(source.filePath), withPicture = true).picture }.getOrNull()
-            ?: return false
-        return writeJpeg(bytes, tmp)
+        val bytes = ArtworkSources.embeddedPicture(context, source.filePath, source.songId) ?: return false
+        return writeJpeg(tmp) { opts -> BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts) }
     }
 
-    private fun retrieverPicture(setSource: (MediaMetadataRetriever) -> Unit): ByteArray? {
-        val r = MediaMetadataRetriever()
-        return try {
-            setSource(r)
-            r.embeddedPicture?.takeIf { it.isNotEmpty() }
-        } catch (_: Throwable) {
-            null
-        } finally {
-            runCatching { r.release() }
-        }
+    private fun fromFolder(source: Source, tmp: File): Boolean {
+        val file = ArtworkSources.folderArt(source.filePath) ?: return false
+        return writeJpeg(tmp) { opts -> BitmapFactory.decodeFile(file.path, opts) }
     }
 
-    private fun writeJpeg(bytes: ByteArray, tmp: File): Boolean = try {
+    /** Decodes with [decode] (bounds pass, then sampled), scales to [SIZE] and writes a q[QUALITY] JPEG. */
+    private fun writeJpeg(tmp: File, decode: (BitmapFactory.Options) -> Bitmap?): Boolean = try {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-        var sample = 1
-        while (bounds.outWidth / (sample * 2) >= SIZE && bounds.outHeight / (sample * 2) >= SIZE) sample *= 2
-        val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
+        decode(bounds)
+        val sample = ArtworkPolicy.sampleSize(bounds.outWidth, bounds.outHeight, SIZE)
+        val decoded = decode(BitmapFactory.Options().apply { inSampleSize = sample })
         if (decoded == null) {
             false
         } else {
-            val scale = SIZE.toFloat() / maxOf(decoded.width, decoded.height)
-            val bmp = if (scale < 1f) {
-                Bitmap.createScaledBitmap(decoded, (decoded.width * scale).toInt(), (decoded.height * scale).toInt(), true)
-            } else decoded
+            val (w, h) = ArtworkPolicy.fitWithin(decoded.width, decoded.height, SIZE)
+            val bmp = if (w != decoded.width || h != decoded.height) Bitmap.createScaledBitmap(decoded, w, h, true) else decoded
             try {
                 tmp.outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, QUALITY, it) }
             } finally {
@@ -192,27 +179,18 @@ class ArtworkCache(private val context: Context) {
         }
     }
 
-    /** Deletes cache entries (jpg / none / jpg.tmp) whose album id is not in [keepAlbumIds]. */
-    fun prune(keepAlbumIds: Set<Long>) {
-        dir.listFiles()?.forEach { f ->
-            val m = PRUNE_REGEX.matchEntire(f.name) ?: return@forEach
-            val id = m.groupValues[1].toLongOrNull() ?: return@forEach
-            if (id !in keepAlbumIds) f.delete()
-        }
-    }
-
-    private fun markNone(albumId: Long) {
-        runCatching { dir.mkdirs(); noneMarker(albumId).writeText(MARKER_VERSION) }
-    }
+    /** Deletes cache entries (jpg / ver / none / jpg.tmp) whose album id is not in [keepAlbumIds]. */
+    fun prune(keepAlbumIds: Set<Long>) = store.prune(keepAlbumIds)
 
     companion object {
-        const val SIZE = 720
-        const val QUALITY = 90
-        /** Marker content; markers without it predate the embedded-picture fallbacks and are retried. */
-        const val MARKER_VERSION = "v2"
+        const val SIZE = ArtworkPolicy.THUMB_SIZE
+        const val QUALITY = ArtworkPolicy.THUMB_QUALITY
+        /**
+         * Generation of the thumbnails and "no art" markers. v2 was the 720 px MediaStore-first cache; v3 is the
+         * 512 px embedded-first one. Older entries are regenerated in the background, still served meanwhile.
+         */
+        const val MARKER_VERSION = "v3"
         const val COLD_TIMEOUT_MS = 5 * 60 * 1000L
         private val ALBUM_ART_URI = android.net.Uri.parse("content://media/external/audio/albumart")
-        private val AUDIO_URI = android.provider.MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
-        private val PRUNE_REGEX = Regex("""^art_album_(\d+)\.(jpg|none|jpg\.tmp)$""")
     }
 }
