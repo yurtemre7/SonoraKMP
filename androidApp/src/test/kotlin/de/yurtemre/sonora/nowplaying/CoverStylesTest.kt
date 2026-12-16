@@ -122,6 +122,6 @@ class CoverSchemeMathTest {
         assertEquals(0f, stops.first().second.alpha, 0f)
         assertEquals(1f, stops.last().second.alpha, 0f)
         assertTrue(stops.last().first < 0.74f)
-        assertTrue(stops.zipWithNext().all { (a, b) -> b.first > a.first && b.second.alpha >= a.second.alpha })
+        assertTrue(stops.toList().zipWithNext().all { (a, b) -> b.first > a.first && b.second.alpha >= a.second.alpha })
     }
 }
