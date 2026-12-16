@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="style_preview_close">Close preview</string>
+    <string name="style_preview_page">Style %1$d of %2$d, %3$s</string>
+    <string name="style_preview_previous">Previous style</string>
+    <string name="style_preview_next">Next style</string>
+    <string name="style_preview_use">Use this style</string>
+    <string name="style_preview_current">Current style</string>
+    <string name="style_preview_lyrics_on_cover">Lyrics on the cover</string>
+    <string name="style_preview_backdrop_off">This style fills the screen with the cover, so the background does not apply.</string>
+</resources>

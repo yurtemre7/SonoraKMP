@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="style_preview_close">プレビューを閉じる</string>
+    <string name="style_preview_page">スタイル %1$d / %2$d、%3$s</string>
+    <string name="style_preview_previous">前のスタイル</string>
+    <string name="style_preview_next">次のスタイル</string>
+    <string name="style_preview_use">このスタイルを使う</string>
+    <string name="style_preview_current">現在のスタイル</string>
+    <string name="style_preview_lyrics_on_cover">カバー上の歌詞</string>
+    <string name="style_preview_backdrop_off">このスタイルはカバーが画面全体に広がるため、背景の設定は反映されません。</string>
+</resources>

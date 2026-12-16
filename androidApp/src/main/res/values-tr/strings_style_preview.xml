@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="style_preview_close">Önizlemeyi kapat</string>
+    <string name="style_preview_page">Stil %1$d / %2$d, %3$s</string>
+    <string name="style_preview_previous">Önceki stil</string>
+    <string name="style_preview_next">Sonraki stil</string>
+    <string name="style_preview_use">Bu stili kullan</string>
+    <string name="style_preview_current">Geçerli stil</string>
+    <string name="style_preview_lyrics_on_cover">Kapak üzerinde şarkı sözleri</string>
+    <string name="style_preview_backdrop_off">Bu stilde kapak tüm ekranı kapladığı için arka plan ayarı geçerli olmaz.</string>
+</resources>

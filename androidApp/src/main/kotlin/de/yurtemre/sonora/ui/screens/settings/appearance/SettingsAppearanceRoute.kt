@@ -14,6 +14,10 @@ import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
+import de.yurtemre.sonora.shared.model.NowPlayingStyle
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -57,6 +61,8 @@ fun SettingsAppearanceRoute(onBack: () -> Unit, onOpenHomeLayout: () -> Unit) {
     }
 
     val art = rememberPreviewArt()
+    // The full-screen style preview, opened from a card of the player style picker (with the card centre it grows from).
+    var preview by remember { mutableStateOf<Pair<NowPlayingStyle, Offset>?>(null) }
 
     SettingsScaffold(stringResource(R.string.settings_appearance_title), onBack) {
         settingsHeader("theme") { stringResource(R.string.settings_section_theme) }
@@ -81,7 +87,7 @@ fun SettingsAppearanceRoute(onBack: () -> Unit, onOpenHomeLayout: () -> Unit) {
             BackdropPicker(settings.playerBackdrop, art, onSelect = { save { setPlayerBackdrop(it) } })
         }
         item(key = "np_style") {
-            PlayerStylePicker(settings.nowPlayingStyle, settings.playerBackdrop, art, onSelect = { save { setNowPlayingStyle(it) } })
+            PlayerStylePicker(settings.nowPlayingStyle, settings.playerBackdrop, art, onPreview = { style, origin -> preview = style to origin })
         }
         item(key = "title_style") {
             TitleStylePicker(settings.titleStyle, settings.playerBackdrop, art, onSelect = { save { setTitleStyle(it) } })
@@ -163,6 +169,24 @@ fun SettingsAppearanceRoute(onBack: () -> Unit, onOpenHomeLayout: () -> Unit) {
         }
     }
 
+    preview?.let { (initial, origin) ->
+        StyleFullPreview(
+            initial = initial,
+            origin = origin,
+            saved = settings.nowPlayingStyle,
+            savedBackdrop = settings.playerBackdrop,
+            titleStyle = settings.titleStyle,
+            seekbarStyle = settings.seekbarStyle,
+            showVisualizer = settings.showVisualizer,
+            onDismiss = { preview = null },
+            onUse = { style, backdrop ->
+                save {
+                    setNowPlayingStyle(style)
+                    if (backdrop != settings.playerBackdrop) setPlayerBackdrop(backdrop)
+                }
+            },
+        )
+    }
 }
 
 private val HandTunedColorSources = listOf(
