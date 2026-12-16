@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_np_style_poster">Poster</string>
+    <string name="settings_np_style_poster_desc">Kapak tüm ekranı kaplar; başlık ve kontroller altta koyu bir gölgenin üzerinde durur. Atlamak için kaydırın.</string>
+    <string name="settings_np_style_cinema">Sinema</string>
+    <string name="settings_np_style_cinema_desc">Üstteki kapak siyah bir zemine karışır, kontroller altta yer alır; bir film afişi gibi.</string>
+    <string name="settings_np_style_gallery">Galeri</string>
+    <string name="settings_np_style_gallery_desc">Derin gölgeli büyük, yüzen bir kapak kartı; başlık altında ortalanır.</string>
+</resources>

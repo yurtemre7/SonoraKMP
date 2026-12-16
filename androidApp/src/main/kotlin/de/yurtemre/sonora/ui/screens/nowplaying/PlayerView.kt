@@ -133,6 +133,13 @@ fun PlayerView(
             }
         }
     }
+    if (style.isCoverLed && view == NowPlayingView.Player) {
+        CoverPlayer(
+            style, song, state, isFavorite, immersive, view, onViewChange, actions, seekBar, visualizer,
+            sleepTimerActive, mfxActive, lyricsOnArt, artLyrics, queue, onSkipTo, modifier,
+        )
+        return
+    }
     if (style == NowPlayingStyle.Minimalist && view == NowPlayingView.Player) {
         MinimalPlayer(song, state, isFavorite, immersive, onViewChange, actions, seekBar, elapsed, visualizer, queue, onSkipTo, modifier, sleepTimerActive, mfxActive, titleStyle)
         return
