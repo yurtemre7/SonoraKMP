@@ -11,9 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.rounded.DirectionsCar
-import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -63,7 +60,6 @@ import androidx.navigation3.runtime.NavKey
 import de.yurtemre.sonora.jam.JamController
 import de.yurtemre.sonora.ui.navigation.Jam
 import de.yurtemre.sonora.ui.screens.jam.JamBanner
-import de.yurtemre.sonora.ui.screens.jam.JamMenu
 import de.yurtemre.sonora.jam.JamGuestActions
 import de.yurtemre.sonora.ui.screens.jam.JamGuestProgress
 import de.yurtemre.sonora.ui.screens.jam.JamQueueView
@@ -190,25 +186,16 @@ fun NowPlayingOverlay(
                         )
                     }
                 }
-                if (song != null && jamUi.showSeek && state.abLoop == null) {
-                    IconButton(onClick = { showAbLoop = true }) {
-                        Icon(Icons.Rounded.Repeat, stringResource(R.string.ab_loop_open))
-                    }
-                }
-                if (song != null) {
-                    IconButton(onClick = { onJam(de.yurtemre.sonora.ui.navigation.DrivingMode) }) {
-                        Icon(Icons.Rounded.DirectionsCar, stringResource(R.string.driving_mode_open))
-                    }
-                    IconButton(onClick = { showInfo = true }) {
-                        Icon(Icons.Outlined.Info, stringResource(R.string.song_info))
-                    }
-                }
-                JamMenu(
+                NowPlayingMenu(
                     jamUi,
-                    onStart = { showJamStart = true },
-                    onJoin = { onJam(Jam(join = true)) },
-                    onOpen = { onJam(Jam()) },
-                    onLeave = jamController::leave,
+                    hasSong = song != null,
+                    onSongInfo = { showInfo = true },
+                    onDrivingMode = { onJam(de.yurtemre.sonora.ui.navigation.DrivingMode) },
+                    onAbLoop = { showAbLoop = true },
+                    onJamStart = { showJamStart = true },
+                    onJamJoin = { onJam(Jam(join = true)) },
+                    onJamOpen = { onJam(Jam()) },
+                    onJamLeave = jamController::leave,
                 )
             }
             JamBanner(
@@ -219,7 +206,7 @@ fun NowPlayingOverlay(
             )
             RecordBanner(isPlaying = state.isPlaying)
             if (song == null) return@Column
-            if (showInfo) SongInfoSheet(song, onDismiss = { showInfo = false })
+            if (showInfo) AppThemedPopup { SongInfoSheet(song, onDismiss = { showInfo = false }) }
             val actions = remember(vm, onOpenAlbum, onOpenArtist, openMfx, openSleep, guestActions) { PlayerActions(
                 onTogglePlayPause = { joined?.let(guestActions::playPause) ?: vm.togglePlayPause() },
                 onPrevious = { joined?.let(guestActions::previous) ?: vm.previous() },
@@ -342,7 +329,7 @@ private fun LiveSeekBar(vm: NowPlayingViewModel, durationMs: Long, isPlaying: Bo
     )
     shown?.let { note ->
         val time = DurationFormat.clockMs(note.positionMs)
-        AlertDialog(
+        AppThemedPopup { AlertDialog(
             onDismissRequest = { shown = null },
             title = { Text(stringResource(R.string.notes_tick_title, time)) },
             text = { Text(note.text) },
@@ -352,7 +339,7 @@ private fun LiveSeekBar(vm: NowPlayingViewModel, durationMs: Long, isPlaying: Bo
                 }
             },
             dismissButton = { TextButton(onClick = { shown = null }) { Text(stringResource(R.string.notes_close)) } },
-        )
+        ) }
     }
 }
 

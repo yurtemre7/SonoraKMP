@@ -96,6 +96,23 @@ internal val LocalBaseColorScheme = staticCompositionLocalOf<ColorScheme?> { nul
 internal fun baseColorScheme(): ColorScheme = LocalBaseColorScheme.current ?: MaterialTheme.colorScheme
 
 /**
+ * Popups (menus, dialogs, sheets) opened from a cover-led Now Playing pane must not inherit [OnCoverTheme]'s
+ * translucent glass containers: this puts the real app colour scheme (and its onSurface content colour) back.
+ * A no-op outside a cover theme.
+ */
+@Composable
+internal fun AppThemedPopup(content: @Composable () -> Unit) {
+    val base = LocalBaseColorScheme.current
+    if (base == null) {
+        content()
+        return
+    }
+    MaterialTheme(colorScheme = base, typography = MaterialTheme.typography, shapes = MaterialTheme.shapes) {
+        CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides base.onSurface, content = content)
+    }
+}
+
+/**
  * What a cover-led style paints over the cover, all derived from the app theme: [scrim] is the theme surface (the
  * colour the cover fades into), [backdrop] the colour the controls stand on (the Split tone field, else [scrim]),
  * [secondary] the artist line colour that reaches 4.5:1, and the peak alphas of the header and bottom scrims.

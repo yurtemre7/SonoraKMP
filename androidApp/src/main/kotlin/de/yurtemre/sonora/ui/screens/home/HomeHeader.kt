@@ -30,6 +30,11 @@ import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material.icons.rounded.MoreVert
+import de.yurtemre.sonora.ui.components.AppDropdownMenu
+import de.yurtemre.sonora.ui.components.AppMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
@@ -289,11 +294,8 @@ private fun TitleRow(
             }
             Counts(tab, state, Modifier.padding(top = 2.dp))
         }
-        HeaderAction(Icons.Rounded.History, stringResource(R.string.home_action_recently_played), onRecentlyPlayed)
-        HeaderAction(Icons.Rounded.Category, stringResource(R.string.browse_genres_decades_title), onGenresAndDecades)
-        HeaderAction(Icons.Rounded.Folder, stringResource(R.string.folders_action), onFolders)
         HeaderAction(Icons.Rounded.FavoriteBorder, stringResource(R.string.home_action_favorites), onFavorites)
-        HeaderAction(Icons.Rounded.Settings, stringResource(R.string.home_action_settings), onSettings)
+        HeaderOverflowMenu(onRecentlyPlayed, onGenresAndDecades, onFolders, onSettings)
     }
 }
 
@@ -308,10 +310,21 @@ private fun Counts(tab: LibraryTab, s: HomeTabState, modifier: Modifier = Modifi
     }
     val ctx = LocalContext.current
     @Suppress("DEPRECATION") val locale = LocalConfiguration.current.locales[0]
-    val total = s.totalDurationMs.takeIf { it > 0 }?.let { DurationFormat.totalText(ctx, it / 1000, locale) }
+    val seconds = s.totalDurationMs.takeIf { it > 0 }?.let { it / 1000 }
+    val total = seconds?.let { DurationFormat.compactText(ctx, it) }
+    val fullTotal = seconds?.let { DurationFormat.totalText(ctx, it, locale) }
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text(count, style = MaterialTheme.typography.labelLarge.tabular(), color = MaterialTheme.colorScheme.onSurface)
-        if (total != null) Text(total, style = MaterialTheme.typography.labelLarge.tabular(), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(count, style = MaterialTheme.typography.labelLarge.tabular(), color = MaterialTheme.colorScheme.onSurface, maxLines = 1, softWrap = false)
+        if (total != null) {
+            Text(
+                total,
+                style = MaterialTheme.typography.labelLarge.tabular(),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier.semantics { contentDescription = fullTotal ?: total },
+            )
+        }
     }
 }
 
@@ -373,6 +386,35 @@ private fun RowScope.GroupButton(
             Text(label, maxLines = 1)
         } else {
             Icon(icon, null)
+        }
+    }
+}
+
+/** The less-used library destinations behind one "More options" button, so the title row stays uncramped. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun HeaderOverflowMenu(
+    onRecentlyPlayed: () -> Unit,
+    onGenresAndDecades: () -> Unit,
+    onFolders: () -> Unit,
+    onSettings: () -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    val label = stringResource(R.string.cd_more_options)
+    Box {
+        TooltipBox(
+            positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Below),
+            tooltip = { PlainTooltip { Text(label) } },
+            state = rememberTooltipState(),
+        ) {
+            IconButton(onClick = { open = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = label) }
+        }
+        AppDropdownMenu(open, onDismissRequest = { open = false }) {
+            AppMenuItem(Icons.Rounded.History, stringResource(R.string.home_action_recently_played), { open = false; onRecentlyPlayed() })
+            AppMenuItem(Icons.Rounded.Category, stringResource(R.string.browse_genres_decades_title), { open = false; onGenresAndDecades() })
+            AppMenuItem(Icons.Rounded.Folder, stringResource(R.string.folders_action), { open = false; onFolders() })
+            HorizontalDivider(Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.outlineVariant)
+            AppMenuItem(Icons.Rounded.Settings, stringResource(R.string.home_action_settings), { open = false; onSettings() })
         }
     }
 }
