@@ -328,7 +328,7 @@ private fun SyncedLyrics(
         val content = line?.let {
             LyricCard.contentFor(lines, idx, song.displayTitle(), displayArtist(song.artist), fromLrclib)
         }
-        if (line == null) sheetIndex = null else LyricLineSheet(
+        if (line == null) sheetIndex = null else AppThemedPopup { LyricLineSheet(
             line = content?.line ?: line.text,
             canShare = content != null,
             onReplay = { pausedUntil = 0L; onSeek(line.timeMs) },
@@ -339,7 +339,7 @@ private fun SyncedLyrics(
                 }
             },
             onDismiss = { sheetIndex = null },
-        )
+        ) }
     }
     val active by remember(lines) {
         derivedStateOf {
@@ -432,7 +432,7 @@ private fun SyncedLyrics(
                 line.secondaryText?.let { sub ->
                     Text(
                         text = sub,
-                        color = color.copy(alpha = if (isActive) 0.8f else 0.65f),
+                        color = lyricSubColor(LocalCoverScrims.current != null, color, MaterialTheme.colorScheme.onSurfaceVariant, isActive),
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.padding(top = 4.dp),
                     )
@@ -442,6 +442,13 @@ private fun SyncedLyrics(
     }
     }
 }
+
+/**
+ * The colour of a translation or romanization line: the line colour dimmed while on the app's own backdrop; over a
+ * cover ([onCover]) the opaque [onSurfaceVariant], which the scrim is solved for (4.5:1), because a dimmed colour would not reach it.
+ */
+internal fun lyricSubColor(onCover: Boolean, lineColor: Color, onSurfaceVariant: Color, isActive: Boolean): Color =
+    if (onCover) onSurfaceVariant else lineColor.copy(alpha = if (isActive) 0.8f else 0.65f)
 
 /**
  * Enhanced-LRC karaoke text: sung words in [sung], upcoming in [upcoming]; the current word fades between them

@@ -50,6 +50,7 @@ import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.shared.repo.api.LibraryRepository
 import de.yurtemre.sonora.ui.components.SongRow
 import de.yurtemre.sonora.ui.components.displayTitle
+import de.yurtemre.sonora.ui.screens.nowplaying.AppThemedPopup
 import org.koin.compose.koinInject
 
 /**
@@ -88,7 +89,7 @@ fun JamQueueView(
             }
         }
     }
-    if (picking) JamAddSongSheet(onDismiss = { picking = false }, onPick = { picking = false; onAdd(it) })
+    if (picking) AppThemedPopup { JamAddSongSheet(onDismiss = { picking = false }, onPick = { picking = false; onAdd(it) }) }
 }
 
 @Composable
