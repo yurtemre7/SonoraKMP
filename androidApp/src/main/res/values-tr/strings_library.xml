@@ -56,4 +56,6 @@
     <string name="library_cd_favorite_artist">Favori sanatçı</string>
     <string name="library_artists_zoom_in">Sanatçı karolarını büyüt</string>
     <string name="library_artists_zoom_out">Sanatçı karolarını küçült</string>
+    <string name="library_artists_layout_list">Liste</string>
+    <string name="library_artists_layout_columns">%1$d sütun</string>
 </resources>
