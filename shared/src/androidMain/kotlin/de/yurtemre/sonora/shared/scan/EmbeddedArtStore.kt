@@ -82,9 +82,10 @@ class EmbeddedArtStore(val dir: File) {
             when {
                 m.groupValues[3] == "tmp" -> if (nowMs - f.lastModified() > STALE_MS) f.delete()
                 f.name in referenced -> Unit
+                // The listing is a snapshot: an expired marker seen earlier in this loop may already have deleted f.
                 else -> runCatching {
                     val marker = File(dir, f.name + ORPHAN_SUFFIX)
-                    if (!marker.exists()) marker.writeText("")
+                    if (f.exists() && !marker.exists()) marker.writeText("")
                 }
             }
         }
