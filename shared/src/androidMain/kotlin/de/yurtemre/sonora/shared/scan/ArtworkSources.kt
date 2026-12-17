@@ -9,11 +9,25 @@ import java.io.File
 object ArtworkSources {
     private val AUDIO_URI = android.provider.MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
 
-    /** Embedded picture: MediaMetadataRetriever (path, then content Uri), then [TagReader] (incl. Ogg pictures). */
+    /**
+     * Embedded picture: MediaMetadataRetriever (path, then the MediaStore content Uri), then [TagReader] (incl.
+     * Ogg pictures). Ids of folder-scanned songs can equal an unrelated MediaStore `_ID`, so the Uri is only
+     * used when that row's `_data` is this very file.
+     */
     fun embeddedPicture(context: Context, filePath: String, songId: Long): ByteArray? =
         retrieverPicture { it.setDataSource(filePath) }
-            ?: retrieverPicture { it.setDataSource(context, ContentUris.withAppendedId(AUDIO_URI, songId)) }
+            ?: mediaStoreUri(context, filePath, songId)?.let { uri -> retrieverPicture { it.setDataSource(context, uri) } }
             ?: runCatching { TagReader.read(File(filePath), withPicture = true).picture }.getOrNull()?.takeIf { it.isNotEmpty() }
+
+    private fun mediaStoreUri(context: Context, filePath: String, songId: Long): android.net.Uri? {
+        if (songId <= 0) return null
+        val uri = ContentUris.withAppendedId(AUDIO_URI, songId)
+        val data = runCatching {
+            context.contentResolver.query(uri, arrayOf(android.provider.MediaStore.Audio.Media.DATA), null, null, null)
+                ?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+        }.getOrNull()
+        return uri.takeIf { ArtworkPolicy.isSameFile(data, filePath) }
+    }
 
     /** The readable folder-art image (folder/cover/front) in the song's directory, if any. */
     fun folderArt(filePath: String): File? {

@@ -18,6 +18,7 @@ All notable changes to SonoraKMP. Generated from Conventional Commits.
 
 ### Fixes
 
+- **artwork:** Follow-ups to the sharper covers: songs without embedded art no longer show another file's cover, regenerated thumbnails refresh on screen right away (new file name per version instead of an in-place rewrite), a failed thumbnail write can no longer remove a working one, songs with no art are not searched again on every Now Playing open, and the album header uses one track for both its thumbnail and full-size cover
 - **ui:** The app now follows the Appearance setting everywhere: lyrics on the cover use the theme surface and text colours, Duotone backdrops follow light and dark, status and navigation bar icons match the app theme instead of the system's, the alarm screen uses your theme, and placeholder sleeves, artist initials, colour swatch ticks and the square widget cover keep readable contrast
 - **player:** Cover-led Now Playing styles (Poster, Cinema, Gallery, Magazine, Spotlight, Split tone, Polaroid) follow the app theme (Light, Dark, System, AMOLED) instead of forcing a dark look: scrims, text, buttons and system bar icons use the theme colours, with text kept at 4.5:1 contrast or better
 - **player:** Readable cover-led Now Playing styles in the light theme: buttons and the seek track are translucent glass over the cover, Split tone fades into its colour without a hard edge, and the status bar icons stay light over the cover
