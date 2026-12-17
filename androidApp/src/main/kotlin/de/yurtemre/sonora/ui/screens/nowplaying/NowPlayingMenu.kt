@@ -10,7 +10,14 @@ import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PlainTooltip
+import androidx.compose.material3.Text
+import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,6 +37,7 @@ import de.yurtemre.sonora.ui.screens.jam.JamPlayerUi
  * playing; A-B loop also only when seeking is allowed), a divider, then the Jam group. The button uses
  * LocalContentColor (readable on cover-led styles); the popup itself uses the real app theme.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NowPlayingMenu(
     ui: JamPlayerUi,
@@ -44,8 +52,13 @@ fun NowPlayingMenu(
 ) {
     var open by remember { mutableStateOf(false) }
     Box {
-        IconButton(onClick = { open = true }) {
-            Icon(Icons.Rounded.MoreVert, stringResource(R.string.cd_more_options))
+        val label = stringResource(R.string.cd_more_options)
+        TooltipBox(
+            positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Below),
+            tooltip = { PlainTooltip { Text(label) } },
+            state = rememberTooltipState(),
+        ) {
+            IconButton(onClick = { open = true }) { Icon(Icons.Rounded.MoreVert, label) }
         }
         // The popup opens outside the cover theme's translucent glass containers: use the real app theme.
         AppThemedPopup {

@@ -310,11 +310,11 @@ private fun Counts(tab: LibraryTab, s: HomeTabState, modifier: Modifier = Modifi
     }
     val ctx = LocalContext.current
     @Suppress("DEPRECATION") val locale = LocalConfiguration.current.locales[0]
-    val seconds = s.totalDurationMs.takeIf { it > 0 }?.let { it / 1000 }
+    val seconds = (s.totalDurationMs / 1000).takeIf { it > 0 }
     val total = seconds?.let { DurationFormat.compactText(ctx, it) }
     val fullTotal = seconds?.let { DurationFormat.totalText(ctx, it, locale) }
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text(count, style = MaterialTheme.typography.labelLarge.tabular(), color = MaterialTheme.colorScheme.onSurface, maxLines = 1, softWrap = false)
+        Text(count, style = MaterialTheme.typography.labelLarge.tabular(), color = MaterialTheme.colorScheme.onSurface, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
         if (total != null) {
             Text(
                 total,
@@ -322,7 +322,8 @@ private fun Counts(tab: LibraryTab, s: HomeTabState, modifier: Modifier = Modifi
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 softWrap = false,
-                modifier = Modifier.semantics { contentDescription = fullTotal ?: total },
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false).semantics { contentDescription = fullTotal ?: total },
             )
         }
     }

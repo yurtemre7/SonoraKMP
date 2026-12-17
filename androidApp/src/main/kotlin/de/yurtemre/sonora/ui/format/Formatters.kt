@@ -22,10 +22,10 @@ import java.text.NumberFormat
 import java.util.Locale
 
 /** Unit of one [CompactDurationPart]. */
-enum class DurationUnit { DAYS, HOURS, MINUTES, SECONDS }
+enum class CompactUnit { DAYS, HOURS, MINUTES, SECONDS }
 
-/** One value of the compact total, e.g. 7 [DurationUnit.HOURS]. */
-data class CompactDurationPart(val unit: DurationUnit, val value: Int)
+/** One value of the compact total, e.g. 7 [CompactUnit.HOURS]. */
+data class CompactDurationPart(val unit: CompactUnit, val value: Int)
 
 /** Total-duration parts per audit/data §10.2 (LIB-15). Null part = omitted. */
 data class DurationParts(val days: Long?, val hours: Long?, val minutes: Long?, val seconds: Long)
@@ -65,10 +65,10 @@ object DurationFormat {
         val s = totalSeconds.coerceAtLeast(0)
         val d = (s / 86400).toInt(); val h = ((s / 3600) % 24).toInt(); val m = ((s / 60) % 60).toInt(); val sec = (s % 60).toInt()
         return when {
-            d > 0 -> listOf(CompactDurationPart(DurationUnit.DAYS, d), CompactDurationPart(DurationUnit.HOURS, h))
-            h > 0 -> listOf(CompactDurationPart(DurationUnit.HOURS, h), CompactDurationPart(DurationUnit.MINUTES, m))
-            m > 0 -> listOf(CompactDurationPart(DurationUnit.MINUTES, m), CompactDurationPart(DurationUnit.SECONDS, sec))
-            else -> listOf(CompactDurationPart(DurationUnit.SECONDS, sec))
+            d > 0 -> listOf(CompactDurationPart(CompactUnit.DAYS, d), CompactDurationPart(CompactUnit.HOURS, h))
+            h > 0 -> listOf(CompactDurationPart(CompactUnit.HOURS, h), CompactDurationPart(CompactUnit.MINUTES, m))
+            m > 0 -> listOf(CompactDurationPart(CompactUnit.MINUTES, m), CompactDurationPart(CompactUnit.SECONDS, sec))
+            else -> listOf(CompactDurationPart(CompactUnit.SECONDS, sec))
         }
     }
 
@@ -77,10 +77,10 @@ object DurationFormat {
         val res = context.resources
         return compactParts(totalSeconds).joinToString(res.getString(R.string.duration_part_separator)) {
             when (it.unit) {
-                DurationUnit.DAYS -> res.getString(R.string.duration_part_days, it.value)
-                DurationUnit.HOURS -> res.getString(R.string.duration_part_hours, it.value)
-                DurationUnit.MINUTES -> res.getString(R.string.duration_part_minutes, it.value)
-                DurationUnit.SECONDS -> res.getString(R.string.seconds_abbr, it.value)
+                CompactUnit.DAYS -> res.getString(R.string.duration_part_days, it.value)
+                CompactUnit.HOURS -> res.getString(R.string.duration_part_hours, it.value)
+                CompactUnit.MINUTES -> res.getString(R.string.duration_part_minutes, it.value)
+                CompactUnit.SECONDS -> res.getString(R.string.seconds_abbr, it.value)
             }
         }
     }

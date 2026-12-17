@@ -31,6 +31,9 @@ internal data class PaletteLoad(val path: String?, val palette: CornerPalette?)
 /** Raw (un-accented) corner palettes by artwork path; covers are tiny so 64 entries cost next to nothing. */
 private val paletteCache = LruCache<String, CornerPalette>(64)
 
+/** Coarse cover grids by artwork path (see [CoverGrid]); ~4 KB each, kept in memory only. */
+private val gridCache = LruCache<String, CoverGrid>(32)
+
 /** Paths whose cover could not be decoded, with the time of the failure; retried after [FAILURE_TTL_MS]. */
 private val failureCache = LruCache<String, Long>(64)
 
@@ -107,7 +110,10 @@ private fun loadPalette(context: Context, path: String): CornerPalette? {
     if (disk != null && mtime != null) {
         disk.read(path, mtime)?.let { paletteCache.put(path, it); return it }
     }
-    val decoded = decodePalette(context, path)
+    val decoded = decodeCover(context, path)?.let { (palette, grid) ->
+        if (grid != null) gridCache.put(path, grid)
+        palette
+    }
     if (decoded != null) {
         paletteCache.put(path, decoded)
         if (disk != null && mtime != null) disk.write(path, mtime, decoded)
@@ -117,8 +123,55 @@ private fun loadPalette(context: Context, path: String): CornerPalette? {
     return decoded
 }
 
-/** Decodes [path] (file path, file:// or content:// uri) to ~[DECODE_PX] px and extracts its corners; null on failure. */
-private fun decodePalette(context: Context, path: String): CornerPalette? = try {
+/** A cover grid and whether it is still being loaded ([grid] is null both while loading and when the cover is unreadable). */
+internal class CoverGridLoad(val grid: CoverGrid?, val loading: Boolean)
+
+/**
+ * The cover's [CoverGrid] (a coarse picture used to find what a cropped band of the cover looks like), loaded off the
+ * main thread and cached per path; a cache hit is returned in the same frame.
+ */
+@Composable
+internal fun rememberCoverGridLoad(artworkPath: String?): CoverGridLoad {
+    val context = LocalContext.current.applicationContext
+    val immediate = remember(artworkPath) { immediateGrid(artworkPath) }
+    // The path in the pair says which cover a result belongs to; null until the first load has finished.
+    val produced by produceState<Pair<String?, CoverGrid?>>(
+        if (immediate != null) Pair(artworkPath, immediate) else Pair(null, null), artworkPath,
+    ) {
+        if (artworkPath == null || immediate != null) return@produceState
+        value = Pair(artworkPath, withContext(Dispatchers.Default) { loadGrid(context, artworkPath) })
+    }
+    if (artworkPath == null) return CoverGridLoad(null, false)
+    if (immediate != null) return CoverGridLoad(immediate, false)
+    return if (produced.first == artworkPath) CoverGridLoad(produced.second, false) else CoverGridLoad(null, true)
+}
+
+private fun immediateGrid(path: String?): CoverGrid? = when (path) {
+    null -> null
+    DEMO_COVER -> CoverGrid(2, 2, intArrayOf(DemoPalette.topStart, DemoPalette.topEnd, DemoPalette.bottomStart, DemoPalette.bottomEnd), 1f)
+    else -> gridCache.get(path)
+}
+
+/** Memory, then one decode that also fills the palette caches. */
+private fun loadGrid(context: Context, path: String): CoverGrid? {
+    immediateGrid(path)?.let { return it }
+    if (recentlyFailed(path)) return null
+    val decoded = decodeCover(context, path)
+    if (decoded == null) {
+        failureCache.put(path, System.currentTimeMillis())
+        return null
+    }
+    val (palette, grid) = decoded
+    if (palette != null && paletteCache.get(path) == null) {
+        paletteCache.put(path, palette)
+        artworkMtime(path)?.let { diskCache(context).write(path, it, palette) }
+    }
+    if (grid != null) gridCache.put(path, grid)
+    return grid
+}
+
+/** Decodes [path] (file path, file:// or content:// uri) to ~[DECODE_PX] px once and builds both the corner palette and the grid; null on failure. */
+private fun decodeCover(context: Context, path: String): Pair<CornerPalette?, CoverGrid?>? = try {
     fun open(): InputStream? = when {
         path.startsWith("content://") -> context.contentResolver.openInputStream(Uri.parse(path))
         path.startsWith("file://") -> Uri.parse(path).path?.let { p -> File(p).takeIf { it.isFile }?.inputStream() }
@@ -136,7 +189,7 @@ private fun decodePalette(context: Context, path: String): CornerPalette? = try 
             val h = bmp.height
             val pixels = IntArray(w * h)
             bmp.getPixels(pixels, 0, w, 0, 0, w, h)
-            CornerColors.extract(pixels, w, h)
+            Pair(CornerColors.extract(pixels, w, h), CoverGrid.from(pixels, w, h))
         } finally {
             bmp.recycle()
         }

@@ -6,6 +6,7 @@ import de.yurtemre.sonora.shared.repo.LibraryHostContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.flow.first
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -108,5 +109,24 @@ class RelinkCollisionTest {
         db.relinkDao().relinkAll()
         assertEquals(listOf(9L), db.playEventDao().getAll().map { it.songId })
         assertEquals(9L, db.statsDao().getSummary()?.firstPlayedSongId)
+    }
+}
+
+/** A regenerated thumbnail gets a new path, so the album patch really writes and observers see it. */
+class ArtworkPatchTest {
+    @Test fun changedPathIsWrittenAndEmittedSamePathIsNot() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder<SonoraDatabase>(LibraryHostContext)
+            .setDriver(BundledSQLiteDriver()).setQueryCoroutineContext(Dispatchers.IO).build()
+        try {
+            val dao = db.songDao()
+            dao.upsertAll(listOf(
+                SongEntity(1, "t1", "a", "al", 60_000, "/m/1.mp3", artworkPath = "/c/art_album_5.old.jpg", albumId = 5),
+                SongEntity(2, "t2", "a", "al", 60_000, "/m/2.mp3", artworkPath = "/c/art_album_5.old.jpg", albumId = 5),
+            ))
+            dao.updateArtworkForAlbum(5, "/c/art_album_5.new.jpg")
+            assertEquals(listOf("/c/art_album_5.new.jpg"), dao.observeAll().first().map { it.artworkPath }.distinct())
+            dao.updateArtworkForAlbum(5, "/c/art_album_5.new.jpg")
+            assertEquals(2, dao.getAll().count { it.artworkPath == "/c/art_album_5.new.jpg" })
+        } finally { db.close() }
     }
 }
