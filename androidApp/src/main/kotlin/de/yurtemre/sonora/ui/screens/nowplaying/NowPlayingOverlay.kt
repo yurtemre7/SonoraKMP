@@ -166,9 +166,16 @@ fun NowPlayingOverlay(
         ) {
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
         // Cover-led styles (Poster, Cinema, Magazine, Spotlight, Split tone, Polaroid) paint the cover behind the header and controls, which follow the app theme.
-        val coverMode = if (song != null && view == NowPlayingView.Player) coverMode(style, maxWidth > maxHeight) else CoverMode.None
-        if (song != null && coverMode != CoverMode.None) CoverLayer(song, coverMode, isPlaying = state.isPlaying)
-        val scrims = rememberCoverScrims(song, coverMode, maxWidth.value, maxHeight.value)
+        // The Lyrics, Up next and Related views keep that cover as a full-bleed Poster under one solved scrim (text can be anywhere).
+        val panel = view != NowPlayingView.Player
+        val landscape = maxWidth > maxHeight
+        val coverMode = when {
+            song == null -> CoverMode.None
+            panel -> panelCoverMode(style, landscape)
+            else -> coverMode(style, landscape)
+        }
+        if (song != null && coverMode != CoverMode.None) CoverLayer(song, coverMode, isPlaying = state.isPlaying, fullView = panel)
+        val scrims = rememberCoverScrims(song, coverMode, maxWidth.value, maxHeight.value, fullView = panel)
         CoverSystemBars(fillsWindow && coverMode != CoverMode.None, scrims.darkStatusIcons, scrims.darkNavIcons)
         OnCoverTheme(coverMode != CoverMode.None, scrims) {
         Column(Modifier.fillMaxSize().then(dragModifier).safeDrawingPadding()) {

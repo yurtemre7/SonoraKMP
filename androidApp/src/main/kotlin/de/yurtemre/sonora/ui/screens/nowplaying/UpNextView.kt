@@ -26,6 +26,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.SnackbarDuration
+import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SwipeToDismissBox
@@ -188,7 +189,9 @@ fun UpNextView(
                         // accent title from SongRow; readable in light, dark and every dynamic scheme.
                         Row(
                             Modifier.fillMaxWidth().background(
-                                if (isCurrent) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surface,
+                                if (isCurrent) MaterialTheme.colorScheme.surfaceContainerHighest
+                                // Over a cover (a cover-led style) the rows are see-through: the solved scrim already guarantees the text.
+                                else if (LocalCoverScrims.current != null) Color.Transparent else MaterialTheme.colorScheme.surface,
                             ),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -291,7 +294,7 @@ fun UpNextView(
         }
     }
 
-    if (showSaveDialog) {
+    if (showSaveDialog) AppThemedPopup {
         SaveQueueAsPlaylistDialog(
             onSave = { name ->
                 val ids = items.map { it.song.id }

@@ -233,7 +233,7 @@ private fun SyncedLyrics(
         val content = line?.let {
             LyricCard.contentFor(lines, idx, song.displayTitle(), displayArtist(song.artist), fromLrclib)
         }
-        if (line == null) sheetIndex = null else LyricLineSheet(
+        if (line == null) sheetIndex = null else AppThemedPopup { LyricLineSheet(
             line = content?.line ?: line.text,
             canShare = content != null,
             onReplay = { pausedUntil = 0L; onSeek(line.timeMs) },
@@ -244,7 +244,7 @@ private fun SyncedLyrics(
                 }
             },
             onDismiss = { sheetIndex = null },
-        )
+        ) }
     }
     val active by remember(lines) {
         derivedStateOf {

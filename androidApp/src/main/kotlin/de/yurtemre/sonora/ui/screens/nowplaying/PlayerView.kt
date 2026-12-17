@@ -133,6 +133,23 @@ fun PlayerView(
             }
         }
     }
+    // The Lyrics, Up next and Related panels keep the chosen style: cover-led ones over their cover, Minimalist with its own header.
+    // Portrait Gallery has no full-bleed cover, so its panels keep the normal backdrop.
+    if (style.hasOwnPanelLayout && view != NowPlayingView.Player) {
+        StylePanelView(
+            style, song, state, isFavorite, immersive, view, onViewChange, actions, seekBar, visualizer, sleepTimerActive, mfxActive,
+            panel = {
+                when (view) {
+                    NowPlayingView.UpNext -> upNext()
+                    NowPlayingView.Lyrics -> lyrics()
+                    NowPlayingView.Related -> related()
+                    NowPlayingView.Player -> Unit
+                }
+            },
+            modifier = modifier,
+        )
+        return
+    }
     if (style.isCoverLed && view == NowPlayingView.Player) {
         CoverPlayer(
             style, song, state, isFavorite, immersive, view, onViewChange, actions, seekBar, visualizer,

@@ -104,6 +104,21 @@ internal object CoverBands {
     }
 
     /**
+     * The colours a scrim has to survive when text can sit anywhere in the view (the Lyrics, Up next and Related
+     * panels): the darkest and the lightest cell of everything the crop shows, none set aside (unlike [extremes], a
+     * single bright or dark patch counts, because a lyric line can land on it). Both extremes while the grid is unknown.
+     */
+    fun fullViewCovers(grid: CoverGrid?, viewAspect: Float): List<Int> {
+        if (grid == null) return UNKNOWN_COVERS
+        val colors = cellColors(grid, toSource(cropWindow(grid.aspect, viewAspect), FractionRect.FULL))
+        if (colors.isEmpty()) return UNKNOWN_COVERS
+        val sorted = colors.map { it or OPAQUE }.sortedBy { SplitToneMath.luminance(it) }
+        val lo = sorted.first()
+        val hi = sorted.last()
+        return if (lo == hi) listOf(lo) else listOf(lo, hi)
+    }
+
+    /**
      * The header and text bands of [mode] on a layer of [widthDp] x [heightDp]. The measured [titleTop],
      * [textEdge] (landscape: the column's edge facing the cover, its left edge, or its right edge when [rtl]) and
      * [headlineBottom] (Magazine) are fractions of the layer, null until measured. Landscape
@@ -148,6 +163,10 @@ internal object CoverBands {
             else -> BandPlan(w / h, full, FractionRect(0f, titleTop ?: DEFAULT_TITLE_TOP, 1f, 1f))
         }
     }
+
+    /** Header and text band are both the whole view: used for the panels, where text can be anywhere. */
+    fun fullViewPlan(widthDp: Float, heightDp: Float): BandPlan =
+        BandPlan(max(widthDp, 1f) / max(heightDp, 1f), FractionRect.FULL, FractionRect.FULL)
 
     /** A measured text edge, rounded so the band only grows: down for an LTR left edge, up for an RTL right edge. */
     fun quantizeEdge(v: Float?, rtl: Boolean): Float? =

@@ -23,6 +23,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import de.yurtemre.sonora.ui.screens.nowplaying.AppThemedPopup
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -88,7 +89,7 @@ fun JamQueueView(
             }
         }
     }
-    if (picking) JamAddSongSheet(onDismiss = { picking = false }, onPick = { picking = false; onAdd(it) })
+    if (picking) AppThemedPopup { JamAddSongSheet(onDismiss = { picking = false }, onPick = { picking = false; onAdd(it) }) }
 }
 
 @Composable

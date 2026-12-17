@@ -36,6 +36,28 @@ class CoverStylesTest {
         assertFalse(NowPlayingStyle.Modern.ignoresBackdrop)
         assertFalse(NowPlayingStyle.Gallery.ignoresBackdrop)
     }
+
+    @Test
+    fun panelViewsKeepTheCoverOfEveryCoverLedStyleExceptPortraitGallery() {
+        NowPlayingStyle.entries.filter { it.isCoverLed }.forEach {
+            val portrait = if (it == NowPlayingStyle.Gallery) CoverMode.None else CoverMode.Poster
+            assertEquals(it.name, portrait, panelCoverMode(it, landscape = false))
+            assertEquals(it.name, CoverMode.Poster, panelCoverMode(it, landscape = true))
+        }
+        listOf(NowPlayingStyle.Modern, NowPlayingStyle.Vinyl, NowPlayingStyle.Minimalist).forEach {
+            assertEquals(it.name, CoverMode.None, panelCoverMode(it, landscape = false))
+            assertEquals(it.name, CoverMode.None, panelCoverMode(it, landscape = true))
+        }
+    }
+
+    @Test
+    fun onlyCoverLedStylesAndMinimalistHaveTheirOwnPanelLayout() {
+        NowPlayingStyle.entries.forEach {
+            assertEquals(it.name, it.isCoverLed || it == NowPlayingStyle.Minimalist, it.hasOwnPanelLayout)
+        }
+        assertFalse(NowPlayingStyle.Modern.hasOwnPanelLayout)
+        assertFalse(NowPlayingStyle.Vinyl.hasOwnPanelLayout)
+    }
 }
 
 /** The three theme situations the cover-led styles follow: light, dark and dark with AMOLED. */
@@ -232,6 +254,60 @@ class CoverBandsTest {
         assertEquals(listOf(0xFF000000.toInt()), left)
         val right = CoverBands.bandCovers(halves(), 0.5f, FractionRect(0.6f, 0f, 1f, 1f))
         assertEquals(listOf(0xFFFFFFFF.toInt()), right)
+    }
+
+    private fun grid(cols: Int, rows: Int, vararg argb: Int) =
+        de.yurtemre.sonora.ui.components.backdrop.CoverGrid(cols, rows, argb, 1f)
+
+    @Test
+    fun fullViewCoversKeepEveryExtremeEvenASingleCell() {
+        // One white cell among 15 greys: extremes() would set it aside, the full view must not (a lyric line can land on it).
+        val grey = 0xFF808080.toInt()
+        val white = 0xFFFFFFFF.toInt()
+        val g = grid(4, 4, *IntArray(16) { if (it == 5) white else grey })
+        assertEquals(listOf(grey), CoverBands.bandCovers(g, 1f, FractionRect.FULL))
+        assertEquals(listOf(grey, white), CoverBands.fullViewCovers(g, 1f))
+        assertEquals(CoverBands.UNKNOWN_COVERS, CoverBands.fullViewCovers(null, 1f))
+    }
+
+    @Test
+    fun fullViewCoversOnlyCountWhatTheCropShows() {
+        // Portrait view of a square cover: the outer columns are cropped away.
+        val black = 0xFF000000.toInt()
+        val white = 0xFFFFFFFF.toInt()
+        val g = grid(4, 1, white, black, black, white)
+        assertEquals(listOf(black), CoverBands.fullViewCovers(g, 0.5f))
+        assertEquals(listOf(black, white), CoverBands.fullViewCovers(g, 1f))
+    }
+
+    @Test
+    fun fullViewPlanIsTheWholeViewForBothBands() {
+        val p = CoverBands.fullViewPlan(400f, 800f)
+        assertEquals(0.5f, p.viewAspect, 0.0001f)
+        assertEquals(FractionRect.FULL, p.header)
+        assertEquals(FractionRect.FULL, p.text)
+    }
+
+    @Test
+    fun aFullViewScrimReachesAaOnBrightDarkAndMixedCoversInEveryTheme() {
+        val black = 0xFF000000.toInt()
+        val white = 0xFFFFFFFF.toInt()
+        val grids = listOf(
+            "bright" to grid(2, 2, white, white, white, white),
+            "dark" to grid(2, 2, black, black, black, black),
+            "mixed" to grid(2, 2, black, white, 0xFF808080.toInt(), 0xFFE53935.toInt()),
+            "one bright cell" to grid(3, 3, *IntArray(9) { if (it == 4) white else black }),
+        )
+        for (t in AllThemes) for ((name, g) in grids) {
+            val covers = CoverBands.fullViewCovers(g, 0.5f)
+            val r = CoverScrimMath.regions(covers, covers, t.surface, t.onSurface, t.onSurfaceVariant)
+            assertTrue("$name ${t.name} reached", r.reached)
+            assertEquals(r.topPeak, r.bottomPeak, 0f)
+            for (cover in covers) {
+                assertTrue("$name ${t.name} onSurface", CoverScrimMath.contrastOver(t.onSurface, t.surface, r.bottomPeak, cover) >= 4.5)
+                assertTrue("$name ${t.name} secondary", CoverScrimMath.contrastOver(r.secondary, t.surface, r.bottomPeak, cover) >= 4.5)
+            }
+        }
     }
 
     @Test

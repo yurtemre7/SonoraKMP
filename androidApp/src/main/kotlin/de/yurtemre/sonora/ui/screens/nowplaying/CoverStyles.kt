@@ -105,6 +105,14 @@ internal fun coverMode(style: NowPlayingStyle, landscape: Boolean): CoverMode = 
         if (style == NowPlayingStyle.Gallery && landscape) CoverMode.Poster else CoverMode.None
 }
 
+/**
+ * What paints behind the Lyrics, Up next and Related panels: the style's own cover mode in the player, and for a
+ * panel the full-bleed Poster treatment wherever the style has a cover at all (every cover-led style but portrait
+ * Gallery, which has no full-bleed cover). Modern, Vinyl and Minimalist have none.
+ */
+internal fun panelCoverMode(style: NowPlayingStyle, landscape: Boolean): CoverMode =
+    if (coverMode(style, landscape) == CoverMode.None) CoverMode.None else CoverMode.Poster
+
 /** Styles whose cover layer paints the whole screen, so the player backdrop setting has nothing to show. */
 internal val NowPlayingStyle.ignoresBackdrop: Boolean get() = coverMode(this, landscape = false) != CoverMode.None
 
@@ -218,10 +226,12 @@ internal const val MAGAZINE_PANEL_ALPHA = 0.84f
 /**
  * The scrims of [mode] for [song] on a layer of [widthDp] x [heightDp]. The bands behind the header and the text come
  * from the cover's grid cropped the way the cover is drawn, and the text band starts where the pane reported its
- * title (see [CoverTextMetrics]). Keyed on the app's target scheme, never the animated one.
+ * title (see [CoverTextMetrics]). Keyed on the app's target scheme, never the animated one. With [fullView] (the
+ * Lyrics, Up next and Related panels over a full-bleed cover) text can be anywhere, so one alpha is solved for every
+ * colour the whole view can show and both bands are the whole view.
  */
 @Composable
-internal fun rememberCoverScrims(song: Song?, mode: CoverMode, widthDp: Float, heightDp: Float): CoverScrims {
+internal fun rememberCoverScrims(song: Song?, mode: CoverMode, widthDp: Float, heightDp: Float, fullView: Boolean = false): CoverScrims {
     val cs = targetColorScheme()
     val load = rememberCoverGridLoad(song?.artworkPath)
     val grid = load.grid
@@ -231,11 +241,12 @@ internal fun rememberCoverScrims(song: Song?, mode: CoverMode, widthDp: Float, h
     val titleTop by remember(metrics) { derivedStateOf { CoverBands.quantizeDown(metrics?.titleTopFraction()) } }
     val textEdge by remember(metrics, rtl) { derivedStateOf { CoverBands.quantizeEdge(metrics?.textEdgeFraction(rtl), rtl) } }
     val headlineBottom by remember(metrics) { derivedStateOf { CoverBands.quantizeDown(metrics?.headlineBottomFraction()) } }
-    val solved = remember(cs.surface, cs.onSurface, cs.onSurfaceVariant, cs.surfaceContainer, grid, mode, split, widthDp, heightDp, rtl, titleTop, textEdge, headlineBottom) {
+    val solved = remember(cs.surface, cs.onSurface, cs.onSurfaceVariant, cs.surfaceContainer, grid, mode, fullView, split, widthDp, heightDp, rtl, titleTop, textEdge, headlineBottom) {
         val landscape = widthDp > heightDp
-        val plan = CoverBands.plan(mode, landscape, widthDp, heightDp, titleTop, textEdge, headlineBottom, rtl)
-        val topCovers = CoverBands.bandCovers(grid, plan.viewAspect, plan.header)
-        val textCovers = CoverBands.bandCovers(grid, plan.viewAspect, plan.text)
+        val plan = if (fullView) CoverBands.fullViewPlan(widthDp, heightDp)
+        else CoverBands.plan(mode, landscape, widthDp, heightDp, titleTop, textEdge, headlineBottom, rtl)
+        val topCovers = if (fullView) CoverBands.fullViewCovers(grid, plan.viewAspect) else CoverBands.bandCovers(grid, plan.viewAspect, plan.header)
+        val textCovers = if (fullView) topCovers else CoverBands.bandCovers(grid, plan.viewAspect, plan.text)
         val surface = cs.surface.toArgb()
         val r = CoverScrimMath.regions(
             topCovers, textCovers, surface, cs.onSurface.toArgb(), cs.onSurfaceVariant.toArgb(),
@@ -266,7 +277,7 @@ internal fun rememberCoverScrims(song: Song?, mode: CoverMode, widthDp: Float, h
             topPeak = r.topPeak,
             bottomPeak = r.bottomPeak,
             headerHold = plan.header.bottom,
-            textHold = if (!landscape) plan.text.top else if (textAtStart) plan.text.right else plan.text.left,
+            textHold = if (fullView || !landscape) plan.text.top else if (textAtStart) plan.text.right else plan.text.left,
             textAtStart = textAtStart,
             darkStatusIcons = CoverScrimMath.prefersDarkIcons(r.statusBackground),
             darkNavIcons = CoverScrimMath.prefersDarkIcons(nav),
@@ -381,7 +392,7 @@ internal fun CoverSystemBars(active: Boolean, darkStatusIcons: Boolean, darkNavI
 
 /** The cover layer behind the header and the controls: the whole screen (Poster) or its upper part (Cinema). */
 @Composable
-internal fun CoverLayer(song: Song, mode: CoverMode, modifier: Modifier = Modifier, isPlaying: Boolean = false) {
+internal fun CoverLayer(song: Song, mode: CoverMode, modifier: Modifier = Modifier, isPlaying: Boolean = false, fullView: Boolean = false) {
     val metrics = LocalCoverTextMetrics.current
     BoxWithConstraints(
         modifier.fillMaxSize().then(
@@ -393,14 +404,19 @@ internal fun CoverLayer(song: Song, mode: CoverMode, modifier: Modifier = Modifi
     ) {
         val landscape = maxWidth > maxHeight
         // Solved from the target scheme, drawn with the animated surface.
-        val s = rememberCoverScrims(song, mode, maxWidth.value, maxHeight.value).withSurface(baseColorScheme().surface)
+        val s = rememberCoverScrims(song, mode, maxWidth.value, maxHeight.value, fullView).withSurface(baseColorScheme().surface)
         when (mode) {
             CoverMode.None -> Unit
             CoverMode.Poster -> {
                 AlbumArt(song.artworkPath, song.album, Modifier.fillMaxSize(), RectangleShape, decorative = true, artist = song.artist, fullRes = song.fullArt())
                 // The theme's surface fades in: at the top for the header, at the bottom (or the right in landscape) from where the text starts.
-                HeaderScrim(s)
-                TextScrim(s, vertical = !landscape, alpha = s.bottomPeak)
+                if (fullView) {
+                    // Panel views: text can be anywhere, so one solved alpha over the whole cover.
+                    Box(Modifier.fillMaxSize().background(s.scrim.copy(alpha = s.bottomPeak)))
+                } else {
+                    HeaderScrim(s)
+                    TextScrim(s, vertical = !landscape, alpha = s.bottomPeak)
+                }
             }
             CoverMode.Magazine -> MagazineLayer(song, s)
             CoverMode.Spotlight -> SpotlightLayer(song, isPlaying, s)
