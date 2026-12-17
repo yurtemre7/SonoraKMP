@@ -32,17 +32,17 @@ class ArtworkStoreTest {
         assertTrue(store.needsExtraction(1))
     }
 
-    @Test fun regenerateWritesANewNameAndDeletesTheOldOneAfterwards() {
+    @Test fun regenerateWritesANewNameAndKeepsTheOldOneForAGrace() {
         val old = oldThumb(1)
         val path = store.write(1) { it.writeText("new"); true }!!
         assertTrue(path != old.absolutePath && path.endsWith(".jpg"))
         assertEquals("new", File(path).readText())
         assertEquals(path, store.cachedPath(1))
-        assertFalse(old.exists())
+        assertTrue(old.exists()) // still there for queued items and the widget
         assertFalse(store.needsExtraction(1))
         val second = store.write(1) { it.writeText("newer"); true }!!
         assertTrue(second != path)
-        assertFalse(File(path).exists())
+        assertTrue(File(path).exists())
         assertEquals(second, store.cachedPath(1))
         assertEquals(listOf<String>(), root.list()!!.filter { it.endsWith(".tmp") || it.endsWith(".vtmp") })
     }
@@ -100,12 +100,25 @@ class ArtworkStoreTest {
         assertEquals(p1, store.cachedPath(1))
     }
 
+    @Test fun supersededThumbnailSurvivesPruneUntilTheGraceIsOver() {
+        val old = oldThumb(1)
+        old.setLastModified(1_000L) // a long-lived legacy file: the grace counts from the replacement
+        val path = store.write(1) { it.writeText("new"); true }!!
+        assertTrue(old.exists())
+        val now = System.currentTimeMillis()
+        store.prune(setOf(1), nowMs = now + 60 * 60_000L)
+        assertTrue(old.exists())
+        store.prune(setOf(1), nowMs = now + 25 * 60 * 60_000L)
+        assertFalse(old.exists())
+        assertTrue(File(path).exists())
+    }
+
     @Test fun pruneDeletesStaleNamesOfKeptAlbumsOnlyWhenOld() {
         val p1 = store.write(1) { it.writeText("x"); true }!!
         val stale = File(root, "art_album_1.zzz.jpg").also { it.writeText("s") }
         store.prune(setOf(1))
-        assertTrue(stale.exists()) // fresh: might be a write being committed
-        store.prune(setOf(1), nowMs = System.currentTimeMillis() + 10 * 60_000)
+        assertTrue(stale.exists()) // fresh: might still be in use
+        store.prune(setOf(1), nowMs = System.currentTimeMillis() + 25 * 60 * 60_000L)
         assertFalse(stale.exists())
         assertTrue(File(p1).exists())
     }

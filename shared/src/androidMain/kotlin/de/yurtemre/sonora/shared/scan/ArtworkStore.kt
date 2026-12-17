@@ -9,7 +9,7 @@ import java.io.File
  * (`<generation>:<stamp>`; a bare `<generation>` means the legacy unversioned `art_album_<id>.jpg`), `.none`
  * marks "no art". A new thumbnail is written to a unique temp file and renamed to a fresh name, so it never
  * overwrites a working file: the old thumbnail is served until the `.ver` points at the new one and is
- * deleted only afterwards. Because the path changes, the database row and every cache keyed by path update.
+ * pruned after a day. Because the path changes, the database row and every cache keyed by path update.
  */
 class ArtworkStore(val dir: File, private val version: String = ArtworkCache.MARKER_VERSION) {
     fun noneMarker(albumId: Long) = File(dir, "art_album_$albumId.none")
@@ -55,6 +55,7 @@ class ArtworkStore(val dir: File, private val version: String = ArtworkCache.MAR
      */
     fun write(albumId: Long, produce: (tmp: File) -> Boolean): String? {
         dir.mkdirs()
+        val previous = currentFile(albumId)
         val tmp = try { File.createTempFile("art_album_$albumId.", ".tmp", dir) } catch (_: Throwable) { return null }
         val ok = try {
             produce(tmp) && tmp.length() > 0
@@ -65,7 +66,6 @@ class ArtworkStore(val dir: File, private val version: String = ArtworkCache.MAR
             tmp.delete()
             return null
         }
-        val previous = currentFile(albumId)
         var target: File
         var n = 0
         do {
@@ -77,7 +77,8 @@ class ArtworkStore(val dir: File, private val version: String = ArtworkCache.MAR
             return null
         }
         commit(albumId, target.name.removePrefix("art_album_$albumId.").removeSuffix(".jpg"))
-        previous?.takeIf { it != target }?.delete()
+        // The superseded file is kept (its mtime starts the grace): queued MediaItems, the notification and the widget still point at it.
+        previous?.takeIf { it != target }?.setLastModified(System.currentTimeMillis())
         return target.absolutePath
     }
 
@@ -108,7 +109,7 @@ class ArtworkStore(val dir: File, private val version: String = ArtworkCache.MAR
 
     /**
      * Deletes cache entries of albums not in [keepAlbumIds], and for kept albums the thumbnails (older than a
-     * minute, so one being committed is safe) that the `.ver` no longer points at, plus stale temp files.
+     * day, so queued items, the notification and the widget have moved on) that the `.ver` no longer points at, plus stale temp files.
      */
     fun prune(keepAlbumIds: Set<Long>, nowMs: Long = System.currentTimeMillis()) {
         val files = dir.listFiles() ?: return
@@ -120,13 +121,14 @@ class ArtworkStore(val dir: File, private val version: String = ArtworkCache.MAR
             when {
                 id !in keepAlbumIds -> f.delete()
                 kind.endsWith("tmp") -> if (old) f.delete()
-                kind.endsWith("jpg") -> if (old && f != currentFile(id)) f.delete()
+                kind.endsWith("jpg") -> if (nowMs - f.lastModified() > SUPERSEDED_MS && f != currentFile(id)) f.delete()
             }
         }
     }
 
     private companion object {
         const val STALE_MS = 60_000L
+        const val SUPERSEDED_MS = 24 * 60 * 60_000L
         val PRUNE_REGEX = Regex("""^art_album_(\d+)\.(.+)$""")
     }
 }
