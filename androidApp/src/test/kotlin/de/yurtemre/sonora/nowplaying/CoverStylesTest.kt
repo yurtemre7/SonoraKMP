@@ -38,16 +38,15 @@ class CoverStylesTest {
     }
 
     @Test
-    fun panelViewsKeepTheCoverOfEveryCoverLedStyleExceptPortraitGallery() {
+    fun panelViewsKeepEachStylesOwnCoverLayerExceptPortraitGallery() {
+        // The panel views use the layer the player shows: coverMode() is the only source, so a style cannot change when Lyrics opens.
         NowPlayingStyle.entries.filter { it.isCoverLed }.forEach {
-            val portrait = if (it == NowPlayingStyle.Gallery) CoverMode.None else CoverMode.Poster
-            assertEquals(it.name, portrait, panelCoverMode(it, landscape = false))
-            assertEquals(it.name, CoverMode.Poster, panelCoverMode(it, landscape = true))
+            val portrait = if (it == NowPlayingStyle.Gallery) CoverMode.None else coverMode(it, landscape = false)
+            assertEquals(it.name, portrait, coverMode(it, landscape = false))
+            assertEquals(it.name, CoverMode.Poster, coverMode(it, landscape = true))
         }
-        listOf(NowPlayingStyle.Modern, NowPlayingStyle.Vinyl, NowPlayingStyle.Minimalist).forEach {
-            assertEquals(it.name, CoverMode.None, panelCoverMode(it, landscape = false))
-            assertEquals(it.name, CoverMode.None, panelCoverMode(it, landscape = true))
-        }
+        assertEquals(CoverMode.SplitTone, coverMode(NowPlayingStyle.SplitTone, landscape = false))
+        assertEquals(CoverMode.Polaroid, coverMode(NowPlayingStyle.Polaroid, landscape = false))
     }
 
     @Test
@@ -334,12 +333,49 @@ class CoverBandsTest {
         assertTrue(t2.bottom <= 0.45f && b2.top >= 0.55f)
     }
 
+    private val toneDark = 0xFF1A1A2E.toInt()
+
+    private fun veilFor(t: TestTheme, plan: CoverBands.PanelPlan) =
+        CoverScrimMath.regions(plan.covers, plan.covers, t.surface, t.onSurface, t.onSurfaceVariant)
+
     @Test
-    fun fullViewPlanIsTheWholeViewForBothBands() {
-        val p = CoverBands.fullViewPlan(400f, 800f)
-        assertEquals(0.5f, p.viewAspect, 0.0001f)
-        assertEquals(FractionRect.FULL, p.header)
-        assertEquals(FractionRect.FULL, p.text)
+    fun splitTonePanelCountsTheToneFieldAndTheCoverInItsTopBox() {
+        val white = 0xFFFFFFFF.toInt()
+        val g = grid(2, 2, white, white, white, white)
+        val plan = CoverBands.panelPlan(CoverMode.SplitTone, g, 400f, 800f, DarkTheme.surface, toneDark)
+        assertTrue(plan.covers.contains(toneDark))
+        assertTrue(plan.covers.contains(white))
+        // The bottom bar band is under the tone field, the status bar band over the cover.
+        assertEquals(listOf(toneDark), plan.navCovers)
+        assertEquals(listOf(white), plan.statusCovers)
+        for (t in AllThemes) {
+            val r = veilFor(t, plan)
+            for (c in plan.covers) assertTrue("${t.name} ${c.toUInt().toString(16)}", CoverScrimMath.contrastOver(t.onSurface, t.surface, r.bottomPeak, c) >= 4.5)
+        }
+    }
+
+    @Test
+    fun polaroidAndCinemaAndMagazinePanelsCountTheSurfaceToo() {
+        val g = grid(2, 2, 0xFF000000.toInt(), 0xFFFFFFFF.toInt(), 0xFF808080.toInt(), 0xFFFF0000.toInt())
+        for (mode in listOf(CoverMode.Polaroid, CoverMode.Cinema, CoverMode.Magazine)) for (t in AllThemes) {
+            val plan = CoverBands.panelPlan(mode, g, 400f, 800f, t.surface, null)
+            assertTrue(mode.name, plan.covers.contains(t.surface or 0xFF000000.toInt()))
+            val r = veilFor(t, plan)
+            assertTrue("${mode.name} ${t.name}", r.reached)
+            for (c in plan.covers) assertTrue("${mode.name} ${t.name}", CoverScrimMath.contrastOver(t.onSurface, t.surface, r.bottomPeak, c) >= 4.5)
+        }
+        // Cinema: the bottom bar sits under the surface-coloured part.
+        val cinema = CoverBands.panelPlan(CoverMode.Cinema, g, 400f, 800f, LightTheme.surface, null)
+        assertEquals(listOf(LightTheme.surface or 0xFF000000.toInt()), cinema.navCovers)
+    }
+
+    @Test
+    fun posterAndSpotlightPanelsHaveOnlyCoverColours() {
+        val g = grid(2, 1, 0xFF000000.toInt(), 0xFFFFFFFF.toInt())
+        for (mode in listOf(CoverMode.Poster, CoverMode.Spotlight)) {
+            assertEquals(setOf(0xFF000000.toInt(), 0xFFFFFFFF.toInt()), CoverBands.panelPlan(mode, g, 400f, 400f, DarkTheme.surface, null).covers.toSet())
+        }
+        assertEquals(CoverBands.UNKNOWN_COVERS.toSet(), CoverBands.panelPlan(CoverMode.Poster, null, 400f, 800f, DarkTheme.surface, null).covers.toSet())
     }
 
     @Test

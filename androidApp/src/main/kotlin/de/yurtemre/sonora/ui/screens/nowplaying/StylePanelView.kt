@@ -33,8 +33,8 @@ internal val NowPlayingStyle.hasOwnPanelLayout: Boolean
 
 /**
  * The Lyrics, Up next and Related panels of the cover-led styles and Minimalist, so the style chosen in Appearance
- * stays recognisable there. The cover-led styles keep their cover behind everything (painted by the overlay as a
- * full-bleed Poster under a solved scrim, see [panelCoverMode]) and this lays the panel and the controls over it;
+ * stays recognisable there. The cover-led styles keep their own cover layer behind everything (the same [CoverMode] as
+ * the player, painted by the overlay under one solved veil, see [rememberPanelScrims]) and this lays the panel and the controls over it;
  * Minimalist leads with its one-line title and artist. In landscape the panel takes the left half and the controls
  * scroll on the right, so nothing leaves the safe area; the view switcher stays so the player is one tap away.
  */

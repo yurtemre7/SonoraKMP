@@ -117,6 +117,41 @@ internal object CoverBands {
         return colors.map { it or OPAQUE }.distinct()
     }
 
+    /**
+     * What the Lyrics, Up next and Related panels have to survive: [covers] (every colour the layer of [mode] shows
+     * anywhere), and the colours under the status bar ([statusCovers]) and the navigation bar ([navCovers]).
+     */
+    data class PanelPlan(val covers: List<Int>, val statusCovers: List<Int>, val navCovers: List<Int>)
+
+    /**
+     * The colours of the layer [mode] paints, for a view of [widthDp] x [heightDp] with the cover [grid]: every distinct
+     * cell the cover shows (cropped into the box the style gives it: the whole view, the top 62% for Cinema, the top 74%
+     * for Split tone) plus the flat colours it paints: the theme [surface] under Cinema (below the cover), Magazine and
+     * Polaroid, and the Split tone [tone] (null while unknown: then the surface). The layer's own scrims only move
+     * colours towards the surface, so they are not counted.
+     */
+    fun panelPlan(mode: CoverMode, grid: CoverGrid?, widthDp: Float, heightDp: Float, surface: Int, tone: Int?): PanelPlan {
+        val w = max(widthDp, 1f)
+        val h = max(heightDp, 1f)
+        val coverFrac = when (mode) {
+            CoverMode.Cinema -> CINEMA_COVER
+            CoverMode.SplitTone -> SPLIT_COVER
+            else -> 1f
+        }
+        val aspect = w / (h * coverFrac)
+        val below = if (mode == CoverMode.SplitTone) tone ?: surface else surface
+        val flat = when (mode) {
+            CoverMode.Cinema, CoverMode.SplitTone, CoverMode.Magazine, CoverMode.Polaroid -> listOf(below or OPAQUE)
+            else -> emptyList()
+        }
+        val covers = (fullViewCovers(grid, aspect) + flat).distinct()
+        val (topBand, bottomBand) = fullViewBarBands(h)
+        val status = bandCovers(grid, aspect, FractionRect(0f, 0f, 1f, (topBand.bottom / coverFrac).coerceIn(0.01f, 1f)))
+        val nav = if (coverFrac < 1f && bottomBand.top >= coverFrac) listOf(below or OPAQUE)
+        else bandCovers(grid, aspect, FractionRect(0f, (bottomBand.top / coverFrac).coerceIn(0f, 0.99f), 1f, 1f)) + (if (coverFrac < 1f) flat else emptyList())
+        return PanelPlan(covers, status, nav)
+    }
+
     /** The bands under the status bar and under the navigation bar in the full view (fractions of the view), for the bar icons. */
     fun fullViewBarBands(heightDp: Float): Pair<FractionRect, FractionRect> {
         val h = max(heightDp, 1f)
@@ -173,10 +208,6 @@ internal object CoverBands {
             else -> BandPlan(w / h, full, FractionRect(0f, titleTop ?: DEFAULT_TITLE_TOP, 1f, 1f))
         }
     }
-
-    /** Header and text band are both the whole view: used for the panels, where text can be anywhere. */
-    fun fullViewPlan(widthDp: Float, heightDp: Float): BandPlan =
-        BandPlan(max(widthDp, 1f) / max(heightDp, 1f), FractionRect.FULL, FractionRect.FULL)
 
     /** A measured text edge, rounded so the band only grows: down for an LTR left edge, up for an RTL right edge. */
     fun quantizeEdge(v: Float?, rtl: Boolean): Float? =
