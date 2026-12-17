@@ -1,15 +1,21 @@
 package de.yurtemre.sonora.ui.screens.nowplaying
 
-import de.yurtemre.sonora.shared.model.CornerPalette
+/**
+ * The scrim a region needs: its minimum [alpha] and the secondary text colour (ARGB) that stays readable on it.
+ * [reached] is false when even the strongest scrim cannot give [CoverScrimMath.MIN_CONTRAST] (a theme whose text does
+ * not read on its own surface); [alpha] is then the maximum.
+ */
+internal data class RegionScrim(val alpha: Float, val secondary: Int, val reached: Boolean = true)
 
-/** The scrim a region needs: its minimum [alpha] and the secondary text colour (ARGB) that stays readable on it. */
-internal data class RegionScrim(val alpha: Float, val secondary: Int)
+/** The weakest alpha that reaches the target contrast, and whether it does reach it. */
+internal data class AlphaSolution(val alpha: Float, val reached: Boolean)
 
 /**
  * Pure maths for the scrims of the cover-led styles. The scrim is the theme's surface colour (near-white in light,
  * dark in dark, black with AMOLED) and text is the theme's onSurface, so the cover fades into the app's own look. How
  * strong the scrim has to be depends on the cover: the solver finds the weakest alpha at which the text reaches
- * [MIN_CONTRAST] (WCAG AA) against the scrim composited over the cover colour behind the text.
+ * [MIN_CONTRAST] (WCAG AA) against the scrim composited over each colour the band behind the text can have (the
+ * luminance extremes from [CoverBands]), and the scrim then holds that alpha from where the text starts.
  */
 internal object CoverScrimMath {
     const val MIN_CONTRAST = 4.5
@@ -17,34 +23,34 @@ internal object CoverScrimMath {
     const val MAX_ALPHA = 0.97f
     private const val STEP = 0.01f
 
-    /** A cover colour assumed when nothing is known about it (no palette, no seed): mid grey, hard for either text colour. */
+    /** A cover colour assumed when nothing is known about it: mid grey, hard for either text colour. */
     const val UNKNOWN_COVER = 0xFF808080.toInt()
-
-    /**
-     * The shape of every edge scrim as (distance from the solid edge 0..1, share of the peak alpha). Smooth and
-     * multi-stop: it holds near the peak where the text sits and eases out to nothing over the cover.
-     */
-    val FADE: List<Pair<Float, Float>> = listOf(0f to 1f, 0.5f to 0.97f, 0.68f to 0.78f, 0.84f to 0.4f, 1f to 0f)
-
-    /** The share of the peak the gradient still has where the text sits (the [FADE] stop at 0.68). */
-    const val FADE_HOLD = 0.78f
 
     /** WCAG contrast of [text] against [scrim] at [alpha] composited over [cover]. */
     fun contrastOver(text: Int, scrim: Int, alpha: Float, cover: Int): Double =
         SplitToneMath.contrast(text, CoverSchemeMath.over(CoverSchemeMath.withAlpha(scrim, alpha), cover or OPAQUE))
 
-    /** The weakest alpha in [MIN_ALPHA]..[MAX_ALPHA] at which [text] reaches [MIN_CONTRAST] over [cover]; [MAX_ALPHA] if none does. */
-    fun minScrimAlpha(cover: Int, scrim: Int, text: Int): Float {
+    /** The weakest alpha in [MIN_ALPHA]..[MAX_ALPHA] at which [text] reaches [MIN_CONTRAST] over [cover], or [MAX_ALPHA] flagged as not reached. */
+    fun solve(cover: Int, scrim: Int, text: Int): AlphaSolution {
         var a = MIN_ALPHA
         while (a < MAX_ALPHA) {
-            if (contrastOver(text, scrim, a, cover) >= MIN_CONTRAST) return a
+            if (contrastOver(text, scrim, a, cover) >= MIN_CONTRAST) return AlphaSolution(a, true)
             a += STEP
         }
-        return MAX_ALPHA
+        return AlphaSolution(MAX_ALPHA, contrastOver(text, scrim, MAX_ALPHA, cover) >= MIN_CONTRAST)
     }
 
-    /** The alpha that serves every one of [covers] (the region's sample colours): the strongest of their minimums. */
-    fun regionAlpha(covers: List<Int>, scrim: Int, text: Int): Float = covers.maxOf { minScrimAlpha(it, scrim, text) }
+    /** [solve]'s alpha. */
+    fun minScrimAlpha(cover: Int, scrim: Int, text: Int): Float = solve(cover, scrim, text).alpha
+
+    /** The solution that serves every one of [covers]: the strongest of their minimums, not reached if any is not. */
+    fun regionSolution(covers: List<Int>, scrim: Int, text: Int): AlphaSolution {
+        val all = covers.map { solve(it, scrim, text) }
+        return AlphaSolution(all.maxOf { it.alpha }, all.all { it.reached })
+    }
+
+    /** The alpha that serves every one of [covers]. */
+    fun regionAlpha(covers: List<Int>, scrim: Int, text: Int): Float = regionSolution(covers, scrim, text).alpha
 
     /**
      * The scrim for a region with title and artist text: the alpha for [onSurface], and the secondary colour, which is
@@ -52,24 +58,15 @@ internal object CoverScrimMath {
      * [onSurface] needs, else [onSurface].
      */
     fun plan(covers: List<Int>, scrim: Int, onSurface: Int, onSurfaceVariant: Int): RegionScrim {
-        val strong = regionAlpha(covers, scrim, onSurface)
-        val soft = regionAlpha(covers, scrim, onSurfaceVariant)
-        val softOk = soft <= strong + VARIANT_EXTRA_ALPHA &&
-            covers.all { contrastOver(onSurfaceVariant, scrim, soft, it) >= MIN_CONTRAST }
-        return if (softOk) RegionScrim(maxOf(strong, soft), onSurfaceVariant) else RegionScrim(strong, onSurface)
+        val strong = regionSolution(covers, scrim, onSurface)
+        val soft = regionSolution(covers, scrim, onSurfaceVariant)
+        val softOk = soft.reached && soft.alpha <= strong.alpha + VARIANT_EXTRA_ALPHA &&
+            covers.all { contrastOver(onSurfaceVariant, scrim, soft.alpha, it) >= MIN_CONTRAST }
+        return if (softOk) RegionScrim(maxOf(strong.alpha, soft.alpha), onSurfaceVariant, strong.reached)
+        else RegionScrim(strong.alpha, onSurface, strong.reached)
     }
 
     private const val VARIANT_EXTRA_ALPHA = 0.15f
-
-    /** The peak alpha of an edge gradient whose [FADE_HOLD] share is [regionAlpha] (clamped). */
-    fun peakFor(regionAlpha: Float): Float = (regionAlpha / FADE_HOLD).coerceIn(MIN_ALPHA, MAX_ALPHA)
-
-    /** The two top or bottom corner colours of [palette], else the [seed], else [UNKNOWN_COVER]; all opaque. */
-    fun coverSamples(palette: CornerPalette?, seed: Int?, top: Boolean): List<Int> = when {
-        palette != null -> if (top) listOf(palette.topStart, palette.topEnd) else listOf(palette.bottomStart, palette.bottomEnd)
-        seed != null -> listOf(seed)
-        else -> listOf(UNKNOWN_COVER)
-    }.map { it or OPAQUE }
 
     /** Average of [colors] (opaque). */
     fun average(colors: List<Int>): Int {
@@ -85,31 +82,46 @@ internal object CoverScrimMath {
     fun prefersDarkIcons(background: Int): Boolean =
         SplitToneMath.contrast(0xFF000000.toInt(), background) >= SplitToneMath.contrast(0xFFFFFFFF.toInt(), background)
 
-    /** What [regions] works out for a cover: the edge scrims' peak alphas, the secondary text colour and the colours under the system bars. */
-    data class Regions(val topPeak: Float, val bottomPeak: Float, val secondary: Int, val statusBackground: Int, val navBackground: Int)
+    /**
+     * What [regions] works out for a cover: the alpha the header scrim and the text scrim hold where the text sits
+     * ([topPeak], [bottomPeak]), the secondary colour of the artist line under the text ([secondary]) and in the header
+     * ([topSecondary]), the colours under the system bars, and whether every target was [reached].
+     */
+    data class Regions(
+        val topPeak: Float,
+        val bottomPeak: Float,
+        val secondary: Int,
+        val topSecondary: Int,
+        val statusBackground: Int,
+        val navBackground: Int,
+        val reached: Boolean,
+    )
 
     /**
-     * The scrims for the header (top corners) and the title and controls (bottom corners) of a cover, with the colours
-     * that end up under the status and navigation bar ([navShare] is the share of the bottom peak that reaches the edge).
+     * The scrims for the header band ([topCovers]) and the title and controls band ([textCovers]), which are the
+     * luminance extremes of the parts of the cover behind them, with the colours that end up under the status and
+     * navigation bar ([navShare] is the share of the text scrim that reaches the bottom edge).
      */
     fun regions(
-        palette: CornerPalette?,
-        seed: Int?,
+        topCovers: List<Int>,
+        textCovers: List<Int>,
         surface: Int,
         onSurface: Int,
         onSurfaceVariant: Int,
         navShare: Float = 1f,
     ): Regions {
         val scrim = surface or OPAQUE
-        val topCovers = coverSamples(palette, seed, top = true)
-        val bottomCovers = coverSamples(palette, seed, top = false)
-        val topPeak = peakFor(regionAlpha(topCovers, scrim, onSurface or OPAQUE))
-        val bottom = plan(bottomCovers, scrim, onSurface or OPAQUE, onSurfaceVariant or OPAQUE)
-        val bottomPeak = peakFor(bottom.alpha)
+        val text = onSurface or OPAQUE
+        val variant = onSurfaceVariant or OPAQUE
+        val top = plan(topCovers, scrim, text, variant)
+        val bottom = plan(textCovers, scrim, text, variant)
+        val topAlpha = top.alpha.coerceIn(MIN_ALPHA, MAX_ALPHA)
+        val bottomAlpha = bottom.alpha.coerceIn(MIN_ALPHA, MAX_ALPHA)
         return Regions(
-            topPeak, bottomPeak, bottom.secondary,
-            statusBackground = colorUnder(topCovers, scrim, topPeak),
-            navBackground = colorUnder(bottomCovers, scrim, bottomPeak * navShare),
+            topAlpha, bottomAlpha, bottom.secondary, top.secondary,
+            statusBackground = colorUnder(topCovers, scrim, topAlpha),
+            navBackground = colorUnder(textCovers, scrim, bottomAlpha * navShare),
+            reached = top.reached && bottom.reached,
         )
     }
 

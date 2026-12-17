@@ -25,6 +25,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import de.yurtemre.sonora.ui.components.backdrop.rememberCoverGrid
+import de.yurtemre.sonora.ui.theme.BarIconOverride
+import de.yurtemre.sonora.ui.theme.LocalBarIconOverride
+import de.yurtemre.sonora.ui.theme.LocalTargetColorScheme
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -53,7 +61,6 @@ import de.yurtemre.sonora.playback.api.QueueUiState
 import de.yurtemre.sonora.shared.model.NowPlayingStyle
 import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.ui.components.AlbumArt
-import de.yurtemre.sonora.ui.components.backdrop.rememberCornerPalette
 import de.yurtemre.sonora.ui.components.fullArt
 import de.yurtemre.sonora.ui.components.displayArtist
 import de.yurtemre.sonora.ui.components.displayTitle
@@ -92,8 +99,181 @@ internal val NowPlayingStyle.ignoresBackdrop: Boolean get() = coverMode(this, la
 /** The app's own colour scheme, kept while [OnCoverTheme] overrides parts of it, so a style can still reach the real surfaces. */
 internal val LocalBaseColorScheme = staticCompositionLocalOf<ColorScheme?> { null }
 
+/**
+ * The app's resolved colour scheme: [LocalBaseColorScheme] under a cover theme, else the theme's target scheme (what
+ * the animated colours settle on, so solvers keyed on it do not rerun on every frame of a theme transition), else
+ * the current scheme.
+ */
 @Composable
-internal fun baseColorScheme(): ColorScheme = LocalBaseColorScheme.current ?: MaterialTheme.colorScheme
+internal fun baseColorScheme(): ColorScheme =
+    LocalBaseColorScheme.current ?: LocalTargetColorScheme.current ?: MaterialTheme.colorScheme
+
+/**
+ * Where the text of the current cover-led pane sits, measured in the window and shared with the cover layer behind it,
+ * so a scrim can be solid exactly where the title (or the landscape text column, or the Magazine headline) starts at
+ * any screen size and font scale. Values are NaN until measured.
+ */
+@Stable
+internal class CoverTextMetrics {
+    var layerTop by mutableFloatStateOf(0f)
+    var layerLeft by mutableFloatStateOf(0f)
+    var layerWidth by mutableFloatStateOf(0f)
+    var layerHeight by mutableFloatStateOf(0f)
+    var titleTop by mutableFloatStateOf(Float.NaN)
+    var textLeft by mutableFloatStateOf(Float.NaN)
+    var headlineBottom by mutableFloatStateOf(Float.NaN)
+
+    fun titleTopFraction(): Float? = vertical(titleTop)
+    fun headlineBottomFraction(): Float? = vertical(headlineBottom)
+    fun textLeftFraction(): Float? =
+        if (textLeft.isNaN() || layerWidth <= 0f) null else ((textLeft - layerLeft) / layerWidth).coerceIn(0f, 1f)
+
+    private fun vertical(v: Float): Float? =
+        if (v.isNaN() || layerHeight <= 0f) null else ((v - layerTop) / layerHeight).coerceIn(0f, 1f)
+}
+
+internal val LocalCoverTextMetrics = staticCompositionLocalOf<CoverTextMetrics?> { null }
+
+/** What a cover-led pane reports about its text, see [CoverTextMetrics]. */
+internal enum class CoverTextAnchor { TitleTop, TextLeft, HeadlineBottom }
+
+/** Reports this element's position as [anchor] to [metrics] (no-op without them). */
+internal fun Modifier.reportCoverText(metrics: CoverTextMetrics?, anchor: CoverTextAnchor): Modifier =
+    if (metrics == null) this else this.onGloballyPositioned { c ->
+        val p = c.positionInRoot()
+        when (anchor) {
+            CoverTextAnchor.TitleTop -> metrics.titleTop = p.y
+            CoverTextAnchor.TextLeft -> metrics.textLeft = p.x
+            CoverTextAnchor.HeadlineBottom -> metrics.headlineBottom = p.y + c.size.height
+        }
+    }
+
+/**
+ * What a cover-led style paints over the cover, all derived from the app theme: [scrim] is the theme surface (the
+ * colour the cover fades into), [backdrop] the colour the controls stand on (the Split tone field, else [scrim]),
+ * [secondary] and [topSecondary] the artist line colours that reach 4.5:1 under the text and in the header,
+ * [controlsUnder] the colours that can really be under the controls (for the accent), the alphas the header scrim
+ * ([topPeak]) and the text scrim ([bottomPeak]) hold where the text sits, and where that is: [headerHold] and [textHold]
+ * are fractions of the cover's view (the layer height, or its width in landscape for the text).
+ */
+@Immutable
+internal class CoverScrims(
+    val scrim: Color,
+    val backdrop: Color,
+    val secondary: Color,
+    val topSecondary: Color,
+    val controlsUnder: List<Int>,
+    val topPeak: Float,
+    val bottomPeak: Float,
+    val headerHold: Float,
+    val textHold: Float,
+    val darkStatusIcons: Boolean,
+    val darkNavIcons: Boolean,
+)
+
+internal val LocalCoverScrims = staticCompositionLocalOf<CoverScrims?> { null }
+
+/** The share of the bottom peak that reaches the screen edge (Magazine keeps a softer shade under its panel). */
+internal const val MAGAZINE_SHADE = 0.7f
+
+/** Alpha of the Magazine panel (the theme's surfaceContainer), shared with the solver for the accent. */
+internal const val MAGAZINE_PANEL_ALPHA = 0.84f
+
+/**
+ * The scrims of [mode] for [song] on a layer of [widthDp] x [heightDp]. The bands behind the header and the text come
+ * from the cover's grid cropped the way the cover is drawn, and the text band starts where the pane reported its
+ * title (see [CoverTextMetrics]). Keyed on the app's target scheme, never the animated one.
+ */
+@Composable
+internal fun rememberCoverScrims(song: Song?, mode: CoverMode, widthDp: Float, heightDp: Float): CoverScrims {
+    val cs = baseColorScheme()
+    val grid = rememberCoverGrid(song?.artworkPath)
+    val split = if (mode == CoverMode.SplitTone && song != null) rememberSplitToneColors(song) else null
+    val metrics = LocalCoverTextMetrics.current
+    val titleTop by remember(metrics) { derivedStateOf { CoverBands.quantizeDown(metrics?.titleTopFraction()) } }
+    val textLeft by remember(metrics) { derivedStateOf { CoverBands.quantizeDown(metrics?.textLeftFraction()) } }
+    val headlineBottom by remember(metrics) { derivedStateOf { CoverBands.quantizeDown(metrics?.headlineBottomFraction()) } }
+    return remember(cs.surface, cs.onSurface, cs.onSurfaceVariant, cs.surfaceContainer, grid, mode, split, widthDp, heightDp, titleTop, textLeft, headlineBottom) {
+        val landscape = widthDp > heightDp
+        val plan = CoverBands.plan(mode, landscape, widthDp, heightDp, titleTop, textLeft, headlineBottom)
+        val topCovers = CoverBands.bandCovers(grid, plan.viewAspect, plan.header)
+        val textCovers = CoverBands.bandCovers(grid, plan.viewAspect, plan.text)
+        val surface = cs.surface.toArgb()
+        val r = CoverScrimMath.regions(
+            topCovers, textCovers, surface, cs.onSurface.toArgb(), cs.onSurfaceVariant.toArgb(),
+            navShare = if (mode == CoverMode.Magazine) MAGAZINE_SHADE else 1f,
+        )
+        val nav = when {
+            split != null -> split.tone
+            mode == CoverMode.Cinema -> surface
+            else -> r.navBackground
+        }
+        val scrimArgb = surface or 0xFF000000.toInt()
+        val under = when {
+            split != null -> listOf(split.tone)
+            mode == CoverMode.Cinema -> listOf(scrimArgb)
+            mode == CoverMode.Magazine -> textCovers.map {
+                val shaded = CoverSchemeMath.over(CoverSchemeMath.withAlpha(scrimArgb, r.bottomPeak * MAGAZINE_SHADE), it)
+                CoverSchemeMath.over(CoverSchemeMath.withAlpha(cs.surfaceContainer.toArgb(), MAGAZINE_PANEL_ALPHA), shaded)
+            }
+            else -> textCovers.map { CoverSchemeMath.over(CoverSchemeMath.withAlpha(scrimArgb, r.bottomPeak), it) }
+        }
+        CoverScrims(
+            scrim = cs.surface,
+            backdrop = split?.let { Color(it.tone) } ?: cs.surface,
+            secondary = Color(split?.onToneVariant ?: r.secondary),
+            topSecondary = Color(r.topSecondary),
+            controlsUnder = under,
+            topPeak = r.topPeak,
+            bottomPeak = r.bottomPeak,
+            headerHold = plan.header.bottom,
+            textHold = if (landscape) plan.text.left else plan.text.top,
+            darkStatusIcons = CoverScrimMath.prefersDarkIcons(r.statusBackground),
+            darkNavIcons = CoverScrimMath.prefersDarkIcons(nav),
+        )
+    }
+}
+
+/**
+ * The app's own colours for everything drawn over a cover: the theme's onSurface text and icons, a readable artist
+ * colour and accent, and translucent glass containers, so a cover-led style follows Light, Dark, System, Material You,
+ * album-art themes and AMOLED. The wrapper is always there (with the app's own scheme when [enabled] is false), so
+ * switching between the player and the lyrics or Up next views keeps the content's state.
+ */
+@Composable
+internal fun OnCoverTheme(enabled: Boolean, scrims: CoverScrims, content: @Composable () -> Unit) {
+    val cs = baseColorScheme()
+    val scheme = remember(cs, enabled, scrims) {
+        if (!enabled) cs else {
+            val c = CoverSchemeMath.colors(
+                cs.onSurface.toArgb(), scrims.secondary.toArgb(), scrims.controlsUnder,
+                cs.primary.toArgb(), cs.onPrimary.toArgb(), cs.inversePrimary.toArgb(),
+            )
+            cs.copy(
+                onSurface = Color(c.onSurface),
+                onSurfaceVariant = Color(c.onSurfaceVariant),
+                surfaceContainerLowest = Color(c.surfaceContainerLowest),
+                surfaceContainer = Color(c.surfaceContainer),
+                surfaceContainerHighest = Color(c.surfaceContainerHighest),
+                surfaceVariant = Color(c.surfaceVariant),
+                outline = Color(c.outline),
+                outlineVariant = Color(c.outlineVariant),
+                primary = Color(c.primary),
+                onPrimary = Color(c.onPrimary),
+                primaryContainer = Color(c.primary),
+                onPrimaryContainer = Color(c.onPrimary),
+            )
+        }
+    }
+    MaterialTheme(colorScheme = scheme, typography = MaterialTheme.typography, shapes = MaterialTheme.shapes) {
+        CompositionLocalProvider(
+            LocalBaseColorScheme provides cs,
+            LocalCoverScrims provides scrims,
+            androidx.compose.material3.LocalContentColor provides scheme.onSurface,
+            content = content,
+        )
+    }
+}
 
 /**
  * Popups (menus, dialogs, sheets) opened from a cover-led Now Playing pane must not inherit [OnCoverTheme]'s
@@ -113,135 +293,43 @@ internal fun AppThemedPopup(content: @Composable () -> Unit) {
 }
 
 /**
- * What a cover-led style paints over the cover, all derived from the app theme: [scrim] is the theme surface (the
- * colour the cover fades into), [backdrop] the colour the controls stand on (the Split tone field, else [scrim]),
- * [secondary] the artist line colour that reaches 4.5:1, and the peak alphas of the header and bottom scrims.
- */
-@Immutable
-internal class CoverScrims(
-    val scrim: Color,
-    val backdrop: Color,
-    val secondary: Color,
-    val topPeak: Float,
-    val bottomPeak: Float,
-    val darkStatusIcons: Boolean,
-    val darkNavIcons: Boolean,
-)
-
-/** The share of the bottom peak that reaches the screen edge (Magazine keeps a softer shade under its panel). */
-internal const val MAGAZINE_SHADE = 0.7f
-
-@Composable
-internal fun rememberCoverScrims(song: Song?, mode: CoverMode): CoverScrims {
-    val cs = baseColorScheme()
-    val palette = rememberCornerPalette(song?.artworkPath, song?.seedColor)
-    val split = if (mode == CoverMode.SplitTone && song != null) rememberSplitToneColors(song) else null
-    return remember(cs.surface, cs.onSurface, cs.onSurfaceVariant, palette, song?.seedColor, mode, split) {
-        val r = CoverScrimMath.regions(
-            palette, song?.seedColor, cs.surface.toArgb(), cs.onSurface.toArgb(), cs.onSurfaceVariant.toArgb(),
-            navShare = if (mode == CoverMode.Magazine) MAGAZINE_SHADE else 1f,
-        )
-        val nav = when {
-            split != null -> split.tone
-            mode == CoverMode.Cinema -> cs.surface.toArgb()
-            else -> r.navBackground
-        }
-        CoverScrims(
-            scrim = cs.surface,
-            backdrop = split?.let { Color(it.tone) } ?: cs.surface,
-            secondary = Color(split?.onToneVariant ?: r.secondary),
-            topPeak = r.topPeak,
-            bottomPeak = r.bottomPeak,
-            darkStatusIcons = CoverScrimMath.prefersDarkIcons(r.statusBackground),
-            darkNavIcons = CoverScrimMath.prefersDarkIcons(nav),
-        )
-    }
-}
-
-/**
- * The app's own colours for everything drawn over a cover: the theme's onSurface text and icons, a readable artist
- * colour and accent, and translucent glass containers, so a cover-led style follows Light, Dark, System, Material You,
- * album-art themes and AMOLED. The colour scheme is overridden for [content] only where the cover needs it.
- */
-@Composable
-internal fun OnCoverTheme(enabled: Boolean, scrims: CoverScrims, content: @Composable () -> Unit) {
-    if (!enabled) {
-        content()
-        return
-    }
-    val cs = baseColorScheme()
-    val scheme = remember(cs, scrims.backdrop, scrims.secondary) {
-        val c = CoverSchemeMath.colors(
-            cs.onSurface.toArgb(), scrims.secondary.toArgb(), scrims.backdrop.toArgb(),
-            cs.primary.toArgb(), cs.onPrimary.toArgb(), cs.inversePrimary.toArgb(),
-        )
-        cs.copy(
-            onSurface = Color(c.onSurface),
-            onSurfaceVariant = Color(c.onSurfaceVariant),
-            surfaceContainerLowest = Color(c.surfaceContainerLowest),
-            surfaceContainer = Color(c.surfaceContainer),
-            surfaceContainerHighest = Color(c.surfaceContainerHighest),
-            surfaceVariant = Color(c.surfaceVariant),
-            outline = Color(c.outline),
-            outlineVariant = Color(c.outlineVariant),
-            primary = Color(c.primary),
-            onPrimary = Color(c.onPrimary),
-            primaryContainer = Color(c.primary),
-            onPrimaryContainer = Color(c.onPrimary),
-        )
-    }
-    MaterialTheme(colorScheme = scheme, typography = MaterialTheme.typography, shapes = MaterialTheme.shapes) {
-        CompositionLocalProvider(
-            LocalBaseColorScheme provides cs,
-            androidx.compose.material3.LocalContentColor provides scheme.onSurface,
-            content = content,
-        )
-    }
-}
-
-/**
- * System bar icons that follow the colour under the bars while a cover-led style is on screen ([darkStatusIcons] and
- * [darkNavIcons] come from the scrim colour composited over the cover, so normally the theme's standard: dark icons
- * in the light theme, light in the dark one). The old appearance is restored when it leaves.
+ * Asks [SonoraTheme][de.yurtemre.sonora.ui.theme.SonoraTheme], the only owner of the system bar icons, for the icons
+ * the colour under each bar needs while a cover-led style fills the window ([active]); [darkStatusIcons] and
+ * [darkNavIcons] come from the scrim composited over the cover. The request is withdrawn when it leaves.
  */
 @Composable
 internal fun CoverSystemBars(active: Boolean, darkStatusIcons: Boolean, darkNavIcons: Boolean) {
-    val view = androidx.compose.ui.platform.LocalView.current
-    if (view.isInEditMode) return
-    androidx.compose.runtime.DisposableEffect(active, darkStatusIcons, darkNavIcons, view) {
-        val window = (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window
-            ?: generateSequence(view.context) { (it as? android.content.ContextWrapper)?.baseContext }
-                .filterIsInstance<android.app.Activity>().firstOrNull()?.window
-        if (!active || window == null) return@DisposableEffect onDispose { }
-        val controller = androidx.core.view.WindowCompat.getInsetsController(window, view)
-        val oldStatus = controller.isAppearanceLightStatusBars
-        val oldNav = controller.isAppearanceLightNavigationBars
-        controller.isAppearanceLightStatusBars = darkStatusIcons
-        controller.isAppearanceLightNavigationBars = darkNavIcons
-        onDispose {
-            controller.isAppearanceLightStatusBars = oldStatus
-            controller.isAppearanceLightNavigationBars = oldNav
-        }
+    val holder = LocalBarIconOverride.current ?: return
+    androidx.compose.runtime.DisposableEffect(active, darkStatusIcons, darkNavIcons, holder) {
+        if (active) holder.value = BarIconOverride(darkStatusIcons, darkNavIcons)
+        onDispose { holder.value = null }
     }
 }
 
 /** The cover layer behind the header and the controls: the whole screen (Poster) or its upper part (Cinema). */
 @Composable
 internal fun CoverLayer(song: Song, mode: CoverMode, modifier: Modifier = Modifier, isPlaying: Boolean = false) {
-    val s = rememberCoverScrims(song, mode)
-    BoxWithConstraints(modifier.fillMaxSize()) {
+    val metrics = LocalCoverTextMetrics.current
+    BoxWithConstraints(
+        modifier.fillMaxSize().then(
+            if (metrics == null) Modifier else Modifier.onGloballyPositioned { c ->
+                val p = c.positionInRoot()
+                metrics.layerTop = p.y
+                metrics.layerLeft = p.x
+                metrics.layerWidth = c.size.width.toFloat()
+                metrics.layerHeight = c.size.height.toFloat()
+            },
+        ),
+    ) {
         val landscape = maxWidth > maxHeight
+        val s = rememberCoverScrims(song, mode, maxWidth.value, maxHeight.value)
         when (mode) {
             CoverMode.None -> Unit
             CoverMode.Poster -> {
                 AlbumArt(song.artworkPath, song.album, Modifier.fillMaxSize(), RectangleShape, decorative = true, artist = song.artist, fullRes = song.fullArt())
-                // The theme's surface fades in: at the top for the header, at the bottom (or the right in landscape) for the title and controls.
-                EdgeScrim(top = true, heightFraction = 0.22f, scrim = s.scrim, peak = s.topPeak)
-                if (landscape) {
-                    Box(Modifier.fillMaxHeight().fillMaxWidth(0.62f).align(Alignment.CenterEnd).background(Brush.horizontalGradient(*scrimStops(s.scrim, s.bottomPeak, solidFirst = false))))
-                } else {
-                    EdgeScrim(top = false, heightFraction = 0.7f, scrim = s.scrim, peak = s.bottomPeak)
-                }
+                // The theme's surface fades in: at the top for the header, at the bottom (or the right in landscape) from where the text starts.
+                HeaderScrim(s)
+                TextScrim(s, vertical = !landscape, alpha = s.bottomPeak)
             }
             CoverMode.Magazine -> MagazineLayer(song, s)
             CoverMode.Spotlight -> SpotlightLayer(song, isPlaying, s)
@@ -249,12 +337,13 @@ internal fun CoverLayer(song: Song, mode: CoverMode, modifier: Modifier = Modifi
             CoverMode.Polaroid -> PolaroidLayer(song, s)
             CoverMode.Cinema -> {
                 Box(Modifier.fillMaxSize().background(s.scrim))
-                AlbumArt(song.artworkPath, song.album, Modifier.fillMaxWidth().fillMaxHeight(0.62f).align(Alignment.TopCenter), RectangleShape, decorative = true, artist = song.artist, fullRes = song.fullArt())
+                AlbumArt(song.artworkPath, song.album, Modifier.fillMaxWidth().fillMaxHeight(CoverBands.CINEMA_COVER).align(Alignment.TopCenter), RectangleShape, decorative = true, artist = song.artist, fullRes = song.fullArt())
+                // The solved stops (not fixed ones): the header holds its alpha, the title the text alpha, then solid into the surface below the cover.
                 Box(
-                    Modifier.fillMaxWidth().fillMaxHeight(0.62f).align(Alignment.TopCenter).background(
+                    Modifier.fillMaxWidth().fillMaxHeight(CoverBands.CINEMA_COVER).align(Alignment.TopCenter).background(
                         Brush.verticalGradient(
-                            0f to s.scrim.copy(alpha = s.topPeak), 0.3f to s.scrim.copy(alpha = 0f), 0.6f to s.scrim.copy(alpha = 0f),
-                            0.85f to s.scrim.copy(alpha = 0.55f), 1f to s.scrim,
+                            *cinemaScrimProfile(s.topPeak, s.headerHold, s.bottomPeak, s.textHold, TEXT_RAMP)
+                                .map { (pos, a) -> pos to s.scrim.copy(alpha = a) }.toTypedArray(),
                         ),
                     ),
                 )
@@ -305,7 +394,11 @@ internal fun CoverPlayer(
             Row(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 CoverTapArea(actions, immersive, lyricsOnArt, artLyrics, Modifier.weight(1f).fillMaxHeight())
                 Spacer(Modifier.width(16.dp))
-                Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.Center) {
+                Column(
+                    Modifier.weight(1f).fillMaxHeight().reportCoverText(LocalCoverTextMetrics.current, CoverTextAnchor.TextLeft)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.Center,
+                ) {
                     CoverTitle(song, actions, centered = false)
                     Spacer(Modifier.height(12.dp))
                     controls()
@@ -388,7 +481,7 @@ internal fun CoverTapArea(
                     },
             ),
     ) {
-        if (lyricsOnArt) Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.45f))) { artLyrics() }
+        if (lyricsOnArt) Box(Modifier.matchParentSize()) { artLyrics() }
     }
 }
 
@@ -399,7 +492,7 @@ private const val SWIPE_SKIP_PX = 120f
 internal fun CoverTitle(song: Song, actions: PlayerActions, centered: Boolean, modifier: Modifier = Modifier) {
     val align = if (centered) TextAlign.Center else TextAlign.Start
     Column(
-        modifier.fillMaxWidth(),
+        modifier.fillMaxWidth().reportCoverText(LocalCoverTextMetrics.current, CoverTextAnchor.TitleTop),
         horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start,
     ) {
         Text(
@@ -462,18 +555,25 @@ internal fun FullBleedCover(song: Song, modifier: Modifier = Modifier) {
     AlbumArt(song.artworkPath, song.album, modifier.fillMaxSize(), RectangleShape, decorative = true, artist = song.artist, fullRes = song.fullArt())
 }
 
-/** Gradient stops of the theme [scrim] at [peak] alpha, solid at the start (top or left) or at the end, easing out along [CoverScrimMath.FADE]. */
-internal fun scrimStops(scrim: Color, peak: Float, solidFirst: Boolean): Array<Pair<Float, Color>> {
-    val stops = CoverScrimMath.FADE.map { (d, share) -> (if (solidFirst) d else 1f - d) to scrim.copy(alpha = (share * peak).coerceIn(0f, 1f)) }
-    return (if (solidFirst) stops else stops.reversed()).toTypedArray()
+/** How far a scrim takes to ease out above the text (fraction of the cover's view). */
+internal const val TEXT_RAMP = 0.2f
+internal const val HEADER_RAMP = 0.1f
+
+private fun List<Pair<Float, Float>>.toStops(scrim: Color): Array<Pair<Float, Color>> =
+    map { (pos, a) -> pos to scrim.copy(alpha = a) }.toTypedArray()
+
+/** The header scrim: the solved alpha from the top edge to the bottom of the header band, then easing out. */
+@Composable
+internal fun HeaderScrim(s: CoverScrims, modifier: Modifier = Modifier) {
+    Box(modifier.fillMaxSize().background(Brush.verticalGradient(*startScrimProfile(s.topPeak, s.headerHold, HEADER_RAMP).toStops(s.scrim))))
 }
 
-/** A vertical scrim of the theme [scrim] over [heightFraction] of the layer, solid ([peak] alpha) at the top or bottom edge. */
+/**
+ * The scrim under the title and controls: eases in above where the text starts ([CoverScrims.textHold], measured by
+ * the pane) and holds the solved [alpha] from there to the end edge (the bottom, or the right in landscape).
+ */
 @Composable
-internal fun BoxScope.EdgeScrim(top: Boolean, heightFraction: Float, scrim: Color, peak: Float) {
-    Box(
-        Modifier.fillMaxWidth().fillMaxHeight(heightFraction)
-            .align(if (top) Alignment.TopCenter else Alignment.BottomCenter)
-            .background(Brush.verticalGradient(*scrimStops(scrim, peak, solidFirst = top))),
-    )
+internal fun TextScrim(s: CoverScrims, vertical: Boolean, alpha: Float, modifier: Modifier = Modifier) {
+    val stops = endScrimProfile(alpha, s.textHold, TEXT_RAMP).toStops(s.scrim)
+    Box(modifier.fillMaxSize().background(if (vertical) Brush.verticalGradient(*stops) else Brush.horizontalGradient(*stops)))
 }

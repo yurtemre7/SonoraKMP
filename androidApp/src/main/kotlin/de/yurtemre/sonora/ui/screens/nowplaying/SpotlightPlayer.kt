@@ -102,8 +102,8 @@ internal fun SpotlightLayer(song: Song, isPlaying: Boolean, scrims: CoverScrims)
                 onDrawBehind { drawRect(brush) }
             },
         )
-        EdgeScrim(top = true, heightFraction = 0.2f, scrim = scrims.scrim, peak = scrims.topPeak)
-        EdgeScrim(top = false, heightFraction = 0.7f, scrim = scrims.scrim, peak = scrims.bottomPeak)
+        HeaderScrim(scrims)
+        TextScrim(scrims, vertical = true, alpha = scrims.bottomPeak)
     }
 }
 

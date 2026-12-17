@@ -26,8 +26,9 @@ internal data class CoverSchemeColors(
  * Pure derivation of the "on cover" colours from the app theme. Content is the theme's onSurface (and
  * [onSurfaceVariant] where the scrim maths found it readable); containers are the content colour at low alpha, so they
  * read as glass over the scrim in the light and the dark theme alike. The accent is the theme's primary while it holds
- * [ACCENT_CONTRAST] against the [scrim] (the theme surface, or the Split tone field), else inversePrimary if that is
- * better.
+ * [ACCENT_CONTRAST] against every colour that can really be under the controls ([unders]: the scrim composited over the
+ * cover extremes behind them, the panel, or the Split tone field), else inversePrimary if that does, else the content
+ * colour itself (which the scrim solver guarantees 4.5:1 on those colours).
  */
 internal object CoverSchemeMath {
     /** Non-text contrast (WCAG 1.4.11) the accent needs against the colour under it. */
@@ -36,19 +37,20 @@ internal object CoverSchemeMath {
     fun colors(
         onSurface: Int,
         onSurfaceVariant: Int,
-        scrim: Int,
+        unders: List<Int>,
         primary: Int,
         onPrimary: Int,
         inversePrimary: Int,
     ): CoverSchemeColors {
         val content = onSurface or ALPHA
-        val under = scrim or ALPHA
+        val under = unders.ifEmpty { listOf(content) }.map { it or ALPHA }
+        fun worst(c: Int) = under.minOf { SplitToneMath.contrast(c, it) }
         val p = primary or ALPHA
         val ip = inversePrimary or ALPHA
         val accent = when {
-            SplitToneMath.contrast(p, under) >= ACCENT_CONTRAST -> p
-            SplitToneMath.contrast(ip, under) > SplitToneMath.contrast(p, under) -> ip
-            else -> p
+            worst(p) >= ACCENT_CONTRAST -> p
+            worst(ip) >= ACCENT_CONTRAST -> ip
+            else -> content
         }
         val on = (onPrimary or ALPHA).takeIf { accent == p && SplitToneMath.contrast(it, accent) >= 4.5 }
             ?: SplitToneMath.onColorFor(accent)

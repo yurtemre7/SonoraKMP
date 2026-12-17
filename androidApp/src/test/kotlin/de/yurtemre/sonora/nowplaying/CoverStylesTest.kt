@@ -117,31 +117,196 @@ class CoverScrimMathTest {
 
     @Test
     fun regionsStayInRangeAndPickIconsFromTheColourUnderTheBars() {
-        val bright = CornerPalette(0xFFF2F2F2.toInt(), 0xFFF2F2F2.toInt(), 0xFFF2F2F2.toInt(), 0xFFF2F2F2.toInt())
-        val light = CoverScrimMath.regions(bright, null, LightTheme.surface, LightTheme.onSurface, LightTheme.onSurfaceVariant)
+        val bright = listOf(0xFFF2F2F2.toInt())
+        val light = CoverScrimMath.regions(bright, bright, LightTheme.surface, LightTheme.onSurface, LightTheme.onSurfaceVariant)
         assertTrue(CoverScrimMath.prefersDarkIcons(light.statusBackground))
         assertTrue(CoverScrimMath.prefersDarkIcons(light.navBackground))
-        val dark = CoverScrimMath.regions(bright, null, DarkTheme.surface, DarkTheme.onSurface, DarkTheme.onSurfaceVariant)
+        val dark = CoverScrimMath.regions(bright, bright, DarkTheme.surface, DarkTheme.onSurface, DarkTheme.onSurfaceVariant)
         assertFalse(CoverScrimMath.prefersDarkIcons(dark.statusBackground))
         assertFalse(CoverScrimMath.prefersDarkIcons(dark.navBackground))
         for (r in listOf(light, dark)) assertTrue(r.topPeak in CoverScrimMath.MIN_ALPHA..CoverScrimMath.MAX_ALPHA && r.bottomPeak in CoverScrimMath.MIN_ALPHA..CoverScrimMath.MAX_ALPHA)
     }
 
     @Test
-    fun unknownCoverStillGetsReadableScrims() {
-        for (t in AllThemes) {
-            val r = CoverScrimMath.regions(null, null, t.surface, t.onSurface, t.onSurfaceVariant)
-            assertTrue(contrastAt(t, CoverScrimMath.UNKNOWN_COVER, CoverScrimMath.minScrimAlpha(CoverScrimMath.UNKNOWN_COVER, t.surface, t.onSurface)) >= 4.5)
-            assertTrue(r.bottomPeak >= CoverScrimMath.MIN_ALPHA)
+    fun theHeaderGetsItsOwnSecondaryColour() {
+        // The header band is bright, the text band is hard: each region decides on its own whether onSurfaceVariant reads.
+        val r = CoverScrimMath.regions(listOf(0xFFF2F2F2.toInt()), listOf(0xFF808080.toInt()), LightTheme.surface, LightTheme.onSurface, 0xFFE0E0E0.toInt())
+        assertEquals(LightTheme.onSurface, r.secondary)
+        for (t in AllThemes) for (c in Covers) {
+            val x = CoverScrimMath.regions(listOf(c), listOf(c), t.surface, t.onSurface, t.onSurfaceVariant)
+            assertTrue(contrastAt(t, c, x.topPeak, x.topSecondary) >= 4.5)
+            assertTrue(contrastAt(t, c, x.bottomPeak, x.secondary) >= 4.5)
         }
     }
 
     @Test
-    fun fadeShapeIsSmoothAndMonotonic() {
-        val fade = CoverScrimMath.FADE
-        assertEquals(1f, fade.first().second, 0f)
-        assertEquals(0f, fade.last().second, 0f)
-        assertTrue(fade.zipWithNext().all { (a, b) -> b.first > a.first && b.second <= a.second })
+    fun anUnknownCoverGetsAStrongScrimThatServesBothExtremes() {
+        // While the grid loads the covers are black and white, so the first scrim is strong rather than weak.
+        for (t in AllThemes) {
+            val r = CoverScrimMath.regions(CoverBands.UNKNOWN_COVERS, CoverBands.UNKNOWN_COVERS, t.surface, t.onSurface, t.onSurfaceVariant)
+            for (c in CoverBands.UNKNOWN_COVERS) assertTrue(t.name, contrastAt(t, c, r.bottomPeak) >= 4.5)
+        }
+    }
+
+    @Test
+    fun anUnreachableTargetReturnsTheMaximumWithAFlag() {
+        // Grey text on a grey surface can never reach 4.5:1 however strong the scrim.
+        val grey = 0xFF808080.toInt()
+        val s = CoverScrimMath.solve(0xFF808080.toInt(), grey, 0xFF858585.toInt())
+        assertFalse(s.reached)
+        assertEquals(CoverScrimMath.MAX_ALPHA, s.alpha, 0f)
+        assertFalse(CoverScrimMath.regionSolution(listOf(0xFF000000.toInt(), 0xFFFFFFFF.toInt()), grey, 0xFF858585.toInt()).reached)
+        val r = CoverScrimMath.regions(listOf(0xFF000000.toInt()), listOf(0xFF000000.toInt()), grey, 0xFF858585.toInt(), 0xFF858585.toInt())
+        assertFalse(r.reached)
+        assertEquals(CoverScrimMath.MAX_ALPHA, r.bottomPeak, 0f)
+        // A sane theme reaches it.
+        assertTrue(CoverScrimMath.solve(0xFF808080.toInt(), LightTheme.surface, LightTheme.onSurface).reached)
+    }
+}
+
+class CoverBandsTest {
+    private val eps = 1e-5f
+
+    @Test
+    fun aTallViewShowsTheMiddleOfASquareCover() {
+        // A phone at 9:19.5 crops a square cover to about 46% of its width.
+        val w = CoverBands.cropWindow(1f, 9f / 19.5f)
+        assertEquals(0f, w.top, eps)
+        assertEquals(1f, w.bottom, eps)
+        assertEquals(9f / 19.5f, w.width, eps)
+        assertEquals(0.5f, (w.left + w.right) / 2f, eps)
+    }
+
+    @Test
+    fun aWideViewShowsTheMiddleBandOfASquareCover() {
+        val w = CoverBands.cropWindow(1f, 2f)
+        assertEquals(0f, w.left, eps)
+        assertEquals(1f, w.right, eps)
+        assertEquals(0.5f, w.height, eps)
+        assertEquals(0.25f, w.top, eps)
+    }
+
+    @Test
+    fun aMatchingAspectShowsEverything() {
+        assertEquals(FractionRect.FULL, CoverBands.cropWindow(1f, 1f))
+        assertEquals(FractionRect.FULL, CoverBands.cropWindow(0f, 1f))
+    }
+
+    @Test
+    fun bandsMapBackThroughTheCropWindow() {
+        val w = CoverBands.cropWindow(1f, 0.5f) // shows x in 0.25..0.75
+        val src = CoverBands.toSource(w, FractionRect(0f, 0.5f, 1f, 1f))
+        assertEquals(0.25f, src.left, eps)
+        assertEquals(0.75f, src.right, eps)
+        assertEquals(0.5f, src.top, eps)
+        assertEquals(1f, src.bottom, eps)
+        val half = CoverBands.toSource(w, FractionRect(0.5f, 0f, 1f, 1f))
+        assertEquals(0.5f, half.left, eps)
+        assertEquals(0.75f, half.right, eps)
+    }
+
+    /** 4 columns x 1 row: black, black, white, white (a cover whose bright half is on the right). */
+    private fun halves() = de.yurtemre.sonora.ui.components.backdrop.CoverGrid(
+        4, 1, intArrayOf(0xFF000000.toInt(), 0xFF000000.toInt(), 0xFFFFFFFF.toInt(), 0xFFFFFFFF.toInt()), 1f,
+    )
+
+    @Test
+    fun cornersThatAreCroppedAwayDoNotCount() {
+        // Portrait view of a square cover: only the middle half (columns 1 and 2) is on screen.
+        val covers = CoverBands.bandCovers(halves(), 0.5f, FractionRect.FULL)
+        assertEquals(listOf(0xFF000000.toInt(), 0xFFFFFFFF.toInt()), covers)
+        // The left third of the screen shows only the black middle-left column: no white in that band.
+        val left = CoverBands.bandCovers(halves(), 0.5f, FractionRect(0f, 0f, 0.4f, 1f))
+        assertEquals(listOf(0xFF000000.toInt()), left)
+        val right = CoverBands.bandCovers(halves(), 0.5f, FractionRect(0.6f, 0f, 1f, 1f))
+        assertEquals(listOf(0xFFFFFFFF.toInt()), right)
+    }
+
+    @Test
+    fun aMissingGridMeansBothExtremes() {
+        assertEquals(CoverBands.UNKNOWN_COVERS, CoverBands.bandCovers(null, 0.5f, FractionRect.FULL))
+    }
+
+    @Test
+    fun cellsCoverAtLeastOneCellEvenForAThinBand() {
+        val cells = CoverBands.cellColors(halves(), FractionRect(0.6f, 0f, 0.6f, 1f))
+        assertEquals(1, cells.size)
+    }
+
+    @Test
+    fun percentileIndexIsNearestRank() {
+        assertEquals(0, CoverBands.percentileIndex(1, 0.95f))
+        assertEquals(5, CoverBands.percentileIndex(100, 0.05f))
+        assertEquals(5, CoverBands.percentileIndex(101, 0.05f))
+        assertEquals(95, CoverBands.percentileIndex(101, 0.95f))
+        assertEquals(0, CoverBands.percentileIndex(10, -1f))
+        assertEquals(9, CoverBands.percentileIndex(10, 2f))
+    }
+
+    @Test
+    fun extremesIgnoreASingleOutlierButKeepASizeableOne() {
+        // 100 mid greys and one white pixel: the 95th percentile is still grey (one outlier is dropped).
+        val grey = 0xFF808080.toInt()
+        val withOutlier = IntArray(101) { if (it == 100) 0xFFFFFFFF.toInt() else grey }
+        assertEquals(listOf(grey), CoverBands.extremes(withOutlier))
+        // A tenth of the cells white is a real patch under the text: it counts.
+        val patch = IntArray(100) { if (it < 10) 0xFFFFFFFF.toInt() else grey }
+        assertEquals(listOf(grey, 0xFFFFFFFF.toInt()), CoverBands.extremes(patch))
+    }
+
+    @Test
+    fun planUsesTheMeasuredTitleAndTheLayersShape() {
+        val p = CoverBands.plan(CoverMode.Poster, false, 360f, 800f, 0.6f, null, null)
+        assertEquals(0.6f, p.text.top, eps)
+        assertEquals(1f, p.text.bottom, eps)
+        assertEquals(360f / 800f, p.viewAspect, eps)
+        // Not measured yet: a safe default, never nothing.
+        assertEquals(CoverBands.DEFAULT_TITLE_TOP, CoverBands.plan(CoverMode.Spotlight, false, 360f, 800f, null, null, null).text.top, eps)
+        // Landscape: the text column is on the end side.
+        val land = CoverBands.plan(CoverMode.Poster, true, 800f, 360f, null, 0.5f, null)
+        assertEquals(0.5f, land.text.left, eps)
+        assertEquals(1f, land.text.right, eps)
+        // Cinema crops the cover to its upper 62%, so its bands are in fractions of that.
+        val cinema = CoverBands.plan(CoverMode.Cinema, false, 360f, 800f, 0.5f, null, null)
+        assertEquals(360f / (800f * CoverBands.CINEMA_COVER), cinema.viewAspect, eps)
+        assertEquals(0.5f / CoverBands.CINEMA_COVER, cinema.text.top, eps)
+        // Magazine's header band reaches down to the end of its headline.
+        assertEquals(0.3f, CoverBands.plan(CoverMode.Magazine, false, 360f, 800f, null, null, 0.3f).header.bottom, eps)
+    }
+
+    @Test
+    fun measuredPositionsAreQuantizedDownSoTheBandOnlyGrows() {
+        assertEquals(0.58f, CoverBands.quantizeDown(0.5999f)!!, eps)
+        assertEquals(0.6f, CoverBands.quantizeDown(0.6f)!!, 1e-4f)
+        assertEquals(null, CoverBands.quantizeDown(null))
+    }
+
+    @Test
+    fun scrimProfilesHoldWhereTheTextSitsAndNeverGoBackwards() {
+        val end = endScrimProfile(0.8f, 0.55f, 0.2f)
+        assertEquals(0f, end.first().second, 0f)
+        assertTrue(end.zipWithNext().all { (a, b) -> b.first >= a.first })
+        // At and after the text start the alpha is the solved one.
+        assertTrue(end.filter { it.first >= 0.55f }.all { it.second == 0.8f })
+        val start = startScrimProfile(0.7f, 0.12f, 0.1f)
+        assertTrue(start.zipWithNext().all { (a, b) -> b.first >= a.first })
+        assertTrue(start.filter { it.first <= 0.12f }.all { it.second == 0.7f })
+        assertEquals(0f, start.last().second, 0f)
+        val cinema = cinemaScrimProfile(0.7f, 0.15f, 0.8f, 0.6f, 0.2f)
+        assertTrue(cinema.zipWithNext().all { (a, b) -> b.first >= a.first })
+        assertEquals(1f, cinema.last().second, 0f)
+        assertTrue(cinema.filter { it.first in 0.6f..1f }.all { it.second >= 0.8f })
+    }
+
+    @Test
+    fun theGridAveragesCellsAndKeepsTheAspect() {
+        val px = IntArray(8 * 4) { if (it % 8 < 4) 0xFF000000.toInt() else 0xFFFFFFFF.toInt() }
+        val g = de.yurtemre.sonora.ui.components.backdrop.CoverGrid.from(px, 8, 4)!!
+        assertEquals(2f, g.aspect, 0f)
+        assertEquals(8, g.cols)
+        assertEquals(0xFF000000.toInt(), g.argb[0])
+        assertEquals(0xFFFFFFFF.toInt(), g.argb[7])
+        assertEquals(null, de.yurtemre.sonora.ui.components.backdrop.CoverGrid.from(IntArray(0), 0, 0))
     }
 }
 
@@ -215,7 +380,7 @@ class CoverSchemeMathTest {
     private val inverse = 0xFFBAC3FF.toInt()
 
     private fun colors(t: TestTheme, variant: Int = t.onSurfaceVariant) =
-        CoverSchemeMath.colors(t.onSurface, variant, t.surface, primary, onPrimary, inverse)
+        CoverSchemeMath.colors(t.onSurface, variant, listOf(t.surface), primary, onPrimary, inverse)
 
     @Test
     fun contentIsTheThemesOwnTextInEveryTheme() {
@@ -268,5 +433,48 @@ class CoverSchemeMathTest {
             assertTrue(SplitToneMath.contrast(c.onPrimary, c.primary) >= 4.5)
             assertTrue(SplitToneMath.contrast(c.primary, t.surface) >= minOf(CoverSchemeMath.ACCENT_CONTRAST, SplitToneMath.contrast(primary, t.surface)))
         }
+    }
+
+    @Test
+    fun accentReachesThreeToOneOnEveryColourThatCanBeUnderTheControls() {
+        val rnd = java.util.Random(42)
+        val accents = listOf(
+            Triple(0xFF3F51B5.toInt(), 0xFFFFFFFF.toInt(), 0xFFBAC3FF.toInt()),
+            Triple(0xFF6750A4.toInt(), 0xFFFFFFFF.toInt(), 0xFFD0BCFF.toInt()),
+            // A pale primary that fails on a light scrim and whose inverse is dark: forces the content-colour fallback.
+            Triple(0xFFF2F2F2.toInt(), 0xFF202020.toInt(), 0xFF303030.toInt()),
+        )
+        repeat(300) {
+            val cover = 0xFF000000.toInt() or rnd.nextInt(0x1000000)
+            val cover2 = 0xFF000000.toInt() or rnd.nextInt(0x1000000)
+            for (t in AllThemes) for ((p, on, ip) in accents) {
+                val covers = CoverBands.extremes(intArrayOf(cover, cover2))
+                val r = CoverScrimMath.regions(covers, covers, t.surface, t.onSurface, t.onSurfaceVariant)
+                val unders = covers.map { CoverSchemeMath.over(CoverSchemeMath.withAlpha(t.surface, r.bottomPeak), it) }
+                val c = CoverSchemeMath.colors(t.onSurface, r.secondary, unders, p, on, ip)
+                for (u in unders) {
+                    assertTrue("${t.name} ${cover.toUInt().toString(16)}", SplitToneMath.contrast(c.primary, u) >= CoverSchemeMath.ACCENT_CONTRAST)
+                }
+                assertTrue(SplitToneMath.contrast(c.onPrimary, c.primary) >= 4.5)
+            }
+        }
+    }
+
+    @Test
+    fun anAccentThatFailsEverywhereFallsBackToTheContentColour() {
+        // Neither the primary nor its inverse reaches 3:1 on a mid grey scrim.
+        val grey = 0xFF808080.toInt()
+        val c = CoverSchemeMath.colors(0xFF000000.toInt(), 0xFF111111.toInt(), listOf(grey), 0xFF858585.toInt(), 0xFF000000.toInt(), 0xFF7A7A7A.toInt())
+        assertEquals(0xFF000000.toInt(), c.primary)
+        assertTrue(SplitToneMath.contrast(c.onPrimary, c.primary) >= 4.5)
+    }
+
+    @Test
+    fun theAccentIsCheckedAgainstTheWorstUnderColour() {
+        // Indigo reads on white and its inverse on a dark colour, but neither on both: the content colour is used.
+        val c = CoverSchemeMath.colors(LightTheme.onSurface, LightTheme.onSurfaceVariant, listOf(0xFFFFFFFF.toInt(), 0xFF202040.toInt()), primary, onPrimary, inverse)
+        assertEquals(LightTheme.onSurface, c.primary)
+        assertEquals(primary, CoverSchemeMath.colors(LightTheme.onSurface, LightTheme.onSurfaceVariant, listOf(0xFFFFFFFF.toInt()), primary, onPrimary, inverse).primary)
+        assertEquals(inverse, CoverSchemeMath.colors(LightTheme.onSurface, LightTheme.onSurfaceVariant, listOf(0xFF202040.toInt()), primary, onPrimary, inverse).primary)
     }
 }

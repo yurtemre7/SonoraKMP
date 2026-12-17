@@ -1,0 +1,190 @@
+package de.yurtemre.sonora.ui.screens.nowplaying
+
+import de.yurtemre.sonora.ui.components.backdrop.CoverGrid
+import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.max
+import kotlin.math.roundToInt
+
+/** A rectangle in fractions (0..1) of a view or of a source image. */
+internal data class FractionRect(val left: Float, val top: Float, val right: Float, val bottom: Float) {
+    val width: Float get() = right - left
+    val height: Float get() = bottom - top
+
+    companion object {
+        val FULL = FractionRect(0f, 0f, 1f, 1f)
+    }
+}
+
+/**
+ * Where the text sits, in fractions of the cover's view: the [header] band (status bar and top bar) and the [text]
+ * band (title, artist and controls), plus the [viewAspect] (width / height) of the view the cover is cropped into.
+ */
+internal data class BandPlan(val viewAspect: Float, val header: FractionRect, val text: FractionRect)
+
+/**
+ * Pure maths that finds which part of a cover actually sits behind the text. A cover is drawn with
+ * ContentScale.Crop (centred), so on a tall phone only its middle part is on screen: the old four-corner palette
+ * measured pixels that were cropped away. Here a band of the screen is mapped back to the part of the source image it
+ * shows, the cells of the [CoverGrid] under it are collected, and the 5th and 95th percentile of their luminance are
+ * the colours the scrim has to survive (extremes, not averages, so one bright patch under the text counts).
+ */
+internal object CoverBands {
+    /** What nothing is known about the cover (loading, unreadable): both extremes, so the first scrim is strong, not weak. */
+    val UNKNOWN_COVERS: List<Int> = listOf(0xFF000000.toInt(), 0xFFFFFFFF.toInt())
+
+    const val LOW_PERCENTILE = 0.05f
+    const val HIGH_PERCENTILE = 0.95f
+
+    /** The status bar plus the top bar, in dp; the header band is this tall. */
+    const val HEADER_DP = 112f
+
+    /** Used until the title, text column or headline has been measured. */
+    const val DEFAULT_TITLE_TOP = 0.5f
+    const val DEFAULT_TEXT_LEFT = 0.42f
+    const val DEFAULT_HEADLINE_BOTTOM = 0.4f
+
+    /** Magazine's control panel starts here; Cinema's cover and Split tone's cover cover this much of the height. */
+    const val MAGAZINE_PANEL_TOP = 0.62f
+    const val CINEMA_COVER = 0.62f
+    const val SPLIT_COVER = 0.74f
+
+    /** The part of the source (fractions of its width and height) a centred crop into a view of [viewAspect] shows. */
+    fun cropWindow(srcAspect: Float, viewAspect: Float): FractionRect {
+        if (srcAspect <= 0f || viewAspect <= 0f) return FractionRect.FULL
+        return if (srcAspect > viewAspect) {
+            val w = viewAspect / srcAspect
+            val l = (1f - w) / 2f
+            FractionRect(l, 0f, l + w, 1f)
+        } else {
+            val h = srcAspect / viewAspect
+            val t = (1f - h) / 2f
+            FractionRect(0f, t, 1f, t + h)
+        }
+    }
+
+    /** [band] (fractions of the view) mapped to fractions of the source, given the visible [window]. */
+    fun toSource(window: FractionRect, band: FractionRect): FractionRect = FractionRect(
+        window.left + band.left.coerceIn(0f, 1f) * window.width,
+        window.top + band.top.coerceIn(0f, 1f) * window.height,
+        window.left + band.right.coerceIn(0f, 1f) * window.width,
+        window.top + band.bottom.coerceIn(0f, 1f) * window.height,
+    )
+
+    /** The colours of the cells of [grid] that overlap [src] (fractions of the source); at least one cell. */
+    fun cellColors(grid: CoverGrid, src: FractionRect): IntArray {
+        val c0 = floor(src.left * grid.cols).toInt().coerceIn(0, grid.cols - 1)
+        val c1 = (ceil(src.right * grid.cols).toInt() - 1).coerceIn(c0, grid.cols - 1)
+        val r0 = floor(src.top * grid.rows).toInt().coerceIn(0, grid.rows - 1)
+        val r1 = (ceil(src.bottom * grid.rows).toInt() - 1).coerceIn(r0, grid.rows - 1)
+        val out = IntArray((c1 - c0 + 1) * (r1 - r0 + 1))
+        var i = 0
+        for (r in r0..r1) for (c in c0..c1) out[i++] = grid.argb[r * grid.cols + c] or OPAQUE
+        return out
+    }
+
+    /** Index into a list of [n] sorted values for the percentile [p] (0..1), nearest rank. */
+    fun percentileIndex(n: Int, p: Float): Int = if (n <= 1) 0 else (p.coerceIn(0f, 1f) * (n - 1)).roundToInt().coerceIn(0, n - 1)
+
+    /** The colours at the 5th and 95th percentile of luminance in [colors] (one colour when they coincide). */
+    fun extremes(colors: IntArray): List<Int> {
+        if (colors.isEmpty()) return UNKNOWN_COVERS
+        val sorted = colors.map { it or OPAQUE }.sortedBy { SplitToneMath.luminance(it) }
+        val lo = sorted[percentileIndex(sorted.size, LOW_PERCENTILE)]
+        val hi = sorted[percentileIndex(sorted.size, HIGH_PERCENTILE)]
+        return if (lo == hi) listOf(lo) else listOf(lo, hi)
+    }
+
+    /** The colours a scrim has to survive in [band] of a view with [viewAspect] showing [grid]; both extremes while the grid is unknown. */
+    fun bandCovers(grid: CoverGrid?, viewAspect: Float, band: FractionRect): List<Int> {
+        if (grid == null) return UNKNOWN_COVERS
+        val src = toSource(cropWindow(grid.aspect, viewAspect), band)
+        return extremes(cellColors(grid, src))
+    }
+
+    /**
+     * The header and text bands of [mode] on a layer of [widthDp] x [heightDp]. The measured [titleTop],
+     * [textLeft] (landscape) and [headlineBottom] (Magazine) are fractions of the layer, null until measured. Landscape
+     * Poster has its text column on the end side; Cinema and Split tone crop the cover to the top part of the screen,
+     * so their bands are in fractions of that part.
+     */
+    fun plan(
+        mode: CoverMode,
+        landscape: Boolean,
+        widthDp: Float,
+        heightDp: Float,
+        titleTop: Float?,
+        textLeft: Float?,
+        headlineBottom: Float?,
+    ): BandPlan {
+        val w = max(widthDp, 1f)
+        val h = max(heightDp, 1f)
+        val hf = (HEADER_DP / h).coerceIn(0.08f, 0.45f)
+        val full = FractionRect(0f, 0f, 1f, hf)
+        if (landscape) return BandPlan(w / h, full, FractionRect(textLeft ?: DEFAULT_TEXT_LEFT, hf, 1f, 1f))
+        return when (mode) {
+            CoverMode.Magazine -> BandPlan(
+                w / h, FractionRect(0f, 0f, 1f, max(hf, headlineBottom ?: DEFAULT_HEADLINE_BOTTOM)),
+                FractionRect(0f, MAGAZINE_PANEL_TOP, 1f, 1f),
+            )
+            CoverMode.Cinema -> {
+                val ch = h * CINEMA_COVER
+                BandPlan(
+                    w / ch, FractionRect(0f, 0f, 1f, (HEADER_DP / ch).coerceIn(0.1f, 1f)),
+                    FractionRect(0f, ((titleTop ?: DEFAULT_TITLE_TOP) / CINEMA_COVER).coerceIn(0f, 0.98f), 1f, 1f),
+                )
+            }
+            CoverMode.SplitTone -> {
+                val ch = h * SPLIT_COVER
+                BandPlan(w / ch, FractionRect(0f, 0f, 1f, (HEADER_DP / ch).coerceIn(0.1f, 1f)), FractionRect(0f, 0.85f, 1f, 1f))
+            }
+            else -> BandPlan(w / h, full, FractionRect(0f, titleTop ?: DEFAULT_TITLE_TOP, 1f, 1f))
+        }
+    }
+
+    /** [v] rounded down to a multiple of 0.02, so a layout that moves by a pixel does not re-solve the scrims; null stays null. */
+    fun quantizeDown(v: Float?): Float? = v?.let { floor(it * 50f) / 50f }
+
+    private const val OPAQUE = 0xFF000000.toInt()
+}
+
+/**
+ * Alpha profile of a scrim along one axis of its layer as (position 0..1, alpha) points: [alpha] from the start edge to
+ * [hold], then a smooth ease to 0 over [ramp]. Used for the header scrim (start = top).
+ */
+internal fun startScrimProfile(alpha: Float, hold: Float, ramp: Float): List<Pair<Float, Float>> {
+    val h = hold.coerceIn(0f, 1f)
+    return monotonic(listOf(0f to alpha, h to alpha) + easeStops(h, alpha, h + ramp, 0f) + (1f to 0f))
+}
+
+/**
+ * Alpha profile of a scrim that is 0 at the start edge, eases in over [ramp] to [alpha] at [holdStart] and stays solid
+ * to the end edge. Used where the text sits at the end of the axis (bottom of the screen, or the right in landscape).
+ */
+internal fun endScrimProfile(alpha: Float, holdStart: Float, ramp: Float): List<Pair<Float, Float>> {
+    val s = holdStart.coerceIn(0f, 1f)
+    return monotonic(listOf(0f to 0f) + easeStops(s - ramp, 0f, s, alpha) + (s to alpha) + (1f to alpha))
+}
+
+/** Cinema's profile over its cover: header hold, clear middle, then in to [bottomAlpha] at [textTop] and on to fully solid at the cover's lower edge. */
+internal fun cinemaScrimProfile(topAlpha: Float, headerHold: Float, bottomAlpha: Float, textTop: Float, ramp: Float): List<Pair<Float, Float>> {
+    val top = startScrimProfile(topAlpha, headerHold, ramp).dropLast(1)
+    val s = textTop.coerceIn(0f, 1f)
+    return monotonic(top + easeStops(s - ramp, 0f, s, bottomAlpha) + (s to bottomAlpha) + (1f to 1f))
+}
+
+private fun easeStops(from: Float, fromAlpha: Float, to: Float, toAlpha: Float, steps: Int = 6): List<Pair<Float, Float>> =
+    List(steps + 1) { i ->
+        val t = i / steps.toFloat()
+        val e = t * t * (3f - 2f * t)
+        (from + (to - from) * t) to (fromAlpha + (toAlpha - fromAlpha) * e)
+    }
+
+/** Positions clamped to 0..1 and never decreasing, as a gradient needs. */
+private fun monotonic(points: List<Pair<Float, Float>>): List<Pair<Float, Float>> {
+    var last = 0f
+    return points.map { (p, a) ->
+        last = max(last, p.coerceIn(0f, 1f))
+        last to a.coerceIn(0f, 1f)
+    }
+}

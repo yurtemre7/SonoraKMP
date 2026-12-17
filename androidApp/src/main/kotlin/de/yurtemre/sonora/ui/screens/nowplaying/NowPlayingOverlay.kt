@@ -85,6 +85,8 @@ fun NowPlayingOverlay(
     upNext: (@Composable () -> Unit)? = null,
     dragModifier: Modifier = Modifier,
     onJam: (NavKey) -> Unit = {},
+    /** False when Now Playing is one pane of a wider window: the system bar icons then follow the theme, not the cover. */
+    fillsWindow: Boolean = true,
 ) {
     val playback = koinInject<de.yurtemre.sonora.playback.api.PlaybackConnection>()
     val favorites = koinInject<de.yurtemre.sonora.shared.repo.api.FavoritesRepository>()
@@ -157,15 +159,17 @@ fun NowPlayingOverlay(
         modifier = modifier.fillMaxSize(),
     ) {
         // The backdrop is not a Surface, so icons would default to black in dark theme.
+        val coverMetrics = remember { CoverTextMetrics() }
         androidx.compose.runtime.CompositionLocalProvider(
             androidx.compose.material3.LocalContentColor provides androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
+            LocalCoverTextMetrics provides coverMetrics,
         ) {
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
         // Cover-led styles (Poster, Cinema, Magazine, Spotlight, Split tone, Polaroid) paint the cover behind the header and controls, which follow the app theme.
         val coverMode = if (song != null && view == NowPlayingView.Player) coverMode(style, maxWidth > maxHeight) else CoverMode.None
         if (song != null && coverMode != CoverMode.None) CoverLayer(song, coverMode, isPlaying = state.isPlaying)
-        val scrims = rememberCoverScrims(song, coverMode)
-        CoverSystemBars(coverMode != CoverMode.None, scrims.darkStatusIcons, scrims.darkNavIcons)
+        val scrims = rememberCoverScrims(song, coverMode, maxWidth.value, maxHeight.value)
+        CoverSystemBars(fillsWindow && coverMode != CoverMode.None, scrims.darkStatusIcons, scrims.darkNavIcons)
         OnCoverTheme(coverMode != CoverMode.None, scrims) {
         Column(Modifier.fillMaxSize().then(dragModifier).safeDrawingPadding()) {
             Row(

@@ -22,6 +22,7 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -33,7 +34,13 @@ import de.yurtemre.sonora.ui.components.backdrop.BlurSupported
 import de.yurtemre.sonora.ui.components.displayArtist
 import de.yurtemre.sonora.ui.components.displayTitle
 
-private val PrintPaper = Color(0xFFFAF7F0)
+/**
+ * The print's paper follows the theme: the lightest container in the light theme (the white of a real print), a dark
+ * container paper in dark and AMOLED (so the print stands out from a black screen).
+ */
+internal fun polaroidPaper(cs: androidx.compose.material3.ColorScheme): Color =
+    if (cs.surface.luminance() >= 0.5f) cs.surfaceContainerLowest else cs.surfaceContainerHighest
+
 private val PrintSide = 14.dp
 private val PrintTop = 14.dp
 private val PrintBottom = 44.dp
@@ -51,8 +58,8 @@ internal fun PolaroidLayer(song: Song, scrims: CoverScrims) {
         val blur = if (BlurSupported) Modifier.blur(48.dp, BlurredEdgeTreatment.Rectangle) else Modifier
         AlbumArt(song.artworkPath, song.album, Modifier.fillMaxSize().then(blur), RectangleShape, decorative = true, artist = song.artist)
         Box(Modifier.fillMaxSize().background(scrims.scrim.copy(alpha = VEIL_ALPHA)))
-        EdgeScrim(top = true, heightFraction = 0.2f, scrim = scrims.scrim, peak = scrims.topPeak)
-        EdgeScrim(top = false, heightFraction = 0.65f, scrim = scrims.scrim, peak = scrims.bottomPeak)
+        HeaderScrim(scrims)
+        TextScrim(scrims, vertical = true, alpha = scrims.bottomPeak)
     }
 }
 
@@ -64,6 +71,7 @@ internal fun PolaroidLayer(song: Song, scrims: CoverScrims) {
  */
 @Composable
 internal fun PolaroidPane(c: CoverPaneContext) {
+    val paperColor = polaroidPaper(baseColorScheme())
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             CoverTapArea(c.actions, c.immersive, false, {}, Modifier.fillMaxSize())
@@ -80,17 +88,20 @@ internal fun PolaroidPane(c: CoverPaneContext) {
                         ambientShadowColor = Color.Black
                         spotShadowColor = Color.Black
                     }
-                    .background(PrintPaper, paper)
+                    .background(paperColor, paper)
                     .padding(start = PrintSide, end = PrintSide, top = PrintTop, bottom = PrintBottom),
             ) {
                 Box(Modifier.fillMaxWidth()) {
                     ArtworkArea(c.song, c.immersive, c.actions.onToggleImmersive, Modifier.fillMaxWidth(), c.queue, c.onSkipTo)
-                    if (c.lyricsOnArt) Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.45f))) { c.artLyrics() }
+                    if (c.lyricsOnArt) Box(Modifier.matchParentSize()) { c.artLyrics() }
                 }
             }
         }
         if (!c.lyricsOnArt) {
-            Column(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(
+                Modifier.fillMaxWidth().padding(top = 4.dp).reportCoverText(LocalCoverTextMetrics.current, CoverTextAnchor.TitleTop),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
                 Text(
                     c.song.displayTitle(),
                     style = MaterialTheme.typography.headlineMedium,

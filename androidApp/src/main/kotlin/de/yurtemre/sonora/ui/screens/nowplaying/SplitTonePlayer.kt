@@ -80,7 +80,7 @@ internal fun SplitToneLayer(song: Song, scrims: CoverScrims) {
     val tone = rememberSplitTone(song)
     Box(Modifier.fillMaxSize().background(tone)) {
         FullBleedCover(song, Modifier.fillMaxHeight(COVER_FRACTION).align(Alignment.TopCenter))
-        EdgeScrim(top = true, heightFraction = 0.22f, scrim = scrims.scrim, peak = scrims.topPeak)
+        Box(Modifier.fillMaxWidth().fillMaxHeight(COVER_FRACTION).align(Alignment.TopCenter)) { HeaderScrim(scrims) }
         Box(
             Modifier.fillMaxSize().background(
                 Brush.verticalGradient(*splitToneFadeStops(tone)),

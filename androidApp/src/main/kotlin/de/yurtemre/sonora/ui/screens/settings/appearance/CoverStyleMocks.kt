@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import de.yurtemre.sonora.ui.screens.nowplaying.SplitToneMath
+import de.yurtemre.sonora.ui.screens.nowplaying.polaroidPaper
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -42,8 +43,6 @@ import kotlin.math.hypot
 internal val NowPlayingStyle.hasScreenMock: Boolean
     get() = this == NowPlayingStyle.Magazine || this == NowPlayingStyle.Spotlight ||
         this == NowPlayingStyle.SplitTone || this == NowPlayingStyle.Polaroid
-
-private val PaperColor = Color(0xFFFAF7F0)
 
 /**
  * A miniature of Magazine, Spotlight, Split tone or Polaroid that fills its slot with the same composition as the
@@ -115,7 +114,7 @@ internal fun CoverStyleMock(
                     Box(
                         Modifier.width(86.dp)
                             .graphicsLayer { rotationZ = -3.5f; shadowElevation = 10.dp.toPx(); shape = RoundedCornerShape(2.dp); clip = false }
-                            .background(PaperColor, RoundedCornerShape(2.dp))
+                            .background(polaroidPaper(cs), RoundedCornerShape(2.dp))
                             .padding(start = 6.dp, end = 6.dp, top = 6.dp, bottom = 20.dp),
                     ) { MockCover(artworkPath, Modifier.fillMaxWidth().aspectRatio(1f)) }
                     Spacer(Modifier.height(6.dp))
