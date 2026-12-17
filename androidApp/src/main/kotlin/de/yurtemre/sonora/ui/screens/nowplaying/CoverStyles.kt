@@ -230,9 +230,13 @@ internal fun rememberCoverScrims(song: Song?, mode: CoverMode, widthDp: Float, h
     val split = if (mode == CoverMode.SplitTone && song != null) rememberSplitToneColors(song) else null
     val metrics = LocalCoverTextMetrics.current
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val titleTop by remember(metrics) { derivedStateOf { CoverBands.quantizeDown(metrics?.titleTopFraction()) } }
-    val textEdge by remember(metrics, rtl) { derivedStateOf { CoverBands.quantizeEdge(metrics?.textEdgeFraction(rtl), rtl) } }
-    val headlineBottom by remember(metrics) { derivedStateOf { CoverBands.quantizeDown(metrics?.headlineBottomFraction()) } }
+    // The last measured positions are kept when the pane that reported them leaves (the panel views), so the layer behind does not reshape its scrims.
+    val lastTitle = remember(metrics) { arrayOfNulls<Float>(1) }
+    val lastEdge = remember(metrics, rtl) { arrayOfNulls<Float>(1) }
+    val lastHeadline = remember(metrics) { arrayOfNulls<Float>(1) }
+    val titleTop by remember(metrics) { derivedStateOf { CoverBands.quantizeDown(metrics?.titleTopFraction())?.also { lastTitle[0] = it } ?: lastTitle[0] } }
+    val textEdge by remember(metrics, rtl) { derivedStateOf { CoverBands.quantizeEdge(metrics?.textEdgeFraction(rtl), rtl)?.also { lastEdge[0] = it } ?: lastEdge[0] } }
+    val headlineBottom by remember(metrics) { derivedStateOf { CoverBands.quantizeDown(metrics?.headlineBottomFraction())?.also { lastHeadline[0] = it } ?: lastHeadline[0] } }
     val solved = remember(cs.surface, cs.onSurface, cs.onSurfaceVariant, cs.surfaceContainer, grid, mode, split, widthDp, heightDp, rtl, titleTop, textEdge, headlineBottom) {
         val landscape = widthDp > heightDp
         val plan = CoverBands.plan(mode, landscape, widthDp, heightDp, titleTop, textEdge, headlineBottom, rtl)
