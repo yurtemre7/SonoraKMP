@@ -30,6 +30,18 @@ runs:
       with:
         cache-disabled: true
 
+    # Maven Central sometimes answers 429 Too Many Requests on shared runner IPs. Gradle
+    # already retries transient errors, but only 3 tries with a 1 s backoff, which a rate
+    # limit outlasts. Allow 6 tries starting at 5 s (doubles each time).
+    - name: Retry dependency downloads longer
+      shell: bash
+      run: |
+        mkdir -p ~/.gradle
+        {
+          echo "systemProp.org.gradle.internal.repository.max.tentatives=6"
+          echo "systemProp.org.gradle.internal.repository.initial.backoff=5000"
+        } >> ~/.gradle/gradle.properties
+
     - name: Restore Gradle cache (exact key)
       id: cache
       uses: actions/cache/restore@v5
