@@ -22,6 +22,8 @@ internal object CoverScrimMath {
     const val MIN_ALPHA = 0.35f
     const val MAX_ALPHA = 0.97f
     private const val STEP = 0.01f
+    /** The alphas tried are MIN_ALPHA + i * STEP for i in 0 until STEPS (all below MAX_ALPHA). */
+    private const val STEPS = 62
 
     /** A cover colour assumed when nothing is known about it: mid grey, hard for either text colour. */
     const val UNKNOWN_COVER = 0xFF808080.toInt()
@@ -32,6 +34,20 @@ internal object CoverScrimMath {
 
     /** The weakest alpha in [MIN_ALPHA]..[MAX_ALPHA] at which [text] reaches [MIN_CONTRAST] over [cover], or [MAX_ALPHA] flagged as not reached. */
     fun solve(cover: Int, scrim: Int, text: Int): AlphaSolution {
+        // Contrast only grows with the alpha (the scrim moves the colour towards the surface), so the first step that
+        // reaches the target is found by bisection over the same 0.01 steps [solveLinear] walks: about 6 evaluations, not up to 62.
+        var lo = 0
+        var hi = STEPS
+        while (lo < hi) {
+            val mid = (lo + hi) ushr 1
+            if (contrastOver(text, scrim, MIN_ALPHA + mid * STEP, cover) >= MIN_CONTRAST) hi = mid else lo = mid + 1
+        }
+        if (lo < STEPS) return AlphaSolution(MIN_ALPHA + lo * STEP, true)
+        return AlphaSolution(MAX_ALPHA, contrastOver(text, scrim, MAX_ALPHA, cover) >= MIN_CONTRAST)
+    }
+
+    /** The reference for [solve]: the same search, one step at a time. */
+    fun solveLinear(cover: Int, scrim: Int, text: Int): AlphaSolution {
         var a = MIN_ALPHA
         while (a < MAX_ALPHA) {
             if (contrastOver(text, scrim, a, cover) >= MIN_CONTRAST) return AlphaSolution(a, true)

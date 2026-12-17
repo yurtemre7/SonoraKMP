@@ -40,9 +40,13 @@ class CoverStylesTest {
     @Test
     fun panelViewsKeepEachStylesOwnCoverLayerExceptPortraitGallery() {
         // The panel views use the layer the player shows: coverMode() is the only source, so a style cannot change when Lyrics opens.
+        val portrait = mapOf(
+            NowPlayingStyle.Poster to CoverMode.Poster, NowPlayingStyle.Cinema to CoverMode.Cinema, NowPlayingStyle.Gallery to CoverMode.None,
+            NowPlayingStyle.Magazine to CoverMode.Magazine, NowPlayingStyle.Spotlight to CoverMode.Spotlight,
+            NowPlayingStyle.SplitTone to CoverMode.SplitTone, NowPlayingStyle.Polaroid to CoverMode.Polaroid,
+        )
         NowPlayingStyle.entries.filter { it.isCoverLed }.forEach {
-            val portrait = if (it == NowPlayingStyle.Gallery) CoverMode.None else coverMode(it, landscape = false)
-            assertEquals(it.name, portrait, coverMode(it, landscape = false))
+            assertEquals(it.name, portrait.getValue(it), coverMode(it, landscape = false))
             assertEquals(it.name, CoverMode.Poster, coverMode(it, landscape = true))
         }
         assertEquals(CoverMode.SplitTone, coverMode(NowPlayingStyle.SplitTone, landscape = false))
@@ -104,6 +108,18 @@ class CoverScrimMathTest {
             val a = CoverScrimMath.minScrimAlpha(cover, AmoledTheme.surface, AmoledTheme.onSurface)
             assertTrue(a in CoverScrimMath.MIN_ALPHA..CoverScrimMath.MAX_ALPHA)
             assertTrue("cover ${cover.toUInt().toString(16)}", contrastAt(AmoledTheme, cover, a) >= 4.5)
+        }
+    }
+
+    @Test
+    fun bisectionFindsTheSameAlphaAsTheLinearSearch() {
+        val grey = (0..255 step 15).map { (0xFF shl 24) or (it shl 16) or (it shl 8) or it }
+        val colours = Covers + grey + listOf(0xFF0000FF.toInt(), 0xFFFF00FF.toInt(), 0xFF00FFFF.toInt(), 0xFF7F7F00.toInt())
+        for (t in AllThemes) for (cover in colours) for (text in listOf(t.onSurface, t.onSurfaceVariant)) {
+            val fast = CoverScrimMath.solve(cover, t.surface, text)
+            val slow = CoverScrimMath.solveLinear(cover, t.surface, text)
+            assertEquals("${t.name} ${cover.toUInt().toString(16)}", slow.alpha, fast.alpha, 0.0011f)
+            assertEquals(slow.reached, fast.reached)
         }
     }
 

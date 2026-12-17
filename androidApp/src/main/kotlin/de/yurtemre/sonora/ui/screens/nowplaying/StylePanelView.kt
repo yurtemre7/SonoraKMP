@@ -16,15 +16,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
@@ -93,14 +89,12 @@ internal fun StylePanelView(
     }
     // The panel fades in (about a quarter of a second, none with reduce motion); the cover behind it never moves.
     val reduce = de.yurtemre.sonora.ui.theme.LocalReduceMotion.current
-    var shown by remember(view) { mutableStateOf(reduce) }
-    LaunchedEffect(view) { shown = true }
-    val panelAlpha by animateFloatAsState(
-        if (shown) 1f else 0f,
-        if (reduce) snap() else tween(PANEL_FADE_MILLIS),
-        label = "panelFade",
-    )
-    val fading: @Composable () -> Unit = { Box(Modifier.fillMaxSize().graphicsLayer { alpha = panelAlpha }) { panel() } }
+    // A new Animatable per view, so every switch (Player to a panel, or one panel to another) fades again; read only while drawing.
+    val panelAlpha = remember(view) { Animatable(if (reduce) 1f else 0f) }
+    LaunchedEffect(panelAlpha) {
+        if (panelAlpha.value < 1f) panelAlpha.animateTo(1f, tween(PANEL_FADE_MILLIS))
+    }
+    val fading: @Composable () -> Unit = { Box(Modifier.fillMaxSize().graphicsLayer { alpha = panelAlpha.value }) { panel() } }
     BoxWithConstraints(modifier.fillMaxSize()) {
         if (maxWidth > maxHeight) {
             Row(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
