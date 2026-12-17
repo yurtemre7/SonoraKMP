@@ -137,7 +137,7 @@ fun PlayerView(
     // Portrait Gallery has no full-bleed cover, so its panels keep the normal backdrop.
     if (style.hasOwnPanelLayout && view != NowPlayingView.Player) {
         StylePanelView(
-            style, song, state, isFavorite, immersive, view, onViewChange, actions, seekBar, visualizer, sleepTimerActive, mfxActive,
+            style, song, state, isFavorite, immersive, view, onViewChange, actions, seekBar, visualizer, sleepTimerActive, mfxActive, titleStyle,
             panel = {
                 when (view) {
                     NowPlayingView.UpNext -> upNext()

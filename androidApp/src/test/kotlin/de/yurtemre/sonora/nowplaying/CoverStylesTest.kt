@@ -266,7 +266,7 @@ class CoverBandsTest {
         val white = 0xFFFFFFFF.toInt()
         val g = grid(4, 4, *IntArray(16) { if (it == 5) white else grey })
         assertEquals(listOf(grey), CoverBands.bandCovers(g, 1f, FractionRect.FULL))
-        assertEquals(listOf(grey, white), CoverBands.fullViewCovers(g, 1f))
+        assertEquals(setOf(grey, white), CoverBands.fullViewCovers(g, 1f).toSet())
         assertEquals(CoverBands.UNKNOWN_COVERS, CoverBands.fullViewCovers(null, 1f))
     }
 
@@ -277,7 +277,61 @@ class CoverBandsTest {
         val white = 0xFFFFFFFF.toInt()
         val g = grid(4, 1, white, black, black, white)
         assertEquals(listOf(black), CoverBands.fullViewCovers(g, 0.5f))
-        assertEquals(listOf(black, white), CoverBands.fullViewCovers(g, 1f))
+        assertEquals(setOf(black, white), CoverBands.fullViewCovers(g, 1f).toSet())
+    }
+
+    @Test
+    fun fullViewCoversAreEveryDistinctCellNotJustTheLuminanceExtremes() {
+        val a = 0xFF404040.toInt()
+        val blue = 0xFF0000FF.toInt()
+        val c = 0xFFE0E0E0.toInt()
+        val covers = CoverBands.fullViewCovers(grid(3, 3, a, blue, a, c, blue, c, a, blue, c), 1f)
+        assertEquals(3, covers.size)
+        assertEquals(setOf(a, blue, c), covers.toSet())
+    }
+
+    @Test
+    fun aSaturatedMidLuminanceCellStillReachesAa() {
+        // Light theme: with only the luminance extremes (#404040, #E0E0E0) the solved alpha was 0.37, which gives 3.59:1 over pure blue.
+        val a = 0xFF404040.toInt()
+        val blue = 0xFF0000FF.toInt()
+        val c = 0xFFE0E0E0.toInt()
+        val covers = CoverBands.fullViewCovers(grid(3, 1, a, blue, c), 3f)
+        assertTrue(covers.contains(blue))
+        val r = CoverScrimMath.regions(covers, covers, LightTheme.surface, LightTheme.onSurface, LightTheme.onSurfaceVariant)
+        assertTrue(r.reached)
+        for (cover in covers) {
+            assertTrue("${cover.toUInt().toString(16)}", CoverScrimMath.contrastOver(LightTheme.onSurface, LightTheme.surface, r.bottomPeak, cover) >= 4.5)
+        }
+        assertTrue(CoverScrimMath.contrastOver(LightTheme.onSurface, LightTheme.surface, 0.37f, blue) < 4.5)
+    }
+
+    @Test
+    fun translationLinesOverACoverUseTheSolvedSecondaryColourOpaque() {
+        val variant = androidx.compose.ui.graphics.Color(0xFF49454F)
+        val line = androidx.compose.ui.graphics.Color(0xFF6750A4)
+        assertEquals(variant, lyricSubColor(true, line, variant, isActive = true))
+        assertEquals(variant, lyricSubColor(true, line, variant, isActive = false))
+        assertEquals(0.8f, lyricSubColor(false, line, variant, isActive = true).alpha, 0.01f)
+        assertEquals(0.65f, lyricSubColor(false, line, variant, isActive = false).alpha, 0.01f)
+        // The colour the solver guarantees is the one drawn: secondary reaches 4.5:1 over the veil on the worst cover.
+        val covers = listOf(0xFF000000.toInt(), 0xFFFFFFFF.toInt(), 0xFF0000FF.toInt())
+        for (th in AllThemes) {
+            val r = CoverScrimMath.regions(covers, covers, th.surface, th.onSurface, th.onSurfaceVariant)
+            for (cover in covers) assertTrue(th.name, CoverScrimMath.contrastOver(r.secondary, th.surface, r.bottomPeak, cover) >= 4.5)
+        }
+    }
+
+    @Test
+    fun fullViewBarBandsAreTheTopAndBottomEdges() {
+        val (top, bottom) = CoverBands.fullViewBarBands(800f)
+        assertEquals(0f, top.top, 0f)
+        assertEquals(CoverBands.HEADER_DP / 800f, top.bottom, 0.0001f)
+        assertEquals(1f, bottom.bottom, 0f)
+        assertEquals(1f - CoverBands.NAV_BAND_DP / 800f, bottom.top, 0.0001f)
+        // A tiny height is clamped, never past the middle.
+        val (t2, b2) = CoverBands.fullViewBarBands(10f)
+        assertTrue(t2.bottom <= 0.45f && b2.top >= 0.55f)
     }
 
     @Test

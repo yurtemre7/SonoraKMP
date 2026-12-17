@@ -215,6 +215,7 @@ internal class CoverScrims(
     )
 }
 
+/** The scrims of the cover under the current pane; null whenever no cover theme is active (so it also tells "a cover is behind this"). */
 internal val LocalCoverScrims = staticCompositionLocalOf<CoverScrims?> { null }
 
 /** The share of the bottom peak that reaches the screen edge (Magazine keeps a softer shade under its panel). */
@@ -252,10 +253,19 @@ internal fun rememberCoverScrims(song: Song?, mode: CoverMode, widthDp: Float, h
             topCovers, textCovers, surface, cs.onSurface.toArgb(), cs.onSurfaceVariant.toArgb(),
             navShare = if (mode == CoverMode.Magazine) MAGAZINE_SHADE else 1f,
         )
+        // In the full view the icons follow what is really under each bar (the header and bottom bands), not the whole-view average.
+        val statusUnder = if (fullView) {
+            val (topBand, _) = CoverBands.fullViewBarBands(heightDp)
+            CoverScrimMath.colorUnder(CoverBands.bandCovers(grid, plan.viewAspect, topBand), cs.surface.toArgb() or 0xFF000000.toInt(), r.topPeak)
+        } else r.statusBackground
+        val navUnder = if (fullView) {
+            val (_, bottomBand) = CoverBands.fullViewBarBands(heightDp)
+            CoverScrimMath.colorUnder(CoverBands.bandCovers(grid, plan.viewAspect, bottomBand), cs.surface.toArgb() or 0xFF000000.toInt(), r.bottomPeak)
+        } else r.navBackground
         val nav = when {
             split != null -> split.tone
             mode == CoverMode.Cinema -> surface
-            else -> r.navBackground
+            else -> navUnder
         }
         val scrimArgb = surface or 0xFF000000.toInt()
         val under = when {
@@ -279,7 +289,7 @@ internal fun rememberCoverScrims(song: Song?, mode: CoverMode, widthDp: Float, h
             headerHold = plan.header.bottom,
             textHold = if (fullView || !landscape) plan.text.top else if (textAtStart) plan.text.right else plan.text.left,
             textAtStart = textAtStart,
-            darkStatusIcons = CoverScrimMath.prefersDarkIcons(r.statusBackground),
+            darkStatusIcons = CoverScrimMath.prefersDarkIcons(statusUnder),
             darkNavIcons = CoverScrimMath.prefersDarkIcons(nav),
         )
     }
@@ -352,7 +362,7 @@ internal fun OnCoverTheme(enabled: Boolean, scrims: CoverScrims, content: @Compo
         CompositionLocalProvider(
             LocalBaseColorScheme provides animated,
             LocalBaseTargetScheme provides target,
-            LocalCoverScrims provides scrims,
+            LocalCoverScrims provides if (enabled) scrims else null,
             androidx.compose.material3.LocalContentColor provides scheme.onSurface,
             content = content,
         )

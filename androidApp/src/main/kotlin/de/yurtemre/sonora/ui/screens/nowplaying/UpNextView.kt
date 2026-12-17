@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
@@ -163,13 +164,14 @@ fun UpNextView(
         LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
             itemsIndexed(shown, key = { _, it -> it.entryUid }) { row, item ->
                 val index = row + offset
-                ReorderableItem(reorderState, key = item.entryUid) { _ ->
+                ReorderableItem(reorderState, key = item.entryUid) { dragging ->
                     val dismissState = rememberSwipeToDismissBoxState()
                     SwipeToDismissBox(
                         state = dismissState,
                         onDismiss = { remove(item, index) },
                         backgroundContent = {
-                            Box(
+                            // Only while swiping: the background must not show through a see-through row over a cover.
+                            if (dismissState.dismissDirection != SwipeToDismissBoxValue.Settled) Box(
                                 Modifier
                                     .fillMaxSize()
                                     .background(MaterialTheme.colorScheme.errorContainer)
@@ -189,9 +191,14 @@ fun UpNextView(
                         // accent title from SongRow; readable in light, dark and every dynamic scheme.
                         Row(
                             Modifier.fillMaxWidth().background(
-                                if (isCurrent) MaterialTheme.colorScheme.surfaceContainerHighest
-                                // Over a cover (a cover-led style) the rows are see-through: the solved scrim already guarantees the text.
-                                else if (LocalCoverScrims.current != null) Color.Transparent else MaterialTheme.colorScheme.surface,
+                                when {
+                                    // Lifted by a drag: opaque, so it does not show the rows it passes over.
+                                    dragging -> baseColorScheme().surfaceContainerHighest
+                                    isCurrent -> MaterialTheme.colorScheme.surfaceContainerHighest
+                                    // Over a cover (a cover-led style) the rows are see-through: the solved scrim already guarantees the text.
+                                    LocalCoverScrims.current != null -> Color.Transparent
+                                    else -> MaterialTheme.colorScheme.surface
+                                },
                             ),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {

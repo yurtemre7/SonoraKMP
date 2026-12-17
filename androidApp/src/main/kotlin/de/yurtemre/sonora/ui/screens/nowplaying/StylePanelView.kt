@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import de.yurtemre.sonora.playback.api.PlayerUiState
 import de.yurtemre.sonora.shared.model.NowPlayingStyle
 import de.yurtemre.sonora.shared.model.Song
+import de.yurtemre.sonora.shared.model.TitleStyle
 import de.yurtemre.sonora.ui.components.displayArtist
 import de.yurtemre.sonora.ui.components.displayTitle
 
@@ -51,19 +52,14 @@ internal fun StylePanelView(
     visualizer: (@Composable () -> Unit)?,
     sleepTimerActive: Boolean,
     mfxActive: Boolean,
+    titleStyle: TitleStyle,
     panel: @Composable () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val header: @Composable () -> Unit = {
         if (style == NowPlayingStyle.Minimalist) {
-            Text(
-                song.displayTitle(),
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.fillMaxWidth(),
-            )
+            val ts = titleStyle.resolved()
+            Spine(song.displayTitle(), Modifier.fillMaxWidth(), horizontal = true, style = ts, centered = !ts.usesSpine)
             Text(
                 displayArtist(song.artist),
                 style = MaterialTheme.typography.titleMedium,
@@ -101,6 +97,7 @@ internal fun StylePanelView(
             Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
                 header()
                 Box(Modifier.weight(1f).fillMaxWidth()) { panel() }
+                Spacer(Modifier.height(16.dp))
                 controls()
             }
         }
