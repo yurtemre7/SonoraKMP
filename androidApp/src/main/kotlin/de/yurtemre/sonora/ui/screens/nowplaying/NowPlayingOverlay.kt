@@ -1,8 +1,9 @@
 package de.yurtemre.sonora.ui.screens.nowplaying
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -167,29 +168,21 @@ fun NowPlayingOverlay(
         ) {
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
         // Cover-led styles (Poster, Cinema, Magazine, Spotlight, Split tone, Polaroid) paint the cover behind the header and controls, which follow the app theme.
-        // The Lyrics, Up next and Related views keep that cover as a full-bleed Poster under one solved scrim (text can be anywhere).
+        // The Lyrics, Up next and Related views keep the style's own cover layer (the same one as the player) under one more veil
+        // in the theme surface colour, solved so text reaches 4.5:1 over everything the layer shows; the veil fades in and out.
         val panel = view != NowPlayingView.Player
-        val landscape = maxWidth > maxHeight
-        val coverMode = when {
-            song == null -> CoverMode.None
-            panel -> panelCoverMode(style, landscape)
-            else -> coverMode(style, landscape)
-        }
-        // A new cover layer (player to panel, or another style's layer) fades in over the old one, which stays fully drawn until it is done: no flash of a re-decoded cover, no snap of the scrim.
+        val coverMode = if (song == null) CoverMode.None else coverMode(style, maxWidth > maxHeight)
+        if (song != null && coverMode != CoverMode.None) CoverLayer(song, coverMode, isPlaying = state.isPlaying)
+        val scrims = if (panel) rememberPanelScrims(song, coverMode, maxWidth.value, maxHeight.value)
+        else rememberCoverScrims(song, coverMode, maxWidth.value, maxHeight.value)
         val reduceMotion = de.yurtemre.sonora.ui.theme.LocalReduceMotion.current
-        androidx.compose.animation.AnimatedContent(
-            targetState = coverMode to panel,
-            modifier = Modifier.fillMaxSize(),
-            transitionSpec = {
-                val enter = if (reduceMotion) androidx.compose.animation.EnterTransition.None
-                else androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(de.yurtemre.sonora.ui.theme.ColorTransitionMillis))
-                enter togetherWith androidx.compose.animation.ExitTransition.None
-            },
-            label = "coverLayer",
-        ) { (layerMode, layerPanel) ->
-            if (song != null && layerMode != CoverMode.None) CoverLayer(song, layerMode, isPlaying = state.isPlaying, fullView = layerPanel)
-        }
-        val scrims = rememberCoverScrims(song, coverMode, maxWidth.value, maxHeight.value, fullView = panel)
+        val veil by androidx.compose.animation.core.animateFloatAsState(
+            targetValue = if (panel && coverMode != CoverMode.None) scrims.bottomPeak else 0f,
+            animationSpec = if (reduceMotion) androidx.compose.animation.core.snap()
+            else androidx.compose.animation.core.tween(de.yurtemre.sonora.ui.theme.ColorTransitionMillis, easing = de.yurtemre.sonora.ui.theme.EmphasizedEasing),
+            label = "panelVeil",
+        )
+        if (veil > 0f) Box(Modifier.fillMaxSize().background(androidx.compose.material3.MaterialTheme.colorScheme.surface.copy(alpha = veil)))
         CoverSystemBars(fillsWindow && coverMode != CoverMode.None, scrims.darkStatusIcons, scrims.darkNavIcons)
         OnCoverTheme(coverMode != CoverMode.None, scrims) {
         Column(Modifier.fillMaxSize().then(dragModifier).safeDrawingPadding()) {

@@ -16,7 +16,16 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -31,10 +40,12 @@ import de.yurtemre.sonora.ui.components.displayTitle
 internal val NowPlayingStyle.hasOwnPanelLayout: Boolean
     get() = isCoverLed || this == NowPlayingStyle.Minimalist
 
+private const val PANEL_FADE_MILLIS = 250
+
 /**
  * The Lyrics, Up next and Related panels of the cover-led styles and Minimalist, so the style chosen in Appearance
- * stays recognisable there. The cover-led styles keep their cover behind everything (painted by the overlay as a
- * full-bleed Poster under a solved scrim, see [panelCoverMode]) and this lays the panel and the controls over it;
+ * stays recognisable there. The cover-led styles keep their own cover layer behind everything (the same [CoverMode] as
+ * the player, painted by the overlay under one solved veil, see [rememberPanelScrims]) and this lays the panel and the controls over it;
  * Minimalist leads with its one-line title and artist. In landscape the panel takes the left half and the controls
  * scroll on the right, so nothing leaves the safe area; the view switcher stays so the player is one tap away.
  */
@@ -80,10 +91,20 @@ internal fun StylePanelView(
         }
         Spacer(Modifier.height(16.dp))
     }
+    // The panel fades in (about a quarter of a second, none with reduce motion); the cover behind it never moves.
+    val reduce = de.yurtemre.sonora.ui.theme.LocalReduceMotion.current
+    var shown by remember(view) { mutableStateOf(reduce) }
+    LaunchedEffect(view) { shown = true }
+    val panelAlpha by animateFloatAsState(
+        if (shown) 1f else 0f,
+        if (reduce) snap() else tween(PANEL_FADE_MILLIS),
+        label = "panelFade",
+    )
+    val fading: @Composable () -> Unit = { Box(Modifier.fillMaxSize().graphicsLayer { alpha = panelAlpha }) { panel() } }
     BoxWithConstraints(modifier.fillMaxSize()) {
         if (maxWidth > maxHeight) {
             Row(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-                Box(Modifier.weight(1f).fillMaxHeight()) { panel() }
+                Box(Modifier.weight(1f).fillMaxHeight()) { fading() }
                 Spacer(Modifier.width(16.dp))
                 Column(
                     Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),
@@ -96,7 +117,7 @@ internal fun StylePanelView(
         } else {
             Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
                 header()
-                Box(Modifier.weight(1f).fillMaxWidth()) { panel() }
+                Box(Modifier.weight(1f).fillMaxWidth()) { fading() }
                 Spacer(Modifier.height(16.dp))
                 controls()
             }
