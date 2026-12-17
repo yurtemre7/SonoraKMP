@@ -1,6 +1,8 @@
 package de.yurtemre.sonora.theme
 
+import android.app.UiModeManager
 import android.content.Context
+import android.os.Build
 import androidx.appcompat.app.AppCompatDelegate
 import de.yurtemre.sonora.shared.model.ThemeModeSetting
 
@@ -34,12 +36,28 @@ object NightModeSync {
     fun read(context: Context): ThemeModeSetting =
         ThemeModeSetting.fromStorage(context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getString(KEY, null))
 
-    /** Applies [mode] to AppCompat; activities recreate only when the resolved night mode actually changes. */
-    fun apply(mode: ThemeModeSetting) {
+    /** The platform per-app night mode (API 31+) for a setting. */
+    fun toUiModeNight(mode: ThemeModeSetting): Int = when (mode) {
+        ThemeModeSetting.Light -> UiModeManager.MODE_NIGHT_NO
+        ThemeModeSetting.Dark -> UiModeManager.MODE_NIGHT_YES
+        ThemeModeSetting.System -> UiModeManager.MODE_NIGHT_AUTO
+    }
+
+    /**
+     * Applies [mode] to AppCompat (activities recreate only when the resolved night mode actually changes) and, on
+     * API 31+, to the platform per-app night mode, which the system persists and uses for the next cold-start splash
+     * (the system draws it before our process starts).
+     */
+    fun apply(context: Context, mode: ThemeModeSetting) {
         val night = toNightMode(mode)
         if (AppCompatDelegate.getDefaultNightMode() != night) AppCompatDelegate.setDefaultNightMode(night)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            runCatching {
+                context.getSystemService(UiModeManager::class.java)?.setApplicationNightMode(toUiModeNight(mode))
+            }
+        }
     }
 
     /** Called first thing in `Application.onCreate`, before any activity exists. */
-    fun applyFromMirror(context: Context) = apply(read(context))
+    fun applyFromMirror(context: Context) = apply(context, read(context))
 }

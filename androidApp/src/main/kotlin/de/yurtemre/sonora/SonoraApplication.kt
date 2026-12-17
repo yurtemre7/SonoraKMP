@@ -91,7 +91,7 @@ class SonoraApplication : Application(), SingletonImageLoader.Factory {
         CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).launch {
             settings.settings.map { it.themeMode }.distinctUntilChanged().collect { mode ->
                 NightModeSync.write(this@SonoraApplication, mode)
-                NightModeSync.apply(mode)
+                NightModeSync.apply(this@SonoraApplication, mode)
             }
         }
         CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
