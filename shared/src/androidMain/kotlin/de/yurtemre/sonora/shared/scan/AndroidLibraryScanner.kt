@@ -180,10 +180,9 @@ class AndroidLibraryScanner(
 
     /** Embedded art is stored per song id: carry it over when the id changes so the next scan's prune keeps it. */
     private fun moveEmbeddedArt(old: Song, new: Song): Song {
-        val from = directoryScanner.embeddedArtFile(old.id)
-        if (old.artworkPath != from.absolutePath) return new
-        val to = directoryScanner.embeddedArtFile(new.id)
-        return if (runCatching { from.renameTo(to) }.getOrDefault(false)) new.copy(artworkPath = to.absolutePath) else new.copy(artworkPath = null)
+        val from = old.artworkPath ?: return new
+        if (File(from).parentFile != directoryScanner.artStore.dir) return new
+        return new.copy(artworkPath = directoryScanner.artStore.reassign(from, old.id, new.id))
     }
 
     /** Background half of a scan (see [LibraryScanner.enrich]): no per-song work blocks the UI result. */
@@ -233,6 +232,8 @@ class AndroidLibraryScanner(
                 onProgress(BackgroundWork.Stage.Indexing, 1, 1) // closes the indeterminate stage
                 built
             }
+            // After the commit (enrichment only starts then): the referenced paths come from the committed rows.
+            runCatching { directoryScanner.artStore.prune(songs.mapNotNullTo(HashSet()) { it.artworkPath }) }
             val albumSongs = songs.filter { (it.albumId ?: 0) > 0 }.groupBy { it.albumId!! }
             if (albumSongs.isNotEmpty()) {
                 val sources = albumSongs.mapValues { (_, s) -> s.first().let { ArtworkCache.Source(it.filePath, it.id) } }
