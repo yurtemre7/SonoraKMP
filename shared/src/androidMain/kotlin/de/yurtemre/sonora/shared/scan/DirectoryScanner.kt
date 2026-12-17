@@ -15,9 +15,8 @@ data class DirectoryScanResult(val songs: List<Song>, val reparsedCount: Int)
  * queries) when [treeUri] is given, else / additionally `java.io.File`. Blocking; call on IO. Never throws.
  */
 class DirectoryScanner(private val context: Context) {
-    private val artDir: File get() = File(context.filesDir, "embedded_art").apply { mkdirs() }
-
-    fun embeddedArtFile(songId: Long) = File(artDir, "$songId.jpg")
+    /** Covers of the songs found here: `embedded_art/<songId>.<stamp>.jpg`, a new name whenever the picture changes. */
+    val artStore = EmbeddedArtStore(File(context.filesDir, "embedded_art"))
 
     private class Listing {
         val audio = LinkedHashMap<String, TreeFile?>() // path → SAF entry (null when found via File)
@@ -80,7 +79,7 @@ class DirectoryScanner(private val context: Context) {
             reparsed++
         }
         val kept = if (filter.minDurationMs > 0) out.filter { !filter.tooShort(it.durationMs) } else out
-        pruneArt(kept.mapTo(HashSet()) { it.id })
+        artStore.prune(kept.mapTo(HashSet()) { it.id }, kept.mapNotNullTo(HashSet()) { it.artworkPath })
         return DirectoryScanResult(kept, reparsed)
     }
 
@@ -130,9 +129,8 @@ class DirectoryScanner(private val context: Context) {
         val album = tags.album?.takeIf { !Placeholders.isUnknownAlbum(it) } ?: parentName
         val track = tags.trackNumber ?: TRACK_RE.find(name)?.groupValues?.get(1)?.toIntOrNull()
 
-        val art = tags.picture?.let { bytes ->
-            try { embeddedArtFile(id).apply { writeBytes(bytes) }.absolutePath } catch (e: Exception) { null }
-        } ?: run { embeddedArtFile(id).delete(); covers[parentDir] ?: covers[grandDir] }
+        val art = tags.picture?.let { artStore.write(id, it) }
+            ?: run { artStore.release(id); covers[parentDir] ?: covers[grandDir] }
 
         return Song(
             id = id, title = title, artist = artist.orEmpty(), album = album, durationMs = tags.durationMs ?: 0L,
@@ -149,16 +147,6 @@ class DirectoryScanner(private val context: Context) {
         context.contentResolver.openInputStream(uri)?.use { i -> t.outputStream().use { i.copyTo(it) } } ?: run { t.delete(); return null }
         t
     } catch (e: Exception) { null }
-
-    /** FIX D-21: delete embedded art of songs no longer in the library. */
-    private fun pruneArt(keep: Set<Long>) {
-        try {
-            artDir.listFiles()?.forEach { f ->
-                val id = f.name.removeSuffix(".jpg").toLongOrNull()
-                if (id == null || id !in keep) f.delete()
-            }
-        } catch (e: Exception) {}
-    }
 
     companion object {
         /** One identity for the storage aliases of a file (`/sdcard`, `/storage/self/primary`, `/storage/emulated/0`). */

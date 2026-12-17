@@ -180,10 +180,9 @@ class AndroidLibraryScanner(
 
     /** Embedded art is stored per song id: carry it over when the id changes so the next scan's prune keeps it. */
     private fun moveEmbeddedArt(old: Song, new: Song): Song {
-        val from = directoryScanner.embeddedArtFile(old.id)
-        if (old.artworkPath != from.absolutePath) return new
-        val to = directoryScanner.embeddedArtFile(new.id)
-        return if (runCatching { from.renameTo(to) }.getOrDefault(false)) new.copy(artworkPath = to.absolutePath) else new.copy(artworkPath = null)
+        val from = old.artworkPath ?: return new
+        if (File(from).parentFile != directoryScanner.artStore.dir) return new
+        return new.copy(artworkPath = directoryScanner.artStore.reassign(from, old.id, new.id))
     }
 
     /** Background half of a scan (see [LibraryScanner.enrich]): no per-song work blocks the UI result. */
