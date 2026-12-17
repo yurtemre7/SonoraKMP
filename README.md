@@ -27,7 +27,7 @@ components. See [docs/DESIGN.md](docs/DESIGN.md).
 
 **Library**
 - Plays the music on your device (MediaStore), or a folder you pick; exclude folders, short tracks and `.nomedia` folders
-- Songs, albums, artists and playlists, with search and per-tab sorting; pinch to zoom the album grid, sort albums by
+- Songs, albums, artists and playlists, with search and per-tab sorting; pinch to zoom the album grid and artist grid, sort albums by
   cover colour (Colour crate) and a folder browser
 - Folder browser with rename, move and delete for songs (multi-select too): deletes go to an app trash with Undo and
   a 30-day *Recently deleted* list, and favorites, playlists, ratings, stats, cue points and liner notes follow the

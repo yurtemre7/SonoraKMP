@@ -62,6 +62,10 @@ class SettingsTest {
             check("homeLayout", HomeLayout.default.reversed().mapIndexed { i, st -> st.copy(visible = i % 2 == 0) }, ::setHomeLayout) { it.homeLayout }
             check("gridColumns", 4, ::setGridColumns) { it.gridColumns }
             setGridColumns(9); assertEquals(5, settings.first().gridColumns, "grid clamp")
+            assertEquals(0, settings.first().artistGridColumns, "artist grid defaults to the list")
+            check("artistGridColumns", 3, ::setArtistGridColumns) { it.artistGridColumns }
+            setArtistGridColumns(9); assertEquals(5, settings.first().artistGridColumns, "artist grid clamp")
+            setArtistGridColumns(0); assertEquals(0, settings.first().artistGridColumns, "artist grid list")
             check("keepPlayingOnClose", true, ::setKeepPlayingOnClose) { it.keepPlayingOnClose }
             check("restoreLastPlayedSong", false, ::setRestoreLastPlayedSong) { it.restoreLastPlayedSong }
             check("replayGainMode", ReplayGainMode.entries.last(), ::setReplayGainMode) { it.replayGainMode }

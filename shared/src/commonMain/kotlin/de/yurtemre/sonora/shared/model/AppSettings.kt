@@ -42,6 +42,8 @@ data class AppSettings(
     val homeLayout: List<HomeSectionState> = HomeLayout.default,
     /** Album grid columns set by pinching (2..5), 0 = automatic (KMP-only key `grid_columns`, per device, not in backups). */
     val gridColumns: Int = 0,
+    /** Artists tab: 0 = the plain list (default), 2..5 = pinch grid columns (KMP-only key `artist_grid_columns`, per device, not in backups). */
+    val artistGridColumns: Int = 0,
     val keepPlayingOnClose: Boolean = false,
     val restoreLastPlayedSong: Boolean = true,
     /** Songs at least this many minutes long resume where they were left; 0 = never (native-only, not in backups). */

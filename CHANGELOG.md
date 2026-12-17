@@ -6,6 +6,7 @@ All notable changes to SonoraKMP. Generated from Conventional Commits.
 
 ### Features
 
+- **library:** Pinch to zoom the Artists tab: spread or pinch to switch between the list and a 2 to 5 column artist grid (remembered per device, the list stays the default), with accessibility actions as an alternative to the gesture
 - **lyrics:** Remove bad lyrics per song: a ⋮ menu in the lyrics view deletes a fetched LRCLIB copy or hides embedded and sidecar lyrics in the app (your music files are never changed), with Undo, *Show original lyrics* and *Settings › Library › Restore hidden lyrics*; lyrics that are only an instrumental note such as "纯音乐，请欣赏" or only credits are treated as no lyrics automatically, so *Get lyrics* is offered instead
 - **ui:** Less cramped top bars: the Library header keeps only Favorites and a new ⋮ menu (Recently played, Genres & decades, Folders, Settings), the Now Playing bar keeps only the collapse button, active badges and one ⋮ menu (Song info, Driving mode, A-B loop, Jam); the library stats line never wraps (compact total time), and both menus are opaque rounded cards in the real app theme, also over cover-led styles
 - **library:** Batch lyrics fetching from LRCLIB in *Settings › Library* (opt-in, respects the *Online features › Lyrics* gate and 1 req/s rate limit, runs in the background while navigating away, with live progress and a Stop button)

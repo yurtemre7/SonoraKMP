@@ -54,4 +54,8 @@
     <string name="library_artist_all_songs">すべての曲</string>
     <string name="library_cd_favorite_album">お気に入りのアルバム</string>
     <string name="library_cd_favorite_artist">お気に入りのアーティスト</string>
+    <string name="library_artists_zoom_in">アーティストのタイルを大きくする</string>
+    <string name="library_artists_zoom_out">アーティストのタイルを小さくする</string>
+    <string name="library_artists_layout_list">リスト</string>
+    <string name="library_artists_layout_columns">%1$d 列</string>
 </resources>

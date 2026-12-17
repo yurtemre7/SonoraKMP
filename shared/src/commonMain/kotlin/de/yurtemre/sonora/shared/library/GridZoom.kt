@@ -31,4 +31,26 @@ object GridZoom {
 
     /** True once [scale] is far enough from 1 to count as a step (the gesture then resets its accumulator). */
     fun isStep(scale: Float): Boolean = scale >= ZOOM_IN_THRESHOLD || scale <= ZOOM_OUT_THRESHOLD
+
+    // ---- Lists that can become grids (Artists): the stored value is LIST (0, the default) or 2..5 columns. ----
+
+    /** Stored value meaning "the plain list", the look before the Artists grid existed. */
+    const val LIST = 0
+
+    /** A stored list-or-grid value: [LIST] stays the list, anything else is clamped to [MIN]..[MAX]. */
+    fun normalizeListOrGrid(stored: Int?): Int = if (stored == null || stored == LIST) LIST else clamp(stored)
+
+    /**
+     * Like [step] but one level beyond [MIN] is the list: spreading from 2 columns (or from the list) stays or goes
+     * to the list, and pinching in from the list gives [MIN] columns.
+     */
+    fun stepListOrGrid(current: Int, scale: Float): Int {
+        val level = if (current == LIST) MIN - 1 else clamp(current) // the list sits one step "bigger" than MIN
+        val next = when {
+            scale >= ZOOM_IN_THRESHOLD -> level - 1
+            scale <= ZOOM_OUT_THRESHOLD -> level + 1
+            else -> level
+        }.coerceIn(MIN - 1, MAX)
+        return if (next < MIN) LIST else next
+    }
 }
