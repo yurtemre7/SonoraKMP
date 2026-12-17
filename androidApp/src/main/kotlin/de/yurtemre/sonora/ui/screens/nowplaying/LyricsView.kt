@@ -72,7 +72,17 @@ import de.yurtemre.sonora.shared.model.LyricLine
 import de.yurtemre.sonora.shared.model.Lyrics
 import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.shared.scan.FetchedLyricsStore
-import de.yurtemre.sonora.shared.scan.LyricsLocator
+import de.yurtemre.sonora.shared.db.SongDao
+import de.yurtemre.sonora.shared.scan.LyricsResolver
+import de.yurtemre.sonora.ui.components.AppDropdownMenu
+import de.yurtemre.sonora.ui.components.AppMenuItem
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.ui.platform.LocalResources
 import de.yurtemre.sonora.ui.components.EmptyState
 import de.yurtemre.sonora.ui.theme.LocalReduceMotion
 import kotlinx.coroutines.Dispatchers
@@ -101,8 +111,13 @@ fun LyricsView(
     onSeek: (Long) -> Unit,
     modifier: Modifier = Modifier,
     onOpenOnlineSettings: () -> Unit = {},
+    snackbarHostState: SnackbarHostState? = null,
 ) {
     val store = koinInject<FetchedLyricsStore>()
+    val resolver = koinInject<LyricsResolver>()
+    val songDao = koinInject<SongDao>()
+    val context = LocalContext.current
+    val res = LocalResources.current
     val settingsRepo = koinInject<de.yurtemre.sonora.shared.settings.SettingsRepository>()
     val offsetMs by remember(song.filePath) { settingsRepo.lyricsOffset(song.filePath) }
         .collectAsStateWithLifecycle(0L)
@@ -111,29 +126,70 @@ fun LyricsView(
     var reload by remember { mutableIntStateOf(0) }
     val load by produceState<LyricsLoad>(LyricsLoad.Loading, song.id, song.filePath, reload) {
         value = LyricsLoad.Loading
-        // The user's own sidecar/embedded lyrics win over a copy fetched from LRCLIB.
+        // One resolver decides: the song's own lyrics (unless hidden or a placeholder), then a fetched LRCLIB copy.
         value = withContext(Dispatchers.IO) {
             runCatching {
-                LyricsLocator.load(song.filePath)?.let { LyricsLoad.Loaded(it, fromLrclib = false) }
-                    ?: store.load(song.filePath)?.let { LyricsLoad.Loaded(it, fromLrclib = true) }
-                    ?: LyricsLoad.None
+                resolver.load(song.filePath)?.let { LyricsLoad.Loaded(it.lyrics, it.fromLrclib) } ?: LyricsLoad.None
             }.getOrDefault(LyricsLoad.None)
+        }
+    }
+    val hiddenOriginal by produceState(false, song.filePath, reload) {
+        value = withContext(Dispatchers.IO) { resolver.isHidden(song.filePath) }
+    }
+    val removedLabel = res.getString(R.string.lyrics_removed)
+    val undoLabel = res.getString(R.string.lyrics_removed_undo)
+    // Keeps the has-lyrics flag (Search filter, ledger, batch fetch) in step with what the view shows.
+    suspend fun syncFlag() = withContext(Dispatchers.IO) {
+        if (song.id > 0L) songDao.updateHasLyrics(listOf(song.id), resolver.hasLyricsFlag(song.filePath))
+    }
+    val removeLyrics: () -> Unit = {
+        offsetScope.launch {
+            val removal = withContext(Dispatchers.IO) { resolver.remove(song.filePath) }
+            syncFlag()
+            reload++
+            if (removal != null) {
+                val host = snackbarHostState
+                if (host == null) Toast.makeText(context, removedLabel, Toast.LENGTH_SHORT).show()
+                else {
+                    host.currentSnackbarData?.dismiss()
+                    val result = host.showSnackbar(removedLabel, actionLabel = undoLabel, withDismissAction = true)
+                    if (result == SnackbarResult.ActionPerformed) {
+                        withContext(Dispatchers.IO) { resolver.undo(removal) }
+                        syncFlag()
+                        reload++
+                    }
+                }
+            }
+        }
+    }
+    val showOriginal: () -> Unit = {
+        offsetScope.launch {
+            withContext(Dispatchers.IO) { resolver.showOriginal(song.filePath) }
+            syncFlag()
+            reload++
         }
     }
     when (val l = load) {
         LyricsLoad.Loading -> Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) { LoadingIndicator() }
-        LyricsLoad.None -> GetLyricsEmpty(song, store, { reload++ }, onOpenOnlineSettings, modifier.fillMaxSize())
-        is LyricsLoad.Loaded -> Column(modifier.fillMaxSize()) {
-            if (l.lyrics.isSynchronized) {
-                LyricsOffsetBar(
-                    offsetMs = offsetMs,
-                    expanded = showOffsetBar,
-                    onToggle = { showOffsetBar = !showOffsetBar },
-                    onAdjust = { next ->
-                        offsetScope.launch { settingsRepo.setLyricsOffset(song.filePath, next) }
-                    },
-                )
+        LyricsLoad.None -> Box(modifier.fillMaxSize()) {
+            GetLyricsEmpty(song, store, { reload++ }, onOpenOnlineSettings, Modifier.fillMaxSize())
+            if (hiddenOriginal) Box(Modifier.align(Alignment.TopEnd).padding(horizontal = 8.dp)) {
+                LyricsMenu(canRemove = false, canShowOriginal = true, onRemove = removeLyrics, onShowOriginal = showOriginal)
             }
+        }
+        is LyricsLoad.Loaded -> Column(modifier.fillMaxSize()) {
+            LyricsOffsetBar(
+                offsetMs = offsetMs,
+                showOffset = l.lyrics.isSynchronized,
+                expanded = showOffsetBar,
+                onToggle = { showOffsetBar = !showOffsetBar },
+                onAdjust = { next ->
+                    offsetScope.launch { settingsRepo.setLyricsOffset(song.filePath, next) }
+                },
+                menu = {
+                    LyricsMenu(canRemove = true, canShowOriginal = hiddenOriginal, onRemove = removeLyrics, onShowOriginal = showOriginal)
+                },
+            )
             Box(Modifier.weight(1f)) {
                 androidx.compose.runtime.key(song.id, song.filePath) {
                     if (l.lyrics.isSynchronized) SyncedLyrics(
@@ -160,26 +216,31 @@ fun LyricsView(
 @Composable
 private fun LyricsOffsetBar(
     offsetMs: Long,
+    showOffset: Boolean,
     expanded: Boolean,
     onToggle: () -> Unit,
     onAdjust: (Long) -> Unit,
+    menu: @Composable () -> Unit,
 ) {
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
         horizontalAlignment = Alignment.End,
     ) {
-        androidx.compose.material3.AssistChip(
-            onClick = onToggle,
-            label = {
-                Text(
-                    stringResource(
-                        R.string.lyrics_offset_pill,
-                        de.yurtemre.sonora.shared.lyrics.LyricsOffset.formatTenths(offsetMs),
-                    ),
-                )
-            },
-        )
-        if (expanded) {
+        androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
+            if (showOffset) androidx.compose.material3.AssistChip(
+                onClick = onToggle,
+                label = {
+                    Text(
+                        stringResource(
+                            R.string.lyrics_offset_pill,
+                            de.yurtemre.sonora.shared.lyrics.LyricsOffset.formatTenths(offsetMs),
+                        ),
+                    )
+                },
+            )
+            menu()
+        }
+        if (showOffset && expanded) {
             androidx.compose.foundation.layout.Row(
                 Modifier.fillMaxWidth().padding(top = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
@@ -202,6 +263,20 @@ private fun LyricsOffsetBar(
                     onClick = { onAdjust(offsetMs + de.yurtemre.sonora.shared.lyrics.LyricsOffset.STEP_LARGE_MS) },
                 ) { Text(stringResource(R.string.lyrics_offset_plus_large)) }
             }
+        }
+    }
+}
+
+/** Overflow menu of the lyrics view: remove the lyrics (never touches the music files) or bring hidden originals back. */
+@Composable
+private fun LyricsMenu(canRemove: Boolean, canShowOriginal: Boolean, onRemove: () -> Unit, onShowOriginal: () -> Unit) {
+    if (!canRemove && !canShowOriginal) return
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.lyrics_menu_more)) }
+        AppDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            if (canRemove) AppMenuItem(Icons.Rounded.Delete, stringResource(R.string.lyrics_remove), { open = false; onRemove() })
+            if (canShowOriginal) AppMenuItem(Icons.Rounded.Visibility, stringResource(R.string.lyrics_show_original), { open = false; onShowOriginal() })
         }
     }
 }

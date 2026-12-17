@@ -24,6 +24,18 @@ class FetchedLyricsStore(private val dir: File) {
         }
     }
 
+    /** The stored `.lrc` text as saved (for an Undo after [delete]); null if none. */
+    fun readText(songPath: String): String? = try {
+        file(songPath).takeIf { it.isFile }?.readText()
+    } catch (e: Exception) {
+        null
+    }
+
+    /** Removes the fetched copy (app-private only; never touches the user's files). */
+    fun delete(songPath: String) {
+        file(songPath).delete()
+    }
+
     fun load(songPath: String): Lyrics? = try {
         file(songPath).takeIf { it.isFile }?.readText()?.let { LyricsParser.parse(it) }
     } catch (e: Exception) {

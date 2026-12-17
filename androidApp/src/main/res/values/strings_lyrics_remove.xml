@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lyrics_menu_more">Lyrics options</string>
+    <string name="lyrics_remove">Remove lyrics</string>
+    <string name="lyrics_show_original">Show original lyrics</string>
+    <string name="lyrics_removed">Lyrics removed</string>
+    <string name="lyrics_removed_undo">Undo</string>
+    <string name="settings_lyrics_restore_title">Restore hidden lyrics</string>
+    <string name="settings_lyrics_restore_none">No lyrics are hidden</string>
+    <string name="settings_lyrics_restore_done">Hidden lyrics restored</string>
+    <plurals name="settings_lyrics_restore_count">
+        <item quantity="one">Lyrics hidden for %1$d song</item>
+        <item quantity="other">Lyrics hidden for %1$d songs</item>
+    </plurals>
+</resources>

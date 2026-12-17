@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lyrics_menu_more">Söz seçenekleri</string>
+    <string name="lyrics_remove">Sözleri kaldır</string>
+    <string name="lyrics_show_original">Özgün sözleri göster</string>
+    <string name="lyrics_removed">Sözler kaldırıldı</string>
+    <string name="lyrics_removed_undo">Geri al</string>
+    <string name="settings_lyrics_restore_title">Gizlenen sözleri geri yükle</string>
+    <string name="settings_lyrics_restore_none">Gizlenen söz yok</string>
+    <string name="settings_lyrics_restore_done">Gizlenen sözler geri yüklendi</string>
+    <plurals name="settings_lyrics_restore_count">
+        <item quantity="one">%1$d şarkının sözleri gizli</item>
+        <item quantity="other">%1$d şarkının sözleri gizli</item>
+    </plurals>
+</resources>

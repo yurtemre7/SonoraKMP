@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lyrics_menu_more">歌詞のオプション</string>
+    <string name="lyrics_remove">歌詞を削除</string>
+    <string name="lyrics_show_original">元の歌詞を表示</string>
+    <string name="lyrics_removed">歌詞を削除しました</string>
+    <string name="lyrics_removed_undo">元に戻す</string>
+    <string name="settings_lyrics_restore_title">非表示にした歌詞を復元</string>
+    <string name="settings_lyrics_restore_none">非表示の歌詞はありません</string>
+    <string name="settings_lyrics_restore_done">非表示にした歌詞を復元しました</string>
+    <plurals name="settings_lyrics_restore_count">
+        <item quantity="other">%1$d曲の歌詞を非表示にしています</item>
+    </plurals>
+</resources>

@@ -286,6 +286,7 @@ fun NowPlayingOverlay(
                     LyricsView(
                         song, { positionState.value }, { if (guest == null) vm.seekTo(it) }, Modifier.fillMaxSize(),
                         onOpenOnlineSettings = { onJam(de.yurtemre.sonora.ui.navigation.SettingsOnline) }, // onJam = shell navigate
+                        snackbarHostState = snackbarHostState,
                     )
                 },
                 related = {

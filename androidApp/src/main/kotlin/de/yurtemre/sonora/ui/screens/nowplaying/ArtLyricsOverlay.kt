@@ -38,7 +38,6 @@ import androidx.compose.ui.unit.dp
 import de.yurtemre.sonora.R
 import de.yurtemre.sonora.shared.model.Lyrics
 import de.yurtemre.sonora.shared.model.Song
-import de.yurtemre.sonora.shared.scan.LyricsLocator
 import de.yurtemre.sonora.ui.theme.LocalReduceMotion
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -57,11 +56,11 @@ private sealed interface ArtLyricsLoad {
 
 @Composable
 fun ArtLyricsOverlay(song: Song, positionMs: () -> Long, modifier: Modifier = Modifier) {
-    val store = org.koin.compose.koinInject<de.yurtemre.sonora.shared.scan.FetchedLyricsStore>()
+    val resolver = org.koin.compose.koinInject<de.yurtemre.sonora.shared.scan.LyricsResolver>()
     val load by produceState<ArtLyricsLoad>(ArtLyricsLoad.Loading, song.id, song.filePath) {
         value = ArtLyricsLoad.Loading
         val loaded = withContext(Dispatchers.IO) {
-            runCatching { LyricsLocator.load(song.filePath) ?: store.load(song.filePath) }.getOrNull()
+            runCatching { resolver.load(song.filePath)?.lyrics }.getOrNull()
         }
         value = if (loaded == null) ArtLyricsLoad.None else ArtLyricsLoad.Loaded(loaded)
     }

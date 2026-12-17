@@ -277,6 +277,7 @@ fun SettingsLibraryRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {}) 
                 onOpenOnlineSettings = { onNavigate(SettingsOnline) },
             )
         }
+        item(key = "hidden_lyrics") { HiddenLyricsRow(songs) }
         item(key = "trash") {
             SettingsRow(
                 stringResource(R.string.fileops_trash_title), icon = Icons.Rounded.RestoreFromTrash,
