@@ -39,6 +39,7 @@ class AndroidLibraryScanner(
     private val resolver: ContentResolver = context.contentResolver,
     private val filesDir: File = context.filesDir,
     private val fetchedLyricsStore: FetchedLyricsStore = FetchedLyricsStore(File(filesDir, "lyrics")),
+    private val hiddenLyricsStore: HiddenLyricsStore = HiddenLyricsStore(File(filesDir, "lyrics-hidden.txt")),
 ) : LibraryScanner {
 
     private val mediaStore = MediaStoreScanner(resolver)
@@ -253,8 +254,9 @@ class AndroidLibraryScanner(
             onPart(EnrichmentPart.ArtworkFinished) // ends the Artwork stage whether the loop completed or ran out of time
             val index = indexJob.await()
             val lyrics = HashSet<String>()
+            val hiddenLyrics = hiddenLyricsStore.all()
             songs.forEachIndexed { i, s ->
-                if (LyricsLocator.hasLyrics(s.filePath, index) || fetchedLyricsStore.has(s.filePath)) {
+                if (LyricsResolver.hasLyrics(s.filePath, fetchedLyricsStore, s.filePath in hiddenLyrics, index)) {
                     lyrics += s.filePath
                 }
                 onProgress(BackgroundWork.Stage.Lyrics, i + 1, songs.size)

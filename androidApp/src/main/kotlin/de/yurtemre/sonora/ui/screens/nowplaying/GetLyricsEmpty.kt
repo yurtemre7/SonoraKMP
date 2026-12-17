@@ -23,6 +23,7 @@ import de.yurtemre.sonora.R
 import de.yurtemre.sonora.shared.db.SongDao
 import de.yurtemre.sonora.shared.lyrics.LrclibClient
 import de.yurtemre.sonora.shared.lyrics.LrclibResult
+import de.yurtemre.sonora.shared.lyrics.LyricsQuality
 import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.shared.net.OnlineFeature
 import de.yurtemre.sonora.shared.net.allowsOnline
@@ -79,7 +80,9 @@ fun GetLyricsEmpty(
                             scope.launch {
                                 val result = client.find(song.title, song.artist, song.album, ((song.durationMs + 500) / 1000).toInt())
                                 state = when (result) {
-                                    is LrclibResult.Found -> {
+                                    is LrclibResult.Found -> if (LyricsQuality.isPlaceholderText(result.text)) {
+                                        FetchState.NotFound // an "instrumental" note is not lyrics
+                                    } else {
                                         withContext(Dispatchers.IO) {
                                             store.save(song.filePath, result.text)
                                             if (song.id > 0L) songDao.updateHasLyrics(listOf(song.id), true)

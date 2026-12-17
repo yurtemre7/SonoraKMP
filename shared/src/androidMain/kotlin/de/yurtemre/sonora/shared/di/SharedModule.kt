@@ -34,6 +34,8 @@ import de.yurtemre.sonora.shared.lyrics.LrclibClient
 import de.yurtemre.sonora.shared.metadata.MusicBrainzClient
 import de.yurtemre.sonora.shared.net.OnlineClient
 import de.yurtemre.sonora.shared.scan.FetchedLyricsStore
+import de.yurtemre.sonora.shared.scan.HiddenLyricsStore
+import de.yurtemre.sonora.shared.scan.LyricsResolver
 import de.yurtemre.sonora.shared.net.SettingsOnlineGate
 import de.yurtemre.sonora.shared.platform.FileResponseCache
 import de.yurtemre.sonora.shared.update.GitHubReleasesClient
@@ -96,7 +98,9 @@ val sharedModule = module {
     // LRCLIB lyrics live in app-private storage, never next to the music.
     single { FetchedLyricsStore(File(get<Context>().filesDir, "lyrics")) }
 
-    single { AndroidLibraryScanner(get<Context>(), fetchedLyricsStore = get()) }
+    single { HiddenLyricsStore(File(get<Context>().filesDir, "lyrics-hidden.txt")) }
+    single { LyricsResolver(get(), get()) }
+    single { AndroidLibraryScanner(get<Context>(), fetchedLyricsStore = get(), hiddenLyricsStore = get()) }
     single<LibraryScanner> { get<AndroidLibraryScanner>() }
     single<LibraryRepository> {
         val scanner = get<AndroidLibraryScanner>()
@@ -119,7 +123,13 @@ val sharedModule = module {
     single<StatsRepository> { StatsRepositoryImpl(get()) }
     single<PathRemapper> {
         val lyrics = get<FetchedLyricsStore>()
-        PathRemapRepository(get()) { map -> map.forEach { (old, new) -> lyrics.remap(old, new) } }
+        val hiddenLyrics = get<HiddenLyricsStore>()
+        PathRemapRepository(get()) { map ->
+            map.forEach { (old, new) ->
+                lyrics.remap(old, new)
+                hiddenLyrics.remap(old, new)
+            }
+        }
     }
     single<RatingsRepository> { RatingsRepositoryImpl(get()) }
     single<CueRepository> { CueRepositoryImpl(get()) }
