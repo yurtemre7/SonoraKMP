@@ -36,6 +36,28 @@ class CoverStylesTest {
         assertFalse(NowPlayingStyle.Modern.ignoresBackdrop)
         assertFalse(NowPlayingStyle.Gallery.ignoresBackdrop)
     }
+
+    @Test
+    fun panelViewsKeepTheCoverOfEveryCoverLedStyleExceptPortraitGallery() {
+        NowPlayingStyle.entries.filter { it.isCoverLed }.forEach {
+            val portrait = if (it == NowPlayingStyle.Gallery) CoverMode.None else CoverMode.Poster
+            assertEquals(it.name, portrait, panelCoverMode(it, landscape = false))
+            assertEquals(it.name, CoverMode.Poster, panelCoverMode(it, landscape = true))
+        }
+        listOf(NowPlayingStyle.Modern, NowPlayingStyle.Vinyl, NowPlayingStyle.Minimalist).forEach {
+            assertEquals(it.name, CoverMode.None, panelCoverMode(it, landscape = false))
+            assertEquals(it.name, CoverMode.None, panelCoverMode(it, landscape = true))
+        }
+    }
+
+    @Test
+    fun onlyCoverLedStylesAndMinimalistHaveTheirOwnPanelLayout() {
+        NowPlayingStyle.entries.forEach {
+            assertEquals(it.name, it.isCoverLed || it == NowPlayingStyle.Minimalist, it.hasOwnPanelLayout)
+        }
+        assertFalse(NowPlayingStyle.Modern.hasOwnPanelLayout)
+        assertFalse(NowPlayingStyle.Vinyl.hasOwnPanelLayout)
+    }
 }
 
 /** The three theme situations the cover-led styles follow: light, dark and dark with AMOLED. */
@@ -232,6 +254,114 @@ class CoverBandsTest {
         assertEquals(listOf(0xFF000000.toInt()), left)
         val right = CoverBands.bandCovers(halves(), 0.5f, FractionRect(0.6f, 0f, 1f, 1f))
         assertEquals(listOf(0xFFFFFFFF.toInt()), right)
+    }
+
+    private fun grid(cols: Int, rows: Int, vararg argb: Int) =
+        de.yurtemre.sonora.ui.components.backdrop.CoverGrid(cols, rows, argb, 1f)
+
+    @Test
+    fun fullViewCoversKeepEveryExtremeEvenASingleCell() {
+        // One white cell among 15 greys: extremes() would set it aside, the full view must not (a lyric line can land on it).
+        val grey = 0xFF808080.toInt()
+        val white = 0xFFFFFFFF.toInt()
+        val g = grid(4, 4, *IntArray(16) { if (it == 5) white else grey })
+        assertEquals(listOf(grey), CoverBands.bandCovers(g, 1f, FractionRect.FULL))
+        assertEquals(setOf(grey, white), CoverBands.fullViewCovers(g, 1f).toSet())
+        assertEquals(CoverBands.UNKNOWN_COVERS, CoverBands.fullViewCovers(null, 1f))
+    }
+
+    @Test
+    fun fullViewCoversOnlyCountWhatTheCropShows() {
+        // Portrait view of a square cover: the outer columns are cropped away.
+        val black = 0xFF000000.toInt()
+        val white = 0xFFFFFFFF.toInt()
+        val g = grid(4, 1, white, black, black, white)
+        assertEquals(listOf(black), CoverBands.fullViewCovers(g, 0.5f))
+        assertEquals(setOf(black, white), CoverBands.fullViewCovers(g, 1f).toSet())
+    }
+
+    @Test
+    fun fullViewCoversAreEveryDistinctCellNotJustTheLuminanceExtremes() {
+        val a = 0xFF404040.toInt()
+        val blue = 0xFF0000FF.toInt()
+        val c = 0xFFE0E0E0.toInt()
+        val covers = CoverBands.fullViewCovers(grid(3, 3, a, blue, a, c, blue, c, a, blue, c), 1f)
+        assertEquals(3, covers.size)
+        assertEquals(setOf(a, blue, c), covers.toSet())
+    }
+
+    @Test
+    fun aSaturatedMidLuminanceCellStillReachesAa() {
+        // Light theme: with only the luminance extremes (#404040, #E0E0E0) the solved alpha was 0.37, which gives 3.59:1 over pure blue.
+        val a = 0xFF404040.toInt()
+        val blue = 0xFF0000FF.toInt()
+        val c = 0xFFE0E0E0.toInt()
+        val covers = CoverBands.fullViewCovers(grid(3, 1, a, blue, c), 3f)
+        assertTrue(covers.contains(blue))
+        val r = CoverScrimMath.regions(covers, covers, LightTheme.surface, LightTheme.onSurface, LightTheme.onSurfaceVariant)
+        assertTrue(r.reached)
+        for (cover in covers) {
+            assertTrue("${cover.toUInt().toString(16)}", CoverScrimMath.contrastOver(LightTheme.onSurface, LightTheme.surface, r.bottomPeak, cover) >= 4.5)
+        }
+        assertTrue(CoverScrimMath.contrastOver(LightTheme.onSurface, LightTheme.surface, 0.37f, blue) < 4.5)
+    }
+
+    @Test
+    fun translationLinesOverACoverUseTheSolvedSecondaryColourOpaque() {
+        val variant = androidx.compose.ui.graphics.Color(0xFF49454F)
+        val line = androidx.compose.ui.graphics.Color(0xFF6750A4)
+        assertEquals(variant, lyricSubColor(true, line, variant, isActive = true))
+        assertEquals(variant, lyricSubColor(true, line, variant, isActive = false))
+        assertEquals(0.8f, lyricSubColor(false, line, variant, isActive = true).alpha, 0.01f)
+        assertEquals(0.65f, lyricSubColor(false, line, variant, isActive = false).alpha, 0.01f)
+        // The colour the solver guarantees is the one drawn: secondary reaches 4.5:1 over the veil on the worst cover.
+        val covers = listOf(0xFF000000.toInt(), 0xFFFFFFFF.toInt(), 0xFF0000FF.toInt())
+        for (th in AllThemes) {
+            val r = CoverScrimMath.regions(covers, covers, th.surface, th.onSurface, th.onSurfaceVariant)
+            for (cover in covers) assertTrue(th.name, CoverScrimMath.contrastOver(r.secondary, th.surface, r.bottomPeak, cover) >= 4.5)
+        }
+    }
+
+    @Test
+    fun fullViewBarBandsAreTheTopAndBottomEdges() {
+        val (top, bottom) = CoverBands.fullViewBarBands(800f)
+        assertEquals(0f, top.top, 0f)
+        assertEquals(CoverBands.HEADER_DP / 800f, top.bottom, 0.0001f)
+        assertEquals(1f, bottom.bottom, 0f)
+        assertEquals(1f - CoverBands.NAV_BAND_DP / 800f, bottom.top, 0.0001f)
+        // A tiny height is clamped, never past the middle.
+        val (t2, b2) = CoverBands.fullViewBarBands(10f)
+        assertTrue(t2.bottom <= 0.45f && b2.top >= 0.55f)
+    }
+
+    @Test
+    fun fullViewPlanIsTheWholeViewForBothBands() {
+        val p = CoverBands.fullViewPlan(400f, 800f)
+        assertEquals(0.5f, p.viewAspect, 0.0001f)
+        assertEquals(FractionRect.FULL, p.header)
+        assertEquals(FractionRect.FULL, p.text)
+    }
+
+    @Test
+    fun aFullViewScrimReachesAaOnBrightDarkAndMixedCoversInEveryTheme() {
+        val black = 0xFF000000.toInt()
+        val white = 0xFFFFFFFF.toInt()
+        val grids = listOf(
+            "bright" to grid(2, 2, white, white, white, white),
+            "dark" to grid(2, 2, black, black, black, black),
+            "mixed" to grid(2, 2, black, white, 0xFF808080.toInt(), 0xFFE53935.toInt()),
+            "one bright cell" to grid(3, 3, *IntArray(9) { if (it == 4) white else black }),
+        )
+        for (t in AllThemes) for ((name, g) in grids) {
+            val covers = CoverBands.fullViewCovers(g, 0.5f)
+            val r = CoverScrimMath.regions(covers, covers, t.surface, t.onSurface, t.onSurfaceVariant)
+            assertTrue("$name ${t.name} reached", r.reached)
+            assertEquals(r.topPeak, r.bottomPeak, 0f)
+            for (cover in covers) {
+                assertTrue("$name ${t.name} onSurface", CoverScrimMath.contrastOver(t.onSurface, t.surface, r.bottomPeak, cover) >= 4.5)
+                assertTrue("$name ${t.name} secondary", CoverScrimMath.contrastOver(r.secondary, t.surface, r.bottomPeak, cover) >= 4.5)
+            }
+        }
     }
 
     @Test
