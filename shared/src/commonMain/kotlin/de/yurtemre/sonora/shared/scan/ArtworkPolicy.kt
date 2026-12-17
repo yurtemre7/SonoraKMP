@@ -81,9 +81,7 @@ object ArtworkPolicy {
     fun fullKey(filePath: String, lastModifiedMs: Long?, fileSize: Long?): String =
         "fullart:v$FULL_KEY_VERSION:${lastModifiedMs ?: 0}:${fileSize ?: 0}:$filePath"
 
-    /**
-     * Coil cache key of a stored thumbnail: path plus modification time and size, so a thumbnail regenerated
-     * in the background at the same path is not served from the old cache entry.
-     */
-    fun thumbKey(path: String, lastModifiedMs: Long, length: Long): String = "thumb:$lastModifiedMs:$length:$path"
+    /** True when a MediaStore row's `_data` column names [filePath] (so the row's id may be used for this song). */
+    fun isSameFile(dataColumn: String?, filePath: String): Boolean =
+        !dataColumn.isNullOrEmpty() && dataColumn == filePath
 }

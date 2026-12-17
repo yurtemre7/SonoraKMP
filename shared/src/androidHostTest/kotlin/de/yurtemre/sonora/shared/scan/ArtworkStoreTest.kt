@@ -15,7 +15,8 @@ class ArtworkStoreTest {
 
     @AfterTest fun cleanup() { root.deleteRecursively() }
 
-    private fun oldThumb(id: Long, text: String = "old") = store.artFile(id).also { it.writeText(text) }
+    /** A pre-versioning thumbnail: `art_album_<id>.jpg` stamped by an older generation. */
+    private fun oldThumb(id: Long, text: String = "old") = File(root, "art_album_$id.jpg").also { it.writeText(text) }
 
     @Test fun missingThumbnailNeedsExtractionUntilMarkedNone() {
         assertTrue(store.needsExtraction(7))
@@ -31,49 +32,94 @@ class ArtworkStoreTest {
         assertTrue(store.needsExtraction(1))
     }
 
-    @Test fun successfulWriteReplacesAndStamps() {
-        oldThumb(1)
-        val path = store.write(1) { it.writeText("new"); true }
-        assertEquals(store.artFile(1).absolutePath, path)
-        assertEquals("new", store.artFile(1).readText())
-        assertFalse(store.tmpFile(1).exists())
+    @Test fun regenerateWritesANewNameAndKeepsTheOldOneForAGrace() {
+        val old = oldThumb(1)
+        val path = store.write(1) { it.writeText("new"); true }!!
+        assertTrue(path != old.absolutePath && path.endsWith(".jpg"))
+        assertEquals("new", File(path).readText())
+        assertEquals(path, store.cachedPath(1))
+        assertTrue(old.exists()) // still there for queued items and the widget
         assertFalse(store.needsExtraction(1))
+        val second = store.write(1) { it.writeText("newer"); true }!!
+        assertTrue(second != path)
+        assertTrue(File(path).exists())
+        assertEquals(second, store.cachedPath(1))
+        assertEquals(listOf<String>(), root.list()!!.filter { it.endsWith(".tmp") || it.endsWith(".vtmp") })
     }
 
     @Test fun oldThumbnailIsServedWhileReplacementIsBeingProduced() {
-        oldThumb(1)
+        val old = oldThumb(1)
         store.write(1) { tmp ->
             tmp.writeText("partial")
-            assertEquals("old", store.artFile(1).readText())
-            assertEquals(store.artFile(1).absolutePath, store.cachedPath(1))
+            assertEquals("old", old.readText())
+            assertEquals(old.absolutePath, store.cachedPath(1))
             true
         }
-        assertEquals("partial", store.artFile(1).readText())
+        assertEquals("partial", File(store.cachedPath(1)!!).readText())
     }
 
     @Test fun failedOrEmptyReplacementKeepsOldThumbnail() {
-        oldThumb(1)
+        val old = oldThumb(1)
         assertNull(store.write(1) { it.writeText("junk"); false })
-        assertEquals("old", store.artFile(1).readText())
+        assertEquals("old", old.readText())
         assertNull(store.write(1) { throw IllegalStateException("decoder crashed") })
         assertNull(store.write(1) { true }) // produced nothing
-        assertEquals("old", store.artFile(1).readText())
-        assertFalse(store.tmpFile(1).exists())
+        assertEquals("old", old.readText())
+        assertEquals(old.absolutePath, store.cachedPath(1))
+        assertTrue(root.list()!!.none { it.endsWith(".tmp") })
         assertTrue(store.needsExtraction(1)) // transient: tried again later
     }
 
-    @Test fun markCurrentStopsRetriesOfAnOldThumbnailWithoutTouchingIt() {
-        oldThumb(1)
-        store.markCurrent(1)
-        assertFalse(store.needsExtraction(1))
-        assertEquals("old", store.artFile(1).readText())
+    @Test fun concurrentWritersUseDistinctTempFiles() {
+        val seen = HashSet<String>()
+        store.write(1) { seen += it.name; store.write(1) { t2 -> seen += t2.name; t2.writeText("b"); true }; it.writeText("a"); true }
+        assertEquals(2, seen.size)
+        assertNotNull(store.cachedPath(1))
     }
 
-    @Test fun pruneDropsAllFilesOfRemovedAlbums() {
-        listOf(1L, 2L).forEach { id -> store.write(id) { it.writeText("x"); true } }
+    @Test fun markCurrentStopsRetriesOfAnOldThumbnailWithoutTouchingIt() {
+        val old = oldThumb(1)
+        store.markCurrent(1)
+        assertFalse(store.needsExtraction(1))
+        assertEquals("old", old.readText())
+        assertEquals(old.absolutePath, store.cachedPath(1))
+        // A versioned one keeps its name when stamped again.
+        val v = store.write(2) { it.writeText("x"); true }!!
+        store.markCurrent(2)
+        assertEquals(v, store.cachedPath(2))
+    }
+
+    @Test fun pruneDropsRemovedAlbumsAndKeepsCurrentNames() {
+        val p1 = store.write(1) { it.writeText("x"); true }!!
+        store.write(2) { it.writeText("x"); true }
         store.markNone(3)
         store.prune(setOf(1))
-        assertTrue(store.artFile(1).exists() && store.versionFile(1).exists())
-        assertFalse(store.artFile(2).exists() || store.versionFile(2).exists() || store.noneMarker(3).exists())
+        assertTrue(File(p1).exists() && store.versionFile(1).exists())
+        assertEquals(null, store.cachedPath(2))
+        assertFalse(store.versionFile(2).exists() || store.noneMarker(3).exists())
+        assertEquals(p1, store.cachedPath(1))
+    }
+
+    @Test fun supersededThumbnailSurvivesPruneUntilTheGraceIsOver() {
+        val old = oldThumb(1)
+        old.setLastModified(1_000L) // a long-lived legacy file: the grace counts from the replacement
+        val path = store.write(1) { it.writeText("new"); true }!!
+        assertTrue(old.exists())
+        val now = System.currentTimeMillis()
+        store.prune(setOf(1), nowMs = now + 60 * 60_000L)
+        assertTrue(old.exists())
+        store.prune(setOf(1), nowMs = now + 25 * 60 * 60_000L)
+        assertFalse(old.exists())
+        assertTrue(File(path).exists())
+    }
+
+    @Test fun pruneDeletesStaleNamesOfKeptAlbumsOnlyWhenOld() {
+        val p1 = store.write(1) { it.writeText("x"); true }!!
+        val stale = File(root, "art_album_1.zzz.jpg").also { it.writeText("s") }
+        store.prune(setOf(1))
+        assertTrue(stale.exists()) // fresh: might still be in use
+        store.prune(setOf(1), nowMs = System.currentTimeMillis() + 25 * 60 * 60_000L)
+        assertFalse(stale.exists())
+        assertTrue(File(p1).exists())
     }
 }

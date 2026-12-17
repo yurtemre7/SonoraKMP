@@ -281,15 +281,13 @@ class AndroidLibraryScanner(
             val candidate = dirs.asSequence().flatMap { d -> FOLDER_COVER_NAMES.asSequence().map { "$d/$it" } }
                 .firstOrNull { File(it).canRead() || it.lowercase() in treeImages } ?: continue
             runCatching {
-                val target = artworkCache.artFile(albumId)
-                val tmp = File(target.path + ".tmp")
                 val file = File(candidate)
-                val input = if (file.canRead()) file.inputStream() else resolver.openInputStream(treeImages.getValue(candidate.lowercase()))
-                input?.use { i -> tmp.outputStream().use { i.copyTo(it) } }
-                if (tmp.length() > 0 && tmp.renameTo(target)) {
-                    artworkCache.markCurrent(albumId)
-                    out[albumId] = target.absolutePath
-                } else tmp.delete()
+                val path = artworkCache.write(albumId) { tmp ->
+                    val input = if (file.canRead()) file.inputStream() else resolver.openInputStream(treeImages.getValue(candidate.lowercase()))
+                    input?.use { i -> tmp.outputStream().use { i.copyTo(it) } }
+                    tmp.length() > 0
+                }
+                if (path != null) out[albumId] = path
             }
         }
         return out
