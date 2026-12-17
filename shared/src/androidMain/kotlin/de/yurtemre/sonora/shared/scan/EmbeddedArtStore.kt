@@ -23,7 +23,8 @@ class EmbeddedArtStore(val dir: File) {
             dir.mkdirs()
             val target = File(dir, "$songId.${stamp(bytes)}.jpg")
             if (target.isFile && target.length() == bytes.size.toLong()) return target.absolutePath
-            val tmp = File.createTempFile("$songId.", ".tmp", dir)
+            // createTempFile needs a prefix of 3+ chars, which a short song id is not.
+            val tmp = File(dir, "$songId.${System.nanoTime().toString(36)}.tmp")
             try {
                 tmp.writeBytes(bytes)
                 if (!tmp.renameTo(target)) { tmp.delete(); return null }
