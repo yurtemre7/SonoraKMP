@@ -24,7 +24,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Immutable
+import de.yurtemre.sonora.ui.theme.ColorTransitionMillis
+import de.yurtemre.sonora.ui.theme.EmphasizedEasing
+import de.yurtemre.sonora.ui.theme.LocalReduceMotion
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -288,19 +295,28 @@ internal fun OnCoverTheme(enabled: Boolean, scrims: CoverScrims, content: @Compo
             target.primary.toArgb(), target.onPrimary.toArgb(), target.inversePrimary.toArgb(),
         )
     }
+    // The overrides tween like the rest of the theme (same spec as SonoraTheme), so a new text colour never sits on the
+    // old surface; with no override (or reduced motion) the colour is the animated scheme's own and nothing is added.
+    val spec: AnimationSpec<Color> =
+        if (overrides == null || LocalReduceMotion.current) snap() else tween(ColorTransitionMillis, easing = EmphasizedEasing)
+    @Composable
+    fun tweened(argb: Int?, own: Color): Color = animateColorAsState(argb?.let { Color(it) } ?: own, spec, label = "coverOverride").value
+    val onSurface = tweened(overrides?.onSurface, animated.onSurface)
+    val onPrimary = tweened(overrides?.onPrimary, animated.onPrimary)
+    val primary = tweened(overrides?.primary, animated.primary)
     val scheme = if (overrides == null) animated else animated.copy(
-        onSurface = Color(overrides.onSurface),
-        onSurfaceVariant = Color(overrides.onSurfaceVariant),
-        surfaceContainerLowest = Color(overrides.surfaceContainerLowest),
-        surfaceContainer = Color(overrides.surfaceContainer),
-        surfaceContainerHighest = Color(overrides.surfaceContainerHighest),
-        surfaceVariant = Color(overrides.surfaceVariant),
-        outline = Color(overrides.outline),
-        outlineVariant = Color(overrides.outlineVariant),
-        primary = Color(overrides.primary),
-        onPrimary = Color(overrides.onPrimary),
-        primaryContainer = Color(overrides.primary),
-        onPrimaryContainer = Color(overrides.onPrimary),
+        onSurface = onSurface,
+        onSurfaceVariant = tweened(overrides.onSurfaceVariant, animated.onSurfaceVariant),
+        surfaceContainerLowest = tweened(overrides.surfaceContainerLowest, animated.surfaceContainerLowest),
+        surfaceContainer = tweened(overrides.surfaceContainer, animated.surfaceContainer),
+        surfaceContainerHighest = tweened(overrides.surfaceContainerHighest, animated.surfaceContainerHighest),
+        surfaceVariant = tweened(overrides.surfaceVariant, animated.surfaceVariant),
+        outline = tweened(overrides.outline, animated.outline),
+        outlineVariant = tweened(overrides.outlineVariant, animated.outlineVariant),
+        primary = primary,
+        onPrimary = onPrimary,
+        primaryContainer = primary,
+        onPrimaryContainer = onPrimary,
     )
     MaterialTheme(colorScheme = scheme, typography = MaterialTheme.typography, shapes = MaterialTheme.shapes) {
         CompositionLocalProvider(
