@@ -2,6 +2,7 @@ package de.yurtemre.sonora.lyrics
 
 import de.yurtemre.sonora.shared.lyrics.LrclibClient
 import de.yurtemre.sonora.shared.lyrics.LrclibResult
+import de.yurtemre.sonora.shared.lyrics.LyricsQuality
 import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.shared.scan.FetchedLyricsStore
 import java.util.concurrent.atomic.AtomicBoolean
@@ -43,6 +44,8 @@ class BatchLyricsFetcher(
     private val io: CoroutineDispatcher = Dispatchers.IO,
     private val concurrency: Int = DEFAULT_CONCURRENCY,
     private val onLyricsSaved: suspend (Song) -> Unit = {},
+    /** Songs whose lyrics the user removed: skipped, or a bad fetched copy would come straight back. */
+    private val hiddenPaths: () -> Set<String> = { emptySet() },
 ) {
     private val scope = CoroutineScope(SupervisorJob() + io)
     private val _progress = MutableStateFlow(BatchLyricsProgress())
@@ -50,11 +53,12 @@ class BatchLyricsFetcher(
 
     private var activeJob: Job? = null
 
-    private fun isMissing(song: Song): Boolean =
-        song.id > 0L && !song.hasLyrics && song.title.isNotBlank() && song.artist.isNotBlank() && !store.has(song.filePath)
+    private fun isMissing(song: Song, hidden: Set<String>): Boolean =
+        song.id > 0L && !song.hasLyrics && song.filePath !in hidden && song.title.isNotBlank() && song.artist.isNotBlank() && !store.has(song.filePath)
 
     suspend fun missingCount(songs: List<Song>): Int = withContext(io) {
-        songs.count(::isMissing)
+        val hidden = hiddenPaths()
+        songs.count { isMissing(it, hidden) }
     }
 
     @Synchronized
@@ -70,7 +74,8 @@ class BatchLyricsFetcher(
             val inFlightTitles = LinkedHashMap<Long, String>()
             val disabled = AtomicBoolean(false)
             try {
-                val missing = songs.filter(::isMissing)
+                val hidden = hiddenPaths()
+                val missing = songs.filter { isMissing(it, hidden) }
                 if (missing.isEmpty()) {
                     _progress.value = BatchLyricsProgress(running = false, finished = true)
                     return@launch
@@ -107,7 +112,9 @@ class BatchLyricsFetcher(
                                 var songDisabled = false
                                 try {
                                     when (val result = client.find(song.title, song.artist, song.album, durationSec)) {
-                                        is LrclibResult.Found -> {
+                                        is LrclibResult.Found -> if (LyricsQuality.isPlaceholderText(result.text)) {
+                                            songNotFound = true // an "instrumental" note is not lyrics
+                                        } else {
                                             store.save(song.filePath, result.text)
                                             onLyricsSaved(song)
                                             songFound = true

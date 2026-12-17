@@ -256,7 +256,7 @@ class AndroidLibraryScanner(
             val lyrics = HashSet<String>()
             val hiddenLyrics = hiddenLyricsStore.all()
             songs.forEachIndexed { i, s ->
-                if (LyricsResolver.hasLyrics(s.filePath, fetchedLyricsStore, s.filePath in hiddenLyrics, index, resolver)) {
+                if (LyricsResolver.hasLyrics(s.filePath, fetchedLyricsStore, s.filePath in hiddenLyrics, index)) {
                     lyrics += s.filePath
                 }
                 onProgress(BackgroundWork.Stage.Lyrics, i + 1, songs.size)

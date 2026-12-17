@@ -57,10 +57,12 @@ private sealed interface ArtLyricsLoad {
 @Composable
 fun ArtLyricsOverlay(song: Song, positionMs: () -> Long, modifier: Modifier = Modifier) {
     val resolver = org.koin.compose.koinInject<de.yurtemre.sonora.shared.scan.LyricsResolver>()
+    val songDao = org.koin.compose.koinInject<de.yurtemre.sonora.shared.db.SongDao>()
     val load by produceState<ArtLyricsLoad>(ArtLyricsLoad.Loading, song.id, song.filePath) {
         value = ArtLyricsLoad.Loading
         val loaded = withContext(Dispatchers.IO) {
             runCatching { resolver.load(song.filePath)?.lyrics }.getOrNull()
+                .also { if (it == null) runCatching { clearStaleLyricsFlag(songDao, song) } }
         }
         value = if (loaded == null) ArtLyricsLoad.None else ArtLyricsLoad.Loaded(loaded)
     }

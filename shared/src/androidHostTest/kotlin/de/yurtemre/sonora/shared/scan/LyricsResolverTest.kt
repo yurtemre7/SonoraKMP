@@ -25,13 +25,37 @@ class LyricsResolverTest {
         sidecar("[00:01.00]Hello there")
         val shown = assertNotNull(resolver.load(song))
         assertFalse(shown.fromLrclib)
-        assertTrue(LyricsResolver.hasLyrics(song, fetched, false, null, null))
+        assertTrue(LyricsResolver.hasLyrics(song, fetched, false, null))
     }
 
-    @Test fun placeholderSidecarCountsAsNoLyrics() {
+    @Test fun placeholderSidecarShowsNoLyrics() {
         sidecar("纯音乐，请欣赏")
         assertNull(resolver.load(song))
-        assertFalse(LyricsResolver.hasLyrics(song, fetched, false, null, null))
+        // The scan only checks existence (cheap over SAF); the placeholder is caught when the lyrics are loaded.
+        assertTrue(LyricsResolver.hasLyrics(song, fetched, false, null))
+    }
+
+    private fun writeEmbeddedSylt(vararg lines: Pair<String, Long>) {
+        fun be32(v: Long) = byteArrayOf((v shr 24).toByte(), (v shr 16).toByte(), (v shr 8).toByte(), v.toByte())
+        fun syncsafe(v: Int) = byteArrayOf(((v shr 21) and 0x7F).toByte(), ((v shr 14) and 0x7F).toByte(), ((v shr 7) and 0x7F).toByte(), (v and 0x7F).toByte())
+        var body = byteArrayOf(3) + "eng".encodeToByteArray() + byteArrayOf(2, 1, 0)
+        for ((t, ms) in lines) body += t.encodeToByteArray() + byteArrayOf(0) + be32(ms)
+        val frame = "SYLT".encodeToByteArray() + syncsafe(body.size) + byteArrayOf(0, 0) + body
+        val payload = frame + ByteArray(20)
+        File(song).writeBytes("ID3".encodeToByteArray() + byteArrayOf(4, 0, 0) + syncsafe(payload.size) + payload)
+    }
+
+    @Test fun placeholderSidecarFallsBackToEmbeddedLyrics() {
+        sidecar("纯音乐，请欣赏")
+        writeEmbeddedSylt("Hello there" to 1000L, "General Kenobi" to 4500L)
+        val shown = assertNotNull(resolver.load(song))
+        assertFalse(shown.fromLrclib)
+        assertEquals("Hello there", shown.lyrics.lines.first().text)
+    }
+
+    @Test fun placeholderEmbeddedLyricsShowNothing() {
+        writeEmbeddedSylt("纯音乐，请欣赏" to 0L)
+        assertNull(resolver.load(song))
     }
 
     @Test fun realOneLineChineseSidecarIsKept() {
@@ -41,8 +65,9 @@ class LyricsResolverTest {
 
     @Test fun removeHidesOwnLyricsAndUndoBringsThemBack() {
         sidecar("[00:01.00]Hello there")
-        val removal = assertNotNull(resolver.remove(song))
+        val removal = assertNotNull(resolver.remove(song, hadFlag = true))
         assertTrue(removal is LyricsRemoval.Hidden)
+        assertTrue(removal.hadFlag) // Undo restores the flag from before the removal, whatever the scan would say
         assertNull(resolver.load(song))
         assertFalse(resolver.hasLyricsFlag(song))
         assertTrue(File(dir, "a.lrc").isFile) // the user's file is never touched
@@ -55,18 +80,20 @@ class LyricsResolverTest {
         fetched.save(song, "[00:01.00]From LRCLIB")
         val shown = assertNotNull(resolver.load(song))
         assertTrue(shown.fromLrclib)
-        val removal = assertNotNull(resolver.remove(song))
+        val removal = assertNotNull(resolver.remove(song, hadFlag = true))
         assertTrue(removal is LyricsRemoval.Fetched)
         assertFalse(fetched.has(song))
+        assertTrue(resolver.isHidden(song)) // a bulk fetch must not bring the removed copy back
         assertNull(resolver.load(song))
         resolver.undo(removal)
+        assertFalse(resolver.isHidden(song))
         assertEquals("[00:01.00]From LRCLIB", fetched.readText(song))
         assertTrue(assertNotNull(resolver.load(song)).fromLrclib)
     }
 
     @Test fun fetchedLyricsShowForAHiddenSong() {
         sidecar("[00:01.00]Bad lyrics")
-        resolver.remove(song)
+        resolver.remove(song, hadFlag = true)
         fetched.save(song, "[00:01.00]Good lyrics")
         val shown = assertNotNull(resolver.load(song))
         assertTrue(shown.fromLrclib)
@@ -77,18 +104,39 @@ class LyricsResolverTest {
 
     @Test fun showOriginalAndRestoreAll() {
         sidecar("[00:01.00]Hello there")
-        resolver.remove(song)
+        resolver.remove(song, hadFlag = true)
         assertEquals(1, resolver.hiddenCount())
         resolver.showOriginal(song)
         assertNotNull(resolver.load(song))
-        resolver.remove(song)
+        resolver.remove(song, hadFlag = true)
         assertEquals(setOf(song), resolver.restoreAll())
         assertEquals(0, resolver.hiddenCount())
         assertNotNull(resolver.load(song))
     }
 
     @Test fun removeWithNothingToRemove() {
-        assertNull(resolver.remove(song))
+        assertNull(resolver.remove(song, hadFlag = false))
+    }
+
+    @Test fun undoKeepsTheHideMarkThatWasThereBefore() {
+        hidden.hide(song)
+        fetched.save(song, "[00:01.00]From LRCLIB")
+        val removal = assertNotNull(resolver.remove(song, hadFlag = true))
+        resolver.undo(removal)
+        assertTrue(resolver.isHidden(song))
+        assertTrue(fetched.has(song))
+    }
+
+    @Test fun undoReturnsTheFlagFromBeforeTheRemoval() {
+        sidecar("[00:01.00]Hello there")
+        assertEquals(false, assertNotNull(resolver.remove(song, hadFlag = false)).hadFlag)
+    }
+
+    @Test fun pathsThatCannotBeStoredAreNotRemoved() {
+        val odd = File(dir, "b\n.mp3").path
+        File(dir, "b\n.lrc").writeText("[00:01.00]Hello there")
+        assertFalse(hidden.hide(odd))
+        assertNull(resolver.remove(odd, hadFlag = true))
     }
 
     @Test fun fetchedStoreReadDeleteRemap() {

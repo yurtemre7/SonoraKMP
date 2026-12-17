@@ -121,6 +121,35 @@ class BatchLyricsFetcherTest {
     }
 
     @Test
+    fun skipsSongsWhoseLyricsTheUserRemoved() = runBlocking {
+        val removed = song(1, title = "Removed")
+        val other = song(2, title = "Other")
+        val requested = Collections.synchronizedList(mutableListOf<String>())
+        val lrclib = client { req ->
+            req.url.parameters["track_name"]?.let { requested += it }
+            HttpStatusCode.OK to syncedTrackJson("[00:01.00]Fetched")
+        }
+        val fetcher = BatchLyricsFetcher(lrclib, store, io = Dispatchers.IO, hiddenPaths = { setOf(removed.filePath) })
+        assertEquals(1, fetcher.missingCount(listOf(removed, other)))
+        fetcher.start(listOf(removed, other))
+        withTimeout(5_000) { fetcher.progress.first { !it.running && it.finished } }
+        assertEquals(listOf("Other"), requested.toList())
+        assertFalse(store.has(removed.filePath))
+    }
+
+    @Test
+    fun placeholderLyricsFromLrclibAreNotSaved() = runBlocking {
+        val s = song(1, title = "Quiet")
+        val lrclib = client { HttpStatusCode.OK to syncedTrackJson("[00:01.00]纯音乐，请欣赏") }
+        val fetcher = BatchLyricsFetcher(lrclib, store, io = Dispatchers.IO)
+        fetcher.start(listOf(s))
+        val p = withTimeout(5_000) { fetcher.progress.first { !it.running && it.finished } }
+        assertEquals(0, p.found)
+        assertEquals(1, p.notFound)
+        assertFalse(store.has(s.filePath))
+    }
+
+    @Test
     fun savesFoundHitsAndCountsFoundNotFoundAndFailed() = runBlocking {
         val hitSong = song(1, title = "Hit")
         val missSong = song(2, title = "Miss")

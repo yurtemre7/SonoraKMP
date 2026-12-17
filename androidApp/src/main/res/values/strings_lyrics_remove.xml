@@ -3,6 +3,7 @@
     <string name="lyrics_menu_more">Lyrics options</string>
     <string name="lyrics_remove">Remove lyrics</string>
     <string name="lyrics_show_original">Show original lyrics</string>
+    <string name="lyrics_remove_failed">Could not remove these lyrics</string>
     <string name="lyrics_removed">Lyrics removed</string>
     <string name="lyrics_removed_undo">Undo</string>
     <string name="settings_lyrics_restore_title">Restore hidden lyrics</string>

@@ -47,6 +47,7 @@ fun HiddenLyricsRow(songs: List<Song>) {
             scope.launch {
                 withContext(Dispatchers.IO) {
                     val restored = resolver.restoreAll()
+                    // Optimistic: the lyrics file is there again; a placeholder-only one is corrected when first opened.
                     val ids = songs.filter { it.id > 0L && it.filePath in restored && resolver.hasLyricsFlag(it.filePath) }.map { it.id }
                     if (ids.isNotEmpty()) songDao.updateHasLyrics(ids, true)
                 }

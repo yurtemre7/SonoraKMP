@@ -85,6 +85,7 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.ui.platform.LocalResources
 import de.yurtemre.sonora.ui.components.EmptyState
 import de.yurtemre.sonora.ui.theme.LocalReduceMotion
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -98,6 +99,14 @@ private sealed interface LyricsLoad {
 }
 
 private const val MANUAL_SCROLL_PAUSE_MS = 4_000L
+
+/**
+ * The scan only checks that a lyrics file exists. When loading then finds nothing usable (a placeholder such as
+ * "instrumental, please enjoy"), the song's `has_lyrics` flag is corrected here.
+ */
+internal suspend fun clearStaleLyricsFlag(songDao: SongDao, song: Song) {
+    if (song.id > 0L && songDao.getById(song.id)?.hasLyrics == true) songDao.updateHasLyrics(listOf(song.id), false)
+}
 
 /**
  * Lyrics (UI-31, LIB-24): synced .lrc auto-scrolls with the active line centred vertically (Cobalt, emphasized),
@@ -130,42 +139,50 @@ fun LyricsView(
         value = withContext(Dispatchers.IO) {
             runCatching {
                 resolver.load(song.filePath)?.let { LyricsLoad.Loaded(it.lyrics, it.fromLrclib) } ?: LyricsLoad.None
-            }.getOrDefault(LyricsLoad.None)
+            }.getOrDefault(LyricsLoad.None).also { if (it == LyricsLoad.None) clearStaleLyricsFlag(songDao, song) }
         }
     }
     val hiddenOriginal by produceState(false, song.filePath, reload) {
         value = withContext(Dispatchers.IO) { resolver.isHidden(song.filePath) }
     }
     val removedLabel = res.getString(R.string.lyrics_removed)
+    val failedLabel = res.getString(R.string.lyrics_remove_failed)
     val undoLabel = res.getString(R.string.lyrics_removed_undo)
-    // Keeps the has-lyrics flag (Search filter, ledger, batch fetch) in step with what the view shows.
-    suspend fun syncFlag() = withContext(Dispatchers.IO) {
-        if (song.id > 0L) songDao.updateHasLyrics(listOf(song.id), resolver.hasLyricsFlag(song.filePath))
+    // Outlives this view: the snackbar and its Undo must still work after the user leaves the Lyrics tab.
+    val appScope = koinInject<CoroutineScope>()
+    suspend fun setFlag(has: Boolean) = withContext(Dispatchers.IO) {
+        if (song.id > 0L) songDao.updateHasLyrics(listOf(song.id), has)
     }
     val removeLyrics: () -> Unit = {
-        offsetScope.launch {
-            val removal = withContext(Dispatchers.IO) { resolver.remove(song.filePath) }
-            syncFlag()
+        appScope.launch {
+            val before = withContext(Dispatchers.IO) {
+                (if (song.id > 0L) songDao.getById(song.id)?.hasLyrics else null) ?: song.hasLyrics
+            }
+            val removal = withContext(Dispatchers.IO) { resolver.remove(song.filePath, before) }
+            if (removal == null) {
+                withContext(Dispatchers.Main) { Toast.makeText(context, failedLabel, Toast.LENGTH_SHORT).show() }
+                return@launch
+            }
+            setFlag(withContext(Dispatchers.IO) { resolver.hasLyricsFlag(song.filePath) })
             reload++
-            if (removal != null) {
-                val host = snackbarHostState
-                if (host == null) Toast.makeText(context, removedLabel, Toast.LENGTH_SHORT).show()
-                else {
-                    host.currentSnackbarData?.dismiss()
-                    val result = host.showSnackbar(removedLabel, actionLabel = undoLabel, withDismissAction = true)
-                    if (result == SnackbarResult.ActionPerformed) {
-                        withContext(Dispatchers.IO) { resolver.undo(removal) }
-                        syncFlag()
-                        reload++
-                    }
-                }
+            val host = snackbarHostState
+            if (host == null) {
+                withContext(Dispatchers.Main) { Toast.makeText(context, removedLabel, Toast.LENGTH_SHORT).show() }
+                return@launch
+            }
+            host.currentSnackbarData?.dismiss()
+            val result = host.showSnackbar(removedLabel, actionLabel = undoLabel, withDismissAction = true)
+            if (result == SnackbarResult.ActionPerformed) {
+                withContext(Dispatchers.IO) { resolver.undo(removal) }
+                setFlag(removal.hadFlag) // exactly the value from before, whatever a quick check would say
+                reload++
             }
         }
     }
     val showOriginal: () -> Unit = {
         offsetScope.launch {
             withContext(Dispatchers.IO) { resolver.showOriginal(song.filePath) }
-            syncFlag()
+            setFlag(withContext(Dispatchers.IO) { resolver.hasLyricsFlag(song.filePath) })
             reload++
         }
     }
@@ -274,9 +291,12 @@ private fun LyricsMenu(canRemove: Boolean, canShowOriginal: Boolean, onRemove: (
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.lyrics_menu_more)) }
-        AppDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            if (canRemove) AppMenuItem(Icons.Rounded.Delete, stringResource(R.string.lyrics_remove), { open = false; onRemove() })
-            if (canShowOriginal) AppMenuItem(Icons.Rounded.Visibility, stringResource(R.string.lyrics_show_original), { open = false; onShowOriginal() })
+        // The menu must keep the app's colours when a cover-led style puts the cover theme under this view.
+        AppThemedPopup {
+            AppDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                if (canRemove) AppMenuItem(Icons.Rounded.Delete, stringResource(R.string.lyrics_remove), { open = false; onRemove() })
+                if (canShowOriginal) AppMenuItem(Icons.Rounded.Visibility, stringResource(R.string.lyrics_show_original), { open = false; onShowOriginal() })
+            }
         }
     }
 }

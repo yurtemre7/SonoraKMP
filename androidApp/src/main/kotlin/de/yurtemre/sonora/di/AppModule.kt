@@ -82,9 +82,11 @@ val appModule = module {
     // Batch lyrics fetcher (LRCLIB): survives leaving Settings while a run is active.
     single {
         val songDao = get<SongDao>()
+        val hiddenLyrics = get<de.yurtemre.sonora.shared.scan.HiddenLyricsStore>()
         BatchLyricsFetcher(
             client = get(),
             store = get(),
+            hiddenPaths = hiddenLyrics::all,
             onLyricsSaved = { song -> songDao.updateHasLyrics(listOf(song.id), true) },
         )
     }

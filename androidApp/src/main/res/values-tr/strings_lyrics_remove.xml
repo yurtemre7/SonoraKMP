@@ -3,6 +3,7 @@
     <string name="lyrics_menu_more">Söz seçenekleri</string>
     <string name="lyrics_remove">Sözleri kaldır</string>
     <string name="lyrics_show_original">Özgün sözleri göster</string>
+    <string name="lyrics_remove_failed">Bu sözler kaldırılamadı</string>
     <string name="lyrics_removed">Sözler kaldırıldı</string>
     <string name="lyrics_removed_undo">Geri al</string>
     <string name="settings_lyrics_restore_title">Gizlenen sözleri geri yükle</string>

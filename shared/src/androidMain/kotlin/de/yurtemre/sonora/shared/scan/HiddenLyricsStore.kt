@@ -15,7 +15,12 @@ class HiddenLyricsStore(private val file: File) {
 
     fun isHidden(songPath: String): Boolean = songPath in all()
 
-    fun hide(songPath: String) = edit { it.add(songPath) }
+    /** False when [songPath] cannot be stored (it holds a line break), so nothing was hidden. */
+    fun hide(songPath: String): Boolean {
+        if ('\n' in songPath || '\r' in songPath) return false
+        edit { it.add(songPath) }
+        return true
+    }
 
     fun unhide(songPath: String) = edit { it.remove(songPath) }
 
