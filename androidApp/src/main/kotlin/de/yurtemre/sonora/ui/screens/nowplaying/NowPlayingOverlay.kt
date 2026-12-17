@@ -2,6 +2,8 @@ package de.yurtemre.sonora.ui.screens.nowplaying
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -173,16 +175,20 @@ fun NowPlayingOverlay(
         val panel = view != NowPlayingView.Player
         val coverMode = if (song == null) CoverMode.None else coverMode(style, maxWidth > maxHeight)
         if (song != null && coverMode != CoverMode.None) CoverLayer(song, coverMode, isPlaying = state.isPlaying)
-        val scrims = if (panel) rememberPanelScrims(song, coverMode, maxWidth.value, maxHeight.value)
-        else rememberCoverScrims(song, coverMode, maxWidth.value, maxHeight.value)
+        // Both are always composed and remembered (a switch must not restart a solve or lose the measured title position); one is picked.
+        val playerScrims = rememberCoverScrims(song, coverMode, maxWidth.value, maxHeight.value)
+        val panelScrims = rememberPanelScrims(song, coverMode, maxWidth.value, maxHeight.value)
+        val scrims = if (panel) panelScrims else playerScrims
         val reduceMotion = de.yurtemre.sonora.ui.theme.LocalReduceMotion.current
-        val veil by androidx.compose.animation.core.animateFloatAsState(
+        // The veil is a State read only while drawing, so its 450 ms fade does not recompose the overlay.
+        val veil = androidx.compose.animation.core.animateFloatAsState(
             targetValue = if (panel && coverMode != CoverMode.None) scrims.bottomPeak else 0f,
             animationSpec = if (reduceMotion) androidx.compose.animation.core.snap()
             else androidx.compose.animation.core.tween(de.yurtemre.sonora.ui.theme.ColorTransitionMillis, easing = de.yurtemre.sonora.ui.theme.EmphasizedEasing),
             label = "panelVeil",
         )
-        if (veil > 0f) Box(Modifier.fillMaxSize().background(androidx.compose.material3.MaterialTheme.colorScheme.surface.copy(alpha = veil)))
+        val veilColor = androidx.compose.material3.MaterialTheme.colorScheme.surface
+        Box(Modifier.fillMaxSize().drawBehind { drawRect(veilColor.copy(alpha = veil.value)) })
         CoverSystemBars(fillsWindow && coverMode != CoverMode.None, scrims.darkStatusIcons, scrims.darkNavIcons)
         OnCoverTheme(coverMode != CoverMode.None, scrims) {
         Column(Modifier.fillMaxSize().then(dragModifier).safeDrawingPadding()) {
@@ -240,7 +246,18 @@ fun NowPlayingOverlay(
             ) }
             CompositionLocalProvider(LocalJamPlayerUi provides jamUi) {
             val guest = joined
+            // Back from a panel view the player pane fades in (a panel's own fade is in StylePanelView); none with reduce motion.
+            val prevView = remember { arrayOf(view) }
+            val fromPanel = prevView[0] != NowPlayingView.Player
+            val playerFade = remember(view) {
+                androidx.compose.animation.core.Animatable(if (view == NowPlayingView.Player && fromPanel && !reduceMotion) 0f else 1f)
+            }
+            androidx.compose.runtime.SideEffect { prevView[0] = view }
+            LaunchedEffect(playerFade) {
+                if (playerFade.value < 1f) playerFade.animateTo(1f, androidx.compose.animation.core.tween(250))
+            }
             PlayerView(
+                modifier = Modifier.graphicsLayer { alpha = playerFade.value },
                 song = song,
                 state = state,
                 isFavorite = isFavorite,

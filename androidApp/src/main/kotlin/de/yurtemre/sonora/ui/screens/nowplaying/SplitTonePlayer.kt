@@ -59,7 +59,6 @@ internal fun rememberSplitTone(song: Song): Color {
 /** Where the fade into the tone starts and ends, as fractions of the screen height; the cover ends below [FADE_END]. */
 private const val FADE_START = 0.38f
 private const val FADE_END = 0.68f
-private const val COVER_FRACTION = 0.74f
 
 /** Eased (smoothstep) gradient stops from transparent to the solid [tone], so the fade has no visible edge. */
 internal fun splitToneFadeStops(tone: Color): Array<Pair<Float, Color>> {
@@ -80,8 +79,8 @@ internal fun splitToneFadeStops(tone: Color): Array<Pair<Float, Color>> {
 internal fun SplitToneLayer(song: Song, scrims: CoverScrims) {
     val tone = rememberSplitTone(song)
     Box(Modifier.fillMaxSize().background(tone)) {
-        FullBleedCover(song, Modifier.fillMaxHeight(COVER_FRACTION).align(Alignment.TopCenter))
-        Box(Modifier.fillMaxWidth().fillMaxHeight(COVER_FRACTION).align(Alignment.TopCenter)) { HeaderScrim(scrims) }
+        FullBleedCover(song, Modifier.fillMaxHeight(CoverBands.SPLIT_COVER).align(Alignment.TopCenter))
+        Box(Modifier.fillMaxWidth().fillMaxHeight(CoverBands.SPLIT_COVER).align(Alignment.TopCenter)) { HeaderScrim(scrims) }
         Box(
             Modifier.fillMaxSize().background(
                 Brush.verticalGradient(*splitToneFadeStops(tone)),
