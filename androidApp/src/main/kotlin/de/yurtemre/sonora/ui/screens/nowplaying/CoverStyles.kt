@@ -24,7 +24,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Immutable
+import de.yurtemre.sonora.ui.theme.ColorTransitionMillis
+import de.yurtemre.sonora.ui.theme.EmphasizedEasing
+import de.yurtemre.sonora.ui.theme.LocalReduceMotion
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -272,6 +279,14 @@ internal fun rememberCoverScrims(song: Song?, mode: CoverMode, widthDp: Float, h
 }
 
 /**
+ * Whether the on-cover colour overrides tween: only while they stay present and their target moves (a theme or song
+ * colour change), never on the frame they appear or disappear ([hadOverrides] differs from [hasOverrides]) and never
+ * under reduced motion.
+ */
+internal fun coverOverridesTween(hadOverrides: Boolean, hasOverrides: Boolean, reduceMotion: Boolean): Boolean =
+    hadOverrides && hasOverrides && !reduceMotion
+
+/**
  * The app's own colours for everything drawn over a cover: the theme's onSurface text and icons, a readable artist
  * colour and accent, and translucent glass containers, so a cover-led style follows Light, Dark, System, Material You,
  * album-art themes and AMOLED. The wrapper is always there (with the app's own scheme when [enabled] is false), so
@@ -288,19 +303,39 @@ internal fun OnCoverTheme(enabled: Boolean, scrims: CoverScrims, content: @Compo
             target.primary.toArgb(), target.onPrimary.toArgb(), target.inversePrimary.toArgb(),
         )
     }
-    val scheme = if (overrides == null) animated else animated.copy(
-        onSurface = Color(overrides.onSurface),
-        onSurfaceVariant = Color(overrides.onSurfaceVariant),
-        surfaceContainerLowest = Color(overrides.surfaceContainerLowest),
-        surfaceContainer = Color(overrides.surfaceContainer),
-        surfaceContainerHighest = Color(overrides.surfaceContainerHighest),
-        surfaceVariant = Color(overrides.surfaceVariant),
-        outline = Color(overrides.outline),
-        outlineVariant = Color(overrides.outlineVariant),
-        primary = Color(overrides.primary),
-        onPrimary = Color(overrides.onPrimary),
-        primaryContainer = Color(overrides.primary),
-        onPrimaryContainer = Color(overrides.onPrimary),
+    // The overrides tween like the rest of the theme (same spec as SonoraTheme), so a new text colour never sits on the
+    // old surface. They snap when the overrides appear or disappear (a style or view switch) and under reduced motion;
+    // every slot is animated unconditionally so the structure never changes.
+    val has = overrides != null
+    val had = remember { booleanArrayOf(has) }
+    val spec: AnimationSpec<Color> =
+        if (coverOverridesTween(had[0], has, LocalReduceMotion.current)) tween(ColorTransitionMillis, easing = EmphasizedEasing) else snap()
+    SideEffect { had[0] = has }
+    @Composable
+    fun tweened(argb: Int?, own: Color): Color = animateColorAsState(argb?.let { Color(it) } ?: own, spec, label = "coverOverride").value
+    val onSurface = tweened(overrides?.onSurface, animated.onSurface)
+    val onSurfaceVariant = tweened(overrides?.onSurfaceVariant, animated.onSurfaceVariant)
+    val containerLowest = tweened(overrides?.surfaceContainerLowest, animated.surfaceContainerLowest)
+    val container = tweened(overrides?.surfaceContainer, animated.surfaceContainer)
+    val containerHighest = tweened(overrides?.surfaceContainerHighest, animated.surfaceContainerHighest)
+    val surfaceVariant = tweened(overrides?.surfaceVariant, animated.surfaceVariant)
+    val outline = tweened(overrides?.outline, animated.outline)
+    val outlineVariant = tweened(overrides?.outlineVariant, animated.outlineVariant)
+    val primary = tweened(overrides?.primary, animated.primary)
+    val onPrimary = tweened(overrides?.onPrimary, animated.onPrimary)
+    val scheme = if (!has) animated else animated.copy(
+        onSurface = onSurface,
+        onSurfaceVariant = onSurfaceVariant,
+        surfaceContainerLowest = containerLowest,
+        surfaceContainer = container,
+        surfaceContainerHighest = containerHighest,
+        surfaceVariant = surfaceVariant,
+        outline = outline,
+        outlineVariant = outlineVariant,
+        primary = primary,
+        onPrimary = onPrimary,
+        primaryContainer = primary,
+        onPrimaryContainer = onPrimary,
     )
     MaterialTheme(colorScheme = scheme, typography = MaterialTheme.typography, shapes = MaterialTheme.shapes) {
         CompositionLocalProvider(

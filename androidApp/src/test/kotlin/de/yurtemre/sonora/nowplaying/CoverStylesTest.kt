@@ -164,6 +164,18 @@ class CoverScrimMathTest {
     }
 }
 
+class CoverOverrideTweenTest {
+    @Test
+    fun tweensOnlyWhileTheOverridesStayPresent() {
+        assertTrue(coverOverridesTween(hadOverrides = true, hasOverrides = true, reduceMotion = false))
+        // Appearing or disappearing (view or style switch) snaps, so nothing half-fades.
+        assertFalse(coverOverridesTween(hadOverrides = false, hasOverrides = true, reduceMotion = false))
+        assertFalse(coverOverridesTween(hadOverrides = true, hasOverrides = false, reduceMotion = false))
+        assertFalse(coverOverridesTween(hadOverrides = false, hasOverrides = false, reduceMotion = false))
+        assertFalse(coverOverridesTween(hadOverrides = true, hasOverrides = true, reduceMotion = true))
+    }
+}
+
 class CoverBandsTest {
     private val eps = 1e-5f
 
