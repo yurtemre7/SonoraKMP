@@ -232,6 +232,8 @@ class AndroidLibraryScanner(
                 onProgress(BackgroundWork.Stage.Indexing, 1, 1) // closes the indeterminate stage
                 built
             }
+            // After the commit (enrichment only starts then): the referenced paths come from the committed rows.
+            runCatching { directoryScanner.artStore.prune(songs.mapNotNullTo(HashSet()) { it.artworkPath }) }
             val albumSongs = songs.filter { (it.albumId ?: 0) > 0 }.groupBy { it.albumId!! }
             if (albumSongs.isNotEmpty()) {
                 val sources = albumSongs.mapValues { (_, s) -> s.first().let { ArtworkCache.Source(it.filePath, it.id) } }

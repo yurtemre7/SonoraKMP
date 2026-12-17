@@ -74,12 +74,11 @@ class DirectoryScanner(private val context: Context) {
                 cached.artist != "Local Audio" && cached.album != "Synced Folder" && cached.format != null
             ) { out += if (cached.dateAddedMs == added) cached else cached.copy(dateAddedMs = added); continue }
             val id = cached?.id ?: nextId++
-            out += parse(path, saf?.uri, id, root, listing.covers, mtime, size).copy(isFavorite = cached?.isFavorite ?: false,
+            out += parse(path, saf?.uri, id, root, listing.covers, mtime, size, cached?.artworkPath).copy(isFavorite = cached?.isFavorite ?: false,
                 favoriteDateMs = cached?.favoriteDateMs, seedColor = null, dateAddedMs = added)
             reparsed++
         }
         val kept = if (filter.minDurationMs > 0) out.filter { !filter.tooShort(it.durationMs) } else out
-        artStore.prune(kept.mapTo(HashSet()) { it.id }, kept.mapNotNullTo(HashSet()) { it.artworkPath })
         return DirectoryScanResult(kept, reparsed)
     }
 
@@ -106,7 +105,7 @@ class DirectoryScanner(private val context: Context) {
         }
     }
 
-    private fun parse(path: String, uri: Uri?, id: Long, root: String, covers: Map<String, String>, mtime: Long, size: Long): Song {
+    private fun parse(path: String, uri: Uri?, id: Long, root: String, covers: Map<String, String>, mtime: Long, size: Long, cachedArt: String? = null): Song {
         val file = File(path)
         var temp: File? = null
         val tags = try {
@@ -129,8 +128,9 @@ class DirectoryScanner(private val context: Context) {
         val album = tags.album?.takeIf { !Placeholders.isUnknownAlbum(it) } ?: parentName
         val track = tags.trackNumber ?: TRACK_RE.find(name)?.groupValues?.get(1)?.toIntOrNull()
 
-        val art = tags.picture?.let { artStore.write(id, it) }
-            ?: run { artStore.release(id); covers[parentDir] ?: covers[grandDir] }
+        // A failed write (disk full) keeps the cover the row already has; nothing is deleted before the sync commits.
+        val art = tags.picture?.let { artStore.write(id, it) ?: cachedArt?.takeIf { c -> File(c).parentFile == artStore.dir } }
+            ?: covers[parentDir] ?: covers[grandDir]
 
         return Song(
             id = id, title = title, artist = artist.orEmpty(), album = album, durationMs = tags.durationMs ?: 0L,

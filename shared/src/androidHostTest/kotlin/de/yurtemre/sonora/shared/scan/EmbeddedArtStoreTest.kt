@@ -42,62 +42,81 @@ class EmbeddedArtStoreTest {
         assertNull(store.write(1, ByteArray(0)))
     }
 
-    @Test fun legacyFileKeepsWorkingUntilReplacedThenIsPrunedAfterTheGrace() {
+    private fun orphanMarker(f: File) = File(f.path + ".orphan")
+
+    @Test fun legacyFileKeepsWorkingWhileReferencedThenGetsAGraceOnceReplaced() {
         val legacy = File(root, "5.jpg").also { it.writeText("legacy") }
         old(legacy, 3 * day)
-        store.prune(setOf(5), setOf(legacy.absolutePath)) // a row still points at it
-        assertTrue(legacy.exists())
+        store.prune(setOf(legacy.absolutePath)) // a row still points at it
+        assertTrue(legacy.exists() && !orphanMarker(legacy).exists())
         val fresh = store.write(5, "new".toByteArray())!!
         assertNotEquals(legacy.absolutePath, fresh)
-        store.prune(setOf(5), setOf(fresh)) // grace restarted when it was superseded
-        assertTrue(legacy.exists())
-        old(legacy, day + 1000)
-        store.prune(setOf(5), setOf(fresh))
-        assertFalse(legacy.exists())
+        assertTrue(legacy.exists()) // a write never deletes
+        store.prune(setOf(fresh)) // committed: the legacy file is unreferenced, grace starts now despite its old mtime
+        assertTrue(legacy.exists() && orphanMarker(legacy).exists())
+        old(orphanMarker(legacy), day + 1000)
+        store.prune(setOf(fresh))
+        assertFalse(legacy.exists() || orphanMarker(legacy).exists())
         assertTrue(File(fresh).exists())
     }
 
-    @Test fun pruneRemovesSupersededOnlyAfterTheGraceAndNeverTheCurrentOne() {
+    @Test fun unreferencedFilesSurviveWithinTheGraceAndAreDeletedAfterwards() {
         val a = File(store.write(3, "a".toByteArray())!!)
         val b = File(store.write(3, "b".toByteArray())!!)
-        store.prune(setOf(3), setOf(b.absolutePath))
+        store.prune(setOf(b.absolutePath))
         assertTrue(a.exists() && b.exists())
-        old(a, day + 1000); old(b, 5 * day)
-        store.prune(setOf(3), setOf(b.absolutePath))
+        old(orphanMarker(a), day - 60_000)
+        store.prune(setOf(b.absolutePath))
+        assertTrue(a.exists())
+        old(orphanMarker(a), day + 1000)
+        store.prune(setOf(b.absolutePath))
         assertFalse(a.exists())
         assertTrue(b.exists())
     }
 
-    @Test fun pruneRemovesFilesOfSongsThatLeftTheLibraryAndStaleTempFiles() {
+    @Test fun orphanOfASongThatLeftTheLibraryGetsTheSameGraceAsAnyOtherFile() {
         val gone = File(store.write(9, "g".toByteArray())!!)
+        old(gone, 10 * day)
+        store.prune(emptySet())
+        assertTrue(gone.exists()) // still there for the notification, widget and queue
+        old(orphanMarker(gone), day + 1000)
+        store.prune(emptySet())
+        assertFalse(gone.exists())
+    }
+
+    @Test fun aFileReferencedAgainKeepsItsPathAndLosesTheMarker() {
+        val f = File(store.write(4, "a".toByteArray())!!)
+        store.prune(emptySet())
+        assertTrue(orphanMarker(f).exists())
+        store.prune(setOf(f.absolutePath))
+        assertFalse(orphanMarker(f).exists())
+        assertTrue(f.exists())
+    }
+
+    @Test fun noPruneNoDeletion() { // a sync that never commits never calls prune: nothing a row points at can vanish
+        val a = File(store.write(3, "a".toByteArray())!!)
+        store.write(3, "b".toByteArray())
+        assertTrue(a.exists())
+    }
+
+    @Test fun staleTempFilesGoAfterAMinuteAndFreshOnesStay() {
         val staleTmp = File(root, "3.123.tmp").also { it.writeText("t") }
         val freshTmp = File(root, "3.456.tmp").also { it.writeText("t") }
         old(staleTmp, 120_000)
-        val keep = File(store.write(3, "k".toByteArray())!!)
-        store.prune(setOf(3), setOf(keep.absolutePath))
-        assertFalse(gone.exists())
+        store.prune(emptySet())
         assertFalse(staleTmp.exists())
         assertTrue(freshTmp.exists())
-        assertTrue(keep.exists())
     }
 
-    @Test fun releaseStartsTheGraceOfAnOldFile() {
-        val f = File(store.write(4, "a".toByteArray())!!)
-        old(f, 3 * day)
-        store.release(4)
-        store.prune(setOf(4), emptySet())
-        assertTrue(f.exists())
-        old(f, day + 1000)
-        store.prune(setOf(4), emptySet())
-        assertFalse(f.exists())
-    }
-
-    @Test fun reassignCarriesTheFileToTheNewIdKeepingItsStamp() {
+    @Test fun reassignCopiesTheFileAndKeepsTheSource() {
         val path = store.write(10, "a".toByteArray())!!
         val moved = store.reassign(path, 10, 11)!!
         assertEquals(File(path).name.replaceFirst("10.", "11."), File(moved).name)
-        assertFalse(File(path).exists())
+        assertTrue(File(path).exists())
         assertEquals("a", File(moved).readText())
+        assertEquals(listOf<String>(), root.list()!!.filter { it.endsWith(".tmp") })
+        store.prune(setOf(moved)) // after the commit the old id's file is retired through the grace
+        assertTrue(File(path).exists() && orphanMarker(File(path)).exists())
         assertNull(store.reassign(File(root, "../elsewhere/10.jpg").path, 10, 12))
     }
 }

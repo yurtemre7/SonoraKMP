@@ -10,8 +10,9 @@ import java.security.MessageDigest
  * A picture is stored as `<songId>.<stamp>.jpg`, the stamp being a hash of the picture bytes, so identical bytes
  * map to the same path (no rewrite, no churn) and a new picture gets a new path that the database row, Coil and
  * every `remember(path)` pick up. Writes go to a temp file that is renamed into place, so a half-written file is
- * never served. The superseded file stays for [SUPERSEDED_MS] (queued items, the notification and the widget still
- * point at it) and is pruned afterwards. The legacy unversioned `<songId>.jpg` keeps working for as long as a
+ * never served. Nothing is deleted at write time: [prune] runs after a sync has committed and, for every file no
+ * song row references, leaves an `.orphan` marker; the file goes [SUPERSEDED_MS] later (queued items, the
+ * notification and the widget may still point at it), and is kept for good if a row references it again. The legacy unversioned `<songId>.jpg` keeps working for as long as a
  * song row points at it, and is replaced and pruned like any superseded file once the picture is re-read.
  */
 class EmbeddedArtStore(val dir: File) {
@@ -32,55 +33,67 @@ class EmbeddedArtStore(val dir: File) {
                 tmp.delete()
                 return null
             }
-            // The files this one supersedes start their grace now.
-            filesOf(songId).filter { it != target }.forEach { it.setLastModified(System.currentTimeMillis()) }
             target.absolutePath
         } catch (_: Throwable) {
             null
         }
     }
 
-    /** The song no longer has an embedded picture: its files start their grace, then [prune] removes them. */
-    fun release(songId: Long) {
-        filesOf(songId).forEach { it.setLastModified(System.currentTimeMillis()) }
-    }
-
     /**
-     * Carries the file at [path] over from song [oldId] to [newId] (the scanner reassigned the id) and returns the
-     * new path, or null when it can't be moved.
+     * Copies the file at [path] from song [oldId] to [newId] (the scanner reassigned the id) and returns the new
+     * path, or null when it can't be copied. The source stays: until the new row is committed the old one is still
+     * the one in the database; afterwards [prune] retires it like any unreferenced file.
      */
     fun reassign(path: String, oldId: Long, newId: Long): String? {
         val src = File(path)
         if (src.parentFile != dir || !src.name.startsWith("$oldId.") || !src.isFile) return null
         val dst = File(dir, "$newId." + src.name.removePrefix("$oldId."))
-        return if (runCatching { src.renameTo(dst) }.getOrDefault(false)) dst.absolutePath else null
+        return try {
+            if (!dst.isFile || dst.length() != src.length()) {
+                val tmp = File(dir, "$newId.${System.nanoTime().toString(36)}.tmp")
+                try {
+                    src.copyTo(tmp, overwrite = true)
+                    if (!tmp.renameTo(dst)) { tmp.delete(); return null }
+                } catch (t: Throwable) { tmp.delete(); return null }
+            }
+            dst.absolutePath
+        } catch (_: Throwable) { null }
     }
 
     /**
-     * Deletes files of songs not in [keepIds], stale temp files, and files no song points at ([currentPaths]) once
-     * they are older than the grace period.
+     * Call after a sync has committed, with the paths its rows reference ([currentPaths]; matched by file name inside
+     * [dir]). Unreferenced covers get an `.orphan` marker the first time they are seen and are deleted once the marker
+     * is older than the grace period; a file referenced again loses its marker. Stale temp files go after 60 s.
      */
-    fun prune(keepIds: Set<Long>, currentPaths: Set<String>, nowMs: Long = System.currentTimeMillis()) {
+    fun prune(currentPaths: Set<String>, nowMs: Long = System.currentTimeMillis()) {
         val files = dir.listFiles() ?: return
+        val referenced = currentPaths.mapNotNullTo(HashSet()) { p -> File(p).takeIf { it.parentFile == dir }?.name }
         for (f in files) {
+            if (f.name.endsWith(ORPHAN_SUFFIX)) {
+                val cover = f.name.removeSuffix(ORPHAN_SUFFIX)
+                when {
+                    cover in referenced -> f.delete()
+                    !File(dir, cover).exists() -> f.delete()
+                    nowMs - f.lastModified() > SUPERSEDED_MS -> { File(dir, cover).delete(); f.delete() }
+                }
+                continue
+            }
             val m = NAME_REGEX.matchEntire(f.name) ?: continue
-            val id = m.groupValues[1].toLongOrNull() ?: continue
-            val age = nowMs - f.lastModified()
             when {
-                id !in keepIds -> f.delete()
-                m.groupValues[3] == "tmp" -> if (age > STALE_MS) f.delete()
-                f.absolutePath in currentPaths -> Unit
-                age > SUPERSEDED_MS -> f.delete()
+                m.groupValues[3] == "tmp" -> if (nowMs - f.lastModified() > STALE_MS) f.delete()
+                f.name in referenced -> Unit
+                else -> runCatching {
+                    val marker = File(dir, f.name + ORPHAN_SUFFIX)
+                    if (!marker.exists()) marker.writeText("")
+                }
             }
         }
     }
 
-    private fun filesOf(songId: Long): List<File> =
-        dir.listFiles()?.filter { f -> NAME_REGEX.matchEntire(f.name)?.let { it.groupValues[1] == songId.toString() && it.groupValues[3] == "jpg" } == true }.orEmpty()
-
     companion object {
         const val STALE_MS = 60_000L
         const val SUPERSEDED_MS = 24 * 60 * 60_000L
+        private const val ORPHAN_SUFFIX = ".orphan"
 
         /** `<id>.jpg` (legacy), `<id>.<stamp>.jpg` and `<id>.<random>.tmp`. */
         private val NAME_REGEX = Regex("""^(\d+)(\.[0-9a-zA-Z_-]+)?\.(jpg|tmp)$""")
