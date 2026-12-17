@@ -23,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,6 +38,9 @@ import de.yurtemre.sonora.shared.model.ThemeColorSource
 import de.yurtemre.sonora.shared.settings.SettingsRepository
 import de.yurtemre.sonora.toUi
 import de.yurtemre.sonora.ui.theme.SonoraTheme
+import de.yurtemre.sonora.playback.api.PlaybackConnection
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import org.koin.android.ext.android.inject
 
 /**
@@ -45,6 +49,7 @@ import org.koin.android.ext.android.inject
  */
 class AlarmRingActivity : AppCompatActivity() {
     private val settingsRepository: SettingsRepository by inject()
+    private val playback: PlaybackConnection by inject()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -58,12 +63,16 @@ class AlarmRingActivity : AppCompatActivity() {
         }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         setContent {
-            // The user's Appearance setting (mode, colour source, AMOLED), not the defaults; no song seed here, so
-            // Album art uses the chosen swatch.
+            // The user's Appearance setting (mode, colour source, AMOLED), never the defaults: nothing is drawn until
+            // it has loaded, so the first frame is not default-themed and then tweened.
             val settings by settingsRepository.settings.collectAsStateWithLifecycle<AppSettings?>(null)
-            val s = settings ?: AppSettings()
+            val songSeed by remember { playback.player.map { it.currentSong?.seedColor }.distinctUntilChanged() }
+                .collectAsStateWithLifecycle(null)
+            val s = settings ?: return@setContent
+            // Album art: the playing song's seed, the chosen swatch as fallback (as in MainActivity); Custom: the swatch.
             val seed = when (s.themeColorSource) {
-                ThemeColorSource.AlbumArt, ThemeColorSource.Custom -> Color(s.defaultThemeColor.toInt())
+                ThemeColorSource.AlbumArt -> Color(songSeed ?: s.defaultThemeColor.toInt())
+                ThemeColorSource.Custom -> Color(s.defaultThemeColor.toInt())
                 else -> null
             }
             SonoraTheme(

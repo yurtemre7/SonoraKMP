@@ -40,7 +40,8 @@ import de.yurtemre.sonora.ui.components.displayTitle
 /** The Split tone colours for [song]'s cover under the current app theme (surface, onSurface and onSurfaceVariant of the base scheme). */
 @Composable
 internal fun rememberSplitToneColors(song: Song): SplitToneColors {
-    val cs = baseColorScheme()
+    // A solver: keyed on the target scheme, not the colours of a theme transition frame.
+    val cs = targetColorScheme()
     val palette = rememberCornerPalette(song.artworkPath, song.seedColor)
     return remember(palette, song.seedColor, cs.surface, cs.onSurface, cs.onSurfaceVariant) {
         SplitToneMath.colors(palette, song.seedColor, cs.surface.toArgb(), cs.onSurface.toArgb(), cs.onSurfaceVariant.toArgb())
@@ -80,7 +81,7 @@ internal fun SplitToneLayer(song: Song, scrims: CoverScrims) {
     val tone = rememberSplitTone(song)
     Box(Modifier.fillMaxSize().background(tone)) {
         FullBleedCover(song, Modifier.fillMaxHeight(COVER_FRACTION).align(Alignment.TopCenter))
-        EdgeScrim(top = true, heightFraction = 0.22f, scrim = scrims.scrim, peak = scrims.topPeak)
+        Box(Modifier.fillMaxWidth().fillMaxHeight(COVER_FRACTION).align(Alignment.TopCenter)) { HeaderScrim(scrims) }
         Box(
             Modifier.fillMaxSize().background(
                 Brush.verticalGradient(*splitToneFadeStops(tone)),

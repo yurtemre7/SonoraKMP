@@ -23,6 +23,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.State
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -51,6 +56,22 @@ data class SleeveExtras(
 
 val LocalSleeveExtras = staticCompositionLocalOf { SleeveExtras() }
 
+/**
+ * The scheme the animated colours settle on (the target of [SonoraTheme]'s transition), for work that must not rerun
+ * on every frame of a colour animation. Null outside [SonoraTheme].
+ */
+val LocalTargetColorScheme = staticCompositionLocalOf<ColorScheme?> { null }
+
+/** System bar icon colours a screen that fills the window needs, `true` = dark icons (for a light bar). */
+@Immutable
+data class BarIconOverride(val darkStatusIcons: Boolean, val darkNavIcons: Boolean)
+
+/**
+ * A screen that fills the window (a cover-led Now Playing) sets this while it needs other icons than the theme's, and
+ * clears it (null) when it leaves. [SonoraTheme] is the only code that touches the window's bar appearance.
+ */
+val LocalBarIconOverride = staticCompositionLocalOf<MutableState<BarIconOverride?>?> { null }
+
 /** A11Y-06: provided by [SonoraTheme] from the system animation scales. */
 val LocalReduceMotion = staticCompositionLocalOf { false }
 
@@ -68,7 +89,8 @@ fun SonoraTheme(
         ThemeModeUi.Dark -> true
     }
     val pitchBlack = amoled && dark
-    SystemBarIcons(dark)
+    val barOverride = remember { mutableStateOf<BarIconOverride?>(null) }
+    SystemBarIcons(dark, barOverride)
 
     val scheme = rememberSchemeFor(colorSource, dark, pitchBlack, seedColor)
     val reduceMotion = rememberReduceMotion()
@@ -80,6 +102,8 @@ fun SonoraTheme(
     CompositionLocalProvider(
         LocalSleeveExtras provides SleeveExtras(isDark = dark, isAmoled = pitchBlack),
         LocalReduceMotion provides reduceMotion,
+        LocalTargetColorScheme provides scheme,
+        LocalBarIconOverride provides barOverride,
     ) {
         MaterialExpressiveTheme(
             colorScheme = animated,
@@ -150,16 +174,38 @@ private fun SonoraThemePreview() {
 /**
  * Status and navigation bar icons follow the app's resolved theme (Appearance: Light / Dark / System), not the
  * system's: with the app on Light and the phone on dark (or the other way round) `enableEdgeToEdge()` alone picks
- * icons for the wrong background. Cover-led Now Playing styles that need other icons set them themselves.
+ * icons for the wrong background. This is the only owner of the activity window's bar appearance: a screen that fills
+ * the window and needs other icons (cover-led Now Playing) sets [LocalBarIconOverride] instead of touching the window,
+ * and the effect applies `override ?: theme`. The override is read here, not in [SonoraTheme], so changing it does not
+ * recompose the app.
  */
 @Composable
-private fun SystemBarIcons(dark: Boolean) {
+private fun SystemBarIcons(dark: Boolean, override: State<BarIconOverride?>) {
     val view = LocalView.current
     if (view.isInEditMode) return
-    // Keyed on the resolved flag only: colour animations recompose the theme every frame, and cover-led Now Playing
-    // styles set their own icons while they are open.
-    DisposableEffect(dark, view) {
+    val o = override.value
+    // Keyed on the resolved flag and the override only: colour animations recompose the theme every frame.
+    DisposableEffect(dark, o, view) {
         val window = view.context.findActivity()?.window
+        if (window != null) {
+            val controller = WindowCompat.getInsetsController(window, view)
+            controller.isAppearanceLightStatusBars = o?.darkStatusIcons ?: !dark
+            controller.isAppearanceLightNavigationBars = o?.darkNavIcons ?: !dark
+        }
+        onDispose { }
+    }
+}
+
+/**
+ * Theme-correct bar icons inside a full-screen Dialog, whose window [SonoraTheme] does not own: dark icons on the
+ * light theme, light icons on the dark one. Call it from the dialog's content.
+ */
+@Composable
+fun DialogSystemBarIcons(dark: Boolean = LocalSleeveExtras.current.isDark) {
+    val view = LocalView.current
+    if (view.isInEditMode) return
+    DisposableEffect(dark, view) {
+        val window = (view.parent as? DialogWindowProvider)?.window
         if (window != null) {
             val controller = WindowCompat.getInsetsController(window, view)
             controller.isAppearanceLightStatusBars = !dark

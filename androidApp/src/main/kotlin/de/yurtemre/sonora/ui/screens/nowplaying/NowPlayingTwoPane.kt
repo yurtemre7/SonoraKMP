@@ -27,6 +27,7 @@ fun NowPlayingTwoPane(
             onOpenArtist = onOpenArtist,
             snackbarHostState = snackbarHostState,
             onJam = onJam,
+            fillsWindow = false,
             modifier = Modifier.weight(1f).fillMaxHeight(),
         )
     }

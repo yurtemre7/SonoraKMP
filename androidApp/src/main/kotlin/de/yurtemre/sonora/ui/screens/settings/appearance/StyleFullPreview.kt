@@ -106,7 +106,10 @@ import de.yurtemre.sonora.ui.screens.nowplaying.CoverLayer
 import de.yurtemre.sonora.ui.screens.nowplaying.CoverMode
 import de.yurtemre.sonora.ui.screens.nowplaying.MinimalTime
 import de.yurtemre.sonora.ui.screens.nowplaying.NowPlayingView
+import de.yurtemre.sonora.ui.screens.nowplaying.CoverTextMetrics
+import de.yurtemre.sonora.ui.screens.nowplaying.LocalCoverTextMetrics
 import de.yurtemre.sonora.ui.screens.nowplaying.OnCoverTheme
+import de.yurtemre.sonora.ui.theme.DialogSystemBarIcons
 import de.yurtemre.sonora.ui.screens.nowplaying.rememberCoverScrims
 import de.yurtemre.sonora.ui.screens.nowplaying.PlayerActions
 import de.yurtemre.sonora.ui.screens.nowplaying.PlayerView
@@ -171,6 +174,8 @@ internal fun StyleFullPreview(
             spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow), initialScale = 0.3f, transformOrigin = origin01,
         ) + fadeIn(tween(160))
         val exit = if (reduce) fadeOut(tween(150)) else scaleOut(tween(260), targetScale = 0.3f, transformOrigin = origin01) + fadeOut(tween(200))
+        // The dialog has its own window, which SonoraTheme does not own: give it theme-correct bar icons.
+        DialogSystemBarIcons()
         AnimatedVisibility(visibleState = visible, enter = enter, exit = exit) {
             PreviewContent(
                 initial, saved, savedBackdrop, titleStyle, seekbarStyle, showVisualizer, reduce,
@@ -327,7 +332,9 @@ private fun StylePage(
     val cs = MaterialTheme.colorScheme
     val mode = coverMode(style, landscape = false)
     val duration = maxOf(state.durationMs, positionMs)
-    Box(Modifier.fillMaxSize().background(cs.surface)) {
+    val coverMetrics = remember { CoverTextMetrics() }
+    BoxWithConstraints(Modifier.fillMaxSize().background(cs.surface)) {
+      CompositionLocalProvider(LocalCoverTextMetrics provides coverMetrics) {
         Box(Modifier.fillMaxSize().graphicsLayer { translationX = coverShift() }) {
             PlayerBackdropView(
                 backdrop = backdrop,
@@ -339,7 +346,7 @@ private fun StylePage(
                 if (mode != CoverMode.None) CoverLayer(song, mode, isPlaying = state.isPlaying)
             }
         }
-        OnCoverTheme(mode != CoverMode.None, rememberCoverScrims(song, mode)) {
+        OnCoverTheme(mode != CoverMode.None, rememberCoverScrims(song, mode, maxWidth.value, maxHeight.value)) {
             CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
                 Column(Modifier.fillMaxSize().safeDrawingPadding()) {
                     // The header the real screen has, drawn but not interactive.
@@ -395,6 +402,7 @@ private fun StylePage(
                 onClick = {},
             ),
         )
+      }
     }
 }
 

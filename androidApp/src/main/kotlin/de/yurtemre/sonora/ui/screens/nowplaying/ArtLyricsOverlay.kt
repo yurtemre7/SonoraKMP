@@ -67,7 +67,8 @@ fun ArtLyricsOverlay(song: Song, positionMs: () -> Long, modifier: Modifier = Mo
     }
     // The veil is the theme surface (light in light mode, dark in dark mode, true black on AMOLED) at the opacity
     // that keeps the dimmest text at 4.5:1 over any cover; the text is the theme's own onSurface colours.
-    val cs = MaterialTheme.colorScheme
+    // Keyed on the theme's target colours: the animated scheme changes every frame of a theme transition.
+    val cs = targetColorScheme()
     val veil = remember(cs.surface, cs.onSurface, cs.onSurfaceVariant) {
         // The cover is unknown, so solve against the worst cases (black and white) with the shared scrim solver.
         val covers = listOf(0xFF000000.toInt(), 0xFFFFFFFF.toInt())
@@ -77,7 +78,7 @@ fun ArtLyricsOverlay(song: Song, positionMs: () -> Long, modifier: Modifier = Mo
             CoverScrimMath.regionAlpha(covers, scrim, cs.onSurfaceVariant.toArgb() or 0xFF000000.toInt()),
         )
     }
-    Box(modifier.fillMaxSize().background(cs.surface.copy(alpha = veil)), contentAlignment = Alignment.Center) {
+    Box(modifier.fillMaxSize().background(baseColorScheme().surface.copy(alpha = veil)), contentAlignment = Alignment.Center) {
         when (val l = load) {
             ArtLyricsLoad.Loading -> Unit
             ArtLyricsLoad.None -> Text(

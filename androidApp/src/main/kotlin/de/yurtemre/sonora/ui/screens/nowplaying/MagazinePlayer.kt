@@ -35,13 +35,13 @@ import de.yurtemre.sonora.ui.components.displayTitle
 internal fun MagazineLayer(song: Song, scrims: CoverScrims) {
     Box(Modifier.fillMaxSize()) {
         FullBleedCover(song)
-        EdgeScrim(top = true, heightFraction = 0.55f, scrim = scrims.scrim, peak = scrims.topPeak)
-        EdgeScrim(top = false, heightFraction = 0.38f, scrim = scrims.scrim, peak = scrims.bottomPeak * MAGAZINE_SHADE)
+        HeaderScrim(scrims)
+        TextScrim(scrims, vertical = true, alpha = scrims.bottomPeak * MAGAZINE_SHADE)
     }
 }
 
 /** The panel is the theme's surfaceContainer at this alpha, so the cover still shows through a little. */
-private const val PANEL_ALPHA = 0.84f
+private const val PANEL_ALPHA = MAGAZINE_PANEL_ALPHA
 
 /**
  * Magazine: the headline (a very large bold title, up to three lines, shrinking until it fits, and the artist) sits
@@ -72,7 +72,7 @@ private fun MagazineHeadline(song: Song, actions: PlayerActions) {
     val base = MaterialTheme.typography.displayMedium
     // Shrinks in 10% steps until the title fits three lines (floor at 55%); resets for each song.
     var scale by remember(song.id, song.title) { mutableFloatStateOf(1f) }
-    Column(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+    Column(Modifier.fillMaxWidth().padding(top = 4.dp).reportCoverText(LocalCoverTextMetrics.current, CoverTextAnchor.HeadlineBottom)) {
         Text(
             song.displayTitle(),
             style = base.copy(
@@ -89,7 +89,8 @@ private fun MagazineHeadline(song: Song, actions: PlayerActions) {
         Text(
             displayArtist(song.artist),
             style = MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            // Solved for the header band (the headline's own region), not the bottom one.
+            color = LocalCoverScrims.current?.topSecondary ?: MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.height(48.dp).clickable { actions.onOpenArtist(song) },
