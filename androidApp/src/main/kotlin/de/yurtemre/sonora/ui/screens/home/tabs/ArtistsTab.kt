@@ -3,7 +3,16 @@ package de.yurtemre.sonora.ui.screens.home.tabs
 import de.yurtemre.sonora.ui.components.displayArtist
 import androidx.compose.foundation.layout.Box
 import de.yurtemre.sonora.ui.components.preferredArtistImage
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -22,6 +31,21 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import de.yurtemre.sonora.shared.library.GridZoom
+import de.yurtemre.sonora.shared.settings.SettingsRepository
+import de.yurtemre.sonora.ui.components.pinchToZoomColumns
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
@@ -55,10 +79,16 @@ import org.koin.compose.koinInject
 fun ArtistsTab(state: HomeTabState, onOpen: (ArtistGroup) -> Unit) {
     val playback = koinInject<PlaybackConnection>()
     val listState = rememberLazyListState()
+    val gridState = rememberLazyGridState()
     val artists = state.artists
 
     LaunchedEffect(listState) {
-        HomeTabReselect.events.collect { if (it == LibraryTab.Artists) listState.animateScrollToItem(0) }
+        HomeTabReselect.events.collect {
+            if (it == LibraryTab.Artists) {
+                listState.animateScrollToItem(0)
+                gridState.animateScrollToItem(0)
+            }
+        }
     }
 
     when {
@@ -88,12 +118,53 @@ fun ArtistsTab(state: HomeTabState, onOpen: (ArtistGroup) -> Unit) {
             }
             val labels = bins.map { binLabel(it.key) }
             val starts = remember(bins) { binStarts(bins) }
-            LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
-                bins.forEach { bin ->
-                    items(bin.items, key = { it.key() }, contentType = { "artist" }) { artist -> ArtistRow(artist) { onOpen(artist) } }
+            val scope = rememberCoroutineScope()
+            val haptics = LocalHapticFeedback.current
+            val settings = koinInject<SettingsRepository>()
+            val stored by remember(settings) { settings.settings.map { it.artistGridColumns }.distinctUntilChanged() }
+                .collectAsStateWithLifecycle(GridZoom.LIST)
+            val current by rememberUpdatedState(stored)
+            fun zoom(scale: Float) {
+                val next = GridZoom.stepListOrGrid(current, scale)
+                if (next != current) {
+                    haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                    scope.launch { settings.setArtistGridColumns(next) }
                 }
             }
-            FastScroller(listState, labels, starts, Modifier.align(Alignment.CenterEnd))
+            // Pinch is never the only way: the same two steps are accessibility actions on the list or grid.
+            val biggerLabel = stringResource(R.string.library_artists_zoom_in)
+            val smallerLabel = stringResource(R.string.library_artists_zoom_out)
+            val zoomModifier = Modifier
+                .fillMaxSize()
+                .pinchToZoomColumns { zoom(it) }
+                .semantics {
+                    customActions = listOf(
+                        CustomAccessibilityAction(biggerLabel) { zoom(GridZoom.ZOOM_IN_THRESHOLD); true },
+                        CustomAccessibilityAction(smallerLabel) { zoom(GridZoom.ZOOM_OUT_THRESHOLD); true },
+                    )
+                }
+            if (stored == GridZoom.LIST) {
+                LazyColumn(state = listState, modifier = zoomModifier) {
+                    bins.forEach { bin ->
+                        items(bin.items, key = { it.key() }, contentType = { "artist" }) { artist -> ArtistRow(artist) { onOpen(artist) } }
+                    }
+                }
+                FastScroller(listState, labels, starts, Modifier.align(Alignment.CenterEnd))
+            } else {
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(stored),
+                    state = gridState,
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    modifier = zoomModifier,
+                ) {
+                    bins.forEach { bin ->
+                        gridItems(bin.items, key = { it.key() }, contentType = { "artist" }) { artist -> ArtistCell(artist) { onOpen(artist) } }
+                    }
+                }
+                FastScroller(gridState, labels, starts, Modifier.align(Alignment.CenterEnd))
+            }
         }
     }
 }
@@ -115,4 +186,34 @@ private fun ArtistRow(artist: ArtistGroup, onClick: () -> Unit) {
         supportingContent = { Text(counts, maxLines = 1) },
         trailingContent = { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null) },
     )
+}
+
+@Composable
+private fun ArtistCell(artist: ArtistGroup, onClick: () -> Unit) {
+    val counts = stringResource(
+        R.string.library_count_separator,
+        pluralStringResource(R.plurals.album_count, artist.albums.size, artist.albums.size),
+        pluralStringResource(R.plurals.song_count, artist.songs.size, artist.songs.size),
+    )
+    Column(Modifier.clickable(role = Role.Button, onClick = onClick)) {
+        ArtistAvatar(
+            preferredArtistImage(artist.localImagePath) ?: artist.songs.firstNotNullOfOrNull { it.artworkPath },
+            artist.name,
+            Modifier.fillMaxWidth().aspectRatio(1f),
+        )
+        Text(
+            displayArtist(artist.name),
+            Modifier.padding(top = 8.dp),
+            style = MaterialTheme.typography.titleSmall,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            counts,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
 }

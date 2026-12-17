@@ -335,7 +335,7 @@ the theme primary, empty ones `onSurfaceVariant`; tapping the current rating cle
 * Left-aligned content; titles align to the same 16 dp (compact) / 24 dp
   (medium+) margin as list text.
 * Compact: bottom `ShortNavigationBar`, docked mini player.
-* Medium: `NavigationRail`, album grid 3–4 columns. On any width a two-finger pinch on the album grid sets 2–5 columns (spread = bigger sleeves, with a segment-tick haptic); the choice is KMP-only key `grid_columns`, per device, not in backups, and 0 (default) keeps the automatic 160 dp adaptive grid. One-finger scrolling and taps are untouched.
+* Medium: `NavigationRail`, album grid 3–4 columns. On any width a two-finger pinch on the album grid sets 2–5 columns (spread = bigger sleeves, with a segment-tick haptic); the choice is KMP-only key `grid_columns`, per device, not in backups, and 0 (default) keeps the automatic 160 dp adaptive grid. The Artists tab does the same with its own key `artist_grid_columns` (0 = the plain list, the default; 2-5 = an artist grid of cookie avatars with name and counts below); spreading from 2 columns returns to the list. One-finger scrolling and taps are untouched.
 * Expanded: `WideNavigationRail` + list-detail; Now Playing in the right pane
   with the Spine as the divider.
 * Settings and text screens max 720 dp wide.

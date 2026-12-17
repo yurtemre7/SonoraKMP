@@ -51,6 +51,7 @@ object SettingsKeys {
     val HOME_LAYOUT = stringPreferencesKey("home_layout")
     /** KMP-only, per device (not in backups): album grid columns 2..5, 0 = automatic. */
     val GRID_COLUMNS = intPreferencesKey("grid_columns")
+    val ARTIST_GRID_COLUMNS = intPreferencesKey("artist_grid_columns")
     val KEEP_PLAYING_ON_CLOSE = booleanPreferencesKey("keep_playing_on_close")
     val RESTORE_LAST_PLAYED_SONG = booleanPreferencesKey("restore_last_played_song")
     val REPLAY_GAIN_MODE = stringPreferencesKey("replay_gain_mode")

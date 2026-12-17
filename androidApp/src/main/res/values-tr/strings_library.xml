@@ -54,4 +54,6 @@
     <string name="library_artist_all_songs">Tüm şarkılar</string>
     <string name="library_cd_favorite_album">Favori albüm</string>
     <string name="library_cd_favorite_artist">Favori sanatçı</string>
+    <string name="library_artists_zoom_in">Sanatçı karolarını büyüt</string>
+    <string name="library_artists_zoom_out">Sanatçı karolarını küçült</string>
 </resources>

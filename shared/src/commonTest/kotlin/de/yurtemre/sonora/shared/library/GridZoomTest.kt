@@ -92,4 +92,29 @@ class GridZoomTest {
             assertEquals(GridZoom.normalize(v), GridZoom.normalize(GridZoom.normalize(v)))
         }
     }
+
+    @Test fun listOrGridNormalizes() {
+        assertEquals(GridZoom.LIST, GridZoom.normalizeListOrGrid(null))
+        assertEquals(GridZoom.LIST, GridZoom.normalizeListOrGrid(0))
+        assertEquals(2, GridZoom.normalizeListOrGrid(1))
+        assertEquals(3, GridZoom.normalizeListOrGrid(3))
+        assertEquals(5, GridZoom.normalizeListOrGrid(9))
+    }
+
+    @Test fun pinchInFromTheListGivesTwoColumns() {
+        assertEquals(2, GridZoom.stepListOrGrid(GridZoom.LIST, 0.5f))
+        assertEquals(3, GridZoom.stepListOrGrid(2, 0.5f))
+        assertEquals(5, GridZoom.stepListOrGrid(5, 0.5f))
+    }
+
+    @Test fun spreadingFromTwoColumnsReturnsToTheList() {
+        assertEquals(GridZoom.LIST, GridZoom.stepListOrGrid(2, 1.5f))
+        assertEquals(GridZoom.LIST, GridZoom.stepListOrGrid(GridZoom.LIST, 1.5f))
+        assertEquals(3, GridZoom.stepListOrGrid(4, 1.5f))
+    }
+
+    @Test fun listOrGridDeadZoneKeepsTheValue() {
+        assertEquals(GridZoom.LIST, GridZoom.stepListOrGrid(GridZoom.LIST, 1.0f))
+        assertEquals(4, GridZoom.stepListOrGrid(4, 1.1f))
+    }
 }

@@ -56,4 +56,6 @@
     <string name="library_artist_all_songs">All songs</string>
     <string name="library_cd_favorite_album">Favorite album</string>
     <string name="library_cd_favorite_artist">Favorite artist</string>
+    <string name="library_artists_zoom_in">Bigger artist tiles</string>
+    <string name="library_artists_zoom_out">Smaller artist tiles</string>
 </resources>

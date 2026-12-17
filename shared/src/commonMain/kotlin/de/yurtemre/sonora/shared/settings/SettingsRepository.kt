@@ -133,6 +133,8 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
 
     suspend fun setGridColumns(v: Int) = put { it[K.GRID_COLUMNS] = GridZoom.normalize(v) }
 
+    suspend fun setArtistGridColumns(v: Int) = put { it[K.ARTIST_GRID_COLUMNS] = GridZoom.normalizeListOrGrid(v) }
+
     // ---- Playback ----
     suspend fun setKeepPlayingOnClose(v: Boolean) = put { it[K.KEEP_PLAYING_ON_CLOSE] = v }
     suspend fun setRestoreLastPlayedSong(v: Boolean) = put { it[K.RESTORE_LAST_PLAYED_SONG] = v }
@@ -306,6 +308,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
                 startOnHome = p[K.START_ON_HOME] ?: d.startOnHome,
                 homeLayout = HomeLayout.parse(p[K.HOME_LAYOUT]),
                 gridColumns = GridZoom.normalize(p[K.GRID_COLUMNS]),
+                artistGridColumns = GridZoom.normalizeListOrGrid(p[K.ARTIST_GRID_COLUMNS]),
                 keepPlayingOnClose = p[K.KEEP_PLAYING_ON_CLOSE] ?: d.keepPlayingOnClose,
                 restoreLastPlayedSong = p[K.RESTORE_LAST_PLAYED_SONG] ?: d.restoreLastPlayedSong,
                 replayGainMode = ReplayGainMode.fromStorage(p[K.REPLAY_GAIN_MODE]),
