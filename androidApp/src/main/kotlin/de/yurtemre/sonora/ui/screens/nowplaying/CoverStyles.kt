@@ -28,8 +28,13 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
-import de.yurtemre.sonora.ui.components.backdrop.rememberCoverGrid
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.mutableIntStateOf
+import de.yurtemre.sonora.ui.components.backdrop.rememberCoverGridLoad
 import de.yurtemre.sonora.ui.theme.BarIconOverride
 import de.yurtemre.sonora.ui.theme.LocalBarIconOverride
 import de.yurtemre.sonora.ui.theme.LocalTargetColorScheme
@@ -96,56 +101,72 @@ internal fun coverMode(style: NowPlayingStyle, landscape: Boolean): CoverMode = 
 /** Styles whose cover layer paints the whole screen, so the player backdrop setting has nothing to show. */
 internal val NowPlayingStyle.ignoresBackdrop: Boolean get() = coverMode(this, landscape = false) != CoverMode.None
 
-/** The app's own colour scheme, kept while [OnCoverTheme] overrides parts of it, so a style can still reach the real surfaces. */
+/**
+ * The app's own (animated) colour scheme, kept while [OnCoverTheme] overrides parts of it, so a style can still reach
+ * the real surfaces. Everything that is drawn reads this one, so Now Playing tweens with the rest of the app.
+ */
 internal val LocalBaseColorScheme = staticCompositionLocalOf<ColorScheme?> { null }
 
-/**
- * The app's resolved colour scheme: [LocalBaseColorScheme] under a cover theme, else the theme's target scheme (what
- * the animated colours settle on, so solvers keyed on it do not rerun on every frame of a theme transition), else
- * the current scheme.
- */
+/** The scheme the animated one settles on, under a cover theme; solvers and their caches use it, never the per-frame colours. */
+internal val LocalBaseTargetScheme = staticCompositionLocalOf<ColorScheme?> { null }
+
+/** The app's animated scheme as drawn: [LocalBaseColorScheme] under a cover theme, else the current scheme. */
 @Composable
-internal fun baseColorScheme(): ColorScheme =
-    LocalBaseColorScheme.current ?: LocalTargetColorScheme.current ?: MaterialTheme.colorScheme
+internal fun baseColorScheme(): ColorScheme = LocalBaseColorScheme.current ?: MaterialTheme.colorScheme
+
+/** The app's target scheme, only as the key and input of the solvers (see [LocalBaseTargetScheme]). */
+@Composable
+internal fun targetColorScheme(): ColorScheme =
+    LocalBaseTargetScheme.current ?: LocalTargetColorScheme.current ?: MaterialTheme.colorScheme
 
 /**
- * Where the text of the current cover-led pane sits, measured in the window and shared with the cover layer behind it,
- * so a scrim can be solid exactly where the title (or the landscape text column, or the Magazine headline) starts at
- * any screen size and font scale. Values are NaN until measured.
+ * Where the text of the current cover-led pane sits, measured relative to the cover layer (so a scale or offset of the
+ * whole screen, like predictive back, does not move it) and shared with the layer behind it, so a scrim can be solid
+ * exactly where the title (or the landscape text column, or the Magazine headline) starts at any screen size and font
+ * scale. Fractions are null until measured.
  */
 @Stable
 internal class CoverTextMetrics {
-    var layerTop by mutableFloatStateOf(0f)
-    var layerLeft by mutableFloatStateOf(0f)
-    var layerWidth by mutableFloatStateOf(0f)
-    var layerHeight by mutableFloatStateOf(0f)
-    var titleTop by mutableFloatStateOf(Float.NaN)
-    var textLeft by mutableFloatStateOf(Float.NaN)
-    var headlineBottom by mutableFloatStateOf(Float.NaN)
+    var layer: LayoutCoordinates? = null
+    var title: LayoutCoordinates? = null
+    var textColumn: LayoutCoordinates? = null
+    var headline: LayoutCoordinates? = null
+    private var version by mutableIntStateOf(0)
 
-    fun titleTopFraction(): Float? = vertical(titleTop)
-    fun headlineBottomFraction(): Float? = vertical(headlineBottom)
-    fun textLeftFraction(): Float? =
-        if (textLeft.isNaN() || layerWidth <= 0f) null else ((textLeft - layerLeft) / layerWidth).coerceIn(0f, 1f)
+    /** Called after any of the coordinates above was set or moved. */
+    fun changed() {
+        version++
+    }
 
-    private fun vertical(v: Float): Float? =
-        if (v.isNaN() || layerHeight <= 0f) null else ((v - layerTop) / layerHeight).coerceIn(0f, 1f)
+    private fun box(c: LayoutCoordinates?): Rect? {
+        if (version < 0) return null // reads the state, so a changed() re-evaluates the callers
+        val l = layer
+        if (l == null || !l.isAttached || c == null || !c.isAttached || l.size.width <= 0 || l.size.height <= 0) return null
+        return l.localBoundingBoxOf(c, clipBounds = false)
+    }
+
+    fun titleTopFraction(): Float? = box(title)?.let { (it.top / layer!!.size.height).coerceIn(0f, 1f) }
+    fun headlineBottomFraction(): Float? = box(headline)?.let { (it.bottom / layer!!.size.height).coerceIn(0f, 1f) }
+
+    /** The text column's edge facing the cover: its left edge, or its right edge when [rtl], as a fraction of the layer width. */
+    fun textEdgeFraction(rtl: Boolean): Float? =
+        box(textColumn)?.let { ((if (rtl) it.right else it.left) / layer!!.size.width).coerceIn(0f, 1f) }
 }
 
 internal val LocalCoverTextMetrics = staticCompositionLocalOf<CoverTextMetrics?> { null }
 
 /** What a cover-led pane reports about its text, see [CoverTextMetrics]. */
-internal enum class CoverTextAnchor { TitleTop, TextLeft, HeadlineBottom }
+internal enum class CoverTextAnchor { TitleTop, TextColumn, HeadlineBottom }
 
-/** Reports this element's position as [anchor] to [metrics] (no-op without them). */
+/** Reports this element as [anchor] to [metrics] (no-op without them). */
 internal fun Modifier.reportCoverText(metrics: CoverTextMetrics?, anchor: CoverTextAnchor): Modifier =
     if (metrics == null) this else this.onGloballyPositioned { c ->
-        val p = c.positionInRoot()
         when (anchor) {
-            CoverTextAnchor.TitleTop -> metrics.titleTop = p.y
-            CoverTextAnchor.TextLeft -> metrics.textLeft = p.x
-            CoverTextAnchor.HeadlineBottom -> metrics.headlineBottom = p.y + c.size.height
+            CoverTextAnchor.TitleTop -> metrics.title = c
+            CoverTextAnchor.TextColumn -> metrics.textColumn = c
+            CoverTextAnchor.HeadlineBottom -> metrics.headline = c
         }
+        metrics.changed()
     }
 
 /**
@@ -167,9 +188,17 @@ internal class CoverScrims(
     val bottomPeak: Float,
     val headerHold: Float,
     val textHold: Float,
+    /** The text column is on the start side (landscape in a right-to-left layout), so its scrim is anchored there. */
+    val textAtStart: Boolean,
     val darkStatusIcons: Boolean,
     val darkNavIcons: Boolean,
-)
+) {
+    /** The same solution drawn with the animated [surface] instead of the target one (the solved alphas only depend on the target). */
+    fun withSurface(surface: Color): CoverScrims = CoverScrims(
+        surface, if (backdrop == scrim) surface else backdrop, secondary, topSecondary, controlsUnder, topPeak, bottomPeak,
+        headerHold, textHold, textAtStart, darkStatusIcons, darkNavIcons,
+    )
+}
 
 internal val LocalCoverScrims = staticCompositionLocalOf<CoverScrims?> { null }
 
@@ -186,16 +215,18 @@ internal const val MAGAZINE_PANEL_ALPHA = 0.84f
  */
 @Composable
 internal fun rememberCoverScrims(song: Song?, mode: CoverMode, widthDp: Float, heightDp: Float): CoverScrims {
-    val cs = baseColorScheme()
-    val grid = rememberCoverGrid(song?.artworkPath)
+    val cs = targetColorScheme()
+    val load = rememberCoverGridLoad(song?.artworkPath)
+    val grid = load.grid
     val split = if (mode == CoverMode.SplitTone && song != null) rememberSplitToneColors(song) else null
     val metrics = LocalCoverTextMetrics.current
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val titleTop by remember(metrics) { derivedStateOf { CoverBands.quantizeDown(metrics?.titleTopFraction()) } }
-    val textLeft by remember(metrics) { derivedStateOf { CoverBands.quantizeDown(metrics?.textLeftFraction()) } }
+    val textEdge by remember(metrics, rtl) { derivedStateOf { CoverBands.quantizeEdge(metrics?.textEdgeFraction(rtl), rtl) } }
     val headlineBottom by remember(metrics) { derivedStateOf { CoverBands.quantizeDown(metrics?.headlineBottomFraction()) } }
-    return remember(cs.surface, cs.onSurface, cs.onSurfaceVariant, cs.surfaceContainer, grid, mode, split, widthDp, heightDp, titleTop, textLeft, headlineBottom) {
+    val solved = remember(cs.surface, cs.onSurface, cs.onSurfaceVariant, cs.surfaceContainer, grid, mode, split, widthDp, heightDp, rtl, titleTop, textEdge, headlineBottom) {
         val landscape = widthDp > heightDp
-        val plan = CoverBands.plan(mode, landscape, widthDp, heightDp, titleTop, textLeft, headlineBottom)
+        val plan = CoverBands.plan(mode, landscape, widthDp, heightDp, titleTop, textEdge, headlineBottom, rtl)
         val topCovers = CoverBands.bandCovers(grid, plan.viewAspect, plan.header)
         val textCovers = CoverBands.bandCovers(grid, plan.viewAspect, plan.text)
         val surface = cs.surface.toArgb()
@@ -218,6 +249,7 @@ internal fun rememberCoverScrims(song: Song?, mode: CoverMode, widthDp: Float, h
             }
             else -> textCovers.map { CoverSchemeMath.over(CoverSchemeMath.withAlpha(scrimArgb, r.bottomPeak), it) }
         }
+        val textAtStart = landscape && rtl
         CoverScrims(
             scrim = cs.surface,
             backdrop = split?.let { Color(it.tone) } ?: cs.surface,
@@ -227,11 +259,16 @@ internal fun rememberCoverScrims(song: Song?, mode: CoverMode, widthDp: Float, h
             topPeak = r.topPeak,
             bottomPeak = r.bottomPeak,
             headerHold = plan.header.bottom,
-            textHold = if (landscape) plan.text.left else plan.text.top,
+            textHold = if (!landscape) plan.text.top else if (textAtStart) plan.text.right else plan.text.left,
+            textAtStart = textAtStart,
             darkStatusIcons = CoverScrimMath.prefersDarkIcons(r.statusBackground),
             darkNavIcons = CoverScrimMath.prefersDarkIcons(nav),
         )
     }
+    // While the next cover's grid loads, keep the previous scrims rather than flash the strongest one for a frame.
+    val kept = remember { arrayOfNulls<CoverScrims>(1) }
+    SideEffect { if (!load.loading) kept[0] = solved }
+    return if (load.loading) kept[0] ?: solved else solved
 }
 
 /**
@@ -242,32 +279,33 @@ internal fun rememberCoverScrims(song: Song?, mode: CoverMode, widthDp: Float, h
  */
 @Composable
 internal fun OnCoverTheme(enabled: Boolean, scrims: CoverScrims, content: @Composable () -> Unit) {
-    val cs = baseColorScheme()
-    val scheme = remember(cs, enabled, scrims) {
-        if (!enabled) cs else {
-            val c = CoverSchemeMath.colors(
-                cs.onSurface.toArgb(), scrims.secondary.toArgb(), scrims.controlsUnder,
-                cs.primary.toArgb(), cs.onPrimary.toArgb(), cs.inversePrimary.toArgb(),
-            )
-            cs.copy(
-                onSurface = Color(c.onSurface),
-                onSurfaceVariant = Color(c.onSurfaceVariant),
-                surfaceContainerLowest = Color(c.surfaceContainerLowest),
-                surfaceContainer = Color(c.surfaceContainer),
-                surfaceContainerHighest = Color(c.surfaceContainerHighest),
-                surfaceVariant = Color(c.surfaceVariant),
-                outline = Color(c.outline),
-                outlineVariant = Color(c.outlineVariant),
-                primary = Color(c.primary),
-                onPrimary = Color(c.onPrimary),
-                primaryContainer = Color(c.primary),
-                onPrimaryContainer = Color(c.onPrimary),
-            )
-        }
+    // Rendered from the animated scheme (so Now Playing tweens with the app); the overrides are solved from the target.
+    val animated = baseColorScheme()
+    val target = targetColorScheme()
+    val overrides = remember(target, enabled, scrims) {
+        if (!enabled) null else CoverSchemeMath.colors(
+            target.onSurface.toArgb(), scrims.secondary.toArgb(), scrims.controlsUnder,
+            target.primary.toArgb(), target.onPrimary.toArgb(), target.inversePrimary.toArgb(),
+        )
     }
+    val scheme = if (overrides == null) animated else animated.copy(
+        onSurface = Color(overrides.onSurface),
+        onSurfaceVariant = Color(overrides.onSurfaceVariant),
+        surfaceContainerLowest = Color(overrides.surfaceContainerLowest),
+        surfaceContainer = Color(overrides.surfaceContainer),
+        surfaceContainerHighest = Color(overrides.surfaceContainerHighest),
+        surfaceVariant = Color(overrides.surfaceVariant),
+        outline = Color(overrides.outline),
+        outlineVariant = Color(overrides.outlineVariant),
+        primary = Color(overrides.primary),
+        onPrimary = Color(overrides.onPrimary),
+        primaryContainer = Color(overrides.primary),
+        onPrimaryContainer = Color(overrides.onPrimary),
+    )
     MaterialTheme(colorScheme = scheme, typography = MaterialTheme.typography, shapes = MaterialTheme.shapes) {
         CompositionLocalProvider(
-            LocalBaseColorScheme provides cs,
+            LocalBaseColorScheme provides animated,
+            LocalBaseTargetScheme provides target,
             LocalCoverScrims provides scrims,
             androidx.compose.material3.LocalContentColor provides scheme.onSurface,
             content = content,
@@ -313,16 +351,14 @@ internal fun CoverLayer(song: Song, mode: CoverMode, modifier: Modifier = Modifi
     BoxWithConstraints(
         modifier.fillMaxSize().then(
             if (metrics == null) Modifier else Modifier.onGloballyPositioned { c ->
-                val p = c.positionInRoot()
-                metrics.layerTop = p.y
-                metrics.layerLeft = p.x
-                metrics.layerWidth = c.size.width.toFloat()
-                metrics.layerHeight = c.size.height.toFloat()
+                metrics.layer = c
+                metrics.changed()
             },
         ),
     ) {
         val landscape = maxWidth > maxHeight
-        val s = rememberCoverScrims(song, mode, maxWidth.value, maxHeight.value)
+        // Solved from the target scheme, drawn with the animated surface.
+        val s = rememberCoverScrims(song, mode, maxWidth.value, maxHeight.value).withSurface(baseColorScheme().surface)
         when (mode) {
             CoverMode.None -> Unit
             CoverMode.Poster -> {
@@ -395,7 +431,7 @@ internal fun CoverPlayer(
                 CoverTapArea(actions, immersive, lyricsOnArt, artLyrics, Modifier.weight(1f).fillMaxHeight())
                 Spacer(Modifier.width(16.dp))
                 Column(
-                    Modifier.weight(1f).fillMaxHeight().reportCoverText(LocalCoverTextMetrics.current, CoverTextAnchor.TextLeft)
+                    Modifier.weight(1f).fillMaxHeight().reportCoverText(LocalCoverTextMetrics.current, CoverTextAnchor.TextColumn)
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.Center,
                 ) {
@@ -574,6 +610,7 @@ internal fun HeaderScrim(s: CoverScrims, modifier: Modifier = Modifier) {
  */
 @Composable
 internal fun TextScrim(s: CoverScrims, vertical: Boolean, alpha: Float, modifier: Modifier = Modifier) {
-    val stops = endScrimProfile(alpha, s.textHold, TEXT_RAMP).toStops(s.scrim)
+    val profile = if (!vertical && s.textAtStart) startScrimProfile(alpha, s.textHold, TEXT_RAMP) else endScrimProfile(alpha, s.textHold, TEXT_RAMP)
+    val stops = profile.toStops(s.scrim)
     Box(modifier.fillMaxSize().background(if (vertical) Brush.verticalGradient(*stops) else Brush.horizontalGradient(*stops)))
 }

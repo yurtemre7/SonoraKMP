@@ -4,7 +4,6 @@ import de.yurtemre.sonora.ui.components.backdrop.CoverGrid
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.max
-import kotlin.math.roundToInt
 
 /** A rectangle in fractions (0..1) of a view or of a source image. */
 internal data class FractionRect(val left: Float, val top: Float, val right: Float, val bottom: Float) {
@@ -26,15 +25,12 @@ internal data class BandPlan(val viewAspect: Float, val header: FractionRect, va
  * Pure maths that finds which part of a cover actually sits behind the text. A cover is drawn with
  * ContentScale.Crop (centred), so on a tall phone only its middle part is on screen: the old four-corner palette
  * measured pixels that were cropped away. Here a band of the screen is mapped back to the part of the source image it
- * shows, the cells of the [CoverGrid] under it are collected, and the 5th and 95th percentile of their luminance are
- * the colours the scrim has to survive (extremes, not averages, so one bright patch under the text counts).
+ * shows, the cells of the [CoverGrid] under it are collected, and the darkest and the lightest of them (leaving out at most one cell at each end) are
+ * the colours the scrim has to survive: extremes, not averages, so a bright patch under the text counts.
  */
 internal object CoverBands {
     /** What nothing is known about the cover (loading, unreadable): both extremes, so the first scrim is strong, not weak. */
     val UNKNOWN_COVERS: List<Int> = listOf(0xFF000000.toInt(), 0xFFFFFFFF.toInt())
-
-    const val LOW_PERCENTILE = 0.05f
-    const val HIGH_PERCENTILE = 0.95f
 
     /** The status bar plus the top bar, in dp; the header band is this tall. */
     const val HEADER_DP = 112f
@@ -83,15 +79,20 @@ internal object CoverBands {
         return out
     }
 
-    /** Index into a list of [n] sorted values for the percentile [p] (0..1), nearest rank. */
-    fun percentileIndex(n: Int, p: Float): Int = if (n <= 1) 0 else (p.coerceIn(0f, 1f) * (n - 1)).roundToInt().coerceIn(0, n - 1)
+    /** Only with at least this many cells is the single darkest and the single lightest one set aside. */
+    const val MIN_CELLS_TO_TRIM = 4
 
-    /** The colours at the 5th and 95th percentile of luminance in [colors] (one colour when they coincide). */
+    /**
+     * The darkest and the lightest colour of [colors] by luminance (one colour when they coincide), setting aside at most
+     * one cell at each end: a stray pixel is not a reason for a scrim, but a small logo under the title (a few cells) is,
+     * because text must stay readable wherever it lands.
+     */
     fun extremes(colors: IntArray): List<Int> {
         if (colors.isEmpty()) return UNKNOWN_COVERS
         val sorted = colors.map { it or OPAQUE }.sortedBy { SplitToneMath.luminance(it) }
-        val lo = sorted[percentileIndex(sorted.size, LOW_PERCENTILE)]
-        val hi = sorted[percentileIndex(sorted.size, HIGH_PERCENTILE)]
+        val trim = if (sorted.size >= MIN_CELLS_TO_TRIM) 1 else 0
+        val lo = sorted[trim]
+        val hi = sorted[sorted.size - 1 - trim]
         return if (lo == hi) listOf(lo) else listOf(lo, hi)
     }
 
@@ -104,7 +105,8 @@ internal object CoverBands {
 
     /**
      * The header and text bands of [mode] on a layer of [widthDp] x [heightDp]. The measured [titleTop],
-     * [textLeft] (landscape) and [headlineBottom] (Magazine) are fractions of the layer, null until measured. Landscape
+     * [textEdge] (landscape: the column's edge facing the cover, its left edge, or its right edge when [rtl]) and
+     * [headlineBottom] (Magazine) are fractions of the layer, null until measured. Landscape
      * Poster has its text column on the end side; Cinema and Split tone crop the cover to the top part of the screen,
      * so their bands are in fractions of that part.
      */
@@ -114,14 +116,19 @@ internal object CoverBands {
         widthDp: Float,
         heightDp: Float,
         titleTop: Float?,
-        textLeft: Float?,
+        textEdge: Float?,
         headlineBottom: Float?,
+        rtl: Boolean = false,
     ): BandPlan {
         val w = max(widthDp, 1f)
         val h = max(heightDp, 1f)
         val hf = (HEADER_DP / h).coerceIn(0.08f, 0.45f)
         val full = FractionRect(0f, 0f, 1f, hf)
-        if (landscape) return BandPlan(w / h, full, FractionRect(textLeft ?: DEFAULT_TEXT_LEFT, hf, 1f, 1f))
+        if (landscape) {
+            // The text column is on the end side: the right in LTR, the left in RTL (then the band is mirrored).
+            val text = if (rtl) FractionRect(0f, hf, textEdge ?: (1f - DEFAULT_TEXT_LEFT), 1f) else FractionRect(textEdge ?: DEFAULT_TEXT_LEFT, hf, 1f, 1f)
+            return BandPlan(w / h, full, text)
+        }
         return when (mode) {
             CoverMode.Magazine -> BandPlan(
                 w / h, FractionRect(0f, 0f, 1f, max(hf, headlineBottom ?: DEFAULT_HEADLINE_BOTTOM)),
@@ -141,6 +148,10 @@ internal object CoverBands {
             else -> BandPlan(w / h, full, FractionRect(0f, titleTop ?: DEFAULT_TITLE_TOP, 1f, 1f))
         }
     }
+
+    /** A measured text edge, rounded so the band only grows: down for an LTR left edge, up for an RTL right edge. */
+    fun quantizeEdge(v: Float?, rtl: Boolean): Float? =
+        if (rtl) v?.let { 1f - floor((1f - it) * 50f) / 50f } else quantizeDown(v)
 
     /** [v] rounded down to a multiple of 0.02, so a layout that moves by a pixel does not re-solve the scrims; null stays null. */
     fun quantizeDown(v: Float?): Float? = v?.let { floor(it * 50f) / 50f }

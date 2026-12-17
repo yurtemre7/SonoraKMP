@@ -234,24 +234,59 @@ class CoverBandsTest {
     }
 
     @Test
-    fun percentileIndexIsNearestRank() {
-        assertEquals(0, CoverBands.percentileIndex(1, 0.95f))
-        assertEquals(5, CoverBands.percentileIndex(100, 0.05f))
-        assertEquals(5, CoverBands.percentileIndex(101, 0.05f))
-        assertEquals(95, CoverBands.percentileIndex(101, 0.95f))
-        assertEquals(0, CoverBands.percentileIndex(10, -1f))
-        assertEquals(9, CoverBands.percentileIndex(10, 2f))
-    }
-
-    @Test
-    fun extremesIgnoreASingleOutlierButKeepASizeableOne() {
-        // 100 mid greys and one white pixel: the 95th percentile is still grey (one outlier is dropped).
+    fun extremesSetAsideAtMostOneCellAtEachEnd() {
+        // 100 mid greys and one white pixel: the single outlier is not a reason for a scrim.
         val grey = 0xFF808080.toInt()
         val withOutlier = IntArray(101) { if (it == 100) 0xFFFFFFFF.toInt() else grey }
         assertEquals(listOf(grey), CoverBands.extremes(withOutlier))
-        // A tenth of the cells white is a real patch under the text: it counts.
-        val patch = IntArray(100) { if (it < 10) 0xFFFFFFFF.toInt() else grey }
-        assertEquals(listOf(grey, 0xFFFFFFFF.toInt()), CoverBands.extremes(patch))
+        // A small logo (two cells) under the title counts: text must stay readable wherever it lands.
+        val logo = IntArray(100) { if (it < 2) 0xFFFFFFFF.toInt() else grey }
+        assertEquals(listOf(grey, 0xFFFFFFFF.toInt()), CoverBands.extremes(logo))
+        // Very few cells: nothing is set aside.
+        assertEquals(listOf(0xFF000000.toInt(), 0xFFFFFFFF.toInt()), CoverBands.extremes(intArrayOf(0xFF000000.toInt(), 0xFFFFFFFF.toInt())))
+        assertEquals(CoverBands.UNKNOWN_COVERS, CoverBands.extremes(IntArray(0)))
+    }
+
+    @Test
+    fun theTextBandIsMirroredInRightToLeftLandscape() {
+        val ltr = CoverBands.plan(CoverMode.Poster, true, 800f, 360f, null, 0.5f, null, rtl = false)
+        assertEquals(0.5f, ltr.text.left, eps)
+        assertEquals(1f, ltr.text.right, eps)
+        val rtl = CoverBands.plan(CoverMode.Poster, true, 800f, 360f, null, 0.5f, null, rtl = true)
+        assertEquals(0f, rtl.text.left, eps)
+        assertEquals(0.5f, rtl.text.right, eps)
+        // Not measured yet: the default column, on the matching side.
+        assertEquals(1f - CoverBands.DEFAULT_TEXT_LEFT, CoverBands.plan(CoverMode.Poster, true, 800f, 360f, null, null, null, rtl = true).text.right, eps)
+        // The mirrored band reads the other side of the cover.
+        val grid = de.yurtemre.sonora.ui.components.backdrop.CoverGrid(
+            4, 1, intArrayOf(0xFFFFFFFF.toInt(), 0xFFFFFFFF.toInt(), 0xFF000000.toInt(), 0xFF000000.toInt()), 800f / 360f,
+        )
+        assertEquals(listOf(0xFF000000.toInt()), CoverBands.bandCovers(grid, ltr.viewAspect, ltr.text))
+        assertEquals(listOf(0xFFFFFFFF.toInt()), CoverBands.bandCovers(grid, rtl.viewAspect, rtl.text))
+    }
+
+    @Test
+    fun edgesAreQuantizedSoTheBandOnlyGrows() {
+        assertEquals(0.5f, CoverBands.quantizeEdge(0.5f, rtl = false)!!, 1e-4f)
+        assertEquals(0.48f, CoverBands.quantizeEdge(0.4999f, rtl = false)!!, eps)
+        // RTL: the band is [0, edge], so the edge is rounded up.
+        assertEquals(0.52f, CoverBands.quantizeEdge(0.5001f, rtl = true)!!, 1e-4f)
+        assertEquals(null, CoverBands.quantizeEdge(null, rtl = true))
+    }
+
+    @Test
+    fun anAnimatedSurfaceReplacesOnlyTheDrawnColours() {
+        val a = androidx.compose.ui.graphics.Color(0xFF111111)
+        val b = androidx.compose.ui.graphics.Color(0xFF222222)
+        val s = CoverScrims(a, a, a, a, listOf(1), 0.5f, 0.6f, 0.1f, 0.5f, false, true, false)
+        val t = s.withSurface(b)
+        assertEquals(b, t.scrim)
+        assertEquals(b, t.backdrop)
+        assertEquals(0.6f, t.bottomPeak, 0f)
+        assertEquals(listOf(1), t.controlsUnder)
+        // A Split tone field is not the surface and stays.
+        val tone = androidx.compose.ui.graphics.Color(0xFF334455)
+        assertEquals(tone, CoverScrims(a, tone, a, a, emptyList(), 0.5f, 0.6f, 0.1f, 0.5f, false, true, false).withSurface(b).backdrop)
     }
 
     @Test

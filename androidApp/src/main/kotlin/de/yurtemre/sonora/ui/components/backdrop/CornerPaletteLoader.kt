@@ -123,20 +123,27 @@ private fun loadPalette(context: Context, path: String): CornerPalette? {
     return decoded
 }
 
+/** A cover grid and whether it is still being loaded ([grid] is null both while loading and when the cover is unreadable). */
+internal class CoverGridLoad(val grid: CoverGrid?, val loading: Boolean)
+
 /**
  * The cover's [CoverGrid] (a coarse picture used to find what a cropped band of the cover looks like), loaded off the
- * main thread and cached per path; null while it loads or when the cover cannot be read. A cache hit is returned in
- * the same frame.
+ * main thread and cached per path; a cache hit is returned in the same frame.
  */
 @Composable
-internal fun rememberCoverGrid(artworkPath: String?): CoverGrid? {
+internal fun rememberCoverGridLoad(artworkPath: String?): CoverGridLoad {
     val context = LocalContext.current.applicationContext
     val immediate = remember(artworkPath) { immediateGrid(artworkPath) }
-    val produced by produceState<Pair<String?, CoverGrid?>>(Pair(artworkPath, immediate), artworkPath) {
+    // The path in the pair says which cover a result belongs to; null until the first load has finished.
+    val produced by produceState<Pair<String?, CoverGrid?>>(
+        if (immediate != null) Pair(artworkPath, immediate) else Pair(null, null), artworkPath,
+    ) {
         if (artworkPath == null || immediate != null) return@produceState
         value = Pair(artworkPath, withContext(Dispatchers.Default) { loadGrid(context, artworkPath) })
     }
-    return immediate ?: produced.takeIf { it.first == artworkPath }?.second
+    if (artworkPath == null) return CoverGridLoad(null, false)
+    if (immediate != null) return CoverGridLoad(immediate, false)
+    return if (produced.first == artworkPath) CoverGridLoad(produced.second, false) else CoverGridLoad(null, true)
 }
 
 private fun immediateGrid(path: String?): CoverGrid? = when (path) {
