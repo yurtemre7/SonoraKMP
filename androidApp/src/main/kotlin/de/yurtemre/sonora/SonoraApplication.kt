@@ -26,6 +26,7 @@ import de.yurtemre.sonora.shared.di.sharedModule
 import de.yurtemre.sonora.shared.library.SplitRules
 import de.yurtemre.sonora.shared.model.CrossfeedStrength
 import de.yurtemre.sonora.shared.settings.SettingsRepository
+import de.yurtemre.sonora.theme.NightModeSync
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -59,6 +60,9 @@ class SonoraApplication : Application(), SingletonImageLoader.Factory {
 
     override fun onCreate() {
         super.onCreate()
+        // Before any activity creates its window: window, splash and dialogs follow the Appearance setting, not the
+        // phone (D-115). DataStore stays the source of truth; the collector below keeps the mirror current.
+        NightModeSync.applyFromMirror(this)
         de.yurtemre.sonora.diagnostics.DiagnosticsLog.install(this)
         // The audio chain is read once when the sink is built: register processors before any player exists.
         AudioChain.shared.register(ParametricEqProcessor.shared)
@@ -83,6 +87,12 @@ class SonoraApplication : Application(), SingletonImageLoader.Factory {
         // The audio visualizer tap is part of the chain only while the setting is on (read when the sink is configured).
         CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
             settings.settings.map { it.showVisualizer }.distinctUntilChanged().collect { SpectrumBus.shared.enabled = it }
+        }
+        CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).launch {
+            settings.settings.map { it.themeMode }.distinctUntilChanged().collect { mode ->
+                NightModeSync.write(this@SonoraApplication, mode)
+                NightModeSync.apply(mode)
+            }
         }
         CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
             settings.settings.map { it.artistSplitRules to it.genreSplitRules }.distinctUntilChanged()
