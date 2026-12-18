@@ -4,6 +4,7 @@ import android.media.MediaMetadataRetriever
 import org.jaudiotagger.audio.AudioFileIO
 import org.jaudiotagger.tag.FieldKey
 import org.jaudiotagger.tag.Tag
+import org.jaudiotagger.tag.id3.AbstractID3v2Tag
 import java.io.File
 import java.util.logging.Level
 import java.util.logging.Logger
@@ -24,6 +25,12 @@ data class AudioTags(
     val sampleRate: Int? = null,
     val format: String? = null,
     val picture: ByteArray? = null,
+    /** The text lyrics tag (ID3 USLT, Vorbis LYRICS, MP4 ©lyr); read by jaudiotagger only. */
+    val embeddedLyrics: String? = null,
+    /** True when the ID3v2 tag holds a `SYLT` (synchronised lyrics) frame. */
+    val hasSyltFrame: Boolean = false,
+    /** True when jaudiotagger read the tags, so [embeddedLyrics] / [hasSyltFrame] are known (false: retriever only). */
+    val lyricsChecked: Boolean = false,
 ) {
     override fun equals(other: Any?) = this === other
     override fun hashCode() = System.identityHashCode(this)
@@ -89,6 +96,10 @@ object TagReader {
             sampleRate = h?.let { runCatching { it.sampleRateAsNumber }.getOrNull() }?.takeIf { it > 0 },
             format = file.extension.lowercase().ifEmpty { null },
             picture = if (withPicture) try { t?.firstArtwork?.binaryData?.takeIf { it.isNotEmpty() } } catch (_: Throwable) { null } else null,
+            // Same tag object, no extra IO: lets the scan know about embedded lyrics without opening the file again.
+            embeddedLyrics = try { t?.getFirst(FieldKey.LYRICS)?.takeIf { it.isNotBlank() } } catch (_: Throwable) { null },
+            hasSyltFrame = try { (t as? AbstractID3v2Tag)?.hasFrame("SYLT") == true } catch (_: Throwable) { false },
+            lyricsChecked = true,
         )
     }
 

@@ -61,8 +61,8 @@ fun ArtLyricsOverlay(song: Song, positionMs: () -> Long, modifier: Modifier = Mo
     val load by produceState<ArtLyricsLoad>(ArtLyricsLoad.Loading, song.id, song.filePath) {
         value = ArtLyricsLoad.Loading
         val loaded = withContext(Dispatchers.IO) {
-            runCatching { resolver.load(song.filePath)?.lyrics }.getOrNull()
-                .also { if (it == null) runCatching { clearStaleLyricsFlag(songDao, song) } }
+            runCatching { resolver.load(song)?.lyrics }.getOrNull()
+                .also { runCatching { syncLyricsFlag(songDao, song, it != null) } }
         }
         value = if (loaded == null) ArtLyricsLoad.None else ArtLyricsLoad.Loaded(loaded)
     }

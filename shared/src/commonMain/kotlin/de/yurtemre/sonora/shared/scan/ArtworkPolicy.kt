@@ -35,13 +35,19 @@ object ArtworkPolicy {
         return null
     }
 
-    private val FOLDER_BASE_NAMES = listOf("folder", "cover", "front")
+    /**
+     * The one list of folder-art names (LIB-06), used by the directory scan, the MediaStore folder-cover pass, the
+     * full-size cover loader and device sync. Priority: base name first (`cover` > `folder` > `front` > `album`), then
+     * extension (`jpg` / `jpeg` > `png` > `webp`). Matching ignores letter case (`Folder.JPG`, `COVER.png`).
+     */
+    private val FOLDER_BASE_NAMES = listOf("cover", "folder", "front", "album")
     private val FOLDER_EXTENSIONS = listOf("jpg", "jpeg", "png", "webp")
 
-    /** True for `folder|cover|front` + `.jpg|.jpeg|.png|.webp`, case-insensitive. */
+    /** True for `cover|folder|front|album` + `.jpg|.jpeg|.png|.webp`, case-insensitive. */
     fun isFolderArtName(name: String): Boolean = folderArtRank(name) != null
 
-    private fun folderArtRank(name: String): Int? {
+    /** Lower is better; null when [name] is not a folder-art name. */
+    fun folderArtRank(name: String): Int? {
         val dot = name.lastIndexOf('.')
         if (dot <= 0) return null
         val base = FOLDER_BASE_NAMES.indexOf(name.substring(0, dot).lowercase())
@@ -50,9 +56,36 @@ object ArtworkPolicy {
         return base * FOLDER_EXTENSIONS.size + ext
     }
 
-    /** The best folder-art file name among [names] (folder before cover before front, then jpg before png), or null. */
-    fun pickFolderArt(names: Collection<String>): String? =
-        names.mapNotNull { n -> folderArtRank(n)?.let { it to n } }.minByOrNull { it.first }?.second
+    /** The best folder-art file name among [names] (see [FOLDER_BASE_NAMES] for the order), or null. Ties keep the first. */
+    fun pickFolderArt(names: Collection<String>): String? {
+        var best: String? = null
+        var bestRank = Int.MAX_VALUE
+        for (n in names) {
+            val r = folderArtRank(n) ?: continue
+            if (r < bestRank) { best = n; bestRank = r }
+        }
+        return best
+    }
+
+    /**
+     * Which folder image a song in [dir] takes (paths with `/`): the best image in [dir] itself always wins. Only when
+     * [dir] has none, its parent's image is used, and only when the parent looks like an artist folder: it lies inside
+     * the library [root] (not the root itself, which holds many unrelated albums) and holds no audio files of its own
+     * ([hasAudio] false), only album folders and art. So an album never takes a sibling's or the library root's cover.
+     * [artIn] returns the chosen art path of a folder (or null); [root] null means no root is known (no parent limit
+     * other than the audio rule).
+     */
+    fun folderArtFor(dir: String, root: String?, artIn: (String) -> String?, hasAudio: (String) -> Boolean): String? {
+        artIn(dir)?.let { return it }
+        val parent = dir.substringBeforeLast('/', "")
+        if (parent.isEmpty()) return null
+        if (root != null) {
+            val r = root.trimEnd('/')
+            if (parent == r || !parent.startsWith("$r/")) return null
+        }
+        if (hasAudio(parent)) return null
+        return artIn(parent)
+    }
 
     /** [width] x [height] scaled down so the longest side is at most [maxSide]; never scaled up. */
     fun fitWithin(width: Int, height: Int, maxSide: Int): Pair<Int, Int> {

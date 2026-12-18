@@ -2,6 +2,7 @@ package de.yurtemre.sonora.shared.scan
 
 import de.yurtemre.sonora.shared.library.chapters.RandomAccessByteSource
 import de.yurtemre.sonora.shared.lyrics.LyricsParser
+import de.yurtemre.sonora.shared.lyrics.SidecarNames
 import de.yurtemre.sonora.shared.lyrics.SyltReader
 import de.yurtemre.sonora.shared.model.Lyrics
 import android.content.ContentResolver
@@ -13,7 +14,7 @@ import java.util.logging.Level
 import java.util.logging.Logger
 
 /**
- * LIB-24 sidecar lookup: `<path-no-ext>.lrc` else `.txt` (exact case). Uses java.io.File — on API 30+
+ * LIB-24 sidecar lookup: `<path-no-ext>.lrc` else `.txt`, letter case ignored ([SidecarNames]). Uses java.io.File — on API 30+
  * non-media sidecars are only visible with direct file access to the folder (scoped storage); missing
  * access simply yields "no lyrics". Lyrics embedded in the file's tags (ID3 USLT, Vorbis LYRICS, MP4 ©lyr)
  * are the fallback when there is no usable sidecar.
@@ -37,9 +38,28 @@ object LyricsLocator {
         RandomAccessFile(File(songPath), "r").use { SyltReader.read(RandomAccessByteSource(it)) }
     } catch (e: Throwable) { null }
 
+    /**
+     * The exact `<base>.lrc` first (one stat call, the common case); otherwise one listing of the folder picks the
+     * sidecar in any letter case, `.lrc` before `.txt`, like the scan does ([SidecarLookup]).
+     */
     fun find(songPath: String): File? = try {
-        LyricsParser.sidecarPaths(songPath).map(::File).firstOrNull { it.isFile }
+        val paths = LyricsParser.sidecarPaths(songPath)
+        paths.firstOrNull()?.let(::File)?.takeIf { it.isFile } ?: run {
+            val song = File(songPath)
+            val dir = song.parentFile
+            val listed = dir?.list()
+            if (dir == null || listed == null) paths.drop(1).map(::File).firstOrNull { it.isFile }
+            else SidecarNames(listed.asList()).pick(song.name)?.let { File(dir, it) }?.takeIf { it.isFile }
+        }
     } catch (e: Exception) { null }
+
+    /**
+     * Embedded lyrics from tags [TagReader] already read (no second parse of the file): the `SYLT` frame (read from
+     * [file] only when the tag has one) else the text tag, as [loadEmbedded] would return them.
+     */
+    fun embeddedFromTags(file: File, tags: AudioTags): Lyrics? =
+        (if (tags.hasSyltFrame) embeddedSylt(file.path) else null)
+            ?: tags.embeddedLyrics?.takeIf { it.isNotBlank() }?.let { runCatching { LyricsParser.parse(it) }.getOrNull() }
 
     fun hasLyrics(songPath: String): Boolean = find(songPath) != null
 

@@ -25,14 +25,45 @@ class ArtworkPolicyTest {
     }
 
     @Test fun folderArtNamesAreCaseInsensitive() {
-        listOf("folder.jpg", "Folder.JPG", "COVER.png", "front.webp", "Cover.jpeg").forEach { assertTrue(ArtworkPolicy.isFolderArtName(it), it) }
-        listOf("cover", ".jpg", "cover.gif", "back.jpg", "covers.jpg", "my cover.jpg").forEach { assertFalse(ArtworkPolicy.isFolderArtName(it), it) }
+        listOf("folder.jpg", "Folder.JPG", "COVER.png", "front.webp", "Cover.jpeg", "Front.JPG", "album.jpg", "ALBUM.PNG")
+            .forEach { assertTrue(ArtworkPolicy.isFolderArtName(it), it) }
+        listOf("cover", ".jpg", "cover.gif", "back.jpg", "covers.jpg", "my cover.jpg", "folder.jpg.bak", "AlbumArtSmall.jpg")
+            .forEach { assertFalse(ArtworkPolicy.isFolderArtName(it), it) }
     }
 
-    @Test fun pickFolderArtPrefersFolderThenCoverThenFrontAndJpegFirst() {
-        assertEquals("Folder.png", ArtworkPolicy.pickFolderArt(listOf("front.jpg", "cover.jpg", "Folder.png")))
-        assertEquals("cover.jpg", ArtworkPolicy.pickFolderArt(listOf("cover.png", "cover.jpg", "front.jpg")))
+    @Test fun pickFolderArtPrefersCoverThenFolderThenFrontThenAlbumAndJpegFirst() {
+        assertEquals("cover.jpg", ArtworkPolicy.pickFolderArt(listOf("front.jpg", "cover.jpg", "Folder.png")))
+        assertEquals("Folder.png", ArtworkPolicy.pickFolderArt(listOf("front.jpg", "album.jpg", "Folder.png")))
+        assertEquals("FRONT.webp", ArtworkPolicy.pickFolderArt(listOf("album.jpg", "FRONT.webp")))
+        assertEquals("album.png", ArtworkPolicy.pickFolderArt(listOf("track.mp3", "album.png")))
+        assertEquals("cover.jpg", ArtworkPolicy.pickFolderArt(listOf("cover.png", "cover.jpg", "cover.webp")))
+        assertEquals("Cover.JPEG", ArtworkPolicy.pickFolderArt(listOf("cover.webp", "Cover.JPEG", "cover.png")))
         assertNull(ArtworkPolicy.pickFolderArt(listOf("track.mp3", "back.jpg")))
+    }
+
+    private fun artRule(art: Map<String, String>, audioDirs: Set<String>, dir: String, root: String? = "/m") =
+        ArtworkPolicy.folderArtFor(dir, root, { art[it] }, { it in audioDirs })
+
+    @Test fun albumFolderArtAlwaysBeatsTheParentFolder() {
+        // The Queen case: the artist folder has cover.jpg, the album folder its own front.jpg.
+        val art = mapOf("/m/Queen" to "/m/Queen/cover.jpg", "/m/Queen/Jazz" to "/m/Queen/Jazz/front.jpg")
+        assertEquals("/m/Queen/Jazz/front.jpg", artRule(art, setOf("/m/Queen/Jazz"), "/m/Queen/Jazz"))
+    }
+
+    @Test fun parentArtOnlyForAnArtistFolderWithoutAudio() {
+        val art = mapOf("/m/Queen" to "/m/Queen/cover.jpg")
+        // Album without art below an artist folder that holds only album folders and art → the artist cover.
+        assertEquals("/m/Queen/cover.jpg", artRule(art, setOf("/m/Queen/Opera"), "/m/Queen/Opera"))
+        // The parent holds audio itself (an album folder with a bonus subfolder, or loose songs) → no fallback.
+        assertNull(artRule(art, setOf("/m/Queen/Opera", "/m/Queen"), "/m/Queen/Opera"))
+    }
+
+    @Test fun parentArtNeverComesFromTheLibraryRootOrAbove() {
+        val art = mapOf("/m" to "/m/cover.jpg", "/" to "/cover.jpg")
+        assertNull(artRule(art, setOf("/m/Album"), "/m/Album"))
+        assertNull(artRule(mapOf("/x" to "/x/cover.jpg"), setOf("/x/Album"), "/x/Album", root = "/m"))
+        // No root known: only the audio rule applies.
+        assertEquals("/x/cover.jpg", artRule(mapOf("/x" to "/x/cover.jpg"), setOf("/x/Album"), "/x/Album", root = null))
     }
 
     @Test fun fitWithinOnlyScalesDown() {

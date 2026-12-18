@@ -101,11 +101,12 @@ private sealed interface LyricsLoad {
 private const val MANUAL_SCROLL_PAUSE_MS = 4_000L
 
 /**
- * The scan only checks that a lyrics file exists. When loading then finds nothing usable (a placeholder such as
- * "instrumental, please enjoy"), the song's `has_lyrics` flag is corrected here.
+ * Keeps the song's `has_lyrics` flag equal to what the lyrics view shows ([shown]). The sync already decides it from the
+ * content; this catches what it cannot know yet, such as embedded lyrics of a MediaStore song whose tags it never reads
+ * (learnt by `LyricsResolver.load(song)` for the next sync too) or a sidecar edited since the last sync.
  */
-internal suspend fun clearStaleLyricsFlag(songDao: SongDao, song: Song) {
-    if (song.id > 0L && songDao.getById(song.id)?.hasLyrics == true) songDao.updateHasLyrics(listOf(song.id), false)
+internal suspend fun syncLyricsFlag(songDao: SongDao, song: Song, shown: Boolean) {
+    if (song.id > 0L && songDao.getById(song.id)?.let { it.hasLyrics != shown } == true) songDao.updateHasLyrics(listOf(song.id), shown)
 }
 
 /**
@@ -138,8 +139,8 @@ fun LyricsView(
         // One resolver decides: the song's own lyrics (unless hidden or a placeholder), then a fetched LRCLIB copy.
         value = withContext(Dispatchers.IO) {
             runCatching {
-                resolver.load(song.filePath)?.let { LyricsLoad.Loaded(it.lyrics, it.fromLrclib) } ?: LyricsLoad.None
-            }.getOrDefault(LyricsLoad.None).also { if (it == LyricsLoad.None) clearStaleLyricsFlag(songDao, song) }
+                resolver.load(song)?.let { LyricsLoad.Loaded(it.lyrics, it.fromLrclib) } ?: LyricsLoad.None
+            }.getOrDefault(LyricsLoad.None).also { runCatching { syncLyricsFlag(songDao, song, it is LyricsLoad.Loaded) } }
         }
     }
     val hiddenOriginal by produceState(false, song.filePath, reload) {

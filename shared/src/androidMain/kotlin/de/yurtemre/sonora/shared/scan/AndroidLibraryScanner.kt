@@ -38,13 +38,14 @@ class AndroidLibraryScanner(
     private val context: Context,
     private val resolver: ContentResolver = context.contentResolver,
     private val filesDir: File = context.filesDir,
-    private val fetchedLyricsStore: FetchedLyricsStore = FetchedLyricsStore(File(filesDir, "lyrics")),
-    private val hiddenLyricsStore: HiddenLyricsStore = HiddenLyricsStore(File(filesDir, "lyrics-hidden.txt")),
+    private val fetchedLyricsStore: FetchedLyricsStore = FetchedLyricsStore(File(filesDir, LyricsFiles.FETCHED_DIR)),
+    private val hiddenLyricsStore: HiddenLyricsStore = HiddenLyricsStore(File(filesDir, LyricsFiles.HIDDEN)),
+    private val lyricsFlags: LyricsFlagCache = LyricsFlagCache(File(filesDir, LyricsFiles.FLAGS)),
 ) : LibraryScanner {
 
     private val mediaStore = MediaStoreScanner(resolver)
     private val artworkCache = ArtworkCache(context)
-    private val directoryScanner = DirectoryScanner(context)
+    private val directoryScanner = DirectoryScanner(context, fetchedLyricsStore, hiddenLyricsStore, lyricsFlags)
     private val artistImageDir: File get() = File(filesDir, "artist_images").apply { mkdirs() }
 
     private val _backgroundArt = MutableSharedFlow<Map<Long, String>>(extraBufferCapacity = 8)
@@ -254,39 +255,64 @@ class AndroidLibraryScanner(
             }
             onPart(EnrichmentPart.ArtworkFinished) // ends the Artwork stage whether the loop completed or ran out of time
             val index = indexJob.await()
-            val lyrics = HashSet<String>()
-            val hiddenLyrics = hiddenLyricsStore.all()
-            songs.forEachIndexed { i, s ->
-                if (LyricsResolver.hasLyrics(s.filePath, fetchedLyricsStore, s.filePath in hiddenLyrics, index)) {
-                    lyrics += s.filePath
-                }
-                onProgress(BackgroundWork.Stage.Lyrics, i + 1, songs.size)
-            }
-            onPart(EnrichmentPart.Lyrics(lyrics))
-            val covers = folderCovers(albumSongs, index)
+            onPart(EnrichmentPart.Lyrics(lyricsFlags(songs, index) { d, t -> onProgress(BackgroundWork.Stage.Lyrics, d, t) }))
+            val covers = folderCovers(albumSongs, songs, root, index)
             if (covers.isNotEmpty()) onPart(EnrichmentPart.Artwork(covers))
             onPart(EnrichmentPart.ArtistImages(artistImages(songs, root, index) { d, t -> onProgress(BackgroundWork.Stage.ArtistImages, d, t) }))
         }
     }
 
     /**
-     * Albums MediaStore has no art for (e.g. Opus without an embedded picture) take a `cover.*` / `folder.*`
-     * image from the song's folder, else its parent folder (as the directory scan does). The image is copied
-     * into the album-art cache, so later syncs pick it up as cached art. Albums that already have art are skipped.
+     * The paths of [songs] whose `has_lyrics` should be true, decided like [LyricsResolver.load] (see [LyricsFlagPass]):
+     * placeholder sidecars and hidden songs do not count, embedded lyrics do. Incremental: a sidecar is parsed only when
+     * it is new or changed since the last pass, embedded lyrics come from the cache (filled by the directory scan, or
+     * when a MediaStore song's lyrics were first shown); unchanged songs cost one folder listing per folder.
      */
-    private fun folderCovers(albumSongs: Map<Long, List<Song>>, index: TreeSidecarIndex): Map<Long, String> {
-        val treeImages = index.artistImageCandidates().entries.associate { (path, uri) -> path.lowercase() to uri }
+    private fun lyricsFlags(songs: List<Song>, index: TreeSidecarIndex, onProgress: (Int, Int) -> Unit): Set<String> {
+        val pass = LyricsFlagPass(fetchedLyricsStore::has, hiddenLyricsStore.all(), lyricsFlags.read(), LyricsFlagPass.reader { resolver })
+        val lookup = SidecarLookup(index)
+        val out = HashSet<String>()
+        songs.forEachIndexed { i, s ->
+            val has = runCatching {
+                pass.flag(s.filePath, s.lastModifiedMs ?: 0L, s.fileSize ?: 0L, lookup.find(s.filePath))
+            }.getOrDefault(s.hasLyrics)
+            if (has) out += s.filePath
+            onProgress(i + 1, songs.size)
+        }
+        runCatching { lyricsFlags.commit(pass.facts, songs.mapTo(HashSet()) { it.filePath }) }
+        return out
+    }
+
+    /**
+     * Albums MediaStore has no art for (e.g. Opus without an embedded picture) take a folder image (any
+     * [ArtworkPolicy.isFolderArtName], best by [ArtworkPolicy.pickFolderArt]) by the same rule as the directory scan
+     * ([ArtworkPolicy.folderArtFor]): the album folder's own image, else the artist folder's when the album folder has
+     * none and the artist folder holds no songs itself. The image is copied into the album-art cache, so later syncs
+     * pick it up as cached art. Albums that already have art are skipped. One folder listing per folder looked at.
+     */
+    private fun folderCovers(albumSongs: Map<Long, List<Song>>, songs: List<Song>, root: String?, index: TreeSidecarIndex): Map<Long, String> {
+        // Tree (SAF) images by folder, for files java.io.File cannot see.
+        val treeImages = HashMap<String, MutableMap<String, Uri>>()
+        for ((path, uri) in index.artistImageCandidates()) {
+            val name = path.substringAfterLast('/')
+            if (ArtworkPolicy.isFolderArtName(name)) treeImages.getOrPut(path.substringBeforeLast('/', "")) { HashMap() }[name] = uri
+        }
+        val songDirs by lazy { songs.mapTo(HashSet()) { it.filePath.substringBeforeLast('/', "") } }
+        val artIn = HashMap<String, String?>()
+        fun bestIn(dir: String): String? = artIn.getOrPut(dir) {
+            val listed = runCatching { File(dir).list()?.asList() }.getOrNull().orEmpty()
+            ArtworkPolicy.pickFolderArt(listed + treeImages[dir]?.keys.orEmpty())?.let { "$dir/$it" }
+        }
         val out = HashMap<Long, String>()
         for ((albumId, list) in albumSongs) {
             if (artworkCache.cachedPath(albumId) != null) continue
-            val dirs = list.map { it.filePath.substringBeforeLast('/', "") }.distinct()
-                .flatMap { listOf(it, it.substringBeforeLast('/', "")) }.filter { it.isNotEmpty() }.distinct()
-            val candidate = dirs.asSequence().flatMap { d -> FOLDER_COVER_NAMES.asSequence().map { "$d/$it" } }
-                .firstOrNull { File(it).canRead() || it.lowercase() in treeImages } ?: continue
+            val candidate = list.asSequence().map { it.filePath.substringBeforeLast('/', "") }.distinct()
+                .firstNotNullOfOrNull { dir -> ArtworkPolicy.folderArtFor(dir, root, ::bestIn) { it in songDirs } } ?: continue
             runCatching {
                 val file = File(candidate)
+                val treeUri = treeImages[candidate.substringBeforeLast('/', "")]?.get(candidate.substringAfterLast('/'))
                 val path = artworkCache.write(albumId) { tmp ->
-                    val input = if (file.canRead()) file.inputStream() else resolver.openInputStream(treeImages.getValue(candidate.lowercase()))
+                    val input = if (file.canRead() || treeUri == null) file.inputStream() else resolver.openInputStream(treeUri)
                     input?.use { i -> tmp.outputStream().use { i.copyTo(it) } }
                     tmp.length() > 0
                 }
@@ -376,9 +402,6 @@ class AndroidLibraryScanner(
     private companion object {
         /** Albums extracted per DB write, so covers appear in the UI while the rest is still being extracted. */
         const val ART_BATCH = 32
-
-        /** Tree (SAF) paths match case-insensitively; plain File paths need the exact spelling, hence both cases. */
-        val FOLDER_COVER_NAMES = listOf("cover.jpg", "cover.png", "cover.webp", "Cover.jpg", "folder.jpg", "Folder.jpg")
     }
 
     private fun sha1(s: String): String =
