@@ -59,7 +59,10 @@ object LibrarySorter {
             AlbumSort.Tracks -> compareBy { it.songs.size }
             AlbumSort.Recent -> compareByDescending { latestModifiedMs(it) }
         }
-        return albums.sortedWith(c.dir(ascending))
+        // Tie-breakers keep equal albums in one order however the input list was built.
+        val full = c.thenBy { it.name.lowercase() }.thenBy { it.artist.lowercase() }.thenBy { it.key() }
+            .thenBy { it.name }.thenBy { it.artist }
+        return albums.sortedWith(full.dir(ascending))
     }
 
     /** `songs` sorts by song count (FIX D-23; Flutter fell back to name). */
@@ -69,7 +72,7 @@ object LibrarySorter {
             ArtistSort.Albums -> compareBy { it.albums.size }
             ArtistSort.Songs -> compareBy { it.songs.size }
         }
-        return artists.sortedWith(c.dir(ascending))
+        return artists.sortedWith(c.thenBy { it.name.lowercase() }.thenBy { it.key() }.thenBy { it.name }.dir(ascending))
     }
 
     fun sortPlaylists(playlists: List<Playlist>, sort: PlaylistSort, ascending: Boolean, librarySongIds: Set<Long>): List<Playlist> {
