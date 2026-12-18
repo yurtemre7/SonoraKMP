@@ -76,7 +76,7 @@ class DirectoryScannerLyricsArtTest {
         assertEquals(File(root, "A/Folder/Folder.jpg").path, songs.getValue(folder).artworkPath)
         assertEquals(File(root, "A/Front/front.JPG").path, songs.getValue(front).artworkPath)
         assertEquals(File(root, "A/AlbumJpg/album.png").path, songs.getValue(album).artworkPath)
-        assertEquals(File(root, "A/Both/cover.png").path, songs.getValue(both).artworkPath) // cover > folder > front
+        assertEquals(File(root, "A/Both/folder.jpg").path, songs.getValue(both).artworkPath) // folder > cover > front
     }
 
     @Test fun albumArtBeatsTheArtistFolderWhichOnlyFillsAlbumsWithout() {
@@ -88,14 +88,44 @@ class DirectoryScannerLyricsArtTest {
         assertEquals(artistCover, songs.getValue(opera).artworkPath)
     }
 
+    @Test fun rescanOfAnUnchangedLibraryAppliesTheFolderArtRules() {
+        val artistCover = image("Queen/cover.jpg")
+        val jazz = mp3("Queen/Jazz/01.mp3")
+        val plain = mp3("Plain/01.mp3")
+        val first = assertNotNull(scanner().scan(root.path, null, emptyList()))
+        // As an older version stored them: the artist cover on Jazz, nothing on Plain.
+        val old = first.songs.map { if (it.filePath == jazz) it.copy(artworkPath = artistCover) else it.copy(artworkPath = null) }
+        // Now the album folders get their own images, the audio files stay untouched.
+        image("Queen/Jazz/front.jpg")
+        image("Plain/Folder.JPG")
+        val second = assertNotNull(scanner().scan(root.path, null, old))
+        assertEquals(0, second.reparsedCount)
+        val songs = second.songs.associateBy { it.filePath }
+        assertEquals(File(root, "Queen/Jazz/front.jpg").path, songs.getValue(jazz).artworkPath)
+        assertEquals(File(root, "Plain/Folder.JPG").path, songs.getValue(plain).artworkPath)
+        // An extracted (embedded) cover is never replaced by a folder image.
+        val embedded = old.map { if (it.filePath == plain) it.copy(artworkPath = File(app, "embedded_art/9.abc.jpg").path) else it }
+        val third = assertNotNull(scanner().scan(root.path, null, embedded)).songs.associateBy { it.filePath }
+        assertEquals(File(app, "embedded_art/9.abc.jpg").path, third.getValue(plain).artworkPath)
+    }
+
+    @Test fun discFoldersShareTheAlbumCover() {
+        val cover = image("A/Album/folder.jpg")
+        val d1 = mp3("A/Album/CD1/01.mp3")
+        val d2 = mp3("A/Album/Disc 2/01.mp3")
+        val bonus = mp3("A/Album/Bonus/01.mp3").also { mp3("A/Album/00 intro.mp3") } // the album folder has songs too
+        val songs = assertNotNull(scanner().scan(root.path, null, emptyList())).songs.associateBy { it.filePath }
+        listOf(d1, d2, bonus).forEach { assertEquals(cover, songs.getValue(it).artworkPath, it) }
+    }
+
     @Test fun noParentArtFromAFolderWithSongsOrFromTheLibraryRoot() {
         image("cover.jpg") // the library root's image belongs to no album
         val loose = mp3("Mixed/loose.mp3").also { image("Mixed/cover.jpg") }
-        val bonus = mp3("Mixed/Bonus/01.mp3") // its parent is an album folder with songs, not an artist folder
+        val live = mp3("Mixed/Live/01.mp3") // its parent is an album folder with songs, not an artist folder (and "Live" is no disc folder)
         val top = mp3("Top/01.mp3")
         val songs = assertNotNull(scanner().scan(root.path, null, emptyList())).songs.associateBy { it.filePath }
         assertEquals(File(root, "Mixed/cover.jpg").path, songs.getValue(loose).artworkPath)
-        assertNull(songs.getValue(bonus).artworkPath)
+        assertNull(songs.getValue(live).artworkPath)
         assertNull(songs.getValue(top).artworkPath)
         assertFalse(songs.values.any { it.artworkPath == File(root, "cover.jpg").path })
     }

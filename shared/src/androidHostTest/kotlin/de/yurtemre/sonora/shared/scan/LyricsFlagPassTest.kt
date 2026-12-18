@@ -29,7 +29,7 @@ class LyricsFlagPassTest {
         val p = LyricsFlagPass(fetched::has, hidden.all(), cache.read())
         val lookup = SidecarLookup()
         val out = paths.filter { p.flag(it, mtime, size, lookup.find(it)) }.toSet()
-        cache.commit(p.facts, paths.toSet())
+        cache.commit(p.facts, paths.toSet(), p.cached)
         return out to p
     }
 
@@ -102,6 +102,68 @@ class LyricsFlagPassTest {
         assertEquals(emptySet(), pass(file.path).first)
         assertNotNull(resolver.load(song))
         assertEquals(setOf(file.path), pass(file.path).first) // the commit kept what the view learnt
+    }
+
+    @Test fun anUnreadableSidecarIsNotCachedAndIsReadAgainNextPass() {
+        val s = song("u.mp3").also { File(music, "u.lrc").writeText("[00:01.00]Real words") }
+        var fail = true
+        fun failingPass(): Pair<Boolean, LyricsFlagPass> {
+            val p = LyricsFlagPass(fetched::has, hidden.all(), cache.read()) { ref ->
+                if (fail) throw java.io.IOException("card ejected") else LyricsFlagPass.readFileSidecar(ref)
+            }
+            val has = p.flag(s, 1L, 16L, SidecarLookup().find(s))
+            cache.commit(p.facts, setOf(s), p.cached)
+            return has to p
+        }
+        val (first, p1) = failingPass()
+        assertTrue(first) // it exists: counted, not cached as a placeholder
+        assertEquals(1, p1.readFailures)
+        assertNull(cache.read().getValue(s).sidecar)
+        // A null stream (SAF) behaves the same.
+        val nullPass = LyricsFlagPass(fetched::has, hidden.all(), cache.read()) { null }
+        assertTrue(nullPass.flag(s, 1L, 16L, SidecarLookup().find(s)))
+        assertNull(nullPass.facts.getValue(s).sidecar)
+        fail = false
+        val (second, p2) = failingPass()
+        assertTrue(second)
+        assertEquals(1, p2.sidecarsParsed) // retried
+        assertEquals(true, cache.read().getValue(s).sidecar?.usable)
+    }
+
+    @Test fun aFailedReadKeepsTheLastKnownAnswer() {
+        val s = song("k.mp3")
+        val lrc = File(music, "k.lrc").apply { writeText("纯音乐，请欣赏") }
+        assertEquals(emptySet(), pass(s).first) // placeholder, cached
+        lrc.writeText("纯音乐，请欣赏 ") // changed version, but unreadable now
+        lrc.setLastModified(lrc.lastModified() + 5_000)
+        val p = LyricsFlagPass(fetched::has, hidden.all(), cache.read()) { null }
+        assertFalse(p.flag(s, 1L, 16L, SidecarLookup().find(s))) // still the placeholder answer, not "exists"
+    }
+
+    @Test fun commitKeepsWhatWasWrittenAfterThePassStarted() {
+        val a = song("a.mp3").also { File(music, "a.lrc").writeText("[00:01.00]A") }
+        val p = LyricsFlagPass(fetched::has, hidden.all(), cache.read())
+        p.flag(a, 1L, 16L, SidecarLookup().find(a))
+        // Meanwhile the next sync's directory scan stores a new song, and the lyrics view learns about song a.
+        val newer = LyricsFacts(9L, 9L, embedded = true, sidecar = null)
+        cache.putAll(mapOf("/m/new.mp3" to newer, a to LyricsFacts(1L, 16L, embedded = true, sidecar = null)))
+        cache.commit(p.facts, setOf(a), p.cached)
+        val now = cache.read()
+        assertEquals(newer, now["/m/new.mp3"]) // not dropped although it is not in this pass's library
+        assertEquals(true, now.getValue(a).embedded) // the newer entry wins over the pass's
+    }
+
+    @Test fun aCutShortPassKeepsTheRestOfTheCache() {
+        val a = song("a.mp3").also { File(music, "a.lrc").writeText("[00:01.00]A") }
+        val b = song("b.mp3").also { File(music, "b.lrc").writeText("[00:01.00]B") }
+        pass(a, b)
+        val before = cache.read().getValue(b)
+        File(music, "a.lrc").apply { writeText("[00:01.00]A2!"); setLastModified(lastModified() + 5_000) }
+        val p = LyricsFlagPass(fetched::has, hidden.all(), cache.read())
+        p.flag(a, 1L, 16L, SidecarLookup().find(a)) // cancelled before b
+        cache.commit(p.facts, setOf(a, b), p.cached)
+        assertEquals(before, cache.read()[b])
+        assertEquals(File(music, "a.lrc").length(), cache.read().getValue(a).sidecar?.size)
     }
 
     @Test fun commitDropsSongsThatLeftTheLibrary() {

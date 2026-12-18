@@ -103,7 +103,18 @@ class DirectoryScanner(
             val added = cached?.dateAddedMs ?: if (cached != null || existing.isEmpty()) mtime else now
             if (cached != null && cached.lastModifiedMs == mtime && cached.fileSize == size &&
                 cached.artist != "Local Audio" && cached.album != "Synced Folder" && cached.format != null
-            ) { out += if (cached.dateAddedMs == added) cached else cached.copy(dateAddedMs = added); continue }
+            ) {
+                // An unchanged file keeps its row, but a folder cover follows the current folder-art rules and folder
+                // contents (a new folder.jpg, or the album's own image over the artist folder's) from this listing.
+                val art = cached.artworkPath
+                // Only a missing cover or a folder image is re-decided: extracted or cached covers stay.
+                val folderArt = if (art == null || ArtworkPolicy.isFolderArtName(art.substringAfterLast('/'))) {
+                    ArtworkPolicy.folderArtFor(path.substringBeforeLast('/', ""), root, listing::artIn, listing::hasAudio)
+                } else art
+                out += if (cached.dateAddedMs == added && folderArt == art) cached
+                else cached.copy(dateAddedMs = added, artworkPath = folderArt, seedColor = cached.seedColor.takeIf { folderArt == art })
+                continue
+            }
             val id = cached?.id ?: nextId++
             out += parse(path, saf?.uri, id, root, listing, mtime, size, cached?.artworkPath, lyricsPass).copy(isFavorite = cached?.isFavorite ?: false,
                 favoriteDateMs = cached?.favoriteDateMs, seedColor = null, dateAddedMs = added)

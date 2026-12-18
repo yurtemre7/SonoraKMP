@@ -27,7 +27,7 @@ data class AudioTags(
     val picture: ByteArray? = null,
     /** The text lyrics tag (ID3 USLT, Vorbis LYRICS, MP4 ©lyr); read by jaudiotagger only. */
     val embeddedLyrics: String? = null,
-    /** True when the ID3v2 tag holds a `SYLT` (synchronised lyrics) frame. */
+    /** True when the ID3v2 tag holds a synchronised lyrics frame (`SYLT`, ID3v2.2 `SLT`). */
     val hasSyltFrame: Boolean = false,
     /** True when jaudiotagger read the tags, so [embeddedLyrics] / [hasSyltFrame] are known (false: retriever only). */
     val lyricsChecked: Boolean = false,
@@ -98,7 +98,7 @@ object TagReader {
             picture = if (withPicture) try { t?.firstArtwork?.binaryData?.takeIf { it.isNotEmpty() } } catch (_: Throwable) { null } else null,
             // Same tag object, no extra IO: lets the scan know about embedded lyrics without opening the file again.
             embeddedLyrics = try { t?.getFirst(FieldKey.LYRICS)?.takeIf { it.isNotBlank() } } catch (_: Throwable) { null },
-            hasSyltFrame = try { (t as? AbstractID3v2Tag)?.hasFrame("SYLT") == true } catch (_: Throwable) { false },
+            hasSyltFrame = try { (t as? AbstractID3v2Tag)?.let { it.hasFrame("SYLT") || it.hasFrame("SLT") } == true } catch (_: Throwable) { false },
             lyricsChecked = true,
         )
     }

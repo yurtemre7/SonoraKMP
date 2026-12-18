@@ -1,5 +1,6 @@
 package de.yurtemre.sonora.shared.scan
 
+import de.yurtemre.sonora.shared.library.LibraryFilter
 import kotlin.math.max
 
 /** Where a cover can come from. */
@@ -37,26 +38,29 @@ object ArtworkPolicy {
 
     /**
      * The one list of folder-art names (LIB-06), used by the directory scan, the MediaStore folder-cover pass, the
-     * full-size cover loader and device sync. Priority: base name first (`cover` > `folder` > `front` > `album`), then
-     * extension (`jpg` / `jpeg` > `png` > `webp`). Matching ignores letter case (`Folder.JPG`, `COVER.png`).
+     * full-size cover loader, device sync and the file actions' shared-cover rule (`Sidecars`). Priority: base name
+     * first (`folder` > `cover` > `front` > `album` > `albumart` > `albumartsmall`), then extension (`jpg` / `jpeg` >
+     * `png` > `webp`). `folder` leads so the in-app *Save as folder.jpg* (`FolderCover`) wins and existing covers stay
+     * what they were; Windows Media Player's `AlbumArt` / `AlbumArtSmall` come last (often small). Matching ignores
+     * letter case (`Folder.JPG`, `COVER.png`).
      */
-    private val FOLDER_BASE_NAMES = listOf("cover", "folder", "front", "album")
-    private val FOLDER_EXTENSIONS = listOf("jpg", "jpeg", "png", "webp")
+    val FOLDER_ART_BASE_NAMES: List<String> = listOf("folder", "cover", "front", "album", "albumart", "albumartsmall")
+    val FOLDER_ART_EXTENSIONS: List<String> = listOf("jpg", "jpeg", "png", "webp")
 
-    /** True for `cover|folder|front|album` + `.jpg|.jpeg|.png|.webp`, case-insensitive. */
+    /** True for a [FOLDER_ART_BASE_NAMES] name + a [FOLDER_ART_EXTENSIONS] extension, case-insensitive. */
     fun isFolderArtName(name: String): Boolean = folderArtRank(name) != null
 
     /** Lower is better; null when [name] is not a folder-art name. */
     fun folderArtRank(name: String): Int? {
         val dot = name.lastIndexOf('.')
         if (dot <= 0) return null
-        val base = FOLDER_BASE_NAMES.indexOf(name.substring(0, dot).lowercase())
-        val ext = FOLDER_EXTENSIONS.indexOf(name.substring(dot + 1).lowercase())
+        val base = FOLDER_ART_BASE_NAMES.indexOf(name.substring(0, dot).lowercase())
+        val ext = FOLDER_ART_EXTENSIONS.indexOf(name.substring(dot + 1).lowercase())
         if (base < 0 || ext < 0) return null
-        return base * FOLDER_EXTENSIONS.size + ext
+        return base * FOLDER_ART_EXTENSIONS.size + ext
     }
 
-    /** The best folder-art file name among [names] (see [FOLDER_BASE_NAMES] for the order), or null. Ties keep the first. */
+    /** The best folder-art file name among [names] (see [FOLDER_ART_BASE_NAMES] for the order), or null. Ties keep the first. */
     fun pickFolderArt(names: Collection<String>): String? {
         var best: String? = null
         var bestRank = Int.MAX_VALUE
@@ -67,23 +71,35 @@ object ArtworkPolicy {
         return best
     }
 
+    /** `Disc 2`, `CD1`, `disk-3`, `CD 2 - Live`, `Bonus`, `Bonus tracks`, `Extras`, `Side A`: a part of the album above it. */
+    private val ALBUM_PART = Regex(
+        """^(?:(?:disc|disk|cd)\s*[-_.]?\s*\d+(?:\W.*)?|bonus(?:\s+(?:tracks?|disc|cd))?|extras?|side\s*[-_]?\s*[ab12])$""",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /** True when the folder [name] is a disc or extras folder of the album in its parent (see [folderArtFor]). */
+    fun isAlbumPartFolder(name: String): Boolean = ALBUM_PART.matches(name.trim())
+
     /**
      * Which folder image a song in [dir] takes (paths with `/`): the best image in [dir] itself always wins. Only when
-     * [dir] has none, its parent's image is used, and only when the parent looks like an artist folder: it lies inside
-     * the library [root] (not the root itself, which holds many unrelated albums) and holds no audio files of its own
-     * ([hasAudio] false), only album folders and art. So an album never takes a sibling's or the library root's cover.
-     * [artIn] returns the chosen art path of a folder (or null); [root] null means no root is known (no parent limit
-     * other than the audio rule).
+     * [dir] has none, its parent's image is used, when the parent lies inside the library [root] (not the root itself,
+     * which holds many unrelated albums; compared with [LibraryFilter.normalize]: letter case and `/sdcard` aliases
+     * ignored) and either
+     * - [dir] is a disc or extras folder of the album above it ([isAlbumPartFolder]: `Album/CD2`, `Album/Bonus`), or
+     * - the parent looks like an artist folder: it holds no audio files of its own ([hasAudio] false), only album
+     *   folders and art. So an album never takes a sibling's cover through a folder with songs.
+     * [artIn] returns the chosen art path of a folder (or null); [root] null means no root limit.
      */
     fun folderArtFor(dir: String, root: String?, artIn: (String) -> String?, hasAudio: (String) -> Boolean): String? {
         artIn(dir)?.let { return it }
         val parent = dir.substringBeforeLast('/', "")
         if (parent.isEmpty()) return null
         if (root != null) {
-            val r = root.trimEnd('/')
-            if (parent == r || !parent.startsWith("$r/")) return null
+            val r = LibraryFilter.normalize(root)
+            val p = LibraryFilter.normalize(parent)
+            if (p == r || !p.startsWith("$r/")) return null
         }
-        if (hasAudio(parent)) return null
+        if (!isAlbumPartFolder(dir.substringAfterLast('/')) && hasAudio(parent)) return null
         return artIn(parent)
     }
 

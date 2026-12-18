@@ -1,5 +1,7 @@
 package de.yurtemre.sonora.shared.fileops
 
+import de.yurtemre.sonora.shared.scan.ArtworkPolicy
+
 /**
  * Files that belong to an audio file: its CUE sheets and its cover images. A CUE sheet belongs to the audio file when
  * it has the same base name or when one of its `FILE` lines names the audio file.
@@ -9,8 +11,6 @@ object Sidecars {
     val LYRICS_EXTENSIONS = setOf("lrc", "txt")
     val AUDIO_EXTENSIONS = setOf("mp3", "flac", "ogg", "oga", "opus", "m4a", "aac", "wav", "wma", "aiff", "aif", "ape", "wv", "mka")
 
-    /** Names that are a folder's cover rather than one file's: they travel only when no other audio file stays behind. */
-    private val FOLDER_COVER_BASES = setOf("folder", "cover", "front", "album", "albumart", "albumartsmall")
 
     // group 1: the `FILE ` prefix, group 2: a quoted name, group 3: an unquoted name
     private val FILE_LINE = Regex("""(?im)^([ \t]*FILE[ \t]+)(?:"([^"\r\n]*)"|(\S+))""")
@@ -51,7 +51,8 @@ object Sidecars {
                 ext(name) in AUDIO_EXTENSIONS && !name.equals(audioName, ignoreCase = true) && FileNaming.join(dir, name) !in alsoMoving
             }
             if (others.isEmpty()) {
-                covers += names.filter { name -> ext(name) in COVER_EXTENSIONS && FileNaming.baseName(name).lowercase() in FOLDER_COVER_BASES && name !in covers }
+                // A folder's cover rather than one file's (the library's one list): travels only when no other audio stays behind.
+                covers += names.filter { name -> ArtworkPolicy.isFolderArtName(name) && name !in covers }
             }
         }
         val lyrics = names.filter { name -> ext(name) in LYRICS_EXTENSIONS && FileNaming.baseName(name).equals(base, ignoreCase = true) }

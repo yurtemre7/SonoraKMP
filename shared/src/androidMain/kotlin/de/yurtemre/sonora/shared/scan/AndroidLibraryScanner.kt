@@ -17,6 +17,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -266,20 +268,26 @@ class AndroidLibraryScanner(
      * The paths of [songs] whose `has_lyrics` should be true, decided like [LyricsResolver.load] (see [LyricsFlagPass]):
      * placeholder sidecars and hidden songs do not count, embedded lyrics do. Incremental: a sidecar is parsed only when
      * it is new or changed since the last pass, embedded lyrics come from the cache (filled by the directory scan, or
-     * when a MediaStore song's lyrics were first shown); unchanged songs cost one folder listing per folder.
+     * when a MediaStore song's lyrics were first shown); unchanged songs cost one folder listing per folder. The first
+     * pass after an update reads every sidecar once. Cancellable (a newer sync replaces this one): checked every
+     * [CANCEL_CHECK_EVERY] songs, and the facts gathered so far are stored either way, so a cut-short pass is not lost.
      */
-    private fun lyricsFlags(songs: List<Song>, index: TreeSidecarIndex, onProgress: (Int, Int) -> Unit): Set<String> {
+    private suspend fun lyricsFlags(songs: List<Song>, index: TreeSidecarIndex, onProgress: (Int, Int) -> Unit): Set<String> {
         val pass = LyricsFlagPass(fetchedLyricsStore::has, hiddenLyricsStore.all(), lyricsFlags.read(), LyricsFlagPass.reader { resolver })
         val lookup = SidecarLookup(index)
         val out = HashSet<String>()
-        songs.forEachIndexed { i, s ->
-            val has = runCatching {
-                pass.flag(s.filePath, s.lastModifiedMs ?: 0L, s.fileSize ?: 0L, lookup.find(s.filePath))
-            }.getOrDefault(s.hasLyrics)
-            if (has) out += s.filePath
-            onProgress(i + 1, songs.size)
+        try {
+            songs.forEachIndexed { i, s ->
+                if (i % CANCEL_CHECK_EVERY == 0) currentCoroutineContext().ensureActive()
+                val has = runCatching {
+                    pass.flag(s.filePath, s.lastModifiedMs ?: 0L, s.fileSize ?: 0L, lookup.find(s.filePath))
+                }.getOrDefault(s.hasLyrics)
+                if (has) out += s.filePath
+                onProgress(i + 1, songs.size)
+            }
+        } finally {
+            runCatching { lyricsFlags.commit(pass.facts, songs.mapTo(HashSet()) { it.filePath }, pass.cached) }
         }
-        runCatching { lyricsFlags.commit(pass.facts, songs.mapTo(HashSet()) { it.filePath }) }
         return out
     }
 
@@ -402,6 +410,9 @@ class AndroidLibraryScanner(
     private companion object {
         /** Albums extracted per DB write, so covers appear in the UI while the rest is still being extracted. */
         const val ART_BATCH = 32
+
+        /** Songs between two cancellation checks of the lyrics pass. */
+        const val CANCEL_CHECK_EVERY = 50
     }
 
     private fun sha1(s: String): String =

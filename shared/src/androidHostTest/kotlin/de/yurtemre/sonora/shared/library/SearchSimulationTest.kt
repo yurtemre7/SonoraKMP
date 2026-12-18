@@ -659,7 +659,7 @@ class SearchSimulationTest {
             val s = songOf.getValue(g)
             pass.flag(s.filePath, s.lastModifiedMs ?: 0L, s.fileSize ?: 0L, lookup.find(s.filePath))
         }.mapTo(HashSet()) { it.path }
-        cache.commit(pass.facts, gt.mapTo(HashSet()) { it.path })
+        cache.commit(pass.facts, gt.mapTo(HashSet()) { it.path }, pass.cached)
         log("Enrichment lyrics pass after the scan: ${pass.sidecarsParsed} sidecars parsed (the scan stored the facts of all)")
         if (pass.sidecarsParsed != 0) realFailures += "enrichment re-parsed ${pass.sidecarsParsed} sidecars the scan had just read"
 

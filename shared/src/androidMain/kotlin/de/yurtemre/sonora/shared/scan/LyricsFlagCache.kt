@@ -22,9 +22,13 @@ data class LyricsFacts(val audioMtime: Long, val audioSize: Long, val embedded: 
  * content of sidecars and tags without reading them again on every sync: a sidecar is parsed only when it is new or its
  * mtime / size changed, embedded lyrics are read where the scan already opens the file. Not part of backups (it is
  * rebuilt by the next sync). One tab-separated line per song; a path holding a tab or line break is never cached
- * (it is simply recomputed). Reads hit the file, so several instances (DI, scanner) always agree.
+ * (it is simply recomputed). The parsed file is kept in memory and only read again when the file's mtime or size
+ * changed (another instance wrote it), so opening a song's lyrics does not re-parse the whole cache.
  */
 class LyricsFlagCache(private val file: File) {
+    private var memo: Map<String, LyricsFacts>? = null
+    private var memoStamp: Pair<Long, Long>? = null
+
     fun read(): Map<String, LyricsFacts> = synchronized(LOCK) { load() }
 
     /** Adds or replaces [facts]; other entries stay. */
@@ -34,17 +38,20 @@ class LyricsFlagCache(private val file: File) {
     }
 
     /**
-     * Replaces the cache with [facts] for exactly the paths in [keep] (entries of songs no longer in the library are
-     * dropped). Embedded knowledge recorded meanwhile by [recordEmbedded] for the same file version survives when
-     * [facts] does not know it.
+     * Stores a pass's [facts] for the library [keep], merged with what was written since the pass read [base] (its
+     * starting snapshot): an entry that changed meanwhile (a directory scan of the next sync, [recordEmbedded]) is newer
+     * and kept, and an entry added meanwhile is kept too. Entries that were in [base] but whose songs are not in [keep]
+     * left the library and are dropped. Paths in [keep] without [facts] (a pass cut short) keep their current value.
      */
-    fun commit(facts: Map<String, LyricsFacts>, keep: Set<String>) = synchronized(LOCK) {
+    fun commit(facts: Map<String, LyricsFacts>, keep: Set<String>, base: Map<String, LyricsFacts>) = synchronized(LOCK) {
         val current = load()
-        val out = HashMap<String, LyricsFacts>(keep.size)
+        val out = HashMap<String, LyricsFacts>(current)
+        for ((path, old) in base) if (path !in keep && current[path] == old) out.remove(path)
         for (path in keep) {
-            val f = facts[path] ?: current[path] ?: continue
-            val learnt = if (f.embedded == null) current[path]?.embeddedFor(f.audioMtime, f.audioSize) else null
-            out[path] = if (learnt != null) f.copy(embedded = learnt) else f
+            val f = facts[path] ?: continue
+            val now = current[path]
+            if (now != base[path] && now != null) continue // written after the pass started: newer
+            out[path] = f
         }
         if (out != current) save(out)
     }
@@ -76,7 +83,15 @@ class LyricsFlagCache(private val file: File) {
         if (change(map)) save(map)
     }
 
-    private fun load(): Map<String, LyricsFacts> = try {
+    private fun stamp(): Pair<Long, Long>? = if (file.isFile) file.lastModified() to file.length() else null
+
+    private fun load(): Map<String, LyricsFacts> {
+        val stamp = stamp()
+        memo?.let { if (stamp == memoStamp) return it }
+        return parseFile().also { memo = it; memoStamp = stamp }
+    }
+
+    private fun parseFile(): Map<String, LyricsFacts> = try {
         if (!file.isFile) emptyMap() else {
             val out = HashMap<String, LyricsFacts>()
             file.bufferedReader().useLines { lines ->
@@ -100,7 +115,8 @@ class LyricsFlagCache(private val file: File) {
 
     private fun save(map: Map<String, LyricsFacts>) {
         try {
-            if (map.isEmpty()) { file.delete(); return }
+            memo = HashMap(map)
+            if (map.isEmpty()) { file.delete(); memoStamp = null; return }
             file.parentFile?.mkdirs()
             val tmp = File(file.parentFile, "${file.name}.tmp")
             tmp.bufferedWriter().use { w ->
@@ -119,7 +135,9 @@ class LyricsFlagCache(private val file: File) {
                 file.delete()
                 if (!tmp.renameTo(file)) tmp.delete()
             }
+            memoStamp = stamp()
         } catch (e: Exception) {
+            memo = null
             // A cache: a failed write only means the next pass reads the files again.
         }
     }
