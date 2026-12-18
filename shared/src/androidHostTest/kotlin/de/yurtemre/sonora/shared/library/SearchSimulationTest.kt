@@ -371,7 +371,10 @@ class SearchSimulationTest {
     // Independent reference matcher (intended semantics)
     // ---------------------------------------------------------------------------------------------------------
 
-    /** Compatibility decomposition, marks dropped, root lowercase, Turkish ı→i, ß→ss, final ς→σ, katakana→hiragana. */
+    /**
+     * Compatibility decomposition, marks dropped (except the kana voicing marks, so パ ≠ ハ), root lowercase, Turkish
+     * ı→i, ß→ss, final ς→σ, letters without a decomposition (ł ø đ ð æ œ þ) spelled out, ’→', katakana→hiragana.
+     */
     private fun refFold(s: String): String {
         val d = Normalizer.normalize(s, Normalizer.Form.NFKD)
         val sb = StringBuilder()
@@ -380,12 +383,20 @@ class SearchSimulationTest {
             val cp = d.codePointAt(i)
             i += Character.charCount(cp)
             val type = Character.getType(cp)
-            if (type == Character.NON_SPACING_MARK.toInt() || type == Character.ENCLOSING_MARK.toInt()) continue
+            val voicing = cp == 0x3099 || cp == 0x309A
+            if (!voicing && (type == Character.NON_SPACING_MARK.toInt() || type == Character.ENCLOSING_MARK.toInt())) continue
             val lower = String(Character.toChars(cp)).lowercase(Locale.ROOT)
             for (c in lower) when (c) {
                 'ı' -> sb.append('i')
                 'ß' -> sb.append("ss")
                 'ς' -> sb.append('σ')
+                'ł' -> sb.append('l')
+                'ø' -> sb.append('o')
+                'đ', 'ð' -> sb.append('d')
+                'æ' -> sb.append("ae")
+                'œ' -> sb.append("oe")
+                'þ' -> sb.append("th")
+                '’', 'ʼ' -> sb.append('\'')
                 in '\u30A1'..'\u30F6' -> sb.append(c - 0x60)
                 else -> sb.append(c)
             }
@@ -407,13 +418,29 @@ class SearchSimulationTest {
         return all.filter { refSquash(it).isNotEmpty() }.ifEmpty { all }
     }
 
+    /** Word starts of [f]: offset 0 and every letter/digit right after a separator. */
+    private fun refWordStarts(f: String): List<Int> = f.indices.filter { i ->
+        Character.isLetterOrDigit(f.codePointAt(i)) && (i == 0 || !Character.isLetterOrDigit(f.codePointBefore(i)))
+    }
+
+    /**
+     * A term matches a field as a substring, or with punctuation dropped from both. Punctuation-free matches that
+     * span words must start at a word unless the term has punctuation or ≥ 4 letters ("eh" ≠ "The Hives"). Genre
+     * only matches as a whole field or at a word start. A four-digit term also matches the year.
+     */
     private fun refMatches(g: Gt, q: String): Boolean {
         val terms = refTerms(q)
         if (terms.isEmpty()) return true
         val folded = g.fields.map { refFold(it) }
+        val genre = refFold(g.genre)
         return terms.all { t ->
             val ts = refSquash(t)
-            folded.any { f -> f.contains(t) || (ts.isNotEmpty() && refSquash(f).contains(ts)) }
+            val anywhere = t != ts || ts.length >= 4
+            fun atWord(f: String) = refWordStarts(f).any { f.startsWith(t, it) || (ts.isNotEmpty() && refSquash(f.substring(it)).startsWith(ts)) } ||
+                f.startsWith(t) || (ts.isNotEmpty() && refSquash(f) == ts)
+            folded.dropLast(1).any { f ->
+                f.contains(t) || (ts.isNotEmpty() && (if (anywhere) refSquash(f).contains(ts) else atWord(f)))
+            } || atWord(genre) || (t.length == 4 && t.all { it in '0'..'9' } && t == g.year.toString())
         }
     }
 
@@ -567,30 +594,24 @@ class SearchSimulationTest {
             Case("", "Has lyrics filter over the whole library", filter = setOf(SearchQuickFilter.HasLyrics)),
             Case("intro", "Has lyrics filter on a query", filter = setOf(SearchQuickFilter.HasLyrics)),
             Case("", "Lossless filter", filter = setOf(SearchQuickFilter.Lossless)),
-            // year is not a searched field (KDoc); intent check
+            // a four-digit term also matches the year
             Case("1985", "year as a query", mustInclude = { it.year == 1985 }),
         )
     }
 
-    /** Cases expected to fail because of a real search gap; printed, never asserted. Key = query + filter. */
+    /**
+     * Cases expected to fail because of a real search gap; printed, never asserted. Key = query + filter. Fixed and
+     * now required to pass: Turkish ı (baris manco, ıstanbul, ışık, ILIK), Ł (lona, lodz), ß (strasse, grossstadt),
+     * final sigma (ζορμπασ) and the year (1985).
+     */
     private val KNOWN_ISSUES: Map<String, String> = run {
-        val turkish = "dotless ı (U+0131) is never folded to i: no decomposition, and lowercase() turns I into i, so " +
-            "Turkish text and queries disagree (SearchNormalizer.android.kt:7-11)"
-        val stroke = "Ł/ł has no Unicode decomposition, so stripping marks leaves it (SearchNormalizer.android.kt:7-11)"
-        val eszett = "ß is kept as is (NFKC + lowercase(), no case folding), so ss never matches ß (SearchNormalizer.android.kt:7-11)"
-        val hanzi = "no simplified ↔ traditional Chinese folding (needs a mapping table; SearchNormalizer.android.kt:7-11)"
+        val hanzi = "no simplified ↔ traditional Chinese folding (needs a mapping table; SearchNormalizer.android.kt)"
         val lyricsFlag = "has_lyrics is a sidecar-exists flag: placeholder sidecars count until the song is opened " +
             "(LyricsResolver.kt:91-92, cleared lazily in LyricsView.kt:107-109) and embedded-only lyrics never count at scan " +
             "(DirectoryScanner.kt:139, LyricsLocator.hasLyrics checks sidecars only)"
         mapOf(
-            "baris manco|" to turkish, "ıstanbul|" to turkish, "ışık|" to turkish, "ILIK|" to turkish,
-            "lona|" to stroke, "lodz|" to stroke,
-            "strasse|" to eszett, "grossstadt|" to eszett,
             "周杰伦|" to hanzi, "红豆|" to hanzi,
-            "ζορμπασ|" to "final sigma ς and σ are not folded together (SearchNormalizer.android.kt:7-11)",
             "|HasLyrics" to lyricsFlag, "intro|HasLyrics" to lyricsFlag,
-            "1985|" to "year is not a searched field: songs index title, artist, album, album artist, genre only " +
-                "(LibrarySearchIndex.kt:45-49)",
         )
     }
 

@@ -31,6 +31,16 @@ class SearchFiltersTest {
     }
 
     @Test
+    fun searchHistory_dedupesEntriesThatSearchAlike() {
+        var h = emptyList<String>()
+        h = SearchHistory.record(h, "Beyonce")
+        h = SearchHistory.record(h, "Beyoncé")
+        assertEquals(listOf("Beyoncé"), h)
+        assertEquals(listOf("ışık"), SearchHistory.parse("ışık\nISIK"))
+        assertEquals(emptyList(), SearchHistory.remove(h, "BEYONCE"))
+    }
+
+    @Test
     fun searchFilters_combinesMultipleActiveChips() {
         val songs = listOf(
             song(1, "/music/1.flac", hasLyrics = true),
