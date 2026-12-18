@@ -173,6 +173,13 @@ jobs:
         run: |
           echo "### Unit tests on ${{ runner.os }}" >> "$GITHUB_STEP_SUMMARY"
           echo "Gradle cache: \`${{ steps.gradle.outputs.cache-hit == 'true' && 'exact hit' || 'miss (cold)' }}\`" >> "$GITHUB_STEP_SUMMARY"
+          sim=shared/build/reports/search-simulation.txt
+          if [ -f "$sim" ]; then
+            echo "Search simulation:" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            grep -E '^== Search simulation|^Summary:' "$sim" >> "$GITHUB_STEP_SUMMARY" || true
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+          fi
 
   # Single stable check name for branch protection, independent of the matrix.
   ci-ok:
