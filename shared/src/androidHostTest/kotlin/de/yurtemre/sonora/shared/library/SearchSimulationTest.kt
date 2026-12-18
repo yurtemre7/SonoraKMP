@@ -8,9 +8,13 @@ import de.yurtemre.sonora.shared.scan.DirectoryScanner
 import de.yurtemre.sonora.shared.scan.EmbeddedArtStore
 import de.yurtemre.sonora.shared.scan.FetchedLyricsStore
 import de.yurtemre.sonora.shared.scan.HiddenLyricsStore
+import de.yurtemre.sonora.shared.scan.LyricsFiles
+import de.yurtemre.sonora.shared.scan.LyricsFlagCache
+import de.yurtemre.sonora.shared.scan.LyricsFlagPass
 import de.yurtemre.sonora.shared.scan.LyricsLocator
 import de.yurtemre.sonora.shared.scan.LyricsResolver
 import de.yurtemre.sonora.shared.scan.ArtworkPolicy
+import de.yurtemre.sonora.shared.scan.SidecarLookup
 import de.yurtemre.sonora.shared.scan.TagReader
 import de.yurtemre.sonora.shared.scan.TreeFile
 import de.yurtemre.sonora.shared.scan.TreeSidecarIndex
@@ -609,17 +613,12 @@ class SearchSimulationTest {
     /**
      * Cases expected to fail because of a real search gap; printed, never asserted. Key = query + filter. Fixed and
      * now required to pass: Turkish ı (baris manco, ıstanbul, ışık, ILIK), Ł (lona, lodz), ß (strasse, grossstadt),
-     * final sigma (ζορμπασ) and the year (1985).
+     * final sigma (ζορμπασ) and the year (1985); the *Has lyrics* filter (`|HasLyrics`, `intro|HasLyrics`), now that
+     * `has_lyrics` follows the lyrics content.
      */
     private val KNOWN_ISSUES: Map<String, String> = run {
         val hanzi = "no simplified ↔ traditional Chinese folding (needs a mapping table; SearchNormalizer.android.kt)"
-        val lyricsFlag = "has_lyrics is a sidecar-exists flag: placeholder sidecars count until the song is opened " +
-            "(LyricsResolver.kt:91-92, cleared lazily in LyricsView.kt:107-109) and embedded-only lyrics never count at scan " +
-            "(DirectoryScanner.kt:139, LyricsLocator.hasLyrics checks sidecars only)"
-        mapOf(
-            "周杰伦|" to hanzi, "红豆|" to hanzi,
-            "|HasLyrics" to lyricsFlag, "intro|HasLyrics" to lyricsFlag,
-        )
+        mapOf("周杰伦|" to hanzi, "红豆|" to hanzi)
     }
 
     private fun caseKey(c: Case) = c.query + "|" + c.filter.joinToString(",")
@@ -652,12 +651,22 @@ class SearchSimulationTest {
         val songOf = HashMap<Gt, Song>()
         for (g in gt) songOf[g] = byPath[g.path] ?: fail("missing ${g.path}")
 
-        verifyScan(gt, songOf, scanner, resolver, fetched, hidden)
+        // The enrichment pass as AndroidLibraryScanner runs it (LyricsFlagPass over the cache the scan just filled).
+        val cache = LyricsFlagCache(File(root, "app/${LyricsFiles.FLAGS}"))
+        val pass = LyricsFlagPass(fetched::has, hidden.all(), cache.read())
+        val lookup = SidecarLookup()
+        val enriched = gt.filter { g ->
+            val s = songOf.getValue(g)
+            pass.flag(s.filePath, s.lastModifiedMs ?: 0L, s.fileSize ?: 0L, lookup.find(s.filePath))
+        }.mapTo(HashSet()) { it.path }
+        cache.commit(pass.facts, gt.mapTo(HashSet()) { it.path })
+        log("Enrichment lyrics pass after the scan: ${pass.sidecarsParsed} sidecars parsed (the scan stored the facts of all)")
+        if (pass.sidecarsParsed != 0) realFailures += "enrichment re-parsed ${pass.sidecarsParsed} sidecars the scan had just read"
 
-        // The library as the app holds it after the enrichment pass (has_lyrics from LyricsResolver.hasLyrics).
-        val library = gt.map { g ->
-            songOf.getValue(g).copy(hasLyrics = LyricsResolver.hasLyrics(g.path, fetched, hidden.isHidden(g.path), null))
-        }
+        verifyScan(gt, songOf, scanner, resolver, enriched)
+
+        // The library as the app holds it after the enrichment pass.
+        val library = gt.map { g -> songOf.getValue(g).copy(hasLyrics = g.path in enriched) }
         val gtById = gt.associateBy { songOf.getValue(it).id }
         runQueries(library, gt, gtById, resolver)
         searchGroups(library)
@@ -671,7 +680,7 @@ class SearchSimulationTest {
     private val realFailures = ArrayList<String>()
 
     private fun verifyScan(gt: List<Gt>, songOf: Map<Gt, Song>, scanner: DirectoryScanner, resolver: LyricsResolver,
-                           fetched: FetchedLyricsStore, hidden: HiddenLyricsStore) {
+                           enriched: Set<String>) {
         log()
         log("== Scan verification ==")
         var tagErrors = 0
@@ -719,12 +728,15 @@ class SearchSimulationTest {
         log("Covers (expected: embedded picture extracted byte-exact; folder image found; none → null):")
         for ((k, v) in artRows) log("  %-34s %3d/%3d ok".format(k, v[1], v[0]))
         artIssues.distinct().take(12).forEach { log("    miss: $it") }
+        // Required: every kind of cover, folder names in any case, and an album's own image over the artist folder's.
+        if (artIssues.isNotEmpty()) realFailures += "${artIssues.size} songs with a wrong cover: ${artIssues.distinct().take(5)}"
         val stored = scanner.artStore.dir.listFiles()?.size ?: 0
         log("  embedded_art files written: $stored (one per song with an embedded picture: ${gt.count { it.art is Art.Embedded }})")
 
         // Lyrics
         log("Lyrics (per kind: count | scan flag true | enrichment flag true | LyricsResolver shows | first line right):")
         var lyricErrors = 0
+        var flagErrors = 0
         for (kind in Lyr.entries) {
             for (hiddenGroup in listOf(false, true)) {
                 val group = gt.filter { it.lyr == kind && it.hidden == hiddenGroup }
@@ -732,13 +744,15 @@ class SearchSimulationTest {
                 var scanFlag = 0; var enrichFlag = 0; var shown = 0; var firstOk = 0
                 for (g in group) {
                     if (songOf.getValue(g).hasLyrics) scanFlag++
-                    if (LyricsResolver.hasLyrics(g.path, fetched, hidden.isHidden(g.path), null)) enrichFlag++
+                    if (g.path in enriched) enrichFlag++
                     val r = resolver.load(g.path)
                     if (r != null) shown++
+                    // Required: has_lyrics equals what the lyrics view shows, straight from the scan and after enrichment.
+                    if (songOf.getValue(g).hasLyrics != (r != null) || (g.path in enriched) != (r != null)) flagErrors++
                     val good = if (g.firstLine == null) r == null else
                         r != null && r.lyrics.lines.first().text == g.firstLine &&
                             (g.secondLine == null || r.lyrics.lines.getOrNull(1)?.text == g.secondLine)
-                    if (good) firstOk++ else if (kind != Lyr.UPPER_LRC) lyricErrors++
+                    if (good) firstOk++ else lyricErrors++
                     if (kind == Lyr.LRC_TRANSLATED && r != null && r.lyrics.lines.first().secondaryText == null) {
                         log("    translation line not attached: ${g.path.substringAfter("/Music/")}")
                     }
@@ -749,6 +763,7 @@ class SearchSimulationTest {
             }
         }
         if (lyricErrors > 0) realFailures += "$lyricErrors songs whose LyricsResolver output differs from the ground truth"
+        if (flagErrors > 0) realFailures += "$flagErrors songs whose has_lyrics flag differs from what LyricsResolver shows"
     }
 
     private fun titles(list: Collection<Gt>, max: Int = 4) =
