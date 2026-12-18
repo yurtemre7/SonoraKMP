@@ -131,7 +131,8 @@ class HomeViewModel(
     val playlists: StateFlow<HomeTabState> = combine(lib, playlistRepo.playlists, _query, sorts) { l, pls, q, s ->
         val ts = s.getValue(LibraryTab.Playlists)
         val ids = l.songs.mapTo(HashSet()) { it.id }
-        val res = LibrarySorter.sortPlaylists(LibrarySearchIndex.filterPlaylists(pls, q), PlaylistSort.fromStorage(ts.key), ts.ascending, ids)
+        // Sort first: the filter ranks by relevance and keeps the sort only between equally relevant playlists.
+        val res = LibrarySearchIndex.filterPlaylists(LibrarySorter.sortPlaylists(pls, PlaylistSort.fromStorage(ts.key), ts.ascending, ids), q)
         HomeTabState(LibraryTab.Playlists, q, ts, playlists = res, totalCount = pls.size, loaded = true, librarySongIds = ids)
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, HomeTabState(LibraryTab.Playlists))
 
