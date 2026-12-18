@@ -28,6 +28,10 @@ class SearchNormalizerTest {
         same("Œuvre", "oeuvre")
         same("Þór", "thor")
         same("Sigurðsson", "sigurdsson")
+        same("Ǿresund", "oresund")
+        same("ǿresund", "oresund")
+        same("Ǽ", "ae")
+        same("ǽ", "ae")
     }
 
     @Test fun finalSigmaMatchesMedialSigma() {

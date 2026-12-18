@@ -111,8 +111,12 @@ class LibrarySearchIndex(songs: List<Song> = emptyList()) {
     }
 
     private class Term(val text: String, val squashed: String) {
-        /** Typed punctuation ("ac/dc", "多田・ヒカル") makes the squashed form a deliberate token. */
-        val crossesWords = text != squashed || squashed.length >= SQUASHED_ANYWHERE_MIN
+        /**
+         * Typed punctuation ("ac/dc", "多田・ヒカル") makes the squashed form a deliberate token; long terms rarely
+         * cross words by chance, and CJK terms ("랑해", "多田ひ") cross words from two characters on.
+         */
+        val crossesWords = text != squashed || squashed.length >= SQUASHED_ANYWHERE_MIN ||
+            (squashed.length >= 2 && hasCjk(squashed))
     }
 
     /** The parsed query: its terms, plus the whole query folded and squashed for the phrase bonus. */
@@ -228,6 +232,16 @@ private fun codePointBefore(text: String, index: Int): Int {
         return 0x10000 + ((text[index - 2].code - 0xD800) shl 10) + (low.code - 0xDC00)
     }
     return low.code
+}
+
+private fun hasCjk(s: String): Boolean {
+    var i = 0
+    while (i < s.length) {
+        val cp = codePointAt(s, i)
+        if (isCjkCodePoint(cp)) return true
+        i += if (cp >= 0x10000) 2 else 1
+    }
+    return false
 }
 
 /** The code point that starts at [index], joining a surrogate pair into one code point. */

@@ -60,8 +60,8 @@ object LibrarySorter {
             AlbumSort.Recent -> compareByDescending { latestModifiedMs(it) }
         }
         // Tie-breakers keep equal albums in one order however the input list was built.
-        val full = c.thenBy { it.artist.lowercase() }.thenBy { it.name.lowercase() }.thenBy { it.key() }
-            .thenBy { it.artist }.thenBy { it.name }
+        val full = c.thenBy { it.name.lowercase() }.thenBy { it.artist.lowercase() }.thenBy { it.key() }
+            .thenBy { it.name }.thenBy { it.artist }
         return albums.sortedWith(full.dir(ascending))
     }
 

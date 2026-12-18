@@ -113,6 +113,28 @@ class LibrarySearchIndexTest {
         assertEquals(listOf(5L), bands.searchSongs("sinead oconnor").map { it.id })
     }
 
+    @Test fun cjkTermsOfTwoCharactersMatchAcrossWords() {
+        val idx = LibrarySearchIndex(listOf(song(1, "너를 사랑 해"), song(2, "x", artist = "宇多田・ヒカル"), song(3, "The Hives")))
+        assertEquals(listOf(1L), idx.searchSongs("랑해").map { it.id })
+        assertEquals(listOf(2L), idx.searchSongs("多田ひ").map { it.id })
+        assertEquals(emptyList(), idx.searchSongs("eh").map { it.id })
+    }
+
+    @Test fun precomposedLettersOnAFoldedBaseAreFound() {
+        val idx = LibrarySearchIndex(listOf(song(1, "Ǿresund"), song(2, "Ǽther")))
+        assertEquals(listOf(1L), idx.searchSongs("oresund").map { it.id })
+        assertEquals(listOf(2L), idx.searchSongs("aether").map { it.id })
+    }
+
+    @Test fun albumTiesWithoutAQueryBreakByNameFirst() {
+        val albums = listOf(
+            AlbumGroup("Zebra", "Abba", List(10) { song(it.toLong(), "z$it") }),
+            AlbumGroup("Alpha", "Zed", List(10) { song(100L + it, "a$it") }),
+        )
+        val got = LibrarySorter.sortAlbums(albums, de.yurtemre.sonora.shared.model.AlbumSort.Tracks, true).map { it.name }
+        assertEquals(listOf("Alpha", "Zebra"), got)
+    }
+
     @Test fun indicCombiningMarksAreNotWordBoundaries() {
         val idx = LibrarySearchIndex(listOf(song(1, "कारा"), song(2, "Zed", artist = "एक रास्ता")))
         // "रा" sits inside कारा (after the vowel sign ा), so it is an inside-a-word title match (2 × 3), below the

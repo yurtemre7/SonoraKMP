@@ -418,6 +418,11 @@ class SearchSimulationTest {
         return all.filter { refSquash(it).isNotEmpty() }.ifEmpty { all }
     }
 
+    private val CJK_SCRIPTS = setOf(
+        Character.UnicodeScript.HAN, Character.UnicodeScript.HIRAGANA, Character.UnicodeScript.KATAKANA,
+        Character.UnicodeScript.HANGUL,
+    )
+
     /** Word starts of [f]: offset 0 and every letter/digit right after a separator. */
     private fun refWordStarts(f: String): List<Int> = f.indices.filter { i ->
         Character.isLetterOrDigit(f.codePointAt(i)) && (i == 0 || !Character.isLetterOrDigit(f.codePointBefore(i)))
@@ -425,7 +430,8 @@ class SearchSimulationTest {
 
     /**
      * A term matches a field as a substring, or with punctuation dropped from both. Punctuation-free matches that
-     * span words must start at a word unless the term has punctuation or ≥ 4 letters ("eh" ≠ "The Hives"). Genre
+     * span words must start at a word unless the term has punctuation, ≥ 4 letters, or ≥ 2 Han/kana/Hangul
+     * characters ("eh" ≠ "The Hives", "多田ひ" = "宇多田・ヒカル"). Genre
      * only matches as a whole field or at a word start. A four-digit term also matches the year.
      */
     private fun refMatches(g: Gt, q: String): Boolean {
@@ -435,7 +441,8 @@ class SearchSimulationTest {
         val genre = refFold(g.genre)
         return terms.all { t ->
             val ts = refSquash(t)
-            val anywhere = t != ts || ts.length >= 4
+            val cjk = ts.codePoints().anyMatch { Character.UnicodeScript.of(it) in CJK_SCRIPTS }
+            val anywhere = t != ts || ts.length >= 4 || (cjk && ts.codePointCount(0, ts.length) >= 2)
             fun atWord(f: String) = refWordStarts(f).any { f.startsWith(t, it) || (ts.isNotEmpty() && refSquash(f.substring(it)).startsWith(ts)) } ||
                 f.startsWith(t) || (ts.isNotEmpty() && refSquash(f) == ts)
             folded.dropLast(1).any { f ->
