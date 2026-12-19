@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="album_batch_title">Look up albums online</string>
+    <string name="album_batch_settings_sub">Find missing years, covers and album artists on MusicBrainz</string>
+    <string name="album_batch_online_off">Needs Online features and Metadata lookup. Nothing is sent until you turn them on.</string>
+    <string name="album_batch_open_settings">Open Online features</string>
+    <string name="album_batch_cover_off">Cover art is off, so no covers are looked up.</string>
+    <plurals name="album_batch_candidates">
+        <item quantity="one">%1$d album misses a year, a cover or an album artist</item>
+        <item quantity="other">%1$d albums miss a year, a cover or an album artist</item>
+    </plurals>
+    <plurals name="album_batch_candidates_all">
+        <item quantity="one">%1$d album to look up</item>
+        <item quantity="other">%1$d albums to look up</item>
+    </plurals>
+    <string name="album_batch_none">No albums to look up</string>
+    <string name="album_batch_include_all">Include all albums</string>
+    <string name="album_batch_include_all_sub">Also look up albums that miss nothing</string>
+    <string name="album_batch_mobile_data">Also use mobile data</string>
+    <string name="album_batch_mobile_data_sub">When off, the lookup waits for Wi-Fi</string>
+    <string name="album_batch_start">Start lookup</string>
+    <string name="album_batch_stop">Stop</string>
+    <string name="album_batch_running">Looking up albums</string>
+    <string name="album_batch_progress">%1$d / %2$d · about %3$d min</string>
+    <string name="album_batch_waiting_wifi">Waiting for Wi-Fi</string>
+    <string name="album_batch_waiting_network">Waiting for a connection</string>
+    <string name="album_batch_summary_finished">Finished: %1$d found, %2$d without a match</string>
+    <string name="album_batch_summary_stopped">Stopped: %1$d found, %2$d without a match</string>
+    <string name="album_batch_summary_failed">MusicBrainz did not answer, so the lookup stopped. Try again later.</string>
+    <string name="album_batch_summary_disabled">The lookup stopped because an online switch is off.</string>
+    <string name="album_batch_privacy">Sends each album’s name and album artist to musicbrainz.org, about one request a second, and checks coverartarchive.org for albums without a cover. Nothing is written to your files until you review each album.</string>
+    <string name="album_batch_review_title">Review matches</string>
+    <plurals name="album_batch_review_count">
+        <item quantity="one">Review matches (%1$d)</item>
+        <item quantity="other">Review matches (%1$d)</item>
+    </plurals>
+    <string name="album_batch_review_none">Nothing waits for review</string>
+    <string name="album_batch_review_sub">Apply or skip each album. Nothing is written until you confirm its preview.</string>
+    <string name="album_batch_review_empty_title">Nothing to review</string>
+    <string name="album_batch_review_empty_sub">Matches from a lookup wait here until you apply or skip them.</string>
+    <string name="album_batch_apply">Apply</string>
+    <string name="album_batch_skip">Skip</string>
+    <string name="album_batch_other_release">Other release</string>
+    <string name="album_batch_search_yourself">Search yourself</string>
+    <string name="album_batch_look_up_again">Look up again</string>
+    <string name="album_batch_no_match">No match</string>
+    <string name="album_batch_changed">The album’s songs changed since the lookup.</string>
+    <string name="album_batch_diff">%1$s: %2$s → %3$s</string>
+    <plurals name="album_batch_titles_change">
+        <item quantity="one">%1$d track title changes</item>
+        <item quantity="other">%1$d track titles change</item>
+    </plurals>
+    <string name="album_batch_cover_found">Cover found</string>
+    <string name="album_batch_channel_name">Album lookup</string>
+    <string name="album_batch_channel_description">Progress while albums are looked up online</string>
+    <string name="album_batch_notif_progress">%1$d of %2$d albums</string>
+    <string name="album_batch_notif_finished">Album lookup finished</string>
+    <plurals name="album_batch_notif_review">
+        <item quantity="one">%1$d album waits for review</item>
+        <item quantity="other">%1$d albums wait for review</item>
+    </plurals>
+</resources>

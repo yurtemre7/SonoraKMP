@@ -188,6 +188,16 @@
                 android:resource="@xml/file_paths" />
         </provider>
 
+        <!-- Batch album lookup (D-118): WorkManager runs the owner-started job in the foreground as data sync, and
+             the notification's Stop goes to this receiver. -->
+        <service
+            android:name="androidx.work.impl.foreground.SystemForegroundService"
+            android:foregroundServiceType="dataSync"
+            tools:node="merge" />
+        <receiver
+            android:name=".lookup.AlbumLookupStopReceiver"
+            android:exported="false" />
+
         <!-- Per-app language persistence (AppCompat) -->
         <service
             android:name="androidx.appcompat.app.AppLocalesMetadataHolderService"

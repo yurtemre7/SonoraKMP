@@ -6,8 +6,11 @@ import android.content.Intent
 import coil3.SingletonImageLoader
 import de.yurtemre.sonora.alarm.AlarmScheduler
 import de.yurtemre.sonora.locale.AppLocales
+import de.yurtemre.sonora.lookup.AlbumLookupNotifier
+import de.yurtemre.sonora.lookup.AlbumLookupScheduling
 import de.yurtemre.sonora.playback.api.PlaybackConnection
 import de.yurtemre.sonora.shared.db.ArtistImageDao
+import de.yurtemre.sonora.shared.metadata.FileAlbumReviewStore
 import de.yurtemre.sonora.shared.model.AppLocale
 import de.yurtemre.sonora.shared.repo.api.FavoritesRepository
 import de.yurtemre.sonora.shared.repo.api.LibraryRepository
@@ -29,7 +32,8 @@ import java.io.File
 
 /**
  * SET-08 full wipe (FIX D-01): stops playback, clears the saved session, DataStore, every Room table, covers,
- * embedded art, caches (incl. Coil), widget state, persisted folder grants and the per-app locale.
+ * embedded art, caches (incl. Coil), widget state, persisted folder grants, the album lookup's review list and the
+ * per-app locale.
  * Call [restart] afterwards; with `onboarding_completed` gone the gate routes to onboarding.
  */
 class AppWiper(
@@ -70,6 +74,10 @@ class AppWiper(
             File(app.filesDir, LyricsFiles.FETCHED_DIR).deleteRecursively()
             File(app.filesDir, LyricsFiles.HIDDEN).delete()
             File(app.filesDir, LyricsFiles.FLAGS).delete()
+            // Batch album lookup (D-118): stop a running job, then drop the review list, run cursor and previews.
+            AlbumLookupScheduling.cancel(app)
+            AlbumLookupNotifier.cancel(app)
+            File(app.filesDir, FileAlbumReviewStore.DIR).deleteRecursively()
             app.cacheDir.listFiles()?.forEach { it.deleteRecursively() }
             SingletonImageLoader.get(app).let { loader ->
                 loader.memoryCache?.clear()

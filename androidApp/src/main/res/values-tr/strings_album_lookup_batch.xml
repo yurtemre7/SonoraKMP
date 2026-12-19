@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="album_batch_title">Albümleri çevrimiçi ara</string>
+    <string name="album_batch_settings_sub">Eksik yılları, kapakları ve albüm sanatçılarını MusicBrainz\'te bul</string>
+    <string name="album_batch_online_off">Çevrimiçi özellikler ve Meta veri araması gerekir. Bunları açana kadar hiçbir şey gönderilmez.</string>
+    <string name="album_batch_open_settings">Çevrimiçi özellikleri aç</string>
+    <string name="album_batch_cover_off">Kapak resmi kapalı, bu yüzden kapak aranmaz.</string>
+    <plurals name="album_batch_candidates">
+        <item quantity="one">%1$d albümde yıl, kapak veya albüm sanatçısı eksik</item>
+        <item quantity="other">%1$d albümde yıl, kapak veya albüm sanatçısı eksik</item>
+    </plurals>
+    <plurals name="album_batch_candidates_all">
+        <item quantity="one">Aranacak %1$d albüm</item>
+        <item quantity="other">Aranacak %1$d albüm</item>
+    </plurals>
+    <string name="album_batch_none">Aranacak albüm yok</string>
+    <string name="album_batch_include_all">Tüm albümleri dahil et</string>
+    <string name="album_batch_include_all_sub">Hiçbir şeyi eksik olmayan albümleri de ara</string>
+    <string name="album_batch_mobile_data">Mobil veriyi de kullan</string>
+    <string name="album_batch_mobile_data_sub">Kapalıyken arama Wi-Fi\'ı bekler</string>
+    <string name="album_batch_start">Aramayı başlat</string>
+    <string name="album_batch_stop">Durdur</string>
+    <string name="album_batch_running">Albümler aranıyor</string>
+    <string name="album_batch_progress">%1$d / %2$d · yaklaşık %3$d dk</string>
+    <string name="album_batch_waiting_wifi">Wi-Fi bekleniyor</string>
+    <string name="album_batch_waiting_network">Bağlantı bekleniyor</string>
+    <string name="album_batch_summary_finished">Bitti: %1$d bulundu, %2$d eşleşmedi</string>
+    <string name="album_batch_summary_stopped">Durduruldu: %1$d bulundu, %2$d eşleşmedi</string>
+    <string name="album_batch_summary_failed">MusicBrainz yanıt vermediği için arama durdu. Daha sonra tekrar dene.</string>
+    <string name="album_batch_summary_disabled">Bir çevrimiçi anahtar kapalı olduğu için arama durdu.</string>
+    <string name="album_batch_privacy">Her albümün adı ve albüm sanatçısı musicbrainz.org\'a gönderilir (saniyede yaklaşık bir istek), kapağı olmayan albümler için coverartarchive.org kontrol edilir. Her albümü gözden geçirene kadar dosyalarına hiçbir şey yazılmaz.</string>
+    <string name="album_batch_review_title">Eşleşmeleri gözden geçir</string>
+    <plurals name="album_batch_review_count">
+        <item quantity="one">Eşleşmeleri gözden geçir (%1$d)</item>
+        <item quantity="other">Eşleşmeleri gözden geçir (%1$d)</item>
+    </plurals>
+    <string name="album_batch_review_none">Gözden geçirilecek bir şey yok</string>
+    <string name="album_batch_review_sub">Her albümü uygula ya da atla. Önizlemesini onaylamadan hiçbir şey yazılmaz.</string>
+    <string name="album_batch_review_empty_title">Gözden geçirilecek bir şey yok</string>
+    <string name="album_batch_review_empty_sub">Bir aramadan gelen eşleşmeler, sen uygulayana ya da atlayana kadar burada bekler.</string>
+    <string name="album_batch_apply">Uygula</string>
+    <string name="album_batch_skip">Atla</string>
+    <string name="album_batch_other_release">Başka sürüm</string>
+    <string name="album_batch_search_yourself">Kendin ara</string>
+    <string name="album_batch_look_up_again">Tekrar ara</string>
+    <string name="album_batch_no_match">Eşleşme yok</string>
+    <string name="album_batch_changed">Aramadan sonra albümün şarkıları değişti.</string>
+    <string name="album_batch_diff">%1$s: %2$s → %3$s</string>
+    <plurals name="album_batch_titles_change">
+        <item quantity="one">%1$d parça adı değişir</item>
+        <item quantity="other">%1$d parça adı değişir</item>
+    </plurals>
+    <string name="album_batch_cover_found">Kapak bulundu</string>
+    <string name="album_batch_channel_name">Albüm araması</string>
+    <string name="album_batch_channel_description">Albümler çevrimiçi aranırken ilerleme</string>
+    <string name="album_batch_notif_progress">%1$d / %2$d albüm</string>
+    <string name="album_batch_notif_finished">Albüm araması bitti</string>
+    <plurals name="album_batch_notif_review">
+        <item quantity="one">%1$d albüm gözden geçirilmeyi bekliyor</item>
+        <item quantity="other">%1$d albüm gözden geçirilmeyi bekliyor</item>
+    </plurals>
+</resources>
