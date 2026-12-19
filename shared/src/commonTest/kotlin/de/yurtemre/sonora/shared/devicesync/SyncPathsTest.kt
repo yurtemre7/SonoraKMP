@@ -66,12 +66,14 @@ class SyncPathsTest {
             }
         assertEquals(FileKind.Lyrics, SyncPaths.kindOf("A/song.lrc"))
         assertEquals(FileKind.Lyrics, SyncPaths.kindOf("A/song.TXT"))
-        listOf("cover.jpg", "cover.png", "cover.webp", "Cover.jpg", "FOLDER.JPG", "folder.jpg", "COVER.PNG")
+        // The library's folder-art names (ArtworkPolicy): cover, folder, front, album in any case and image type.
+        listOf("cover.jpg", "cover.png", "cover.webp", "Cover.jpg", "FOLDER.JPG", "folder.jpg", "COVER.PNG", "cover.jpeg",
+            "folder.png", "Front.jpg", "album.webp")
             .forEach { assertEquals(FileKind.Cover, SyncPaths.kindOf("A/B/$it"), it) }
     }
 
     @Test fun kindsForDisallowedTypes() {
-        listOf("A/app.apk", "A/run.exe", "A/x.sh", "A/index.html", "A/noext", "A/photo.jpg", "A/cover.gif", "A/cover.jpeg", "A/folder.png")
+        listOf("A/app.apk", "A/run.exe", "A/x.sh", "A/index.html", "A/noext", "A/photo.jpg", "A/cover.gif", "A/back.jpg", "A/covers.png")
             .forEach { assertNull(SyncPaths.kindOf(it), it) }
     }
 

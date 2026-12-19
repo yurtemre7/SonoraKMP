@@ -35,6 +35,8 @@ import de.yurtemre.sonora.shared.metadata.MusicBrainzClient
 import de.yurtemre.sonora.shared.net.OnlineClient
 import de.yurtemre.sonora.shared.scan.FetchedLyricsStore
 import de.yurtemre.sonora.shared.scan.HiddenLyricsStore
+import de.yurtemre.sonora.shared.scan.LyricsFiles
+import de.yurtemre.sonora.shared.scan.LyricsFlagCache
 import de.yurtemre.sonora.shared.scan.LyricsResolver
 import de.yurtemre.sonora.shared.net.SettingsOnlineGate
 import de.yurtemre.sonora.shared.platform.FileResponseCache
@@ -96,11 +98,12 @@ val sharedModule = module {
     single { LrclibClient(get()) }
     single { MusicBrainzClient(get()) }
     // LRCLIB lyrics live in app-private storage, never next to the music.
-    single { FetchedLyricsStore(File(get<Context>().filesDir, "lyrics")) }
+    single { FetchedLyricsStore(File(get<Context>().filesDir, LyricsFiles.FETCHED_DIR)) }
 
-    single { HiddenLyricsStore(File(get<Context>().filesDir, "lyrics-hidden.txt")) }
-    single { LyricsResolver(get(), get()) }
-    single { AndroidLibraryScanner(get<Context>(), fetchedLyricsStore = get(), hiddenLyricsStore = get()) }
+    single { HiddenLyricsStore(File(get<Context>().filesDir, LyricsFiles.HIDDEN)) }
+    single { LyricsFlagCache(File(get<Context>().filesDir, LyricsFiles.FLAGS)) }
+    single { LyricsResolver(get(), get(), get()) }
+    single { AndroidLibraryScanner(get<Context>(), fetchedLyricsStore = get(), hiddenLyricsStore = get(), lyricsFlags = get()) }
     single<LibraryScanner> { get<AndroidLibraryScanner>() }
     single<LibraryRepository> {
         val scanner = get<AndroidLibraryScanner>()
@@ -124,7 +127,9 @@ val sharedModule = module {
     single<PathRemapper> {
         val lyrics = get<FetchedLyricsStore>()
         val hiddenLyrics = get<HiddenLyricsStore>()
+        val lyricsFlags = get<LyricsFlagCache>()
         PathRemapRepository(get()) { map ->
+            lyricsFlags.remapAll(map)
             map.forEach { (old, new) ->
                 lyrics.remap(old, new)
                 hiddenLyrics.remap(old, new)

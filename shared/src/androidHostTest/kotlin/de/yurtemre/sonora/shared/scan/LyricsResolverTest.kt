@@ -31,8 +31,8 @@ class LyricsResolverTest {
     @Test fun placeholderSidecarShowsNoLyrics() {
         sidecar("纯音乐，请欣赏")
         assertNull(resolver.load(song))
-        // The scan only checks existence (cheap over SAF); the placeholder is caught when the lyrics are loaded.
-        assertTrue(LyricsResolver.hasLyrics(song, fetched, false, null))
+        // The flag follows the content too: a placeholder-only sidecar is no lyrics.
+        assertFalse(LyricsResolver.hasLyrics(song, fetched, false, null))
     }
 
     private fun writeEmbeddedSylt(vararg lines: Pair<String, Long>) {

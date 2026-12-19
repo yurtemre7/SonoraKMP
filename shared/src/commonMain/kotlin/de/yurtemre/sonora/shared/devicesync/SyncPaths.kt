@@ -1,5 +1,7 @@
 package de.yurtemre.sonora.shared.devicesync
 
+import de.yurtemre.sonora.shared.scan.ArtworkPolicy
+
 /**
  * Path safety and file classification for device sync. Every relative path received over the network
  * must pass [sanitize] before it touches the file system.
@@ -12,11 +14,6 @@ object SyncPaths {
     val LYRICS_EXTENSIONS: Set<String> = setOf("lrc", "txt")
     val IMAGE_EXTENSIONS: Set<String> = setOf("jpg", "jpeg", "png", "webp")
 
-    /**
-     * Lowercase union of `AndroidLibraryScanner.FOLDER_COVER_NAMES` and `DirectoryScanner.COVER_NAMES`
-     * (both androidMain). Copied here so commonMain does not depend on androidMain; keep in sync.
-     */
-    val COVER_FILE_NAMES: Set<String> = setOf("cover.jpg", "cover.png", "cover.webp", "folder.jpg")
 
     const val MAX_SEGMENT_BYTES = 255
     const val MAX_DEPTH = 16
@@ -48,7 +45,8 @@ object SyncPaths {
         return when {
             ext in AUDIO_EXTENSIONS -> FileKind.Audio
             ext in LYRICS_EXTENSIONS -> FileKind.Lyrics
-            ext in IMAGE_EXTENSIONS && baseName(relPath).lowercase() in COVER_FILE_NAMES -> FileKind.Cover
+            // The library's own folder-art names (ArtworkPolicy), so a synced album keeps the cover the scan uses.
+            ext in IMAGE_EXTENSIONS && ArtworkPolicy.isFolderArtName(baseName(relPath)) -> FileKind.Cover
             else -> null
         }
     }

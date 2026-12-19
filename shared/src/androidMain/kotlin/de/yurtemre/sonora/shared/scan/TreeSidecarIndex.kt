@@ -3,6 +3,7 @@ package de.yurtemre.sonora.shared.scan
 import android.content.ContentResolver
 import android.net.Uri
 import android.provider.DocumentsContract
+import de.yurtemre.sonora.shared.lyrics.SidecarNames
 import de.yurtemre.sonora.shared.platform.TreeUriPaths
 
 /** One file found under a SAF tree: filesystem-style [path] plus its document [uri]. */
@@ -46,15 +47,23 @@ object TreeWalker {
 
 /**
  * API 30+: `.lrc`/`.txt` sidecars and image files are invisible to java.io.File, so index them once
- * from the persisted onboarding tree URI. Lookups are by exact (case-sensitive) path.
+ * from the persisted onboarding tree URI. Sidecars are matched ignoring letter case ([SidecarNames]); images by path.
  */
 class TreeSidecarIndex private constructor(
-    private val lyrics: Map<String, Uri>,
+    private val lyrics: Map<String, Map<String, TreeFile>>, // folder → file name → file
     private val images: Map<String, Uri>,
 ) {
-    /** LIB-24 order: `<path-no-ext>.lrc` else `.txt`. */
-    fun lyricsUriFor(audioPath: String): Uri? =
-        de.yurtemre.sonora.shared.lyrics.LyricsParser.sidecarPaths(audioPath).firstNotNullOfOrNull { lyrics[it] }
+    private val names = HashMap<String, SidecarNames>()
+
+    /** LIB-24 order: `<path-no-ext>.lrc` else `.txt`, any letter case. */
+    fun lyricsFor(audioPath: String): TreeFile? {
+        val dir = audioPath.substringBeforeLast('/', "")
+        val files = lyrics[dir] ?: return null
+        val pick = synchronized(names) { names.getOrPut(dir) { SidecarNames(files.keys) } }.pick(audioPath.substringAfterLast('/'))
+        return pick?.let { files[it] }
+    }
+
+    fun lyricsUriFor(audioPath: String): Uri? = lyricsFor(audioPath)?.uri
 
     /** path → content Uri for every jpg/jpeg/png/webp in the tree. */
     fun artistImageCandidates(): Map<String, Uri> = images
@@ -68,7 +77,7 @@ class TreeSidecarIndex private constructor(
         /** Blocking; call on IO. Never throws (returns [EMPTY] on failure). */
         fun build(resolver: ContentResolver, treeUri: Uri?): TreeSidecarIndex {
             if (treeUri == null) return EMPTY
-            val lyrics = HashMap<String, Uri>()
+            val lyrics = HashMap<String, HashMap<String, TreeFile>>()
             val images = HashMap<String, Uri>()
             // Streams into the index: only sidecars are kept, not an entry per audio file.
             try { TreeWalker.walk(resolver, treeUri) { add(lyrics, images, it) } } catch (e: Exception) { return EMPTY }
@@ -77,16 +86,17 @@ class TreeSidecarIndex private constructor(
 
         /** Index of an already walked tree, so one walk can serve the scan and the sidecar lookup. */
         fun build(files: List<TreeFile>): TreeSidecarIndex {
-            val lyrics = HashMap<String, Uri>()
+            val lyrics = HashMap<String, HashMap<String, TreeFile>>()
             val images = HashMap<String, Uri>()
             files.forEach { add(lyrics, images, it) }
             return TreeSidecarIndex(lyrics, images)
         }
 
-        private fun add(lyrics: MutableMap<String, Uri>, images: MutableMap<String, Uri>, f: TreeFile) {
-            when (f.path.substringAfterLast('.', "").lowercase()) {
-                "lrc", "txt" -> lyrics[f.path] = f.uri
-                in IMAGE_EXTS -> images[f.path] = f.uri
+        private fun add(lyrics: MutableMap<String, HashMap<String, TreeFile>>, images: MutableMap<String, Uri>, f: TreeFile) {
+            val name = f.path.substringAfterLast('/')
+            when {
+                SidecarNames.isSidecarName(name) -> lyrics.getOrPut(f.path.substringBeforeLast('/', "")) { HashMap() }[name] = f
+                name.substringAfterLast('.', "").lowercase() in IMAGE_EXTS -> images[f.path] = f.uri
             }
         }
 
