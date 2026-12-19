@@ -46,7 +46,6 @@ import androidx.compose.ui.Modifier
 import de.yurtemre.sonora.ui.navigation.RootView
 import de.yurtemre.sonora.ui.screens.home.dashboard.HomeDashboard
 import de.yurtemre.sonora.ui.theme.LocalReduceMotion
-import kotlinx.coroutines.launch
 
 /**
  * Home (library) route. The ViewModel is activity-scoped so the search query is shared across
@@ -69,7 +68,6 @@ fun HomeRoute(
     val vm = viewModel(owner) { HomeViewModel(library, playlists, settings, stats) }
     val snackbar = remember { SnackbarHostState() }
     val playback = koinInject<de.yurtemre.sonora.playback.api.PlaybackConnection>()
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
     val header by vm.header.collectAsStateWithLifecycle()
     val query by vm.query.collectAsStateWithLifecycle()
     val state by vm.stateFor(tab).collectAsStateWithLifecycle()
@@ -111,8 +109,7 @@ fun HomeRoute(
         onSettings = { onNavigate(Settings) },
         snackbarHostState = snackbar,
         onShuffle = {
-            if (tab == LibraryTab.Playlists) scope.launch { playback.playShuffled(vm.playlistSongs()) }
-            else playback.playShuffled(state.songs)
+            vm.shuffleTab(tab, playback)
         },
         tabContent = tabContent ?: { t, s ->
             when (t) {

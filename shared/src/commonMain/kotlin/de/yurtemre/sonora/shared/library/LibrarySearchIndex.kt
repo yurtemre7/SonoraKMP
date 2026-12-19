@@ -62,10 +62,17 @@ class LibrarySearchIndex private constructor(
         val ordered = order(songs)
         val byId = HashMap<Long, Int>(songs.size * 2)
         for (i in songs.indices) byId[songs[i].id] = if (songs[i].id in byId) AMBIGUOUS else i
+        // Songs sharing an id (never in a Room library) are told apart by identity among their own positions only.
+        var shared: HashMap<Long, MutableList<Int>>? = null
         val positions = IntArray(ordered.size) { k ->
             val s = ordered[k]
             val i = byId[s.id] ?: -1
-            if (i >= 0 && songs[i] === s) i else songs.indexOfFirst { it === s }.also { require(it >= 0) { "order added a song" } }
+            if (i >= 0 && songs[i] === s) return@IntArray i
+            val groups = shared ?: HashMap<Long, MutableList<Int>>().also { m ->
+                for (j in songs.indices) if (byId[songs[j].id] == AMBIGUOUS) m.getOrPut(songs[j].id) { ArrayList() } += j
+                shared = m
+            }
+            groups[s.id]?.firstOrNull { songs[it] === s } ?: throw IllegalArgumentException("order added a song")
         }
         return SongOrder(ordered, positions)
     }

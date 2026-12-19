@@ -148,6 +148,22 @@ class SearchOrderEquivalenceTest {
         }
     }
 
+    @Test fun orderedByTellsSongsWithTheSameIdApart() {
+        val base = library(5, 200)
+        // Every song appears twice under the same id with different titles.
+        val songs = base + base.map { it.copy(title = it.title + " zebra") }
+        val index = LibrarySearchIndex(songs)
+        val order = index.orderedBy { it.reversed() }
+        for (q in queries + "zebra") {
+            val parsed = SearchQuery.parse(q)
+            val want = if (parsed == null) songs.reversed() else songs.reversed().map { it to SearchTarget.song(it).score(parsed) }
+                .filter { it.second > 0 }.sortedByDescending { it.second }.map { it.first }
+            val got = index.searchSongs(q, order)
+            assertEquals(want.size, got.size, "'$q'")
+            want.zip(got).forEach { (a, b) -> assertSame(a, b, "'$q'") }
+        }
+    }
+
     @Test fun albumAndArtistOrderEqualsTheTwoStepOrder() {
         for (seed in 1..3) {
             val songs = library(seed, 600)

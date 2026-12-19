@@ -35,6 +35,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -72,13 +73,14 @@ import org.koin.compose.koinInject
  * The search layer of the Home dashboard, opened by pulling the dashboard down or by the [SearchCta]. Lists the songs
  * matching the query and active quick filters; shows local recent searches when the query is blank. [results] is
  * null until the first result; while a newer query waits for its debounce the older results stay on screen (count
- * faded), and Play / Shuffle fetch the current query's songs through [resultsFor] first.
+ * faded), and Play / Shuffle go through [play], which uses the current query's songs (computing them if the shown
+ * ones are older) in a scope that outlives the panel; it gets the query, whether to shuffle and the quick filters.
  */
 @Composable
 fun HomeSearchPanel(
     query: String,
     results: SearchResults?,
-    resultsFor: suspend (String) -> List<Song>,
+    play: (query: String, shuffle: Boolean, filter: (List<Song>) -> List<Song>) -> Unit,
     playback: PlaybackConnection,
     onQueryChange: (String) -> Unit,
     onClose: () -> Unit,
@@ -98,19 +100,18 @@ fun HomeSearchPanel(
     }.collectAsStateWithLifecycle(emptySet())
     var activeFilters by rememberSaveable(stateSaver = QuickFiltersSaver) { mutableStateOf(emptySet<SearchQuickFilter>()) }
     // Keeps the last results while the panel fades out (the view model drops them as soon as it is closed).
-    var shown by remember { mutableStateOf<SearchResults?>(null) }
-    if (results != null && results !== shown) shown = results
-    val current = shown
+    var last by remember { mutableStateOf<SearchResults?>(null) }
+    LaunchedEffect(results) { if (results != null) last = results }
+    val current = results ?: last
     val filtered = remember(current, activeFilters, favIds, playedIds) {
         current?.let { SearchFilters.apply(it.songs, activeFilters, favIds, playedIds) }
     }
     val stale = current != null && current.query != query
     val countAlpha by animateFloatAsState(if (stale) 0.5f else 1f, label = "searchCountAlpha")
 
-    /** The filtered songs of the query in the field now; computed off the main thread if the shown ones are older. */
-    suspend fun currentSongs(): List<Song> {
-        val base = current?.takeIf { it.query == query }?.songs ?: resultsFor(query)
-        return SearchFilters.apply(base, activeFilters, favIds, playedIds)
+    fun playCurrent(shuffle: Boolean) {
+        val filters = activeFilters; val favs = favIds; val played = playedIds
+        play(query, shuffle) { SearchFilters.apply(it, filters, favs, played) }
     }
 
     fun saveQueryIfNeeded() {
@@ -200,14 +201,14 @@ fun HomeSearchPanel(
                     )
                     FilledTonalButton(onClick = {
                         saveQueryIfNeeded(); focus.clearFocus()
-                        scope.launch { currentSongs().let { songs -> songs.firstOrNull()?.let { playback.playSong(it, songs) } } }
+                        playCurrent(shuffle = false)
                     }) {
                         Icon(Icons.Rounded.PlayArrow, null)
                         Text(stringResource(R.string.home_search_play), Modifier.padding(start = 4.dp))
                     }
                     Button(onClick = {
                         saveQueryIfNeeded(); focus.clearFocus()
-                        scope.launch { currentSongs().takeIf { it.isNotEmpty() }?.let { playback.playShuffled(it) } }
+                        playCurrent(shuffle = true)
                     }) {
                         Icon(Icons.Rounded.Shuffle, null)
                         Text(stringResource(R.string.home_search_shuffle), Modifier.padding(start = 4.dp))

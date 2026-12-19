@@ -28,6 +28,7 @@ import de.yurtemre.sonora.shared.repo.api.SyncOutcome
 import de.yurtemre.sonora.shared.repo.impl.LibraryRepositoryImpl
 import de.yurtemre.sonora.shared.stats.StatsAggregates
 import de.yurtemre.sonora.shared.settings.SettingsRepository
+import de.yurtemre.sonora.playback.api.PlaybackConnection
 import de.yurtemre.sonora.ui.navigation.LibraryTab
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -51,6 +52,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Current sort of one tab; [key] is the sort enum's storage name. */
 data class TabSort(val key: String, val ascending: Boolean)
@@ -92,13 +94,17 @@ internal class GroupSongs<G>(private val groups: List<G>, private val songsOf: (
     private val flat by lazy(LazyThreadSafetyMode.PUBLICATION) { groups.flatMap(songsOf) }
     override fun get(index: Int): Song = flat[index]
     override fun iterator(): Iterator<Song> = groups.asSequence().flatMap { songsOf(it).asSequence() }.iterator()
+
+    // Identity: the groups list already decides [HomeTabState] equality, so comparing every song again is wasted work.
+    override fun equals(other: Any?): Boolean = this === other
+    override fun hashCode(): Int = System.identityHashCode(this)
 }
 
 data class HomeHeaderState(val userName: String? = null, val isSyncing: Boolean = false)
 
 class HomeViewModel(
     private val library: LibraryRepository,
-    playlistRepo: PlaylistRepository,
+    private val playlistRepo: PlaylistRepository,
     private val settingsRepo: SettingsRepository,
     private val stats: StatsRepository,
 ) : ViewModel() {
@@ -143,6 +149,12 @@ class HomeViewModel(
         if (SongSort.fromStorage(ts.key) == SongSort.Plays) stats.snapshot.map { SongSortInput(ts, it) } else flowOf(SongSortInput(ts, null))
     }
 
+    /** Plays sort through the stats activity view (audit/data §6.3), not the title fallback. */
+    private fun playsOrder(index: LibrarySearchIndex, ascending: Boolean, snap: StatsSnapshot): LibrarySearchIndex.SongOrder =
+        index.orderedBy { list ->
+            LibrarySorter.sortSongs(list, SongSort.Plays, ascending) { l2, view -> StatsAggregates.applyActivityView(snap, l2, view) }
+        }
+
     /** The plays order and counts for one index, direction and snapshot; computed once, not per keystroke. */
     private class PlaysOrder(val index: LibrarySearchIndex, val ascending: Boolean, val snap: StatsSnapshot, val order: LibrarySearchIndex.SongOrder, val counts: Map<Long, Int>)
 
@@ -157,13 +169,9 @@ class HomeViewModel(
             val (order, counts) = if (sort == SongSort.Plays && snap != null) {
                 // Plays sort goes through the stats activity view (audit/data §6.3), not the title fallback. With a
                 // query, relevance stays the primary order and plays only order equally relevant songs.
-                val p = plays?.takeIf { it.index === l.index && it.ascending == ts.ascending && it.snap === snap } ?: PlaysOrder(
-                    l.index, ts.ascending, snap,
-                    l.index.orderedBy { list ->
-                        LibrarySorter.sortSongs(list, sort, ts.ascending) { l2, view -> StatsAggregates.applyActivityView(snap, l2, view) }
-                    },
-                    snap.songs.mapValues { it.value.plays },
-                ).also { plays = it }
+                val p = plays?.takeIf { it.index === l.index && it.ascending == ts.ascending && it.snap === snap }
+                    ?: PlaysOrder(l.index, ts.ascending, snap, playsOrder(l.index, ts.ascending, snap), snap.songs.mapValues { it.value.plays })
+                        .also { plays = it }
                 p.order to p.counts
             } else l.index.sortedOrder(sort, ts.ascending) to emptyMap()
             val res = l.index.searchSongsCancellable(q, order)
@@ -236,10 +244,49 @@ class HomeViewModel(
         }
     }
 
-    /** Library songs that appear in any playlist (header Shuffle on the Playlists tab). */
-    suspend fun playlistSongs(): List<Song> {
-        val ids = playlists.value.playlists.flatMapTo(HashSet()) { it.songIds }
+    /** Library songs that appear in any of [pls] (header Shuffle on the Playlists tab). */
+    private suspend fun songsIn(pls: List<Playlist>): List<Song> {
+        val ids = pls.flatMapTo(HashSet()) { it.songIds }
         return library.songs.first().filter { it.id in ids }
+    }
+
+    /**
+     * Header Shuffle: shuffles the songs of [tab] for the query in the field now. The tabs show results for the
+     * debounced query, so within [SEARCH_DEBOUNCE_MS] of typing they are computed here first (off the main thread).
+     * Runs in the view model's scope, so the tap is not lost if the screen leaves meanwhile.
+     */
+    fun shuffleTab(tab: LibraryTab, playback: PlaybackConnection) {
+        viewModelScope.launch {
+            val songs = currentSongs(tab)
+            if (songs.isNotEmpty()) playback.playShuffled(songs)
+        }
+    }
+
+    /** The songs of [tab] for the current query: the shown ones when they belong to it, else computed now. */
+    suspend fun currentSongs(tab: LibraryTab): List<Song> {
+        val q = _query.value
+        val shown = stateFor(tab).value
+        if (shown.loaded && shown.query == q) return if (tab == LibraryTab.Playlists) songsIn(shown.playlists) else shown.songs
+        return withContext(Dispatchers.Default) {
+            val l = lib.first()
+            val ts = sorts.first().getValue(tab)
+            when (tab) {
+                LibraryTab.Songs -> {
+                    val sort = SongSort.fromStorage(ts.key)
+                    val snap = songSort.first().snap
+                    val order = if (sort == SongSort.Plays && snap != null) playsOrder(l.index, ts.ascending, snap)
+                    else l.index.sortedOrder(sort, ts.ascending)
+                    l.index.searchSongsCancellable(q, order)
+                }
+                LibraryTab.Albums -> l.index.searchAlbums(l.albums, q, AlbumSort.fromStorage(ts.key), ts.ascending).flatMap { it.songs }
+                LibraryTab.Artists -> l.index.searchArtists(l.artists, q, ArtistSort.fromStorage(ts.key), ts.ascending).flatMap { it.songs }
+                LibraryTab.Playlists -> {
+                    val ids = l.songs.mapTo(HashSet()) { it.id }
+                    val pls = playlistRepo.playlists.first()
+                    songsIn(LibrarySearchIndex.filterPlaylists(LibrarySorter.sortPlaylists(pls, PlaylistSort.fromStorage(ts.key), ts.ascending, ids), q))
+                }
+            }
+        }
     }
 
     fun stateFor(tab: LibraryTab): StateFlow<HomeTabState> = when (tab) {

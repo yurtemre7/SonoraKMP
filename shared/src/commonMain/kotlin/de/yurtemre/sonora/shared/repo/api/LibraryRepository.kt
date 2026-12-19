@@ -14,7 +14,11 @@ interface LibraryRepository {
     val songs: Flow<List<Song>>
     /**
      * LIB-13: the search index over [songs], rebuilt per emission off the main thread, reusing the folds of songs
-     * whose searchable fields did not change. The real repository shares one index between all collectors.
+     * whose searchable fields did not change.
+     *
+     * The default builds a separate, cold index per collector and is meant for test fakes only: a real
+     * implementation must override it with one shared hot flow (as `LibraryRepositoryImpl` does with `shareHot`),
+     * or every collector folds the whole library again.
      */
     val searchIndex: Flow<LibrarySearchIndex> get() = songs.searchIndexes()
     /** LIB-07: artist nameLower → image path. */

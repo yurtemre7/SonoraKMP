@@ -2,6 +2,7 @@ package de.yurtemre.sonora.ui.screens.home.dashboard
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import de.yurtemre.sonora.playback.api.PlaybackConnection
 import de.yurtemre.sonora.shared.library.AlbumGrouper
 import de.yurtemre.sonora.shared.library.DustOff
 import de.yurtemre.sonora.shared.library.JumpBackIn
@@ -33,6 +34,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.TimeZone
 
@@ -105,6 +107,21 @@ class HomeDashboardViewModel(
     suspend fun resultsFor(query: String): List<Song> {
         searchResults.value?.takeIf { it.query == query }?.let { return it.songs }
         return withContext(Dispatchers.Default) { library.searchIndex.first().search(query) }
+    }
+
+    /**
+     * Search Play / Shuffle: plays the songs of [query] (see [resultsFor]) narrowed by [filter], first to last or
+     * shuffled. Runs in the view model's scope, so the tap is not lost if the search panel closes meanwhile.
+     */
+    fun playResults(query: String, shuffle: Boolean, playback: PlaybackConnection, filter: (List<Song>) -> List<Song>) {
+        viewModelScope.launch {
+            val songs = filter(resultsFor(query))
+            when {
+                songs.isEmpty() -> Unit
+                shuffle -> playback.playShuffled(songs)
+                else -> playback.playSong(songs.first(), songs)
+            }
+        }
     }
 
     /** Favourite songs, most recently favourited first. */

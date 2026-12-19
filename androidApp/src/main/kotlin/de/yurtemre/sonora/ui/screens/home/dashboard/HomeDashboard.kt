@@ -363,7 +363,7 @@ fun HomeDashboard(
         HomeSearchPanel(
             query = searchQuery,
             results = searchResults,
-            resultsFor = vm::resultsFor,
+            play = { q, shuffle, filter -> vm.playResults(q, shuffle, playback, filter) },
             playback = playback,
             onQueryChange = vm::setQuery,
             onClose = { searchOpen = false; vm.setQuery("") },
