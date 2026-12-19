@@ -52,6 +52,7 @@ import de.yurtemre.sonora.shared.repo.api.SyncOutcome
 import de.yurtemre.sonora.shared.settings.SettingsRepository
 import de.yurtemre.sonora.ui.navigation.Ledger
 import de.yurtemre.sonora.ui.navigation.LedgerDuplicates
+import de.yurtemre.sonora.ui.navigation.SettingsAlbumLookup
 import de.yurtemre.sonora.ui.navigation.SettingsFormatting
 import de.yurtemre.sonora.ui.navigation.SettingsOnline
 import de.yurtemre.sonora.ui.navigation.SettingsTrash
@@ -278,6 +279,14 @@ fun SettingsLibraryRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {}) 
             )
         }
         item(key = "hidden_lyrics") { HiddenLyricsRow(songs) }
+        // Batch album lookup (D-118): its own page with Start / Stop, progress and the review list.
+        item(key = "album_lookup") {
+            SettingsRow(
+                stringResource(R.string.album_batch_title), icon = Icons.Rounded.Album,
+                subtitle = stringResource(R.string.album_batch_settings_sub), chevron = true,
+                onClick = { onNavigate(SettingsAlbumLookup) },
+            )
+        }
         item(key = "trash") {
             SettingsRow(
                 stringResource(R.string.fileops_trash_title), icon = Icons.Rounded.RestoreFromTrash,

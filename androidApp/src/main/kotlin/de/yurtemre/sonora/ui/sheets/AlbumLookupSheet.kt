@@ -82,6 +82,19 @@ class AlbumLookupApply(
     val folder: FolderCoverRequest?,
 )
 
+/**
+ * What the batch album lookup (D-118) already found for this album, so the sheet opens on it without a new search:
+ * [open] (with its [tracklist] and cover) opens that release's detail, as *Apply* does; otherwise the stored [choices]
+ * are listed, as *Other release* and *Search yourself* do.
+ */
+class StoredLookup(
+    val choices: List<ScoredRelease>,
+    val open: ScoredRelease? = null,
+    val tracklist: MbTracklist? = null,
+    val coverImageUrl: String? = null,
+    val coverThumb: ByteArray? = null,
+)
+
 private sealed interface Stage {
     data object Intro : Stage
     data object Searching : Stage
@@ -114,6 +127,7 @@ fun AlbumLookupSheet(
     albumArtist: String,
     onApply: (AlbumLookupApply) -> Unit,
     onDismiss: () -> Unit,
+    stored: StoredLookup? = null,
 ) {
     val settings = koinInject<SettingsRepository>()
     val client = koinInject<MusicBrainzClient>()
@@ -137,10 +151,23 @@ fun AlbumLookupSheet(
     val folderDir = remember(songs) { FolderCover.singleFolder(songs.map { it.filePath }) }
     val existingFolder by produceState<String?>(null, folderDir) { value = folderDir?.let { files.existingFolderCover(it) } }
 
-    var stage by remember { mutableStateOf<Stage>(Stage.Intro) }
+    val storedCover = remember(stored) {
+        val url = stored?.coverImageUrl
+        if (stored?.open == null || url == null) null
+        else CoverStage.Found(url, stored.coverThumb?.let { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() })
+    }
+    var stage by remember {
+        mutableStateOf(
+            when {
+                stored?.open != null -> Stage.Detail(stored.open, stored.tracklist)
+                stored != null && stored.choices.isNotEmpty() -> Stage.Choices(stored.choices)
+                else -> Stage.Intro
+            },
+        )
+    }
     var applyTags by remember { mutableStateOf(true) }
-    var cover by remember { mutableStateOf<CoverStage>(CoverStage.Idle) }
-    var embed by remember { mutableStateOf(false) }
+    var cover by remember { mutableStateOf<CoverStage>(storedCover ?: CoverStage.Idle) }
+    var embed by remember { mutableStateOf(storedCover != null) }
     var saveFolder by remember { mutableStateOf(false) }
     var replaceConfirmed by remember { mutableStateOf(false) }
     var reviewing by remember { mutableStateOf(false) }
@@ -155,7 +182,7 @@ fun AlbumLookupSheet(
                     if (ranked.isEmpty()) Stage.NoMatch else Stage.Choices(ranked)
                 }
                 MbReleaseSearchResult.NotFound -> Stage.NoMatch
-                MbReleaseSearchResult.Failed -> Stage.Failed
+                MbReleaseSearchResult.Failed, MbReleaseSearchResult.Unavailable -> Stage.Failed
                 MbReleaseSearchResult.Disabled -> Stage.Intro
             }
         }
@@ -188,7 +215,7 @@ fun AlbumLookupSheet(
                     CoverStage.Found(front.imageUrl, bmp)
                 }
                 CoverArtResult.NotFound -> CoverStage.NotFound
-                CoverArtResult.Failed -> CoverStage.Failed
+                CoverArtResult.Failed, CoverArtResult.Unavailable -> CoverStage.Failed
                 CoverArtResult.Disabled -> CoverStage.Idle
             }
         }
@@ -231,7 +258,10 @@ fun AlbumLookupSheet(
                     is Stage.LoadingTracks -> Note(stringResource(R.string.album_lookup_loading_tracks))
                     is Stage.Detail -> {
                         val release = s.release.release
-                        TextButton(onClick = { stage = Stage.Intro; search() }) { Text(stringResource(R.string.album_lookup_back)) }
+                        TextButton(onClick = {
+                            val kept = stored?.choices.orEmpty()
+                            if (kept.isNotEmpty()) stage = Stage.Choices(kept) else { stage = Stage.Intro; search() }
+                        }) { Text(stringResource(R.string.album_lookup_back)) }
                         Text(release.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                         Text(releaseMeta(s.release), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 

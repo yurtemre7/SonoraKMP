@@ -134,6 +134,17 @@ class AlbumLookupClientTest {
         assertEquals(2, seen.size)
     }
 
+    @Test fun persistentThrottlingAndAPausedHostAreUnavailableNotFailed() = runTest {
+        val c = client()
+        repeat(5) { answers.addLast(HttpStatusCode.ServiceUnavailable to "busy") }
+        assertEquals(MbReleaseSearchResult.Unavailable, c.searchReleases("A", "B"))
+        val sent = seen.size
+        // The host is paused now: nothing is sent and the answer stays Unavailable.
+        assertEquals(MbReleaseSearchResult.Unavailable, c.searchReleases("A2", "B"))
+        assertEquals(MbTracklistResult.Unavailable, c.loadTracklist("11111111-1111-1111-1111-111111111111"))
+        assertEquals(sent, seen.size)
+    }
+
     @Test fun tracklistSortsDiscsAndFillsTitles() = runTest {
         answers.addLast(HttpStatusCode.OK to tracklist)
         val r = assertIs<MbTracklistResult.Found>(client().loadTracklist("11111111-1111-1111-1111-111111111111"))

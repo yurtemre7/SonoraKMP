@@ -56,6 +56,9 @@ sealed interface MbReleaseSearchResult {
     data object NotFound : MbReleaseSearchResult
     data object Disabled : MbReleaseSearchResult
     data object Failed : MbReleaseSearchResult
+
+    /** The host is paused, throttling or unreachable: worth trying again later, not a wrong answer. */
+    data object Unavailable : MbReleaseSearchResult
 }
 
 /** One track of a release; [disc] and [position] are 1-based. */
@@ -68,6 +71,9 @@ sealed interface MbTracklistResult {
     data object NotFound : MbTracklistResult
     data object Disabled : MbTracklistResult
     data object Failed : MbTracklistResult
+
+    /** See [MbReleaseSearchResult.Unavailable]. */
+    data object Unavailable : MbTracklistResult
 }
 
 /** A front image of a release in the Cover Art Archive. [thumbUrl] is ~250 px, [imageUrl] ~500 px. */
@@ -79,6 +85,9 @@ sealed interface CoverArtResult {
     /** The Online features switch or the Cover art switch is off; nothing was sent. */
     data object Disabled : CoverArtResult
     data object Failed : CoverArtResult
+
+    /** See [MbReleaseSearchResult.Unavailable]. */
+    data object Unavailable : CoverArtResult
 }
 
 sealed interface ImageResult {
@@ -228,6 +237,7 @@ class MusicBrainzClient(
             )
             when {
                 r.status == 404 -> MbReleaseSearchResult.NotFound
+                isTransient(r.status) -> MbReleaseSearchResult.Unavailable
                 !r.isSuccess -> MbReleaseSearchResult.Failed
                 else -> {
                     val found = parseReleases(r.body)
@@ -244,9 +254,9 @@ class MusicBrainzClient(
     } catch (e: OnlineDisabledException) {
         MbReleaseSearchResult.Disabled
     } catch (e: OnlineHostPausedException) {
-        MbReleaseSearchResult.Failed
+        MbReleaseSearchResult.Unavailable
     } catch (e: IOException) {
-        MbReleaseSearchResult.Failed
+        MbReleaseSearchResult.Unavailable
     }
 
     /** Track list of one release: `GET musicbrainz.org/ws/2/release/<mbid>?inc=recordings+artist-credits&fmt=json`. */
@@ -262,6 +272,7 @@ class MusicBrainzClient(
             val r = online.get(OnlineFeature.MetadataLookup, url, cacheTtlMs = SEARCH_TTL_MS, negativeTtlMs = MISS_TTL_MS)
             when {
                 r.status == 404 -> MbTracklistResult.NotFound
+                isTransient(r.status) -> MbTracklistResult.Unavailable
                 !r.isSuccess -> MbTracklistResult.Failed
                 else -> parseTracklist(r.body)?.let { MbTracklistResult.Found(it) } ?: MbTracklistResult.Failed
             }
@@ -271,9 +282,9 @@ class MusicBrainzClient(
     } catch (e: OnlineDisabledException) {
         MbTracklistResult.Disabled
     } catch (e: OnlineHostPausedException) {
-        MbTracklistResult.Failed
+        MbTracklistResult.Unavailable
     } catch (e: IOException) {
-        MbTracklistResult.Failed
+        MbTracklistResult.Unavailable
     }
 
     /** Front images of a release (`GET coverartarchive.org/release/<mbid>`), at most [MAX_COVERS]. */
@@ -285,6 +296,7 @@ class MusicBrainzClient(
             val r = online.get(OnlineFeature.CoverArt, url, cacheTtlMs = COVER_HIT_TTL_MS, negativeTtlMs = COVER_MISS_TTL_MS)
             when {
                 r.status == 404 -> CoverArtResult.NotFound
+                isTransient(r.status) -> CoverArtResult.Unavailable
                 !r.isSuccess -> CoverArtResult.Failed
                 else -> {
                     val found = parseCovers(r.body)
@@ -301,9 +313,9 @@ class MusicBrainzClient(
     } catch (e: OnlineDisabledException) {
         CoverArtResult.Disabled
     } catch (e: OnlineHostPausedException) {
-        CoverArtResult.Failed
+        CoverArtResult.Unavailable
     } catch (e: IOException) {
-        CoverArtResult.Failed
+        CoverArtResult.Unavailable
     }
 
     /** Downloads one image from a [CoverImage] URL (only coverartarchive.org / archive.org hosts are accepted). */
@@ -326,6 +338,9 @@ class MusicBrainzClient(
     } catch (e: IOException) {
         ImageResult.Failed
     }
+
+    /** Throttled (429) or a server error after `OnlineClient`'s retries: try again later. */
+    private fun isTransient(status: Int) = status == 429 || status >= 500
 
     private fun searchUrl(title: String, artist: String, album: String): String {
         val query = buildList {

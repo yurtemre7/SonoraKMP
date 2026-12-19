@@ -78,10 +78,17 @@ private const val MAX_REPORT_OK_ROWS = 50
  * [prefill] (from the album lookup, D-109) starts the same flow with fields, per-song titles, an embedded cover and
  * an optional `folder.jpg` already filled in: it goes straight to the preview, and nothing is written (files or
  * `folder.jpg`) before the confirm button there.
+ *
+ * [onWritten] gets the report once a confirmed write finished (the batch album lookup marks a row applied with it).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun BatchTagEditSheet(songs: List<Song>, onDismiss: () -> Unit, prefill: AlbumLookupApply? = null) {
+fun BatchTagEditSheet(
+    songs: List<Song>,
+    onDismiss: () -> Unit,
+    prefill: AlbumLookupApply? = null,
+    onWritten: ((BatchReport, folderSaved: Boolean) -> Unit)? = null,
+) {
     val context = LocalContext.current
     val library: LibraryRepository = koinInject()
     val files: FileService = koinInject()
@@ -151,8 +158,10 @@ fun BatchTagEditSheet(songs: List<Song>, onDismiss: () -> Unit, prefill: AlbumLo
                 if (folder != null) folderResult = files.saveFolderCover(folder.dir, folder.jpeg, folder.replaceExisting)
                 out
             }
-            report = BatchReport(entries)
+            val r = BatchReport(entries)
+            report = r
             phase = Phase.Report
+            onWritten?.invoke(r, folderResult is FolderCoverResult.Saved)
         }
     }
 

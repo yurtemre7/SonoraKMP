@@ -96,6 +96,8 @@ data class AppSettings(
     val onlineFeaturesEnabled: Boolean = false,
     /** Each online feature's own switch (per device, not in backups); see [onlineFeatureEnabled]. */
     val onlineFeatureFlags: Map<OnlineFeature, Boolean> = OnlineFeature.entries.associateWith { it.defaultEnabled },
+    /** Batch album lookup (D-118) may run on mobile data too; off = unmetered (Wi-Fi) only. Per device, not in backups. */
+    val albumLookupMobileData: Boolean = false,
     val updateChannel: UpdateChannel = UpdateChannel.Stable,
     val songSortBy: SongSort = SongSort.Title,
     val songSortAscending: Boolean = true,

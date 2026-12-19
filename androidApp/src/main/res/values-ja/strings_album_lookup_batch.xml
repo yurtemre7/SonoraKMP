@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="album_batch_title">アルバムをまとめてオンラインで検索</string>
+    <string name="album_batch_settings_sub">足りない年、カバー、アルバムアーティストをMusicBrainzで探します</string>
+    <string name="album_batch_online_off">オンライン機能とメタデータの検索が必要です。オンにするまで何も送信されません。</string>
+    <string name="album_batch_open_settings">オンライン機能を開く</string>
+    <string name="album_batch_notifications_off">通知がオフのため、進行状況はこのページにのみ表示されます。</string>
+    <string name="album_batch_cover_off">カバーアートがオフのため、カバーは検索しません。</string>
+    <plurals name="album_batch_candidates">
+        <item quantity="other">年、カバー、アルバムアーティストのいずれかがないアルバムが%1$d件あります</item>
+    </plurals>
+    <plurals name="album_batch_candidates_all">
+        <item quantity="other">検索するアルバム: %1$d件</item>
+    </plurals>
+    <string name="album_batch_none">検索するアルバムはありません</string>
+    <string name="album_batch_include_all">すべてのアルバムを含める</string>
+    <string name="album_batch_include_all_sub">何も欠けていないアルバムも検索します</string>
+    <string name="album_batch_mobile_data">モバイルデータも使う</string>
+    <string name="album_batch_mobile_data_sub">オフのときはWi-Fiを待ちます</string>
+    <string name="album_batch_start">検索を開始</string>
+    <string name="album_batch_stop">停止</string>
+    <string name="album_batch_running">アルバムを検索中</string>
+    <string name="album_batch_progress">%1$d / %2$d · 約%3$d分</string>
+    <string name="album_batch_waiting_wifi">Wi-Fiを待っています</string>
+    <string name="album_batch_waiting_network">接続を待っています</string>
+    <string name="album_batch_summary_finished">完了: %1$d件見つかり、%2$d件は一致なし</string>
+    <string name="album_batch_summary_stopped">停止しました: %1$d件見つかり、%2$d件は一致なし</string>
+    <string name="album_batch_summary_failed">MusicBrainzから応答がないため検索を停止しました。後でもう一度お試しください。</string>
+    <string name="album_batch_summary_disabled">オンライン機能のスイッチがオフのため検索を停止しました。</string>
+    <string name="album_batch_privacy">各アルバムの名前とアルバムアーティストをmusicbrainz.orgに送信し（1秒に約1回）、カバーのないアルバムはcoverartarchive.orgで確認します。各アルバムを確認するまで、ファイルには何も書き込まれません。</string>
+    <string name="album_batch_review_title">一致結果を確認</string>
+    <plurals name="album_batch_review_count">
+        <item quantity="other">一致結果を確認（%1$d）</item>
+    </plurals>
+    <string name="album_batch_review_none">確認待ちはありません</string>
+    <string name="album_batch_review_sub">アルバムごとに適用またはスキップしてください。プレビューを確定するまで何も書き込まれません。</string>
+    <string name="album_batch_review_empty_title">確認するものはありません</string>
+    <string name="album_batch_review_empty_sub">検索で見つかった一致結果は、適用またはスキップするまでここに残ります。</string>
+    <string name="album_batch_apply">適用</string>
+    <string name="album_batch_skip">スキップ</string>
+    <string name="album_batch_other_release">別のリリース</string>
+    <string name="album_batch_search_yourself">自分で検索</string>
+    <string name="album_batch_look_up_again">もう一度検索</string>
+    <string name="album_batch_no_match">一致なし</string>
+    <string name="album_batch_changed">検索後にアルバムの曲が変わりました。</string>
+    <plurals name="album_batch_titles_change">
+        <item quantity="other">%1$d曲のタイトルが変わります</item>
+    </plurals>
+    <string name="album_batch_cover_found">カバーが見つかりました</string>
+    <string name="album_batch_channel_name">アルバム検索</string>
+    <string name="album_batch_channel_description">アルバムをオンラインで検索している間の進行状況</string>
+    <string name="album_batch_notif_progress">%2$d件中%1$d件のアルバム</string>
+    <string name="album_batch_notif_finished">アルバム検索が完了しました</string>
+    <plurals name="album_batch_notif_review">
+        <item quantity="other">%1$d件のアルバムが確認を待っています</item>
+    </plurals>
+</resources>

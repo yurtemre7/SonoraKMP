@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
@@ -59,6 +60,7 @@ import de.yurtemre.sonora.shared.repo.api.LibraryRepository
 import de.yurtemre.sonora.shared.settings.SettingsRepository
 import de.yurtemre.sonora.ui.components.EmptyState
 import de.yurtemre.sonora.ui.components.SectionHeader
+import de.yurtemre.sonora.ui.navigation.SettingsAlbumLookup
 import de.yurtemre.sonora.ui.navigation.albumKeyOf
 import de.yurtemre.sonora.ui.screens.folders.deleteFailureMessage
 import de.yurtemre.sonora.ui.screens.settings.SettingsRow
@@ -175,6 +177,16 @@ fun LedgerRoute(
                         title = stringResource(R.string.ledger_lyrics_title),
                         subtitle = stringResource(R.string.ledger_lyrics_value, report.lyricsPercent, report.lyricsCount, report.songCount),
                         icon = Icons.Rounded.FactCheck,
+                    )
+                }
+                // Second entry to the batch album lookup (D-118): it fixes missing years, covers and album artists.
+                item(key = "album_lookup") {
+                    SettingsRow(
+                        title = stringResource(R.string.album_batch_title),
+                        subtitle = stringResource(R.string.album_batch_settings_sub),
+                        icon = Icons.Rounded.Album,
+                        chevron = true,
+                        onClick = { onNavigate(SettingsAlbumLookup) },
                     )
                 }
                 if (report.computedGainCount > 0) item(key = "computed_gain") {

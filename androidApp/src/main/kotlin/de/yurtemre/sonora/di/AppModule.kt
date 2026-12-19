@@ -5,6 +5,7 @@ import de.yurtemre.sonora.alarm.AlarmScheduler
 import de.yurtemre.sonora.alarm.AlarmStore
 import de.yurtemre.sonora.devicesync.AndroidDeviceName
 import de.yurtemre.sonora.files.FileService
+import de.yurtemre.sonora.lookup.AlbumLookupController
 import de.yurtemre.sonora.lyrics.BatchLyricsFetcher
 import de.yurtemre.sonora.devicesync.AndroidReceiverLibrary
 import de.yurtemre.sonora.devicesync.AndroidReceiverStorage
@@ -90,6 +91,9 @@ val appModule = module {
             onLyricsSaved = { song -> songDao.updateHasLyrics(listOf(song.id), true) },
         )
     }
+
+    // Batch album lookup (D-118): live run and review list for the screens, fed by AlbumLookupWorker.
+    single { AlbumLookupController(androidContext(), get(), get()) }
 
     // Device sync (DSYNC-01..13)
     single { DeviceSyncDiscovery(androidContext()) }
