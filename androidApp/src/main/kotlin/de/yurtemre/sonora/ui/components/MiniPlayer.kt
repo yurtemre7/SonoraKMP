@@ -63,6 +63,40 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.material.icons.rounded.Groups
 import de.yurtemre.sonora.ui.screens.jam.MiniPlayerControls
 
+/** What a released horizontal swipe on the mini player does. */
+internal enum class MiniSwipe { Next, Previous, None }
+
+/**
+ * The skip for a horizontal swipe released at offset [dx] with velocity [v] (px, px/s): past [threshold] or faster
+ * than [fling] towards a side that can skip. Next wins when both directions qualify (a far drag flung back).
+ */
+internal fun miniSwipeRelease(dx: Float, v: Float, threshold: Float, fling: Float, canNext: Boolean, canPrev: Boolean): MiniSwipe = when {
+    (dx < -threshold || v < -fling) && canNext -> MiniSwipe.Next
+    (dx > threshold || v > fling) && canPrev -> MiniSwipe.Previous
+    else -> MiniSwipe.None
+}
+
+/** How far the song block follows a drag of [dx] from [offset]: a quarter (rubber band) towards a side with no skip. */
+internal fun miniSwipeDelta(offset: Float, dx: Float, canNext: Boolean, canPrev: Boolean): Float {
+    val next = offset + dx
+    val blocked = (next < 0f && !canNext) || (next > 0f && !canPrev)
+    return if (blocked) dx * 0.25f else dx
+}
+
+/** What a released vertical drag on the mini player does: close it, settle the Now Playing slot, or nothing. */
+internal enum class MiniVerticalRelease { Close, Settle, None }
+
+/**
+ * A vertical drag of [total] px (down is positive) released at [v] px/s closes the player when it went down past
+ * [threshold] or was flung down faster than [fling]; one that went up, or started as an expand, hands the release to
+ * the Now Playing slot.
+ */
+internal fun miniVerticalRelease(total: Float, v: Float, threshold: Float, fling: Float, startedExpand: Boolean): MiniVerticalRelease = when {
+    total > threshold || (total > 0f && v > fling) -> MiniVerticalRelease.Close
+    total < 0f || startedExpand -> MiniVerticalRelease.Settle
+    else -> MiniVerticalRelease.None
+}
+
 /**
  * Mini player (DESIGN §6.4, SPEC UI-15): flat surfaceContainerHigh bar with a 2dp Cobalt progress line on top.
  * Gestures (P5-25): dragging up hands the finger to the Now Playing slot ([onExpandDrag] / [onExpandDragStopped]),
@@ -127,10 +161,8 @@ fun MiniPlayer(
     var swiped by remember { mutableStateOf(false) }
 
     val horizontal = rememberDraggableState { dx ->
-        val next = offsetX.value + dx
-        // Rubber band towards a side with nothing to skip to.
-        val blocked = (next < 0f && !canNext) || (next > 0f && !canPrev)
-        scope.launch { offsetX.snapTo(offsetX.value + if (blocked) dx * 0.25f else dx) }
+        val step = miniSwipeDelta(offsetX.value, dx, canNext, canPrev)
+        scope.launch { offsetX.snapTo(offsetX.value + step) }
     }
     val vertical = rememberDraggableState { dy ->
         verticalTotal += dy
@@ -167,12 +199,14 @@ fun MiniPlayer(
                     dragStartedExpand = false
                 },
                 onDragStopped = { v ->
-                    if (verticalTotal > threshold || (verticalTotal > 0f && v > fling)) {
-                        if (dragStartedExpand) cbDragStop(v.coerceAtLeast(0f))
-                        haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
-                        cbClose()
-                    } else if (verticalTotal < 0f || dragStartedExpand) {
-                        cbDragStop(v)
+                    when (miniVerticalRelease(verticalTotal, v, threshold, fling, dragStartedExpand)) {
+                        MiniVerticalRelease.Close -> {
+                            if (dragStartedExpand) cbDragStop(v.coerceAtLeast(0f))
+                            haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+                            cbClose()
+                        }
+                        MiniVerticalRelease.Settle -> cbDragStop(v)
+                        MiniVerticalRelease.None -> Unit
                     }
                     closeDrag = 0f
                     verticalTotal = 0f
@@ -186,10 +220,9 @@ fun MiniPlayer(
                     if (draggedId != currentId) { draggedId = currentId; offsetX.snapTo(0f) }
                 },
                 onDragStopped = { v ->
-                    val dx = offsetX.value
-                    val goNext = (dx < -threshold || v < -fling) && canNext
-                    val goPrev = (dx > threshold || v > fling) && canPrev
-                    if (goNext || goPrev) {
+                    val release = miniSwipeRelease(offsetX.value, v, threshold, fling, canNext, canPrev)
+                    val goNext = release == MiniSwipe.Next
+                    if (release != MiniSwipe.None) {
                         haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
                         direction = if (goNext) 1 else -1
                         swiped = true
