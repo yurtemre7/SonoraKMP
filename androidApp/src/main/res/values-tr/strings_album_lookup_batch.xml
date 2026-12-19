@@ -45,7 +45,6 @@
     <string name="album_batch_look_up_again">Tekrar ara</string>
     <string name="album_batch_no_match">Eşleşme yok</string>
     <string name="album_batch_changed">Aramadan sonra albümün şarkıları değişti.</string>
-    <string name="album_batch_diff">%1$s: %2$s → %3$s</string>
     <plurals name="album_batch_titles_change">
         <item quantity="one">%1$d parça adı değişir</item>
         <item quantity="other">%1$d parça adı değişir</item>

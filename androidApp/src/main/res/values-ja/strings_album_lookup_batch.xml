@@ -42,7 +42,6 @@
     <string name="album_batch_look_up_again">もう一度検索</string>
     <string name="album_batch_no_match">一致なし</string>
     <string name="album_batch_changed">検索後にアルバムの曲が変わりました。</string>
-    <string name="album_batch_diff">%1$s: %2$s → %3$s</string>
     <plurals name="album_batch_titles_change">
         <item quantity="other">%1$d曲のタイトルが変わります</item>
     </plurals>

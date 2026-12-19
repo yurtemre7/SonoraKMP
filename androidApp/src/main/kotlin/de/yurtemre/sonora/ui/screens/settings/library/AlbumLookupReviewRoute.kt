@@ -251,7 +251,8 @@ private fun Diff(review: AlbumReview, best: StoredRelease, album: AlbumGroup) {
         Triple(R.string.sheets_info_year_label, oldYear, best.year?.toString().orEmpty()),
     ).forEach { (label, old, new) ->
         if (new.isNotBlank() && new != old) {
-            Text(stringResource(R.string.album_batch_diff, stringResource(label), old.ifEmpty { empty }, new), style = style)
+            // Same "Field: old → new" line as the batch tag preview.
+            Text("${stringResource(label)}: ${old.ifEmpty { empty }} → $new", style = style)
         }
     }
     val tracklist = review.tracklist()

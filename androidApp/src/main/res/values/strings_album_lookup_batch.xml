@@ -45,7 +45,6 @@
     <string name="album_batch_look_up_again">Look up again</string>
     <string name="album_batch_no_match">No match</string>
     <string name="album_batch_changed">The album’s songs changed since the lookup.</string>
-    <string name="album_batch_diff">%1$s: %2$s → %3$s</string>
     <plurals name="album_batch_titles_change">
         <item quantity="one">%1$d track title changes</item>
         <item quantity="other">%1$d track titles change</item>
