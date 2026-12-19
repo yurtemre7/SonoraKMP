@@ -1,0 +1,191 @@
+package de.yurtemre.sonora.ui.screens.settings.library
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Album
+import androidx.compose.material.icons.rounded.FactCheck
+import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.SignalCellularAlt
+import androidx.compose.material3.Button
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation3.runtime.NavKey
+import de.yurtemre.sonora.R
+import de.yurtemre.sonora.lookup.AlbumLookupController
+import de.yurtemre.sonora.shared.library.AlbumGrouper
+import de.yurtemre.sonora.shared.metadata.AlbumLookupRun
+import de.yurtemre.sonora.shared.metadata.BatchAlbumLookup
+import de.yurtemre.sonora.shared.metadata.RunEnd
+import de.yurtemre.sonora.shared.model.AlbumGroup
+import de.yurtemre.sonora.shared.model.AppSettings
+import de.yurtemre.sonora.shared.net.OnlineFeature
+import de.yurtemre.sonora.shared.net.allowsOnline
+import de.yurtemre.sonora.shared.repo.api.LibraryRepository
+import de.yurtemre.sonora.shared.settings.SettingsRepository
+import de.yurtemre.sonora.ui.navigation.AlbumLookupReview
+import de.yurtemre.sonora.ui.navigation.SettingsOnline
+import de.yurtemre.sonora.ui.screens.settings.SettingsNote
+import de.yurtemre.sonora.ui.screens.settings.SettingsRow
+import de.yurtemre.sonora.ui.screens.settings.SettingsScaffold
+import de.yurtemre.sonora.ui.screens.settings.SwitchRow
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.koin.compose.koinInject
+
+/**
+ * Settings › Library › Look up albums online (D-118): how many albums are candidates, Start and Stop, live progress,
+ * *Include all albums*, *Also use mobile data* and the *Review matches* row. With the Online features or Metadata
+ * lookup switch off it only explains and links to Settings › Online features; nothing is sent.
+ */
+@Composable
+fun SettingsAlbumLookupRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {}) {
+    val settingsRepository: SettingsRepository = koinInject()
+    val library: LibraryRepository = koinInject()
+    val controller: AlbumLookupController = koinInject()
+    val settings by settingsRepository.settings.collectAsStateWithLifecycle(AppSettings())
+    val songs by library.songs.collectAsStateWithLifecycle(emptyList())
+    val run by controller.run.collectAsStateWithLifecycle()
+    val reviews by controller.reviews.collectAsStateWithLifecycle()
+    val waiting by controller.waiting.collectAsStateWithLifecycle(false)
+    val scope = rememberCoroutineScope()
+    var includeAll by rememberSaveable { mutableStateOf(false) }
+    val lookupAllowed = settings.allowsOnline(OnlineFeature.MetadataLookup)
+    val coverAllowed = settings.allowsOnline(OnlineFeature.CoverArt)
+    val candidates by produceState<List<AlbumGroup>?>(null, songs, includeAll, reviews) {
+        value = withContext(Dispatchers.Default) {
+            BatchAlbumLookup.candidates(AlbumGrouper.build(songs), includeAll, reviews.map { it.key }.toSet())
+        }
+    }
+    val openReviews = reviews.count { it.open }
+    val current = run
+
+    SettingsScaffold(stringResource(R.string.album_batch_title), onBack) {
+        if (!lookupAllowed) {
+            item(key = "off") { SettingsNote(stringResource(R.string.album_batch_online_off)) }
+            item(key = "open_online") {
+                SettingsRow(
+                    stringResource(R.string.album_batch_open_settings), chevron = true,
+                    onClick = { onNavigate(SettingsOnline) },
+                )
+            }
+        } else {
+            item(key = "privacy") { SettingsNote(stringResource(R.string.album_batch_privacy)) }
+            if (current != null && current.active) {
+                item(key = "progress") { RunProgress(current, waiting, settings.albumLookupMobileData) { scope.launch { controller.stop() } } }
+            } else {
+                item(key = "start") {
+                    val count = candidates
+                    SettingsRow(
+                        title = stringResource(R.string.album_batch_title),
+                        icon = Icons.Rounded.Album,
+                        subtitle = when {
+                            count == null -> null
+                            count.isEmpty() -> stringResource(R.string.album_batch_none)
+                            includeAll -> pluralStringResource(R.plurals.album_batch_candidates_all, count.size, count.size)
+                            else -> pluralStringResource(R.plurals.album_batch_candidates, count.size, count.size)
+                        },
+                        trailing = {
+                            Button(
+                                onClick = { count?.let { list -> scope.launch { controller.start(list.map { it.key() }) } } },
+                                enabled = !count.isNullOrEmpty(),
+                                modifier = Modifier.testTag("album_batch_start"),
+                            ) { Text(stringResource(R.string.album_batch_start)) }
+                        },
+                    )
+                }
+                if (current != null) item(key = "summary") {
+                    SettingsRow(
+                        title = summary(current),
+                        trailing = {
+                            TextButton(onClick = { scope.launch { controller.dismissSummary() } }) {
+                                Text(stringResource(R.string.batch_tag_close))
+                            }
+                        },
+                    )
+                }
+            }
+            item(key = "include_all") {
+                SwitchRow(
+                    title = stringResource(R.string.album_batch_include_all),
+                    checked = includeAll,
+                    onCheckedChange = { includeAll = it },
+                    icon = Icons.Rounded.LibraryMusic,
+                    subtitle = stringResource(R.string.album_batch_include_all_sub),
+                    enabled = current?.active != true,
+                )
+            }
+            item(key = "mobile_data") {
+                SwitchRow(
+                    title = stringResource(R.string.album_batch_mobile_data),
+                    checked = settings.albumLookupMobileData,
+                    onCheckedChange = { v -> scope.launch { controller.setMobileData(v) } },
+                    icon = Icons.Rounded.SignalCellularAlt,
+                    subtitle = stringResource(R.string.album_batch_mobile_data_sub),
+                )
+            }
+            if (!coverAllowed) item(key = "cover_off") { SettingsNote(stringResource(R.string.album_batch_cover_off)) }
+        }
+        item(key = "review") {
+            SettingsRow(
+                title = if (openReviews > 0) pluralStringResource(R.plurals.album_batch_review_count, openReviews, openReviews)
+                else stringResource(R.string.album_batch_review_title),
+                subtitle = if (openReviews > 0) stringResource(R.string.album_batch_review_sub) else stringResource(R.string.album_batch_review_none),
+                icon = Icons.Rounded.FactCheck,
+                chevron = true,
+                onClick = { onNavigate(AlbumLookupReview) },
+            )
+        }
+        item(key = "attribution") { SettingsNote(stringResource(R.string.album_lookup_attribution)) }
+    }
+}
+
+@Composable
+private fun RunProgress(run: AlbumLookupRun, waiting: Boolean, mobileData: Boolean, onStop: () -> Unit) {
+    Column(Modifier.fillMaxWidth()) {
+        SettingsRow(
+            title = stringResource(
+                when {
+                    !waiting -> R.string.album_batch_running
+                    mobileData -> R.string.album_batch_waiting_network
+                    else -> R.string.album_batch_waiting_wifi
+                },
+            ),
+            icon = Icons.Rounded.Album,
+            subtitle = stringResource(R.string.album_batch_progress, run.done, run.total, BatchAlbumLookup.minutesLeft(run.remaining)),
+            trailing = {
+                TextButton(onClick = onStop, modifier = Modifier.testTag("album_batch_stop")) {
+                    Text(stringResource(R.string.album_batch_stop))
+                }
+            },
+        )
+        LinearProgressIndicator(
+            progress = { if (run.total > 0) run.done.toFloat() / run.total else 0f },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 8.dp),
+        )
+    }
+}
+
+@Composable
+private fun summary(run: AlbumLookupRun): String = when (run.end) {
+    RunEnd.Failed -> stringResource(R.string.album_batch_summary_failed)
+    RunEnd.Disabled -> stringResource(R.string.album_batch_summary_disabled)
+    RunEnd.Stopped -> stringResource(R.string.album_batch_summary_stopped, run.found, run.noMatch)
+    else -> stringResource(R.string.album_batch_summary_finished, run.found, run.noMatch)
+}
