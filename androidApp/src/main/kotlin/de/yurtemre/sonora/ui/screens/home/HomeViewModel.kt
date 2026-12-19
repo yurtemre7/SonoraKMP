@@ -30,6 +30,7 @@ import de.yurtemre.sonora.shared.stats.StatsAggregates
 import de.yurtemre.sonora.shared.settings.SettingsRepository
 import de.yurtemre.sonora.playback.api.PlaybackConnection
 import de.yurtemre.sonora.ui.navigation.LibraryTab
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
@@ -107,6 +108,8 @@ class HomeViewModel(
     private val playlistRepo: PlaylistRepository,
     private val settingsRepo: SettingsRepository,
     private val stats: StatsRepository,
+    /** Where grouping, sorting and search run; tests pass a test dispatcher so the debounce runs on virtual time. */
+    private val compute: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
     private val _query = MutableStateFlow("")
     val query: StateFlow<String> = _query.asStateFlow()
@@ -128,7 +131,7 @@ class HomeViewModel(
         val songs = index.songs
         val albums = AlbumGrouper.build(songs)
         Lib(songs, albums, ArtistGrouper.build(songs, albums, images), index)
-    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    }.flowOn(compute).stateIn(viewModelScope, SharingStarted.Eagerly, null)
     private val lib = libState.filterNotNull()
 
     private val sorts = settingsRepo.settings.map { it.sorts() }
@@ -176,7 +179,7 @@ class HomeViewModel(
             } else l.index.sortedOrder(sort, ts.ascending) to emptyMap()
             val res = l.index.searchSongsCancellable(q, order)
             HomeTabState(LibraryTab.Songs, q, ts, songs = res, totalCount = l.songs.size, loaded = true, playCounts = counts)
-        }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, HomeTabState(LibraryTab.Songs))
+        }.flowOn(compute).stateIn(viewModelScope, SharingStarted.Eagerly, HomeTabState(LibraryTab.Songs))
     }
 
     // Album and artist groups are folded once per library change and sort (reusing unchanged groups' folds), not per
@@ -192,7 +195,7 @@ class HomeViewModel(
             val (l, ts, matcher) = m
             val res = matcher.searchCancellable(q)
             HomeTabState(LibraryTab.Albums, q, ts, albums = res, songs = GroupSongs(res) { it.songs }, totalCount = l.albums.size, loaded = true)
-        }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, HomeTabState(LibraryTab.Albums))
+        }.flowOn(compute).stateIn(viewModelScope, SharingStarted.Eagerly, HomeTabState(LibraryTab.Albums))
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -206,7 +209,7 @@ class HomeViewModel(
             val (l, ts, matcher) = m
             val res = matcher.searchCancellable(q)
             HomeTabState(LibraryTab.Artists, q, ts, artists = res, songs = GroupSongs(res) { it.songs }, totalCount = l.artists.size, loaded = true)
-        }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, HomeTabState(LibraryTab.Artists))
+        }.flowOn(compute).stateIn(viewModelScope, SharingStarted.Eagerly, HomeTabState(LibraryTab.Artists))
     }
 
     val playlists: StateFlow<HomeTabState> = combine(lib, playlistRepo.playlists, tabQuery, sorts) { l, pls, q, s ->
@@ -215,7 +218,7 @@ class HomeViewModel(
         // Sort first: the filter ranks by relevance and keeps the sort only between equally relevant playlists.
         val res = LibrarySearchIndex.filterPlaylists(LibrarySorter.sortPlaylists(pls, PlaylistSort.fromStorage(ts.key), ts.ascending, ids), q)
         HomeTabState(LibraryTab.Playlists, q, ts, playlists = res, totalCount = pls.size, loaded = true, librarySongIds = ids)
-    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, HomeTabState(LibraryTab.Playlists))
+    }.flowOn(compute).stateIn(viewModelScope, SharingStarted.Eagerly, HomeTabState(LibraryTab.Playlists))
 
     /** UI-12 sync banner, computed once at startup (LIB-21). */
     private val _syncBanner = MutableStateFlow(false)
@@ -267,7 +270,7 @@ class HomeViewModel(
         val q = _query.value
         val shown = stateFor(tab).value
         if (shown.loaded && shown.query == q) return if (tab == LibraryTab.Playlists) songsIn(shown.playlists) else shown.songs
-        return withContext(Dispatchers.Default) {
+        return withContext(compute) {
             val l = lib.first()
             val ts = sorts.first().getValue(tab)
             when (tab) {

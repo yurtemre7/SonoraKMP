@@ -5,21 +5,15 @@ import de.yurtemre.sonora.shared.library.TimeOfDayMix
 import de.yurtemre.sonora.shared.model.Playlist
 import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.shared.repo.api.Clock
-import de.yurtemre.sonora.shared.repo.api.FavoritesRepository
-import de.yurtemre.sonora.shared.repo.api.PlayEventRecord
-import de.yurtemre.sonora.shared.repo.api.PlaylistRepository
-import de.yurtemre.sonora.shared.repo.api.StatsRepository
 import de.yurtemre.sonora.shared.repo.api.StatsSnapshot
 import de.yurtemre.sonora.shared.repo.api.SongStats
-import de.yurtemre.sonora.shared.stats.PlayEndReason
-import de.yurtemre.sonora.shared.stats.PlayTrace
+import de.yurtemre.sonora.testing.FakeFavorites
 import de.yurtemre.sonora.testing.FakeLibrary
+import de.yurtemre.sonora.testing.FakePlaylists
+import de.yurtemre.sonora.testing.FakeStats
 import de.yurtemre.sonora.ui.navigation.LibraryTab
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -44,63 +38,6 @@ import kotlin.test.assertNull
 class HomeDashboardViewModelTest {
     private val day = 24L * 60 * 60 * 1000
     private val now = 1_800_000_000_000L
-
-    private class FakeStats(initial: StatsSnapshot) : StatsRepository {
-        val state = MutableStateFlow(initial)
-        override val snapshot: Flow<StatsSnapshot> = state
-        override suspend fun recordRecent(songId: Long, atMs: Long) {}
-        override suspend fun recordCompleteListen(songId: Long, atMs: Long, weekday: Int, localDate: String, playlistId: String?, hour: Int) {}
-        override suspend fun recordSkip(songId: Long) {}
-        override suspend fun recordRestart(songId: Long) {}
-        override suspend fun recordShuffleSession() {}
-        override suspend fun recordPlayEvent(songId: Long, startedAtMs: Long, endedAtMs: Long, playedMs: Long, endPositionMs: Long, reason: PlayEndReason) {}
-        override suspend fun prunePlayEvents(cutoffMs: Long): Int = 0
-        override fun observePlayEventStarts(limit: Int): Flow<List<Long>> = flowOf(emptyList())
-        override suspend fun playEventsBetween(fromMs: Long, toMs: Long, limit: Int): List<PlayEventRecord> = emptyList()
-        override fun observePlayTraces(): Flow<List<PlayTrace>> = flowOf(emptyList())
-        override suspend fun earliestPlayEventMs(): Long? = null
-        override suspend fun playEventsAfter(afterId: Long, limit: Int): List<PlayEventRecord> = emptyList()
-        override suspend fun deletePlayEventsBetween(fromMs: Long, toMs: Long): Int = 0
-        override fun pauseRecording() {}
-        override fun resumeRecording() {}
-        override suspend fun reset() {}
-        override suspend fun replaceAll(snapshot: StatsSnapshot) {}
-        override suspend fun mergeDelta(delta: StatsSnapshot) {}
-        override suspend fun relinkSongIds(idRemap: Map<Long, Long>) {}
-    }
-
-    private class FakePlaylists(initial: List<Playlist> = emptyList()) : PlaylistRepository {
-        val state = MutableStateFlow(initial)
-        override val playlists: Flow<List<Playlist>> = state
-        override fun playlist(id: String): Flow<Playlist?> = flowOf(state.value.firstOrNull { it.id == id })
-        override suspend fun create(name: String, songIds: List<Long>, description: String?): Playlist = error("unused")
-        override suspend fun delete(id: String) {}
-        override suspend fun rename(id: String, name: String) {}
-        override suspend fun setDescription(id: String, description: String?) {}
-        override suspend fun setCover(id: String, jpegBytes: ByteArray?) {}
-        override suspend fun addSongs(id: String, songIds: List<Long>) {}
-        override suspend fun removeSongs(id: String, songIds: List<Long>) {}
-        override suspend fun reorder(id: String, songIds: List<Long>) {}
-        override suspend fun createFromQueue(name: String, songIds: List<Long>): Playlist = error("unused")
-        override suspend fun exportM3u(id: String, relativeTo: String?): String = ""
-        override suspend fun importM3u(uri: String, fileName: String, description: String): Playlist? = null
-        override suspend fun relinkSongIds(idRemap: Map<Long, Long>) {}
-        override suspend fun upsertAll(playlists: List<Playlist>) {}
-        override suspend fun clearAll() {}
-    }
-
-    private class FakeFavorites(initial: Map<Long, Long> = emptyMap()) : FavoritesRepository {
-        override val favoriteSongs = MutableStateFlow(initial)
-        override val favoriteAlbums: Flow<Map<String, Long>> = flowOf(emptyMap())
-        override val favoriteArtists: Flow<Map<String, Long>> = flowOf(emptyMap())
-        override suspend fun toggleSong(songId: Long, filePath: String) {}
-        override suspend fun setSongsFavorite(songs: Map<Long, String>, favorite: Boolean) {}
-        override suspend fun toggleAlbum(key: String) {}
-        override suspend fun toggleArtist(key: String) {}
-        override suspend fun mergeAll(songs: Map<Long, Pair<String, Long>>, albums: Map<String, Long>, artists: Map<String, Long>) {}
-        override suspend fun relinkByPath(currentIdsByPath: Map<String, Long>) {}
-        override suspend fun clearAll() {}
-    }
 
     @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
     @After fun tearDown() = Dispatchers.resetMain()
