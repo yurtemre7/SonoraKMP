@@ -33,14 +33,18 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -66,12 +70,15 @@ import org.koin.compose.koinInject
 
 /**
  * The search layer of the Home dashboard, opened by pulling the dashboard down or by the [SearchCta]. Lists the songs
- * matching the query and active quick filters; shows local recent searches when the query is blank.
+ * matching the query and active quick filters; shows local recent searches when the query is blank. [results] is
+ * null until the first result; while a newer query waits for its debounce the older results stay on screen (count
+ * faded), and Play / Shuffle fetch the current query's songs through [resultsFor] first.
  */
 @Composable
 fun HomeSearchPanel(
     query: String,
-    results: List<Song>,
+    results: SearchResults?,
+    resultsFor: suspend (String) -> List<Song>,
     playback: PlaybackConnection,
     onQueryChange: (String) -> Unit,
     onClose: () -> Unit,
@@ -89,9 +96,21 @@ fun HomeSearchPanel(
     val playedIds by remember(statsRepo) {
         statsRepo.snapshot.map { snap -> snap.songs.filterValues { it.plays > 0 }.keys }
     }.collectAsStateWithLifecycle(emptySet())
-    var activeFilters by remember { mutableStateOf(emptySet<SearchQuickFilter>()) }
-    val filtered = remember(results, activeFilters, favIds, playedIds) {
-        SearchFilters.apply(results, activeFilters, favIds, playedIds)
+    var activeFilters by rememberSaveable(stateSaver = QuickFiltersSaver) { mutableStateOf(emptySet<SearchQuickFilter>()) }
+    // Keeps the last results while the panel fades out (the view model drops them as soon as it is closed).
+    var shown by remember { mutableStateOf<SearchResults?>(null) }
+    if (results != null && results !== shown) shown = results
+    val current = shown
+    val filtered = remember(current, activeFilters, favIds, playedIds) {
+        current?.let { SearchFilters.apply(it.songs, activeFilters, favIds, playedIds) }
+    }
+    val stale = current != null && current.query != query
+    val countAlpha by animateFloatAsState(if (stale) 0.5f else 1f, label = "searchCountAlpha")
+
+    /** The filtered songs of the query in the field now; computed off the main thread if the shown ones are older. */
+    suspend fun currentSongs(): List<Song> {
+        val base = current?.takeIf { it.query == query }?.songs ?: resultsFor(query)
+        return SearchFilters.apply(base, activeFilters, favIds, playedIds)
     }
 
     fun saveQueryIfNeeded() {
@@ -158,7 +177,9 @@ fun HomeSearchPanel(
                     }
                 }
             }
-            if (filtered.isEmpty()) {
+            if (filtered == null) {
+                // Still loading: no "No results" before the first result.
+            } else if (filtered.isEmpty()) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     EmptyState(
                         icon = Icons.Rounded.SearchOff,
@@ -175,13 +196,19 @@ fun HomeSearchPanel(
                         pluralStringResource(R.plurals.home_search_count, filtered.size, filtered.size),
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).graphicsLayer { alpha = countAlpha },
                     )
-                    FilledTonalButton(onClick = { saveQueryIfNeeded(); focus.clearFocus(); playback.playSong(filtered.first(), filtered) }) {
+                    FilledTonalButton(onClick = {
+                        saveQueryIfNeeded(); focus.clearFocus()
+                        scope.launch { currentSongs().let { songs -> songs.firstOrNull()?.let { playback.playSong(it, songs) } } }
+                    }) {
                         Icon(Icons.Rounded.PlayArrow, null)
                         Text(stringResource(R.string.home_search_play), Modifier.padding(start = 4.dp))
                     }
-                    Button(onClick = { saveQueryIfNeeded(); focus.clearFocus(); playback.playShuffled(filtered) }) {
+                    Button(onClick = {
+                        saveQueryIfNeeded(); focus.clearFocus()
+                        scope.launch { currentSongs().takeIf { it.isNotEmpty() }?.let { playback.playShuffled(it) } }
+                    }) {
                         Icon(Icons.Rounded.Shuffle, null)
                         Text(stringResource(R.string.home_search_shuffle), Modifier.padding(start = 4.dp))
                     }
@@ -211,6 +238,12 @@ private fun searchFilterLabel(filter: SearchQuickFilter): String = stringResourc
         SearchQuickFilter.HasLyrics -> R.string.search_filter_has_lyrics
         SearchQuickFilter.NeverPlayed -> R.string.search_filter_never_played
     },
+)
+
+/** Saves the quick filters across rotation by their names. */
+private val QuickFiltersSaver = listSaver<Set<SearchQuickFilter>, String>(
+    save = { set -> set.map { it.name } },
+    restore = { names -> names.mapNotNull { n -> SearchQuickFilter.entries.firstOrNull { it.name == n } }.toSet() },
 )
 
 /** The search pill under the Home greeting: the visible way into the search (pulling the dashboard down is the shortcut). */

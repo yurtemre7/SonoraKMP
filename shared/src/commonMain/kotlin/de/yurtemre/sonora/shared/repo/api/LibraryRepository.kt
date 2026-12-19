@@ -1,6 +1,8 @@
 package de.yurtemre.sonora.shared.repo.api
 
+import de.yurtemre.sonora.shared.library.LibrarySearchIndex
 import de.yurtemre.sonora.shared.library.TagEdit
+import de.yurtemre.sonora.shared.library.searchIndexes
 import de.yurtemre.sonora.shared.model.Song
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -10,6 +12,11 @@ import kotlinx.coroutines.flow.StateFlow
 interface LibraryRepository {
     /** All songs with favorite fields joined (LIB-20). Hot and shared: one upstream for all collectors, replays the latest list. */
     val songs: Flow<List<Song>>
+    /**
+     * LIB-13: the search index over [songs], rebuilt per emission off the main thread, reusing the folds of songs
+     * whose searchable fields did not change. The real repository shares one index between all collectors.
+     */
+    val searchIndex: Flow<LibrarySearchIndex> get() = songs.searchIndexes()
     /** LIB-07: artist nameLower → image path. */
     val artistImages: Flow<Map<String, String>>
     val isSyncing: Flow<Boolean>

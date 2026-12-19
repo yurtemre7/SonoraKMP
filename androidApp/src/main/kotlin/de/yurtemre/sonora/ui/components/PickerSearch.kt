@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.mapLatest
 
@@ -24,23 +25,24 @@ import kotlinx.coroutines.flow.mapLatest
  */
 @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
 internal fun <S, T> pickerSearchFlow(source: Flow<S>, query: Flow<String>, prepare: (S) -> SearchMatcher<T>): Flow<List<T>> {
-    val matchers = source.distinctUntilChanged().mapLatest { prepare(it) }
+    // Sources are snapshotFlows / StateFlows, which already skip equal values.
+    val matchers = source.mapLatest { prepare(it) }
     val debounced = query.debounce { if (it.isBlank()) 0L else SEARCH_DEBOUNCE_MS }.distinctUntilChanged()
-    return combine(matchers, debounced) { m, q -> m to q }.mapLatest { (m, q) -> m.search(q) }
+    return combine(matchers, debounced) { m, q -> m to q }.mapLatest { (m, q) -> m.searchCancellable(q) }
 }
 
 /**
  * [pickerSearchFlow] for a composable: folding and matching run on [Dispatchers.Default], not in composition. Null
  * until the first result, so a picker can tell "still loading" from "no matches"; afterwards it keeps showing the
- * previous results while a newer query is being matched.
+ * previous results while a newer query is being matched. A null [source] (not loaded yet) is waited for.
  */
 @Composable
-internal fun <S, T> rememberPickerSearch(source: S, query: String, prepare: (S) -> SearchMatcher<T>): List<T>? {
+internal fun <S : Any, T> rememberPickerSearch(source: S?, query: String, prepare: (S) -> SearchMatcher<T>): List<T>? {
     val currentSource = rememberUpdatedState(source)
     val currentQuery = rememberUpdatedState(query)
     val currentPrepare = rememberUpdatedState(prepare)
     return produceState<List<T>?>(null) {
-        pickerSearchFlow(snapshotFlow { currentSource.value }, snapshotFlow { currentQuery.value }) { currentPrepare.value(it) }
+        pickerSearchFlow(snapshotFlow { currentSource.value }.filterNotNull(), snapshotFlow { currentQuery.value }) { currentPrepare.value(it) }
             .flowOn(Dispatchers.Default)
             .collect { value = it }
     }.value

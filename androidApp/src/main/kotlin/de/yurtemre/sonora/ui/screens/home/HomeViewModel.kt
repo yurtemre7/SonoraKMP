@@ -7,6 +7,9 @@ import de.yurtemre.sonora.shared.library.ArtistGrouper
 import de.yurtemre.sonora.shared.library.SplitRules
 import de.yurtemre.sonora.shared.library.LibrarySearchIndex
 import de.yurtemre.sonora.shared.library.LibrarySorter
+import de.yurtemre.sonora.shared.library.SearchTargetCache
+import de.yurtemre.sonora.shared.repo.api.StatsSnapshot
+import de.yurtemre.sonora.ui.screens.home.dashboard.SEARCH_DEBOUNCE_MS
 import de.yurtemre.sonora.shared.model.AlbumGroup
 import de.yurtemre.sonora.shared.model.AlbumSort
 import de.yurtemre.sonora.shared.model.AppSettings
@@ -27,15 +30,25 @@ import de.yurtemre.sonora.shared.stats.StatsAggregates
 import de.yurtemre.sonora.shared.settings.SettingsRepository
 import de.yurtemre.sonora.ui.navigation.LibraryTab
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -70,6 +83,17 @@ data class HomeTabState(
     val totalDurationMs: Long get() = songs.sumOf { it.durationMs }
 }
 
+/**
+ * The songs of [groups] in order, as one list without copying them: the album and artist tabs hand this to
+ * Shuffle and the total time, and only Shuffle ever needs the flat copy (made on first indexed access).
+ */
+internal class GroupSongs<G>(private val groups: List<G>, private val songsOf: (G) -> List<Song>) : AbstractList<Song>() {
+    override val size: Int = groups.sumOf { songsOf(it).size }
+    private val flat by lazy(LazyThreadSafetyMode.PUBLICATION) { groups.flatMap(songsOf) }
+    override fun get(index: Int): Song = flat[index]
+    override fun iterator(): Iterator<Song> = groups.asSequence().flatMap { songsOf(it).asSequence() }.iterator()
+}
+
 data class HomeHeaderState(val userName: String? = null, val isSyncing: Boolean = false)
 
 class HomeViewModel(
@@ -92,43 +116,92 @@ class HomeViewModel(
 
     // Built once and kept for the life of the view model, not per tab and per subscription: every tab flow used to
     // re-run the grouping and build its own search index each time the tab was shown (and the first frame after a
-    // switch had no data yet). Now the tabs just read the shared, already built library.
-    private val libState = combine(library.songs, library.artistImages, SplitRules.artist) { songs, images, _ ->
+    // switch had no data yet). Now the tabs just read the shared, already built library. The search index is the
+    // repository's (shared with the Home search), folded once per library change.
+    private val libState = combine(library.searchIndex, library.artistImages, SplitRules.artist) { index, images, _ ->
+        val songs = index.songs
         val albums = AlbumGrouper.build(songs)
-        Lib(songs, albums, ArtistGrouper.build(songs, albums, images), LibrarySearchIndex(songs))
+        Lib(songs, albums, ArtistGrouper.build(songs, albums, images), index)
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, null)
     private val lib = libState.filterNotNull()
 
     private val sorts = settingsRepo.settings.map { it.sorts() }
 
-    val songs: StateFlow<HomeTabState> = combine(lib, _query, sorts, stats.snapshot) { l, q, s, snap ->
-        val ts = s.getValue(LibraryTab.Songs)
-        val sort = SongSort.fromStorage(ts.key)
-        val res = if (sort == SongSort.Plays) {
-            // Plays sort goes through the stats activity view (audit/data §6.3), not the title fallback. With a
-            // query, relevance stays the primary order and plays only order equally relevant songs.
-            val byPlays = { list: List<Song> ->
-                LibrarySorter.sortSongs(list, sort, ts.ascending) { l2, view -> StatsAggregates.applyActivityView(snap, l2, view) }
-            }
-            if (q.isBlank()) byPlays(l.index.searchSongs(q)) else l.index.searchSongs(q, sort, ts.ascending, byPlays)
-        } else l.index.searchSongs(q, sort, ts.ascending)
-        val counts = if (sort == SongSort.Plays) snap.songs.mapValues { it.value.plays } else emptyMap()
-        HomeTabState(LibraryTab.Songs, q, ts, songs = res, totalCount = l.songs.size, loaded = true, playCounts = counts)
-    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, HomeTabState(LibraryTab.Songs))
+    /**
+     * The query the tabs match: a non-blank one waits [SEARCH_DEBOUNCE_MS] (like the Home search), a blank one
+     * applies at once. The tabs' [HomeTabState.query] is this one, so "no results for …" names what was matched.
+     */
+    @OptIn(FlowPreview::class)
+    private val tabQuery = _query.debounce { if (it.isBlank()) 0L else SEARCH_DEBOUNCE_MS }.distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, "")
 
-    val albums: StateFlow<HomeTabState> = combine(lib, _query, sorts) { l, q, s ->
-        val ts = s.getValue(LibraryTab.Albums)
-        val res = l.index.searchAlbums(l.albums, q, AlbumSort.fromStorage(ts.key), ts.ascending)
-        HomeTabState(LibraryTab.Albums, q, ts, albums = res, songs = res.flatMap { it.songs }, totalCount = l.albums.size, loaded = true)
-    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, HomeTabState(LibraryTab.Albums))
+    /** The songs sort, with the play counts only while the sort is by plays (so playback does not re-run the search). */
+    private data class SongSortInput(val sort: TabSort, val snap: StatsSnapshot?)
 
-    val artists: StateFlow<HomeTabState> = combine(lib, _query, sorts) { l, q, s ->
-        val ts = s.getValue(LibraryTab.Artists)
-        val res = l.index.searchArtists(l.artists, q, ArtistSort.fromStorage(ts.key), ts.ascending)
-        HomeTabState(LibraryTab.Artists, q, ts, artists = res, songs = res.flatMap { it.songs }, totalCount = l.artists.size, loaded = true)
-    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, HomeTabState(LibraryTab.Artists))
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val songSort: Flow<SongSortInput> = sorts.map { it.getValue(LibraryTab.Songs) }.distinctUntilChanged().flatMapLatest { ts ->
+        if (SongSort.fromStorage(ts.key) == SongSort.Plays) stats.snapshot.map { SongSortInput(ts, it) } else flowOf(SongSortInput(ts, null))
+    }
 
-    val playlists: StateFlow<HomeTabState> = combine(lib, playlistRepo.playlists, _query, sorts) { l, pls, q, s ->
+    /** The plays order and counts for one index, direction and snapshot; computed once, not per keystroke. */
+    private class PlaysOrder(val index: LibrarySearchIndex, val ascending: Boolean, val snap: StatsSnapshot, val order: LibrarySearchIndex.SongOrder, val counts: Map<Long, Int>)
+
+    // mapLatest runs one block at a time (it cancels and joins the previous one), so these caches are never raced.
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val songs: StateFlow<HomeTabState> = run {
+        var plays: PlaysOrder? = null
+        combine(lib, tabQuery, songSort, ::Triple).mapLatest { (l, q, input) ->
+            val ts = input.sort
+            val sort = SongSort.fromStorage(ts.key)
+            val snap = input.snap
+            val (order, counts) = if (sort == SongSort.Plays && snap != null) {
+                // Plays sort goes through the stats activity view (audit/data §6.3), not the title fallback. With a
+                // query, relevance stays the primary order and plays only order equally relevant songs.
+                val p = plays?.takeIf { it.index === l.index && it.ascending == ts.ascending && it.snap === snap } ?: PlaysOrder(
+                    l.index, ts.ascending, snap,
+                    l.index.orderedBy { list ->
+                        LibrarySorter.sortSongs(list, sort, ts.ascending) { l2, view -> StatsAggregates.applyActivityView(snap, l2, view) }
+                    },
+                    snap.songs.mapValues { it.value.plays },
+                ).also { plays = it }
+                p.order to p.counts
+            } else l.index.sortedOrder(sort, ts.ascending) to emptyMap()
+            val res = l.index.searchSongsCancellable(q, order)
+            HomeTabState(LibraryTab.Songs, q, ts, songs = res, totalCount = l.songs.size, loaded = true, playCounts = counts)
+        }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, HomeTabState(LibraryTab.Songs))
+    }
+
+    // Album and artist groups are folded once per library change and sort (reusing unchanged groups' folds), not per
+    // keystroke; a keystroke only compares.
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val albums: StateFlow<HomeTabState> = run {
+        val folds = SearchTargetCache.albums()
+        val matchers = combine(lib, sorts.map { it.getValue(LibraryTab.Albums) }.distinctUntilChanged(), ::Pair).mapLatest { (l, ts) ->
+            val ctx = currentCoroutineContext()
+            Triple(l, ts, folds.matcher(LibrarySorter.sortAlbums(l.albums, AlbumSort.fromStorage(ts.key), ts.ascending)) { ctx.ensureActive() })
+        }
+        combine(matchers, tabQuery, ::Pair).mapLatest { (m, q) ->
+            val (l, ts, matcher) = m
+            val res = matcher.searchCancellable(q)
+            HomeTabState(LibraryTab.Albums, q, ts, albums = res, songs = GroupSongs(res) { it.songs }, totalCount = l.albums.size, loaded = true)
+        }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, HomeTabState(LibraryTab.Albums))
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val artists: StateFlow<HomeTabState> = run {
+        val folds = SearchTargetCache.artists()
+        val matchers = combine(lib, sorts.map { it.getValue(LibraryTab.Artists) }.distinctUntilChanged(), ::Pair).mapLatest { (l, ts) ->
+            val ctx = currentCoroutineContext()
+            Triple(l, ts, folds.matcher(LibrarySorter.sortArtists(l.artists, ArtistSort.fromStorage(ts.key), ts.ascending)) { ctx.ensureActive() })
+        }
+        combine(matchers, tabQuery, ::Pair).mapLatest { (m, q) ->
+            val (l, ts, matcher) = m
+            val res = matcher.searchCancellable(q)
+            HomeTabState(LibraryTab.Artists, q, ts, artists = res, songs = GroupSongs(res) { it.songs }, totalCount = l.artists.size, loaded = true)
+        }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, HomeTabState(LibraryTab.Artists))
+    }
+
+    val playlists: StateFlow<HomeTabState> = combine(lib, playlistRepo.playlists, tabQuery, sorts) { l, pls, q, s ->
         val ts = s.getValue(LibraryTab.Playlists)
         val ids = l.songs.mapTo(HashSet()) { it.id }
         // Sort first: the filter ranks by relevance and keeps the sort only between equally relevant playlists.
