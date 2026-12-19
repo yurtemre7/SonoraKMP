@@ -225,7 +225,7 @@ private suspend fun loadThumbs(client: MusicBrainzClient, release: String): Cove
             if (thumbs.any { it.bitmap != null }) CoverState.Results(thumbs) else CoverState.Failed
         }
         CoverArtResult.NotFound -> CoverState.NotFound
-        CoverArtResult.Failed -> CoverState.Failed
+        CoverArtResult.Failed, CoverArtResult.Unavailable -> CoverState.Failed
         CoverArtResult.Disabled -> CoverState.Idle
     }
 

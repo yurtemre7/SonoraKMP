@@ -182,9 +182,9 @@ class MusicBrainzClientTest {
         assertEquals(1, seen.size)
     }
 
-    @Test fun coverServiceUnavailableFails() = runTest {
+    @Test fun coverServiceUnavailableIsUnavailable() = runTest {
         default = HttpStatusCode.ServiceUnavailable to ByteArray(0)
-        assertEquals(CoverArtResult.Failed, client().findCovers("44444444-4444-4444-4444-444444444444"))
+        assertEquals(CoverArtResult.Unavailable, client().findCovers("44444444-4444-4444-4444-444444444444"))
     }
 
     @Test fun fetchImageReturnsBytesOnlyFromExpectedHosts() = runTest {

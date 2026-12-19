@@ -182,7 +182,7 @@ fun AlbumLookupSheet(
                     if (ranked.isEmpty()) Stage.NoMatch else Stage.Choices(ranked)
                 }
                 MbReleaseSearchResult.NotFound -> Stage.NoMatch
-                MbReleaseSearchResult.Failed -> Stage.Failed
+                MbReleaseSearchResult.Failed, MbReleaseSearchResult.Unavailable -> Stage.Failed
                 MbReleaseSearchResult.Disabled -> Stage.Intro
             }
         }
@@ -215,7 +215,7 @@ fun AlbumLookupSheet(
                     CoverStage.Found(front.imageUrl, bmp)
                 }
                 CoverArtResult.NotFound -> CoverStage.NotFound
-                CoverArtResult.Failed -> CoverStage.Failed
+                CoverArtResult.Failed, CoverArtResult.Unavailable -> CoverStage.Failed
                 CoverArtResult.Disabled -> CoverStage.Idle
             }
         }
