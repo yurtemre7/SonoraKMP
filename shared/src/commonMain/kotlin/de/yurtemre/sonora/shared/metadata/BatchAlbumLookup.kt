@@ -1,6 +1,7 @@
 package de.yurtemre.sonora.shared.metadata
 
 import de.yurtemre.sonora.shared.library.FileOutcome
+import de.yurtemre.sonora.shared.library.AlbumGrouper
 import de.yurtemre.sonora.shared.library.BatchReport
 import de.yurtemre.sonora.shared.library.Placeholders
 import de.yurtemre.sonora.shared.model.AlbumGroup
@@ -24,11 +25,14 @@ enum class RunEnd {
 
 /**
  * A batch lookup the owner started (D-118), persisted before and after every album so a killed run resumes at
- * [position], the next album of [queue] (album keys, [AlbumGroup.key]) that has not been looked up yet.
+ * [position], the next album of [queue] (album keys, [AlbumGroup.key]) that has not been looked up yet. [id] tells
+ * runs apart, so a worker of an older run can never overwrite a newer or stopped one
+ * ([AlbumReviewStore.saveRunIfCurrent]).
  */
 @Serializable
 data class AlbumLookupRun(
     val queue: List<String>,
+    val id: String = "",
     val position: Int = 0,
     val found: Int = 0,
     val noMatch: Int = 0,
@@ -53,7 +57,15 @@ interface AlbumReviewStore {
     fun thumb(key: String): ByteArray?
     fun remove(key: String)
     fun run(): AlbumLookupRun?
+
+    /** Replaces the stored run unconditionally: only the owner's Start, Stop and dismiss do this. */
     fun saveRun(run: AlbumLookupRun?)
+
+    /**
+     * Compare and save, atomically: writes [run] only while the stored run is still active and has the same id, and
+     * returns whether it did. The lookup loop saves only this way, so a Stop or a newer Start always wins.
+     */
+    fun saveRunIfCurrent(run: AlbumLookupRun): Boolean
     fun clear()
 }
 
@@ -75,16 +87,21 @@ class BatchAlbumLookup(
 ) {
     sealed interface Step {
         data class Stored(val review: AlbumReview) : Step
+        /** A wrong or unreadable answer; nothing stored, the album is tried again in a later run. */
         data object Failed : Step
+
+        /** Host paused, throttling or no network: nothing stored and the cursor stays, the job retries later. */
+        data object Unavailable : Step
         data object Disabled : Step
     }
 
     /**
      * Looks one album up: search and rank (1 request); the best release's track list when it is Strong or Good (1);
      * when the album has no art, the cover index and a 250 px preview (2, `CoverArt` switch). A Weak best match or no
-     * result is stored as No match with the ranked list kept. A failed search stores nothing (looked up again later).
+     * result is stored as No match with the ranked list kept. A failed search, track list or cover index stores nothing
+     * (the album is looked up again later); so does a paused or unreachable host ([Step.Unavailable]).
      */
-    suspend fun lookUp(album: AlbumGroup): Step {
+    suspend fun lookUp(album: AlbumGroup, runId: String? = null): Step {
         val name = album.name.takeUnless { Placeholders.isUnknownAlbum(it) }.orEmpty()
         val artist = album.artist.takeUnless { Placeholders.isUnknownArtist(it) }.orEmpty()
         val local = album.localTracks()
@@ -92,29 +109,37 @@ class BatchAlbumLookup(
             is MbReleaseSearchResult.Found -> AlbumLookup.rank(r.releases, name, artist, local.size)
             MbReleaseSearchResult.NotFound -> emptyList()
             MbReleaseSearchResult.Failed -> return Step.Failed
+            MbReleaseSearchResult.Unavailable -> return Step.Unavailable
             MbReleaseSearchResult.Disabled -> return Step.Disabled
         }
         val base = AlbumReview(
             key = album.key(), albumName = album.name, albumArtist = album.artist,
             songIds = AlbumReview.sortedIds(album), status = ReviewStatus.NoMatch,
-            choices = ranked.map(StoredRelease::of), lookedUpAtMs = clock.nowMs(),
+            choices = ranked.map(StoredRelease::of), lookedUpAtMs = clock.nowMs(), runId = runId,
         )
         val best = ranked.firstOrNull()
         if (best == null || best.quality == MatchQuality.Weak) return Step.Stored(base).also { store.put(base) }
 
         val tracks = when (val t = client.loadTracklist(best.release.mbid)) {
             is MbTracklistResult.Found -> t.tracklist.tracks.map { StoredTrack(it.disc, it.position, it.title) }
+            MbTracklistResult.NotFound -> null
+            MbTracklistResult.Failed -> return Step.Failed
+            MbTracklistResult.Unavailable -> return Step.Unavailable
             MbTracklistResult.Disabled -> return Step.Disabled
-            else -> null
         }
         var imageUrl: String? = null
         var thumb: ByteArray? = null
         if (album.songs.all { it.artworkPath.isNullOrBlank() }) {
-            val covers = client.findCovers(best.release.mbid)
-            if (covers is CoverArtResult.Found) {
-                val front = covers.images.first()
-                imageUrl = front.imageUrl
-                thumb = (client.fetchImage(front.thumbUrl) as? ImageResult.Ok)?.bytes
+            when (val covers = client.findCovers(best.release.mbid)) {
+                is CoverArtResult.Found -> {
+                    val front = covers.images.first()
+                    imageUrl = front.imageUrl
+                    thumb = (client.fetchImage(front.thumbUrl) as? ImageResult.Ok)?.bytes
+                }
+                CoverArtResult.Failed -> return Step.Failed
+                CoverArtResult.Unavailable -> return Step.Unavailable
+                // No cover, or the Cover art switch is off: tag matches are still found.
+                CoverArtResult.NotFound, CoverArtResult.Disabled -> Unit
             }
         }
         val review = base.copy(status = ReviewStatus.Pending, tracks = tracks, coverImageUrl = imageUrl)
@@ -123,11 +148,13 @@ class BatchAlbumLookup(
     }
 
     /**
-     * Works through [run] from its cursor, one album at a time, saving each result and then the advanced cursor (an
-     * album stored just before a kill is skipped on resume because it is already in the list). Albums that left the
+     * Works through [start] from its cursor, one album at a time, saving each result and then the advanced cursor. An
+     * album stored just before a kill is skipped on resume (and counted, when this run stored it); albums that left the
      * library or are already in the review list are skipped without a request. [onProgress] gets every saved state.
-     * Stops early, still active, when [shouldStop] says so; cancellation leaves the last saved state as it was. A run
-     * the owner stopped meanwhile (the stored run has ended) is never overwritten.
+     *
+     * Returns the run still active when [shouldStop] said so or the host is unavailable (the cursor stays on that
+     * album, so the job can retry later); cancellation leaves the last saved state as it was. Every save is a compare
+     * and save on the run id: once the owner stopped this run or started another, the stored run is returned instead.
      */
     suspend fun run(
         start: AlbumLookupRun,
@@ -139,39 +166,45 @@ class BatchAlbumLookup(
         if (!s.active) return s
         while (s.position < s.queue.size) {
             if (shouldStop()) return s
-            stoppedElsewhere()?.let { return it }
+            superseded(s)?.let { return it }
             val key = s.queue[s.position]
             val album = albums[key]
-            if (album != null && store.get(key) == null) {
-                when (val step = lookUp(album)) {
-                    is Step.Stored -> s = s.copy(
-                        found = s.found + if (step.review.status == ReviewStatus.Pending) 1 else 0,
-                        noMatch = s.noMatch + if (step.review.status == ReviewStatus.NoMatch) 1 else 0,
-                        failedInARow = 0,
-                    )
+            val existing = store.get(key)
+            if (existing != null) {
+                // Saved just before a kill, before the cursor moved: count it once.
+                if (s.id.isNotEmpty() && existing.runId == s.id) s = s.counting(existing.status)
+            } else if (album != null) {
+                when (val step = lookUp(album, s.id.ifEmpty { null })) {
+                    is Step.Stored -> s = s.counting(step.review.status).copy(failedInARow = 0)
                     Step.Failed -> {
                         s = s.copy(failed = s.failed + 1, failedInARow = s.failedInARow + 1)
                         if (s.failedInARow >= MAX_FAILURES_IN_A_ROW) {
-                            s = s.copy(position = s.position + 1, end = RunEnd.Failed)
-                            return save(s, onProgress)
+                            return save(s.copy(position = s.position + 1, end = RunEnd.Failed), onProgress)
                         }
                     }
-                    Step.Disabled -> {
-                        return save(s.copy(end = RunEnd.Disabled), onProgress)
-                    }
+                    Step.Unavailable -> return save(s, onProgress)
+                    Step.Disabled -> return save(s.copy(end = RunEnd.Disabled), onProgress)
                 }
             }
             s = save(s.copy(position = s.position + 1), onProgress)
-            if (!s.active) return s
+            if (!s.active || s.id != start.id) return s
         }
         return save(s.copy(end = RunEnd.Finished), onProgress)
     }
 
-    /** The stored run when the owner stopped it while an album was in flight; a stop always wins. */
-    private fun stoppedElsewhere(): AlbumLookupRun? = store.run()?.takeIf { !it.active }
+    private fun AlbumLookupRun.counting(status: ReviewStatus) = copy(
+        found = found + if (status == ReviewStatus.Pending) 1 else 0,
+        noMatch = noMatch + if (status == ReviewStatus.NoMatch) 1 else 0,
+    )
+
+    /** The stored run when it is no longer this active run (stopped, or replaced by a newer Start); a stop always wins. */
+    private fun superseded(s: AlbumLookupRun): AlbumLookupRun? {
+        val stored = store.run() ?: return null
+        return stored.takeIf { !it.active || it.id != s.id }
+    }
 
     private fun save(s: AlbumLookupRun, onProgress: (AlbumLookupRun) -> Unit): AlbumLookupRun {
-        val saved = stoppedElsewhere() ?: s.also { store.saveRun(it) }
+        val saved = if (store.saveRunIfCurrent(s)) s else store.run()?.takeIf { it.id != s.id || !it.active } ?: s.copy(end = RunEnd.Stopped)
         onProgress(saved)
         return saved
     }
@@ -181,19 +214,25 @@ class BatchAlbumLookup(
 
         /**
          * Albums to look up, grouped as the Albums tab groups them. By default only albums that miss something: no
-         * artwork on any track, no year on any track, or no album-artist tag on any track; [includeAll] takes every
-         * album. Albums without a name and albums already in the review list (any status) are left out.
+         * artwork on any track, no year on any track, or a blank or unknown album artist (the album's resolved artist,
+         * so the album-artist tag falling back to the track artist, as in [AlbumGrouper]); [includeAll] takes every
+         * album. Left out: albums without a name, albums already in the review list (any status), and albums whose
+         * songs are exactly those of an applied or skipped row (Apply may have renamed the album, changing its key).
          */
-        fun candidates(albums: List<AlbumGroup>, includeAll: Boolean, reviewed: Set<String>): List<AlbumGroup> =
-            albums.filter { a ->
-                !Placeholders.isUnknownAlbum(a.name) && a.songs.isNotEmpty() && a.key() !in reviewed &&
-                    (includeAll || missesSomething(a))
+        fun candidates(albums: List<AlbumGroup>, includeAll: Boolean, reviews: List<AlbumReview>): List<AlbumGroup> {
+            val keys = reviews.mapTo(HashSet()) { it.key }
+            val closed = reviews.filter { it.status == ReviewStatus.Applied || it.status == ReviewStatus.Skipped }
+                .mapTo(HashSet()) { it.songIds }
+            return albums.filter { a ->
+                !Placeholders.isUnknownAlbum(a.name) && a.songs.isNotEmpty() && a.key() !in keys &&
+                    AlbumReview.sortedIds(a) !in closed && (includeAll || missesSomething(a))
             }
+        }
 
         fun missesSomething(a: AlbumGroup): Boolean =
             a.songs.all { it.artworkPath.isNullOrBlank() } ||
                 a.songs.all { (it.year ?: 0) <= 0 } ||
-                a.songs.all { Placeholders.isUnknownArtist(it.albumArtist) }
+                Placeholders.isUnknownArtist(a.artist)
 
         /** A rough time left in whole minutes (at least 1): about three requests a second-spaced album, plus covers. */
         fun minutesLeft(remaining: Int): Int = ((remaining * SECONDS_PER_ALBUM + 59) / 60).coerceAtLeast(1)
@@ -201,11 +240,14 @@ class BatchAlbumLookup(
         private const val SECONDS_PER_ALBUM = 4
 
         /**
-         * True when the batch tag write that Apply opened really changed the album: no file failed or was skipped
-         * (every library row updated too) and at least one file or the `folder.jpg` was saved. Only then is the row
-         * marked applied; a closed preview never reaches this, because the sheet reports only after its confirm.
+         * True when the batch tag write that Apply opened really did everything asked: no file failed or was skipped
+         * (every library row updated too), the `folder.jpg` was saved when one was requested, and at least one file or
+         * the `folder.jpg` was written. Only then is the row marked applied; a closed preview never reaches this,
+         * because the sheet reports only after its confirm.
          */
-        fun applied(report: BatchReport, folderSaved: Boolean): Boolean =
-            report.entries.all { it.outcome == FileOutcome.Written } && (report.entries.isNotEmpty() || folderSaved)
+        fun applied(report: BatchReport, folderRequested: Boolean, folderSaved: Boolean): Boolean =
+            report.entries.all { it.outcome == FileOutcome.Written } &&
+                (!folderRequested || folderSaved) &&
+                (report.entries.isNotEmpty() || folderSaved)
     }
 }

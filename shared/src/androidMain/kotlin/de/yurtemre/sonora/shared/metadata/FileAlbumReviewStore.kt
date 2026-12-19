@@ -59,17 +59,32 @@ class FileAlbumReviewStore(private val dir: File) : AlbumReviewStore {
         Unit
     }
 
+    override fun saveRunIfCurrent(run: AlbumLookupRun): Boolean = synchronized(LOCK) {
+        val stored = this.run() ?: return@synchronized false
+        if (!stored.active || stored.id != run.id) return@synchronized false
+        writeAtomically(runFile, json.encodeToString(AlbumLookupRun.serializer(), run).encodeToByteArray())
+        true
+    }
+
     override fun clear() = synchronized(LOCK) {
         dir.deleteRecursively()
         Unit
     }
 
-    private fun readReviews(): List<AlbumReview> = try {
-        reviewsFile.takeIf { it.isFile }?.readText()
-            ?.let { json.decodeFromString(ListSerializer(AlbumReview.serializer()), it) }
-            .orEmpty()
-    } catch (e: Exception) {
-        emptyList()
+    /**
+     * The review list. A file that cannot be read or decoded is moved aside to `reviews.json.bad-<time>` (call under
+     * [LOCK]) before anything is written, so the next write never silently replaces the owner's history.
+     */
+    private fun readReviews(): List<AlbumReview> {
+        val f = reviewsFile
+        if (!f.isFile) return emptyList()
+        return try {
+            json.decodeFromString(ListSerializer(AlbumReview.serializer()), f.readText())
+        } catch (e: Exception) {
+            val aside = File(dir, "$REVIEWS.bad-${System.currentTimeMillis()}")
+            if (!f.renameTo(aside)) f.copyTo(aside, overwrite = true).also { f.delete() }
+            emptyList()
+        }
     }
 
     private fun writeAtomically(target: File, bytes: ByteArray) {

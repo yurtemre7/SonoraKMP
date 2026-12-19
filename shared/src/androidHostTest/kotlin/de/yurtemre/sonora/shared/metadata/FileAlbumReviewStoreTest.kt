@@ -70,12 +70,31 @@ class FileAlbumReviewStoreTest {
         assertNull(store.run())
     }
 
-    @Test fun aDamagedFileReadsAsEmpty() {
+    @Test fun aDamagedFileReadsAsEmptyAndIsKeptAside() {
         dir.mkdirs()
         File(dir, "reviews.json").writeText("{not json")
         File(dir, "run.json").writeText("[]")
         assertTrue(store.all().isEmpty())
         assertNull(store.run())
+        store.put(review)
+        val aside = dir.listFiles().orEmpty().filter { it.name.startsWith("reviews.json.bad-") }
+        assertEquals(1, aside.size)
+        assertEquals("{not json", aside.single().readText())
+        assertEquals(listOf(review), store.all())
+    }
+
+    @Test fun compareAndSaveOnlyWritesTheCurrentActiveRun() {
+        val run = AlbumLookupRun(listOf("a", "b"), id = "one")
+        assertFalse(store.saveRunIfCurrent(run)) // nothing stored
+        store.saveRun(run)
+        assertTrue(store.saveRunIfCurrent(run.copy(position = 1)))
+        assertEquals(1, store.run()!!.position)
+        store.saveRun(AlbumLookupRun(listOf("c"), id = "two"))
+        assertFalse(store.saveRunIfCurrent(run.copy(position = 2)))
+        assertEquals("two", store.run()!!.id)
+        store.saveRun(store.run()!!.copy(end = RunEnd.Stopped))
+        assertFalse(store.saveRunIfCurrent(AlbumLookupRun(listOf("c"), id = "two", position = 1)))
+        assertEquals(RunEnd.Stopped, store.run()!!.end)
     }
 
     /** What `AppWiper` relies on: everything lives under the one directory. */

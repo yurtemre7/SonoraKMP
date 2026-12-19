@@ -39,6 +39,12 @@ class InMemoryAlbumReviewStore : AlbumReviewStore {
     override fun remove(key: String) { reviews.remove(key); thumbs.remove(key) }
     override fun run() = savedRun
     override fun saveRun(run: AlbumLookupRun?) { savedRun = run; run?.let { runSaves += it } }
+    override fun saveRunIfCurrent(run: AlbumLookupRun): Boolean {
+        val stored = savedRun ?: return false
+        if (!stored.active || stored.id != run.id) return false
+        saveRun(run)
+        return true
+    }
     override fun clear() { reviews.clear(); thumbs.clear(); savedRun = null }
 }
 
@@ -74,6 +80,9 @@ class BatchAlbumLookupTest {
 
     private val mbid = "11111111-1111-1111-1111-111111111111"
 
+    /** A run as the controller starts it: saved first, so the loop's compare and save accepts it. */
+    private fun started(queue: List<String>, id: String = "run-1") = AlbumLookupRun(queue, id = id).also { store.saveRun(it) }
+
     private fun answer(path: String): Pair<HttpStatusCode, String> = when {
         path == "/ws/2/release" -> HttpStatusCode.OK to """
             {"releases":[{"id":"$mbid","score":100,"title":"Kind of Blue","date":"1959","country":"US","track-count":2,
@@ -102,6 +111,7 @@ class BatchAlbumLookupTest {
 
     // Candidates
 
+    /** "No AA" has a track artist, so its album artist resolves to it and it misses nothing (M1). */
     @Test fun candidatesAreAlbumsThatMissArtYearOrAlbumArtist() {
         val complete = AlbumGroup("Complete", "A", listOf(song(10, "x", "Complete", 1, art = "/a.jpg", year = 2000)))
         val noArt = AlbumGroup("No art", "A", listOf(song(11, "x", "No art", 1, art = null, year = 2000)))
@@ -114,17 +124,17 @@ class BatchAlbumLookupTest {
         val unknown = AlbumGroup("Unknown Album", "A", listOf(song(16, "x", "", 1)))
         val all = listOf(complete, noArt, noYear, noAlbumArtist, oneHasArt, unknown)
 
-        assertEquals(listOf("No art", "No year", "No AA"), BatchAlbumLookup.candidates(all, includeAll = false, reviewed = emptySet()).map { it.name })
+        assertEquals(listOf("No art", "No year"), BatchAlbumLookup.candidates(all, includeAll = false, reviews = emptyList()).map { it.name })
         assertEquals(
             listOf("Complete", "No art", "No year", "No AA", "Part art"),
-            BatchAlbumLookup.candidates(all, includeAll = true, reviewed = emptySet()).map { it.name },
+            BatchAlbumLookup.candidates(all, includeAll = true, reviews = emptyList()).map { it.name },
         )
-        assertEquals(listOf("No year", "No AA"), BatchAlbumLookup.candidates(all, includeAll = false, reviewed = setOf(noArt.key())).map { it.name })
+        assertEquals(listOf("No year"), BatchAlbumLookup.candidates(all, includeAll = false, reviews = listOf(AlbumReview(noArt.key(), "No art", "A", listOf(11L), ReviewStatus.Pending))).map { it.name })
     }
 
     @Test fun variousArtistsCompilationsStayCandidates() {
         val va = AlbumGroup("Hits", "Various Artists", listOf(song(20, "x", "Hits", 1, albumArtist = "Various Artists")))
-        assertEquals(listOf("Hits"), BatchAlbumLookup.candidates(listOf(va), includeAll = false, reviewed = emptySet()).map { it.name })
+        assertEquals(listOf("Hits"), BatchAlbumLookup.candidates(listOf(va), includeAll = false, reviews = emptyList()).map { it.name })
     }
 
     // One album
@@ -186,7 +196,7 @@ class BatchAlbumLookupTest {
             if (online && metadata) continue
             seen.clear()
             store.clear()
-            val run = lookup(online, metadata, cover).run(AlbumLookupRun(listOf(kindOfBlue().key())), mapOf(kindOfBlue().key() to kindOfBlue()))
+            val run = lookup(online, metadata, cover).run(started(listOf(kindOfBlue().key())), mapOf(kindOfBlue().key() to kindOfBlue()))
             assertTrue(seen.isEmpty(), "online=$online metadata=$metadata cover=$cover sent ${seen.map { it.path }}")
             assertEquals(RunEnd.Disabled, run.end)
             assertEquals(0, run.position)
@@ -208,7 +218,7 @@ class BatchAlbumLookupTest {
     @Test fun runLooksUpEveryAlbumAndSavesTheCursorAfterEach() = runTest {
         val albums = (1..3).map(::album)
         val progress = mutableListOf<Int>()
-        val end = lookup().run(AlbumLookupRun(albums.map { it.key() }), albums.associateBy { it.key() }, onProgress = { progress += it.position })
+        val end = lookup().run(started(albums.map { it.key() }), albums.associateBy { it.key() }, onProgress = { progress += it.position })
         assertEquals(RunEnd.Finished, end.end)
         assertEquals(3, end.done)
         assertEquals(3, store.reviews.size)
@@ -221,7 +231,7 @@ class BatchAlbumLookupTest {
         val map = albums.associateBy { it.key() }
         // First process: stopped (killed) after two albums.
         var calls = 0
-        lookup().run(AlbumLookupRun(albums.map { it.key() }), map, shouldStop = { calls++ >= 2 })
+        lookup().run(started(albums.map { it.key() }), map, shouldStop = { calls++ >= 2 })
         val saved = assertNotNull(store.savedRun)
         assertTrue(saved.active)
         assertEquals(2, saved.position)
@@ -235,7 +245,7 @@ class BatchAlbumLookupTest {
     }
 
     @Test fun albumsThatLeftTheLibraryAreSkippedWithoutARequest() = runTest {
-        val end = lookup().run(AlbumLookupRun(listOf("gone|||x")), emptyMap())
+        val end = lookup().run(started(listOf("gone|||x")), emptyMap())
         assertEquals(RunEnd.Finished, end.end)
         assertTrue(seen.isEmpty())
     }
@@ -243,7 +253,7 @@ class BatchAlbumLookupTest {
     @Test fun threeFailuresInARowEndTheRun() = runTest {
         answers = { HttpStatusCode.BadRequest to "{}" }
         val albums = (1..5).map(::album)
-        val end = lookup().run(AlbumLookupRun(albums.map { it.key() }), albums.associateBy { it.key() })
+        val end = lookup().run(started(albums.map { it.key() }), albums.associateBy { it.key() })
         assertEquals(RunEnd.Failed, end.end)
         assertEquals(3, end.failed)
         assertTrue(store.reviews.isEmpty())
@@ -251,8 +261,7 @@ class BatchAlbumLookupTest {
 
     @Test fun aStopDuringAnAlbumIsNotOverwrittenByTheLoop() = runTest {
         val albums = (1..3).map(::album)
-        val start = AlbumLookupRun(albums.map { it.key() })
-        store.saveRun(start)
+        val start = started(albums.map { it.key() })
         answers = { path ->
             // The owner taps Stop while the first album's search is in flight.
             store.saveRun(start.copy(end = RunEnd.Stopped))
@@ -282,12 +291,98 @@ class BatchAlbumLookupTest {
 
     @Test fun appliedOnlyAfterACompleteWrite() {
         fun report(vararg o: FileOutcome) = BatchReport(o.mapIndexed { i, x -> BatchReport.Entry(i.toLong(), "t", x) })
-        assertTrue(BatchAlbumLookup.applied(report(FileOutcome.Written, FileOutcome.Written), folderSaved = false))
-        assertFalse(BatchAlbumLookup.applied(report(FileOutcome.Written, FileOutcome.WriteFailed), folderSaved = true))
-        assertFalse(BatchAlbumLookup.applied(report(FileOutcome.Written, FileOutcome.Skipped), folderSaved = false))
-        assertFalse(BatchAlbumLookup.applied(report(FileOutcome.LibraryFailed), folderSaved = false))
-        assertTrue(BatchAlbumLookup.applied(report(), folderSaved = true))
-        assertFalse(BatchAlbumLookup.applied(report(), folderSaved = false))
+        assertTrue(BatchAlbumLookup.applied(report(FileOutcome.Written, FileOutcome.Written), folderRequested = false, folderSaved = false))
+        assertFalse(BatchAlbumLookup.applied(report(FileOutcome.Written, FileOutcome.WriteFailed), folderRequested = false, folderSaved = true))
+        assertFalse(BatchAlbumLookup.applied(report(FileOutcome.Written, FileOutcome.Skipped), folderRequested = false, folderSaved = false))
+        assertFalse(BatchAlbumLookup.applied(report(FileOutcome.LibraryFailed), folderRequested = false, folderSaved = false))
+        assertTrue(BatchAlbumLookup.applied(report(), folderRequested = false, folderSaved = true))
+        assertFalse(BatchAlbumLookup.applied(report(), folderRequested = false, folderSaved = false))
+    }
+
+    // Review feedback: M1, S1/S2, S4, S5, S6, S8, S12
+
+    @Test fun aMissingAlbumArtistTagAloneDoesNotMakeACandidate() {
+        // Art and year present, no ALBUMARTIST tag: the album's artist falls back to the track artist.
+        val untagged = AlbumGroup("Tagged", "Miles Davis", listOf(song(30, "x", "Tagged", 1, art = "/a.jpg", year = 1959, albumArtist = null)))
+        assertTrue(BatchAlbumLookup.candidates(listOf(untagged), includeAll = false, reviews = emptyList()).isEmpty())
+        val unknownArtist = AlbumGroup("Nobody", "Unknown Artist", listOf(song(31, "x", "Nobody", 1, art = "/a.jpg", year = 1959, albumArtist = null)))
+        assertEquals(listOf("Nobody"), BatchAlbumLookup.candidates(listOf(unknownArtist), includeAll = false, reviews = emptyList()).map { it.name })
+    }
+
+    @Test fun anAlbumRenamedByApplyOrSkippedIsNotACandidateAgain() {
+        val renamed = AlbumGroup("Kind of Blue (Remaster)", "Miles Davis", kindOfBlue().songs)
+        for (status in listOf(ReviewStatus.Applied, ReviewStatus.Skipped)) {
+            val old = AlbumReview(kindOfBlue().key(), "Kind of Blue", "Miles Davis", listOf(1L, 2L), status)
+            assertTrue(BatchAlbumLookup.candidates(listOf(renamed), includeAll = true, reviews = listOf(old)).isEmpty(), "$status")
+        }
+        val pending = AlbumReview(kindOfBlue().key(), "Kind of Blue", "Miles Davis", listOf(1L, 2L), ReviewStatus.Pending)
+        assertEquals(1, BatchAlbumLookup.candidates(listOf(renamed), includeAll = true, reviews = listOf(pending)).size)
+    }
+
+    @Test fun anOldRunCanNotOverwriteANewerRunOrAStoppedOne() = runTest {
+        val albums = (1..3).map(::album)
+        val map = albums.associateBy { it.key() }
+        val old = started(albums.map { it.key() }, id = "old")
+        answers = { path ->
+            // Stop, then a new Start, while the old run's first album is in flight.
+            store.saveRun(old.copy(end = RunEnd.Stopped))
+            store.saveRun(AlbumLookupRun(listOf(albums[2].key()), id = "new"))
+            answer(path)
+        }
+        val end = lookup().run(old, map)
+        assertEquals("new", end.id)
+        assertEquals(AlbumLookupRun(listOf(albums[2].key()), id = "new"), store.savedRun)
+        assertFalse(store.saveRunIfCurrent(old.copy(position = 2)))
+        store.saveRun(store.savedRun!!.copy(end = RunEnd.Stopped))
+        assertFalse(store.saveRunIfCurrent(AlbumLookupRun(listOf(albums[2].key()), id = "new", position = 1)))
+        assertEquals(RunEnd.Stopped, store.savedRun!!.end)
+    }
+
+    @Test fun aPausedOrThrottledHostKeepsTheCursorAndTheRunActive() = runTest {
+        answers = { HttpStatusCode.ServiceUnavailable to "busy" }
+        val albums = (1..3).map(::album)
+        val l = lookup()
+        val end = l.run(started(albums.map { it.key() }), albums.associateBy { it.key() })
+        assertTrue(end.active)
+        assertEquals(0, end.position)
+        assertEquals(0, end.failed)
+        assertTrue(store.reviews.isEmpty())
+        // The host is paused now: a retry sends nothing and still keeps the cursor.
+        val sent = seen.size
+        val again = l.run(end, albums.associateBy { it.key() })
+        assertTrue(again.active)
+        assertEquals(0, again.position)
+        assertEquals(sent, seen.size)
+    }
+
+    @Test fun aFailedTrackListOrCoverIndexStoresNothing() = runTest {
+        answers = { path -> if (path == "/ws/2/release/$mbid") HttpStatusCode.OK to "<html>" else answer(path) }
+        assertEquals(BatchAlbumLookup.Step.Failed, lookup().lookUp(kindOfBlue()))
+        assertTrue(store.reviews.isEmpty())
+        answers = { path -> if (path == "/release/$mbid") HttpStatusCode.OK to "<html>" else answer(path) }
+        assertEquals(BatchAlbumLookup.Step.Failed, lookup().lookUp(kindOfBlue()))
+        assertTrue(store.reviews.isEmpty())
+        answers = { path -> if (path == "/release/$mbid") HttpStatusCode.ServiceUnavailable to "busy" else answer(path) }
+        assertEquals(BatchAlbumLookup.Step.Unavailable, lookup().lookUp(kindOfBlue()))
+        assertTrue(store.reviews.isEmpty())
+    }
+
+    @Test fun aRequestedFolderJpgMustBeSavedToCountAsApplied() {
+        val ok = BatchReport(listOf(BatchReport.Entry(1, "t", FileOutcome.Written)))
+        assertFalse(BatchAlbumLookup.applied(ok, folderRequested = true, folderSaved = false))
+        assertTrue(BatchAlbumLookup.applied(ok, folderRequested = true, folderSaved = true))
+        assertTrue(BatchAlbumLookup.applied(ok, folderRequested = false, folderSaved = false))
+    }
+
+    @Test fun anAlbumSavedJustBeforeAKillIsCountedOnResume() = runTest {
+        val albums = (1..2).map(::album)
+        val run = started(albums.map { it.key() })
+        store.put(AlbumReview(albums[0].key(), "Album 1", "Artist", listOf(101L), ReviewStatus.Pending, runId = run.id))
+        store.put(AlbumReview(albums[1].key(), "Album 2", "Artist", listOf(102L), ReviewStatus.NoMatch, runId = "other"))
+        val end = lookup().run(run, albums.associateBy { it.key() })
+        assertEquals(1, end.found)
+        assertEquals(0, end.noMatch)
+        assertTrue(seen.isEmpty())
     }
 
     @Test fun minutesLeftRoundsUp() {

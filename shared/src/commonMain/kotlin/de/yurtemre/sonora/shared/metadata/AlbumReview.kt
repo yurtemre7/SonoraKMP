@@ -67,6 +67,8 @@ data class AlbumReview(
     val tracks: List<StoredTrack>? = null,
     val coverImageUrl: String? = null,
     val lookedUpAtMs: Long = 0,
+    /** The [AlbumLookupRun.id] that stored this row, so a resumed run counts it once. */
+    val runId: String? = null,
 ) {
     val best: StoredRelease? get() = choices.firstOrNull()
 
