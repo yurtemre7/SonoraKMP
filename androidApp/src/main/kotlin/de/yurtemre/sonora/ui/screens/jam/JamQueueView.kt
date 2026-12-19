@@ -29,7 +29,6 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -49,6 +48,8 @@ import de.yurtemre.sonora.shared.jam.JamSong
 import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.shared.repo.api.LibraryRepository
 import de.yurtemre.sonora.ui.components.SongRow
+import de.yurtemre.sonora.ui.components.rememberPickerSearch
+import de.yurtemre.sonora.shared.library.SearchMatcher
 import de.yurtemre.sonora.ui.components.displayTitle
 import de.yurtemre.sonora.ui.screens.nowplaying.AppThemedPopup
 import org.koin.compose.koinInject
@@ -160,10 +161,9 @@ private fun JamAddSongSheet(onDismiss: () -> Unit, onPick: (Song) -> Unit) {
     val library: LibraryRepository = koinInject()
     val songs by library.songs.collectAsStateWithLifecycle(emptyList())
     var query by rememberSaveable { mutableStateOf("") }
-    val shown = remember(songs, query) {
-        val q = query.trim()
-        if (q.isEmpty()) songs else songs.filter { it.title.contains(q, true) || it.artist.contains(q, true) || it.album.contains(q, true) }
-    }
+    // This phone's library through the Home search's matcher, off the main thread: most relevant first, then
+    // library order.
+    val shown = rememberPickerSearch(songs, query) { SearchMatcher.songs(it) }.orEmpty()
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding()) {
             Text(

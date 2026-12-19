@@ -24,8 +24,10 @@ import androidx.compose.ui.unit.dp
 import de.yurtemre.sonora.R
 import de.yurtemre.sonora.shared.alarm.AlarmSource
 import de.yurtemre.sonora.shared.library.AlbumGrouper
+import de.yurtemre.sonora.shared.library.SearchMatcher
 import de.yurtemre.sonora.shared.model.Playlist
 import de.yurtemre.sonora.shared.model.Song
+import de.yurtemre.sonora.ui.components.rememberPickerSearch
 
 /** Most rows shown at once: the search field narrows a long library down. */
 private const val MAX_ROWS = 100
@@ -40,26 +42,24 @@ internal fun AlarmSourcePicker(
     onDismiss: () -> Unit,
 ) {
     var query by remember { mutableStateOf("") }
-    val needle = query.trim().lowercase()
     val title = when (kind) {
         SourceKind.Playlist -> R.string.alarm_pick_playlist
         SourceKind.Album -> R.string.alarm_pick_album
         else -> R.string.alarm_pick_song
     }
-    // (primary text, secondary text, what to store)
-    val rows: List<Triple<String, String, AlarmSource>> = when (kind) {
-        SourceKind.Song -> remember(songs) { songs.sortedBy { it.titleLower } }
-            .filter { needle.isEmpty() || it.titleLower.contains(needle) || it.artist.lowercase().contains(needle) }
-            .take(MAX_ROWS)
-            .map { Triple(it.title, it.artist, AlarmSource.Song(it.id)) }
-        SourceKind.Playlist -> playlists
-            .filter { needle.isEmpty() || it.name.lowercase().contains(needle) }
-            .take(MAX_ROWS)
-            .map { Triple(it.name, "", AlarmSource.Playlist(it.id)) }
-        SourceKind.Album -> remember(songs) { AlbumGrouper.build(songs) }
-            .filter { needle.isEmpty() || it.name.lowercase().contains(needle) || it.artist.lowercase().contains(needle) }
-            .take(MAX_ROWS)
-            .map { Triple(it.name, it.artist, AlarmSource.Album(it.name, it.artist)) }
+    // (primary text, secondary text, what to store); null until the first search result. The Home search's matcher,
+    // folded and matched off the main thread: most relevant first, then by title (songs), in the playlists' order,
+    // or in album order.
+    val rows: List<Triple<String, String, AlarmSource>>? = when (kind) {
+        SourceKind.Song -> rememberPickerSearch(songs, query) { all -> SearchMatcher.songs(all.sortedBy { it.titleLower }) }
+            ?.take(MAX_ROWS)
+            ?.map { Triple(it.title, it.artist, AlarmSource.Song(it.id)) }
+        SourceKind.Playlist -> rememberPickerSearch(playlists, query) { SearchMatcher.playlists(it) }
+            ?.take(MAX_ROWS)
+            ?.map { Triple(it.name, "", AlarmSource.Playlist(it.id)) }
+        SourceKind.Album -> rememberPickerSearch(songs, query) { all -> SearchMatcher.albums(AlbumGrouper.build(all)) }
+            ?.take(MAX_ROWS)
+            ?.map { Triple(it.name, it.artist, AlarmSource.Album(it.name, it.artist)) }
         SourceKind.Default -> emptyList()
     }
 
@@ -75,14 +75,15 @@ internal fun AlarmSourcePicker(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                if (rows.isEmpty()) {
+                // Nothing while the library is still being folded, so "nothing found" never flashes.
+                if (rows != null && rows.isEmpty()) {
                     Text(
                         stringResource(R.string.alarm_pick_empty),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 16.dp),
                     )
-                } else {
+                } else if (rows != null) {
                     LazyColumn(Modifier.heightIn(max = 360.dp).padding(top = 8.dp)) {
                         items(rows, key = { it.third.toString() }) { (primary, secondary, source) ->
                             Column(Modifier.fillMaxWidth().clickable { onPick(source) }.padding(vertical = 10.dp)) {

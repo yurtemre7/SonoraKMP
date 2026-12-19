@@ -50,6 +50,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.yurtemre.sonora.R
 import de.yurtemre.sonora.shared.repo.api.LibraryRepository
 import de.yurtemre.sonora.ui.components.SongRow
+import de.yurtemre.sonora.ui.components.rememberPickerSearch
+import de.yurtemre.sonora.shared.library.SearchMatcher
 import org.koin.compose.koinInject
 
 /** Library picker for adding songs to a playlist; songs already in it are hidden. */
@@ -61,10 +63,12 @@ internal fun AddSongsSheet(existing: Set<Long>, onAdd: (List<Long>) -> Unit, onD
     var picked by remember { mutableStateOf(linkedSetOf<Long>()) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val focus = LocalFocusManager.current
-    val visible = remember(songs, query, existing) {
-        val q = query.trim().lowercase()
-        songs.filter { it.id !in existing && (q.isEmpty() || q in it.titleLower || q in it.artistLower || q in it.albumLower) }
+    // The Home search's matcher, off the main thread: most relevant first, then library order. Null until the first
+    // result, so the "no songs" line does not flash while the library is folded.
+    val shown = rememberPickerSearch(songs to existing, query) { (all, hidden) ->
+        SearchMatcher.songs(all.filter { it.id !in hidden })
     }
+    val visible = shown.orEmpty()
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(Modifier.fillMaxWidth()) {
             Text(
@@ -100,7 +104,7 @@ internal fun AddSongsSheet(existing: Set<Long>, onAdd: (List<Long>) -> Unit, onD
             )
             Spacer(Modifier.height(12.dp)) // breathing room between the search field and the list
             Box(Modifier.weight(1f, fill = false)) {
-                if (visible.isEmpty()) {
+                if (shown != null && shown.isEmpty()) {
                     Text(
                         stringResource(R.string.playlist_add_none),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
