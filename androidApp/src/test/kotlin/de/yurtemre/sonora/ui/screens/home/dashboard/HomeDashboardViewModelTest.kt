@@ -31,15 +31,18 @@ import kotlin.test.assertNull
 
 /**
  * State mapping of the Home dashboard sections (Dust off, Jump back in, time-of-day mix, favourites, playlists)
- * with fake repositories and a fixed clock. The view model computes on [Dispatchers.Default], so results are
- * awaited with a timeout instead of advancing virtual time.
+ * with fake repositories and a fixed clock. The view model's main and compute dispatcher is one
+ * [UnconfinedTestDispatcher], so every flow runs inline on the test thread (no real threads, no waiting); the timeout
+ * in [await] only turns a missing emission into a failure instead of a hang.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class HomeDashboardViewModelTest {
     private val day = 24L * 60 * 60 * 1000
     private val now = 1_800_000_000_000L
 
-    @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
+    private val dispatcher = UnconfinedTestDispatcher()
+
+    @Before fun setUp() = Dispatchers.setMain(dispatcher)
     @After fun tearDown() = Dispatchers.resetMain()
 
     private fun song(id: Long, title: String = "T$id", album: String = "Album $id", artist: String = "Artist") =
@@ -51,7 +54,7 @@ class HomeDashboardViewModelTest {
         favorites: Map<Long, Long> = emptyMap(),
         playlists: FakePlaylists = FakePlaylists(),
         clockMs: Long = now,
-    ) = HomeDashboardViewModel(FakeLibrary(songs), FakeStats(stats), Clock { clockMs }, playlists, FakeFavorites(favorites))
+    ) = HomeDashboardViewModel(FakeLibrary(songs), FakeStats(stats), Clock { clockMs }, playlists, FakeFavorites(favorites), compute = dispatcher)
 
     private fun <T> await(block: suspend () -> T): T = runBlocking { withTimeout(10_000) { block() } }
 

@@ -10,7 +10,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import de.yurtemre.sonora.playback.api.PlayerUiState
@@ -30,7 +32,7 @@ import org.robolectric.annotation.Config
  * only the distance decides.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], application = Application::class)
+@Config(sdk = [35], application = Application::class, qualifiers = "w360dp-h640dp-mdpi")
 class MiniPlayerDragTest {
     @get:Rule val compose = createComposeRule()
 
@@ -88,20 +90,52 @@ class MiniPlayerDragTest {
         }
     }
 
-    @Test fun aShortSwipeSnapsBackWithoutSkipping() {
+    /**
+     * A fast flick by [dx] dp: 48 dp in 32 ms is about 1500 dp/s, far over the 800 dp/s fling speed, while the travel
+     * after the touch slop stays under the 56 dp threshold, so only the velocity can make it skip.
+     */
+    private fun fling(dx: Float, start: TouchInjectionScope.() -> Offset) =
+        compose.onNodeWithTag(MINI).performTouchInput {
+            val from = start()
+            swipe(from, from + Offset(dx.dp.toPx(), 0f), durationMillis = 32)
+        }
+
+    @Test fun aShortFastFlingSkips() {
         content()
-        drag(-24f, 0f)
-        drag(24f, 0f)
+        fling(-48f) { Offset(width * 0.5f, centerY) }
+        compose.runOnIdle { assertEquals(1, next) }
+        fling(48f) { Offset(width * 0.1f, centerY) }
+        compose.runOnIdle { assertEquals(1, previous) }
+    }
+
+    /** Left edge of the song title, which moves with the swipe offset. */
+    private fun titleLeft(): Float = compose.onNodeWithText(song.title, useUnmergedTree = true).getBoundsInRoot().left.value
+
+    @Test fun aShortSwipeFollowsTheFingerThenSnapsBackWithoutSkipping() {
+        content()
+        val rest = titleLeft()
+        compose.onNodeWithTag(MINI).performTouchInput {
+            down(Offset(width * 0.4f, centerY))
+            moveBy(Offset(-12.dp.toPx(), 0f))
+            moveBy(Offset(-12.dp.toPx(), 0f)) // 24 dp in all: past the touch slop, short of the threshold
+        }
+        assertTrue("held at ${titleLeft()} from $rest", titleLeft() < rest - 4f) // follows the finger while held
+        compose.onNodeWithTag(MINI).performTouchInput { up() }
+        compose.waitForIdle() // the spring back runs on the test clock
+        assertEquals(rest, titleLeft(), 0.5f)
         compose.runOnIdle {
             assertEquals(0, next)
             assertEquals(0, previous)
         }
     }
 
-    @Test fun noSkipTowardsASideWithNothingThere() {
+    @Test fun noSkipTowardsASideWithNothingThereEvenWhenFlung() {
         content(hasNext = false, hasPrevious = false)
-        drag(-140f, 0f, start = { Offset(width * 0.6f, centerY) })
+        drag(-140f, 0f, start = { Offset(width * 0.6f, centerY) }) // damped by the rubber band
         drag(140f, 0f, start = { Offset(width * 0.1f, centerY) })
+        // flung fast: the velocity alone would skip (see aShortFastFlingSkips), so only the missing next/previous stops it
+        fling(-48f) { Offset(width * 0.5f, centerY) }
+        fling(48f) { Offset(width * 0.1f, centerY) }
         compose.runOnIdle {
             assertEquals(0, next)
             assertEquals(0, previous)

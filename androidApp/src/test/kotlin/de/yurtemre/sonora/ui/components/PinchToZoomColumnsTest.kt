@@ -34,7 +34,7 @@ import org.robolectric.annotation.Config
  * thresholds and are consumed; one finger scrolls and taps as if the modifier were not there.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], application = Application::class)
+@Config(sdk = [35], application = Application::class, qualifiers = "w360dp-h640dp-mdpi")
 class PinchToZoomColumnsTest {
     @get:Rule val compose = createComposeRule()
 

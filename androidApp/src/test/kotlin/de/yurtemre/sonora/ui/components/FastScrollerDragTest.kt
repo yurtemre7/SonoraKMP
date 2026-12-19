@@ -37,10 +37,11 @@ import org.robolectric.annotation.Config
 /**
  * Dragging the [FastScroller] thumb track: the list jumps with the finger, the section bubble shows only while
  * dragging, and the track reports the section it is on. The scroller appears once the list scrolls, so each test
- * scrolls first (its hide delay runs on the test clock, which waiting for idle does not skip).
+ * scrolls first (its hide delay runs on the test clock, which waiting for idle does not skip). The screen is pinned
+ * (360 x 640 dp, mdpi) so the track length and the item the list can scroll to do not depend on Robolectric defaults.
  */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], application = Application::class)
+@Config(sdk = [35], application = Application::class, qualifiers = "w360dp-h640dp-mdpi")
 class FastScrollerDragTest {
     @get:Rule val compose = createComposeRule()
     private val res = ApplicationProvider.getApplicationContext<Application>().resources
