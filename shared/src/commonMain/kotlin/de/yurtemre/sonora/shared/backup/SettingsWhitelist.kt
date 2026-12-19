@@ -67,6 +67,7 @@ object SettingsWhitelist {
     // `online_features_enabled` and the `online_feature_*` switches are absent on purpose: network access is a
     // per-device consent, so a restored backup must never turn online features on; every device starts with them off.
     // (`auto_check_updates`, the update check's own switch, predates this and stays whitelisted.)
+    // `album_lookup_mobile_data` (batch album lookup may use mobile data, D-118) is an online setting too: absent.
     // `remember_position_minutes` is absent too: per device, like the positions themselves (a separate local file).
     // `play_event_retention_months` is absent as well: the `play_events` table is not in backup v1, so neither is its setting.
     // Deliberately absent: native-only keys such as `skip_silence`, `fade_between_songs_seconds` and the Jam's

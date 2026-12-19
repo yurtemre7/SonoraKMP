@@ -191,4 +191,13 @@ class SettingsTest {
             assertEquals(false, it.autoCheckUpdates) // the update check keeps its existing key
         }
     }
+
+    @Test fun albumLookupMobileDataDefaultsOffAndIsNotBackedUp() = runBlocking {
+        val repo = newRepo()
+        assertEquals(false, repo.settings.first().albumLookupMobileData)
+        repo.setAlbumLookupMobileData(true)
+        assertEquals(true, repo.settings.first().albumLookupMobileData)
+        assertEquals(false, "album_lookup_mobile_data" in de.yurtemre.sonora.shared.backup.SettingsWhitelist.exportKeys)
+        assertEquals(false, "album_lookup_mobile_data" in de.yurtemre.sonora.shared.backup.SettingsWhitelist.parseKeys)
+    }
 }

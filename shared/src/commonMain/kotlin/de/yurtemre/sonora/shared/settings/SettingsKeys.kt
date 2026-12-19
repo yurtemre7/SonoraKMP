@@ -101,6 +101,9 @@ object SettingsKeys {
         if (feature == OnlineFeature.UpdateCheck) AUTO_CHECK_UPDATES
         else booleanPreferencesKey("online_feature_${feature.storageName}")
 
+    /** Batch album lookup may use mobile data (D-118). An online setting: like [ONLINE_FEATURES_ENABLED], not in backups. */
+    val ALBUM_LOOKUP_MOBILE_DATA = booleanPreferencesKey("album_lookup_mobile_data")
+
     /** Legacy (≤ 1.28) boolean; read only to migrate to [UPDATE_CHANNEL]. */
     val INCLUDE_PRERELEASES = booleanPreferencesKey("include_prereleases")
     val SONG_SORT_BY = stringPreferencesKey("song_sort_by")
