@@ -1,5 +1,8 @@
 package de.yurtemre.sonora.ui.screens.settings.library
 
+import android.content.ActivityNotFoundException
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -16,10 +19,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -28,6 +33,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import de.yurtemre.sonora.R
 import de.yurtemre.sonora.lookup.AlbumLookupController
+import de.yurtemre.sonora.permissions.MediaPermissions
 import de.yurtemre.sonora.shared.library.AlbumGrouper
 import de.yurtemre.sonora.shared.metadata.AlbumLookupRun
 import de.yurtemre.sonora.shared.metadata.BatchAlbumLookup
@@ -65,18 +71,53 @@ fun SettingsAlbumLookupRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = 
     val reviews by controller.reviews.collectAsStateWithLifecycle()
     val waiting by controller.waiting.collectAsStateWithLifecycle(false)
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     var includeAll by rememberSaveable { mutableStateOf(false) }
     val lookupAllowed = settings.allowsOnline(OnlineFeature.MetadataLookup)
     val coverAllowed = settings.allowsOnline(OnlineFeature.CoverArt)
     val candidates by produceState<List<AlbumGroup>?>(null, songs, includeAll, reviews) {
         value = withContext(Dispatchers.Default) {
-            BatchAlbumLookup.candidates(AlbumGrouper.build(songs), includeAll, reviews.map { it.key }.toSet())
+            BatchAlbumLookup.candidates(AlbumGrouper.build(songs), includeAll, reviews)
         }
     }
     val openReviews = reviews.count { it.open }
     val current = run
 
+    // Android 13+: the progress notification needs POST_NOTIFICATIONS, asked on Start (best effort, like Device sync).
+    // Denied: the run still starts, and the page says progress only shows here.
+    var notificationsDenied by rememberSaveable { mutableStateOf(false) }
+    var pendingQueue by remember { mutableStateOf<List<String>?>(null) }
+    val notificationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        notificationsDenied = !granted
+        pendingQueue?.let { q -> scope.launch { controller.start(q) } }
+        pendingQueue = null
+    }
+
+    fun startWithNotifications(queue: List<String>) {
+        val permission = MediaPermissions.notifications
+        if (permission == null || MediaPermissions.hasNotifications(context)) {
+            notificationsDenied = false
+            scope.launch { controller.start(queue) }
+            return
+        }
+        pendingQueue = queue
+        try {
+            notificationLauncher.launch(permission)
+        } catch (_: ActivityNotFoundException) {
+            pendingQueue = null
+            notificationsDenied = true
+            scope.launch { controller.start(queue) }
+        }
+    }
+
     SettingsScaffold(stringResource(R.string.album_batch_title), onBack) {
+        // A run that is going keeps its progress and Stop, also while a switch is off.
+        if (current != null && current.active) {
+            item(key = "progress") { RunProgress(current, waiting, settings.albumLookupMobileData) { scope.launch { controller.stop() } } }
+        }
+        if (notificationsDenied && current?.active == true) {
+            item(key = "no_notifications") { SettingsNote(stringResource(R.string.album_batch_notifications_off)) }
+        }
         if (!lookupAllowed) {
             item(key = "off") { SettingsNote(stringResource(R.string.album_batch_online_off)) }
             item(key = "open_online") {
@@ -87,9 +128,7 @@ fun SettingsAlbumLookupRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = 
             }
         } else {
             item(key = "privacy") { SettingsNote(stringResource(R.string.album_batch_privacy)) }
-            if (current != null && current.active) {
-                item(key = "progress") { RunProgress(current, waiting, settings.albumLookupMobileData) { scope.launch { controller.stop() } } }
-            } else {
+            if (current == null || !current.active) {
                 item(key = "start") {
                     val count = candidates
                     SettingsRow(
@@ -103,7 +142,7 @@ fun SettingsAlbumLookupRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = 
                         },
                         trailing = {
                             Button(
-                                onClick = { count?.let { list -> scope.launch { controller.start(list.map { it.key() }) } } },
+                                onClick = { count?.let { list -> startWithNotifications(list.map { it.key() }) } },
                                 enabled = !count.isNullOrEmpty(),
                                 modifier = Modifier.testTag("album_batch_start"),
                             ) { Text(stringResource(R.string.album_batch_start)) }

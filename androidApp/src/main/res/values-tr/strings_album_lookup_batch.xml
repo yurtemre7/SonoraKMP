@@ -4,6 +4,7 @@
     <string name="album_batch_settings_sub">Eksik yılları, kapakları ve albüm sanatçılarını MusicBrainz\'te bul</string>
     <string name="album_batch_online_off">Çevrimiçi özellikler ve Meta veri araması gerekir. Bunları açana kadar hiçbir şey gönderilmez.</string>
     <string name="album_batch_open_settings">Çevrimiçi özellikleri aç</string>
+    <string name="album_batch_notifications_off">Bildirimler kapalı, bu yüzden ilerleme yalnızca bu sayfada görünür.</string>
     <string name="album_batch_cover_off">Kapak resmi kapalı, bu yüzden kapak aranmaz.</string>
     <plurals name="album_batch_candidates">
         <item quantity="one">%1$d albümde yıl, kapak veya albüm sanatçısı eksik</item>

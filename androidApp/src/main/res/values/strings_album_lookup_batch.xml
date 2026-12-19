@@ -4,6 +4,7 @@
     <string name="album_batch_settings_sub">Find missing years, covers and album artists on MusicBrainz</string>
     <string name="album_batch_online_off">Needs Online features and Metadata lookup. Nothing is sent until you turn them on.</string>
     <string name="album_batch_open_settings">Open Online features</string>
+    <string name="album_batch_notifications_off">Notifications are off, so the progress only shows on this page.</string>
     <string name="album_batch_cover_off">Cover art is off, so no covers are looked up.</string>
     <plurals name="album_batch_candidates">
         <item quantity="one">%1$d album misses a year, a cover or an album artist</item>

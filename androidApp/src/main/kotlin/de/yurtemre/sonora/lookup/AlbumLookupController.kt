@@ -10,14 +10,18 @@ import de.yurtemre.sonora.shared.metadata.ReviewStatus
 import de.yurtemre.sonora.shared.metadata.RunEnd
 import de.yurtemre.sonora.shared.metadata.setStatus
 import de.yurtemre.sonora.shared.settings.SettingsRepository
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.UUID
 
 /**
  * The batch album lookup's app side (D-118): starts and stops the run the owner asked for, and holds the live run and
@@ -29,6 +33,9 @@ class AlbumLookupController(
     private val store: AlbumReviewStore,
     private val settings: SettingsRepository,
 ) {
+    /** App-level scope: a write the owner confirmed is recorded even if the screen that asked has gone. */
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     private val _run = MutableStateFlow(store.run())
     val run: StateFlow<AlbumLookupRun?> = _run.asStateFlow()
 
@@ -52,7 +59,7 @@ class AlbumLookupController(
     /** Starts a run over [queue] (album keys); ignored while one is going. */
     suspend fun start(queue: List<String>) = withContext(Dispatchers.IO) {
         if (store.run()?.active == true || queue.isEmpty()) return@withContext
-        val run = AlbumLookupRun(queue)
+        val run = AlbumLookupRun(queue, id = UUID.randomUUID().toString())
         store.saveRun(run)
         publish(run)
         AlbumLookupScheduling.enqueue(context, settings.settings.first().albumLookupMobileData)
@@ -84,9 +91,11 @@ class AlbumLookupController(
     }
 
     /** Called only after the batch tag sheet wrote the album successfully (see `BatchAlbumLookup.applied`). */
-    suspend fun markApplied(key: String) = withContext(Dispatchers.IO) {
-        store.setStatus(key, ReviewStatus.Applied)
-        refreshReviews()
+    fun markApplied(key: String) {
+        scope.launch {
+            store.setStatus(key, ReviewStatus.Applied)
+            refreshReviews()
+        }
     }
 
     /** *Look up again*: forgets the stored result and looks the album up in a new run (only while none is going). */

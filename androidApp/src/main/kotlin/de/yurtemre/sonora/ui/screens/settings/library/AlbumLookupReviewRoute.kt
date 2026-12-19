@@ -153,7 +153,9 @@ fun AlbumLookupReviewRoute(onBack: () -> Unit) {
             prefill = prefill,
             onDismiss = { apply = null },
             onWritten = { report, folderSaved ->
-                if (BatchAlbumLookup.applied(report, folderSaved)) scope.launch { controller.markApplied(target.review.key) }
+                if (BatchAlbumLookup.applied(report, folderRequested = prefill.folder != null, folderSaved = folderSaved)) {
+                    controller.markApplied(target.review.key)
+                }
             },
         )
     }

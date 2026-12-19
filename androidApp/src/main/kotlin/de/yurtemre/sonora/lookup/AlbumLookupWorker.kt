@@ -9,6 +9,8 @@ import de.yurtemre.sonora.shared.metadata.AlbumLookupRun
 import de.yurtemre.sonora.shared.metadata.AlbumReviewStore
 import de.yurtemre.sonora.shared.metadata.BatchAlbumLookup
 import de.yurtemre.sonora.shared.metadata.RunEnd
+import de.yurtemre.sonora.shared.net.OnlineFeature
+import de.yurtemre.sonora.shared.net.allowsOnline
 import de.yurtemre.sonora.shared.repo.api.LibraryRepository
 import de.yurtemre.sonora.shared.settings.SettingsRepository
 import kotlinx.coroutines.CancellationException
@@ -33,9 +35,12 @@ class AlbumLookupWorker(context: Context, params: WorkerParameters) : CoroutineW
         val koin = GlobalContext.getOrNull() ?: return Result.success()
         val store = koin.get<AlbumReviewStore>()
         val controller = koin.get<AlbumLookupController>()
+        val settings = koin.get<SettingsRepository>()
         val start = store.run()?.takeIf { it.active } ?: return Result.success()
         val ctx = applicationContext
-        val mobileData = koin.get<SettingsRepository>().settings.first().albumLookupMobileData
+        val mobileData = settings.settings.first().albumLookupMobileData
+        // A switch turned off while the job waited ends the run, so it never resumes by itself when it comes back on.
+        if (endIfGateOff(settings, store, controller, start)) return Result.success()
         val inForeground = foreground(start)
         try {
             val songs = koin.get<LibraryRepository>().songs.first()
@@ -43,11 +48,15 @@ class AlbumLookupWorker(context: Context, params: WorkerParameters) : CoroutineW
             val end = withContext(Dispatchers.IO) {
                 koin.get<BatchAlbumLookup>().run(start, albums, shouldStop = { isStopped }) { s ->
                     controller.publish(s)
-                    if (s.active) showProgress(s, inForeground)
+                    if (s.active && s.id == start.id) showProgress(s, inForeground)
                 }
             }
             controller.publish(end)
+            // Stopped, or replaced by a newer Start: that run's own job takes over.
+            if (end.id != start.id) return Result.success()
             if (end.active) {
+                // Host paused, throttling or no network (or the job is being stopped): the cursor stayed on the album.
+                if (!isStopped && endIfGateOff(settings, store, controller, end)) return Result.success()
                 AlbumLookupNotifier.showWaiting(ctx, mobileData)
                 return Result.retry()
             }
@@ -56,9 +65,22 @@ class AlbumLookupWorker(context: Context, params: WorkerParameters) : CoroutineW
             return Result.success()
         } catch (e: CancellationException) {
             // Stopped by WorkManager (network lost, time limit): it runs again once the constraint holds.
-            if (store.run()?.active == true) AlbumLookupNotifier.showWaiting(ctx, mobileData)
+            if (store.run()?.let { it.active && it.id == start.id } == true) AlbumLookupNotifier.showWaiting(ctx, mobileData)
             throw e
         }
+    }
+
+    private suspend fun endIfGateOff(
+        settings: SettingsRepository,
+        store: AlbumReviewStore,
+        controller: AlbumLookupController,
+        run: AlbumLookupRun,
+    ): Boolean {
+        if (settings.settings.first().allowsOnline(OnlineFeature.MetadataLookup)) return false
+        store.saveRunIfCurrent(run.copy(end = RunEnd.Disabled))
+        controller.publish(store.run())
+        AlbumLookupNotifier.cancel(applicationContext)
+        return true
     }
 
     /** False when a foreground service may not start now (API 31+ from the background): it then runs as normal work. */

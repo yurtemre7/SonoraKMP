@@ -26,7 +26,8 @@ object AlbumLookupScheduling {
         val request = OneTimeWorkRequestBuilder<AlbumLookupWorker>()
             .setConstraints(Constraints.Builder().setRequiredNetworkType(networkType(mobileData)).build())
             .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
-            .setBackoffCriteria(BackoffPolicy.LINEAR, 30, TimeUnit.SECONDS)
+            // A paused or throttling host (or no answer) retries later, waiting longer each time.
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 1, TimeUnit.MINUTES)
             .build()
         WorkManager.getInstance(context).enqueueUniqueWork(UNIQUE, ExistingWorkPolicy.REPLACE, request)
     }

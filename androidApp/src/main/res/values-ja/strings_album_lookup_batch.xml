@@ -4,6 +4,7 @@
     <string name="album_batch_settings_sub">足りない年、カバー、アルバムアーティストをMusicBrainzで探します</string>
     <string name="album_batch_online_off">オンライン機能とメタデータの検索が必要です。オンにするまで何も送信されません。</string>
     <string name="album_batch_open_settings">オンライン機能を開く</string>
+    <string name="album_batch_notifications_off">通知がオフのため、進行状況はこのページにのみ表示されます。</string>
     <string name="album_batch_cover_off">カバーアートがオフのため、カバーは検索しません。</string>
     <plurals name="album_batch_candidates">
         <item quantity="other">年、カバー、アルバムアーティストのいずれかがないアルバムが%1$d件あります</item>
