@@ -17,6 +17,7 @@ import de.yurtemre.sonora.shared.repo.api.LinerNoteRepository
 import de.yurtemre.sonora.shared.repo.api.RatingsRepository
 import de.yurtemre.sonora.shared.repo.api.SmartPlaylistRepository
 import de.yurtemre.sonora.shared.repo.api.StatsRepository
+import de.yurtemre.sonora.shared.scan.LyricsFiles
 import de.yurtemre.sonora.shared.settings.PlaybackStateStore
 import de.yurtemre.sonora.shared.settings.SettingsRepository
 import de.yurtemre.sonora.widget.WidgetRenderer
@@ -65,6 +66,10 @@ class AppWiper(
             AlarmScheduler.wipe(app) // alarms file + the armed system alarm
             File(app.filesDir, "playlist_covers").deleteRecursively()
             File(app.filesDir, "embedded_art").deleteRecursively()
+            // Lyrics kept in the app: fetched LRCLIB copies, hidden-lyrics marks and the has_lyrics facts cache.
+            File(app.filesDir, LyricsFiles.FETCHED_DIR).deleteRecursively()
+            File(app.filesDir, LyricsFiles.HIDDEN).delete()
+            File(app.filesDir, LyricsFiles.FLAGS).delete()
             app.cacheDir.listFiles()?.forEach { it.deleteRecursively() }
             SingletonImageLoader.get(app).let { loader ->
                 loader.memoryCache?.clear()

@@ -25,7 +25,7 @@ this plan is how we get there. Conventions from the spec apply (`S/`, `SA/`, `A/
 - **Allowed file types (exact, lowercase extension):** audio = `DirectoryScanner.AUDIO_EXTS`
   (`mp3 m4a mp4 aac flac ogg opus wav wma amr 3gp ts mkv mid midi`); lyrics = `lrc txt` (only when a sibling audio
   file with the same base name exists on the sender); images = `jpg jpeg png webp` (only names in
-  `AndroidLibraryScanner.FOLDER_COVER_NAMES` ∪ `DirectoryScanner.COVER_NAMES`, case-insensitive).
+  `ArtworkPolicy.isFolderArtName`, case-insensitive).
 - **Device-specific settings never synced (exact stored keys):** `scan_folder_path`, `scan_folder_uri`, `volume`,
   `onboarding_completed`, `last_update_check_ms`, `update_rate_limit_reset_ms`, `last_sync_timestamp`,
   `last_sync_duration_ms`, `postpone_sync_until`, `colorless_artwork_paths`, every `last_played_*` key,
