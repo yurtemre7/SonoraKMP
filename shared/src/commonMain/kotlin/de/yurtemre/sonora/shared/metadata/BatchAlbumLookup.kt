@@ -126,7 +126,8 @@ class BatchAlbumLookup(
      * Works through [run] from its cursor, one album at a time, saving each result and then the advanced cursor (an
      * album stored just before a kill is skipped on resume because it is already in the list). Albums that left the
      * library or are already in the review list are skipped without a request. [onProgress] gets every saved state.
-     * Stops early, still active, when [shouldStop] says so; cancellation leaves the last saved state as it was.
+     * Stops early, still active, when [shouldStop] says so; cancellation leaves the last saved state as it was. A run
+     * the owner stopped meanwhile (the stored run has ended) is never overwritten.
      */
     suspend fun run(
         start: AlbumLookupRun,
@@ -138,6 +139,7 @@ class BatchAlbumLookup(
         if (!s.active) return s
         while (s.position < s.queue.size) {
             if (shouldStop()) return s
+            stoppedElsewhere()?.let { return it }
             val key = s.queue[s.position]
             val album = albums[key]
             if (album != null && store.get(key) == null) {
@@ -151,27 +153,27 @@ class BatchAlbumLookup(
                         s = s.copy(failed = s.failed + 1, failedInARow = s.failedInARow + 1)
                         if (s.failedInARow >= MAX_FAILURES_IN_A_ROW) {
                             s = s.copy(position = s.position + 1, end = RunEnd.Failed)
-                            store.saveRun(s)
-                            onProgress(s)
-                            return s
+                            return save(s, onProgress)
                         }
                     }
                     Step.Disabled -> {
-                        s = s.copy(end = RunEnd.Disabled)
-                        store.saveRun(s)
-                        onProgress(s)
-                        return s
+                        return save(s.copy(end = RunEnd.Disabled), onProgress)
                     }
                 }
             }
-            s = s.copy(position = s.position + 1)
-            store.saveRun(s)
-            onProgress(s)
+            s = save(s.copy(position = s.position + 1), onProgress)
+            if (!s.active) return s
         }
-        s = s.copy(end = RunEnd.Finished)
-        store.saveRun(s)
-        onProgress(s)
-        return s
+        return save(s.copy(end = RunEnd.Finished), onProgress)
+    }
+
+    /** The stored run when the owner stopped it while an album was in flight; a stop always wins. */
+    private fun stoppedElsewhere(): AlbumLookupRun? = store.run()?.takeIf { !it.active }
+
+    private fun save(s: AlbumLookupRun, onProgress: (AlbumLookupRun) -> Unit): AlbumLookupRun {
+        val saved = stoppedElsewhere() ?: s.also { store.saveRun(it) }
+        onProgress(saved)
+        return saved
     }
 
     companion object {

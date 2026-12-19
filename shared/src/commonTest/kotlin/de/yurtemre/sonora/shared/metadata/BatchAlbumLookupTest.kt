@@ -249,6 +249,21 @@ class BatchAlbumLookupTest {
         assertTrue(store.reviews.isEmpty())
     }
 
+    @Test fun aStopDuringAnAlbumIsNotOverwrittenByTheLoop() = runTest {
+        val albums = (1..3).map(::album)
+        val start = AlbumLookupRun(albums.map { it.key() })
+        store.saveRun(start)
+        answers = { path ->
+            // The owner taps Stop while the first album's search is in flight.
+            store.saveRun(start.copy(end = RunEnd.Stopped))
+            answer(path)
+        }
+        val end = lookup().run(start, albums.associateBy { it.key() })
+        assertEquals(RunEnd.Stopped, end.end)
+        assertEquals(RunEnd.Stopped, store.savedRun!!.end)
+        assertEquals(1, seen.count { it.path == "/ws/2/release" })
+    }
+
     @Test fun anEndedRunDoesNothing() = runTest {
         val end = lookup().run(AlbumLookupRun(listOf(album(1).key()), end = RunEnd.Stopped), mapOf(album(1).key() to album(1)))
         assertEquals(RunEnd.Stopped, end.end)

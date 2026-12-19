@@ -31,6 +31,9 @@ import de.yurtemre.sonora.shared.scan.FileByteSource
 import de.yurtemre.sonora.shared.scan.SeedColorExtractor
 import de.yurtemre.sonora.shared.scan.TreeCueSheetSource
 import de.yurtemre.sonora.shared.lyrics.LrclibClient
+import de.yurtemre.sonora.shared.metadata.AlbumReviewStore
+import de.yurtemre.sonora.shared.metadata.BatchAlbumLookup
+import de.yurtemre.sonora.shared.metadata.FileAlbumReviewStore
 import de.yurtemre.sonora.shared.metadata.MusicBrainzClient
 import de.yurtemre.sonora.shared.net.OnlineClient
 import de.yurtemre.sonora.shared.scan.FetchedLyricsStore
@@ -97,6 +100,9 @@ val sharedModule = module {
 
     single { LrclibClient(get()) }
     single { MusicBrainzClient(get()) }
+    // Batch album lookup (D-118): review list and run cursor in app-private storage, not in backups.
+    single<AlbumReviewStore> { FileAlbumReviewStore(File(get<Context>().filesDir, FileAlbumReviewStore.DIR)) }
+    single { BatchAlbumLookup(get(), get(), get()) }
     // LRCLIB lyrics live in app-private storage, never next to the music.
     single { FetchedLyricsStore(File(get<Context>().filesDir, LyricsFiles.FETCHED_DIR)) }
 
