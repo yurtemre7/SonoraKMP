@@ -58,14 +58,15 @@ import org.koin.compose.koinInject
 @Composable
 internal fun AddSongsSheet(existing: Set<Long>, onAdd: (List<Long>) -> Unit, onDismiss: () -> Unit) {
     val library: LibraryRepository = koinInject()
-    val songs by library.songs.collectAsStateWithLifecycle(initialValue = emptyList())
+    // Null until Room emits, so the "no songs" line does not flash before the library is loaded.
+    val songs by library.songs.collectAsStateWithLifecycle(initialValue = null)
     var query by rememberSaveable { mutableStateOf("") }
     var picked by remember { mutableStateOf(linkedSetOf<Long>()) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val focus = LocalFocusManager.current
     // The Home search's matcher, off the main thread: most relevant first, then library order. Null until the first
     // result, so the "no songs" line does not flash while the library is folded.
-    val shown = rememberPickerSearch(songs to existing, query) { (all, hidden) ->
+    val shown = rememberPickerSearch(songs?.let { it to existing }, query) { (all, hidden) ->
         SearchMatcher.songs(all.filter { it.id !in hidden })
     }
     val visible = shown.orEmpty()

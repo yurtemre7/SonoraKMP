@@ -16,6 +16,7 @@ import de.yurtemre.sonora.shared.library.cue.CueVirtualSongs
 import de.yurtemre.sonora.shared.library.ArtistGrouper
 import de.yurtemre.sonora.shared.library.SplitRules
 import de.yurtemre.sonora.shared.library.LibrarySearchIndex
+import de.yurtemre.sonora.shared.library.searchIndexes
 import de.yurtemre.sonora.shared.library.shareHot
 import de.yurtemre.sonora.shared.library.TagEdit
 import de.yurtemre.sonora.shared.model.AlbumGroup
@@ -118,7 +119,8 @@ class LibraryRepositoryImpl(
     val albums: Flow<List<AlbumGroup>> = combine(songs, SplitRules.artist) { s, _ -> AlbumGrouper.build(s) }
     val artists: Flow<List<ArtistGroup>> =
         combine(songs, artistImages, SplitRules.artist) { s, img, _ -> ArtistGrouper.build(s, AlbumGrouper.build(s), img) }
-    val searchIndex: Flow<LibrarySearchIndex> = songs.map { LibrarySearchIndex(it) }
+    /** One index for the Home search and the library tabs, folded on [Dispatchers.Default] (LIB-13). */
+    override val searchIndex: SharedFlow<LibrarySearchIndex> = songs.searchIndexes().flowOn(Dispatchers.Default).shareHot(scope)
 
     init {
         // D-20: patch rows when background art extraction finishes.

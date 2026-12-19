@@ -4,6 +4,8 @@ import de.yurtemre.sonora.shared.model.AlbumGroup
 import de.yurtemre.sonora.shared.model.ArtistGroup
 import de.yurtemre.sonora.shared.model.Playlist
 import de.yurtemre.sonora.shared.model.Song
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
 /**
  * The one search matcher (LIB-13) behind the Home search, the library tabs and every picker, so a query finds the
@@ -11,11 +13,10 @@ import de.yurtemre.sonora.shared.model.Song
  * some field ignoring case, accents, kana type and punctuation, ranked by relevance.
  *
  * [items] are folded once, when the matcher is built (do that off the main thread for a whole library); [search]
- * then only compares. Not thread-safe to build concurrently, but [search] only reads and may be called from any
- * thread once built.
+ * then only compares. Immutable once built: [search] only reads and may be called from any thread.
  */
-class SearchMatcher<T>(val items: List<T>, target: (T) -> SearchTarget) {
-    private val targets: List<SearchTarget> = items.map(target)
+class SearchMatcher<T> private constructor(val items: List<T>, private val targets: List<SearchTarget>) {
+    constructor(items: List<T>, target: (T) -> SearchTarget) : this(items, items.map(target))
 
     /**
      * Every item for a blank [query]; otherwise the matches, most relevant first, equally relevant ones in the order
@@ -23,16 +24,32 @@ class SearchMatcher<T>(val items: List<T>, target: (T) -> SearchTarget) {
      */
     fun search(query: String): List<T> = search(SearchQuery.parse(query))
 
-    /** As [search], with a query parsed once by [SearchQuery.parse] (null = blank). */
-    fun search(query: SearchQuery?): List<T> {
+    /**
+     * As [search], with a query parsed once by [SearchQuery.parse] (null = blank). [ensureActive] is called every
+     * few hundred items so a superseded search can stop early (pass the coroutine's `ensureActive`).
+     */
+    fun search(query: SearchQuery?, ensureActive: () -> Unit = {}): List<T> {
         if (query == null) return items
-        val hits = ArrayList<Pair<T, Int>>()
-        for (i in items.indices) {
+        val n = items.size
+        val hits = IntArray(n)
+        val scores = IntArray(n)
+        var count = 0
+        var max = 0
+        for (i in 0 until n) {
+            if (i and CANCEL_CHECK_MASK == 0) ensureActive()
             val score = targets[i].score(query)
-            if (score > 0) hits += items[i] to score
+            if (score > 0) {
+                hits[count] = i; scores[count] = score; count++
+                if (score > max) max = score
+            }
         }
-        // sortedByDescending is stable, so ties keep the input order.
-        return hits.sortedByDescending { it.second }.map { it.first }
+        return rankByScore(count, scores, max) { items[hits[it]] }
+    }
+
+    /** As [search], stopping with a CancellationException as soon as the calling coroutine is cancelled. */
+    suspend fun searchCancellable(query: String): List<T> {
+        val ctx = currentCoroutineContext()
+        return search(SearchQuery.parse(query)) { ctx.ensureActive() }
     }
 
     companion object {
@@ -41,14 +58,72 @@ class SearchMatcher<T>(val items: List<T>, target: (T) -> SearchTarget) {
         fun albums(albums: List<AlbumGroup>): SearchMatcher<AlbumGroup> = SearchMatcher(albums, SearchTarget::album)
         fun artists(artists: List<ArtistGroup>): SearchMatcher<ArtistGroup> = SearchMatcher(artists, SearchTarget::artist)
         fun playlists(playlists: List<Playlist>): SearchMatcher<Playlist> = SearchMatcher(playlists, SearchTarget::playlist)
+
+        internal fun <T> of(items: List<T>, targets: List<SearchTarget>): SearchMatcher<T> = SearchMatcher(items, targets)
     }
+}
+
+/**
+ * Builds [SearchMatcher]s for lists that are rebuilt often (album and artist groups after every library change)
+ * and reuses the folded target of every item whose [key] was seen in the previous build, so only new or changed
+ * items are folded. [key] must cover everything [fold] reads. Not thread-safe: build from one coroutine at a time.
+ */
+class SearchTargetCache<T>(private val key: (T) -> Any, private val fold: (T) -> SearchTarget) {
+    private var previous = HashMap<Any, SearchTarget>()
+
+    fun matcher(items: List<T>, ensureActive: () -> Unit = {}): SearchMatcher<T> {
+        val next = HashMap<Any, SearchTarget>(items.size * 2)
+        val targets = ArrayList<SearchTarget>(items.size)
+        for ((i, item) in items.withIndex()) {
+            if (i and CANCEL_CHECK_MASK == 0) ensureActive()
+            val k = key(item)
+            val t = next[k] ?: previous[k] ?: fold(item)
+            next[k] = t
+            targets += t
+        }
+        previous = next
+        return SearchMatcher.of(items, targets)
+    }
+
+    companion object {
+        /** Albums keyed by the exact name and artist text the album target folds. */
+        fun albums(): SearchTargetCache<AlbumGroup> = SearchTargetCache({ it.name to it.artist }, SearchTarget::album)
+        fun artists(): SearchTargetCache<ArtistGroup> = SearchTargetCache({ it.name }, SearchTarget::artist)
+    }
+}
+
+/** Search loops check for cancellation once every this many + 1 items. */
+internal const val CANCEL_CHECK_MASK = 511
+
+/** Above this score (an absurdly long query) [rankByScore] sorts instead of bucketing. */
+private const val MAX_BUCKET_SCORE = 4096
+
+/**
+ * The [count] hits ordered by descending [scores], equal scores keeping their hit order (a stable counting sort, no
+ * comparisons, no boxing); [item] maps a hit number to its item.
+ */
+internal inline fun <T> rankByScore(count: Int, scores: IntArray, maxScore: Int, item: (Int) -> T): List<T> {
+    if (count == 0) return emptyList()
+    val out = arrayOfNulls<Any?>(count)
+    if (maxScore > MAX_BUCKET_SCORE) {
+        val order = (0 until count).sortedByDescending { scores[it] }
+        for (i in 0 until count) out[i] = item(order[i])
+    } else {
+        // Bucket b holds score maxScore - b, so higher scores come first; starts[b] is the next free slot of bucket b.
+        val starts = IntArray(maxScore + 2)
+        for (i in 0 until count) starts[maxScore - scores[i] + 1]++
+        for (b in 1 until starts.size) starts[b] += starts[b - 1]
+        for (i in 0 until count) out[starts[maxScore - scores[i]]++] = item(i)
+    }
+    @Suppress("UNCHECKED_CAST")
+    return out.asList() as List<T>
 }
 
 /**
  * A searchable value: folded text, the same text without punctuation/spaces, which squashed offsets begin a word,
  * and its ranking weight. [wholeWordsOnly] fields (genre) match only as a whole field or at a word start.
  */
-class SearchField(raw: String, val weight: Int, val wholeWordsOnly: Boolean = false) {
+internal class SearchField(raw: String, val weight: Int, val wholeWordsOnly: Boolean = false) {
     internal val text = normalizeForSearch(raw)
     internal val squashed: String
     internal val wordStarts: BooleanArray
@@ -75,18 +150,24 @@ class SearchField(raw: String, val weight: Int, val wholeWordsOnly: Boolean = fa
     }
 }
 
-/** One item's searchable fields, folded once; a four-digit term may also match [year]. */
-class SearchTarget(val fields: List<SearchField>, val year: Int? = null) {
+/**
+ * One item's searchable fields, folded once; a four-digit term may also match [year]. Built by the factories in the
+ * companion ([song], [album], …).
+ */
+class SearchTarget internal constructor(internal val fields: List<SearchField>, val year: Int? = null) {
     /**
      * 0 = some term matched no field; otherwise the summed best field score of every term, plus a bonus for the best
      * field that equals or starts with the whole (multi-term) query.
      */
     fun score(query: SearchQuery): Int {
+        // Index loops: this runs per item per keystroke, and list iterators would allocate.
+        val terms = query.terms
         var total = 0
-        for (t in query.terms) {
+        for (ti in terms.indices) {
+            val t = terms[ti]
             var best = 0
-            for (f in fields) {
-                val s = termScore(t, f)
+            for (fi in fields.indices) {
+                val s = termScore(t, fields[fi])
                 if (s > best) best = s
             }
             if (best == 0 && year != null && t.text.length == 4 && t.text == year.toString()) best = YEAR_SCORE
@@ -95,7 +176,8 @@ class SearchTarget(val fields: List<SearchField>, val year: Int? = null) {
         }
         val phrase = query.phrase ?: return total
         var bonus = 0
-        for (f in fields) {
+        for (fi in fields.indices) {
+            val f = fields[fi]
             val b = when {
                 f.text == phrase.text || (phrase.squashed.isNotEmpty() && f.squashed == phrase.squashed) -> PHRASE_EQUAL
                 f.text.startsWith(phrase.text) || (phrase.squashed.isNotEmpty() && f.squashed.startsWith(phrase.squashed)) -> PHRASE_PREFIX

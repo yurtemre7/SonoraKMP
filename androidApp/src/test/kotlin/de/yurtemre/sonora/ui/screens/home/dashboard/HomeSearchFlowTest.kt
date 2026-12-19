@@ -1,5 +1,6 @@
 package de.yurtemre.sonora.ui.screens.home.dashboard
 
+import de.yurtemre.sonora.shared.library.LibrarySearchIndex
 import de.yurtemre.sonora.shared.model.Song
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,7 +23,7 @@ class HomeSearchFlowTest {
     @Test fun blankQueryListsEverySongImmediately() = runTest {
         var latest: List<Song> = emptyList()
         val job = launch {
-            searchResultsFlow(flowOf(songs), MutableStateFlow(""), MutableStateFlow(true)).collect { latest = it }
+            searchResultsFlow(flowOf(LibrarySearchIndex(songs)), MutableStateFlow(""), MutableStateFlow(true)).collect { latest = it?.songs.orEmpty() }
         }
         runCurrent()
         assertEquals(3, latest.size)
@@ -33,7 +34,7 @@ class HomeSearchFlowTest {
         val query = MutableStateFlow("")
         var latest: List<Song> = emptyList()
         val job = launch {
-            searchResultsFlow(flowOf(songs), query, MutableStateFlow(true)).collect { latest = it }
+            searchResultsFlow(flowOf(LibrarySearchIndex(songs)), query, MutableStateFlow(true)).collect { latest = it?.songs.orEmpty() }
         }
         runCurrent()
         query.value = "beta"
@@ -50,7 +51,7 @@ class HomeSearchFlowTest {
         val query = MutableStateFlow("")
         val seen = mutableListOf<List<Long>>()
         val job = launch {
-            searchResultsFlow(flowOf(songs), query, MutableStateFlow(true)).collect { seen += it.map { s -> s.id } }
+            searchResultsFlow(flowOf(LibrarySearchIndex(songs)), query, MutableStateFlow(true)).collect { r -> if (r != null) seen += r.songs.map { s -> s.id } }
         }
         runCurrent()
         seen.clear()
@@ -66,15 +67,35 @@ class HomeSearchFlowTest {
 
     @Test fun inactivePanelDoesNoWork() = runTest {
         val active = MutableStateFlow(false)
-        var latest: List<Song>? = null
+        val seen = mutableListOf<SearchResults?>()
         val job = launch {
-            searchResultsFlow(flowOf(songs), MutableStateFlow(""), active).collect { latest = it }
+            searchResultsFlow(flowOf(LibrarySearchIndex(songs)), MutableStateFlow(""), active).collect { seen += it }
         }
         runCurrent()
-        assertEquals(emptyList(), latest)
+        assertEquals(listOf<SearchResults?>(null), seen) // loading, never an empty "no results" list
         active.value = true
         runCurrent()
-        assertEquals(3, latest?.size)
+        assertEquals(3, seen.last()?.songs?.size)
+        active.value = false
+        runCurrent()
+        assertEquals(null, seen.last())
+        job.cancel()
+    }
+
+    @Test fun resultsCarryTheQueryTheyWereMatchedFor() = runTest {
+        val query = MutableStateFlow("")
+        var latest: SearchResults? = null
+        val job = launch {
+            searchResultsFlow(flowOf(LibrarySearchIndex(songs)), query, MutableStateFlow(true)).collect { latest = it }
+        }
+        runCurrent()
+        assertEquals("", latest?.query)
+        query.value = "gam"
+        runCurrent()
+        assertEquals("", latest?.query) // still the previous query's results during the debounce
+        advanceTimeBy(SEARCH_DEBOUNCE_MS + 1)
+        runCurrent()
+        assertEquals(SearchResults("gam", listOf(songs[2])), latest)
         job.cancel()
     }
 }

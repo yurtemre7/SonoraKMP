@@ -2,6 +2,8 @@ package de.yurtemre.sonora.shared.library
 
 import android.content.Context
 import android.net.Uri
+import de.yurtemre.sonora.shared.model.AlbumSort
+import de.yurtemre.sonora.shared.model.ArtistSort
 import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.shared.model.SongSort
 import de.yurtemre.sonora.shared.scan.DirectoryScanner
@@ -813,6 +815,15 @@ class SearchSimulationTest {
             log("%-4d %-32s %-44s %5d %5d  %s".format(n + 1, qShown.take(32), c.note.take(44), expSet.size, actSet.size, verdict))
             if (problems.isNotEmpty()) details += "#${n + 1} $qShown [$verdict]${knownWhy?.let { " — $it" } ?: ""}\n      " + problems.joinToString("\n      ")
         }
+        // The single-pass ranking must order every case exactly like the old filter → sort → stable score sort.
+        var orderChecks = 0
+        for (c in cases()) for (sort in SongSort.entries) for (asc in listOf(true, false)) {
+            val want = LegacySearch.songs(library, c.query, sort, asc).map { it.id }
+            val got = index.searchSongs(c.query, sort, asc).map { it.id }
+            if (want != got) realFailures += "order differs from the old ranking for '${c.query}' $sort asc=$asc"
+            orderChecks++
+        }
+        log("Order check: $orderChecks query × sort × direction combinations compared with the old two-sort ranking")
         log("Summary: ${cases().size} cases, $pass pass, $known known issues, ${realFailures.count { it.startsWith("query") }} unexpected failures, $fixedKnown known-but-passing")
         if (details.isNotEmpty()) {
             log("Details of non-passing cases:")
@@ -960,41 +971,49 @@ class SearchSimulationTest {
         }
     }
 
+    /**
+     * Before (the old index, kept as [LegacySearch]) and after, side by side in one JVM: median / p95 / allocated
+     * bytes per call. Prints only; nothing here is asserted.
+     */
     private fun searchTimings(label: String, songs: List<Song>, warm: Int, runs: Int) {
         log()
-        log("== Search timings: $label (${songs.size}; $warm warm-up + $runs measured) ==")
+        log("== Search timings: $label (${songs.size}; $warm warm-up + $runs measured; before = old index, after = new) ==")
+        val coldRuns = if (songs.size > 1000) 7 else 15
+        fun pair(what: String, before: Stat, after: Stat) {
+            log("  %-44s before %8s ms (p95 %8s) %9s KB   after %8s ms (p95 %8s) %9s KB".format(
+                what, ms(before.median), ms(before.p95), kb(before.bytesMedian), ms(after.median), ms(after.p95), kb(after.bytesMedian)))
+        }
+        // A favourite toggle: every row is a new object, searchable fields unchanged.
+        val toggled = songs.mapIndexed { i, s -> if (i == 0) s.copy(isFavorite = !s.isFavorite) else s.copy() }
+        val base = LibrarySearchIndex(songs)
+        pair("first query 'a' after build", measure(2, coldRuns) { LegacySearch.Index(songs).searchSongs("a") },
+            measure(2, coldRuns) { LibrarySearchIndex(songs).searchSongs("a") })
+        pair("rebuild after favourite toggle + query 'a'", measure(2, coldRuns) { LegacySearch.Index(toggled).searchSongs("a") },
+            measure(2, coldRuns) { LibrarySearchIndex.build(toggled, base).searchSongs("a") })
+        pair("build alone (after: eager fold, off main)", measure(2, coldRuns) { LegacySearch.Index(songs) },
+            measure(2, coldRuns) { LibrarySearchIndex(songs) })
+        pair("rebuild alone after favourite toggle", measure(2, coldRuns) { LegacySearch.Index(toggled) },
+            measure(2, coldRuns) { LibrarySearchIndex.build(toggled, base) })
         val shapes = listOf(
             "1 char" to "a", "2-3 letter prefix" to "lo", "2 terms" to "golden river", "CJK" to "周杰倫",
-            "no match" to "xyzzyqq", "exact title" to "bohemian rhapsody",
+            "no match" to "xyzzyqq", "exact title" to "bohemian rhapsody", "blank" to "",
         )
+        val old = LegacySearch.Index(songs).also { it.searchSongs("a") }
+        val new = LibrarySearchIndex(songs).also { it.searchSongs("") }
         for ((shape, q) in shapes) {
-            val cold = measure(2, if (songs.size > 1000) 7 else 15) { LibrarySearchIndex(songs).searchSongs(q) }
-            val idx = LibrarySearchIndex(songs).also { it.searchSongs(q) }
-            val total = measure(warm, runs) { idx.searchSongs(q) }
-            val matches = idx.searchSongs(q)
-            val matchIds = matches.mapTo(HashSet()) { it.id }
-            val filterOrder = songs.filter { it.id in matchIds }
-            val scores = HashMap<Long, Int>().also { m -> matches.forEachIndexed { i, s -> m[s.id] = matches.size - i } }
-            val norm = measure(warm, runs) { normalizeForSearch(q.trim()) }
-            val sort = measure(warm, runs) { LibrarySorter.sortSongs(filterOrder, SongSort.Title, true) }
-            val sorted = LibrarySorter.sortSongs(filterOrder, SongSort.Title, true)
-            val rank = measure(warm, runs) { sorted.sortedByDescending { scores[it.id] ?: 0 } }
-            val scoring = total.median - norm.median - sort.median - rank.median
-            log("  [$shape] '$q' → ${matches.size} matches")
-            row("    first query after build (incl. lazy folded cache)", cold)
-            row("    warm query total (searchSongs)", total)
-            row("      normalizeForSearch(query)", norm)
-            log("      %-56s ≈ %9s ms   (total − the parts)".format("scoring / filtering over all songs", ms(scoring)))
-            row("      LibrarySorter.sortSongs(matches)", sort)
-            row("      final sortedByDescending(score)", rank)
+            check(old.searchSongs(q).map { it.id } == new.searchSongs(q).map { it.id }) { "order differs for '$q'" }
+            pair("warm '$q' ($shape, ${new.searchSongs(q).size} hits)", measure(warm, runs) { old.searchSongs(q) }, measure(warm, runs) { new.searchSongs(q) })
         }
-        val miss = measure(2, if (songs.size > 1000) 7 else 15) { LibrarySearchIndex(songs).searchSongs("") }
-        val hitIdx = LibrarySearchIndex(songs).also { it.searchSongs("") }
-        val hit = measure(warm, runs) { hitIdx.searchSongs("") }
-        log("  [empty query]")
-        row("    sortedCache miss (new index, full title sort)", miss)
-        row("    sortedCache hit", hit)
-        val build = measure(warm, runs) { LibrarySearchIndex(songs) }
-        row("    LibrarySearchIndex(songs) constructor alone", build)
+        val albums = AlbumGrouper.build(songs)
+        val artistsG = ArtistGrouper.build(songs, albums)
+        val albumMatcher = SearchTargetCache.albums().matcher(LibrarySorter.sortAlbums(albums, AlbumSort.Name, true))
+        val artistMatcher = SearchTargetCache.artists().matcher(LibrarySorter.sortArtists(artistsG, ArtistSort.Name, true))
+        for (q in listOf("a", "lo", "the")) {
+            pair("albums keystroke '$q' (${albums.size} albums)", measure(warm, runs) { LegacySearch.albums(albums, q, AlbumSort.Name, true) },
+                measure(warm, runs) { albumMatcher.search(q) })
+            pair("artists keystroke '$q' (${artistsG.size} artists)", measure(warm, runs) { LegacySearch.artists(artistsG, q, ArtistSort.Name, true) },
+                measure(warm, runs) { artistMatcher.search(q) })
+        }
+        log("  (after: album/artist groups are folded once per library change, not per keystroke)")
     }
 }
