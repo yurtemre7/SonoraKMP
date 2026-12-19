@@ -117,4 +117,18 @@ class GridZoomTest {
         assertEquals(GridZoom.LIST, GridZoom.stepListOrGrid(GridZoom.LIST, 1.0f))
         assertEquals(4, GridZoom.stepListOrGrid(4, 1.1f))
     }
+
+    @Test fun clampKeepsTheRangeAndClampsTheRest() {
+        for (c in GridZoom.MIN..GridZoom.MAX) assertEquals(c, GridZoom.clamp(c))
+        assertEquals(GridZoom.MIN, GridZoom.clamp(GridZoom.MIN - 1))
+        assertEquals(GridZoom.MIN, GridZoom.clamp(Int.MIN_VALUE))
+        assertEquals(GridZoom.MAX, GridZoom.clamp(GridZoom.MAX + 1))
+        assertEquals(GridZoom.MAX, GridZoom.clamp(Int.MAX_VALUE))
+    }
+
+    @Test fun stepNeverLeavesTheRange() {
+        for (c in -2..8) for (scale in listOf(0f, 0.5f, 1f, 2f)) {
+            assertTrue(GridZoom.step(c, scale) in GridZoom.MIN..GridZoom.MAX, "step($c, $scale)")
+        }
+    }
 }

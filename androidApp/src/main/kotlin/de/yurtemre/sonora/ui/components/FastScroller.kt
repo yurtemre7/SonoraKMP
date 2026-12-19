@@ -167,6 +167,20 @@ fun FastScroller(state: LazyListState, labels: List<String>, starts: List<Int>, 
 fun FastScroller(state: LazyGridState, labels: List<String>, starts: List<Int>, modifier: Modifier = Modifier) =
     FastScrollerImpl(labels, starts, { state.firstVisibleItemIndex }, { state.layoutInfo.totalItemsCount }, { state.isScrollInProgress }, { state.scrollToItem(it) }, modifier)
 
+/** Where a fast-scroller drag lands: the track [fraction], the lazy item [index] to scroll to and its [section]. */
+internal data class FastScrollTarget(val fraction: Float, val index: Int, val section: Int)
+
+/**
+ * The target for a finger at [y] px on a track of [trackPx] px (the travel of a [thumbPx] thumb): the thumb's centre
+ * follows the finger, clamped to the ends, over [total] items whose sections begin at [starts]. Null with no items.
+ */
+internal fun fastScrollTarget(y: Float, thumbPx: Float, trackPx: Float, total: Int, starts: List<Int>): FastScrollTarget? {
+    if (total <= 0) return null
+    val f = ((y - thumbPx / 2) / trackPx).coerceIn(0f, 1f)
+    val idx = (f * (total - 1)).roundToInt()
+    return FastScrollTarget(f, idx, starts.indexOfLast { it <= idx }.coerceAtLeast(0))
+}
+
 private const val HIDE_DELAY_MS = 1500L
 private val ThumbHeight = 48.dp
 
@@ -226,17 +240,13 @@ private fun FastScrollerImpl(
                     .pointerInput(Unit) {
                         var lastHapticSection = -1
                         fun dragTo(y: Float) {
-                            val t = currentTotal()
-                            if (t <= 0) return
-                            val f = ((y - ThumbHeight.toPx() / 2) / currentTrackPx).coerceIn(0f, 1f)
-                            val idx = (f * (t - 1)).roundToInt()
-                            val newSection = currentStarts.indexOfLast { it <= idx }.coerceAtLeast(0)
-                            if (newSection != lastHapticSection) {
-                                lastHapticSection = newSection
+                            val target = fastScrollTarget(y, ThumbHeight.toPx(), currentTrackPx, currentTotal(), currentStarts) ?: return
+                            if (target.section != lastHapticSection) {
+                                lastHapticSection = target.section
                                 haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                             }
-                            dragFraction = f
-                            scope.launch { currentScrollTo(idx) }
+                            dragFraction = target.fraction
+                            scope.launch { currentScrollTo(target.index) }
                         }
                         detectVerticalDragGestures(
                             onDragStart = { o ->
