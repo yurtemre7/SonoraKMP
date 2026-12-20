@@ -47,8 +47,8 @@ import de.yurtemre.sonora.R
 /**
  * View switcher (DESIGN §6.7): connected button group Up next | Lyrics | Related; re-tapping returns to the player.
  *
- * Lyrics is a three-state button (D-120): off, lyrics on the cover (a lighter tonal fill, a cover icon, "On cover"),
- * then the full lyrics view (the normal checked fill, "Full lyrics"), then off again. A long press (or the
+ * Lyrics is a three-state button (D-120): off, lyrics on the cover (a lighter tonal fill, a cover icon, "Cover"),
+ * then the full lyrics view (the normal checked fill, "Full"), then off again. A long press (or the
  * accessibility action) jumps straight to the full view. Without a cover ([hasLyricsCover] false, Minimalist) it has
  * two states, off and full.
  */
@@ -118,7 +118,7 @@ private fun LyricsToggle(
     }
     val name = res.getString(R.string.np_view_lyrics)
     val probe = LocalLyricsLabelProbe.current
-    // "On cover" uses the app's own tonal container (not OnCoverTheme's, where primaryContainer equals primary), so it
+    // "Cover" uses the app's own tonal container (not OnCoverTheme's, where primaryContainer equals primary), so it
     // stays distinct from the solid "Full" fill over a cover too, and its pair is readable on any cover.
     val scheme = LocalBaseColorScheme.current ?: MaterialTheme.colorScheme
     val colors = if (state == LyricsButtonState.OnCover) {

@@ -6,7 +6,7 @@ All notable changes to SonoraKMP. Generated from Conventional Commits.
 
 ### Features
 
-- **player:** The Lyrics button now shows where your lyrics are: *Lyrics* when off, a lighter *On cover* when they sit on the cover, and a solid *Full lyrics* in the full view; a long press jumps straight to the full view, and TalkBack reads the state
+- **player:** The Lyrics button now shows where your lyrics are: *Lyrics* when off, a lighter *Cover* when they sit on the cover, and a solid *Full* in the full view; a long press jumps straight to the full view, and TalkBack reads the state
 
 ### Fixes
 
