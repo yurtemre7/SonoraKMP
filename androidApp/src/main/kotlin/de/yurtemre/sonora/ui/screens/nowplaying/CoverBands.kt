@@ -32,6 +32,17 @@ internal object CoverBands {
     /** What nothing is known about the cover (loading, unreadable): both extremes, so the first scrim is strong, not weak. */
     val UNKNOWN_COVERS: List<Int> = listOf(0xFF000000.toInt(), 0xFFFFFFFF.toInt())
 
+    /**
+     * What the Split tone layer alone shows under the panel views' controls (D-119): the [tone] field, and the cover
+     * cells of its fade band (from where the fade starts, [fadeStart] of the screen, to the cover's lower edge), which
+     * show through above where the fade turns opaque on short screens. Counted unfaded, so it errs towards the fallback.
+     */
+    fun splitTonePanelLayerUnder(grid: CoverGrid?, widthDp: Float, heightDp: Float, tone: Int, fadeStart: Float): List<Int> {
+        val aspect = max(widthDp, 1f) / (max(heightDp, 1f) * SPLIT_COVER)
+        val band = FractionRect(0f, (fadeStart / SPLIT_COVER).coerceIn(0f, 0.99f), 1f, 1f)
+        return (listOf(tone or OPAQUE) + bandCovers(grid, aspect, band)).distinct()
+    }
+
     /** The status bar plus the top bar, in dp; the header band is this tall. */
     const val HEADER_DP = 112f
 

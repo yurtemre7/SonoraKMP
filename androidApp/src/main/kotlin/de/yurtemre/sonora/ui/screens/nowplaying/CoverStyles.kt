@@ -68,7 +68,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import de.yurtemre.sonora.playback.api.PlayerUiState
 import de.yurtemre.sonora.playback.api.QueueUiState
 import de.yurtemre.sonora.shared.model.NowPlayingStyle
 import de.yurtemre.sonora.shared.model.Song
@@ -199,11 +198,16 @@ internal class CoverScrims(
     val textAtStart: Boolean,
     val darkStatusIcons: Boolean,
     val darkNavIcons: Boolean,
+    /**
+     * What the cover layer alone paints under the controls (the player's own panels, such as Magazine's, left out):
+     * the panel views put only their veil over it, so their accent is judged on [CoverSchemeMath.panelControlsUnder] of this.
+     */
+    val layerUnder: List<Int> = controlsUnder,
 ) {
     /** The same solution drawn with the animated [surface] instead of the target one (the solved alphas only depend on the target). */
     fun withSurface(surface: Color): CoverScrims = CoverScrims(
         surface, if (backdrop == scrim) surface else backdrop, secondary, topSecondary, controlsUnder, topPeak, bottomPeak,
-        headerHold, textHold, textAtStart, darkStatusIcons, darkNavIcons,
+        headerHold, textHold, textAtStart, darkStatusIcons, darkNavIcons, layerUnder,
     )
 }
 
@@ -253,16 +257,24 @@ internal fun rememberCoverScrims(song: Song?, mode: CoverMode, widthDp: Float, h
             else -> r.navBackground
         }
         val scrimArgb = surface or 0xFF000000.toInt()
-        val under = when {
+        // The layer alone under the controls; Magazine's player adds its translucent panel on top of that.
+        val layerUnder = when {
             split != null -> listOf(split.tone)
             mode == CoverMode.Cinema -> listOf(scrimArgb)
             mode == CoverMode.Magazine -> textCovers.map {
-                val shaded = CoverSchemeMath.over(CoverSchemeMath.withAlpha(scrimArgb, r.bottomPeak * MAGAZINE_SHADE), it)
-                CoverSchemeMath.over(CoverSchemeMath.withAlpha(cs.surfaceContainer.toArgb(), MAGAZINE_PANEL_ALPHA), shaded)
+                CoverSchemeMath.over(CoverSchemeMath.withAlpha(scrimArgb, r.bottomPeak * MAGAZINE_SHADE), it)
             }
             else -> textCovers.map { CoverSchemeMath.over(CoverSchemeMath.withAlpha(scrimArgb, r.bottomPeak), it) }
         }
+        val under = if (mode == CoverMode.Magazine && split == null) {
+            layerUnder.map { CoverSchemeMath.over(CoverSchemeMath.withAlpha(cs.surfaceContainer.toArgb(), MAGAZINE_PANEL_ALPHA), it) }
+        } else layerUnder
         val textAtStart = landscape && rtl
+        // Split tone's player stands its controls on its own opaque tone field; the panel views only have the layer,
+        // whose fade still shows the cover under the upper controls on short screens.
+        val panelLayerUnder = if (split != null && !landscape) {
+            CoverBands.splitTonePanelLayerUnder(grid, widthDp, heightDp, split.tone, FADE_START)
+        } else layerUnder
         CoverScrims(
             scrim = cs.surface,
             backdrop = split?.let { Color(it.tone) } ?: cs.surface,
@@ -276,6 +288,7 @@ internal fun rememberCoverScrims(song: Song?, mode: CoverMode, widthDp: Float, h
             textAtStart = textAtStart,
             darkStatusIcons = CoverScrimMath.prefersDarkIcons(r.statusBackground),
             darkNavIcons = CoverScrimMath.prefersDarkIcons(nav),
+            layerUnder = panelLayerUnder,
         )
     }
     // While the next cover's grid loads, keep the previous scrims rather than flash the strongest one for a frame.
@@ -290,14 +303,16 @@ internal fun rememberCoverScrims(song: Song?, mode: CoverMode, widthDp: Float, h
  * ([CoverBands.panelPlan]) for every colour the layer shows: all distinct cover cells and the flat colours it paints.
  * The result carries the veil alpha in [CoverScrims.bottomPeak] and [CoverScrims.topPeak], the secondary colour, the
  * colours under the controls (for the accent) and the bar icons from the top and bottom bands of the composed result.
+ * The controls stand where the player's do, so the colours under them are the veil over [layerUnder] (the player
+ * solution's [CoverScrims.layerUnder]), not over every cell of the cover (D-119); without it, every cell counts.
  */
 @Composable
-internal fun rememberPanelScrims(song: Song?, mode: CoverMode, widthDp: Float, heightDp: Float): CoverScrims {
+internal fun rememberPanelScrims(song: Song?, mode: CoverMode, widthDp: Float, heightDp: Float, layerUnder: List<Int>? = null): CoverScrims {
     val cs = targetColorScheme()
     val load = rememberCoverGridLoad(song?.artworkPath)
     val grid = load.grid
     val split = if (mode == CoverMode.SplitTone && song != null) rememberSplitToneColors(song) else null
-    val solved = remember(cs.surface, cs.onSurface, cs.onSurfaceVariant, grid, mode, split, widthDp, heightDp) {
+    val solved = remember(cs.surface, cs.onSurface, cs.onSurfaceVariant, grid, mode, split, widthDp, heightDp, layerUnder) {
         val surface = cs.surface.toArgb() or 0xFF000000.toInt()
         val plan = CoverBands.panelPlan(mode, grid, widthDp, heightDp, surface, split?.tone)
         val r = CoverScrimMath.regions(plan.covers, plan.covers, surface, cs.onSurface.toArgb(), cs.onSurfaceVariant.toArgb())
@@ -308,7 +323,7 @@ internal fun rememberPanelScrims(song: Song?, mode: CoverMode, widthDp: Float, h
             backdrop = cs.surface,
             secondary = Color(r.secondary),
             topSecondary = Color(r.secondary),
-            controlsUnder = plan.covers.map { CoverSchemeMath.over(CoverSchemeMath.withAlpha(surface, veil), it) },
+            controlsUnder = CoverSchemeMath.panelControlsUnder(layerUnder, plan.covers, surface, veil),
             topPeak = veil,
             bottomPeak = veil,
             headerHold = 1f,
@@ -476,83 +491,66 @@ internal fun CoverLayer(song: Song, mode: CoverMode, modifier: Modifier = Modifi
 internal fun CoverPlayer(
     style: NowPlayingStyle,
     song: Song,
-    state: PlayerUiState,
-    isFavorite: Boolean,
     immersive: Boolean,
-    view: NowPlayingView,
-    onViewChange: (NowPlayingView) -> Unit,
     actions: PlayerActions,
-    seekBar: @Composable () -> Unit,
-    visualizer: (@Composable () -> Unit)?,
-    sleepTimerActive: Boolean,
-    mfxActive: Boolean,
+    landscape: Boolean,
+    controls: ControlsSlot,
     lyricsOnArt: Boolean,
     artLyrics: @Composable () -> Unit,
     queue: QueueUiState?,
     onSkipTo: (Long) -> Unit,
+    spotlightExtras: androidx.compose.runtime.MutableState<Boolean>,
     modifier: Modifier = Modifier,
 ) {
     val gallery = style == NowPlayingStyle.Gallery
-    BoxWithConstraints(modifier.fillMaxSize()) {
-        val landscape = maxWidth > maxHeight
-        val asGallery = gallery && !landscape
-        val controls: @Composable () -> Unit = {
-            visualizer?.invoke()
-            seekBar()
-            Transport(state, actions)
-            if (!immersive) {
-                SecondaryRow(state, isFavorite, actions, sleepTimerActive, mfxActive)
-                ViewSwitcher(view, onViewChange, lyricsOnArt)
+    val asGallery = gallery && !landscape
+    // Only the pane's own content fades in on the way back from a panel; the controls (one shared composition) never do.
+    val fade = LocalPaneContentAlpha.current
+    if (landscape) {
+        Row(modifier.fillMaxSize().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            CoverTapArea(actions, immersive, lyricsOnArt, artLyrics, Modifier.weight(1f).fillMaxHeight().paneFade(fade))
+            Spacer(Modifier.width(16.dp))
+            Column(
+                Modifier.weight(1f).fillMaxHeight().reportCoverText(LocalCoverTextMetrics.current, CoverTextAnchor.TextColumn)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.Center,
+            ) {
+                CoverTitle(song, actions, centered = false, modifier = Modifier.paneFade(fade))
+                Spacer(Modifier.height(12.dp))
+                controls(!immersive, false)
+                Spacer(Modifier.height(16.dp))
+            }
+        }
+        return
+    }
+    val pane = CoverPaneContext(song, immersive, actions, lyricsOnArt, artLyrics, queue, onSkipTo, controls, spotlightExtras, fade)
+    when (style) {
+        NowPlayingStyle.Magazine -> return MagazinePane(pane, modifier)
+        NowPlayingStyle.Spotlight -> return SpotlightPane(pane, modifier)
+        NowPlayingStyle.SplitTone -> return SplitTonePane(pane, modifier)
+        NowPlayingStyle.Polaroid -> return PolaroidPane(pane, modifier)
+        else -> Unit
+    }
+    Column(modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+        if (asGallery) {
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().paneFade(fade)) {
+                val side = minOf(maxWidth, maxHeight - 8.dp).coerceAtLeast(0.dp)
+                Box(Modifier.align(Alignment.Center).size(side).shadow(28.dp, SleeveShape, ambientColor = Color.Black, spotColor = Color.Black)) {
+                    ArtworkArea(song, immersive, actions.onToggleImmersive, Modifier.fillMaxSize(), queue, onSkipTo)
+                    if (lyricsOnArt) Box(Modifier.matchParentSize().clip(SleeveShape)) { artLyrics() }
+                }
             }
             Spacer(Modifier.height(16.dp))
-        }
-        if (landscape) {
-            Row(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                CoverTapArea(actions, immersive, lyricsOnArt, artLyrics, Modifier.weight(1f).fillMaxHeight())
-                Spacer(Modifier.width(16.dp))
-                Column(
-                    Modifier.weight(1f).fillMaxHeight().reportCoverText(LocalCoverTextMetrics.current, CoverTextAnchor.TextColumn)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    CoverTitle(song, actions, centered = false)
-                    Spacer(Modifier.height(12.dp))
-                    controls()
-                }
+            CoverTitle(song, actions, centered = true, modifier = Modifier.paneFade(fade))
+            Spacer(Modifier.height(8.dp))
+        } else {
+            Box(Modifier.weight(1f).fillMaxWidth().paneFade(fade)) {
+                CoverTapArea(actions, immersive, lyricsOnArt, artLyrics, Modifier.fillMaxSize())
+                if (!lyricsOnArt) CoverTitle(song, actions, centered = false, modifier = Modifier.align(Alignment.BottomStart).padding(bottom = 8.dp))
             }
-            return@BoxWithConstraints
         }
-        val pane = CoverPaneContext(
-            song, state, isFavorite, immersive, view, onViewChange, actions, seekBar, visualizer,
-            sleepTimerActive, mfxActive, lyricsOnArt, artLyrics, queue, onSkipTo,
-        )
-        when (style) {
-            NowPlayingStyle.Magazine -> return@BoxWithConstraints MagazinePane(pane)
-            NowPlayingStyle.Spotlight -> return@BoxWithConstraints SpotlightPane(pane)
-            NowPlayingStyle.SplitTone -> return@BoxWithConstraints SplitTonePane(pane)
-            NowPlayingStyle.Polaroid -> return@BoxWithConstraints PolaroidPane(pane)
-            else -> Unit
-        }
-        Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-            if (asGallery) {
-                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-                    val side = minOf(maxWidth, maxHeight - 8.dp).coerceAtLeast(0.dp)
-                    Box(Modifier.align(Alignment.Center).size(side).shadow(28.dp, SleeveShape, ambientColor = Color.Black, spotColor = Color.Black)) {
-                        ArtworkArea(song, immersive, actions.onToggleImmersive, Modifier.fillMaxSize(), queue, onSkipTo)
-                        if (lyricsOnArt) Box(Modifier.matchParentSize().clip(SleeveShape)) { artLyrics() }
-                    }
-                }
-                Spacer(Modifier.height(16.dp))
-                CoverTitle(song, actions, centered = true)
-                Spacer(Modifier.height(8.dp))
-            } else {
-                Box(Modifier.weight(1f).fillMaxWidth()) {
-                    CoverTapArea(actions, immersive, lyricsOnArt, artLyrics, Modifier.fillMaxSize())
-                    if (!lyricsOnArt) CoverTitle(song, actions, centered = false, modifier = Modifier.align(Alignment.BottomStart).padding(bottom = 8.dp))
-                }
-            }
-            controls()
-        }
+        controls(!immersive, false)
+        Spacer(Modifier.height(16.dp))
     }
 }
 
@@ -637,32 +635,24 @@ private fun Modifier.heightIn48(): Modifier = this.then(Modifier.height(48.dp))
 /** Everything a cover-led pane needs, so the per-style panes share one parameter. */
 internal class CoverPaneContext(
     val song: Song,
-    val state: PlayerUiState,
-    val isFavorite: Boolean,
     val immersive: Boolean,
-    val view: NowPlayingView,
-    val onViewChange: (NowPlayingView) -> Unit,
     val actions: PlayerActions,
-    val seekBar: @Composable () -> Unit,
-    val visualizer: (@Composable () -> Unit)?,
-    val sleepTimerActive: Boolean,
-    val mfxActive: Boolean,
     val lyricsOnArt: Boolean,
     val artLyrics: @Composable () -> Unit,
     val queue: QueueUiState?,
     val onSkipTo: (Long) -> Unit,
+    /** The shared control stack (see [ControlsSlot]): every pane calls it exactly once. */
+    val controls: ControlsSlot,
+    /** Spotlight's shown extras, kept by PlayerView so they survive a trip to a panel. */
+    val spotlightExtras: androidx.compose.runtime.MutableState<Boolean>,
+    /** The pane content's alpha ([LocalPaneContentAlpha]); never applied to the controls. */
+    val fade: () -> Float,
 )
 
 /** The control stack all cover-led panes share: visualizer, seek bar, transport and (unless hidden) secondary row and view switcher. */
 @Composable
 internal fun CoverControls(c: CoverPaneContext, extras: Boolean = !c.immersive) {
-    c.visualizer?.invoke()
-    c.seekBar()
-    Transport(c.state, c.actions)
-    if (extras) {
-        SecondaryRow(c.state, c.isFavorite, c.actions, c.sleepTimerActive, c.mfxActive)
-        ViewSwitcher(c.view, c.onViewChange, c.lyricsOnArt)
-    }
+    c.controls(extras, false)
 }
 
 /** The cover cropped over the whole layer (no rounding), the base of every full-bleed look. */

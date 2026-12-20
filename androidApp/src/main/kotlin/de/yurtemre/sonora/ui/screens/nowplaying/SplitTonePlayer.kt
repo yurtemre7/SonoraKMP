@@ -57,7 +57,7 @@ internal fun rememberSplitTone(song: Song): Color {
 }
 
 /** Where the fade into the tone starts and ends, as fractions of the screen height; the cover ends below [FADE_END]. */
-private const val FADE_START = 0.38f
+internal const val FADE_START = 0.38f
 private const val FADE_END = 0.68f
 
 /** Eased (smoothstep) gradient stops from transparent to the solid [tone], so the fade has no visible edge. */
@@ -120,12 +120,12 @@ private fun Modifier.toneField(tone: Color): Modifier = drawBehind {
  * the field still taps to immersive and swipes to skip.
  */
 @Composable
-internal fun SplitTonePane(c: CoverPaneContext) {
+internal fun SplitTonePane(c: CoverPaneContext, modifier: Modifier = Modifier) {
     val tone = rememberSplitTone(c.song)
-    Column(Modifier.fillMaxSize().padding(horizontal = PANE_PADDING)) {
-        CoverTapArea(c.actions, c.immersive, c.lyricsOnArt, c.artLyrics, Modifier.weight(1f).fillMaxWidth())
+    Column(modifier.fillMaxSize().padding(horizontal = PANE_PADDING)) {
+        CoverTapArea(c.actions, c.immersive, c.lyricsOnArt, c.artLyrics, Modifier.weight(1f).fillMaxWidth().paneFade(c.fade))
         Column(Modifier.fillMaxWidth().toneField(tone)) {
-            if (!c.lyricsOnArt) {
+            if (!c.lyricsOnArt) Column(Modifier.paneFade(c.fade)) {
                 Box(Modifier.width(40.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(MaterialTheme.colorScheme.onSurface))
                 Spacer(Modifier.height(10.dp))
                 Text(
