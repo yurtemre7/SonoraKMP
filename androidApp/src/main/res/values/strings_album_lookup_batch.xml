@@ -59,4 +59,41 @@
         <item quantity="one">%1$d album waits for review</item>
         <item quantity="other">%1$d albums wait for review</item>
     </plurals>
+    <string name="album_batch_already_matches">Already matches: nothing to change</string>
+    <string name="album_batch_select">Select</string>
+    <string name="album_batch_select_done">Done</string>
+    <string name="album_batch_select_strong">Select all strong matches</string>
+    <plurals name="album_batch_apply_selected">
+        <item quantity="one">Apply %1$d selected</item>
+        <item quantity="other">Apply %1$d selected</item>
+    </plurals>
+    <plurals name="album_batch_skip_selected">
+        <item quantity="one">Skip %1$d selected</item>
+        <item quantity="other">Skip %1$d selected</item>
+    </plurals>
+    <plurals name="album_batch_combined_title">
+        <item quantity="one">Apply %1$d album</item>
+        <item quantity="other">Apply %1$d albums</item>
+    </plurals>
+    <plurals name="album_batch_combined_total">
+        <item quantity="one">%1$d file will be changed in total</item>
+        <item quantity="other">%1$d files will be changed in total</item>
+    </plurals>
+    <string name="album_batch_combined_hint">Nothing is written until you tap the button below. Covers are downloaded only after that, and only for albums that use them.</string>
+    <plurals name="album_batch_album_files">
+        <item quantity="one">%1$d file</item>
+        <item quantity="other">%1$d files</item>
+    </plurals>
+    <string name="album_batch_writing_album">%1$s (album %2$d of %3$d)</string>
+    <string name="album_batch_cancelling">Stopping after this album…</string>
+    <string name="album_batch_report_summary">%1$d of %2$d albums applied</string>
+    <plurals name="album_batch_report_not_started">
+        <item quantity="one">Cancelled: %1$d album was not written</item>
+        <item quantity="other">Cancelled: %1$d albums were not written</item>
+    </plurals>
+    <string name="album_batch_report_line">%1$d written · %2$d failed · %3$d skipped</string>
+    <string name="album_batch_report_cover_failed">Couldn’t download the cover, so nothing of this album was written.</string>
+    <string name="album_batch_report_applied">Marked as applied</string>
+    <string name="album_batch_report_kept">Not everything was written, so it stays in the list</string>
+    <string name="album_batch_busy_note">A lookup is running. Select, Apply and Skip wait until it finishes, since it still changes this list.</string>
 </resources>

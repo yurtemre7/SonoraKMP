@@ -92,25 +92,70 @@ data class BatchPlan(val items: List<SongPlan>) {
 }
 
 object BatchTagEdit {
+    /** The preview's primary action. */
+    enum class PreviewAction {
+        /** Files (or a `folder.jpg`) to write: *Write to N files*. */
+        Write,
+
+        /** Some songs need file access first: *Allow file access* (anything already writable can still be written). */
+        AskAccess,
+
+        /** Nothing to write and nothing to unlock: only *Close*, with the reason. */
+        Nothing,
+    }
+
+    fun previewAction(filesToWrite: Int, folderRequested: Boolean, needAccess: Int): PreviewAction = when {
+        needAccess > 0 -> PreviewAction.AskAccess
+        filesToWrite > 0 || folderRequested -> PreviewAction.Write
+        else -> PreviewAction.Nothing
+    }
+
     /**
      * Builds the preview. Pure: it reads nothing and writes nothing. A song whose values already equal the
      * request has no changes (so a repeat of the same batch is a no-op); [withCover] marks every song for a new cover.
      * [titles] (song id to new title, from an album lookup) sets a title per song; a blank or missing entry keeps it.
+     *
+     * [keepEquivalent] (on for album lookup proposals, D-118): a text field whose new value differs from the song's
+     * only in letter case, diacritics or spacing ([sameText]) keeps the song's value, so it is neither previewed nor
+     * written. Off for the batch form, where a typed case fix is what the user asked for.
      */
     fun plan(
         fields: BatchTagFields,
         targets: List<BatchTarget>,
         withCover: Boolean,
         titles: Map<Long, String> = emptyMap(),
+        keepEquivalent: Boolean = false,
     ): BatchPlan =
         BatchPlan(
             targets.map { t ->
                 val before = t.current.normalized()
                 val newTitle = titles[t.songId]?.trim().orEmpty()
-                val after = fields.applyTo(before).let { if (newTitle.isNotEmpty()) it.copy(title = newTitle) else it }
+                val raw = fields.applyTo(before).let { if (newTitle.isNotEmpty()) it.copy(title = newTitle) else it }
+                val after = if (keepEquivalent) keepingEquivalent(before, raw) else raw
                 SongPlan(t.songId, t.label, before, after, diff(before, after), withCover)
             },
         )
+
+    /**
+     * True when [a] and [b] are the same text apart from letter case, diacritics and surrounding or repeated spaces
+     * (the library search's folding). Two blank values are the same; a blank and a set value are not.
+     */
+    fun sameText(a: String, b: String): Boolean = fold(a) == fold(b)
+
+    private val SPACES = Regex("\\s+")
+
+    private fun fold(s: String): String = normalizeForSearch(s.trim().replace(SPACES, " "))
+
+    private fun keepingEquivalent(before: TagEdit, after: TagEdit): TagEdit {
+        fun keep(old: String, new: String) = if (old.isNotBlank() && sameText(old, new)) old else new
+        return after.copy(
+            title = keep(before.title, after.title),
+            artist = keep(before.artist, after.artist),
+            albumArtist = keep(before.albumArtist, after.albumArtist),
+            album = keep(before.album, after.album),
+            genre = keep(before.genre, after.genre),
+        )
+    }
 
     private fun diff(b: TagEdit, a: TagEdit): List<FieldChange> = buildList {
         if (a.title != b.title) add(FieldChange(BatchField.Title, b.title, a.title))
@@ -124,7 +169,8 @@ object BatchTagEdit {
 }
 
 /** How one file ended up. */
-enum class FileOutcome { Written, WriteFailed, LibraryFailed, Skipped }
+/** [NeedsRepair]: not written because the file has an interrupted tag write to settle first (D-118). */
+enum class FileOutcome { Written, WriteFailed, LibraryFailed, Skipped, NeedsRepair }
 
 /** Per-file results of a batch run, for the report. */
 data class BatchReport(val entries: List<Entry>) {

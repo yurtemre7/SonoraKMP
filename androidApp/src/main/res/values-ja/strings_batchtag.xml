@@ -30,7 +30,7 @@
         <item quantity="other">%1$d曲はすでに一致しているため変更しません</item>
     </plurals>
     <plurals name="batch_tag_skipped">
-        <item quantity="other">%1$d曲は編集できません(メディアライブラリにないか、読み取れません)</item>
+        <item quantity="other">%1$d曲は編集できません:ファイルがないか、読み取れません</item>
     </plurals>
     <plurals name="batch_tag_more">
         <item quantity="other">ほか%1$d件</item>
@@ -46,6 +46,13 @@
     <string name="batch_tag_report_ok">更新しました</string>
     <string name="batch_tag_report_write_failed">このファイルに書き込めませんでした。形式が編集に対応していない可能性があります。元のファイルは保持されています。</string>
     <string name="batch_tag_report_library_failed">ファイルは書き込まれましたが、ライブラリが更新されていません。再スキャンしてください。</string>
-    <string name="batch_tag_report_skipped">スキップ:メディアライブラリにないか、読み取れません</string>
+    <string name="batch_tag_report_skipped">スキップ:ファイルがないか、読み取れないか、ファイルへのアクセスが必要です</string>
+    <string name="batch_tag_report_needs_repair">書き込んでいません:このファイルには未完了の修復があります(設定 › ライブラリ)</string>
     <string name="batch_tag_close">閉じる</string>
+    <plurals name="batch_tag_needs_access">
+        <item quantity="other">%1$d曲はシステムのメディアライブラリの外にあります。編集するにはファイルへのアクセスを許可してください。</item>
+    </plurals>
+    <string name="batch_tag_nothing_to_change">ファイルはすでにこの値になっているため、書き込むものはありません。</string>
+    <string name="batch_tag_nothing_writable">書き込める曲がないため、保存するものはありません。</string>
+    <string name="batch_tag_grant_error">Androidがこれらのファイルを変更する許可を求められなかったため、何も書き込まれていません。もう一度お試しください。</string>
 </resources>

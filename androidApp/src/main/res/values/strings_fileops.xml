@@ -2,7 +2,7 @@
 <resources>
     <!-- Storage access rationale (shown before the system page) -->
     <string name="storage_access_title">Allow file changes?</string>
-    <string name="storage_access_body">To show your folders and let you rename, move or delete files and save cover art next to them. SonoraKMP only changes files when you ask.\n\nNext, Android opens its file access page. Switch it on for SonoraKMP, then come back here.</string>
+    <string name="storage_access_body">To show your folders, let you rename, move or delete files, edit tags of files outside the system media library and save cover art next to them. SonoraKMP only changes files when you ask.\n\nNext, Android opens its file access page. Switch it on for SonoraKMP, then come back here.</string>
     <string name="storage_access_continue">Continue</string>
     <string name="storage_access_not_now">Not now</string>
     <string name="storage_access_denied">File access was not granted. Rename and delete stay off until you allow it.</string>

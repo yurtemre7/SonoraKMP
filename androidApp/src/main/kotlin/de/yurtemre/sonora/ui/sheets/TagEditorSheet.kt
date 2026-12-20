@@ -25,6 +25,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -36,8 +37,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import de.yurtemre.sonora.R
+import de.yurtemre.sonora.permissions.StorageAccessRationale
+import de.yurtemre.sonora.permissions.rememberStorageAccess
 import de.yurtemre.sonora.platform.TagFileAccess
 import de.yurtemre.sonora.shared.library.TagEdit
+import de.yurtemre.sonora.shared.library.TagWriteRoute
 import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.shared.repo.api.LibraryRepository
 import kotlinx.coroutines.NonCancellable
@@ -70,10 +74,20 @@ fun TagEditorSheet(song: Song, onDismiss: () -> Unit, onSaved: () -> Unit) {
     // Front cover picked from the Cover Art Archive; embedded together with the tags on save.
     var pendingCover by remember { mutableStateOf<ByteArray?>(null) }
 
-    LaunchedEffect(song.id) {
-        val u = TagFileAccess.uriFor(context, song.filePath)
+    // A song outside MediaStore needs file access (D-118): granting it reloads the file here, no reopening needed.
+    var needsAccess by remember { mutableStateOf(false) }
+    var loadAttempt by remember { mutableIntStateOf(0) }
+    val storage = rememberStorageAccess { granted -> if (granted && needsAccess) loadAttempt++ }
+    StorageAccessRationale(storage)
+
+    LaunchedEffect(song.id, loadAttempt) {
+        loading = true
+        message = null
+        val target = TagFileAccess.resolve(context, song.filePath)
+        needsAccess = target.route == TagWriteRoute.NeedsAccess
+        val u = target.uri
         if (u == null) {
-            message = R.string.tag_edit_not_indexed
+            message = if (needsAccess) R.string.tag_edit_needs_access else R.string.tag_edit_not_indexed
         } else {
             val fromFile = TagFileAccess.readEditable(context, u, song.filePath, song.title)
             if (fromFile == null) {
@@ -98,6 +112,7 @@ fun TagEditorSheet(song: Song, onDismiss: () -> Unit, onSaved: () -> Unit) {
             // the save between the file and the library.
             val result = withContext(NonCancellable) {
                 val failure = TagFileAccess.write(context, u, song.filePath, submitted.normalized(), base, submittedCover)
+                if (failure is de.yurtemre.sonora.shared.fileops.TagFileBusyException) return@withContext SaveResult.NeedsRepair
                 if (failure != null) return@withContext SaveResult.FileFailed
                 // The file now holds `submitted`: retries must diff against it, not the stale load.
                 baseline = submitted.normalized()
@@ -109,7 +124,7 @@ fun TagEditorSheet(song: Song, onDismiss: () -> Unit, onSaved: () -> Unit) {
                 onDismiss()
             } else {
                 saving = false
-                message = R.string.tag_edit_save_failed
+                message = if (result == SaveResult.NeedsRepair) R.string.tag_edit_needs_repair else R.string.tag_edit_save_failed
             }
         }
     }
@@ -168,6 +183,11 @@ fun TagEditorSheet(song: Song, onDismiss: () -> Unit, onSaved: () -> Unit) {
                 onNavigateAway = onDismiss,
             )
             message?.let { Text(stringResource(it), color = androidx.compose.material3.MaterialTheme.colorScheme.error) }
+            if (needsAccess) {
+                TextButton(onClick = { storage.request() }, modifier = Modifier.testTag("tag_edit_allow_access")) {
+                    Text(stringResource(R.string.album_lookup_folder_allow))
+                }
+            }
             Row(Modifier.fillMaxWidth().padding(bottom = 16.dp).navigationBarsPadding(), horizontalArrangement = Arrangement.End) {
                 TextButton(onClick = onDismiss, enabled = !saving) { Text(stringResource(R.string.tag_edit_cancel)) }
                 Button(onClick = ::save, enabled = enabled, modifier = Modifier.testTag("tag_editor_save")) {
@@ -178,7 +198,7 @@ fun TagEditorSheet(song: Song, onDismiss: () -> Unit, onSaved: () -> Unit) {
     }
 }
 
-private enum class SaveResult { Saved, FileFailed, LibraryFailed }
+private enum class SaveResult { Saved, FileFailed, LibraryFailed, NeedsRepair }
 
 @Composable
 private fun Field(

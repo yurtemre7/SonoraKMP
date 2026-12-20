@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="storage_access_title">Dosya değişikliklerine izin verilsin mi?</string>
-    <string name="storage_access_body">Klasörlerini göstermek, dosyaları yeniden adlandırmana, taşımana veya silmene izin vermek ve kapak resimlerini yanlarına kaydetmek için. SonoraKMP dosyaları yalnızca sen istediğinde değiştirir.\n\nSıradaki adımda Android dosya erişimi sayfasını açar. SonoraKMP için izni aç, sonra buraya dön.</string>
+    <string name="storage_access_body">Klasörlerini göstermek, dosyaları yeniden adlandırmana, taşımana veya silmene, sistemin medya kitaplığı dışındaki dosyaların etiketlerini düzenlemene izin vermek ve kapak resimlerini yanlarına kaydetmek için. SonoraKMP dosyaları yalnızca sen istediğinde değiştirir.\n\nSıradaki adımda Android dosya erişimi sayfasını açar. SonoraKMP için izni aç, sonra buraya dön.</string>
     <string name="storage_access_continue">Devam</string>
     <string name="storage_access_not_now">Şimdi değil</string>
     <string name="storage_access_denied">Dosya erişimi verilmedi. İzin verene kadar yeniden adlandırma ve silme kapalı kalır.</string>

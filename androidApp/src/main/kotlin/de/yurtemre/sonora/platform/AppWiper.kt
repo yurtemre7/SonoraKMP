@@ -78,6 +78,9 @@ class AppWiper(
             AlbumLookupScheduling.cancel(app)
             AlbumLookupNotifier.cancel(app)
             File(app.filesDir, FileAlbumReviewStore.DIR).deleteRecursively()
+            // Kept on purpose: `tag_journal` (D-118) holds backups of the owner's music files from tag writes that were
+            // cut off. Recovery settles them at the next start (restore, drop, or ask in Settings › Library); wiping
+            // them here could leave a half-written file with no way back. Settled backups go aside and expire in 30 days.
             app.cacheDir.listFiles()?.forEach { it.deleteRecursively() }
             SingletonImageLoader.get(app).let { loader ->
                 loader.memoryCache?.clear()

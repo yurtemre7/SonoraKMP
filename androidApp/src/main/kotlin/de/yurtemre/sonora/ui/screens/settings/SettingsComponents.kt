@@ -77,6 +77,7 @@ fun SettingsScaffold(
     topBarBottom: @Composable () -> Unit = {},
     bottomBar: @Composable () -> Unit = {},
     listState: LazyListState = rememberLazyListState(),
+    actions: @Composable RowScope.() -> Unit = {},
     content: LazyListScope.() -> Unit,
 ) {
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
@@ -91,6 +92,7 @@ fun SettingsScaffold(
                             Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.nav_back))
                         }
                     },
+                    actions = actions,
                     scrollBehavior = scroll,
                 )
                 topBarBottom()

@@ -54,4 +54,35 @@
     <plurals name="album_batch_notif_review">
         <item quantity="other">%1$d件のアルバムが確認を待っています</item>
     </plurals>
+    <string name="album_batch_already_matches">一致しています:変更はありません</string>
+    <string name="album_batch_select">選択</string>
+    <string name="album_batch_select_done">完了</string>
+    <string name="album_batch_select_strong">強く一致するものをすべて選択</string>
+    <plurals name="album_batch_apply_selected">
+        <item quantity="other">選択した%1$d件を適用</item>
+    </plurals>
+    <plurals name="album_batch_skip_selected">
+        <item quantity="other">選択した%1$d件をスキップ</item>
+    </plurals>
+    <plurals name="album_batch_combined_title">
+        <item quantity="other">%1$d枚のアルバムを適用</item>
+    </plurals>
+    <plurals name="album_batch_combined_total">
+        <item quantity="other">合計%1$d個のファイルが変更されます</item>
+    </plurals>
+    <string name="album_batch_combined_hint">下のボタンをタップするまで何も書き込まれません。カバーはその後、使うアルバムの分だけダウンロードされます。</string>
+    <plurals name="album_batch_album_files">
+        <item quantity="other">%1$d個のファイル</item>
+    </plurals>
+    <string name="album_batch_writing_album">%1$s(%3$d枚中%2$d枚目)</string>
+    <string name="album_batch_cancelling">このアルバムの後で停止します…</string>
+    <string name="album_batch_report_summary">%2$d枚中%1$d枚のアルバムを適用しました</string>
+    <plurals name="album_batch_report_not_started">
+        <item quantity="other">キャンセルしました:%1$d枚のアルバムは書き込まれていません</item>
+    </plurals>
+    <string name="album_batch_report_line">書き込み%1$d · 失敗%2$d · スキップ%3$d</string>
+    <string name="album_batch_report_cover_failed">カバーをダウンロードできなかったため、このアルバムには何も書き込まれていません。</string>
+    <string name="album_batch_report_applied">適用済みにしました</string>
+    <string name="album_batch_report_kept">すべては書き込まれなかったため、一覧に残ります</string>
+    <string name="album_batch_busy_note">検索の実行中です。この一覧はまだ変わるため、選択、適用、スキップは終わるまで待ちます。</string>
 </resources>
