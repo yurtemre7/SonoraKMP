@@ -1,0 +1,356 @@
+package de.yurtemre.sonora.shared.scan
+
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
+
+/** An Ogg Opus file whose layout the comment writer can't handle safely (it never guesses). */
+class OggOpusException(message: String) : IOException(message)
+
+/** Ogg's CRC-32: polynomial 0x04C11DB7, initial value 0, not reflected, no final XOR (RFC 3533). */
+internal object OggCrc {
+    private val TABLE = IntArray(256) { i ->
+        var r = i shl 24
+        repeat(8) { r = if (r and 0x80000000.toInt() != 0) (r shl 1) xor 0x04C11DB7 else r shl 1 }
+        r
+    }
+
+    fun update(crc: Int, b: ByteArray, off: Int = 0, len: Int = b.size): Int {
+        var c = crc
+        for (i in off until off + len) c = (c shl 8) xor TABLE[((c ushr 24) xor (b[i].toInt() and 0xFF)) and 0xFF]
+        return c
+    }
+}
+
+/** One Ogg page. [lacing] holds the segment sizes (0..255); [body] their bytes, in order. */
+internal class OggPage(
+    val headerType: Int,
+    val granule: Long,
+    val serial: Int,
+    var sequence: Int,
+    val lacing: IntArray,
+    val body: ByteArray,
+    /** The CRC stored in the page as read (0 for a page built here). */
+    val storedCrc: Int = 0,
+) {
+    val continued: Boolean get() = headerType and 0x01 != 0
+    val beginsStream: Boolean get() = headerType and 0x02 != 0
+
+    /** The page bytes with a freshly computed CRC. */
+    fun encode(): ByteArray {
+        val out = ByteArray(27 + lacing.size + body.size)
+        "OggS".forEachIndexed { i, c -> out[i] = c.code.toByte() }
+        out[4] = 0
+        out[5] = headerType.toByte()
+        putLe(out, 6, granule, 8)
+        putLe(out, 14, serial.toLong(), 4)
+        putLe(out, 18, sequence.toLong(), 4)
+        // CRC field (22..25) stays zero while computing.
+        out[26] = lacing.size.toByte()
+        lacing.forEachIndexed { i, l -> out[27 + i] = l.toByte() }
+        body.copyInto(out, 27 + lacing.size)
+        putLe(out, 22, OggCrc.update(0, out).toLong() and 0xFFFFFFFFL, 4)
+        return out
+    }
+
+    /** True when the CRC stored in the page matches its bytes. */
+    fun crcValid(): Boolean {
+        val e = encode()
+        val computed = (e[22].toInt() and 0xFF) or ((e[23].toInt() and 0xFF) shl 8) or ((e[24].toInt() and 0xFF) shl 16) or ((e[25].toInt() and 0xFF) shl 24)
+        return computed == storedCrc
+    }
+
+    companion object {
+        /** The next page of [input], or null at a clean end of stream. Throws on anything that is not an Ogg page. */
+        fun read(input: InputStream): OggPage? {
+            val h = ByteArray(27)
+            val first = readFully(input, h)
+            if (first == 0) return null
+            if (first < 27) throw OggOpusException("truncated Ogg page header")
+            if (h[0] != 'O'.code.toByte() || h[1] != 'g'.code.toByte() || h[2] != 'g'.code.toByte() || h[3] != 'S'.code.toByte()) {
+                throw OggOpusException("not an Ogg page (bad capture pattern)")
+            }
+            if (h[4].toInt() != 0) throw OggOpusException("unsupported Ogg version ${h[4]}")
+            val segments = h[26].toInt() and 0xFF
+            val lacingBytes = ByteArray(segments)
+            if (readFully(input, lacingBytes) < segments) throw OggOpusException("truncated Ogg segment table")
+            val lacing = IntArray(segments) { lacingBytes[it].toInt() and 0xFF }
+            val body = ByteArray(lacing.sum())
+            if (readFully(input, body) < body.size) throw OggOpusException("truncated Ogg page body")
+            return OggPage(
+                headerType = h[5].toInt() and 0xFF,
+                granule = getLe(h, 6, 8),
+                serial = getLe(h, 14, 4).toInt(),
+                sequence = getLe(h, 18, 4).toInt(),
+                lacing = lacing,
+                body = body,
+                storedCrc = getLe(h, 22, 4).toInt(),
+            )
+        }
+
+        private fun readFully(input: InputStream, b: ByteArray): Int {
+            var n = 0
+            while (n < b.size) {
+                val r = input.read(b, n, b.size - n)
+                if (r < 0) break
+                n += r
+            }
+            return n
+        }
+
+        private fun putLe(b: ByteArray, at: Int, v: Long, n: Int) {
+            for (i in 0 until n) b[at + i] = (v ushr (8 * i)).toByte()
+        }
+
+        private fun getLe(b: ByteArray, at: Int, n: Int): Long {
+            var v = 0L
+            for (i in 0 until n) v = v or ((b[at + i].toLong() and 0xFF) shl (8 * i))
+            return v
+        }
+    }
+}
+
+/**
+ * A Vorbis comment block (the body of `OpusTags`). Comments are kept as raw bytes, so every comment this app does not
+ * edit (and the vendor string, and any binary data after the comments) is written back byte for byte.
+ */
+class VorbisComments internal constructor(
+    var vendor: ByteArray,
+    private val entries: MutableList<ByteArray>,
+    private val trailing: ByteArray,
+) {
+    /** Every value of [key] (case-insensitive), in file order. */
+    fun values(key: String): List<String> = entries.mapNotNull { e ->
+        val eq = e.indexOf('='.code.toByte())
+        if (eq <= 0) null else if (String(e, 0, eq, Charsets.US_ASCII).equals(key, ignoreCase = true)) String(e, eq + 1, e.size - eq - 1, Charsets.UTF_8) else null
+    }
+
+    /** The first non-blank value of the first of [keys] that has one. */
+    fun first(vararg keys: String): String? = keys.firstNotNullOfOrNull { k -> values(k).firstOrNull { it.isNotBlank() } }
+
+    /** Removes every comment of [keys] (case-insensitive). */
+    fun remove(vararg keys: String) {
+        entries.removeAll { e ->
+            val eq = e.indexOf('='.code.toByte())
+            eq > 0 && keys.any { String(e, 0, eq, Charsets.US_ASCII).equals(it, ignoreCase = true) }
+        }
+    }
+
+    fun add(key: String, value: String) {
+        entries += "$key=$value".toByteArray(Charsets.UTF_8)
+    }
+
+    /** Replaces every comment of [keys] by one `keys[0]=value`, or removes them when [value] is empty. */
+    fun set(value: String, vararg keys: String) {
+        remove(*keys)
+        if (value.isNotEmpty()) add(keys.first(), value)
+    }
+
+    val size: Int get() = entries.size
+
+    /** The packet: [magic], vendor, comment count, comments, then the preserved trailing bytes. */
+    fun encode(magic: ByteArray): ByteArray {
+        val out = ByteArrayOutputStream()
+        out.write(magic)
+        le32(out, vendor.size)
+        out.write(vendor)
+        le32(out, entries.size)
+        entries.forEach { le32(out, it.size); out.write(it) }
+        out.write(trailing)
+        return out.toByteArray()
+    }
+
+    companion object {
+        fun parse(packet: ByteArray, magicLength: Int): VorbisComments {
+            var pos = magicLength
+            fun int(): Int {
+                if (pos + 4 > packet.size) throw OggOpusException("comment header cut off")
+                val v = (packet[pos].toInt() and 0xFF) or ((packet[pos + 1].toInt() and 0xFF) shl 8) or
+                    ((packet[pos + 2].toInt() and 0xFF) shl 16) or ((packet[pos + 3].toInt() and 0xFF) shl 24)
+                pos += 4
+                return v
+            }
+            fun bytes(n: Int): ByteArray {
+                if (n < 0 || pos + n > packet.size) throw OggOpusException("comment header cut off")
+                return packet.copyOfRange(pos, pos + n).also { pos += n }
+            }
+            val vendor = bytes(int())
+            val count = int()
+            if (count < 0 || count > packet.size / 4) throw OggOpusException("bad comment count $count")
+            val list = ArrayList<ByteArray>(count)
+            repeat(count) { list += bytes(int()) }
+            return VorbisComments(vendor, list, packet.copyOfRange(pos, packet.size))
+        }
+
+        private fun le32(out: ByteArrayOutputStream, v: Int) {
+            out.write(v and 0xFF); out.write((v ushr 8) and 0xFF); out.write((v ushr 16) and 0xFF); out.write((v ushr 24) and 0xFF)
+        }
+    }
+}
+
+/**
+ * Reads and rewrites the comment header (`OpusTags`) of an Ogg Opus file (RFC 7845), streaming: only the two header
+ * packets are held in memory. jaudiotagger has no Opus reader, so the editors use this for Opus, including Opus inside
+ * `.ogg`.
+ *
+ * The rewrite keeps the ID header page as it is, re-paginates the new comment packet from page 1 (it starts on its own
+ * page, and its last page carries nothing else, so audio starts on a fresh page as before), then copies every audio
+ * page unchanged except its sequence number and CRC: granule positions and audio packets stay byte-identical.
+ * Chained or multiplexed streams, and files where audio shares the comment page, are refused, never guessed at.
+ */
+object OggOpusTags {
+    private val OPUS_HEAD = "OpusHead".toByteArray(Charsets.US_ASCII)
+    private val OPUS_TAGS = "OpusTags".toByteArray(Charsets.US_ASCII)
+
+    /** A comment header bigger than this is treated as damage (cover art is far smaller). */
+    private const val MAX_TAGS = 64 * 1024 * 1024
+
+    private class Header(val idPage: OggPage, val tagsPacket: ByteArray, val serial: Int)
+
+    private fun readHeader(input: InputStream): Header {
+        val id = OggPage.read(input) ?: throw OggOpusException("empty file")
+        if (!id.beginsStream) throw OggOpusException("first page does not begin a stream")
+        // The ID header is one packet that fills the first page alone.
+        if (id.lacing.isEmpty() || id.lacing.last() == 255 || id.lacing.dropLast(1).any { it < 255 }) {
+            throw OggOpusException("the first page holds more than the Opus ID header")
+        }
+        if (id.body.size < 8 || !id.body.copyOfRange(0, 8).contentEquals(OPUS_HEAD)) throw OggOpusException("not an Ogg Opus stream")
+        val tags = ByteArrayOutputStream()
+        var first = true
+        while (true) {
+            val page = OggPage.read(input) ?: throw OggOpusException("the stream ends inside the comment header")
+            if (page.serial != id.serial) throw OggOpusException("multiplexed Ogg streams are not supported")
+            if (first && page.continued) throw OggOpusException("the comment header does not start a page")
+            first = false
+            var off = 0
+            for (i in page.lacing.indices) {
+                val len = page.lacing[i]
+                tags.write(page.body, off, len)
+                off += len
+                if (tags.size() > MAX_TAGS) throw OggOpusException("comment header too large")
+                if (len < 255) {
+                    if (i != page.lacing.lastIndex) throw OggOpusException("audio data shares the comment header page")
+                    val packet = tags.toByteArray()
+                    if (packet.size < 8 || !packet.copyOfRange(0, 8).contentEquals(OPUS_TAGS)) throw OggOpusException("missing OpusTags header")
+                    return Header(id, packet, id.serial)
+                }
+            }
+        }
+    }
+
+    /** The comments of the Opus stream in [input]. Throws [OggOpusException] or [IOException]. */
+    fun read(input: InputStream): VorbisComments = VorbisComments.parse(readHeader(input).tagsPacket, OPUS_TAGS.size)
+
+    fun read(file: File): VorbisComments = file.inputStream().buffered().use(::read)
+
+    /**
+     * Copies the Opus stream from [input] to [output] with its comments replaced by what [edit] makes of them.
+     * Throws (and the caller drops [output]) on any layout it won't touch.
+     */
+    fun rewrite(input: InputStream, output: OutputStream, edit: (VorbisComments) -> Unit) {
+        val h = readHeader(input)
+        val comments = VorbisComments.parse(h.tagsPacket, OPUS_TAGS.size)
+        edit(comments)
+        h.idPage.sequence = 0
+        output.write(h.idPage.encode())
+        val tagPages = paginate(comments.encode(OPUS_TAGS), h.serial, firstSequence = 1)
+        tagPages.forEach { output.write(it.encode()) }
+        var sequence = 1 + tagPages.size
+        while (true) {
+            val page = OggPage.read(input) ?: break
+            if (page.serial != h.serial || page.beginsStream) throw OggOpusException("chained or multiplexed Ogg streams are not supported")
+            page.sequence = sequence++
+            output.write(page.encode())
+        }
+        output.flush()
+    }
+
+    /** Rewrites [file] (a private copy) in place through a sibling temp file. */
+    fun rewrite(file: File, edit: (VorbisComments) -> Unit) {
+        val tmp = File(file.parentFile, "${file.name}.opustags")
+        try {
+            file.inputStream().buffered().use { i -> tmp.outputStream().buffered().use { o -> rewrite(i, o, edit) } }
+            if (!tmp.renameTo(file)) {
+                tmp.copyTo(file, overwrite = true)
+            }
+        } finally {
+            tmp.delete()
+        }
+    }
+
+    /** Pages for one header packet: 255 segments per page, granule 0, continuation flag from the second page on. */
+    internal fun paginate(packet: ByteArray, serial: Int, firstSequence: Int): List<OggPage> {
+        val lacing = ArrayList<Int>(packet.size / 255 + 1)
+        repeat(packet.size / 255) { lacing += 255 }
+        lacing += packet.size % 255 // a packet of a multiple of 255 bytes ends with a 0 segment
+        val pages = ArrayList<OggPage>()
+        var off = 0
+        lacing.chunked(255).forEachIndexed { i, chunk ->
+            val len = chunk.sum()
+            pages += OggPage(
+                headerType = if (i == 0) 0 else 0x01,
+                granule = 0,
+                serial = serial,
+                sequence = firstSequence + i,
+                lacing = chunk.toIntArray(),
+                body = packet.copyOfRange(off, off + len),
+            )
+            off += len
+        }
+        return pages
+    }
+
+    // ---- cover art: METADATA_BLOCK_PICTURE (a base64 FLAC picture block) ----
+
+    const val PICTURE_KEY = "METADATA_BLOCK_PICTURE"
+
+    /** A FLAC picture block for [data] ([mime] `image/jpeg` or `image/png`) as picture type [type] (3: front cover). */
+    fun pictureBlock(data: ByteArray, mime: String, type: Int = 3): ByteArray {
+        val out = ByteArrayOutputStream()
+        fun be32(v: Int) { out.write((v ushr 24) and 0xFF); out.write((v ushr 16) and 0xFF); out.write((v ushr 8) and 0xFF); out.write(v and 0xFF) }
+        val m = mime.toByteArray(Charsets.US_ASCII)
+        be32(type)
+        be32(m.size); out.write(m)
+        be32(0) // description
+        be32(0); be32(0); be32(0); be32(0) // width, height, depth, colours: unknown
+        be32(data.size); out.write(data)
+        return out.toByteArray()
+    }
+
+    /** The picture bytes of a FLAC picture block, or null when it is damaged. */
+    fun pictureData(block: ByteArray): ByteArray? = try {
+        val bb = java.nio.ByteBuffer.wrap(block)
+        bb.int // picture type
+        skip(bb, bb.int) // mime (read the length first, then move past it)
+        skip(bb, bb.int) // description
+        skip(bb, 16) // width, height, depth, colours
+        val len = bb.int
+        if (len <= 0 || len > bb.remaining()) null else ByteArray(len).also { bb.get(it) }
+    } catch (_: RuntimeException) {
+        null
+    }
+
+    private fun skip(bb: java.nio.ByteBuffer, n: Int) {
+        if (n < 0 || n > bb.remaining()) throw IndexOutOfBoundsException("picture block cut off")
+        bb.position(bb.position() + n)
+    }
+
+    @OptIn(kotlin.io.encoding.ExperimentalEncodingApi::class)
+    fun encodePicture(block: ByteArray): String = kotlin.io.encoding.Base64.Default.encode(block)
+
+    @OptIn(kotlin.io.encoding.ExperimentalEncodingApi::class)
+    fun decodePicture(value: String): ByteArray? = try {
+        kotlin.io.encoding.Base64.Mime.decode(value.trim())
+    } catch (_: IllegalArgumentException) {
+        null
+    }
+
+    /** The first embedded picture of [comments], or null. */
+    fun picture(comments: VorbisComments): ByteArray? =
+        comments.values(PICTURE_KEY).firstNotNullOfOrNull { v -> decodePicture(v)?.let(::pictureData) }
+
+    /** Used by tests: every page of [input], with whether its CRC is right. */
+    internal fun pages(input: InputStream): List<OggPage> = generateSequence { OggPage.read(input) }.toList()
+}

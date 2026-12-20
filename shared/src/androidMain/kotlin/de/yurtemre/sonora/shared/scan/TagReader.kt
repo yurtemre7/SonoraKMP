@@ -1,13 +1,13 @@
 package de.yurtemre.sonora.shared.scan
 
 import android.media.MediaMetadataRetriever
+import de.yurtemre.sonora.shared.fileops.AudioContainer
+import de.yurtemre.sonora.shared.fileops.AudioFormatSniffer
 import org.jaudiotagger.audio.AudioFileIO
 import org.jaudiotagger.tag.FieldKey
 import org.jaudiotagger.tag.Tag
 import org.jaudiotagger.tag.id3.AbstractID3v2Tag
 import java.io.File
-import java.util.logging.Level
-import java.util.logging.Logger
 
 /** Tags read from a file (LIB-06). All fields nullable; blank strings normalised to null. */
 data class AudioTags(
@@ -39,7 +39,7 @@ data class AudioTags(
 /** jaudiotagger first, [MediaMetadataRetriever] fallback/fill-in. Never throws. */
 object TagReader {
     init {
-        try { Logger.getLogger("org.jaudiotagger").level = Level.OFF } catch (_: Throwable) {}
+        Jaudiotagger.configure()
     }
 
     fun read(file: File, withPicture: Boolean = true): AudioTags {
@@ -51,7 +51,10 @@ object TagReader {
     private val OGG_EXTENSIONS = setOf("opus", "ogg", "oga")
 
     private fun readTags(file: File, withPicture: Boolean): AudioTags {
-        val primary = try { readJaudiotagger(file, withPicture) } catch (_: Throwable) { null }
+        // jaudiotagger has no Opus reader: Opus (also inside `.ogg`) is read with our own OpusTags parser (D-121).
+        val primary = try {
+            if (isOpus(file)) readOpus(file, withPicture) else readJaudiotagger(file, withPicture)
+        } catch (_: Throwable) { null }
         val needsFallback = primary == null || primary.title == null || primary.durationMs == null ||
             (withPicture && primary.picture == null)
         if (!needsFallback) return primary!!
@@ -74,6 +77,37 @@ object TagReader {
                 picture = primary.picture ?: fb.picture,
             )
         }
+    }
+
+    private fun isOpus(file: File): Boolean {
+        val ext = file.extension.lowercase()
+        if (ext !in OGG_EXTENSIONS) return false
+        val head = ByteArray(AudioFormatSniffer.HEAD_BYTES)
+        val n = file.inputStream().use { input ->
+            var read = 0
+            while (read < head.size) { val r = input.read(head, read, head.size - read); if (r < 0) break; read += r }
+            read
+        }
+        return AudioFormatSniffer.sniff(head.copyOf(n), ext) == AudioContainer.OggOpus
+    }
+
+    private fun readOpus(file: File, withPicture: Boolean): AudioTags {
+        val c = OggOpusTags.read(file)
+        fun f(vararg keys: String) = c.first(*keys)?.trim()?.ifEmpty { null }
+        return AudioTags(
+            title = f("TITLE"),
+            artist = f("ARTIST"),
+            albumArtist = f("ALBUMARTIST", "ALBUM ARTIST", "ALBUM_ARTIST"),
+            album = f("ALBUM"),
+            trackNumber = leadingInt(f("TRACKNUMBER", "TRACK")),
+            discNumber = leadingInt(f("DISCNUMBER", "DISC")),
+            genre = f("GENRE"),
+            year = leadingInt(f("DATE", "YEAR")),
+            format = file.extension.lowercase().ifEmpty { null },
+            picture = if (withPicture) OggOpusTags.picture(c) else null,
+            embeddedLyrics = c.first("LYRICS", "UNSYNCEDLYRICS")?.takeIf { it.isNotBlank() },
+            lyricsChecked = true,
+        )
     }
 
     private fun readJaudiotagger(file: File, withPicture: Boolean): AudioTags {

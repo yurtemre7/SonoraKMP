@@ -71,22 +71,14 @@ object OggPictureReader {
                     .equals("METADATA_BLOCK_PICTURE", ignoreCase = true)
             ) {
                 val b64 = String(p, eq + 1, start + len - eq - 1, Charsets.US_ASCII)
-                val block = java.util.Base64.getMimeDecoder().decode(b64)
-                flacPicture(block)?.let { return it }
+                // kotlin.io Base64 (java.util.Base64 needs API 26; minSdk is 24).
+                OggOpusTags.decodePicture(b64)?.let(::flacPicture)?.let { return it }
             }
             bb.position(start + len)
         }
         return null
     }
 
-    private fun flacPicture(block: ByteArray): ByteArray? {
-        val bb = ByteBuffer.wrap(block).order(ByteOrder.BIG_ENDIAN)
-        bb.int // picture type
-        bb.position(bb.position() + bb.int) // mime
-        bb.position(bb.position() + bb.int) // description
-        bb.position(bb.position() + 16) // width, height, depth, colours
-        val len = bb.int
-        if (len <= 0 || len > bb.remaining()) return null
-        return ByteArray(len).also { bb.get(it) }
-    }
+    /** Picture bytes of a FLAC picture block (shared with the Opus writer, which had to get the offsets right). */
+    private fun flacPicture(block: ByteArray): ByteArray? = OggOpusTags.pictureData(block)
 }
