@@ -54,6 +54,7 @@ enum class LibraryTab { Songs, Albums, Artists, Playlists;
 @Serializable data object SettingsLibrary : NavKey
 /** Library > Recently deleted: the app trash of songs deleted from Folders (30 days). */
 @Serializable data object SettingsTrash : NavKey
+@Serializable data object SettingsFileAccess : NavKey
 /** Library > Look up albums online: the batch album lookup (D-118). */
 @Serializable data object SettingsAlbumLookup : NavKey
 /** The batch album lookup's review list: one row per album, Apply / Skip / Other release. */

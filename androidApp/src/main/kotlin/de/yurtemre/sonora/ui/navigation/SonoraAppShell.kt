@@ -112,6 +112,7 @@ import de.yurtemre.sonora.ui.screens.settings.general.SettingsGeneralRoute
 import de.yurtemre.sonora.ui.screens.settings.info.SettingsUpdatesRoute
 import de.yurtemre.sonora.ui.screens.settings.online.SettingsOnlineRoute
 import de.yurtemre.sonora.ui.screens.settings.library.SettingsLibraryRoute
+import de.yurtemre.sonora.ui.screens.settings.library.SettingsFileAccessRoute
 import de.yurtemre.sonora.ui.screens.settings.library.SettingsTrashRoute
 import de.yurtemre.sonora.ui.screens.settings.library.SettingsAlbumLookupRoute
 import de.yurtemre.sonora.ui.screens.settings.library.AlbumLookupReviewRoute
@@ -276,6 +277,7 @@ fun SonoraAppShell(
                 entry<SettingsSleepTimer> { TextWidth { SettingsSleepTimerRoute(goBack) } }
                 entry<SettingsLibrary> { TextWidth { SettingsLibraryRoute(goBack, navigate) } }
                 entry<SettingsTrash> { TextWidth { SettingsTrashRoute(goBack) } }
+                entry<SettingsFileAccess> { TextWidth { SettingsFileAccessRoute(goBack) } }
                 entry<SettingsAlbumLookup> { TextWidth { SettingsAlbumLookupRoute(goBack, navigate) } }
                 entry<AlbumLookupReview> { TextWidth { AlbumLookupReviewRoute(goBack) } }
                 entry<SettingsBattery> { TextWidth { SettingsBatteryRoute(goBack) } }
