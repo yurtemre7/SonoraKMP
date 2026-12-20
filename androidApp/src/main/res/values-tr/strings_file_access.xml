@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- D-121: file access for tag editing (All files access first), the editors' messages and the diagnostics screen. -->
+<resources>
+    <string name="tag_problem_no_access">SonoraKMP bu dosyayı henüz açamıyor. Etiketlerini düzenlemek için Tüm dosyalara erişime izin ver.</string>
+    <string name="tag_problem_no_access_legacy">SonoraKMP bu dosyayı henüz açamıyor. Etiketlerini düzenlemek için dosya erişimine izin ver.</string>
+    <string name="tag_problem_no_access_detail">SonoraKMP’nin bu dosyayı açma izni yok: %1$s</string>
+    <string name="tag_problem_folder">Android, SonoraKMP’nin bu dosyayı yalnızca klasörü üzerinden değiştirmesine izin veriyor. Düzenlemeye izin vermek için klasörü seç.</string>
+    <string name="tag_problem_media_prompt">Kaydettiğinde Android bu değişikliğe izin vermeni isteyecek.</string>
+    <string name="tag_problem_media_fallback">Tüm dosyalara erişim olmadan Android her değişiklik için izin ister. Etiketleri doğrudan düzenlemek için bir kez izin ver.</string>
+    <string name="tag_problem_restart">Tüm dosyalara erişim açık ama Android bunu SonoraKMP’ye henüz uygulamadı. Tamamlamak için uygulamayı yeniden başlat.</string>
+    <string name="tag_problem_unsupported">Bu biçim (%1$s) düzenlenemiyor.</string>
+    <string name="tag_problem_missing">Bu dosya bulunamadı. Taşınmış veya silinmiş olabilir.</string>
+    <string name="tag_problem_io">Dosyaya erişilemedi: %1$s</string>
+    <string name="tag_problem_unreadable">Bu dosyanın etiketleri okunamadı, bu yüzden güvenle düzenlenemiyor: %1$s</string>
+    <string name="tag_problem_virtual">Bu parça bir CUE dosyasından geliyor ve başka bir dosyanın içinde, bu yüzden etiketleri burada düzenlenemiyor.</string>
+    <string name="file_access_allow_all">Tüm dosyalara erişime izin ver</string>
+    <string name="file_access_pick_folder">Klasör seç</string>
+    <string name="file_access_restart">SonoraKMP’yi yeniden başlat</string>
+    <string name="file_access_allow_change">Bu değişikliğe izin ver</string>
+    <string name="file_access_rationale_title">Müzik dosyalarını düzenle</string>
+    <string name="file_access_rationale_body">Etiketleri doğrudan müzik dosyalarında okuyup yazmak için SonoraKMP’nin Tüm dosyalara erişime ihtiyacı var. Yalnızca düzenlediğin dosyaları değiştirir ve hiçbir şey cihazından çıkmaz. Bu izin olmadan Android her değişikliği onaylamanı ister ve bazı dosyalar düzenlenemez.</string>
+    <string name="file_access_restart_title">Uygulamak için yeniden başlat</string>
+    <string name="file_access_restart_body">Android Tüm dosyalara erişimi açık gösteriyor ama SonoraKMP dosyayı hâlâ açamıyor. Uygulamayı yeniden başlatmak izni uygular.</string>
+    <string name="settings_all_files_title">Tüm dosyalara erişim</string>
+    <string name="settings_file_access_legacy_title">Dosya erişimi</string>
+    <string name="settings_all_files_granted">İzin verildi: etiketler doğrudan dosyalarına yazılır</string>
+    <string name="settings_all_files_missing">İzin verilmedi: etiketleri yerinde düzenlemeye izin vermek için dokun</string>
+    <string name="settings_file_diag_title">Dosya erişimi tanılaması</string>
+    <string name="settings_file_diag_sub">SonoraKMP’nin müzik dosyalarına nasıl eriştiğini gör</string>
+    <string name="onboarding_permission_all_files">Tüm dosyalara erişim (isteğe bağlı)</string>
+    <string name="onboarding_permission_all_files_body">Etiketleri düzenlemeni, dosyaları bulundukları yerde yeniden adlandırmanı veya silmeni sağlar.</string>
+    <string name="diag_intro">Bu kontroller yalnızca dosyaları açar; hiçbir şey yazılmaz.</string>
+    <string name="diag_system">Sistem</string>
+    <string name="diag_api">Android API düzeyi: %1$d</string>
+    <string name="diag_all_files">Tüm dosyalara erişim: %1$s</string>
+    <string name="diag_legacy_write">Yazma izni: %1$s</string>
+    <string name="diag_legacy_storage">Eski depolama: %1$s</string>
+    <string name="diag_audio">Müzik izni: %1$s</string>
+    <string name="diag_granted">verildi</string>
+    <string name="diag_not_granted">verilmedi</string>
+    <string name="diag_ok">Tamam</string>
+    <string name="diag_failed">başarısız</string>
+    <string name="diag_volumes">Depolama birimleri</string>
+    <string name="diag_volume_line">%1$s (%2$s): okuma %3$s, yazma %4$s</string>
+    <string name="diag_trees">Seçtiğin klasörler</string>
+    <string name="diag_tree_line">%1$s: okuma %2$s, yazma %3$s</string>
+    <string name="diag_no_trees">Seçilmiş klasör yok</string>
+    <string name="diag_upgrade">Bu klasörde düzenlemeye izin ver</string>
+    <string name="diag_song">Bir şarkıyı test et</string>
+    <string name="diag_song_current">Çalan şarkıyı kullan</string>
+    <string name="diag_song_search">Kitaplığında ara</string>
+    <string name="diag_song_none">Nasıl okunup yazıldığını görmek için bir şarkı seç.</string>
+    <string name="diag_path">Yol: %1$s</string>
+    <string name="diag_format">Biçim: %1$s</string>
+    <string name="diag_read_route">Okuma: %1$s</string>
+    <string name="diag_write_route">Yazma: %1$s</string>
+    <string name="diag_probes">Denemeler</string>
+    <string name="diag_copy">Raporu kopyala</string>
+    <string name="diag_copied">Rapor kopyalandı</string>
+    <string name="diag_retest">Yeniden test et</string>
+    <string name="diag_channel_file">dosyanın kendisi</string>
+    <string name="diag_channel_tree">seçilen klasör</string>
+    <string name="diag_channel_media">medya kitaplığı</string>
+    <string name="diag_needs">%1$s gerekiyor</string>
+    <string name="diag_needs_fallback">%1$s gerekiyor (veya her değişiklikte yazma onayı)</string>
+    <string name="diag_grant_all_files">Tüm dosyalara erişim</string>
+    <string name="diag_grant_restart">yeniden başlatma</string>
+    <string name="diag_grant_legacy">yazma izni</string>
+    <string name="diag_grant_tree">klasör seçimi</string>
+    <string name="diag_grant_media">yazma onayı</string>
+    <string name="diag_blocked">engellendi: %1$s</string>
+    <string name="diag_format_unknown">algılanamadı</string>
+    <string name="batch_tag_access_hint">Doğrudan düzenlemek için Tüm dosyalara erişime izin ver; yoksa Android her dosya için onay ister.</string>
+    <plurals name="batch_tag_skip_unsupported">
+        <item quantity="one">%1$d şarkı düzenlenemiyor: biçim desteklenmiyor (%2$s)</item>
+        <item quantity="other">%1$d şarkı düzenlenemiyor: biçim desteklenmiyor (%2$s)</item>
+    </plurals>
+    <plurals name="batch_tag_skip_missing">
+        <item quantity="one">%1$d şarkı düzenlenemiyor: dosya bulunamadı</item>
+        <item quantity="other">%1$d şarkı düzenlenemiyor: dosyalar bulunamadı</item>
+    </plurals>
+    <plurals name="batch_tag_skip_unreadable">
+        <item quantity="one">%1$d şarkı düzenlenemiyor: etiketleri okunamadı (%2$s)</item>
+        <item quantity="other">%1$d şarkı düzenlenemiyor: etiketleri okunamadı (%2$s)</item>
+    </plurals>
+    <plurals name="batch_tag_skip_io">
+        <item quantity="one">%1$d şarkı düzenlenemiyor: dosya açılamadı (%2$s)</item>
+        <item quantity="other">%1$d şarkı düzenlenemiyor: dosyalar açılamadı (%2$s)</item>
+    </plurals>
+    <plurals name="batch_tag_skip_virtual">
+        <item quantity="one">%1$d CUE parçası tek başına düzenlenemiyor</item>
+        <item quantity="other">%1$d CUE parçası tek başına düzenlenemiyor</item>
+    </plurals>
+    <plurals name="batch_tag_skip_repair">
+        <item quantity="one">%1$d şarkının tamamlanmamış bir onarımı var (Ayarlar › Kitaplık)</item>
+        <item quantity="other">%1$d şarkının tamamlanmamış bir onarımı var (Ayarlar › Kitaplık)</item>
+    </plurals>
+    <plurals name="batch_tag_needs_access">
+        <item quantity="one">%1$d şarkının düzenlenebilmesi için dosya erişimi gerekiyor.</item>
+        <item quantity="other">%1$d şarkının düzenlenebilmesi için dosya erişimi gerekiyor.</item>
+    </plurals>
+    <plurals name="batch_tag_media_prompt">
+        <item quantity="one">%1$d şarkı yazılırken onayını isteyecek.</item>
+        <item quantity="other">%1$d şarkı yazılırken onayını isteyecek.</item>
+    </plurals>
+</resources>

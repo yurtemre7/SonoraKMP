@@ -47,16 +47,19 @@ import de.yurtemre.sonora.lookup.AlbumBatchApplier
 import de.yurtemre.sonora.lookup.BatchApplyState
 import de.yurtemre.sonora.lookup.FolderChoice
 import de.yurtemre.sonora.permissions.MediaPermissions
-import de.yurtemre.sonora.permissions.StorageAccessRationale
-import de.yurtemre.sonora.permissions.rememberStorageAccess
+import de.yurtemre.sonora.permissions.TagAccessDialogs
+import de.yurtemre.sonora.permissions.rememberAskedUpFront
+import de.yurtemre.sonora.permissions.rememberTagAccessFixer
 import de.yurtemre.sonora.platform.TagFileAccess
-import de.yurtemre.sonora.platform.rememberWriteGrant
+import de.yurtemre.sonora.ui.sheets.SkippedSummary
+import de.yurtemre.sonora.ui.sheets.batchGrant
+import de.yurtemre.sonora.ui.sheets.fixFor
+import de.yurtemre.sonora.ui.sheets.grantLabel
 import de.yurtemre.sonora.shared.fileops.FolderCover
 import de.yurtemre.sonora.shared.fileops.FolderCoverResult
 import de.yurtemre.sonora.shared.library.AlbumGrouper
 import de.yurtemre.sonora.shared.library.BatchField
 import de.yurtemre.sonora.shared.library.BatchTarget
-import de.yurtemre.sonora.shared.library.TagWriteRoute
 import de.yurtemre.sonora.shared.metadata.AlbumApplyPlan
 import de.yurtemre.sonora.shared.metadata.AlbumApplyRequest
 import de.yurtemre.sonora.shared.metadata.AlbumBatchApply
@@ -77,8 +80,9 @@ private class AlbumEntry(
     var replaceConfirmed by mutableStateOf(false)
 
     val editable get() = loaded.filter { it.editable }
-    val needAccess get() = loaded.count { it.route == TagWriteRoute.NeedsAccess }
+    val needAccess get() = loaded.count { it.needsAccess }
     val unreadable get() = loaded.count { !it.editable } - needAccess
+    val skipped get() = loaded.filter { !it.editable }
 
     fun plan(): AlbumApplyPlan = AlbumBatchApply.plan(
         request, editable.map { BatchTarget(it.song.id, it.song.title, it.tags!!) }, embed, unreadable, needAccess,
@@ -96,9 +100,8 @@ private class AlbumEntry(
 
     fun job(hasAccess: Boolean): AlbumApplyJob = AlbumApplyJob(
         plan = plan(),
-        uris = editable.associate { it.song.id to it.uri!! },
         songs = loaded.associate { it.song.id to it.song },
-        skipped = loaded.filter { !it.editable }.map { it.song },
+        skipped = skipped,
         folder = folderChoice(hasAccess),
     )
 }
@@ -106,8 +109,8 @@ private class AlbumEntry(
 /**
  * *Apply N selected* (D-118): ONE combined preview of every selected album (each album's field changes, track titles,
  * cover embed and optional `folder.jpg` with the single sheet's rules, the file count per album and in total), then a
- * single *Write to N files*. Access is asked once up front for every file of the batch (file access for songs outside
- * MediaStore, then one system write prompt). Writing runs in [AlbumBatchApplier] on an app-level scope; this sheet
+ * single *Write to N files*. Access follows D-121: All files access is asked when the sheet opens (API 30+) and then
+ * nothing more is asked; without it, the system's write prompt covers every file once, before anything is written. Writing runs in [AlbumBatchApplier] on an app-level scope; this sheet
  * shows its progress and the one combined report, also when reopened.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -129,12 +132,23 @@ fun AlbumBatchApplySheet(targets: List<Pair<AlbumReview, AlbumGroup>>, onDismiss
     var grantError by remember { mutableStateOf(false) }
     var askedLegacyAccess by remember { mutableStateOf(false) }
     var confirmAfterGrant by remember { mutableStateOf(false) }
-    // Filled below; the storage callback can continue a confirm that waited for file access (API 24 to 29).
+    var askedUpFront by rememberAskedUpFront()
+    // Filled below; the fixer can continue a confirm that waited for file access (API 24 to 29).
     val confirmRef = remember { arrayOfNulls<() -> Unit>(1) }
-    val storage = rememberStorageAccess { granted ->
-        if (confirmAfterGrant) { confirmAfterGrant = false; confirmRef[0]?.invoke() } else if (granted) reload++
+    val startRef = remember { arrayOfNulls<() -> Unit>(1) }
+    val fixer = rememberTagAccessFixer(
+        onChanged = { if (confirmAfterGrant) { confirmAfterGrant = false; confirmRef[0]?.invoke() } else reload++ },
+        onMediaGranted = { startRef[0]?.invoke() },
+        onMediaDenied = { denied = true },
+        onMediaError = { grantError = true },
+    )
+    TagAccessDialogs(fixer, onDeclined = { confirmAfterGrant = false })
+    LaunchedEffect(Unit) {
+        if (!askedUpFront && Build.VERSION.SDK_INT >= 30 && !fixer.fileAccessGranted) {
+            askedUpFront = true
+            fixer.askUpFront()
+        }
     }
-    StorageAccessRationale(storage)
 
     LaunchedEffect(reload, targets.map { it.first.key }) {
         if (applier.state.value !is BatchApplyState.Idle) return@LaunchedEffect
@@ -152,7 +166,7 @@ fun AlbumBatchApplySheet(targets: List<Pair<AlbumReview, AlbumGroup>>, onDismiss
 
     fun launch() {
         val list = entries ?: return
-        applier.start(list.map { it.job(storage.granted) }.filter { it.plan.files > 0 || it.folder != null })
+        applier.start(list.map { it.job(fixer.fileAccessGranted) }.filter { it.plan.files > 0 || it.folder != null })
     }
 
     // Android 13+: the progress notification (with Cancel) needs POST_NOTIFICATIONS, asked right before writing; the
@@ -165,24 +179,27 @@ fun AlbumBatchApplySheet(targets: List<Pair<AlbumReview, AlbumGroup>>, onDismiss
         else notificationLauncher.launch(permission)
     }
 
-    fun allUris(): List<Uri> = entries.orEmpty().flatMap { e -> e.job(storage.granted).let { j -> j.plan.plan.toWrite.mapNotNull { j.uris[it.songId] } } }
-
-    // Every prompt for every file of the batch, once, before anything is written.
-    val grant = rememberWriteGrant(onGranted = ::start, onDenied = { denied = true }, onError = { grantError = true })
+    // Files writable only through the system prompt (no All files access): every one asked for once, before writing.
+    fun promptUris(): List<Uri> = entries.orEmpty().flatMap { e ->
+        val writes = e.plan().plan.toWrite.map { it.songId }.toSet()
+        e.editable.filter { it.song.id in writes }.mapNotNull { it.mediaUri }
+    }
 
     fun confirmWrite() {
         denied = false
         grantError = false
-        grant.request(allUris())
+        val prompts = promptUris()
+        if (prompts.isEmpty()) start() else fixer.requestMediaWrite(prompts)
     }
     confirmRef[0] = ::confirmWrite
+    startRef[0] = ::start
 
     fun confirm() {
         // API 24 to 29: file access first, so the batch needs no per-file system prompt.
-        if (Build.VERSION.SDK_INT < 30 && !storage.granted && !askedLegacyAccess) {
+        if (Build.VERSION.SDK_INT < 30 && !fixer.fileAccessGranted && !askedLegacyAccess) {
             askedLegacyAccess = true
             confirmAfterGrant = true
-            storage.request()
+            fixer.requestFileAccess()
             return
         }
         confirmWrite()
@@ -215,11 +232,11 @@ fun AlbumBatchApplySheet(targets: List<Pair<AlbumReview, AlbumGroup>>, onDismiss
                         LinearProgressIndicator(Modifier.fillMaxWidth().padding(bottom = 24.dp))
                         return@Column
                     }
-                    PreviewBody(list, storage.granted, onAllowAccess = { storage.request() })
+                    PreviewBody(list, fixer.fileAccessGranted, onAllowAccess = { fixer.requestFileAccess() })
                     val plans = list.map { it.plan() }
                     val total = plans.sumOf { it.files }
-                    val folders = list.count { it.folderChoice(storage.granted) != null }
-                    val blocked = list.any { it.folderBlocked(storage.granted) }
+                    val folders = list.count { it.folderChoice(fixer.fileAccessGranted) != null }
+                    val blocked = list.any { it.folderBlocked(fixer.fileAccessGranted) }
                     val needAccess = list.sumOf { it.needAccess }
                     if (denied) Text(stringResource(R.string.tag_edit_permission_denied), color = MaterialTheme.colorScheme.error)
                     if (grantError) Text(stringResource(R.string.batch_tag_grant_error), color = MaterialTheme.colorScheme.error)
@@ -236,8 +253,9 @@ fun AlbumBatchApplySheet(targets: List<Pair<AlbumReview, AlbumGroup>>, onDismiss
                             if (canWrite) {
                                 TextButton(onClick = ::confirm, modifier = Modifier.testTag("album_batch_apply_confirm")) { Text(label) }
                             }
-                            Button(onClick = { storage.request() }, modifier = Modifier.testTag("album_batch_apply_access")) {
-                                Text(stringResource(R.string.album_lookup_folder_allow))
+                            val g = batchGrant(list.flatMap { it.loaded })
+                            Button(onClick = { g?.let { fixer.fixFor(it) } }, enabled = g != null, modifier = Modifier.testTag("album_batch_apply_access")) {
+                                Text(g?.grant?.let { grantLabel(it) } ?: stringResource(R.string.album_lookup_folder_allow))
                             }
                         } else {
                             Button(onClick = ::confirm, enabled = canWrite, modifier = Modifier.testTag("album_batch_apply_confirm")) { Text(label) }
@@ -281,8 +299,7 @@ private fun PreviewBody(list: List<AlbumEntry>, hasAccess: Boolean, onAllowAcces
             }
         }
         if (p.plan.unchanged > 0) Text(pluralStringResource(R.plurals.batch_tag_unchanged, p.plan.unchanged, p.plan.unchanged), style = small, color = muted)
-        if (e.needAccess > 0) Text(pluralStringResource(R.plurals.batch_tag_needs_access, e.needAccess, e.needAccess), style = small)
-        if (e.unreadable > 0) Text(pluralStringResource(R.plurals.batch_tag_skipped, e.unreadable, e.unreadable), style = small, color = MaterialTheme.colorScheme.error)
+        SkippedSummary(e.skipped, style = small)
         if (e.request.coverImageUrl != null) {
             CheckRow(e.embed, stringResource(R.string.album_lookup_embed), "album_batch_apply_embed") { e.embed = it }
             when {

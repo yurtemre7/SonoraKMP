@@ -71,13 +71,18 @@ fun rememberStorageAccess(onResult: (granted: Boolean) -> Unit = {}): StorageAcc
 
 /** The rationale dialog of [state]: why the access is needed, then the system page. Declining changes nothing. */
 @Composable
-fun StorageAccessRationale(state: StorageAccessState) {
+fun StorageAccessRationale(
+    state: StorageAccessState,
+    title: Int = R.string.storage_access_title,
+    body: Int = R.string.storage_access_body,
+    onDeclined: () -> Unit = {},
+) {
     if (!state.rationaleVisible) return
     val context = LocalContext.current
     AlertDialog(
-        onDismissRequest = { state.rationaleVisible = false },
-        title = { Text(stringResource(R.string.storage_access_title)) },
-        text = { Text(stringResource(R.string.storage_access_body)) },
+        onDismissRequest = { state.rationaleVisible = false; onDeclined() },
+        title = { Text(stringResource(title)) },
+        text = { Text(stringResource(body)) },
         confirmButton = {
             TextButton(onClick = {
                 state.rationaleVisible = false
@@ -89,7 +94,7 @@ fun StorageAccessRationale(state: StorageAccessState) {
             }) { Text(stringResource(R.string.storage_access_continue)) }
         },
         dismissButton = {
-            TextButton(onClick = { state.rationaleVisible = false }) { Text(stringResource(R.string.storage_access_not_now)) }
+            TextButton(onClick = { state.rationaleVisible = false; onDeclined() }) { Text(stringResource(R.string.storage_access_not_now)) }
         },
     )
 }

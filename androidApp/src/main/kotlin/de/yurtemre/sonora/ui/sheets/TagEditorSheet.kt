@@ -1,10 +1,6 @@
 package de.yurtemre.sonora.ui.sheets
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.IntentSenderRequest
-import androidx.activity.result.contract.ActivityResultContracts
-import android.app.Activity
-import android.net.Uri
+import android.os.Build
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -37,11 +33,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import de.yurtemre.sonora.R
-import de.yurtemre.sonora.permissions.StorageAccessRationale
-import de.yurtemre.sonora.permissions.rememberStorageAccess
+import de.yurtemre.sonora.permissions.TagAccessDialogs
+import de.yurtemre.sonora.permissions.rememberAskedUpFront
+import de.yurtemre.sonora.permissions.rememberTagAccessFixer
+import de.yurtemre.sonora.shared.fileops.AccessChannel
+import de.yurtemre.sonora.shared.fileops.AccessDecision
+import de.yurtemre.sonora.shared.fileops.TagProblem
 import de.yurtemre.sonora.platform.TagFileAccess
 import de.yurtemre.sonora.shared.library.TagEdit
-import de.yurtemre.sonora.shared.library.TagWriteRoute
 import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.shared.repo.api.LibraryRepository
 import kotlinx.coroutines.NonCancellable
@@ -52,8 +51,10 @@ import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
 
 /**
- * Tag editor: title, artist, album, album artist, genre, year, track, disc and lyrics. Saving writes into the
- * audio file (after the system's "allow modifying this file" prompt) and then updates the library row.
+ * Tag editor: title, artist, album, album artist, genre, year, track, disc and lyrics. Saving writes into the audio
+ * file in place and then updates the library row (D-121). With All files access (the main route) nothing is asked on
+ * save; without it the editor asks for it up front, and a save it can't do yet asks for what is missing (All files
+ * access, a folder, a restart, or as a fallback the system's per-file prompt) and then continues by itself.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -66,81 +67,102 @@ fun TagEditorSheet(song: Song, onDismiss: () -> Unit, onSaved: () -> Unit) {
     var edit by remember { mutableStateOf(TagEdit.from(song)) }
     // The form as read from the file itself: only fields that differ from it get written.
     var baseline by remember { mutableStateOf<TagEdit?>(null) }
-    var uri by remember { mutableStateOf<Uri?>(null) }
+    var loaded by remember { mutableStateOf<TagFileAccess.Loaded?>(null) }
     var loading by remember { mutableStateOf(true) }
     var saving by remember { mutableStateOf(false) }
+    // What went wrong last (reading, a grant or writing), shown with its specific message.
+    var problem by remember { mutableStateOf<TagProblem?>(null) }
     var message by remember { mutableStateOf<Int?>(null) }
     var showErrors by remember { mutableStateOf(false) }
     // Front cover picked from the Cover Art Archive; embedded together with the tags on save.
     var pendingCover by remember { mutableStateOf<ByteArray?>(null) }
 
-    // A song outside MediaStore needs file access (D-118): granting it reloads the file here, no reopening needed.
-    var needsAccess by remember { mutableStateOf(false) }
+    // Every grant (All files access, a folder, a prompt) re-resolves the file here; a save waiting for one continues.
     var loadAttempt by remember { mutableIntStateOf(0) }
-    val storage = rememberStorageAccess { granted -> if (granted && needsAccess) loadAttempt++ }
-    StorageAccessRationale(storage)
-
-    LaunchedEffect(song.id, loadAttempt) {
-        loading = true
-        message = null
-        val target = TagFileAccess.resolve(context, song.filePath)
-        needsAccess = target.route == TagWriteRoute.NeedsAccess
-        val u = target.uri
-        if (u == null) {
-            message = if (needsAccess) R.string.tag_edit_needs_access else R.string.tag_edit_not_indexed
-        } else {
-            val fromFile = TagFileAccess.readEditable(context, u, song.filePath, song.title)
-            if (fromFile == null) {
-                message = R.string.tag_edit_unreadable // unknown current tags: editing could erase them, so don't
-            } else {
-                uri = u
-                baseline = fromFile
-                edit = fromFile
-            }
-        }
-        loading = false
-    }
+    var pendingSave by remember { mutableStateOf(false) }
+    var askedUpFront by rememberAskedUpFront()
+    val fixer = rememberTagAccessFixer(
+        onChanged = { loadAttempt++ },
+        onMediaGranted = { pendingSave = true; loadAttempt++ },
+        onMediaDenied = { saving = false; pendingSave = false; message = R.string.tag_edit_permission_denied },
+        onMediaError = { saving = false; pendingSave = false; message = R.string.batch_tag_grant_error },
+    )
+    TagAccessDialogs(fixer, onDeclined = { pendingSave = false; saving = false })
 
     fun doWrite() {
-        val u = uri ?: return
         val base = baseline ?: return
         saving = true
         val submitted = edit
         val submittedCover = pendingCover
         scope.launch {
-            // File write, scan wait and Room update commit together: a recreated activity must not cancel
-            // the save between the file and the library.
-            val result = withContext(NonCancellable) {
-                val failure = TagFileAccess.write(context, u, song.filePath, submitted.normalized(), base, submittedCover)
-                if (failure is de.yurtemre.sonora.shared.fileops.TagFileBusyException) return@withContext SaveResult.NeedsRepair
-                if (failure != null) return@withContext SaveResult.FileFailed
+            // File write, scan wait and Room update commit together: a recreated activity must not cancel the save
+            // between the file and the library.
+            val result: Pair<SaveResult, TagProblem?> = withContext(NonCancellable) {
+                val failure = TagFileAccess.write(context, song, submitted.normalized(), base, submittedCover)
+                if (failure != null) return@withContext SaveResult.FileFailed to failure
                 // The file now holds `submitted`: retries must diff against it, not the stale load.
                 baseline = submitted.normalized()
-                try { library.updateTags(song.id, submitted); SaveResult.Saved } catch (_: Throwable) { SaveResult.LibraryFailed }
+                try { library.updateTags(song.id, submitted); SaveResult.Saved to null } catch (_: Throwable) { SaveResult.LibraryFailed to null }
             }
             currentCoroutineContext().ensureActive() // the save above ran to completion; skip UI callbacks if we were cancelled
-            if (result == SaveResult.Saved) {
-                onSaved()
-                onDismiss()
-            } else {
-                saving = false
-                message = if (result == SaveResult.NeedsRepair) R.string.tag_edit_needs_repair else R.string.tag_edit_save_failed
+            when (result.first) {
+                SaveResult.Saved -> { onSaved(); onDismiss() }
+                SaveResult.LibraryFailed -> { saving = false; message = R.string.batch_tag_report_library_failed }
+                SaveResult.FileFailed -> {
+                    saving = false
+                    problem = result.second
+                    // A grant went missing since the file was read: re-resolve so the right button shows.
+                    if (result.second?.kind == TagProblem.Kind.NoAccess || result.second?.kind == TagProblem.Kind.RestartToApply) loadAttempt++
+                }
             }
         }
     }
 
-    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { r ->
-        if (r.resultCode == Activity.RESULT_OK) doWrite() else { saving = false; message = R.string.tag_edit_permission_denied }
+    /** Writes now, or asks for what the write needs first (the save continues once it is given). */
+    fun proceed(l: TagFileAccess.Loaded) {
+        val w = l.write
+        when {
+            w is AccessDecision.Ready -> doWrite()
+            w is AccessDecision.NeedsGrant && w.fallback == AccessChannel.MediaStore && l.mediaUri != null -> {
+                saving = true
+                fixer.requestMediaWrite(listOfNotNull(l.mediaUri))
+            }
+            w is AccessDecision.NeedsGrant -> { saving = false; pendingSave = true; fixer.fixFor(l) }
+            w is AccessDecision.Blocked -> { saving = false; problem = w.problem }
+            else -> saving = false
+        }
+    }
+
+    LaunchedEffect(song.id, loadAttempt) {
+        loading = true
+        val l = TagFileAccess.open(context, song)
+        loaded = l
+        problem = l.problem
+        if (l.problem == null) message = null
+        val tags = l.tags
+        if (tags != null) {
+            // A reload after a grant keeps what was typed; only the first read fills the form.
+            if (baseline == null) edit = tags
+            baseline = tags
+        }
+        loading = false
+        if (!askedUpFront && Build.VERSION.SDK_INT >= 30 && !fixer.fileAccessGranted && !pendingSave) {
+            askedUpFront = true
+            fixer.askUpFront()
+        }
+        if (pendingSave) {
+            pendingSave = false
+            if (tags != null && l.problem == null) proceed(l) else saving = false
+        }
     }
 
     fun save() {
         showErrors = true
         if (edit.error() != null) return
-        val u = uri ?: return
+        val l = loaded ?: return
         message = null
-        saving = true
-        val sender = try { TagFileAccess.writeRequest(context, u) } catch (_: Throwable) { null }
-        if (sender != null) permissionLauncher.launch(IntentSenderRequest.Builder(sender).build()) else doWrite()
+        problem = null
+        proceed(l)
     }
 
     ModalBottomSheet(onDismissRequest = { if (!saving) onDismiss() }, sheetState = sheetState) {
@@ -150,7 +172,8 @@ fun TagEditorSheet(song: Song, onDismiss: () -> Unit, onSaved: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(stringResource(R.string.tag_edit_title), style = androidx.compose.material3.MaterialTheme.typography.titleLarge)
-            val enabled = !loading && !saving && uri != null
+            val current = loaded
+            val enabled = !loading && !saving && current?.tags != null
             val err = if (showErrors) edit.error() else null
             Field(R.string.sheets_info_title_label, edit.title, enabled, err == TagEdit.Error.EmptyTitle, R.string.tag_edit_error_title) { edit = edit.copy(title = it) }
             Field(R.string.sheets_info_artist_label, edit.artist, enabled) { edit = edit.copy(artist = it) }
@@ -182,10 +205,17 @@ fun TagEditorSheet(song: Song, onDismiss: () -> Unit, onSaved: () -> Unit) {
                 onCoverChosen = { pendingCover = it },
                 onNavigateAway = onDismiss,
             )
-            message?.let { Text(stringResource(it), color = androidx.compose.material3.MaterialTheme.colorScheme.error) }
-            if (needsAccess) {
-                TextButton(onClick = { storage.request() }, modifier = Modifier.testTag("tag_edit_allow_access")) {
-                    Text(stringResource(R.string.album_lookup_folder_allow))
+            val errorColor = androidx.compose.material3.MaterialTheme.colorScheme.error
+            message?.let { Text(stringResource(it), color = errorColor) }
+            problem?.let { Text(tagProblemMessage(it, current?.grant), color = errorColor, modifier = Modifier.testTag("tag_edit_problem")) }
+            val grant = current?.grant
+            if (current != null && grant != null && !loading) {
+                // Editable through the per-file prompt only: say so, and offer All files access to skip it.
+                if (current.editable && problem == null) {
+                    Text(stringResource(R.string.tag_problem_media_fallback), style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
+                }
+                TextButton(onClick = { fixer.fixFor(current) }, enabled = !saving, modifier = Modifier.testTag("tag_edit_allow_access")) {
+                    Text(grantLabel(grant))
                 }
             }
             Row(Modifier.fillMaxWidth().padding(bottom = 16.dp).navigationBarsPadding(), horizontalArrangement = Arrangement.End) {
@@ -198,7 +228,7 @@ fun TagEditorSheet(song: Song, onDismiss: () -> Unit, onSaved: () -> Unit) {
     }
 }
 
-private enum class SaveResult { Saved, FileFailed, LibraryFailed, NeedsRepair }
+private enum class SaveResult { Saved, FileFailed, LibraryFailed }
 
 @Composable
 private fun Field(

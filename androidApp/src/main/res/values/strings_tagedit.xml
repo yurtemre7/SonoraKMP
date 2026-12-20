@@ -9,10 +9,6 @@
     <string name="tag_edit_saved">Tags saved</string>
     <string name="tag_edit_error_title">Title can’t be empty</string>
     <string name="tag_edit_error_number">Enter a number</string>
-    <string name="tag_edit_not_indexed">This file is missing or can’t be written, even with file access, so its tags can’t be edited.</string>
-    <string name="tag_edit_needs_access">This file is outside the system media library. Allow file access to edit its tags.</string>
     <string name="tag_edit_permission_denied">Permission to modify the file was not granted.</string>
-    <string name="tag_edit_save_failed">Couldn’t write the tags. This file format may not support editing.</string>
     <string name="tag_edit_needs_repair">This file has an unfinished repair. Settle it in Settings › Library first.</string>
-    <string name="tag_edit_unreadable">Couldn’t read this file’s current tags, so it can’t be edited safely.</string>
 </resources>
