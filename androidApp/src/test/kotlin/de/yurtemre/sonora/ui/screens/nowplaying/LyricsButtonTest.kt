@@ -71,7 +71,7 @@ class LyricsButtonTest {
     }
 
     /** The Lyrics button: its accessible name is "Lyrics" in every state. */
-    private fun lyrics(): SemanticsNodeInteraction = compose.onNode(hasContentDescription("Lyrics"))
+    private fun lyrics(name: String = "Lyrics"): SemanticsNodeInteraction = compose.onNode(hasContentDescription(name))
     private fun state(text: String) = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, text)
     private fun nameIsOnlyLyrics() = SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf("Lyrics"))
     private fun shows(expected: String) {
@@ -156,19 +156,19 @@ class LyricsButtonTest {
         assertEquals(listOf(LyricsButtonState.Full, LyricsButtonState.Off), changes)
     }
 
-    private fun labelsAt(fontScale: Float): Map<String, Boolean> {
+    private fun labelsAt(fontScale: Float, name: String = "Lyrics"): Map<String, Boolean> {
         show(fontScale = fontScale)
-        lyrics().performClick()
+        lyrics(name).performClick()
         compose.waitForIdle()
-        lyrics().performClick()
+        lyrics(name).performClick()
         compose.waitForIdle()
         println("Lyrics labels at 360 dp, font scale $fontScale, overflowing: $overflows")
         return overflows.toMap()
     }
 
     /** Every Lyrics label laid out at font scale 1 on a 360 dp phone fits without an ellipsis. */
-    private fun assertLabelsFit(onCover: String, full: String) {
-        val over = labelsAt(1f)
+    private fun assertLabelsFit(onCover: String, full: String, name: String = "Lyrics") {
+        val over = labelsAt(1f, name)
         assertEquals("overflowing: $over", false, over[onCover])
         assertEquals("overflowing: $over", false, over[full])
     }
@@ -176,10 +176,10 @@ class LyricsButtonTest {
     @Test fun labelsFitAt360dpAndFontScale1() = assertLabelsFit("Cover", "Full")
 
     @Config(qualifiers = "ja-w360dp-h640dp-mdpi")
-    @Test fun japaneseLabelsFitAt360dpAndFontScale1() = assertLabelsFit("カバー上", "全画面")
+    @Test fun japaneseLabelsFitAt360dpAndFontScale1() = assertLabelsFit("カバー上", "全画面", name = "歌詞")
 
     @Config(qualifiers = "tr-w360dp-h640dp-mdpi")
-    @Test fun turkishLabelsFitAt360dpAndFontScale1() = assertLabelsFit("Kapak", "Tam ekran")
+    @Test fun turkishLabelsFitAt360dpAndFontScale1() = assertLabelsFit("Kapak", "Tam ekran", name = "Sözler")
 
     @Test fun labelsAtFontScale13MayEllipsize() {
         // Ellipsis is allowed at a large font scale; this records what happens and checks the labels still lay out.
