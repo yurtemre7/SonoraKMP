@@ -55,6 +55,7 @@
     <string name="batch_tag_report_write_failed">Couldn’t write this file. The format may not support editing; the original was kept.</string>
     <string name="batch_tag_report_library_failed">File written, but the library wasn’t updated. Rescan to refresh.</string>
     <string name="batch_tag_report_skipped">Skipped: the file is missing, can’t be read or needs file access</string>
+    <string name="batch_tag_report_needs_repair">Not written: this file has an unfinished repair (Settings › Library)</string>
     <string name="batch_tag_close">Close</string>
     <plurals name="batch_tag_needs_access">
         <item quantity="one">%1$d song is outside the system media library. Allow file access to edit it.</item>

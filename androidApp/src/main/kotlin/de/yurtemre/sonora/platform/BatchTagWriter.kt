@@ -37,7 +37,8 @@ object BatchTagWriter {
                 FileOutcome.WriteFailed
             } else {
                 val failure = TagFileAccess.write(context, uri, song.filePath, item.after, item.before, if (item.coverChange) cover else null)
-                if (failure != null) FileOutcome.WriteFailed
+                if (failure is de.yurtemre.sonora.shared.fileops.TagFileBusyException) FileOutcome.NeedsRepair
+                else if (failure != null) FileOutcome.WriteFailed
                 else try { library.updateTags(item.songId, item.after); FileOutcome.Written } catch (_: Throwable) { FileOutcome.LibraryFailed }
             }
             out += BatchReport.Entry(item.songId, item.label, outcome)

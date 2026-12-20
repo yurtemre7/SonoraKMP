@@ -13,5 +13,6 @@
     <string name="tag_edit_needs_access">Bu dosya sistemin medya kitaplığının dışında. Etiketlerini düzenlemek için dosya erişimine izin ver.</string>
     <string name="tag_edit_permission_denied">Dosyayı değiştirme izni verilmedi.</string>
     <string name="tag_edit_save_failed">Etiketler yazılamadı. Bu dosya biçimi düzenlemeyi desteklemiyor olabilir.</string>
+    <string name="tag_edit_needs_repair">Bu dosyanın bitmemiş bir onarımı var. Önce Ayarlar › Kitaplık bölümünden çöz.</string>
     <string name="tag_edit_unreadable">Bu dosyanın mevcut etiketleri okunamadı, bu yüzden güvenle düzenlenemez.</string>
 </resources>

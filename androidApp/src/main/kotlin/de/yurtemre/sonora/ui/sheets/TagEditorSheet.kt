@@ -112,6 +112,7 @@ fun TagEditorSheet(song: Song, onDismiss: () -> Unit, onSaved: () -> Unit) {
             // the save between the file and the library.
             val result = withContext(NonCancellable) {
                 val failure = TagFileAccess.write(context, u, song.filePath, submitted.normalized(), base, submittedCover)
+                if (failure is de.yurtemre.sonora.shared.fileops.TagFileBusyException) return@withContext SaveResult.NeedsRepair
                 if (failure != null) return@withContext SaveResult.FileFailed
                 // The file now holds `submitted`: retries must diff against it, not the stale load.
                 baseline = submitted.normalized()
@@ -123,7 +124,7 @@ fun TagEditorSheet(song: Song, onDismiss: () -> Unit, onSaved: () -> Unit) {
                 onDismiss()
             } else {
                 saving = false
-                message = R.string.tag_edit_save_failed
+                message = if (result == SaveResult.NeedsRepair) R.string.tag_edit_needs_repair else R.string.tag_edit_save_failed
             }
         }
     }
@@ -197,7 +198,7 @@ fun TagEditorSheet(song: Song, onDismiss: () -> Unit, onSaved: () -> Unit) {
     }
 }
 
-private enum class SaveResult { Saved, FileFailed, LibraryFailed }
+private enum class SaveResult { Saved, FileFailed, LibraryFailed, NeedsRepair }
 
 @Composable
 private fun Field(

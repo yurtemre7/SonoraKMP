@@ -18,4 +18,9 @@
         <item quantity="other">%1$d files couldn\'t be restored yet</item>
     </plurals>
     <string name="tag_repair_denied">Restoring needs permission to edit the files</string>
+    <plurals name="tag_repair_changed">
+        <item quantity="one">%1$d file changed since it was listed, so it was left alone. Check the list again.</item>
+        <item quantity="other">%1$d files changed since they were listed, so they were left alone. Check the list again.</item>
+    </plurals>
+    <string name="tag_repair_grant_error">Android couldn\'t ask for permission to edit these files, so nothing was restored</string>
 </resources>

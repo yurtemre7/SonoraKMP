@@ -169,7 +169,8 @@ object BatchTagEdit {
 }
 
 /** How one file ended up. */
-enum class FileOutcome { Written, WriteFailed, LibraryFailed, Skipped }
+/** [NeedsRepair]: not written because the file has an interrupted tag write to settle first (D-118). */
+enum class FileOutcome { Written, WriteFailed, LibraryFailed, Skipped, NeedsRepair }
 
 /** Per-file results of a batch run, for the report. */
 data class BatchReport(val entries: List<Entry>) {

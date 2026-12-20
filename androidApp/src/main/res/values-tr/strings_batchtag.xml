@@ -55,6 +55,7 @@
     <string name="batch_tag_report_write_failed">Bu dosyaya yazılamadı. Biçim düzenlemeyi desteklemiyor olabilir; özgün dosya korundu.</string>
     <string name="batch_tag_report_library_failed">Dosya yazıldı ama kitaplık güncellenmedi. Yenilemek için yeniden tara.</string>
     <string name="batch_tag_report_skipped">Atlandı: dosya yok, okunamıyor veya dosya erişimi gerekiyor</string>
+    <string name="batch_tag_report_needs_repair">Yazılmadı: bu dosyanın bitmemiş bir onarımı var (Ayarlar › Kitaplık)</string>
     <string name="batch_tag_close">Kapat</string>
     <plurals name="batch_tag_needs_access">
         <item quantity="one">%1$d şarkı sistemin medya kitaplığının dışında. Düzenlemek için dosya erişimine izin ver.</item>

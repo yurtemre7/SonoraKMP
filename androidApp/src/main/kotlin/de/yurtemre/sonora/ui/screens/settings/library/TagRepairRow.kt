@@ -4,6 +4,9 @@ import android.net.Uri
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Healing
 import androidx.compose.material3.AlertDialog
@@ -15,7 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -27,6 +30,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.yurtemre.sonora.R
 import de.yurtemre.sonora.platform.TagFileAccess
 import de.yurtemre.sonora.platform.rememberWriteGrant
+import de.yurtemre.sonora.shared.fileops.RepairItem
 import de.yurtemre.sonora.ui.screens.settings.SettingsRow
 import kotlinx.coroutines.launch
 
@@ -38,81 +42,81 @@ import kotlinx.coroutines.launch
 @Composable
 fun TagRepairRow(snackbar: SnackbarHostState) {
     val repairs by TagFileAccess.repairs.collectAsStateWithLifecycle()
-    if (repairs.isEmpty()) return
     val context = LocalContext.current
     val res = LocalResources.current
     val scope = rememberCoroutineScope()
-    var open by rememberSaveable { mutableStateOf(false) }
-    var busy by rememberSaveable { mutableStateOf(false) }
+    // The entries the dialog shows, fixed when it opens: only these are ever restored or kept.
+    var shown by remember { mutableStateOf<List<RepairItem>?>(null) }
+    var busy by remember { mutableStateOf(false) }
+
+    fun finish(message: String?) {
+        busy = false
+        shown = null
+        if (message != null) scope.launch { snackbar.showSnackbar(message) }
+    }
 
     fun restore() {
-        val items = TagFileAccess.repairs.value
+        val items = shown ?: return
         scope.launch {
-            val done = TagFileAccess.restoreRepairs(context, items)
-            busy = false
-            open = false
-            val failed = items.size - done
-            snackbar.showSnackbar(
-                if (failed > 0) res.getQuantityString(R.plurals.tag_repair_failed, failed, failed)
-                else res.getQuantityString(R.plurals.tag_repair_restored, done, done),
+            val r = TagFileAccess.restoreRepairs(context, items)
+            finish(
+                when {
+                    r.changed > 0 -> res.getQuantityString(R.plurals.tag_repair_changed, r.changed, r.changed)
+                    r.failed > 0 -> res.getQuantityString(R.plurals.tag_repair_failed, r.failed, r.failed)
+                    else -> res.getQuantityString(R.plurals.tag_repair_restored, r.restored, r.restored)
+                },
             )
         }
     }
     val grant = rememberWriteGrant(
         onGranted = ::restore,
-        onDenied = {
-            busy = false
-            scope.launch { snackbar.showSnackbar(res.getString(R.string.tag_repair_denied)) }
-        },
-        // The system could not build a prompt: try anyway; files that still need the grant stay listed.
-        onError = ::restore,
+        onDenied = { finish(res.getString(R.string.tag_repair_denied)) },
+        // No grant, no restore: the files stay listed.
+        onError = { finish(res.getString(R.string.tag_repair_grant_error)) },
     )
 
+    if (repairs.isEmpty() && shown == null) return
     SettingsRow(
         title = pluralStringResource(R.plurals.tag_repair_title, repairs.size, repairs.size),
         icon = Icons.Rounded.Healing,
         subtitle = stringResource(R.string.tag_repair_sub),
-        onClick = { open = true },
+        onClick = { if (repairs.isNotEmpty()) shown = repairs },
     )
-    if (open) {
-        AlertDialog(
-            onDismissRequest = { if (!busy) open = false },
-            title = { Text(pluralStringResource(R.plurals.tag_repair_title, repairs.size, repairs.size)) },
-            text = {
-                Column {
-                    Text(stringResource(R.string.tag_repair_body))
-                    Spacer(Modifier.height(8.dp))
-                    repairs.take(MAX_LISTED).forEach { item ->
-                        Text(
-                            item.entry.path.substringAfterLast('/'),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
+    val items = shown ?: return
+    AlertDialog(
+        onDismissRequest = { if (!busy) shown = null },
+        title = { Text(pluralStringResource(R.plurals.tag_repair_title, items.size, items.size)) },
+        text = {
+            Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+                Text(stringResource(R.string.tag_repair_body))
+                Spacer(Modifier.height(8.dp))
+                // Every file the buttons act on is listed.
+                items.forEach { item ->
+                    Text(
+                        item.entry.path.substringAfterLast('/'),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
-            },
-            confirmButton = {
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = !busy, onClick = {
+                busy = true
+                grant.request(items.map { Uri.parse(it.entry.uri) })
+            }) { Text(stringResource(R.string.tag_repair_restore)) }
+        },
+        dismissButton = {
+            Column {
                 TextButton(enabled = !busy, onClick = {
                     busy = true
-                    grant.request(repairs.map { Uri.parse(it.entry.uri) })
-                }) { Text(stringResource(R.string.tag_repair_restore)) }
-            },
-            dismissButton = {
-                Column {
-                    TextButton(enabled = !busy, onClick = {
-                        val items = repairs
-                        busy = true
-                        scope.launch {
-                            TagFileAccess.keepRepairs(context, items)
-                            busy = false
-                            open = false
-                        }
-                    }) { Text(stringResource(R.string.tag_repair_keep)) }
-                    TextButton(enabled = !busy, onClick = { open = false }) { Text(stringResource(R.string.tag_repair_later)) }
-                }
-            },
-        )
-    }
+                    scope.launch {
+                        TagFileAccess.keepRepairs(context, items)
+                        finish(null)
+                    }
+                }) { Text(stringResource(R.string.tag_repair_keep)) }
+                TextButton(enabled = !busy, onClick = { shown = null }) { Text(stringResource(R.string.tag_repair_later)) }
+            }
+        },
+    )
 }
-
-private const val MAX_LISTED = 6

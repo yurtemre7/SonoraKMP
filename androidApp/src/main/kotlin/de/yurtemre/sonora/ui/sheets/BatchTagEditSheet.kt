@@ -394,6 +394,7 @@ private fun ReportBody(report: BatchReport, unchanged: Int, folderResult: Folder
                 FileOutcome.WriteFailed -> R.string.batch_tag_report_write_failed
                 FileOutcome.LibraryFailed -> R.string.batch_tag_report_library_failed
                 FileOutcome.Skipped -> R.string.batch_tag_report_skipped
+                FileOutcome.NeedsRepair -> R.string.batch_tag_report_needs_repair
             },
         )
         Column(Modifier.padding(top = 2.dp)) {
