@@ -25,6 +25,7 @@ import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -32,6 +33,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.role
@@ -93,6 +96,9 @@ internal fun ViewSwitcher(
     }
 }
 
+/** Test seam: told each Lyrics label as it is laid out and whether it overflows (ellipsizes). Null in the app. */
+internal val LocalLyricsLabelProbe = staticCompositionLocalOf<((label: String, overflows: Boolean) -> Unit)?> { null }
+
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun LyricsToggle(
@@ -110,6 +116,8 @@ private fun LyricsToggle(
     val toFull = {
         if (latestState != LyricsButtonState.Full) latestOnChange(LyricsButtonState.Full)
     }
+    val name = res.getString(R.string.np_view_lyrics)
+    val probe = LocalLyricsLabelProbe.current
     // "On cover" uses the app's own tonal container (not OnCoverTheme's, where primaryContainer equals primary), so it
     // stays distinct from the solid "Full" fill over a cover too, and its pair is readable on any cover.
     val scheme = LocalBaseColorScheme.current ?: MaterialTheme.colorScheme
@@ -133,12 +141,16 @@ private fun LyricsToggle(
         shapes = shapes,
         colors = colors,
         modifier = modifier
-            .longPressBeforeClick {
+            // Already full: a long press does nothing, so it neither vibrates nor takes the gesture from the button.
+            .longPressBeforeClick(enabled = { latestState != LyricsButtonState.Full }) {
                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                 toFull()
             }
+            // The accessible name is always "Lyrics"; the state alone says off, on the cover or full (the visible
+            // label below is hidden from accessibility so it is not read as the name or repeated).
             .semantics {
                 role = Role.Tab
+                contentDescription = name
                 stateDescription = stateText
                 if (state != LyricsButtonState.Full) {
                     customActions = listOf(CustomAccessibilityAction(fullAction) { toFull(); true })
@@ -152,16 +164,24 @@ private fun LyricsToggle(
             LyricsButtonState.OnCover -> R.string.np_lyrics_on_cover
             LyricsButtonState.Full -> R.string.np_lyrics_full
         }
-        Text(res.getString(label), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        val text = res.getString(label)
+        Text(
+            text,
+            Modifier.clearAndSetSemantics {},
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            onTextLayout = { probe?.invoke(text, it.hasVisualOverflow) },
+        )
     }
 }
 
 /**
  * A long press that wins over the button's own click: it watches the gesture in the initial pass (before the button's
  * clickable), and once the long-press timeout passes it calls [onLongPress] and consumes the rest of the gesture, so
- * the button sees its release as cancelled and does not also toggle. A tap or a drag past the touch slop is left alone.
+ * the button sees its release as cancelled and does not also toggle. A tap or a drag past the touch slop is left alone,
+ * and so is the whole gesture while [enabled] is false.
  */
-private fun Modifier.longPressBeforeClick(onLongPress: () -> Unit): Modifier = this.then(
+private fun Modifier.longPressBeforeClick(enabled: () -> Boolean, onLongPress: () -> Unit): Modifier = this.then(
     Modifier.pointerInput(Unit) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
@@ -173,7 +193,7 @@ private fun Modifier.longPressBeforeClick(onLongPress: () -> Unit): Modifier = t
                         (change.position - down.position).getDistance() > viewConfiguration.touchSlop
                 }
             }
-            if (ended != null) return@awaitEachGesture
+            if (ended != null || !enabled()) return@awaitEachGesture
             onLongPress()
             do {
                 val event = awaitPointerEvent(PointerEventPass.Initial)
