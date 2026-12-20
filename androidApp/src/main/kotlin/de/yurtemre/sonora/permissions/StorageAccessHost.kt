@@ -7,11 +7,13 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -24,11 +26,14 @@ import de.yurtemre.sonora.R
  * system: it is re-read every time the app resumes, so coming back from settings updates it.
  */
 @Stable
-class StorageAccessState internal constructor(initial: Boolean) {
+class StorageAccessState internal constructor(initial: Boolean, private val waiting: MutableState<Boolean>) {
     var granted: Boolean by mutableStateOf(initial)
         internal set
     internal var rationaleVisible: Boolean by mutableStateOf(false)
-    internal var waitingForSettings: Boolean = false
+    /** Saved with the screen: coming back from the settings page after process death still reports the result. */
+    internal var waitingForSettings: Boolean
+        get() = waiting.value
+        set(value) { waiting.value = value }
     internal var launchLegacy: () -> Unit = {}
 
     /** Shows the rationale; a no-op when access is already granted. */
@@ -45,7 +50,8 @@ class StorageAccessState internal constructor(initial: Boolean) {
 @Composable
 fun rememberStorageAccess(onResult: (granted: Boolean) -> Unit = {}): StorageAccessState {
     val context = LocalContext.current
-    val state = remember { StorageAccessState(StorageAccess.hasAccess(context)) }
+    val waiting = rememberSaveable { mutableStateOf(false) }
+    val state = remember { StorageAccessState(StorageAccess.hasAccess(context), waiting) }
     val latest by rememberUpdatedState(onResult)
     val legacyLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { _ ->
         state.granted = StorageAccess.hasAccess(context)

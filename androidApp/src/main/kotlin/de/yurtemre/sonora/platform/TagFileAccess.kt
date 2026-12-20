@@ -8,7 +8,10 @@ import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
+import android.content.ContentResolver
 import de.yurtemre.sonora.permissions.StorageAccess
+import de.yurtemre.sonora.shared.fileops.AtomicFileReplace
+import de.yurtemre.sonora.shared.fileops.TagWriteJournalStore
 import de.yurtemre.sonora.shared.library.TagEdit
 import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.shared.library.TagWriteRoute
@@ -70,7 +73,7 @@ object TagFileAccess {
     }
 
     /** True for a MediaStore URI (the only kind the system write prompt takes); `file://` targets need none. */
-    private fun isMediaStore(uri: Uri): Boolean = uri.scheme == android.content.ContentResolver.SCHEME_CONTENT && uri.authority == MediaStore.AUTHORITY
+    private fun isMediaStore(uri: Uri): Boolean = uri.scheme == ContentResolver.SCHEME_CONTENT && uri.authority == MediaStore.AUTHORITY
 
     /**
      * The system prompt to launch before writing [uri], or null when none is needed. API 30+: write request
@@ -95,22 +98,26 @@ object TagFileAccess {
     }
 
     /**
-     * One system prompt for a whole batch, or null when none is needed. API 30+: a single write request
-     * for every [uris] entry this process does not hold the grant for yet. API 29: the first file whose probe throws
-     * RecoverableSecurityException (the caller asks again after each approval, since only one file fits per prompt).
+     * The system prompts for a whole batch, in order (empty when none is needed). API 30+: write requests for every
+     * MediaStore URI this process holds no grant for yet, at most [chunk] URIs per prompt. API 29: the first file whose
+     * probe throws RecoverableSecurityException (ask again after each approval; one file fits per prompt). Throws when
+     * the system refuses to build a request: the caller must report it, never write without the grant.
      */
-    fun writeRequest(context: Context, uris: List<Uri>): IntentSender? {
-        val media = uris.filter(::isMediaStore)
+    fun writeRequests(context: Context, uris: List<Uri>, chunk: Int = WRITE_REQUEST_CHUNK): List<IntentSender> {
+        val media = uris.filter(::isMediaStore).distinct()
         if (Build.VERSION.SDK_INT >= 30) {
             val missing = media.filter {
                 context.checkUriPermission(
                     it, android.os.Process.myPid(), android.os.Process.myUid(), android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
                 ) != android.content.pm.PackageManager.PERMISSION_GRANTED
             }
-            return if (missing.isEmpty()) null else MediaStore.createWriteRequest(context.contentResolver, missing).intentSender
+            return missing.chunked(chunk).map { MediaStore.createWriteRequest(context.contentResolver, it).intentSender }
         }
-        return media.firstNotNullOfOrNull { writeRequest(context, it) }
+        return listOfNotNull(media.firstNotNullOfOrNull { writeRequest(context, it) })
     }
+
+    /** URIs per write prompt: one request carries its URIs through binder, so huge batches are split. */
+    const val WRITE_REQUEST_CHUNK = 200
 
     /** The file's real tags as an editable form, or null when the file can't be read (then it must not be edited). */
     suspend fun readEditable(context: Context, uri: Uri, path: String, fallbackTitle: String): TagEdit? = withContext(Dispatchers.IO) {
@@ -121,37 +128,24 @@ object TagFileAccess {
     /**
      * Writes [edit] into the file behind [uri], changing only fields that differ from [baseline] (plus the front
      * cover when [cover] is set, e.g. one the user picked from the Cover Art Archive). Returns the
-     * failure, or null on success. The untouched original is kept in a temp copy until the new bytes are fully
-     * written; if writing fails midway it is written back, and if even that fails it is kept (in `tag_recovery/`,
-     * or where it already is if that copy fails too).
+     * failure, or null on success. The file is never left half written (D-118): a `file://` target is replaced whole
+     * (temp file in its folder, then a rename); an in-place write keeps a durable, journaled backup of the original
+     * until the new bytes are verified, restores it on failure, and [recoverInterrupted] restores it after a crash.
      */
     suspend fun write(context: Context, uri: Uri, path: String, edit: TagEdit, baseline: TagEdit, cover: ByteArray? = null): Throwable? =
         withContext(Dispatchers.IO) {
             val ext = path.substringAfterLast('.', "")
             var original: File? = null
             var edited: File? = null
-            var keepOriginal = false
             try {
                 original = copyOut(context, uri, ext) ?: return@withContext IllegalStateException("cannot read file")
                 edited = File.createTempFile("tagedit_", if (ext.isEmpty()) null else ".$ext", context.cacheDir)
                 original.copyTo(edited, overwrite = true)
                 TagWriter.write(edited, edit, baseline, cover) // throws on unsupported/damaged files; the original is untouched until here
-                try {
-                    overwrite(context, uri, edited)
-                } catch (t: Throwable) {
-                    // "wt" truncated the file before failing: put the original bytes back.
-                    try { overwrite(context, uri, original) } catch (restore: Throwable) {
-                        t.addSuppressed(restore)
-                        val kept = File(context.cacheDir, "tag_recovery").apply { mkdirs() }
-                            .let { File(it, "${System.currentTimeMillis()}_${path.substringAfterLast('/')}") }
-                        // Only drop the original temp copy once a recovery copy really exists.
-                        if (runCatching { original.copyTo(kept, overwrite = true) }.isFailure) {
-                            kept.delete()
-                            keepOriginal = true
-                        }
-                    }
-                    throw t
-                }
+                // A file written directly is swapped in whole (temp file in its folder + rename); a MediaStore URI, or a
+                // folder that refuses the rename, is overwritten in place under the journal.
+                val direct = uri.scheme == ContentResolver.SCHEME_FILE && uri.path?.let { AtomicFileReplace.replace(File(it), edited) } == true
+                if (!direct) writeJournaled(context, uri, path, original, edited)
                 awaitScan(context, path)
                 null
             } catch (t: Throwable) {
@@ -159,9 +153,62 @@ object TagFileAccess {
                 t
             } finally {
                 edited?.delete()
-                if (!keepOriginal) original?.delete()
+                original?.delete()
             }
         }
+
+    /** The crash-safe journal of in-place writes (`files/tag_journal`, see [TagWriteJournalStore]). */
+    private fun journal(context: Context) = TagWriteJournalStore(File(context.filesDir, JOURNAL_DIR))
+
+    /**
+     * "wt" truncates before writing, so the original is first backed up durably and journaled ([TagWriteJournalStore]).
+     * The write is verified by size; on failure the backup goes back at once. If even that fails, or the process dies
+     * meanwhile, the entry and backup stay and [recoverInterrupted] puts the file back on the next start.
+     */
+    private fun writeJournaled(context: Context, uri: Uri, path: String, original: File, edited: File) {
+        val journal = journal(context)
+        val entry = journal.begin(uri.toString(), path, original, edited.length())
+        try {
+            overwrite(context, uri, edited)
+            val size = sizeOf(context, uri)
+            if (size != edited.length()) throw IllegalStateException("short write: $size of ${edited.length()} bytes")
+        } catch (t: Throwable) {
+            val restored = runCatching {
+                overwrite(context, uri, journal.backupOf(entry))
+                sizeOf(context, uri) == entry.originalSize
+            }.getOrDefault(false)
+            if (restored) journal.finish(entry) // else kept: the next start retries the restore
+            throw t
+        }
+        journal.finish(entry)
+    }
+
+    /**
+     * Puts back every file whose in-place write was interrupted by a crash or process death (call once at app start,
+     * off the main thread). Never throws; an entry it can't restore yet stays for the next start.
+     */
+    fun recoverInterrupted(context: Context): Int = runCatching {
+        val dir = File(context.filesDir, JOURNAL_DIR)
+        if (!dir.isDirectory) return@runCatching 0
+        TagWriteJournalStore(dir).recover(
+            sizeOf = { e -> sizeOf(context, Uri.parse(e.uri)) },
+            restore = { e, backup ->
+                val uri = Uri.parse(e.uri)
+                overwrite(context, uri, backup)
+                (sizeOf(context, uri) == e.originalSize).also { ok ->
+                    if (ok) runCatching { MediaScannerConnection.scanFile(context, arrayOf(e.path), null, null) }
+                }
+            },
+        ).size
+    }.getOrDefault(0)
+
+    /** The file's size through its URI, or null when it can't be opened. */
+    private fun sizeOf(context: Context, uri: Uri): Long? = runCatching {
+        if (uri.scheme == ContentResolver.SCHEME_FILE) uri.path?.let { File(it) }?.takeIf { it.isFile }?.length()
+        else context.contentResolver.openFileDescriptor(uri, "r")?.use { it.statSize }?.takeIf { it >= 0 }
+    }.getOrNull()
+
+    private const val JOURNAL_DIR = "tag_journal"
 
     private fun overwrite(context: Context, uri: Uri, source: File) {
         val out = context.contentResolver.openOutputStream(uri, "wt") ?: throw IllegalStateException("cannot open file")

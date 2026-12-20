@@ -62,4 +62,5 @@
     </plurals>
     <string name="batch_tag_nothing_to_change">Dosyalarda bu değerler zaten var, yazılacak bir şey yok.</string>
     <string name="batch_tag_nothing_writable">Şarkıların hiçbiri yazılamıyor, kaydedilecek bir şey yok.</string>
+    <string name="batch_tag_grant_error">Android bu dosyaları değiştirmek için izin isteyemedi, bu yüzden hiçbir şey yazılmadı. Tekrar dene.</string>
 </resources>

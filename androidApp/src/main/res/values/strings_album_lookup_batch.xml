@@ -95,4 +95,5 @@
     <string name="album_batch_report_cover_failed">Couldn’t download the cover, so nothing of this album was written.</string>
     <string name="album_batch_report_applied">Marked as applied</string>
     <string name="album_batch_report_kept">Not everything was written, so it stays in the list</string>
+    <string name="album_batch_busy_note">A lookup is running. Select, Apply and Skip wait until it finishes, since it still changes this list.</string>
 </resources>

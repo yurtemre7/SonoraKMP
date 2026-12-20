@@ -53,7 +53,8 @@ sealed interface BatchApplyState {
 }
 
 /**
- * Batch apply of the review list (D-118), on an app-level scope so leaving the screen does not lose it. Starts only
+ * Batch apply of the review list (D-118), on an app-level scope so leaving the screen does not lose it, with
+ * [AlbumApplyService] keeping the process in the foreground while it writes. Starts only
  * after the combined preview's single confirm and the write grant; then, album by album: downloads the 500 px cover
  * only when that album embeds it or saves a `folder.jpg`, writes the files with the one batch writer
  * ([BatchTagWriter]), saves the `folder.jpg`, and marks the row applied only on full success
@@ -79,6 +80,8 @@ class AlbumBatchApplier(
         val filesTotal = jobs.sumOf { it.plan.files }
         var filesBefore = 0
         _state.value = BatchApplyState.Writing(jobs.first().plan.request.albumName, 0, jobs.size, 0, filesTotal, false)
+        // A foreground service holds the process while files are written (D-118); the writes themselves are journaled.
+        AlbumApplyService.start(context)
         scope.launch {
             val report = AlbumBatchApply.run(
                 jobs,

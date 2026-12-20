@@ -95,4 +95,5 @@
     <string name="album_batch_report_cover_failed">Kapak indirilemedi, bu yüzden bu albüme hiçbir şey yazılmadı.</string>
     <string name="album_batch_report_applied">Uygulandı olarak işaretlendi</string>
     <string name="album_batch_report_kept">Her şey yazılamadı, bu yüzden listede kalıyor</string>
+    <string name="album_batch_busy_note">Bir arama sürüyor. Bu liste hâlâ değiştiği için Seç, Uygula ve Atla arama bitene kadar bekler.</string>
 </resources>

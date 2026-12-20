@@ -93,6 +93,12 @@
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 
+        <!-- Batch apply of album matches (D-118): keeps the tag writes in the foreground until the batch is done -->
+        <service
+            android:name=".lookup.AlbumApplyService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
         <!-- Jam: keeps synchronized playback over the LAN running with the screen off -->
         <service
             android:name=".jam.JamService"

@@ -1,11 +1,7 @@
 package de.yurtemre.sonora.ui.screens.settings.library
 
-import android.app.Activity
+import android.os.Build
 import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.ActivityResultLauncher
-import androidx.activity.result.IntentSenderRequest
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -24,6 +20,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -50,6 +47,7 @@ import de.yurtemre.sonora.lookup.FolderChoice
 import de.yurtemre.sonora.permissions.StorageAccessRationale
 import de.yurtemre.sonora.permissions.rememberStorageAccess
 import de.yurtemre.sonora.platform.TagFileAccess
+import de.yurtemre.sonora.platform.rememberWriteGrant
 import de.yurtemre.sonora.shared.fileops.FolderCover
 import de.yurtemre.sonora.shared.fileops.FolderCoverResult
 import de.yurtemre.sonora.shared.library.AlbumGrouper
@@ -62,7 +60,6 @@ import de.yurtemre.sonora.shared.metadata.AlbumBatchApply
 import de.yurtemre.sonora.shared.metadata.CombinedApplyReport
 import de.yurtemre.sonora.shared.model.AlbumGroup
 import de.yurtemre.sonora.shared.metadata.AlbumReview
-import de.yurtemre.sonora.ui.sheets.requestPermissionThenWrite
 import org.koin.compose.koinInject
 
 /** One album of the combined preview: the read files, the owner's cover choices and the resulting plan. */
@@ -117,16 +114,26 @@ fun AlbumBatchApplySheet(targets: List<Pair<AlbumReview, AlbumGroup>>, onDismiss
     val applier: AlbumBatchApplier = koinInject()
     val files: FileService = koinInject()
     val state by applier.state.collectAsStateWithLifecycle()
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    // While writing, back and swipe can't hide the sheet (the write goes on regardless; Cancel is the way out).
+    val sheetState = rememberModalBottomSheetState(
+        skipPartiallyExpanded = true,
+        confirmValueChange = { it != SheetValue.Hidden || applier.state.value !is BatchApplyState.Writing },
+    )
 
     var entries by remember { mutableStateOf<List<AlbumEntry>?>(null) }
     var reload by remember { mutableIntStateOf(0) }
     var denied by remember { mutableStateOf(false) }
-    var prompts by remember { mutableIntStateOf(0) }
-    val storage = rememberStorageAccess { granted -> if (granted) reload++ }
+    var grantError by remember { mutableStateOf(false) }
+    var askedLegacyAccess by remember { mutableStateOf(false) }
+    var confirmAfterGrant by remember { mutableStateOf(false) }
+    // Filled below; the storage callback can continue a confirm that waited for file access (API 24 to 29).
+    val confirmRef = remember { arrayOfNulls<() -> Unit>(1) }
+    val storage = rememberStorageAccess { granted ->
+        if (confirmAfterGrant) { confirmAfterGrant = false; confirmRef[0]?.invoke() } else if (granted) reload++
+    }
     StorageAccessRationale(storage)
 
-    LaunchedEffect(reload) {
+    LaunchedEffect(reload, targets.map { it.first.key }) {
         if (applier.state.value !is BatchApplyState.Idle) return@LaunchedEffect
         val old = entries?.associateBy { it.request.key }
         entries = targets.mapNotNull { (review, album) ->
@@ -145,23 +152,27 @@ fun AlbumBatchApplySheet(targets: List<Pair<AlbumReview, AlbumGroup>>, onDismiss
         applier.start(list.map { it.job(storage.granted) }.filter { it.plan.files > 0 || it.folder != null })
     }
 
-    val launcherRef = remember { arrayOfNulls<ActivityResultLauncher<IntentSenderRequest>>(1) }
     fun allUris(): List<Uri> = entries.orEmpty().flatMap { e -> e.job(storage.granted).let { j -> j.plan.plan.toWrite.mapNotNull { j.uris[it.songId] } } }
-    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { r ->
-        if (r.resultCode != Activity.RESULT_OK) denied = true
-        else requestPermissionThenWrite(context, allUris(), prompts, onWrite = ::start) { sender ->
-            prompts++
-            launcherRef[0]?.launch(IntentSenderRequest.Builder(sender).build())
-        }
+
+    // Every prompt for every file of the batch, once, before anything is written.
+    val grant = rememberWriteGrant(onGranted = ::start, onDenied = { denied = true }, onError = { grantError = true })
+
+    fun confirmWrite() {
+        denied = false
+        grantError = false
+        grant.request(allUris())
     }
-    launcherRef[0] = permissionLauncher
+    confirmRef[0] = ::confirmWrite
 
     fun confirm() {
-        denied = false
-        prompts = 0
-        val uris = allUris()
-        val sender = if (uris.isEmpty()) null else try { TagFileAccess.writeRequest(context, uris) } catch (_: Throwable) { null }
-        if (sender != null) { prompts = 1; permissionLauncher.launch(IntentSenderRequest.Builder(sender).build()) } else start()
+        // API 24 to 29: file access first, so the batch needs no per-file system prompt.
+        if (Build.VERSION.SDK_INT < 30 && !storage.granted && !askedLegacyAccess) {
+            askedLegacyAccess = true
+            confirmAfterGrant = true
+            storage.request()
+            return
+        }
+        confirmWrite()
     }
 
     val writing = state is BatchApplyState.Writing
@@ -198,26 +209,25 @@ fun AlbumBatchApplySheet(targets: List<Pair<AlbumReview, AlbumGroup>>, onDismiss
                     val blocked = list.any { it.folderBlocked(storage.granted) }
                     val needAccess = list.sumOf { it.needAccess }
                     if (denied) Text(stringResource(R.string.tag_edit_permission_denied), color = MaterialTheme.colorScheme.error)
+                    if (grantError) Text(stringResource(R.string.batch_tag_grant_error), color = MaterialTheme.colorScheme.error)
                     Row(
                         Modifier.fillMaxWidth().padding(bottom = 16.dp).navigationBarsPadding(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
                     ) {
                         TextButton(onClick = onDismiss) { Text(stringResource(R.string.tag_edit_cancel)) }
+                        val canWrite = (total > 0 || folders > 0) && !blocked
+                        val label = if (total == 0) stringResource(R.string.album_lookup_confirm_folder_only)
+                        else pluralStringResource(R.plurals.batch_tag_confirm, total, total)
                         if (needAccess > 0) {
+                            // What is writable already can go now; the rest follows after the grant and a re-read.
+                            if (canWrite) {
+                                TextButton(onClick = ::confirm, modifier = Modifier.testTag("album_batch_apply_confirm")) { Text(label) }
+                            }
                             Button(onClick = { storage.request() }, modifier = Modifier.testTag("album_batch_apply_access")) {
                                 Text(stringResource(R.string.album_lookup_folder_allow))
                             }
                         } else {
-                            Button(
-                                onClick = ::confirm,
-                                enabled = (total > 0 || folders > 0) && !blocked,
-                                modifier = Modifier.testTag("album_batch_apply_confirm"),
-                            ) {
-                                Text(
-                                    if (total == 0) stringResource(R.string.album_lookup_confirm_folder_only)
-                                    else pluralStringResource(R.plurals.batch_tag_confirm, total, total),
-                                )
-                            }
+                            Button(onClick = ::confirm, enabled = canWrite, modifier = Modifier.testTag("album_batch_apply_confirm")) { Text(label) }
                         }
                     }
                 }

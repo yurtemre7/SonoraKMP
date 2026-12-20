@@ -6,6 +6,7 @@ import de.yurtemre.sonora.shared.library.TagWriteRoute
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -28,7 +29,7 @@ class TagFileAccessTest {
         assertEquals("file", target.uri?.scheme)
         assertEquals(f.path, target.uri?.path)
         // A file:// target never goes into a MediaStore write request.
-        assertNull(TagFileAccess.writeRequest(app, listOf(target.uri!!)))
+        assertTrue(TagFileAccess.writeRequests(app, listOf(target.uri!!)).isEmpty())
         assertNull(TagFileAccess.writeRequest(app, target.uri!!))
     }
 

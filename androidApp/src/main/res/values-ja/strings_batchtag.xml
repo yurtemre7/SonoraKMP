@@ -53,4 +53,5 @@
     </plurals>
     <string name="batch_tag_nothing_to_change">ファイルはすでにこの値になっているため、書き込むものはありません。</string>
     <string name="batch_tag_nothing_writable">書き込める曲がないため、保存するものはありません。</string>
+    <string name="batch_tag_grant_error">Androidがこれらのファイルを変更する許可を求められなかったため、何も書き込まれていません。もう一度お試しください。</string>
 </resources>

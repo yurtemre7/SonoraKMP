@@ -62,4 +62,5 @@
     </plurals>
     <string name="batch_tag_nothing_to_change">The files already have these values, so there is nothing to write.</string>
     <string name="batch_tag_nothing_writable">None of the songs can be written, so there is nothing to save.</string>
+    <string name="batch_tag_grant_error">Android couldn’t ask for permission to change these files, so nothing was written. Try again.</string>
 </resources>

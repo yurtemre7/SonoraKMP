@@ -5,7 +5,12 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.LocalContext
+import de.yurtemre.sonora.shared.library.BatchTagFields
+import de.yurtemre.sonora.ui.sheets.FolderCoverRequest
+import java.io.File
 import de.yurtemre.sonora.lookup.AlbumBatchApplier
 import de.yurtemre.sonora.lookup.BatchApplyState
 import de.yurtemre.sonora.shared.library.BatchField
@@ -107,13 +112,23 @@ fun AlbumLookupReviewRoute(onBack: () -> Unit) {
     val open = remember(reviews) { reviews.filter { it.open }.sortedBy { it.albumName.lowercase() } }
     val running = run?.active == true
 
+    val context = LocalContext.current
     var lookup by remember { mutableStateOf<Pair<Target, StoredLookup>?>(null) }
-    var apply by remember { mutableStateOf<Pair<Target, AlbumLookupApply>?>(null) }
+    // The open preview survives process death (e.g. while the owner grants file access on the system page): the row
+    // key and the accepted choice are saved, the cover in a cache file, and the sheet is rebuilt from the library.
+    var applyKey by rememberSaveable { mutableStateOf<String?>(null) }
+    val prefillSaver = remember(context) { applySaver(File(context.cacheDir, PENDING_APPLY_COVER)) }
+    var applyPrefill by rememberSaveable(stateSaver = prefillSaver) { mutableStateOf<AlbumLookupApply?>(null) }
     var selecting by rememberSaveable { mutableStateOf(false) }
     var selected by rememberSaveable { mutableStateOf(emptySet<String>()) }
-    var batch by remember { mutableStateOf<List<Pair<AlbumReview, AlbumGroup>>?>(null) }
+    var batchKeys by rememberSaveable { mutableStateOf<ArrayList<String>?>(null) }
 
     val known = albums
+    val apply = applyKey?.let { k -> open.firstOrNull { it.key == k } }?.let { r -> known?.get(r.key)?.let { Target(r, it) } }
+        ?.let { t -> applyPrefill?.let { t to it } }
+    val batch = batchKeys?.let { keys -> known?.let { k -> open.filter { it.key in keys }.mapNotNull { r -> k[r.key]?.let { r to it } } } }
+    // A running lookup still changes the list: Select, Apply and Skip wait for it.
+    val actionsEnabled = !running
     // Ticks follow the list: a row that was applied, skipped or became ineligible drops out of the selection.
     val eligible = remember(open, known) { open.filter { AlbumBatchApply.eligible(it, known?.get(it.key)) }.mapTo(HashSet()) { it.key } }
     val ticked = selected.intersect(eligible)
@@ -126,6 +141,7 @@ fun AlbumLookupReviewRoute(onBack: () -> Unit) {
             if (open.isNotEmpty() && known != null) {
                 TextButton(
                     onClick = { selecting = !selecting; if (!selecting) selected = emptySet() },
+                    enabled = actionsEnabled || selecting,
                     modifier = Modifier.testTag("album_batch_select"),
                 ) { Text(stringResource(if (selecting) R.string.album_batch_select_done else R.string.album_batch_select)) }
             }
@@ -138,22 +154,20 @@ fun AlbumLookupReviewRoute(onBack: () -> Unit) {
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Button(
-                            onClick = {
-                                val k = known ?: return@Button
-                                batch = open.filter { it.key in ticked }.mapNotNull { r -> k[r.key]?.let { r to it } }
-                            },
-                            enabled = ticked.isNotEmpty() && applyState is BatchApplyState.Idle,
+                            onClick = { batchKeys = ArrayList(open.filter { it.key in ticked }.map { it.key }) },
+                            enabled = actionsEnabled && ticked.isNotEmpty() && applyState is BatchApplyState.Idle,
                             modifier = Modifier.testTag("album_batch_apply_selected"),
                         ) { Text(pluralStringResource(R.plurals.album_batch_apply_selected, ticked.size, ticked.size)) }
                         OutlinedButton(
                             onClick = {
-                                val keys = selected.intersect(open.mapTo(HashSet()) { it.key })
+                                // The same set Apply takes: ticked rows that are still eligible.
+                                val keys = ticked
                                 scope.launch { controller.skipAll(keys) }
                                 selected = emptySet()
                             },
-                            enabled = selected.isNotEmpty(),
+                            enabled = actionsEnabled && ticked.isNotEmpty(),
                             modifier = Modifier.testTag("album_batch_skip_selected"),
-                        ) { Text(pluralStringResource(R.plurals.album_batch_skip_selected, selected.size, selected.size)) }
+                        ) { Text(pluralStringResource(R.plurals.album_batch_skip_selected, ticked.size, ticked.size)) }
                     }
                 }
             }
@@ -170,12 +184,13 @@ fun AlbumLookupReviewRoute(onBack: () -> Unit) {
             }
         } else if (known != null) {
             item(key = "hint") { SettingsNote(stringResource(R.string.album_batch_review_sub)) }
+            if (running) item(key = "busy") { SettingsNote(stringResource(R.string.album_batch_busy_note)) }
             if (selecting) {
                 item(key = "strong") {
                     val strong = AlbumBatchApply.strongKeys(open, known)
                     TextButton(
                         onClick = { selected = selected + strong },
-                        enabled = strong.isNotEmpty(),
+                        enabled = actionsEnabled && strong.isNotEmpty(),
                         modifier = Modifier.padding(horizontal = 8.dp).testTag("album_batch_select_strong"),
                     ) { Text(stringResource(R.string.album_batch_select_strong)) }
                 }
@@ -187,6 +202,7 @@ fun AlbumLookupReviewRoute(onBack: () -> Unit) {
                     album = album,
                     thumbOf = controller::thumb,
                     lookUpAgainEnabled = !running,
+                    actionsEnabled = actionsEnabled,
                     selecting = selecting,
                     selectable = review.key in eligible,
                     checked = review.key in ticked,
@@ -220,7 +236,7 @@ fun AlbumLookupReviewRoute(onBack: () -> Unit) {
             songs = target.album.songs,
             albumName = target.album.name.takeUnless { Placeholders.isUnknownAlbum(it) }.orEmpty(),
             albumArtist = target.album.artist.takeUnless { Placeholders.isUnknownArtist(it) }.orEmpty(),
-            onApply = { a -> lookup = null; apply = target to a },
+            onApply = { a -> lookup = null; applyPrefill = a; applyKey = target.review.key },
             onDismiss = { lookup = null },
             stored = stored,
         )
@@ -229,7 +245,7 @@ fun AlbumLookupReviewRoute(onBack: () -> Unit) {
         BatchTagEditSheet(
             songs = AlbumGrouper.sortTracks(target.album.songs),
             prefill = prefill,
-            onDismiss = { apply = null },
+            onDismiss = { applyKey = null; applyPrefill = null },
             onWritten = { report, folderSaved ->
                 if (BatchAlbumLookup.applied(report, folderRequested = prefill.folder != null, folderSaved = folderSaved)) {
                     controller.markApplied(target.review.key)
@@ -244,7 +260,7 @@ fun AlbumLookupReviewRoute(onBack: () -> Unit) {
             targets = combined.orEmpty(),
             onDismiss = {
                 if (applyState is BatchApplyState.Done || combined != null) { selected = emptySet(); selecting = false }
-                batch = null
+                batchKeys = null
             },
         )
     }
@@ -257,6 +273,7 @@ private fun ReviewRow(
     album: AlbumGroup?,
     thumbOf: (String) -> ByteArray?,
     lookUpAgainEnabled: Boolean,
+    actionsEnabled: Boolean,
     selecting: Boolean,
     selectable: Boolean,
     checked: Boolean,
@@ -284,8 +301,8 @@ private fun ReviewRow(
             if (selecting) {
                 Checkbox(
                     checked = checked,
-                    onCheckedChange = if (selectable) onCheck else null,
-                    enabled = selectable,
+                    onCheckedChange = if (selectable && actionsEnabled) onCheck else null,
+                    enabled = selectable && actionsEnabled,
                     modifier = Modifier.testTag("album_batch_check"),
                 )
             }
@@ -335,7 +352,7 @@ private fun ReviewRow(
                     pending -> {
                         // Apply is the clear primary action, and only there when it has something to write.
                         if (proposal?.canApply == true) {
-                            FilledTonalButton(onClick = onApply, modifier = Modifier.testTag("album_batch_apply")) {
+                            FilledTonalButton(onClick = onApply, enabled = actionsEnabled, modifier = Modifier.testTag("album_batch_apply")) {
                                 Text(stringResource(R.string.album_batch_apply))
                             }
                         }
@@ -343,7 +360,7 @@ private fun ReviewRow(
                     }
                     else -> OutlinedButton(onClick = onOther) { Text(stringResource(R.string.album_batch_search_yourself)) }
                 }
-                TextButton(onClick = onSkip, modifier = Modifier.testTag("album_batch_skip")) { Text(stringResource(R.string.album_batch_skip)) }
+                TextButton(onClick = onSkip, enabled = actionsEnabled, modifier = Modifier.testTag("album_batch_skip")) { Text(stringResource(R.string.album_batch_skip)) }
             }
         }
     }
@@ -383,3 +400,42 @@ private fun releaseMeta(r: StoredRelease): String {
     val tracks = r.trackCount?.let { pluralStringResource(R.plurals.album_lookup_tracks, it, it) }
     return listOfNotNull(r.artist.takeIf { it.isNotBlank() }, r.year?.toString(), tracks, r.country, r.format).joinToString(" · ")
 }
+
+private const val PENDING_APPLY_COVER = "album_apply_pending_cover.bin"
+
+/**
+ * Saves an accepted lookup choice with the screen: fields, titles and flags in the saved state, the cover bytes (too
+ * big for it) in [coverFile]. Restores null when the cover file is gone, so a stale choice is never written.
+ */
+private fun applySaver(coverFile: File) = Saver<AlbumLookupApply?, Any>(
+    save = { a ->
+        if (a == null) {
+            null
+        } else {
+            val cover = a.embedCover ?: a.folder?.jpeg
+            runCatching { if (cover != null) coverFile.writeBytes(cover) else coverFile.delete() }
+            val f = a.fields
+            arrayListOf(
+                f.artist, f.albumArtist, f.album, f.genre, f.year, f.disc,
+                a.titles.keys.toLongArray(), ArrayList(a.titles.values),
+                a.embedCover != null, a.folder?.dir.orEmpty(), a.folder?.replaceExisting ?: false, cover != null,
+            )
+        }
+    },
+    restore = { saved ->
+        runCatching {
+            val l = saved as List<*>
+            val hasCover = l[11] as Boolean
+            val cover = if (hasCover) coverFile.takeIf { it.isFile }?.readBytes() ?: return@runCatching null else null
+            val ids = l[6] as LongArray
+            @Suppress("UNCHECKED_CAST") val values = l[7] as List<String>
+            val dir = l[9] as String
+            AlbumLookupApply(
+                fields = BatchTagFields(l[0] as String, l[1] as String, l[2] as String, l[3] as String, l[4] as String, l[5] as String),
+                titles = ids.indices.associate { ids[it] to values[it] },
+                embedCover = if (l[8] as Boolean) cover else null,
+                folder = if (dir.isNotEmpty() && cover != null) FolderCoverRequest(dir, cover, l[10] as Boolean) else null,
+            )
+        }.getOrNull()
+    },
+)

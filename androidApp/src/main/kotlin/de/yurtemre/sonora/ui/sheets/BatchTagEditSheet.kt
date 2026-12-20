@@ -1,10 +1,8 @@
 package de.yurtemre.sonora.ui.sheets
 
-import android.app.Activity
 import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -25,6 +23,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -48,6 +47,7 @@ import de.yurtemre.sonora.permissions.StorageAccessRationale
 import de.yurtemre.sonora.permissions.rememberStorageAccess
 import de.yurtemre.sonora.platform.BatchTagWriter
 import de.yurtemre.sonora.platform.TagFileAccess
+import de.yurtemre.sonora.platform.rememberWriteGrant
 import de.yurtemre.sonora.shared.fileops.FolderCoverResult
 import de.yurtemre.sonora.shared.library.BatchField
 import de.yurtemre.sonora.shared.library.BatchPlan
@@ -101,12 +101,16 @@ fun BatchTagEditSheet(
     val library: LibraryRepository = koinInject()
     val files: FileService = koinInject()
     val scope = rememberCoroutineScope()
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val byId = remember(songs) { songs.associateBy { it.id } }
 
     val titles = remember(prefill) { prefill?.titles.orEmpty() }
     val folder = prefill?.folder
     var phase by remember { mutableStateOf(if (prefill != null) Phase.Reading else Phase.Form) }
+    // Reading and writing can't be swiped or backed away (a write runs to its report).
+    val sheetState = rememberModalBottomSheetState(
+        skipPartiallyExpanded = true,
+        confirmValueChange = { it != SheetValue.Hidden || (phase != Phase.Reading && phase != Phase.Writing) },
+    )
     var fields by remember { mutableStateOf(prefill?.fields ?: BatchTagFields()) }
     var cover by remember { mutableStateOf(prefill?.embedCover) }
     var folderResult by remember { mutableStateOf<FolderCoverResult?>(null) }
@@ -122,7 +126,10 @@ fun BatchTagEditSheet(
     var done by remember { mutableIntStateOf(0) }
     var total by remember { mutableIntStateOf(0) }
     var denied by remember { mutableStateOf(false) }
-    var prompts by remember { mutableIntStateOf(0) }
+    var grantError by remember { mutableStateOf(false) }
+    // API 24 to 29: file access is asked once before the first write of a batch, so no per-file prompt loop follows.
+    var askedLegacyAccess by remember { mutableStateOf(false) }
+    var confirmAfterGrant by remember { mutableStateOf(false) }
 
     val coverPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { picked ->
         if (picked != null) scope.launch {
@@ -159,28 +166,18 @@ fun BatchTagEditSheet(
         }
     }
 
-    // The result callback re-launches (API 29 asks once per file), so it reaches the launcher through a holder.
-    val launcherRef = remember { arrayOfNulls<androidx.activity.result.ActivityResultLauncher<IntentSenderRequest>>(1) }
-    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { r ->
-        if (r.resultCode != Activity.RESULT_OK) {
-            denied = true
-            phase = Phase.Preview
-        } else {
-            requestPermissionThenWrite(context, plan, uris, prompts, onWrite = ::startWrite) { sender ->
-                prompts++
-                launcherRef[0]?.launch(IntentSenderRequest.Builder(sender).build())
-            }
-        }
-    }
-    launcherRef[0] = permissionLauncher
+    // One grant flow for every prompt the batch needs (chunks on API 30+, per file on API 29).
+    val grant = rememberWriteGrant(
+        onGranted = ::startWrite,
+        onDenied = { denied = true; phase = Phase.Preview },
+        onError = { grantError = true; phase = Phase.Preview },
+    )
 
-    fun confirm() {
+    fun confirmWrite() {
         denied = false
-        prompts = 0
+        grantError = false
         val p = plan ?: return
-        val targets = p.toWrite.mapNotNull { uris[it.songId] }
-        val sender = if (targets.isEmpty()) null else try { TagFileAccess.writeRequest(context, targets) } catch (_: Throwable) { null }
-        if (sender != null) { prompts = 1; permissionLauncher.launch(IntentSenderRequest.Builder(sender).build()) } else startWrite()
+        grant.request(p.toWrite.mapNotNull { uris[it.songId] })
     }
 
     fun review() {
@@ -205,8 +202,23 @@ fun BatchTagEditSheet(
     }
 
     // Granting file access re-reads the songs that needed it and lands on the same preview (the form stays as it was).
-    val storage = rememberStorageAccess { granted -> if (granted && phase == Phase.Preview) review() }
+    val storage = rememberStorageAccess { granted ->
+        when {
+            confirmAfterGrant -> { confirmAfterGrant = false; confirmWrite() }
+            granted && phase == Phase.Preview -> review()
+        }
+    }
     StorageAccessRationale(storage)
+
+    fun confirm() {
+        if (Build.VERSION.SDK_INT < 30 && !storage.granted && !askedLegacyAccess) {
+            askedLegacyAccess = true
+            confirmAfterGrant = true
+            storage.request()
+            return
+        }
+        confirmWrite()
+    }
 
     LaunchedEffect(Unit) { if (prefill != null) review() }
 
@@ -258,6 +270,7 @@ fun BatchTagEditSheet(
                         )
                     }
                     if (denied) Text(stringResource(R.string.tag_edit_permission_denied), color = MaterialTheme.colorScheme.error)
+                    if (grantError) Text(stringResource(R.string.batch_tag_grant_error), color = MaterialTheme.colorScheme.error)
                     Row(Modifier.fillMaxWidth().padding(bottom = 16.dp).navigationBarsPadding(), horizontalArrangement = Arrangement.End) {
                         // A lookup prefill has no form to go back to: Back would show empty fields.
                         if (prefill == null) TextButton(onClick = { phase = Phase.Form }) { Text(stringResource(R.string.batch_tag_back)) }
@@ -305,32 +318,6 @@ fun BatchTagEditSheet(
 private fun confirmLabel(files: Int): String =
     if (files == 0) stringResource(R.string.album_lookup_confirm_folder_only)
     else pluralStringResource(R.plurals.batch_tag_confirm, files, files)
-
-/**
- * After an approval: API 30+ is done (the one request covered every file); API 29 asks again for the next file
- * that still needs a grant, at most once per file so a refusing system can't loop.
- */
-private fun requestPermissionThenWrite(
-    context: android.content.Context,
-    plan: BatchPlan?,
-    uris: Map<Long, Uri>,
-    prompts: Int,
-    onWrite: () -> Unit,
-    launch: (android.content.IntentSender) -> Unit,
-) = requestPermissionThenWrite(context, plan?.toWrite?.mapNotNull { uris[it.songId] }.orEmpty(), prompts, onWrite, launch)
-
-/** Same as above for any list of write targets (the review list's batch apply asks once for every album's files). */
-internal fun requestPermissionThenWrite(
-    context: android.content.Context,
-    targets: List<Uri>,
-    prompts: Int,
-    onWrite: () -> Unit,
-    launch: (android.content.IntentSender) -> Unit,
-) {
-    val next = if (Build.VERSION.SDK_INT >= 30 || prompts > targets.size) null
-    else try { TagFileAccess.writeRequest(context, targets) } catch (_: Throwable) { null }
-    if (next != null) launch(next) else onWrite()
-}
 
 @Composable
 private fun PreviewBody(plan: BatchPlan, unreadable: Int, needAccess: Int, folder: FolderCoverRequest?) {
