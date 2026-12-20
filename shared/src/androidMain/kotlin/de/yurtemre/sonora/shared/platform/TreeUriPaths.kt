@@ -1,11 +1,21 @@
 package de.yurtemre.sonora.shared.platform
 
 import android.net.Uri
+import android.os.Environment
 import android.provider.DocumentsContract
+import de.yurtemre.sonora.shared.fileops.StoragePaths
 
-/** LIB-01 tree URI ↔ filesystem path (`primary:Music` → `/storage/emulated/0/Music`, `<uuid>:x` → `/storage/<uuid>/x`). */
+/**
+ * LIB-01 tree URI ↔ filesystem path (`primary:Music` → `/storage/emulated/<user>/Music`, `<uuid>:x` → `/storage/<uuid>/x`).
+ * The primary root is the current user's ([Environment.getExternalStorageDirectory]), never a hard-coded user 0 (D-121).
+ */
 object TreeUriPaths {
-    private const val AUTHORITY = "com.android.externalstorage.documents"
+    const val AUTHORITY = "com.android.externalstorage.documents"
+
+    /** `/storage/emulated/<user>` for this process. */
+    val primaryRoot: String
+        get() = runCatching { Environment.getExternalStorageDirectory()?.path }.getOrNull()?.takeIf { it.startsWith("/") }
+            ?: StoragePaths.DEFAULT_PRIMARY_ROOT
 
     fun treeUriToPath(uri: Uri): String? = try {
         val docId = DocumentsContract.getTreeDocumentId(uri)
@@ -14,29 +24,9 @@ object TreeUriPaths {
 
     fun treeUriToPath(uri: String): String? = treeUriToPath(Uri.parse(uri))
 
-    fun docIdToPath(docId: String): String? {
-        val colon = docId.indexOf(':')
-        if (colon <= 0) return null
-        val volume = docId.substring(0, colon)
-        val rel = docId.substring(colon + 1).trim('/')
-        val base = if (volume.equals("primary", ignoreCase = true)) "/storage/emulated/0" else "/storage/$volume"
-        return if (rel.isEmpty()) base else "$base/$rel"
-    }
+    fun docIdToPath(docId: String): String? = StoragePaths.pathOf(docId, primaryRoot)
 
-    fun pathToDocId(path: String): String? {
-        val p = path.trimEnd('/').replaceFirst(Regex("^/sdcard(?=/|$)"), "/storage/emulated/0")
-        return when {
-            p == "/storage/emulated/0" -> "primary:"
-            p.startsWith("/storage/emulated/0/") -> "primary:" + p.removePrefix("/storage/emulated/0/")
-            p.startsWith("/storage/") -> {
-                val rest = p.removePrefix("/storage/")
-                val vol = rest.substringBefore('/')
-                if (vol.isEmpty() || vol == "emulated" || vol == "self") null
-                else "$vol:" + rest.substringAfter('/', "")
-            }
-            else -> null
-        }
-    }
+    fun pathToDocId(path: String): String? = StoragePaths.docId(path, primaryRoot)
 
     fun pathToTreeUri(path: String): Uri? = pathToDocId(path)?.let { DocumentsContract.buildTreeDocumentUri(AUTHORITY, it) }
 }

@@ -4,8 +4,8 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 /**
- * One in-place tag write in progress (D-118 crash safety). A write that has to overwrite the file where it is (a
- * MediaStore URI opened with "rwt", which truncates first) is journaled: the entry is saved, a durable backup of the
+ * One in-place tag write in progress (D-118 crash safety, D-121 engine). Every tag write overwrites the file where it is
+ * (opened "rw", truncated, rewritten from offset 0) and is journaled: the entry is saved, a durable backup of the
  * original is made next to it (app files, not the cache), the entry moves to [Phase.Writing], and only then is the
  * file opened and truncated. A synced, verified write deletes both. After a crash or process death the entry tells the
  * next app start what to do with the file ([TagWriteJournal.decide]), by content, never by size alone.
@@ -13,7 +13,7 @@ import kotlinx.serialization.json.Json
 @Serializable
 data class TagWriteEntry(
     val id: String,
-    /** The written URI (`content://media/...` or `file://...`). */
+    /** The written target (`file://...`, a SAF document or a MediaStore item URI). */
     val uri: String,
     val path: String,
     val originalSize: Long,
@@ -77,7 +77,7 @@ object TagWriteJournal {
     /**
      * True when a file of [size] bytes whose full chunks hash to [chunks] is a cut-off copy of a file of [fullSize] bytes
      * with [reference] chunk hashes: shorter, and every full chunk equal. A file with no full chunk only counts when it
-     * is empty ("rwt" truncated it, nothing written yet); a short non-empty one gives no evidence and is not a prefix.
+     * is empty (truncated, nothing written yet); a short non-empty one gives no evidence and is not a prefix.
      * The bytes after the last full chunk are not compared (a write goes front to back; the modified time must also
      * say we touched it).
      */

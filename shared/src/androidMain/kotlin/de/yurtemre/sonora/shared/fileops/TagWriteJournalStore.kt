@@ -308,33 +308,3 @@ class TagWriteJournalStore(
         private fun hex(b: ByteArray) = b.joinToString("") { "%02x".format(it) }
     }
 }
-
-/**
- * Replaces [target] with [source] through a temp file in the target's own folder and a rename, so the target is always
- * either the old file or the complete new one (D-118, files written directly). Stale temp files of earlier crashes
- * (older than an hour) are swept first. Returns false, leaving [target] untouched, when the folder takes no temp file
- * or refuses the rename; the caller then falls back to the journaled in-place write.
- */
-object AtomicFileReplace {
-    private const val SUFFIX = ".sonora-tmp"
-    private const val STALE_MS = 60 * 60 * 1000L
-
-    fun replace(target: File, source: File, dirSync: DirSync = DirSync.Jvm, now: Long = System.currentTimeMillis()): Boolean {
-        val parent = target.absoluteFile.parentFile ?: return false
-        runCatching {
-            parent.listFiles { f -> f.name.startsWith(".") && f.name.endsWith(SUFFIX) && now - f.lastModified() > STALE_MS }
-                ?.forEach { it.delete() }
-        }
-        val tmp = File(parent, ".${target.name}.${UUID.randomUUID()}$SUFFIX")
-        return try {
-            source.inputStream().use { input -> FileOutputStream(tmp).use { out -> input.copyTo(out); out.flush(); out.fd.sync() } }
-            if (tmp.length() != source.length()) { tmp.delete(); return false }
-            if (!tmp.renameTo(target)) { tmp.delete(); return false }
-            dirSync.sync(parent)
-            true
-        } catch (_: Exception) {
-            tmp.delete()
-            false
-        }
-    }
-}

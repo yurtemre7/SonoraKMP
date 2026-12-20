@@ -10,7 +10,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** D-118 crash safety: the in-place write journal, recovery after process death, and same-folder temp + rename. */
+/** D-118 crash safety: the in-place write journal, and recovery after process death. */
 class TagWriteJournalTest {
     private val root: File = Files.createTempDirectory("tagjournal").toFile()
     private val journalDir = File(root, "journal")
@@ -242,26 +242,5 @@ class TagWriteJournalTest {
         clock += TagWriteJournal.MAX_SILENT_AGE_MS + 10
         store.pending()
         assertFalse(File(journalDir, "aside/expiring/orphan.bak").exists()) // orphans and damaged entries expire
-    }
-
-    // ---- atomic replace ----
-
-    @Test fun atomicReplaceSwapsTheWholeFileAndSweepsStaleTemps() {
-        val target = file("a.mp3", ByteArray(10) { 1 })
-        val stale = file(".a.mp3.old.sonora-tmp", ByteArray(3)).apply { setLastModified(1_000) }
-        val fresh = file(".b.mp3.x.sonora-tmp", ByteArray(3))
-        val edited = file("edited.tmp", ByteArray(25) { 2 })
-        assertTrue(AtomicFileReplace.replace(target, edited, now = fresh.lastModified() + 1_000))
-        assertEquals(25, target.length())
-        assertTrue(target.readBytes().all { it == 2.toByte() })
-        assertFalse(stale.exists())
-        assertTrue(fresh.exists()) // another write's temp file, too young to be stale
-    }
-
-    @Test fun atomicReplaceLeavesTheTargetWhenTheFolderIsGone() {
-        val target = File(root, "missing/a.mp3")
-        val edited = file("edited.tmp", ByteArray(5))
-        assertFalse(AtomicFileReplace.replace(target, edited))
-        assertFalse(target.exists())
     }
 }
