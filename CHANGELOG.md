@@ -4,6 +4,10 @@ All notable changes to SonoraKMP. Generated from Conventional Commits.
 
 ## Unreleased
 
+### Features
+
+- **player:** The Lyrics button now shows where your lyrics are: *Lyrics* when off, a lighter *Cover* when they sit on the cover, and a solid *Full* in the full view; a long press jumps straight to the full view, and TalkBack reads the state
+
 ### Fixes
 
 - **player:** Switching between the player and the Lyrics, Up next or Related view no longer rebuilds the controls: the seek bar, play button, shuffle and repeat and the view switcher stay exactly where they are (no flash of 0:00, no fade), and only the content above them changes; the controls also keep your theme's accent colour in those views instead of turning black over a cover-led style

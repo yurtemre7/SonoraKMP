@@ -37,7 +37,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import de.yurtemre.sonora.R
 import de.yurtemre.sonora.playback.api.SleepTimerUiState
 import de.yurtemre.sonora.shared.model.MfxPreset
-import de.yurtemre.sonora.shared.model.NowPlayingStyle
 import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.ui.components.MfxBadge
 import de.yurtemre.sonora.ui.components.SleepTimerBadge
@@ -106,7 +105,7 @@ fun NowPlayingOverlay(
     val backdrop by vm.backdrop.collectAsStateWithLifecycle()
     val showVisualizer by vm.showVisualizer.collectAsStateWithLifecycle()
     var view by rememberSaveable { mutableStateOf(NowPlayingView.Player) }
-    // Lyrics over the cover, the first step of the three-tap Lyrics button.
+    // Lyrics over the cover, the middle state of the Lyrics button (LyricsButtonState.OnCover).
     var lyricsOnArt by rememberSaveable { mutableStateOf(false) }
     var showEffects by rememberSaveable { mutableStateOf(false) }
     var showSleep by rememberSaveable { mutableStateOf(false) }
@@ -262,16 +261,10 @@ fun NowPlayingOverlay(
                 isFavorite = isFavorite,
                 immersive = immersive,
                 view = view,
-                onViewChange = { target ->
-                    when {
-                        // Lyrics: 1st tap = over the cover, 2nd = the full view, 3rd (target Player) = back to the cover.
-                        // The Minimalist style has no cover, so it goes straight to the full view.
-                        target == NowPlayingView.Lyrics && view == NowPlayingView.Player && style != NowPlayingStyle.Minimalist ->
-                            if (lyricsOnArt) { lyricsOnArt = false; view = NowPlayingView.Lyrics } else lyricsOnArt = true
-                        else -> { lyricsOnArt = false; view = target }
-                    }
-                },
+                onViewChange = { target -> lyricsOnArt = false; view = target },
                 lyricsOnArt = lyricsOnArt,
+                // The Lyrics button's three states (D-120): off, over the cover, the full view (Minimalist: off, full).
+                onLyricsChange = { lyrics -> lyricsOnArt = lyrics.onCover; view = lyrics.view },
                 artLyrics = {
                     val position = vm.positionMs.collectAsStateWithLifecycle()
                     ArtLyricsOverlay(song, { position.value })

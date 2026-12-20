@@ -24,4 +24,9 @@
     <string name="tile_state_playing">Playing</string>
     <string name="tile_state_paused">Paused</string>
     <string name="np_output_switcher">Audio output</string>
+    <string name="np_lyrics_on_cover">Cover</string>
+    <string name="np_lyrics_full">Full</string>
+    <string name="np_lyrics_state_on_cover">On the cover</string>
+    <string name="np_lyrics_state_full">Full view</string>
+    <string name="np_lyrics_action_full">Show full lyrics</string>
 </resources>
