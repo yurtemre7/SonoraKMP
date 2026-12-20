@@ -36,7 +36,9 @@ object TagFileAccess {
         mediaStoreUri(context, path)?.let { return@withContext Target(TagWriteRoute.MediaStore, it) }
         val file = File(path)
         val writable = runCatching { file.isFile && file.canRead() && file.canWrite() }.getOrDefault(false)
-        val route = TagWriteRoute.pick(indexed = false, writable = writable, hasAccess = StorageAccess.hasAccess(context))
+        // Access only matters for a file the app can't write yet (and asking the system can throw on odd setups).
+        val hasAccess = !writable && runCatching { StorageAccess.hasAccess(context) }.getOrDefault(false)
+        val route = TagWriteRoute.pick(indexed = false, writable = writable, hasAccess = hasAccess)
         Target(route, if (route == TagWriteRoute.DirectFile) Uri.fromFile(file) else null)
     }
 
