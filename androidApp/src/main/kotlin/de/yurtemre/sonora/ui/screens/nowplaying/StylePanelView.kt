@@ -2,7 +2,6 @@ package de.yurtemre.sonora.ui.screens.nowplaying
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -25,7 +24,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import de.yurtemre.sonora.playback.api.PlayerUiState
 import de.yurtemre.sonora.shared.model.NowPlayingStyle
 import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.shared.model.TitleStyle
@@ -49,17 +47,11 @@ private const val PANEL_FADE_MILLIS = 250
 internal fun StylePanelView(
     style: NowPlayingStyle,
     song: Song,
-    state: PlayerUiState,
-    isFavorite: Boolean,
     immersive: Boolean,
     view: NowPlayingView,
-    onViewChange: (NowPlayingView) -> Unit,
-    actions: PlayerActions,
-    seekBar: @Composable () -> Unit,
-    visualizer: (@Composable () -> Unit)?,
-    sleepTimerActive: Boolean,
-    mfxActive: Boolean,
     titleStyle: TitleStyle,
+    landscape: Boolean,
+    controls: ControlsSlot,
     panel: @Composable () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -77,17 +69,8 @@ internal fun StylePanelView(
             )
         }
     }
-    val controls: @Composable () -> Unit = {
-        visualizer?.invoke()
-        seekBar()
-        Transport(state, actions)
-        if (!immersive) {
-            SecondaryRow(state, isFavorite, actions, sleepTimerActive, mfxActive)
-            ViewSwitcher(view, onViewChange)
-        }
-        Spacer(Modifier.height(16.dp))
-    }
-    // The panel fades in (about a quarter of a second, none with reduce motion); the cover behind it never moves.
+    // The panel fades in (about a quarter of a second, none with reduce motion); the cover behind it and the controls
+    // (the one shared ControlsSlot, see PlayerView) never move, fade or reset.
     val reduce = de.yurtemre.sonora.ui.theme.LocalReduceMotion.current
     // A new Animatable per view, so every switch (Player to a panel, or one panel to another) fades again; read only while drawing.
     val panelAlpha = remember(view) { Animatable(if (reduce) 1f else 0f) }
@@ -95,26 +78,27 @@ internal fun StylePanelView(
         if (panelAlpha.value < 1f) panelAlpha.animateTo(1f, tween(PANEL_FADE_MILLIS))
     }
     val fading: @Composable () -> Unit = { Box(Modifier.fillMaxSize().graphicsLayer { alpha = panelAlpha.value }) { panel() } }
-    BoxWithConstraints(modifier.fillMaxSize()) {
-        if (maxWidth > maxHeight) {
-            Row(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-                Box(Modifier.weight(1f).fillMaxHeight()) { fading() }
-                Spacer(Modifier.width(16.dp))
-                Column(
-                    Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    header()
-                    controls()
-                }
-            }
-        } else {
-            Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+    // [landscape] is measured by PlayerView, so the controls stay in its one composition.
+    if (landscape) {
+        Row(modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+            Box(Modifier.weight(1f).fillMaxHeight()) { fading() }
+            Spacer(Modifier.width(16.dp))
+            Column(
+                Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.Center,
+            ) {
                 header()
-                Box(Modifier.weight(1f).fillMaxWidth()) { fading() }
+                controls(!immersive, false)
                 Spacer(Modifier.height(16.dp))
-                controls()
             }
+        }
+    } else {
+        Column(modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+            header()
+            Box(Modifier.weight(1f).fillMaxWidth()) { fading() }
+            Spacer(Modifier.height(16.dp))
+            controls(!immersive, false)
+            Spacer(Modifier.height(16.dp))
         }
     }
 }

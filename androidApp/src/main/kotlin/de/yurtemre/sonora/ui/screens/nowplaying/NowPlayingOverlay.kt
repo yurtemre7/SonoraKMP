@@ -3,7 +3,6 @@ package de.yurtemre.sonora.ui.screens.nowplaying
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -177,7 +176,8 @@ fun NowPlayingOverlay(
         if (song != null && coverMode != CoverMode.None) CoverLayer(song, coverMode, isPlaying = state.isPlaying)
         // Both are always composed and remembered (a switch must not restart a solve or lose the measured title position); one is picked.
         val playerScrims = rememberCoverScrims(song, coverMode, maxWidth.value, maxHeight.value)
-        val panelScrims = rememberPanelScrims(song, coverMode, maxWidth.value, maxHeight.value)
+        // The panel's controls stand where the player's do, on the same cover layer plus the veil: the accent is judged there (D-119).
+        val panelScrims = rememberPanelScrims(song, coverMode, maxWidth.value, maxHeight.value, playerScrims.layerUnder)
         val scrims = if (panel) panelScrims else playerScrims
         val reduceMotion = de.yurtemre.sonora.ui.theme.LocalReduceMotion.current
         // The veil is a State read only while drawing, so its 450 ms fade does not recompose the overlay.
@@ -246,18 +246,8 @@ fun NowPlayingOverlay(
             ) }
             CompositionLocalProvider(LocalJamPlayerUi provides jamUi) {
             val guest = joined
-            // Back from a panel view the player pane fades in (a panel's own fade is in StylePanelView); none with reduce motion.
-            val prevView = remember { arrayOf(view) }
-            val fromPanel = prevView[0] != NowPlayingView.Player
-            val playerFade = remember(view) {
-                androidx.compose.animation.core.Animatable(if (view == NowPlayingView.Player && fromPanel && !reduceMotion) 0f else 1f)
-            }
-            androidx.compose.runtime.SideEffect { prevView[0] = view }
-            LaunchedEffect(playerFade) {
-                if (playerFade.value < 1f) playerFade.animateTo(1f, androidx.compose.animation.core.tween(250))
-            }
+            // The fades between the player and a panel are PlayerView's and touch only the content above the controls (D-119).
             PlayerView(
-                modifier = Modifier.graphicsLayer { alpha = playerFade.value },
                 song = song,
                 state = state,
                 isFavorite = isFavorite,
@@ -274,7 +264,7 @@ fun NowPlayingOverlay(
                 },
                 lyricsOnArt = lyricsOnArt,
                 artLyrics = {
-                    val position = vm.positionMs.collectAsStateWithLifecycle(0L)
+                    val position = vm.positionMs.collectAsStateWithLifecycle()
                     ArtLyricsOverlay(song, { position.value })
                 },
                 actions = actions,
@@ -313,7 +303,7 @@ fun NowPlayingOverlay(
                     else UpNextView(snackbarHostState ?: remember { SnackbarHostState() }, connection = playback)
                 },
                 lyrics = {
-                    val positionState = vm.positionMs.collectAsStateWithLifecycle(0L)
+                    val positionState = vm.positionMs.collectAsStateWithLifecycle()
                     LyricsView(
                         song, { positionState.value }, { if (guest == null) vm.seekTo(it) }, Modifier.fillMaxSize(),
                         onOpenOnlineSettings = { onJam(de.yurtemre.sonora.ui.navigation.SettingsOnline) }, // onJam = shell navigate
@@ -341,7 +331,7 @@ fun NowPlayingOverlay(
 /** Wavy seek bar fed by the live 200 ms position ticker (PLAY-25). */
 @Composable
 private fun LiveSeekBar(vm: NowPlayingViewModel, durationMs: Long, isPlaying: Boolean) {
-    val position by vm.positionMs.collectAsStateWithLifecycle(0L)
+    val position by vm.positionMs.collectAsStateWithLifecycle()
     val duration = maxOf(durationMs, position)
     // Liner notes (D-94): private ticks at the note positions; the player's positions are clip-relative.
     val notesRepo = koinInject<LinerNoteRepository>()
@@ -382,13 +372,13 @@ private fun LiveSeekBar(vm: NowPlayingViewModel, durationMs: Long, isPlaying: Bo
 /** A Jam guest's position without seeking. */
 @Composable
 private fun LiveGuestProgress(vm: NowPlayingViewModel, durationMs: Long) {
-    val position by vm.positionMs.collectAsStateWithLifecycle(0L)
+    val position by vm.positionMs.collectAsStateWithLifecycle()
     JamGuestProgress(position, maxOf(durationMs, position))
 }
 
 /** Large tabular elapsed / total time for the minimalist style. */
 @Composable
 private fun LiveElapsed(vm: NowPlayingViewModel, durationMs: Long) {
-    val position by vm.positionMs.collectAsStateWithLifecycle(0L)
+    val position by vm.positionMs.collectAsStateWithLifecycle()
     MinimalTime(position, maxOf(durationMs, position))
 }

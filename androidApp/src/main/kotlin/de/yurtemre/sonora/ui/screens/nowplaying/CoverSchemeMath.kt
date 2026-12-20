@@ -68,6 +68,17 @@ internal object CoverSchemeMath {
         )
     }
 
+    /**
+     * The colours under the controls in a panel view (D-119): the panel veil ([surface] at [veil]) over what the cover
+     * layer paints where the controls stand ([layerUnder], the player solution's colours there, which already include
+     * the layer's own text scrim). Every colour the layer shows anywhere ([allCovers]) is a far too pessimistic stand-in
+     * (a dark patch at the top of the cover is not behind the play button) and is only used while [layerUnder] is unknown.
+     */
+    fun panelControlsUnder(layerUnder: List<Int>?, allCovers: List<Int>, surface: Int, veil: Float): List<Int> {
+        val veilArgb = withAlpha(surface, veil)
+        return (layerUnder?.takeIf { it.isNotEmpty() } ?: allCovers).map { over(veilArgb, it or ALPHA) }
+    }
+
     /** [argb] with its alpha replaced by [alpha] (0..1). */
     fun withAlpha(argb: Int, alpha: Float): Int =
         ((alpha * 255f).roundToInt().coerceIn(0, 255) shl 24) or (argb and 0x00FFFFFF)

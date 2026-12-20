@@ -7,6 +7,25 @@ import androidx.compose.ui.draw.clip
 import de.yurtemre.sonora.ui.theme.SleeveShape
 import de.yurtemre.sonora.ui.components.displayTitle
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.movableContentOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.graphicsLayer
+import de.yurtemre.sonora.ui.theme.LocalReduceMotion
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -133,66 +152,161 @@ fun PlayerView(
             }
         }
     }
-    // The Lyrics, Up next and Related panels keep the chosen style: cover-led ones over their cover, Minimalist with its own header.
-    // Portrait Gallery has no full-bleed cover, so its panels keep the normal backdrop.
-    if (style.hasOwnPanelLayout && view != NowPlayingView.Player) {
-        StylePanelView(
-            style, song, state, isFavorite, immersive, view, onViewChange, actions, seekBar, visualizer, sleepTimerActive, mfxActive, titleStyle,
-            panel = {
-                when (view) {
-                    NowPlayingView.UpNext -> upNext()
-                    NowPlayingView.Lyrics -> lyrics()
-                    NowPlayingView.Related -> related()
-                    NowPlayingView.Player -> Unit
-                }
-            },
-            modifier = modifier,
-        )
-        return
+    // The controls (seek bar, transport, secondary row, view switcher) are one movable composition shared by every
+    // layout below, so switching between the player and a panel, or portrait and landscape, moves them instead of
+    // recreating them: no reset seek bar, no re-run toggle animations, no fade (D-119). Only one layout calls it at a time.
+    val movableControls = remember { movableContentOf { a: ControlsArgs -> ControlsStack(a) } }
+    val args = ControlsArgs(state, isFavorite, actions, sleepTimerActive, mfxActive, view, onViewChange, lyricsOnArt, seekBar, visualizer)
+    val controls: ControlsSlot = { extras, animate -> movableControls(args.copy(extras = extras, animateExtras = animate)) }
+    // Spotlight's secondary row and view switcher: shown on the way back from a panel (the switcher was just used), hidden again by its own timer.
+    val spotlightExtras = rememberSaveable { mutableStateOf(false) }
+    CompositionLocalProvider(LocalPaneContentAlpha provides rememberPaneContentFade(view)) {
+    // One BoxWithConstraints for every layout, so the controls always move inside the same composition.
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        val landscape = maxWidth > maxHeight
+        when {
+            // The Lyrics, Up next and Related panels keep the chosen style: cover-led ones over their cover, Minimalist with its own header.
+            // Portrait Gallery has no full-bleed cover, so its panels keep the normal backdrop.
+            style.hasOwnPanelLayout && view != NowPlayingView.Player -> {
+                SideEffect { spotlightExtras.value = true }
+                StylePanelView(
+                    style, song, immersive, view, titleStyle, landscape, controls,
+                    panel = {
+                        when (view) {
+                            NowPlayingView.UpNext -> upNext()
+                            NowPlayingView.Lyrics -> lyrics()
+                            NowPlayingView.Related -> related()
+                            NowPlayingView.Player -> Unit
+                        }
+                    },
+                )
+            }
+            style.isCoverLed -> CoverPlayer(
+                style, song, immersive, actions, landscape, controls,
+                lyricsOnArt, artLyrics, queue, onSkipTo, spotlightExtras,
+            )
+            style == NowPlayingStyle.Minimalist ->
+                MinimalPlayer(song, immersive, actions, elapsed, compact = maxHeight < MinimalCompactHeight, controls = controls, titleStyle = titleStyle)
+            else -> ModernPlayer(
+                song, immersive, view, actions, titleStyle, landscape, art, controls,
+                upNext, lyrics, related,
+            )
+        }
     }
-    if (style.isCoverLed && view == NowPlayingView.Player) {
-        CoverPlayer(
-            style, song, state, isFavorite, immersive, view, onViewChange, actions, seekBar, visualizer,
-            sleepTimerActive, mfxActive, lyricsOnArt, artLyrics, queue, onSkipTo, modifier,
-        )
-        return
     }
-    if (style == NowPlayingStyle.Minimalist && view == NowPlayingView.Player) {
-        MinimalPlayer(song, state, isFavorite, immersive, onViewChange, actions, seekBar, elapsed, visualizer, queue, onSkipTo, modifier, sleepTimerActive, mfxActive, titleStyle)
-        return
+}
+
+/** What [ControlsStack] shows; every layout passes the same values, only [extras] and [animateExtras] differ. */
+internal data class ControlsArgs(
+    val state: PlayerUiState,
+    val isFavorite: Boolean,
+    val actions: PlayerActions,
+    val sleepTimerActive: Boolean,
+    val mfxActive: Boolean,
+    val view: NowPlayingView,
+    val onViewChange: (NowPlayingView) -> Unit,
+    val lyricsOnArt: Boolean,
+    val seekBar: @Composable () -> Unit,
+    val visualizer: (@Composable () -> Unit)?,
+    /** Whether the secondary row and the view switcher show. */
+    val extras: Boolean = true,
+    /** Whether they fade and slide in and out (Spotlight's tap) or simply appear (immersive). */
+    val animateExtras: Boolean = false,
+)
+
+/** The shared control stack, called by a layout as `controls(extras, animateExtras)`; see [PlayerView]. */
+internal typealias ControlsSlot = @Composable (extras: Boolean, animateExtras: Boolean) -> Unit
+
+/**
+ * Visualizer, seek bar, transport and (with [ControlsArgs.extras]) the secondary row and the view switcher. The extras
+ * are always inside one AnimatedVisibility, so hiding them (immersive, Spotlight) never changes this composition's shape.
+ */
+@Composable
+internal fun ControlsStack(a: ControlsArgs) {
+    a.visualizer?.invoke()
+    a.seekBar()
+    Transport(a.state, a.actions)
+    AnimatedVisibility(
+        a.extras,
+        enter = if (a.animateExtras) fadeIn() + expandVertically() else EnterTransition.None,
+        exit = if (a.animateExtras) fadeOut() + shrinkVertically() else ExitTransition.None,
+    ) {
+        Column {
+            SecondaryRow(a.state, a.isFavorite, a.actions, a.sleepTimerActive, a.mfxActive)
+            ViewSwitcher(a.view, a.onViewChange, a.lyricsOnArt)
+        }
     }
+}
+
+/**
+ * The alpha of a pane's own content (cover foreground, title, headline; never the controls): it fades in from 0 over
+ * 250 ms when the player comes back from a panel (none with reduce motion), else it is 1. Read only while drawing.
+ */
+internal val LocalPaneContentAlpha = staticCompositionLocalOf<() -> Float> { { 1f } }
+
+/** Draws this element at [alpha] (a pane's [LocalPaneContentAlpha]). */
+internal fun Modifier.paneFade(alpha: () -> Float): Modifier = graphicsLayer { this.alpha = alpha() }
+
+private const val CONTENT_FADE_MILLIS = 250
+
+@Composable
+private fun rememberPaneContentFade(view: NowPlayingView): () -> Float {
+    val reduce = LocalReduceMotion.current
+    val previous = remember { arrayOf(view) }
+    val fromPanel = previous[0] != NowPlayingView.Player
+    val fade = remember(view) { Animatable(if (view == NowPlayingView.Player && fromPanel && !reduce) 0f else 1f) }
+    SideEffect { previous[0] = view }
+    LaunchedEffect(fade) {
+        if (fade.value < 1f) fade.animateTo(1f, tween(CONTENT_FADE_MILLIS))
+    }
+    return remember(fade) { { fade.value } }
+}
+
+/** Modern and Vinyl: Spine | sleeve + chips over the controls (the panels replace the sleeve block). */
+@Composable
+private fun ModernPlayer(
+    song: Song,
+    immersive: Boolean,
+    view: NowPlayingView,
+    actions: PlayerActions,
+    titleStyle: TitleStyle,
+    landscape: Boolean,
+    art: @Composable (Modifier) -> Unit,
+    controls: ControlsSlot,
+    upNext: @Composable () -> Unit,
+    lyrics: @Composable () -> Unit,
+    related: @Composable () -> Unit,
+) {
     val ts = titleStyle.resolved()
     val spineFits = rememberSpineFits(song.displayTitle())
     val horizontalSpine = spineIsHorizontal(LocalDensity.current.fontScale)
-    androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxSize()) {
-    if (maxWidth > maxHeight && view == NowPlayingView.Player) {
+    val fade = LocalPaneContentAlpha.current
+    if (landscape && view == NowPlayingView.Player) {
         // Landscape: the sleeve takes the full safe height on the left, controls on the right, so nothing overflows
         // the safe area (the portrait column would push the square sleeve past the bottom edge).
         Row(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (ts.usesSpine) {
-                Spine(song.displayTitle(), Modifier.fillMaxHeight().widthIn(max = ts.spineWidth), style = ts)
-                Spacer(Modifier.width(8.dp))
+            Row(Modifier.fillMaxHeight().paneFade(fade)) {
+                if (ts.usesSpine) {
+                    Spine(song.displayTitle(), Modifier.fillMaxHeight().widthIn(max = ts.spineWidth), style = ts)
+                    Spacer(Modifier.width(8.dp))
+                }
+                art(Modifier.fillMaxHeight().padding(bottom = 16.dp).aspectRatio(1f, matchHeightConstraintsFirst = true))
             }
-            art(Modifier.fillMaxHeight().padding(bottom = 16.dp).aspectRatio(1f, matchHeightConstraintsFirst = true))
             Spacer(Modifier.width(24.dp))
             Column(
                 Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.Center,
             ) {
-                // The plain title style has no Spine: the title leads the controls instead.
-                if (!ts.usesSpine) Spine(song.displayTitle(), Modifier.padding(bottom = 8.dp), horizontal = true, style = ts)
-                if (!immersive) MetaChips(song, actions, horizontal = true)
-                visualizer?.invoke()
-        seekBar()
-                Transport(state, actions)
-                if (!immersive) {
-                    SecondaryRow(state, isFavorite, actions, sleepTimerActive, mfxActive)
-                    ViewSwitcher(view, onViewChange, lyricsOnArt)
+                Column(Modifier.paneFade(fade)) {
+                    // The plain title style has no Spine: the title leads the controls instead.
+                    if (!ts.usesSpine) Spine(song.displayTitle(), Modifier.padding(bottom = 8.dp), horizontal = true, style = ts)
+                    if (!immersive) MetaChips(song, actions, horizontal = true)
                 }
+                controls(!immersive, false)
                 Spacer(Modifier.height(16.dp))
             }
         }
-        return@BoxWithConstraints
+        return
     }
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         if (view != NowPlayingView.Player) {
@@ -210,7 +324,7 @@ fun PlayerView(
             // Classic: cover, title and chips are one centred block, in the middle of the space between the top and
             // the controls (it used to hug the left edge and the top when the cover was narrower than the screen).
             Column(
-                Modifier.weight(1f).fillMaxWidth(),
+                Modifier.weight(1f).fillMaxWidth().paneFade(fade),
                 verticalArrangement = if (titleBelow) Arrangement.spacedBy(12.dp, Alignment.CenterVertically) else Arrangement.spacedBy(12.dp),
                 horizontalAlignment = if (titleBelow) Alignment.CenterHorizontally else Alignment.Start,
             ) {
@@ -224,7 +338,7 @@ fun PlayerView(
             // Spine runs alongside the sleeve from the same top edge; the sleeve takes the width left by the spine
             // (capped by the slot height minus the chips). Spare height goes mostly above the block so the cover and chips
             // sit near the controls on tall panes instead of floating mid-pane.
-            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().paneFade(fade)) {
                 val spineSlot = ts.spineWidth + 8.dp
                 val chips = if (immersive) 0.dp else 124.dp
                 val plainSide = minOf(maxWidth - spineSlot, maxHeight - chips).coerceAtLeast(0.dp)
@@ -263,15 +377,8 @@ fun PlayerView(
             }
         }
         Spacer(Modifier.height(16.dp))
-        visualizer?.invoke()
-        seekBar()
-        Transport(state, actions)
-        if (!immersive) {
-            SecondaryRow(state, isFavorite, actions, sleepTimerActive, mfxActive)
-            ViewSwitcher(view, onViewChange, lyricsOnArt)
-        }
+        controls(!immersive, false)
         Spacer(Modifier.height(16.dp))
-    }
     }
 }
 

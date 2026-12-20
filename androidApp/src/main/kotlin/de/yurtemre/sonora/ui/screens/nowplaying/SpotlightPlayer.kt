@@ -1,11 +1,6 @@
 package de.yurtemre.sonora.ui.screens.nowplaying
 
 import android.view.accessibility.AccessibilityManager
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -17,9 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -114,8 +107,9 @@ internal fun SpotlightLayer(song: Song, isPlaying: Boolean, scrims: CoverScrims)
  * press on the cover. A swipe still skips.
  */
 @Composable
-internal fun SpotlightPane(c: CoverPaneContext) {
-    var extras by rememberSaveable { mutableStateOf(false) }
+internal fun SpotlightPane(c: CoverPaneContext, modifier: Modifier = Modifier) {
+    // Kept by PlayerView: back from a panel the extras are still shown (the switcher was just used), then hide on their timer.
+    var extras by c.spotlightExtras
     val haptics = LocalHapticFeedback.current
     val context = LocalContext.current
     val touchExploration = remember(context) {
@@ -131,7 +125,7 @@ internal fun SpotlightPane(c: CoverPaneContext) {
     }
     val showExtras = (extras || c.lyricsOnArt) && !c.immersive
     Column(
-        Modifier.fillMaxSize().padding(horizontal = 16.dp).pointerInput(Unit) {
+        modifier.fillMaxSize().padding(horizontal = 16.dp).pointerInput(Unit) {
             // Watches (never consumes) so any touch on the controls restarts the auto-hide timer.
             awaitPointerEventScope {
                 while (true) {
@@ -141,7 +135,7 @@ internal fun SpotlightPane(c: CoverPaneContext) {
             }
         },
     ) {
-        Box(Modifier.weight(1f).fillMaxWidth()) {
+        Box(Modifier.weight(1f).fillMaxWidth().paneFade(c.fade)) {
             CoverTapArea(
                 c.actions, c.immersive, c.lyricsOnArt, c.artLyrics, Modifier.fillMaxSize(),
                 onTap = { extras = !extras },
@@ -154,15 +148,7 @@ internal fun SpotlightPane(c: CoverPaneContext) {
             )
             if (!c.lyricsOnArt) CoverTitle(c.song, c.actions, centered = false, modifier = Modifier.align(Alignment.BottomStart).padding(bottom = 8.dp))
         }
-        c.visualizer?.invoke()
-        c.seekBar()
-        Transport(c.state, c.actions)
-        AnimatedVisibility(showExtras, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
-            Column {
-                SecondaryRow(c.state, c.isFavorite, c.actions, c.sleepTimerActive, c.mfxActive)
-                ViewSwitcher(c.view, c.onViewChange, c.lyricsOnArt)
-            }
-        }
+        c.controls(showExtras, true)
         Spacer(Modifier.height(16.dp))
     }
 }

@@ -29,8 +29,6 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import de.yurtemre.sonora.playback.api.PlayerUiState
-import de.yurtemre.sonora.playback.api.QueueUiState
 import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.shared.model.TitleStyle
 import de.yurtemre.sonora.ui.format.DurationFormat
@@ -44,19 +42,12 @@ import de.yurtemre.sonora.ui.theme.tabular
 @Composable
 internal fun MinimalPlayer(
     song: Song,
-    state: PlayerUiState,
-    isFavorite: Boolean,
     immersive: Boolean,
-    onViewChange: (NowPlayingView) -> Unit,
     actions: PlayerActions,
-    seekBar: @Composable () -> Unit,
     elapsed: @Composable () -> Unit,
-    visualizer: (@Composable () -> Unit)?,
-    @Suppress("UNUSED_PARAMETER") queue: QueueUiState?,
-    @Suppress("UNUSED_PARAMETER") onSkipTo: (Long) -> Unit,
+    compact: Boolean,
+    controls: ControlsSlot,
     modifier: Modifier = Modifier,
-    sleepTimerActive: Boolean = false,
-    mfxActive: Boolean = false,
     titleStyle: TitleStyle = TitleStyle.Hybrid,
 ) {
     val ts = titleStyle.resolved()
@@ -77,18 +68,20 @@ internal fun MinimalPlayer(
             },
         ) { _, dx -> total += dx }
     }
-    androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxSize()) {
+    val fade = LocalPaneContentAlpha.current
+    // [compact] is measured by PlayerView, so the controls stay in its one composition (see ControlsSlot).
     // Short panes (landscape phones, split screen): a vertical Spine beside the controls would clip the transport,
     // so the title runs horizontally on top and the whole column scrolls.
-    if (maxHeight < CompactHeight) {
+    if (compact) {
         Column(
-            Modifier.fillMaxSize().padding(horizontal = 16.dp).then(swipe)
+            modifier.fillMaxSize().padding(horizontal = 16.dp).then(swipe)
                 // fillMaxSize() gives the column a minimum height of the viewport and verticalScroll only lifts the
                 // maximum, so a centre arrangement centres short content and tall content still scrolls.
                 .verticalScroll(androidx.compose.foundation.rememberScrollState()),
             verticalArrangement = if (centered) Arrangement.Center else Arrangement.Top,
             horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start,
         ) {
+            Column(Modifier.paneFade(fade), horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start) {
             Spine(song.displayTitle(), Modifier.fillMaxWidth(), horizontal = true, style = ts, centered = centered)
             elapsed()
             Text(
@@ -100,22 +93,17 @@ internal fun MinimalPlayer(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.fillMaxWidth(),
             )
-            Spacer(Modifier.height(12.dp))
-            visualizer?.invoke()
-            seekBar()
-            Transport(state, actions)
-            if (!immersive) {
-                SecondaryRow(state, isFavorite, actions, sleepTimerActive, mfxActive)
-                ViewSwitcher(NowPlayingView.Player, onViewChange)
             }
+            Spacer(Modifier.height(12.dp))
+            controls(!immersive, false)
             Spacer(Modifier.height(16.dp))
         }
-        return@BoxWithConstraints
+        return
     }
     // The plain title style has no Spine, so it takes the horizontal path like large fonts do.
     val horizontalSpine = spineIsHorizontal(LocalDensity.current.fontScale) || !ts.usesSpine
-    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp).then(swipe)) {
-        Row(Modifier.weight(1f).fillMaxWidth()) {
+    Column(modifier.fillMaxSize().padding(horizontal = 16.dp).then(swipe)) {
+        Row(Modifier.weight(1f).fillMaxWidth().paneFade(fade)) {
             if (!horizontalSpine) {
                 Spine(song.displayTitle(), Modifier.fillMaxHeight().widthIn(max = 96.dp).padding(bottom = 16.dp), style = ts)
                 Spacer(Modifier.width(16.dp))
@@ -140,20 +128,13 @@ internal fun MinimalPlayer(
             }
         }
         // Full width below the Spine: the seek bar gets the whole screen width and labels are never cut off.
-        visualizer?.invoke()
-        seekBar()
-        Transport(state, actions)
-        if (!immersive) {
-            SecondaryRow(state, isFavorite, actions, sleepTimerActive, mfxActive)
-            ViewSwitcher(NowPlayingView.Player, onViewChange)
-        }
+        controls(!immersive, false)
         Spacer(Modifier.height(16.dp))
-    }
     }
 }
 
 /** Below this pane height the minimalist layout switches to its compact, scrolling form. */
-private val CompactHeight = 560.dp
+internal val MinimalCompactHeight = 560.dp
 
 /** Large tabular "elapsed / total" for the minimalist style. */
 @Composable

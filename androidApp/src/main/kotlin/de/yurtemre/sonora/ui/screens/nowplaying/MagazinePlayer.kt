@@ -18,6 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
@@ -49,18 +50,20 @@ private const val PANEL_ALPHA = MAGAZINE_PANEL_ALPHA
  * lives in a translucent rounded panel of the theme's surface container at the bottom. There is no title near the controls.
  */
 @Composable
-internal fun MagazinePane(c: CoverPaneContext) {
+internal fun MagazinePane(c: CoverPaneContext, modifier: Modifier = Modifier) {
     val base = baseColorScheme()
-    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        if (!c.lyricsOnArt) MagazineHeadline(c.song, c.actions)
-        CoverTapArea(c.actions, c.immersive, c.lyricsOnArt, c.artLyrics, Modifier.weight(1f).fillMaxWidth())
+    Column(modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+        if (!c.lyricsOnArt) MagazineHeadline(c.song, c.actions, Modifier.paneFade(c.fade))
+        CoverTapArea(c.actions, c.immersive, c.lyricsOnArt, c.artLyrics, Modifier.weight(1f).fillMaxWidth().paneFade(c.fade))
         val shape = RoundedCornerShape(32.dp)
         // The real theme container at ~84%: the theme's own text keeps its contrast over any cover.
         val panel = base.surfaceContainer.copy(alpha = PANEL_ALPHA)
         Column(
             Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 12.dp)
+                // The panel itself is part of the pane's look and fades in with it; the controls on it never fade.
                 .shadow(14.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
-                .clip(shape).background(panel).padding(horizontal = 16.dp, vertical = 8.dp),
+                .clip(shape).drawBehind { drawRect(panel.copy(alpha = panel.alpha * c.fade())) }
+                .padding(horizontal = 16.dp, vertical = 8.dp),
         ) {
             CoverControls(c)
         }
@@ -68,11 +71,11 @@ internal fun MagazinePane(c: CoverPaneContext) {
 }
 
 @Composable
-private fun MagazineHeadline(song: Song, actions: PlayerActions) {
+private fun MagazineHeadline(song: Song, actions: PlayerActions, modifier: Modifier = Modifier) {
     val base = MaterialTheme.typography.displayMedium
     // Shrinks in 10% steps until the title fits three lines (floor at 55%); resets for each song.
     var scale by remember(song.id, song.title) { mutableFloatStateOf(1f) }
-    Column(Modifier.fillMaxWidth().padding(top = 4.dp).reportCoverText(LocalCoverTextMetrics.current, CoverTextAnchor.HeadlineBottom)) {
+    Column(modifier.fillMaxWidth().padding(top = 4.dp).reportCoverText(LocalCoverTextMetrics.current, CoverTextAnchor.HeadlineBottom)) {
         Text(
             song.displayTitle(),
             style = base.copy(

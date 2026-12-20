@@ -70,10 +70,10 @@ internal fun PolaroidLayer(song: Song, scrims: CoverScrims) {
  * swipe skips, lyrics can sit over it. Tapping or swiping beside the print does the same.
  */
 @Composable
-internal fun PolaroidPane(c: CoverPaneContext) {
+internal fun PolaroidPane(c: CoverPaneContext, modifier: Modifier = Modifier) {
     val paperColor = polaroidPaper(baseColorScheme())
-    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+    Column(modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().paneFade(c.fade)) {
             CoverTapArea(c.actions, c.immersive, false, {}, Modifier.fillMaxSize())
             val side = minOf(maxWidth - PrintSide * 2 - 16.dp, maxHeight - PrintTop - PrintBottom - 24.dp).coerceAtLeast(0.dp)
             val paper = RoundedCornerShape(4.dp)
@@ -99,7 +99,7 @@ internal fun PolaroidPane(c: CoverPaneContext) {
         }
         if (!c.lyricsOnArt) {
             Column(
-                Modifier.fillMaxWidth().padding(top = 4.dp).reportCoverText(LocalCoverTextMetrics.current, CoverTextAnchor.TitleTop),
+                Modifier.fillMaxWidth().padding(top = 4.dp).reportCoverText(LocalCoverTextMetrics.current, CoverTextAnchor.TitleTop).paneFade(c.fade),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(

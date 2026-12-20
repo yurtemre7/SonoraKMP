@@ -9,7 +9,6 @@ import de.yurtemre.sonora.shared.model.PlayerBackdrop
 import de.yurtemre.sonora.shared.model.TitleStyle
 import de.yurtemre.sonora.shared.repo.api.FavoritesRepository
 import de.yurtemre.sonora.shared.settings.SettingsRepository
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -27,7 +26,12 @@ class NowPlayingViewModel(
     private val settings: SettingsRepository,
 ) : ViewModel() {
     val player: StateFlow<PlayerUiState> = playback.player
-    val positionMs: Flow<Long> = playback.positionMs
+    /**
+     * The live position, held as a state so a collector that starts later (a panel's lyrics, a recreated seek bar)
+     * reads the current position at once instead of 0 for a frame.
+     */
+    val positionMs: StateFlow<Long> = playback.positionMs
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), 0L)
 
     /** Optimistic favourite (song id → value) shown until the repository write lands (P5-26). */
     private val favoriteOverride = MutableStateFlow<Pair<Long, Boolean>?>(null)
