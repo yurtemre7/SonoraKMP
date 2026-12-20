@@ -138,4 +138,16 @@ class AlbumBatchApplyTest {
         assertTrue(report.cancelled)
         assertEquals(2, report.applied)
     }
+
+    @Test fun aThrowingAlbumEndsTheRunWithAPartialReport() = runTest {
+        val marked = mutableListOf<String>()
+        val report = AlbumBatchApply.run(
+            listOf("a", "b", "c"), nameOf = { it.uppercase() }, isCancelled = { false },
+            write = { key -> if (key == "b") error("storage gone") else result(key, FileOutcome.Written) },
+            onApplied = { marked += it },
+        )
+        assertEquals(listOf("a"), marked)
+        assertEquals(listOf("a"), report.results.map { it.key })
+        assertEquals(listOf("B", "C"), report.notStarted)
+    }
 }

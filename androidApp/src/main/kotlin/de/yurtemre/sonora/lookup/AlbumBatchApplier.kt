@@ -83,19 +83,27 @@ class AlbumBatchApplier(
         // A foreground service holds the process while files are written (D-118); the writes themselves are journaled.
         AlbumApplyService.start(context)
         scope.launch {
-            val report = AlbumBatchApply.run(
-                jobs,
-                nameOf = { it.plan.request.albumName },
-                isCancelled = { cancel.get() },
-                write = { job ->
-                    progress(job.plan.request.albumName, filesBefore)
-                    writeAlbum(job) { n -> progress(job.plan.request.albumName, filesBefore + n) }
-                        .also { filesBefore += job.plan.files }
-                },
-                onApplied = { key -> controller.markApplied(key) },
-                onProgress = { done -> _state.update { s -> if (s is BatchApplyState.Writing) s.copy(albumsDone = done) else s } },
-            )
-            _state.value = BatchApplyState.Done(report)
+            val finished = ArrayList<AlbumApplyResult>(jobs.size)
+            var report: CombinedApplyReport? = null
+            try {
+                report = AlbumBatchApply.run(
+                    jobs,
+                    nameOf = { it.plan.request.albumName },
+                    isCancelled = { cancel.get() },
+                    write = { job ->
+                        progress(job.plan.request.albumName, filesBefore)
+                        writeAlbum(job) { n -> progress(job.plan.request.albumName, filesBefore + n) }
+                            .also { filesBefore += job.plan.files; finished += it }
+                    },
+                    onApplied = { key -> controller.markApplied(key) },
+                    onProgress = { done -> _state.update { s -> if (s is BatchApplyState.Writing) s.copy(albumsDone = done) else s } },
+                )
+            } finally {
+                // Always end in Done (the service, wake lock and sheet follow the state), even if the run threw.
+                _state.value = BatchApplyState.Done(
+                    report ?: CombinedApplyReport(finished.toList(), jobs.drop(finished.size).map { it.plan.request.albumName }),
+                )
+            }
         }
     }
 

@@ -10,13 +10,26 @@ import android.os.Build
 import android.provider.MediaStore
 import android.content.ContentResolver
 import de.yurtemre.sonora.permissions.StorageAccess
+import android.os.ParcelFileDescriptor
+import android.system.Os
+import android.system.OsConstants
 import de.yurtemre.sonora.shared.fileops.AtomicFileReplace
+import de.yurtemre.sonora.shared.fileops.DirSync
+import de.yurtemre.sonora.shared.fileops.RepairItem
+import de.yurtemre.sonora.shared.fileops.RestoreOutcome
+import de.yurtemre.sonora.shared.fileops.TagWriteEntry
 import de.yurtemre.sonora.shared.fileops.TagWriteJournalStore
+import de.yurtemre.sonora.shared.fileops.TargetState
 import de.yurtemre.sonora.shared.library.TagEdit
 import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.shared.library.TagWriteRoute
 import de.yurtemre.sonora.shared.scan.TagWriter
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -134,6 +147,8 @@ object TagFileAccess {
      */
     suspend fun write(context: Context, uri: Uri, path: String, edit: TagEdit, baseline: TagEdit, cover: ByteArray? = null): Throwable? =
         withContext(Dispatchers.IO) {
+            // Never write while start-up recovery may still be restoring files (one gate for every editor).
+            runCatching { recovery?.await() }
             val ext = path.substringAfterLast('.', "")
             var original: File? = null
             var edited: File? = null
@@ -144,7 +159,8 @@ object TagFileAccess {
                 TagWriter.write(edited, edit, baseline, cover) // throws on unsupported/damaged files; the original is untouched until here
                 // A file written directly is swapped in whole (temp file in its folder + rename); a MediaStore URI, or a
                 // folder that refuses the rename, is overwritten in place under the journal.
-                val direct = uri.scheme == ContentResolver.SCHEME_FILE && uri.path?.let { AtomicFileReplace.replace(File(it), edited) } == true
+                val direct = uri.scheme == ContentResolver.SCHEME_FILE &&
+                    uri.path?.let { AtomicFileReplace.replace(File(it), edited, OsDirSync) } == true
                 if (!direct) writeJournaled(context, uri, path, original, edited)
                 awaitScan(context, path)
                 null
@@ -157,62 +173,143 @@ object TagFileAccess {
             }
         }
 
+    /** Directory sync through `fsync(2)` on the folder (a rename or new file then survives a power cut). */
+    private val OsDirSync = DirSync { dir ->
+        runCatching {
+            val fd = Os.open(dir.path, OsConstants.O_RDONLY, 0)
+            try { Os.fsync(fd) } finally { Os.close(fd) }
+        }
+    }
+
     /** The crash-safe journal of in-place writes (`files/tag_journal`, see [TagWriteJournalStore]). */
-    private fun journal(context: Context) = TagWriteJournalStore(File(context.filesDir, JOURNAL_DIR))
+    private fun journal(context: Context) = TagWriteJournalStore(File(context.filesDir, JOURNAL_DIR), OsDirSync)
 
     /**
-     * "wt" truncates before writing, so the original is first backed up durably and journaled ([TagWriteJournalStore]).
-     * The write is verified by size; on failure the backup goes back at once. If even that fails, or the process dies
-     * meanwhile, the entry and backup stay and [recoverInterrupted] puts the file back on the next start.
+     * "rwt" truncates before writing, so the original is first backed up durably and journaled ([TagWriteJournalStore]),
+     * and the entry moves to Writing before the file is opened. The new bytes are synced and verified by SHA-256 before
+     * the entry goes. If the file never opened, nothing changed and the entry goes at once; otherwise a failure puts the
+     * backup back (synced, verified). If even that fails, or the process dies meanwhile, the entry and backup stay and
+     * [recoverInterrupted] settles the file on the next start ([TagWriteJournal.decide]).
      */
     private fun writeJournaled(context: Context, uri: Uri, path: String, original: File, edited: File) {
         val journal = journal(context)
-        val entry = journal.begin(uri.toString(), path, original, edited.length())
+        var entry = journal.begin(uri.toString(), path, original, edited)
+        var opened = false
         try {
-            overwrite(context, uri, edited)
-            val size = sizeOf(context, uri)
-            if (size != edited.length()) throw IllegalStateException("short write: $size of ${edited.length()} bytes")
+            entry = journal.markWriting(entry)
+            overwrite(context, uri, edited) { opened = true }
+            val now = hashOf(context, uri)
+            if (now?.sha256 != entry.editedSha256) throw IllegalStateException("write not verified: ${now?.size} of ${entry.editedSize} bytes")
         } catch (t: Throwable) {
-            val restored = runCatching {
-                overwrite(context, uri, journal.backupOf(entry))
-                sizeOf(context, uri) == entry.originalSize
-            }.getOrDefault(false)
-            if (restored) journal.finish(entry) // else kept: the next start retries the restore
+            if (!opened) {
+                journal.finish(entry) // the file was never opened, so it is still the original
+            } else if (restoreFile(context, entry, journal.backupOf(entry)) == RestoreOutcome.Restored) {
+                journal.finish(entry)
+            } else {
+                journal.release(entry) // kept: the next start settles it
+            }
             throw t
         }
         journal.finish(entry)
     }
 
+    /** Start-up recovery; [write] waits for it. Set once by [startRecovery]. */
+    @Volatile
+    private var recovery: Deferred<Unit>? = null
+
+    private val repairState = MutableStateFlow<List<RepairItem>>(emptyList())
+
+    /** Interrupted writes recovery could not settle by itself (Settings › Library offers to repair them). */
+    val repairs: StateFlow<List<RepairItem>> = repairState
+
+    /** Runs [recoverInterrupted] once in [scope] (app start); tag writes wait for it. */
+    fun startRecovery(context: Context, scope: CoroutineScope) {
+        if (recovery != null) return
+        recovery = scope.async(Dispatchers.IO) { recoverInterrupted(context.applicationContext); Unit }
+    }
+
     /**
-     * Puts back every file whose in-place write was interrupted by a crash or process death (call once at app start,
-     * off the main thread). Never throws; an entry it can't restore yet stays for the next start.
+     * Settles every write that a crash or process death cut off ([TagWriteJournal.decide]): restores a file still cut
+     * off by our own write, drops entries whose file is complete, sets aside files that changed since or no longer
+     * exist, and publishes the rest in [repairs]. Never throws; returns the number of files restored.
      */
     fun recoverInterrupted(context: Context): Int = runCatching {
         val dir = File(context.filesDir, JOURNAL_DIR)
-        if (!dir.isDirectory) return@runCatching 0
-        TagWriteJournalStore(dir).recover(
-            sizeOf = { e -> sizeOf(context, Uri.parse(e.uri)) },
-            restore = { e, backup ->
-                val uri = Uri.parse(e.uri)
-                overwrite(context, uri, backup)
-                (sizeOf(context, uri) == e.originalSize).also { ok ->
-                    if (ok) runCatching { MediaScannerConnection.scanFile(context, arrayOf(e.path), null, null) }
-                }
-            },
-        ).size
+        if (!dir.isDirectory) { repairState.value = emptyList(); return@runCatching 0 }
+        val report = TagWriteJournalStore(dir, OsDirSync).recover(
+            inspect = { e -> inspect(context, e) },
+            restore = { e, backup -> restoreFile(context, e, backup) },
+        )
+        repairState.value = report.repairs
+        report.restored.size
     }.getOrDefault(0)
 
-    /** The file's size through its URI, or null when it can't be opened. */
-    private fun sizeOf(context: Context, uri: Uri): Long? = runCatching {
-        if (uri.scheme == ContentResolver.SCHEME_FILE) uri.path?.let { File(it) }?.takeIf { it.isFile }?.length()
-        else context.contentResolver.openFileDescriptor(uri, "r")?.use { it.statSize }?.takeIf { it >= 0 }
+    /** The owner chose to restore [items] (after any write grant): returns how many were restored. */
+    suspend fun restoreRepairs(context: Context, items: List<RepairItem>): Int = withContext(Dispatchers.IO) {
+        val store = journal(context)
+        val done = items.count { store.restoreNow(it.entry) { e, backup -> restoreFile(context, e, backup) } == RestoreOutcome.Restored }
+        recoverInterrupted(context)
+        done
+    }
+
+    /** The owner chose to keep [items] as they are: their backups go aside (kept 30 days, never restored by themselves). */
+    suspend fun keepRepairs(context: Context, items: List<RepairItem>) = withContext(Dispatchers.IO) {
+        val store = journal(context)
+        items.forEach { store.setAside(it.entry) }
+        recoverInterrupted(context)
+    }
+
+    /** Reads the file now: whether it exists, its size and hash, and whether it is a cut-off copy of the edit. */
+    private fun inspect(context: Context, e: TagWriteEntry): TargetState {
+        val file = File(e.path)
+        val modified = runCatching { file.lastModified() }.getOrDefault(0L).takeIf { it > 0 }
+        val stream = try {
+            context.contentResolver.openInputStream(Uri.parse(e.uri))
+        } catch (_: java.io.FileNotFoundException) {
+            null
+        } catch (_: Exception) {
+            return TargetState(exists = true) // can't read it now (e.g. no permission yet): try again later
+        }
+        if (stream == null) {
+            val exists = runCatching { file.exists() }.getOrDefault(true)
+            return TargetState(exists = exists)
+        }
+        val d = stream.use { TagWriteJournalStore.digest(it, e.editedChunks) }
+        return TargetState(exists = true, size = d.size, sha256 = d.sha256, prefixOfEdited = d.prefixOf, modifiedMs = modified)
+    }
+
+    /** Copies [backup] back over the file (synced) and checks it against the original's hash. */
+    private fun restoreFile(context: Context, e: TagWriteEntry, backup: File): RestoreOutcome = try {
+        val uri = Uri.parse(e.uri)
+        overwrite(context, uri, backup) {}
+        if (hashOf(context, uri)?.sha256 == e.originalSha256) {
+            runCatching { MediaScannerConnection.scanFile(context, arrayOf(e.path), null, null) }
+            RestoreOutcome.Restored
+        } else {
+            RestoreOutcome.Failed
+        }
+    } catch (_: SecurityException) {
+        RestoreOutcome.NeedsGrant // e.g. a MediaStore file after a reboot: Settings › Library asks for the grant
+    } catch (_: Exception) {
+        RestoreOutcome.Failed
+    }
+
+    /** Size and SHA-256 of the file behind [uri], or null when it can't be read. */
+    private fun hashOf(context: Context, uri: Uri): TagWriteJournalStore.Digest? = runCatching {
+        context.contentResolver.openInputStream(uri)?.use { TagWriteJournalStore.digest(it, null) }
     }.getOrNull()
 
     private const val JOURNAL_DIR = "tag_journal"
 
-    private fun overwrite(context: Context, uri: Uri, source: File) {
-        val out = context.contentResolver.openOutputStream(uri, "wt") ?: throw IllegalStateException("cannot open file")
-        out.use { o -> source.inputStream().use { it.copyTo(o) } }
+    /** Truncates and rewrites the file behind [uri] with [source], then `fsync`s it. [onOpened] runs once it is open. */
+    private fun overwrite(context: Context, uri: Uri, source: File, onOpened: () -> Unit) {
+        val pfd = context.contentResolver.openFileDescriptor(uri, "rwt") ?: throw IllegalStateException("cannot open file")
+        onOpened()
+        ParcelFileDescriptor.AutoCloseOutputStream(pfd).use { out ->
+            source.inputStream().use { it.copyTo(out) }
+            out.flush()
+            out.fd.sync()
+        }
     }
 
     private fun copyOut(context: Context, uri: Uri, ext: String): File? {

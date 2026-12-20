@@ -126,12 +126,13 @@ fun AlbumLookupReviewRoute(onBack: () -> Unit) {
     val known = albums
     val apply = applyKey?.let { k -> open.firstOrNull { it.key == k } }?.let { r -> known?.get(r.key)?.let { Target(r, it) } }
         ?.let { t -> applyPrefill?.let { t to it } }
-    val batch = batchKeys?.let { keys -> known?.let { k -> open.filter { it.key in keys }.mapNotNull { r -> k[r.key]?.let { r to it } } } }
     // A running lookup still changes the list: Select, Apply and Skip wait for it.
     val actionsEnabled = !running
     // Ticks follow the list: a row that was applied, skipped or became ineligible drops out of the selection.
     val eligible = remember(open, known) { open.filter { AlbumBatchApply.eligible(it, known?.get(it.key)) }.mapTo(HashSet()) { it.key } }
     val ticked = selected.intersect(eligible)
+    // Rebuilt from the saved keys (also after process death): only rows still open and still eligible are written.
+    val batch = batchKeys?.let { keys -> known?.let { k -> open.filter { it.key in keys && it.key in eligible }.mapNotNull { r -> k[r.key]?.let { r to it } } } }
     LaunchedEffect(open.isEmpty()) { if (open.isEmpty()) selecting = false }
 
     SettingsScaffold(
@@ -245,7 +246,11 @@ fun AlbumLookupReviewRoute(onBack: () -> Unit) {
         BatchTagEditSheet(
             songs = AlbumGrouper.sortTracks(target.album.songs),
             prefill = prefill,
-            onDismiss = { applyKey = null; applyPrefill = null },
+            onDismiss = {
+                applyKey = null
+                applyPrefill = null
+                runCatching { File(context.cacheDir, PENDING_APPLY_COVER).delete() } // the saved cover of the closed preview
+            },
             onWritten = { report, folderSaved ->
                 if (BatchAlbumLookup.applied(report, folderRequested = prefill.folder != null, folderSaved = folderSaved)) {
                     controller.markApplied(target.review.key)
@@ -410,6 +415,7 @@ private const val PENDING_APPLY_COVER = "album_apply_pending_cover.bin"
 private fun applySaver(coverFile: File) = Saver<AlbumLookupApply?, Any>(
     save = { a ->
         if (a == null) {
+            runCatching { coverFile.delete() }
             null
         } else {
             val cover = a.embedCover ?: a.folder?.jpeg

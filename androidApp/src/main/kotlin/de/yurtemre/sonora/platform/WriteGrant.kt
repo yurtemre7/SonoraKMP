@@ -17,7 +17,8 @@ import androidx.compose.ui.platform.LocalContext
  * The one MediaStore write-grant flow of the batch editors (batch tag sheet, album batch apply): every system prompt
  * a batch needs ([TagFileAccess.writeRequests]: chunks of URIs on API 30+, one file per prompt on API 29), one after
  * the other, then [onGranted]. A refused prompt ends in [onDenied]; a request the system can't build ends in
- * [onError], never in a write without the grant.
+ * [onError], never in a write without the grant: so does a result that arrives after process death (the targets are
+ * gone) and, on API 29, files still ungranted after one prompt per file.
  */
 class WriteGrant internal constructor() {
     internal var queue: ArrayDeque<IntentSender> = ArrayDeque()
@@ -42,10 +43,18 @@ fun rememberWriteGrant(onGranted: () -> Unit, onDenied: () -> Unit, onError: () 
             denied()
         } else if (grant.queue.isNotEmpty()) {
             grant.launchNext()
-        } else if (Build.VERSION.SDK_INT < 30 && grant.prompts <= grant.targets.size) {
+        } else if (grant.targets.isEmpty()) {
+            // The process died while the prompt was up: what was asked for is gone, so nothing may be written on it.
+            error()
+        } else if (Build.VERSION.SDK_INT < 30) {
             // API 29 asks per file: probe again for the next file that still needs a grant (bounded, never a loop).
-            val next = try { TagFileAccess.writeRequests(context, grant.targets) } catch (_: Throwable) { emptyList() }
-            if (next.isEmpty()) granted() else { grant.queue.addAll(next); grant.launchNext() }
+            val next = try { TagFileAccess.writeRequests(context, grant.targets) } catch (_: Throwable) { null }
+            when {
+                next == null -> error()
+                next.isEmpty() -> granted()
+                grant.prompts > grant.targets.size -> error() // asked once per file and still not granted
+                else -> { grant.queue.addAll(next); grant.launchNext() }
+            }
         } else {
             granted()
         }

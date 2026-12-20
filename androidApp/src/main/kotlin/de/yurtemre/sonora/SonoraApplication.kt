@@ -103,9 +103,8 @@ class SonoraApplication : Application(), SingletonImageLoader.Factory {
             LegacyListenBrainzCleanup(filesDir, settings).run()
         }
         // A tag write cut off by a crash or process death: put the original file back from its journaled backup (D-118).
-        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-            de.yurtemre.sonora.platform.TagFileAccess.recoverInterrupted(this@SonoraApplication)
-        }
+        // Tag writes wait for it; files it can't settle by itself show up in Settings › Library.
+        de.yurtemre.sonora.platform.TagFileAccess.startRecovery(this, CoroutineScope(SupervisorJob() + Dispatchers.IO))
         // Wake-up alarm: arm the next one again at every start (cheap and idempotent), e.g. after "force stop".
         val alarmScheduler: AlarmScheduler by inject()
         CoroutineScope(SupervisorJob() + Dispatchers.Default).launch { runCatching { alarmScheduler.reschedule() } }

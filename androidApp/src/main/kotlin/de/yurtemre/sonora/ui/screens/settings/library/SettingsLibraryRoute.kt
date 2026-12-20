@@ -287,6 +287,7 @@ fun SettingsLibraryRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {}) 
                 onClick = { onNavigate(SettingsAlbumLookup) },
             )
         }
+        item(key = "tag_repair") { TagRepairRow(snackbar) }
         item(key = "trash") {
             SettingsRow(
                 stringResource(R.string.fileops_trash_title), icon = Icons.Rounded.RestoreFromTrash,

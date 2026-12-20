@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="tag_repair_title">
+        <item quantity="other">%1$d個のファイルに修復が必要です</item>
+    </plurals>
+    <string name="tag_repair_sub">タグの保存が中断されました。残すほうを選んでください。</string>
+    <string name="tag_repair_body">SonoraKMPはタグを保存する前にこれらのファイルをバックアップしましたが、保存が正常に終わらなかったか、かなり前のことか、その後ファイルが変更されています。バックアップから元のファイルを復元するか、今のまま残すかを選んでください。</string>
+    <string name="tag_repair_restore">元のファイルを復元</string>
+    <string name="tag_repair_keep">今のまま残す</string>
+    <string name="tag_repair_later">あとで</string>
+    <plurals name="tag_repair_restored">
+        <item quantity="other">%1$d個のファイルを復元しました</item>
+    </plurals>
+    <plurals name="tag_repair_failed">
+        <item quantity="other">%1$d個のファイルはまだ復元できませんでした</item>
+    </plurals>
+    <string name="tag_repair_denied">復元するにはファイルを編集する権限が必要です</string>
+</resources>

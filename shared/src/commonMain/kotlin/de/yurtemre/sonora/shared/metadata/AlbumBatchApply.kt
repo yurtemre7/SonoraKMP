@@ -8,6 +8,7 @@ import de.yurtemre.sonora.shared.library.BatchTagFields
 import de.yurtemre.sonora.shared.library.BatchTarget
 import de.yurtemre.sonora.shared.library.FileOutcome
 import de.yurtemre.sonora.shared.model.AlbumGroup
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * What *Apply* writes for one album of the review list: the release's album, album artist and year and the per-song
@@ -119,9 +120,17 @@ object AlbumBatchApply {
         val results = ArrayList<AlbumApplyResult>(jobs.size)
         for ((i, job) in jobs.withIndex()) {
             if (isCancelled()) return CombinedApplyReport(results, jobs.drop(i).map(nameOf))
-            val r = write(job)
-            results += r
-            if (r.applied) onApplied(r.key)
+            try {
+                val r = write(job)
+                results += r
+                if (r.applied) onApplied(r.key)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+                // A failure outside the per-file report (e.g. storage gone): stop here; this album and the rest are
+                // reported as not done (the files themselves are journaled, D-118).
+                return CombinedApplyReport(results, jobs.drop(results.size).map(nameOf))
+            }
             onProgress(results.size)
         }
         return CombinedApplyReport(results, emptyList())

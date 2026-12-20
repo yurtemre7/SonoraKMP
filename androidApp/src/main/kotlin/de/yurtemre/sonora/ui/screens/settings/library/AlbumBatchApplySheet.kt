@@ -2,6 +2,8 @@ package de.yurtemre.sonora.ui.screens.settings.library
 
 import android.os.Build
 import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -44,6 +46,7 @@ import de.yurtemre.sonora.lookup.AlbumApplyJob
 import de.yurtemre.sonora.lookup.AlbumBatchApplier
 import de.yurtemre.sonora.lookup.BatchApplyState
 import de.yurtemre.sonora.lookup.FolderChoice
+import de.yurtemre.sonora.permissions.MediaPermissions
 import de.yurtemre.sonora.permissions.StorageAccessRationale
 import de.yurtemre.sonora.permissions.rememberStorageAccess
 import de.yurtemre.sonora.platform.TagFileAccess
@@ -147,9 +150,19 @@ fun AlbumBatchApplySheet(targets: List<Pair<AlbumReview, AlbumGroup>>, onDismiss
         }
     }
 
-    fun start() {
+    fun launch() {
         val list = entries ?: return
         applier.start(list.map { it.job(storage.granted) }.filter { it.plan.files > 0 || it.folder != null })
+    }
+
+    // Android 13+: the progress notification (with Cancel) needs POST_NOTIFICATIONS, asked right before writing; the
+    // batch starts whatever the answer (progress then only shows in this sheet).
+    val notificationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { launch() }
+
+    fun start() {
+        val permission = MediaPermissions.notifications
+        if (permission == null || MediaPermissions.hasNotifications(context)) launch()
+        else notificationLauncher.launch(permission)
     }
 
     fun allUris(): List<Uri> = entries.orEmpty().flatMap { e -> e.job(storage.granted).let { j -> j.plan.plan.toWrite.mapNotNull { j.uris[it.songId] } } }

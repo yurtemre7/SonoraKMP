@@ -34,6 +34,7 @@ class AlbumApplyService : Service() {
     private var observer: Job? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var lastStartId = 0
+    private var timedOut = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -54,19 +55,25 @@ class AlbumApplyService : Service() {
         return START_NOT_STICKY
     }
 
-    /** API 35+: the daily dataSync time is used up; stop after the current album as the system requires. */
+    /**
+     * API 35+: the daily dataSync time is used up. The system wants the foreground left at once, so the service stops
+     * now; the batch itself stops after the current album (its file writes are journaled, D-118).
+     */
     override fun onTimeout(startId: Int, fgsType: Int) {
+        timedOut = true
         applier.cancel()
+        stop()
     }
 
     override fun onDestroy() {
         scope.cancel()
         wakeLock?.takeIf { it.isHeld }?.release()
+        wakeLock = null
         super.onDestroy()
     }
 
     private fun onState(state: BatchApplyState) {
-        if (state !is BatchApplyState.Writing) { stop(); return }
+        if (state !is BatchApplyState.Writing || timedOut) { stop(); return }
         if (wakeLock == null) {
             wakeLock = (getSystemService(Context.POWER_SERVICE) as PowerManager)
                 .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "SonoraKMP:albumApply").apply {
@@ -79,6 +86,7 @@ class AlbumApplyService : Service() {
 
     private fun stop() {
         wakeLock?.takeIf { it.isHeld }?.release()
+        wakeLock = null
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelfResult(lastStartId)
     }

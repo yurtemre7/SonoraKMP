@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="tag_repair_title">
+        <item quantity="one">%1$d dosyanın onarılması gerekiyor</item>
+        <item quantity="other">%1$d dosyanın onarılması gerekiyor</item>
+    </plurals>
+    <string name="tag_repair_sub">Bir etiket kaydı yarıda kaldı. Hangi kopyanın kalacağını seç.</string>
+    <string name="tag_repair_body">SonoraKMP etiketleri kaydetmeden önce bu dosyaları yedekledi, ama kayıt düzgün bitmedi, çok önce oldu ya da dosya o zamandan beri değişti. Asıl dosyaları yedekten geri yükle ya da dosyaları şimdiki haliyle bırak.</string>
+    <string name="tag_repair_restore">Asıllarını geri yükle</string>
+    <string name="tag_repair_keep">Olduğu gibi bırak</string>
+    <string name="tag_repair_later">Şimdi değil</string>
+    <plurals name="tag_repair_restored">
+        <item quantity="one">%1$d dosya geri yüklendi</item>
+        <item quantity="other">%1$d dosya geri yüklendi</item>
+    </plurals>
+    <plurals name="tag_repair_failed">
+        <item quantity="one">%1$d dosya henüz geri yüklenemedi</item>
+        <item quantity="other">%1$d dosya henüz geri yüklenemedi</item>
+    </plurals>
+    <string name="tag_repair_denied">Geri yüklemek için dosyaları düzenleme izni gerekiyor</string>
+</resources>
