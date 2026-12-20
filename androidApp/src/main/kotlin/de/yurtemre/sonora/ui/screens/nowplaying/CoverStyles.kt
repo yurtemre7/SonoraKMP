@@ -270,6 +270,11 @@ internal fun rememberCoverScrims(song: Song?, mode: CoverMode, widthDp: Float, h
             layerUnder.map { CoverSchemeMath.over(CoverSchemeMath.withAlpha(cs.surfaceContainer.toArgb(), MAGAZINE_PANEL_ALPHA), it) }
         } else layerUnder
         val textAtStart = landscape && rtl
+        // Split tone's player stands its controls on its own opaque tone field; the panel views only have the layer,
+        // whose fade still shows the cover under the upper controls on short screens.
+        val panelLayerUnder = if (split != null && !landscape) {
+            CoverBands.splitTonePanelLayerUnder(grid, widthDp, heightDp, split.tone, FADE_START)
+        } else layerUnder
         CoverScrims(
             scrim = cs.surface,
             backdrop = split?.let { Color(it.tone) } ?: cs.surface,
@@ -283,7 +288,7 @@ internal fun rememberCoverScrims(song: Song?, mode: CoverMode, widthDp: Float, h
             textAtStart = textAtStart,
             darkStatusIcons = CoverScrimMath.prefersDarkIcons(r.statusBackground),
             darkNavIcons = CoverScrimMath.prefersDarkIcons(nav),
-            layerUnder = layerUnder,
+            layerUnder = panelLayerUnder,
         )
     }
     // While the next cover's grid loads, keep the previous scrims rather than flash the strongest one for a frame.

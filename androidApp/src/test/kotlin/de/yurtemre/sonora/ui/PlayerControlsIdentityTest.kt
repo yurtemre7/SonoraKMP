@@ -52,6 +52,7 @@ class PlayerControlsIdentityTest {
         var style by mutableStateOf(NowPlayingStyle.Poster)
         var view by mutableStateOf(NowPlayingView.Player)
         var landscape by mutableStateOf(false)
+        var immersive by mutableStateOf(false)
         var created = 0
         compose.setContent {
             SonoraTheme {
@@ -61,7 +62,7 @@ class PlayerControlsIdentityTest {
                         song = song,
                         state = PlayerUiState(currentSong = song, durationMs = song.durationMs),
                         isFavorite = false,
-                        immersive = false,
+                        immersive = immersive,
                         view = view,
                         onViewChange = { view = it },
                         actions = actions,
@@ -89,6 +90,13 @@ class PlayerControlsIdentityTest {
                 compose.runOnIdle { view = v }
                 compose.waitForIdle()
                 assertEquals("$s landscape=$l -> $v", before, created)
+            }
+            // Immersive hides and shows the secondary row and the switcher without recreating the stack
+            // (Spotlight's extras are on here: it just came back from a panel).
+            for (i in listOf(true, false)) {
+                compose.runOnIdle { immersive = i }
+                compose.waitForIdle()
+                assertEquals("$s landscape=$l immersive=$i", before, created)
             }
         }
         // The style and orientation switches above moved the same controls as well.

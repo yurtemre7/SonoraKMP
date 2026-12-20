@@ -57,7 +57,7 @@ internal fun rememberSplitTone(song: Song): Color {
 }
 
 /** Where the fade into the tone starts and ends, as fractions of the screen height; the cover ends below [FADE_END]. */
-private const val FADE_START = 0.38f
+internal const val FADE_START = 0.38f
 private const val FADE_END = 0.68f
 
 /** Eased (smoothstep) gradient stops from transparent to the solid [tone], so the fade has no visible edge. */

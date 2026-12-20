@@ -92,4 +92,21 @@ class PanelAccentTest {
         assertTrue(SplitToneMath.contrast(primary, unders.single()) < CoverSchemeMath.ACCENT_CONTRAST)
         assertNotEquals(primary or 0xFF000000.toInt(), accent(unders))
     }
+
+    @Test
+    fun splitTonePanelCountsTheCoverCellsOfItsFadeBand() {
+        // The panel views have no opaque tone field under the controls, only the layer's fade: the cover at its lower edge counts.
+        val tone = 0xFFE3F1F4.toInt()
+        val dark = 0xFF0A2A40.toInt()
+        val g = CoverGrid(1, 4, intArrayOf(frost, frost, ice, dark), 1f)
+        val under = CoverBands.splitTonePanelLayerUnder(g, w, h, tone, FADE_START)
+        assertTrue(under.contains(tone))
+        assertTrue(under.contains(dark))
+        // The top of the cover, above the fade band, is never behind a control.
+        val top = CoverBands.splitTonePanelLayerUnder(CoverGrid(1, 4, intArrayOf(dark, frost, frost, frost), 1f), w, h, tone, FADE_START)
+        assertTrue(!top.contains(dark))
+        // A dark patch in the fade band is a genuine fail for teal under a light veil, so the fallback is used.
+        val unders = CoverSchemeMath.panelControlsUnder(under, emptyList(), surface, 0.35f)
+        assertNotEquals(primary or 0xFF000000.toInt(), accent(unders))
+    }
 }

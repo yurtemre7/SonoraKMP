@@ -147,6 +147,15 @@ fun NowPlayingOverlay(
         )
     }
 
+    // Lyrics over the cover belongs to the style it was opened in: a style change drops it.
+    val lastStyle = remember { arrayOf(style) }
+    androidx.compose.runtime.SideEffect {
+        if (lastStyle[0] != style) {
+            lastStyle[0] = style
+            lyricsOnArt = false
+        }
+    }
+
     // Composed after the slot's handler, so it wins while a secondary view is open.
     BackHandler(enabled = view != NowPlayingView.Player || lyricsOnArt) { view = NowPlayingView.Player; lyricsOnArt = false }
 

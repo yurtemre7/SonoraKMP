@@ -156,10 +156,14 @@ fun PlayerView(
     // layout below, so switching between the player and a panel, or portrait and landscape, moves them instead of
     // recreating them: no reset seek bar, no re-run toggle animations, no fade (D-119). Only one layout calls it at a time.
     val movableControls = remember { movableContentOf { a: ControlsArgs -> ControlsStack(a) } }
-    val args = ControlsArgs(state, isFavorite, actions, sleepTimerActive, mfxActive, view, onViewChange, lyricsOnArt, seekBar, visualizer)
+    // Minimalist has no lyrics over a cover, so Lyrics is never shown checked there (a leftover from another style).
+    val args = ControlsArgs(
+        state, isFavorite, actions, sleepTimerActive, mfxActive, view, onViewChange,
+        lyricsOnArt && style != NowPlayingStyle.Minimalist, seekBar, visualizer,
+    )
     val controls: ControlsSlot = { extras, animate -> movableControls(args.copy(extras = extras, animateExtras = animate)) }
     // Spotlight's secondary row and view switcher: shown on the way back from a panel (the switcher was just used), hidden again by its own timer.
-    val spotlightExtras = rememberSaveable { mutableStateOf(false) }
+    val spotlightExtras = rememberSaveable(style) { mutableStateOf(false) }
     CompositionLocalProvider(LocalPaneContentAlpha provides rememberPaneContentFade(view)) {
     // One BoxWithConstraints for every layout, so the controls always move inside the same composition.
     BoxWithConstraints(modifier.fillMaxSize()) {
@@ -168,7 +172,7 @@ fun PlayerView(
             // The Lyrics, Up next and Related panels keep the chosen style: cover-led ones over their cover, Minimalist with its own header.
             // Portrait Gallery has no full-bleed cover, so its panels keep the normal backdrop.
             style.hasOwnPanelLayout && view != NowPlayingView.Player -> {
-                SideEffect { spotlightExtras.value = true }
+                if (style == NowPlayingStyle.Spotlight) SideEffect { spotlightExtras.value = true }
                 StylePanelView(
                     style, song, immersive, view, titleStyle, landscape, controls,
                     panel = {

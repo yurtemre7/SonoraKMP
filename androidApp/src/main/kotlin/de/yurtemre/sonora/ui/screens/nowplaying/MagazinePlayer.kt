@@ -19,7 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.text.font.FontWeight
@@ -61,7 +61,13 @@ internal fun MagazinePane(c: CoverPaneContext, modifier: Modifier = Modifier) {
         Column(
             Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 12.dp)
                 // The panel itself is part of the pane's look and fades in with it; the controls on it never fade.
-                .shadow(14.dp, shape, ambientColor = Color.Black, spotColor = Color.Black)
+                .graphicsLayer {
+                    // The shadow fades with the panel, so no dark patch shows before the panel does.
+                    shadowElevation = 14.dp.toPx() * c.fade()
+                    this.shape = shape
+                    ambientShadowColor = Color.Black
+                    spotShadowColor = Color.Black
+                }
                 .clip(shape).drawBehind { drawRect(panel.copy(alpha = panel.alpha * c.fade())) }
                 .padding(horizontal = 16.dp, vertical = 8.dp),
         ) {
