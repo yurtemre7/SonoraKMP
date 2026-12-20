@@ -5,6 +5,7 @@ import de.yurtemre.sonora.alarm.AlarmScheduler
 import de.yurtemre.sonora.alarm.AlarmStore
 import de.yurtemre.sonora.devicesync.AndroidDeviceName
 import de.yurtemre.sonora.files.FileService
+import de.yurtemre.sonora.lookup.AlbumBatchApplier
 import de.yurtemre.sonora.lookup.AlbumLookupController
 import de.yurtemre.sonora.lyrics.BatchLyricsFetcher
 import de.yurtemre.sonora.devicesync.AndroidReceiverLibrary
@@ -94,6 +95,7 @@ val appModule = module {
 
     // Batch album lookup (D-118): live run and review list for the screens, fed by AlbumLookupWorker.
     single { AlbumLookupController(androidContext(), get(), get()) }
+    single { AlbumBatchApplier(androidContext(), get(), get(), get(), get()) }
 
     // Device sync (DSYNC-01..13)
     single { DeviceSyncDiscovery(androidContext()) }

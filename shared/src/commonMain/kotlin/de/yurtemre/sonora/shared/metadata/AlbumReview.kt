@@ -1,6 +1,10 @@
 package de.yurtemre.sonora.shared.metadata
 
 import de.yurtemre.sonora.shared.library.AlbumGrouper
+import de.yurtemre.sonora.shared.library.BatchField
+import de.yurtemre.sonora.shared.library.BatchTagEdit
+import de.yurtemre.sonora.shared.library.FieldChange
+import de.yurtemre.sonora.shared.library.Placeholders
 import de.yurtemre.sonora.shared.library.TrackNumbers
 import de.yurtemre.sonora.shared.model.AlbumGroup
 import kotlinx.serialization.Serializable
@@ -94,4 +98,57 @@ data class AlbumReview(
 fun AlbumGroup.localTracks(): List<LocalTrack> = AlbumGrouper.sortTracks(songs).map { s ->
     val (disc, track) = TrackNumbers.split(s.trackNumber)
     LocalTrack(s.id, s.title, s.discNumber ?: disc, track)
+}
+
+/**
+ * What *Apply* on a review row would offer for its album now (D-118), from the library's current songs. [fields] are
+ * album, album artist and year changes (before: the album's distinct current values, joined); [titleChanges] counts
+ * songs whose title changes. A value equal to every song's apart from letter case, diacritics or spacing
+ * ([BatchTagEdit.sameText]) is already fine and is left out, as the batch preview leaves it out. Tags are offered only
+ * when the track list lines up ([match] is [TrackMatch.Matched]), as in the single lookup sheet; a found cover is
+ * offered either way.
+ */
+data class ReviewProposal(
+    val fields: List<FieldChange>,
+    val titleChanges: Int,
+    /** Null when no track list was loaded. */
+    val match: TrackMatch?,
+    val coverOffered: Boolean,
+) {
+    val tagsOffered: Boolean get() = match is TrackMatch.Matched
+    val hasTagChanges: Boolean get() = tagsOffered && (fields.isNotEmpty() || titleChanges > 0)
+
+    /** *Apply* has something to write: a tag change or a cover. */
+    val canApply: Boolean get() = hasTagChanges || coverOffered
+
+    /** The release lines up and every value already matches the files (apart from case and diacritics). */
+    val alreadyMatches: Boolean get() = tagsOffered && !hasTagChanges && !coverOffered
+}
+
+/** The [ReviewProposal] for [album] (the album's songs in the library now), or null when there is no best release. */
+fun AlbumReview.proposal(album: AlbumGroup): ReviewProposal? {
+    val best = best ?: return null
+    val match = tracklist()?.let { AlbumLookup.matchTracks(album.localTracks(), it.tracks) }
+    val fields = if (match !is TrackMatch.Matched) emptyList() else buildList {
+        fun text(field: BatchField, new: String, current: (de.yurtemre.sonora.shared.model.Song) -> String?, unknown: (String?) -> Boolean) {
+            val n = new.trim()
+            if (n.isEmpty()) return
+            val values = album.songs.map { current(it)?.trim().orEmpty() }
+            if (values.all { BatchTagEdit.sameText(it, n) }) return
+            val before = values.filter { it.isNotEmpty() && !unknown(it) }.distinct().joinToString(", ")
+            add(FieldChange(field, before, n))
+        }
+        text(BatchField.Album, best.title, { it.album }, Placeholders::isUnknownAlbum)
+        text(BatchField.AlbumArtist, best.artist, { it.albumArtist }, Placeholders::isUnknownArtist)
+        best.year?.takeIf { it > 0 }?.let { y ->
+            if (album.songs.any { it.year != y }) {
+                val before = album.songs.mapNotNull { s -> s.year?.takeIf { it > 0 } }.distinct().sorted().joinToString(", ")
+                add(FieldChange(BatchField.Year, before, y.toString()))
+            }
+        }
+    }
+    val titleChanges = (match as? TrackMatch.Matched)?.let { m ->
+        album.songs.count { s -> m.titles[s.id]?.let { t -> t.isNotBlank() && !BatchTagEdit.sameText(t, s.title) } == true }
+    } ?: 0
+    return ReviewProposal(fields, titleChanges, match, coverOffered = coverImageUrl != null)
 }

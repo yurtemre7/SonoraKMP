@@ -9,7 +9,8 @@
     <string name="tag_edit_saved">Etiketler kaydedildi</string>
     <string name="tag_edit_error_title">Başlık boş olamaz</string>
     <string name="tag_edit_error_number">Bir sayı gir</string>
-    <string name="tag_edit_not_indexed">Bu dosya sistemin medya kitaplığında olmadığı için etiketleri düzenlenemez.</string>
+    <string name="tag_edit_not_indexed">Bu dosya yok veya dosya erişimiyle bile yazılamıyor, bu yüzden etiketleri düzenlenemez.</string>
+    <string name="tag_edit_needs_access">Bu dosya sistemin medya kitaplığının dışında. Etiketlerini düzenlemek için dosya erişimine izin ver.</string>
     <string name="tag_edit_permission_denied">Dosyayı değiştirme izni verilmedi.</string>
     <string name="tag_edit_save_failed">Etiketler yazılamadı. Bu dosya biçimi düzenlemeyi desteklemiyor olabilir.</string>
     <string name="tag_edit_unreadable">Bu dosyanın mevcut etiketleri okunamadı, bu yüzden güvenle düzenlenemez.</string>

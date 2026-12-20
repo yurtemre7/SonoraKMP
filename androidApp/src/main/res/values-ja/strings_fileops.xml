@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="storage_access_title">ファイルの変更を許可しますか？</string>
-    <string name="storage_access_body">フォルダを表示し、ファイルの名前変更、移動、削除や、隣へのカバー画像の保存をできるようにするためです。SonoraKMPは、あなたが操作したときだけファイルを変更します。\n\n次にAndroidのファイルアクセス画面が開きます。SonoraKMPをオンにして、ここへ戻ってください。</string>
+    <string name="storage_access_body">フォルダを表示し、ファイルの名前変更、移動、削除、システムのメディアライブラリにないファイルのタグ編集、隣へのカバー画像の保存をできるようにするためです。SonoraKMPは、あなたが操作したときだけファイルを変更します。\n\n次にAndroidのファイルアクセス画面が開きます。SonoraKMPをオンにして、ここへ戻ってください。</string>
     <string name="storage_access_continue">続ける</string>
     <string name="storage_access_not_now">今はしない</string>
     <string name="storage_access_denied">ファイルへのアクセスが許可されませんでした。許可するまで、名前変更と削除は使えません。</string>

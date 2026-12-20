@@ -90,6 +90,12 @@ class AlbumLookupController(
         refreshReviews()
     }
 
+    /** *Skip N selected*: dismisses several rows at once. */
+    suspend fun skipAll(keys: Collection<String>) = withContext(Dispatchers.IO) {
+        keys.forEach { store.setStatus(it, ReviewStatus.Skipped) }
+        refreshReviews()
+    }
+
     /** Called only after the batch tag sheet wrote the album successfully (see `BatchAlbumLookup.applied`). */
     fun markApplied(key: String) {
         scope.launch {

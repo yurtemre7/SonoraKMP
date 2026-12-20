@@ -8,7 +8,10 @@ import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
+import de.yurtemre.sonora.permissions.StorageAccess
 import de.yurtemre.sonora.shared.library.TagEdit
+import de.yurtemre.sonora.shared.model.Song
+import de.yurtemre.sonora.shared.library.TagWriteRoute
 import de.yurtemre.sonora.shared.scan.TagWriter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -17,26 +20,62 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 
 /**
- * Scoped-storage plumbing for the tag editor. The app only holds READ_MEDIA_AUDIO, so writing a tag goes through
- * the song's MediaStore URI: the user approves a system prompt, the audio is copied to a temp file, edited with
- * jaudiotagger and copied back. The original is only overwritten after the temp copy was edited successfully.
+ * Scoped-storage plumbing for the tag editors (single, batch, album lookup). A file MediaStore lists is written through
+ * its MediaStore URI: the user approves a system prompt, the audio is copied to a temp file, edited with jaudiotagger
+ * and copied back. A file only the library folder walk found (not in MediaStore) is written the same way through a
+ * `file://` URI once the app holds file access ([StorageAccess], the folder actions' grant); without it the editors
+ * ask for that access instead of giving up ([TagWriteRoute]). The original is only overwritten after the temp copy was
+ * edited successfully.
  */
 object TagFileAccess {
-    /** MediaStore URI of the file at [path], or null when it is not indexed (e.g. a folder only reachable via SAF). */
-    suspend fun uriFor(context: Context, path: String): Uri? = withContext(Dispatchers.IO) {
-        runCatching {
-            context.contentResolver.query(
-                MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, arrayOf(MediaStore.Audio.Media._ID),
-                "${MediaStore.Audio.Media.DATA} = ?", arrayOf(path), null,
-            )?.use { c -> if (c.moveToFirst()) ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, c.getLong(0)) else null }
-        }.getOrNull()
+    /** Where [path] can be written: [uri] is set for [TagWriteRoute.MediaStore] and [TagWriteRoute.DirectFile]. */
+    class Target(val route: TagWriteRoute, val uri: Uri?)
+
+    /** Resolves how the file at [path] can be edited (see [TagWriteRoute]); re-resolve after access was granted. */
+    suspend fun resolve(context: Context, path: String): Target = withContext(Dispatchers.IO) {
+        mediaStoreUri(context, path)?.let { return@withContext Target(TagWriteRoute.MediaStore, it) }
+        val file = File(path)
+        val writable = runCatching { file.isFile && file.canRead() && file.canWrite() }.getOrDefault(false)
+        val route = TagWriteRoute.pick(indexed = false, writable = writable, hasAccess = StorageAccess.hasAccess(context))
+        Target(route, if (route == TagWriteRoute.DirectFile) Uri.fromFile(file) else null)
     }
+
+    /** One song as the batch editors see it: [tags] are the file's own, null when it can't be read (or reached yet). */
+    class Loaded(val song: Song, val route: TagWriteRoute, val uri: Uri?, val tags: TagEdit?) {
+        val editable: Boolean get() = uri != null && tags != null
+    }
+
+    /** Resolves and reads every song of a batch (one place for the batch sheet and the album batch apply). */
+    suspend fun load(context: Context, songs: List<Song>): List<Loaded> = withContext(Dispatchers.IO) {
+        songs.map { s ->
+            val target = resolve(context, s.filePath)
+            val u = target.uri
+            Loaded(s, target.route, u, if (u != null) readEditable(context, u, s.filePath, s.title) else null)
+        }
+    }
+
+    /** MediaStore URI of the file at [path] (also under its `/sdcard` alias), or null when it is not indexed. */
+    private fun mediaStoreUri(context: Context, path: String): Uri? {
+        val aliases = listOf(path, de.yurtemre.sonora.shared.scan.DirectoryScanner.pathKey(path)).distinct()
+        return aliases.firstNotNullOfOrNull { p ->
+            runCatching {
+                context.contentResolver.query(
+                    MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, arrayOf(MediaStore.Audio.Media._ID),
+                    "${MediaStore.Audio.Media.DATA} = ?", arrayOf(p), null,
+                )?.use { c -> if (c.moveToFirst()) ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, c.getLong(0)) else null }
+            }.getOrNull()
+        }
+    }
+
+    /** True for a MediaStore URI (the only kind the system write prompt takes); `file://` targets need none. */
+    private fun isMediaStore(uri: Uri): Boolean = uri.scheme == android.content.ContentResolver.SCHEME_CONTENT && uri.authority == MediaStore.AUTHORITY
 
     /**
      * The system prompt to launch before writing [uri], or null when none is needed. API 30+: write request
      * (unless this process already holds the grant); API 29: only when a probe throws RecoverableSecurityException.
      */
     fun writeRequest(context: Context, uri: Uri): IntentSender? {
+        if (!isMediaStore(uri)) return null
         if (Build.VERSION.SDK_INT >= 30) {
             val granted = context.checkUriPermission(
                 uri, android.os.Process.myPid(), android.os.Process.myUid(), android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
@@ -59,15 +98,16 @@ object TagFileAccess {
      * RecoverableSecurityException (the caller asks again after each approval, since only one file fits per prompt).
      */
     fun writeRequest(context: Context, uris: List<Uri>): IntentSender? {
+        val media = uris.filter(::isMediaStore)
         if (Build.VERSION.SDK_INT >= 30) {
-            val missing = uris.filter {
+            val missing = media.filter {
                 context.checkUriPermission(
                     it, android.os.Process.myPid(), android.os.Process.myUid(), android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
                 ) != android.content.pm.PackageManager.PERMISSION_GRANTED
             }
             return if (missing.isEmpty()) null else MediaStore.createWriteRequest(context.contentResolver, missing).intentSender
         }
-        return uris.firstNotNullOfOrNull { writeRequest(context, it) }
+        return media.firstNotNullOfOrNull { writeRequest(context, it) }
     }
 
     /** The file's real tags as an editable form, or null when the file can't be read (then it must not be edited). */

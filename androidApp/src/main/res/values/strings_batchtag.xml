@@ -35,8 +35,8 @@
         <item quantity="other">%1$d songs already match and are left alone</item>
     </plurals>
     <plurals name="batch_tag_skipped">
-        <item quantity="one">%1$d song can’t be edited (not in the media library or unreadable)</item>
-        <item quantity="other">%1$d songs can’t be edited (not in the media library or unreadable)</item>
+        <item quantity="one">%1$d song can’t be edited: the file is missing or can’t be read</item>
+        <item quantity="other">%1$d songs can’t be edited: the files are missing or can’t be read</item>
     </plurals>
     <plurals name="batch_tag_more">
         <item quantity="one">and %1$d more</item>
@@ -54,6 +54,12 @@
     <string name="batch_tag_report_ok">Updated</string>
     <string name="batch_tag_report_write_failed">Couldn’t write this file. The format may not support editing; the original was kept.</string>
     <string name="batch_tag_report_library_failed">File written, but the library wasn’t updated. Rescan to refresh.</string>
-    <string name="batch_tag_report_skipped">Skipped: not in the media library or unreadable</string>
+    <string name="batch_tag_report_skipped">Skipped: the file is missing, can’t be read or needs file access</string>
     <string name="batch_tag_close">Close</string>
+    <plurals name="batch_tag_needs_access">
+        <item quantity="one">%1$d song is outside the system media library. Allow file access to edit it.</item>
+        <item quantity="other">%1$d songs are outside the system media library. Allow file access to edit them.</item>
+    </plurals>
+    <string name="batch_tag_nothing_to_change">The files already have these values, so there is nothing to write.</string>
+    <string name="batch_tag_nothing_writable">None of the songs can be written, so there is nothing to save.</string>
 </resources>

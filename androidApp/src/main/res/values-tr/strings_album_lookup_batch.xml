@@ -59,4 +59,40 @@
         <item quantity="one">%1$d albüm gözden geçirilmeyi bekliyor</item>
         <item quantity="other">%1$d albüm gözden geçirilmeyi bekliyor</item>
     </plurals>
+    <string name="album_batch_already_matches">Zaten uyuyor: değişecek bir şey yok</string>
+    <string name="album_batch_select">Seç</string>
+    <string name="album_batch_select_done">Bitti</string>
+    <string name="album_batch_select_strong">Tüm güçlü eşleşmeleri seç</string>
+    <plurals name="album_batch_apply_selected">
+        <item quantity="one">Seçilen %1$d albümü uygula</item>
+        <item quantity="other">Seçilen %1$d albümü uygula</item>
+    </plurals>
+    <plurals name="album_batch_skip_selected">
+        <item quantity="one">Seçilen %1$d albümü atla</item>
+        <item quantity="other">Seçilen %1$d albümü atla</item>
+    </plurals>
+    <plurals name="album_batch_combined_title">
+        <item quantity="one">%1$d albümü uygula</item>
+        <item quantity="other">%1$d albümü uygula</item>
+    </plurals>
+    <plurals name="album_batch_combined_total">
+        <item quantity="one">Toplam %1$d dosya değişecek</item>
+        <item quantity="other">Toplam %1$d dosya değişecek</item>
+    </plurals>
+    <string name="album_batch_combined_hint">Aşağıdaki düğmeye dokunana kadar hiçbir şey yazılmaz. Kapaklar ancak ondan sonra ve yalnızca onları kullanan albümler için indirilir.</string>
+    <plurals name="album_batch_album_files">
+        <item quantity="one">%1$d dosya</item>
+        <item quantity="other">%1$d dosya</item>
+    </plurals>
+    <string name="album_batch_writing_album">%1$s (%3$d albümden %2$d.)</string>
+    <string name="album_batch_cancelling">Bu albümden sonra duruyor…</string>
+    <string name="album_batch_report_summary">%2$d albümden %1$d tanesi uygulandı</string>
+    <plurals name="album_batch_report_not_started">
+        <item quantity="one">İptal edildi: %1$d albüm yazılmadı</item>
+        <item quantity="other">İptal edildi: %1$d albüm yazılmadı</item>
+    </plurals>
+    <string name="album_batch_report_line">%1$d yazıldı · %2$d başarısız · %3$d atlandı</string>
+    <string name="album_batch_report_cover_failed">Kapak indirilemedi, bu yüzden bu albüme hiçbir şey yazılmadı.</string>
+    <string name="album_batch_report_applied">Uygulandı olarak işaretlendi</string>
+    <string name="album_batch_report_kept">Her şey yazılamadı, bu yüzden listede kalıyor</string>
 </resources>

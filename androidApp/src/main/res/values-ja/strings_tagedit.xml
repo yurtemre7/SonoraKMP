@@ -9,7 +9,8 @@
     <string name="tag_edit_saved">タグを保存しました</string>
     <string name="tag_edit_error_title">タイトルを入力してください</string>
     <string name="tag_edit_error_number">数字を入力してください</string>
-    <string name="tag_edit_not_indexed">このファイルはメディアライブラリに登録されていないため、タグを編集できません。</string>
+    <string name="tag_edit_not_indexed">このファイルは見つからないか、ファイルへのアクセスがあっても書き込めないため、タグを編集できません。</string>
+    <string name="tag_edit_needs_access">このファイルはシステムのメディアライブラリの外にあります。タグを編集するにはファイルへのアクセスを許可してください。</string>
     <string name="tag_edit_permission_denied">ファイルの変更が許可されませんでした。</string>
     <string name="tag_edit_save_failed">タグを書き込めませんでした。この形式は編集に対応していない可能性があります。</string>
     <string name="tag_edit_unreadable">このファイルの現在のタグを読み取れないため、安全に編集できません。</string>
