@@ -176,10 +176,10 @@ class LyricsButtonTest {
     @Test fun labelsFitAt360dpAndFontScale1() = assertLabelsFit("Cover", "Full")
 
     @Config(qualifiers = "ja-w360dp-h640dp-mdpi")
-    @Test fun japaneseLabelsFitAt360dpAndFontScale1() = assertLabelsFit("カバー上", "全画面", name = "歌詞")
+    @Test fun japaneseLabelsFitAt360dpAndFontScale1() = assertLabelsFit("カバー", "全画面", name = "歌詞")
 
     @Config(qualifiers = "tr-w360dp-h640dp-mdpi")
-    @Test fun turkishLabelsFitAt360dpAndFontScale1() = assertLabelsFit("Kapak", "Tam ekran", name = "Sözler")
+    @Test fun turkishLabelsFitAt360dpAndFontScale1() = assertLabelsFit("Kapak", "Tam", name = "Sözler")
 
     @Test fun labelsAtFontScale13MayEllipsize() {
         // Ellipsis is allowed at a large font scale; this records what happens and checks the labels still lay out.
