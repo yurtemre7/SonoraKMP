@@ -42,14 +42,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.filled.Album
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.GraphicEq
-import androidx.compose.material.icons.filled.LibraryMusic
-import androidx.compose.material.icons.filled.Lyrics
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.RepeatOne
@@ -136,6 +133,8 @@ fun PlayerView(
     mfxActive: Boolean = false,
     lyricsOnArt: Boolean = false,
     artLyrics: @Composable () -> Unit = {},
+    /** The Lyrics button asks for a [LyricsButtonState]; the owner sets the view and [lyricsOnArt] from it (D-120). */
+    onLyricsChange: (LyricsButtonState) -> Unit = { onViewChange(it.view) },
 ) {
     // Always wrapped in the same Box, so toggling the lyrics overlay never recreates the cover (and its pager).
     val art: @Composable (Modifier) -> Unit = { m ->
@@ -156,10 +155,11 @@ fun PlayerView(
     // layout below, so switching between the player and a panel, or portrait and landscape, moves them instead of
     // recreating them: no reset seek bar, no re-run toggle animations, no fade (D-119). Only one layout calls it at a time.
     val movableControls = remember { movableContentOf { a: ControlsArgs -> ControlsStack(a) } }
-    // Minimalist has no lyrics over a cover, so Lyrics is never shown checked there (a leftover from another style).
+    // Minimalist has no lyrics over a cover, so its Lyrics button has two states (off, full) and never shows "on cover".
+    val hasLyricsCover = style != NowPlayingStyle.Minimalist
     val args = ControlsArgs(
         state, isFavorite, actions, sleepTimerActive, mfxActive, view, onViewChange,
-        lyricsOnArt && style != NowPlayingStyle.Minimalist, seekBar, visualizer,
+        LyricsButtonState.of(view, lyricsOnArt, hasLyricsCover), hasLyricsCover, onLyricsChange, seekBar, visualizer,
     )
     val controls: ControlsSlot = { extras, animate -> movableControls(args.copy(extras = extras, animateExtras = animate)) }
     // Spotlight's secondary row and view switcher: shown on the way back from a panel (the switcher was just used), hidden again by its own timer.
@@ -209,7 +209,9 @@ internal data class ControlsArgs(
     val mfxActive: Boolean,
     val view: NowPlayingView,
     val onViewChange: (NowPlayingView) -> Unit,
-    val lyricsOnArt: Boolean,
+    val lyrics: LyricsButtonState,
+    val hasLyricsCover: Boolean,
+    val onLyricsChange: (LyricsButtonState) -> Unit,
     val seekBar: @Composable () -> Unit,
     val visualizer: (@Composable () -> Unit)?,
     /** Whether the secondary row and the view switcher show. */
@@ -237,7 +239,7 @@ internal fun ControlsStack(a: ControlsArgs) {
     ) {
         Column {
             SecondaryRow(a.state, a.isFavorite, a.actions, a.sleepTimerActive, a.mfxActive)
-            ViewSwitcher(a.view, a.onViewChange, a.lyricsOnArt)
+            ViewSwitcher(a.view, a.onViewChange, a.lyrics, a.hasLyricsCover, a.onLyricsChange)
         }
     }
 }
@@ -533,40 +535,3 @@ internal fun SecondaryRow(
     }
 }
 
-/**
- * View switcher (DESIGN §6.7): connected button group Up next | Lyrics | Related; re-tapping returns to the player.
- * Lyrics takes three taps: lyrics over the cover ([lyricsOnArt]), the full lyrics view, then back to the player.
- */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-internal fun ViewSwitcher(view: NowPlayingView, onViewChange: (NowPlayingView) -> Unit, lyricsOnArt: Boolean = false) {
-    val items = listOf(
-        Triple(NowPlayingView.UpNext, Icons.AutoMirrored.Filled.QueueMusic, R.string.np_view_up_next),
-        Triple(NowPlayingView.Lyrics, Icons.Filled.Lyrics, R.string.np_view_lyrics),
-        Triple(NowPlayingView.Related, Icons.Filled.LibraryMusic, R.string.np_view_related),
-    )
-    Row(
-        Modifier.fillMaxWidth().padding(top = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-    ) {
-        items.forEachIndexed { i, (target, icon, label) ->
-            ToggleButton(
-                // Lyrics is a three-step button: on the cover, then the full view, then back (the owner decides which).
-                checked = view == target || (target == NowPlayingView.Lyrics && lyricsOnArt),
-                onCheckedChange = {
-                    onViewChange(if (it || (target == NowPlayingView.Lyrics && lyricsOnArt)) target else NowPlayingView.Player)
-                },
-                shapes = when (i) {
-                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                    items.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                },
-                modifier = Modifier.weight(1f).heightIn(min = 48.dp).semantics { role = Role.Tab },
-            ) {
-                Icon(icon, null, Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(stringResource(label), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        }
-    }
-}

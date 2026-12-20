@@ -24,4 +24,9 @@
     <string name="tile_state_playing">Çalıyor</string>
     <string name="tile_state_paused">Duraklatıldı</string>
     <string name="np_output_switcher">Ses çıkışı</string>
+    <string name="np_lyrics_on_cover">Kapakta</string>
+    <string name="np_lyrics_full">Tüm sözler</string>
+    <string name="np_lyrics_state_on_cover">Kapağın üstünde</string>
+    <string name="np_lyrics_state_full">Tam ekran</string>
+    <string name="np_lyrics_action_full">Sözleri tam ekran göster</string>
 </resources>
