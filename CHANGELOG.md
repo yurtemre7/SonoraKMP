@@ -7,6 +7,7 @@ All notable changes to SonoraKMP. Generated from Conventional Commits.
 ### Features
 
 - **library:** Apply several album matches at once: *Review matches* gets *Select* (with *Select all strong matches*; only rows Apply can write can be ticked), *Apply N selected* opens one combined preview (every change per album, track titles, cover embed, an optional `folder.jpg` per album with the usual rules, files per album and in total) and writes only after one *Write to N files*, album by album with progress, Cancel after the current album and one combined report; file access is asked once for the whole batch, covers are downloaded only after the confirm, the write keeps going when you leave the screen, and each album is marked applied only when it fully succeeded; *Skip N selected* dismisses several rows. Tag writes are crash-safe: a file is swapped in whole where possible, otherwise a backup is kept until the new tags are verified and the file is put back on the next start if the app was killed mid-write
+- **player:** The Lyrics button now shows where your lyrics are: *Lyrics* when off, a lighter *Cover* when they sit on the cover, and a solid *Full* in the full view; a long press jumps straight to the full view, and TalkBack reads the state
 
 ### Fixes
 

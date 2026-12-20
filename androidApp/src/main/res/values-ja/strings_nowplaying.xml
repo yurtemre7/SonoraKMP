@@ -24,4 +24,9 @@
     <string name="tile_state_playing">再生中</string>
     <string name="tile_state_paused">一時停止中</string>
     <string name="np_output_switcher">オーディオ出力</string>
+    <string name="np_lyrics_on_cover">カバー</string>
+    <string name="np_lyrics_full">全画面</string>
+    <string name="np_lyrics_state_on_cover">カバーの上に表示</string>
+    <string name="np_lyrics_state_full">全画面表示</string>
+    <string name="np_lyrics_action_full">歌詞を全画面で表示</string>
 </resources>
