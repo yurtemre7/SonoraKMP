@@ -66,7 +66,8 @@ class CueSuggestionsRouteTest {
         waitFor(app.getString(R.string.cue_review_start, "0:12"))
         compose.onNodeWithTag("cue_review_accept_1").performClick()
         compose.waitUntil(5_000) { userCues() == mapOf(1L to CueRange(12_000, null)) }
-        compose.onNode(hasTestTag("cue_review_row_1")).assertDoesNotExist()
+        // The row leaves after the save completes; wait for it rather than asserting at once.
+        compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag("cue_review_row_1")).fetchSemanticsNodes().isEmpty() }
     }
 
     @Test fun acceptAllMarkedUsesEachRowsStart() {
