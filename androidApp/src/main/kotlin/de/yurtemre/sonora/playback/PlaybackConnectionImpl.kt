@@ -13,6 +13,7 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import de.yurtemre.sonora.playback.SessionCommands as C
 import de.yurtemre.sonora.playback.api.MfxUiState
+import de.yurtemre.sonora.playback.api.FileWriteHold
 import de.yurtemre.sonora.playback.api.PlaybackConnection
 import de.yurtemre.sonora.playback.api.PlayerUiState
 import de.yurtemre.sonora.playback.api.QueueItemUi
@@ -458,7 +459,25 @@ class PlaybackConnectionImpl(
     private fun float(v: Float) = Bundle().apply { putFloat(C.ARG_VALUE, v) }
     private fun name(v: String) = Bundle().apply { putString(C.ARG_NAME, v) }
 
+    override suspend fun releaseForFileWrite(songId: Long): FileWriteHold? = kotlinx.coroutines.withContext(Dispatchers.Main) {
+        val c = controller?.takeIf { it.isConnected } ?: return@withContext null
+        if (_player.value.currentSong?.id != songId || c.currentMediaItem == null) return@withContext null
+        val hold = FileWriteHold(c.currentPosition, c.playWhenReady)
+        c.pause()
+        c.stop() // releases the renderers and closes the data source; the queue and position stay
+        // The controller masks its state at once; give the service a moment to actually close the file.
+        kotlinx.coroutines.delay(FILE_RELEASE_SETTLE_MS)
+        hold
+    }
+
+    override fun resumeAfterFileWrite(hold: FileWriteHold) = withController { c ->
+        c.prepare()
+        c.seekTo(hold.positionMs)
+        if (hold.playWhenReady) c.play()
+    }
+
     private companion object {
+        const val FILE_RELEASE_SETTLE_MS = 300L
         const val OPTIMISTIC_MS = 1_500L
         const val PREVIOUS_RESTART_MS = 3_000L
     }

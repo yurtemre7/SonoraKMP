@@ -1,6 +1,8 @@
 package de.yurtemre.sonora.platform
 
 import android.content.Context
+import de.yurtemre.sonora.playback.api.PlaybackConnection
+import de.yurtemre.sonora.playback.api.whileFileReleased
 import de.yurtemre.sonora.shared.fileops.TagProblem
 import de.yurtemre.sonora.shared.library.BatchPlan
 import de.yurtemre.sonora.shared.library.BatchReport
@@ -24,6 +26,7 @@ object BatchTagWriter {
         songs: Map<Long, Song>,
         skipped: List<TagFileAccess.Loaded>,
         cover: ByteArray?,
+        playback: PlaybackConnection? = null,
         onFile: (done: Int) -> Unit = {},
     ): List<BatchReport.Entry> = withContext(NonCancellable) {
         val out = mutableListOf<BatchReport.Entry>()
@@ -35,7 +38,7 @@ object BatchTagWriter {
             val outcome = if (song == null) {
                 FileOutcome.WriteFailed
             } else {
-                problem = TagFileAccess.write(context, song, item.after, item.before, if (item.coverChange) cover else null)
+                problem = playback.whileFileReleased(song.id) { TagFileAccess.write(context, song, item.after, item.before, if (item.coverChange) cover else null) }
                 when {
                     problem?.kind == TagProblem.Kind.NeedsRepair -> FileOutcome.NeedsRepair
                     problem != null -> FileOutcome.WriteFailed

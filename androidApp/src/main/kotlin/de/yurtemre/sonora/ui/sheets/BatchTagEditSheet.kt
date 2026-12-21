@@ -47,6 +47,7 @@ import de.yurtemre.sonora.permissions.TagAccessDialogs
 import de.yurtemre.sonora.permissions.rememberAskedUpFront
 import de.yurtemre.sonora.permissions.rememberTagAccessFixer
 import de.yurtemre.sonora.platform.BatchTagWriter
+import de.yurtemre.sonora.playback.api.PlaybackConnection
 import de.yurtemre.sonora.shared.fileops.AccessGrant
 import de.yurtemre.sonora.platform.TagFileAccess
 import de.yurtemre.sonora.shared.fileops.FolderCoverResult
@@ -101,6 +102,7 @@ fun BatchTagEditSheet(
     val context = LocalContext.current
     val library: LibraryRepository = koinInject()
     val files: FileService = koinInject()
+    val playback: PlaybackConnection = koinInject()
     val scope = rememberCoroutineScope()
     val byId = remember(songs) { songs.associateBy { it.id } }
 
@@ -158,7 +160,7 @@ fun BatchTagEditSheet(
             // Files, scan waits and library rows commit together: a recreated activity must not cancel the batch
             // between a file and its row.
             val entries = withContext(NonCancellable) {
-                val out = BatchTagWriter.write(context, library, p, byId, skipped, coverBytes) { done = it }
+                val out = BatchTagWriter.write(context, library, p, byId, skipped, coverBytes, playback) { done = it }
                 if (folder != null) folderResult = files.saveFolderCover(folder.dir, folder.jpeg, folder.replaceExisting)
                 out
             }

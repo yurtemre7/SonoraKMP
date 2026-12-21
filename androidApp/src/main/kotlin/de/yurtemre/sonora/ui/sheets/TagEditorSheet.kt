@@ -33,6 +33,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import de.yurtemre.sonora.R
+import de.yurtemre.sonora.playback.api.PlaybackConnection
+import de.yurtemre.sonora.playback.api.whileFileReleased
 import de.yurtemre.sonora.permissions.TagAccessDialogs
 import de.yurtemre.sonora.permissions.rememberAskedUpFront
 import de.yurtemre.sonora.permissions.rememberTagAccessFixer
@@ -61,6 +63,7 @@ import org.koin.compose.koinInject
 fun TagEditorSheet(song: Song, onDismiss: () -> Unit, onSaved: () -> Unit) {
     val context = LocalContext.current
     val library: LibraryRepository = koinInject()
+    val playback: PlaybackConnection = koinInject()
     val scope = rememberCoroutineScope()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
@@ -98,7 +101,8 @@ fun TagEditorSheet(song: Song, onDismiss: () -> Unit, onSaved: () -> Unit) {
             // File write, scan wait and Room update commit together: a recreated activity must not cancel the save
             // between the file and the library.
             val result: Pair<SaveResult, TagProblem?> = withContext(NonCancellable) {
-                val failure = TagFileAccess.write(context, song, submitted.normalized(), base, submittedCover)
+                // The song may be playing: it is released from the player for the in-place write and re-prepared after.
+                val failure = playback.whileFileReleased(song.id) { TagFileAccess.write(context, song, submitted.normalized(), base, submittedCover) }
                 if (failure != null) return@withContext SaveResult.FileFailed to failure
                 // The file now holds `submitted`: retries must diff against it, not the stale load.
                 baseline = submitted.normalized()
