@@ -7,7 +7,10 @@ import java.io.InputStream
 import java.io.OutputStream
 
 /** An Ogg Opus file whose layout the comment writer can't handle safely (it never guesses). */
-class OggOpusException(message: String) : IOException(message)
+open class OggOpusException(message: String) : IOException(message)
+
+/** A page of the stream fails its CRC: the file is damaged, and a rewrite would hide that behind a fresh CRC. */
+class OggOpusDamagedException(message: String) : OggOpusException(message)
 
 /** Ogg's CRC-32: polynomial 0x04C11DB7, initial value 0, not reflected, no final XOR (RFC 3533). */
 internal object OggCrc {
@@ -36,6 +39,7 @@ internal class OggPage(
     val storedCrc: Int = 0,
 ) {
     val continued: Boolean get() = headerType and 0x01 != 0
+    val endsStream: Boolean get() = headerType and 0x04 != 0
     val beginsStream: Boolean get() = headerType and 0x02 != 0
 
     /** The page bytes with a freshly computed CRC. */
@@ -207,7 +211,8 @@ object OggOpusTags {
     /** A comment header bigger than this is treated as damage (cover art is far smaller). */
     private const val MAX_TAGS = 64 * 1024 * 1024
 
-    private class Header(val idPage: OggPage, val tagsPacket: ByteArray, val serial: Int)
+    /** [crcOk] is false when the ID page or a comment page fails its CRC; [tagsEos] when the last comment page ends the stream. */
+    private class Header(val idPage: OggPage, val tagsPacket: ByteArray, val serial: Int, val crcOk: Boolean, val tagsEos: Boolean)
 
     private fun readHeader(input: InputStream): Header {
         val id = OggPage.read(input) ?: throw OggOpusException("empty file")
@@ -218,12 +223,14 @@ object OggOpusTags {
         }
         if (id.body.size < 8 || !id.body.copyOfRange(0, 8).contentEquals(OPUS_HEAD)) throw OggOpusException("not an Ogg Opus stream")
         val tags = ByteArrayOutputStream()
+        var crcOk = id.crcValid()
         var first = true
         while (true) {
             val page = OggPage.read(input) ?: throw OggOpusException("the stream ends inside the comment header")
             if (page.serial != id.serial) throw OggOpusException("multiplexed Ogg streams are not supported")
             if (first && page.continued) throw OggOpusException("the comment header does not start a page")
             first = false
+            if (!page.crcValid()) crcOk = false
             var off = 0
             for (i in page.lacing.indices) {
                 val len = page.lacing[i]
@@ -234,7 +241,7 @@ object OggOpusTags {
                     if (i != page.lacing.lastIndex) throw OggOpusException("audio data shares the comment header page")
                     val packet = tags.toByteArray()
                     if (packet.size < 8 || !packet.copyOfRange(0, 8).contentEquals(OPUS_TAGS)) throw OggOpusException("missing OpusTags header")
-                    return Header(id, packet, id.serial)
+                    return Header(id, packet, id.serial, crcOk, page.endsStream)
                 }
             }
         }
@@ -251,16 +258,19 @@ object OggOpusTags {
      */
     fun rewrite(input: InputStream, output: OutputStream, edit: (VorbisComments) -> Unit) {
         val h = readHeader(input)
+        // Every page is re-CRCed below: a page that fails its stored CRC now is refused, never silently "repaired".
+        if (!h.crcOk) throw OggOpusDamagedException("a header page fails its CRC")
         val comments = VorbisComments.parse(h.tagsPacket, OPUS_TAGS.size)
         edit(comments)
         h.idPage.sequence = 0
         output.write(h.idPage.encode())
-        val tagPages = paginate(comments.encode(OPUS_TAGS), h.serial, firstSequence = 1)
+        val tagPages = paginate(comments.encode(OPUS_TAGS), h.serial, firstSequence = 1, endsStream = h.tagsEos)
         tagPages.forEach { output.write(it.encode()) }
         var sequence = 1 + tagPages.size
         while (true) {
             val page = OggPage.read(input) ?: break
             if (page.serial != h.serial || page.beginsStream) throw OggOpusException("chained or multiplexed Ogg streams are not supported")
+            if (!page.crcValid()) throw OggOpusDamagedException("audio page ${page.sequence} fails its CRC")
             page.sequence = sequence++
             output.write(page.encode())
         }
@@ -280,18 +290,24 @@ object OggOpusTags {
         }
     }
 
-    /** Pages for one header packet: 255 segments per page, granule 0, continuation flag from the second page on. */
-    internal fun paginate(packet: ByteArray, serial: Int, firstSequence: Int): List<OggPage> {
+    /**
+     * Pages for one header packet: 255 segments per page, continuation flag from the second page on. As libogg does,
+     * a page on which no packet ends has granule -1 and the page that ends the packet granule 0; [endsStream] keeps the
+     * end-of-stream flag on the last page (a file of headers only).
+     */
+    internal fun paginate(packet: ByteArray, serial: Int, firstSequence: Int, endsStream: Boolean = false): List<OggPage> {
         val lacing = ArrayList<Int>(packet.size / 255 + 1)
         repeat(packet.size / 255) { lacing += 255 }
         lacing += packet.size % 255 // a packet of a multiple of 255 bytes ends with a 0 segment
         val pages = ArrayList<OggPage>()
         var off = 0
-        lacing.chunked(255).forEachIndexed { i, chunk ->
+        val chunks = lacing.chunked(255)
+        chunks.forEachIndexed { i, chunk ->
             val len = chunk.sum()
+            val last = i == chunks.lastIndex
             pages += OggPage(
-                headerType = if (i == 0) 0 else 0x01,
-                granule = 0,
+                headerType = (if (i == 0) 0 else 0x01) or (if (last && endsStream) 0x04 else 0),
+                granule = if (last) 0 else -1L,
                 serial = serial,
                 sequence = firstSequence + i,
                 lacing = chunk.toIntArray(),
@@ -342,7 +358,8 @@ object OggOpusTags {
 
     @OptIn(kotlin.io.encoding.ExperimentalEncodingApi::class)
     fun decodePicture(value: String): ByteArray? = try {
-        kotlin.io.encoding.Base64.Mime.decode(value.trim())
+        // Some taggers write it without the trailing '=' padding.
+        kotlin.io.encoding.Base64.Mime.withPadding(kotlin.io.encoding.Base64.PaddingOption.PRESENT_OPTIONAL).decode(value.trim())
     } catch (_: IllegalArgumentException) {
         null
     }

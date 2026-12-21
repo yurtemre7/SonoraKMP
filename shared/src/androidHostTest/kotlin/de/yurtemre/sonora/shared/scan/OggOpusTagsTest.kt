@@ -196,6 +196,55 @@ class OggOpusTagsTest {
         assertContentEquals(original, chained.readBytes())
     }
 
+    @Test fun aPageWithABadCrcIsRefusedAsDamagedAndTheFileIsLeftAlone() {
+        for (target in listOf("audio", "tags")) {
+            val bytes = File(dir, "src.opus").apply { writeBytes(synthetic()) }.let { OggOpusTags.pages(it.inputStream().buffered()) }
+            val out = ByteArrayOutputStream()
+            bytes.forEachIndexed { i, p ->
+                val enc = p.encode()
+                // Flip one body byte without fixing the CRC: page 1 holds the comments, the last page is audio.
+                if ((target == "audio" && i == bytes.lastIndex) || (target == "tags" && i == 1)) enc[enc.size - 1] = (enc[enc.size - 1].toInt() xor 0x01).toByte()
+                out.write(enc)
+            }
+            val f = File(dir, "damaged-$target.opus").apply { writeBytes(out.toByteArray()) }
+            val original = f.readBytes()
+            assertFailsWith<OggOpusDamagedException>(target) { OggOpusTags.rewrite(f) { it.set("x", "TITLE") } }
+            assertContentEquals(original, f.readBytes(), target)
+        }
+    }
+
+    @Test fun commentPagesUseGranuleMinusOneUntilThePacketEndsAndKeepEndOfStream() {
+        val pages = OggOpusTags.paginate(ByteArray(255 * 255 * 2 + 10), serial = 7, firstSequence = 1)
+        assertTrue(pages.size >= 3)
+        assertTrue(pages.dropLast(1).all { it.granule == -1L })
+        assertEquals(0L, pages.last().granule)
+        assertTrue(pages.none { it.endsStream })
+        val single = OggOpusTags.paginate(ByteArray(10), serial = 7, firstSequence = 1, endsStream = true)
+        assertEquals(1, single.size)
+        assertEquals(0L, single.single().granule)
+        assertTrue(single.single().endsStream)
+        // A headers-only file keeps its end-of-stream flag through a rewrite.
+        val serial = 0x55
+        val head = "OpusHead".encodeToByteArray() + byteArrayOf(1, 1, 0x38, 1, 0x80.toByte(), 0xBB.toByte(), 0, 0, 0, 0, 0)
+        val tags = "OpusTags".encodeToByteArray() + byteArrayOf(4, 0, 0, 0) + "test".encodeToByteArray() + byteArrayOf(0, 0, 0, 0)
+        val f = File(dir, "headers.opus").apply {
+            writeBytes(OggPage(0x02, 0, serial, 0, intArrayOf(head.size), head).encode() + OggOpusTags.paginate(tags, serial, 1, endsStream = true).single().encode())
+        }
+        OggOpusTags.rewrite(f) { it.set("Only headers", "TITLE") }
+        assertTrue(pages(f).last().endsStream)
+        assertEquals("Only headers", OggOpusTags.read(f).first("TITLE"))
+    }
+
+    @Test fun unpaddedPictureBase64IsAccepted() {
+        val block = OggOpusTags.pictureBlock(byteArrayOf(1, 2, 3, 4, 5), "image/jpeg")
+        val padded = OggOpusTags.encodePicture(block)
+        val unpadded = padded.trimEnd('=')
+        assertTrue(padded != unpadded) // this block's base64 needs padding
+        assertContentEquals(block, OggOpusTags.decodePicture(unpadded))
+        assertContentEquals(block, OggOpusTags.decodePicture(padded))
+        assertContentEquals(byteArrayOf(1, 2, 3, 4, 5), OggOpusTags.pictureData(OggOpusTags.decodePicture(unpadded)!!))
+    }
+
     @Test fun editFormMatchesTagEdit() {
         val c = OggOpusTags.read(fixture())
         val e = TagWriter.fromComments(c, "fallback")

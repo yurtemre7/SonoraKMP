@@ -81,6 +81,8 @@ object TagWriter {
             if (container == AudioContainer.OggOpus) writeOpus(file, edit, baseline, cover, mime) else writeJaudiotagger(file, edit, baseline, cover, mime)
         } catch (e: TagFormatException) {
             throw e
+        } catch (e: OggOpusDamagedException) {
+            throw e // its own reason ("damaged"), not a generic tag-format failure
         } catch (e: IllegalArgumentException) {
             throw e
         } catch (t: Throwable) {
