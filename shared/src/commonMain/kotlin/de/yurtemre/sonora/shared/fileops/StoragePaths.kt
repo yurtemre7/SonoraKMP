@@ -23,7 +23,7 @@ object StoragePaths {
 
     /** [path] with duplicate and trailing slashes removed and every primary alias replaced by [primaryRoot]. */
     fun canonical(path: String, primaryRoot: String = DEFAULT_PRIMARY_ROOT): String {
-        var p = path.trim().replace(Regex("/{2,}"), "/")
+        var p = path.replace(Regex("/{2,}"), "/")
         if (p.length > 1) p = p.trimEnd('/')
         val root = normalizedRoot(primaryRoot)
         for (alias in PRIMARY_ALIASES) {

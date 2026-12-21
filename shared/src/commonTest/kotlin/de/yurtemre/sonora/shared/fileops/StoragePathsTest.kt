@@ -22,6 +22,12 @@ class StoragePathsTest {
         assertEquals("/sdcardx/a.mp3", StoragePaths.canonical("/sdcardx/a.mp3", u0))
     }
 
+    @Test fun namesEndingOrStartingInASpaceAreKept() {
+        assertEquals("$u0/Music/Intro .opus ", StoragePaths.canonical("/sdcard/Music/Intro .opus ", u0))
+        assertEquals("$u0/Music/ lead.mp3", StoragePaths.canonical("$u0/Music/ lead.mp3", u0))
+        assertEquals("primary:Music/Intro .opus ", StoragePaths.docId("$u0/Music/Intro .opus ", u0))
+    }
+
     @Test fun docIdsUseTheCurrentUserNotUserZero() {
         assertEquals("primary:Music/a.flac", StoragePaths.docId("$u10/Music/a.flac", u10))
         assertEquals("$u10/Music/a.flac", StoragePaths.pathOf("primary:Music/a.flac", u10))
