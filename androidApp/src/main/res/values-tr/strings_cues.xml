@@ -21,4 +21,43 @@
     <string name="settings_library_cue_scan_needs_folder">Klasör seçiciyle seçilmiş bir müzik klasörü gerekir.</string>
     <string name="settings_library_cue_single_file">Tek dosya olarak göster</string>
     <string name="settings_library_cue_single_file_sub">CUE albümünü parçalara bölmeden tek şarkı olarak tutar.</string>
+    <string name="cue_review_title">Önerilen kesim noktaları</string>
+    <string name="cue_review_settings_sub">Atlamalarından önerilen başlangıçları dinle, beğendiklerini sakla</string>
+    <string name="cue_review_settings_none">Henüz öneri yok</string>
+    <plurals name="cue_review_settings_count">
+        <item quantity="one">%1$d öneri</item>
+        <item quantity="other">%1$d öneri</item>
+    </plurals>
+    <string name="cue_review_explainer">Bu şarkıların girişini hep aşağı yukarı aynı yerde atladın. Orijinali ve kesimli hâlini dinle, gerekirse başlangıcı kaydır, sonra kabul et. Dosyalar hiçbir zaman değiştirilmez.</string>
+    <string name="cue_review_empty_title">Henüz öneri yok</string>
+    <string name="cue_review_empty_subtitle">Aynı girişi 3 kez atladığında SonoraKMP bir başlangıç önerir.</string>
+    <string name="cue_review_start">%1$s noktasından başla (0:00–%1$s atlanır)</string>
+    <string name="cue_review_play_original">Orijinal</string>
+    <string name="cue_review_play_cue">Kesimli</string>
+    <string name="cue_review_play_original_desc">%1$s şarkısının ilk saniyelerini çal</string>
+    <string name="cue_review_play_cue_desc">%1$s şarkısını %2$s noktasından çal</string>
+    <string name="cue_review_stop_desc">%1$s önizlemesini durdur</string>
+    <string name="cue_review_state_playing">Önizleme çalıyor</string>
+    <string name="cue_review_state_stopped">Çalmıyor</string>
+    <string name="cue_review_earlier">−2 sn</string>
+    <string name="cue_review_later">+2 sn</string>
+    <string name="cue_review_earlier_desc">%1$s şarkısını 2 saniye önce başlat</string>
+    <string name="cue_review_later_desc">%1$s şarkısını 2 saniye sonra başlat</string>
+    <string name="cue_review_accept_desc">%1$s için başlangıcı kabul et</string>
+    <string name="cue_review_dismiss_desc">%1$s için öneriyi reddet</string>
+    <string name="cue_review_mark_desc">%1$s şarkısını işaretle</string>
+    <plurals name="cue_review_accept_marked">
+        <item quantity="one">İşaretli %1$d öneriyi kabul et</item>
+        <item quantity="other">İşaretli %1$d önerinin hepsini kabul et</item>
+    </plurals>
+    <plurals name="cue_review_accepted">
+        <item quantity="one">%1$d kesim noktası kaydedildi</item>
+        <item quantity="other">%1$d kesim noktası kaydedildi</item>
+    </plurals>
+    <string name="cue_review_dismissed">Öneri reddedildi</string>
+    <string name="cue_review_play_failed">Bu şarkı çalınamadı</string>
+    <string name="cue_review_already_handled">Zaten işlenmiş</string>
+    <string name="cue_review_save_failed">Kesim noktası kaydedilemedi</string>
+    <string name="cue_review_accepted_skipped">Kaydedilen: %1$d · Zaten işlenmiş: %2$d</string>
+    <string name="cue_review_jam_note">Jam sırasında önizleme kapalı.</string>
 </resources>

@@ -105,4 +105,20 @@ class CuePointsTest {
         assertEquals(CueSource.Suggested, CueSource.fromStorage("suggested"))
         assertEquals(CueSource.User, CueSource.fromStorage(null))
     }
+
+    @Test fun nudgingAStartStaysInsideTheFile() {
+        assertEquals(12_000L, CuePoints.nudgedStart(10_000, 2_000, dur))
+        assertEquals(8_000L, CuePoints.nudgedStart(10_000, -2_000, dur))
+        // Never under 1 s (that is no start) and never in the last second of the file.
+        assertEquals(CuePoints.MIN_CLIP_MS, CuePoints.nudgedStart(2_000, -2_000, dur))
+        assertEquals(dur - CuePoints.MIN_CLIP_MS, CuePoints.nudgedStart(dur - 1_500, 2_000, dur))
+        // Unknown length: only the lower bound applies; a file too short for any start keeps the minimum.
+        assertEquals(500_000L, CuePoints.nudgedStart(498_000, 2_000, 0))
+        assertEquals(CuePoints.MIN_CLIP_MS, CuePoints.nudgedStart(1_000, 2_000, 1_500))
+        // Every nudged start is a clip clipOf keeps.
+        for (start in listOf(1_000L, 30_000L, dur - 1_000)) for (delta in listOf(-2_000L, 2_000L)) {
+            val n = CuePoints.nudgedStart(start, delta, dur)
+            assertEquals(CueRange(n), CuePoints.clipOf(CueRange(n), dur))
+        }
+    }
 }

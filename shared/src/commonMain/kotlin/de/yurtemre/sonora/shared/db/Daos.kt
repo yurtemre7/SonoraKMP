@@ -354,6 +354,18 @@ interface PlayEventDao {
     @Query("SELECT end_position_ms FROM play_events WHERE song_id = :songId AND reason = :reason ORDER BY id DESC LIMIT :limit")
     suspend fun endPositions(songId: Long, reason: Int, limit: Int): List<Long>
 
+    /**
+     * Bulk form of [endPositions] for the cue suggestions review (D-122): every [reason] event of [songIds] that have no
+     * `song_cues` row at all (a user cue, a dismissal or a stored suggestion), grouped by song, newest first within a
+     * song. Callers pass at most 900 ids per call (SQLite's bound-variable limit); the caller caps each song at its
+     * newest events.
+     */
+    @Query(
+        "SELECT song_id, end_position_ms FROM play_events WHERE reason = :reason AND song_id IN (:songIds) " +
+            "AND song_id NOT IN (SELECT song_id FROM song_cues) ORDER BY song_id, id DESC",
+    )
+    suspend fun endPositionsWithoutCue(reason: Int, songIds: List<Long>): List<SongEndPositionRow>
+
     /** Bounded delete (index on `started_at_ms`): at most [limit] rows older than [cutoffMs]; returns the rows removed. */
     @Query("DELETE FROM play_events WHERE id IN (SELECT id FROM play_events WHERE started_at_ms < :cutoffMs LIMIT :limit)")
     suspend fun deleteOlderThan(cutoffMs: Long, limit: Int): Int
@@ -399,7 +411,9 @@ interface CueDao {
     @Query("SELECT * FROM song_cues") fun observeAll(): Flow<List<SongCueEntity>>
     @Query("SELECT * FROM song_cues WHERE song_id IN (:ids)") suspend fun getByIds(ids: List<Long>): List<SongCueEntity>
     @Query("SELECT * FROM song_cues WHERE song_id = :songId") suspend fun get(songId: Long): SongCueEntity?
+    @Query("SELECT * FROM song_cues WHERE source = :source") suspend fun getBySource(source: String): List<SongCueEntity>
     @Upsert suspend fun upsert(item: SongCueEntity)
+    @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insertAllIgnoring(items: List<SongCueEntity>)
     @Query("DELETE FROM song_cues WHERE song_id = :songId") suspend fun delete(songId: Long)
     @Query("DELETE FROM song_cues") suspend fun clearAll()
 }

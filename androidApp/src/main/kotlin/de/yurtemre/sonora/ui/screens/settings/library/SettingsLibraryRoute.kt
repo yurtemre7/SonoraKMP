@@ -54,6 +54,7 @@ import de.yurtemre.sonora.shared.settings.SettingsRepository
 import de.yurtemre.sonora.ui.navigation.Ledger
 import de.yurtemre.sonora.ui.navigation.LedgerDuplicates
 import de.yurtemre.sonora.ui.navigation.SettingsAlbumLookup
+import de.yurtemre.sonora.ui.navigation.SettingsCueSuggestions
 import de.yurtemre.sonora.ui.navigation.SettingsFormatting
 import de.yurtemre.sonora.ui.navigation.SettingsOnline
 import de.yurtemre.sonora.ui.navigation.SettingsFileAccess
@@ -289,6 +290,8 @@ fun SettingsLibraryRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {}) 
                 onClick = { onNavigate(SettingsAlbumLookup) },
             )
         }
+        // D-122: every skip-based start suggestion in one list, with a before/after preview.
+        item(key = "cue_suggestions") { CueSuggestionsRow(onOpen = { onNavigate(SettingsCueSuggestions) }) }
         item(key = "tag_repair") { TagRepairRow(snackbar) }
         // D-121: All files access is how tags are written; its state, a grant button and the diagnostics page.
         item(key = "all_files_access") { FileAccessRow() }

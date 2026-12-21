@@ -323,7 +323,8 @@ private fun formatMatchReasons(signals: List<String>): String? {
     return labels.takeIf { it.isNotEmpty() }?.joinToString(" · ")
 }
 
-private fun previewMediaItem(song: Song): MediaItem {
+/** A MediaItem for a short-lived preview player (file URI when readable, else the MediaStore URI). */
+internal fun previewMediaItem(song: Song): MediaItem {
     val file = File(song.filePath)
     val uri = if (file.canRead() || song.id <= 0L) Uri.fromFile(file)
     else ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, song.id)

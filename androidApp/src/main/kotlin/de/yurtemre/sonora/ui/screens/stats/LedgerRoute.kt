@@ -61,6 +61,8 @@ import de.yurtemre.sonora.shared.settings.SettingsRepository
 import de.yurtemre.sonora.ui.components.EmptyState
 import de.yurtemre.sonora.ui.components.SectionHeader
 import de.yurtemre.sonora.ui.navigation.SettingsAlbumLookup
+import de.yurtemre.sonora.ui.navigation.SettingsCueSuggestions
+import de.yurtemre.sonora.ui.screens.settings.library.CueSuggestionsRow
 import de.yurtemre.sonora.ui.navigation.albumKeyOf
 import de.yurtemre.sonora.ui.screens.folders.deleteFailureMessage
 import de.yurtemre.sonora.ui.screens.settings.SettingsRow
@@ -189,6 +191,8 @@ fun LedgerRoute(
                         onClick = { onNavigate(SettingsAlbumLookup) },
                     )
                 }
+                // Suggested cue points (D-122): intros skipped at the same spot, reviewed with a before/after preview.
+                item(key = "cue_suggestions") { CueSuggestionsRow(onOpen = { onNavigate(SettingsCueSuggestions) }) }
                 if (report.computedGainCount > 0) item(key = "computed_gain") {
                     SettingsRow(
                         title = stringResource(R.string.ledger_computed_title),

@@ -21,4 +21,43 @@
     <string name="settings_library_cue_scan_needs_folder">Needs a music folder picked with the folder picker.</string>
     <string name="settings_library_cue_single_file">Show as single file</string>
     <string name="settings_library_cue_single_file_sub">Keep a CUE album as one song instead of its tracks.</string>
+    <string name="cue_review_title">Suggested cue points</string>
+    <string name="cue_review_settings_sub">Listen to starts suggested from your skips and keep the ones you like</string>
+    <string name="cue_review_settings_none">No suggestions yet</string>
+    <plurals name="cue_review_settings_count">
+        <item quantity="one">%1$d suggestion</item>
+        <item quantity="other">%1$d suggestions</item>
+    </plurals>
+    <string name="cue_review_explainer">You skipped the intro of these songs at about the same spot. Play the original and the version with the cue, nudge the start if needed, then accept. The files are never changed.</string>
+    <string name="cue_review_empty_title">No suggestions yet</string>
+    <string name="cue_review_empty_subtitle">SonoraKMP suggests a start when you skip the same intro 3 times.</string>
+    <string name="cue_review_start">Start at %1$s (skips 0:00–%1$s)</string>
+    <string name="cue_review_play_original">Original</string>
+    <string name="cue_review_play_cue">With cue</string>
+    <string name="cue_review_play_original_desc">Play the first seconds of %1$s</string>
+    <string name="cue_review_play_cue_desc">Play %1$s from %2$s</string>
+    <string name="cue_review_stop_desc">Stop the preview of %1$s</string>
+    <string name="cue_review_state_playing">Playing preview</string>
+    <string name="cue_review_state_stopped">Not playing</string>
+    <string name="cue_review_earlier">−2 s</string>
+    <string name="cue_review_later">+2 s</string>
+    <string name="cue_review_earlier_desc">Start %1$s 2 seconds earlier</string>
+    <string name="cue_review_later_desc">Start %1$s 2 seconds later</string>
+    <string name="cue_review_accept_desc">Accept the start for %1$s</string>
+    <string name="cue_review_dismiss_desc">Dismiss the suggestion for %1$s</string>
+    <string name="cue_review_mark_desc">Mark %1$s</string>
+    <plurals name="cue_review_accept_marked">
+        <item quantity="one">Accept %1$d marked</item>
+        <item quantity="other">Accept all %1$d marked</item>
+    </plurals>
+    <plurals name="cue_review_accepted">
+        <item quantity="one">%1$d cue point saved</item>
+        <item quantity="other">%1$d cue points saved</item>
+    </plurals>
+    <string name="cue_review_dismissed">Suggestion dismissed</string>
+    <string name="cue_review_play_failed">Couldn’t play this song</string>
+    <string name="cue_review_already_handled">Already handled</string>
+    <string name="cue_review_save_failed">Couldn’t save the cue point</string>
+    <string name="cue_review_accepted_skipped">Saved: %1$d · Already handled: %2$d</string>
+    <string name="cue_review_jam_note">Previews are off during a Jam.</string>
 </resources>

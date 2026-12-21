@@ -73,6 +73,18 @@ object CuePoints {
         return Edit.Changed(normalise(CueRange(start, end)))
     }
 
+    /**
+     * A start-only cue [startMs] moved by [deltaMs] and kept usable by [clipOf]'s rules: never under [MIN_CLIP_MS]
+     * (that would be no start at all) and, with a known [durationMs], never past `durationMs - MIN_CLIP_MS`. A file too
+     * short for any start returns [MIN_CLIP_MS] unchanged; the caller's Accept then stores a cue `clipOf` plays whole.
+     */
+    fun nudgedStart(startMs: Long, deltaMs: Long, durationMs: Long): Long {
+        val target = startMs + deltaMs
+        val max = if (durationMs > 0) durationMs - MIN_CLIP_MS else Long.MAX_VALUE
+        if (max < MIN_CLIP_MS) return MIN_CLIP_MS
+        return target.coerceIn(MIN_CLIP_MS, max)
+    }
+
     fun clearStart(current: CueRange?): CueRange? = current?.let { normalise(CueRange(0L, it.endMs)) }
 
     fun clearEnd(current: CueRange?): CueRange? = current?.let { normalise(CueRange(it.startMs, null)) }
