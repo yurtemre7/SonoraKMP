@@ -145,10 +145,18 @@ object WriteAccess {
             if (c is ErrnoException) return runCatching { OsConstants.errnoName(c.errno) }.getOrNull()
             c = c.cause
         }
-        return ERRNO.find(t.message.orEmpty())?.value
+        val message = t.message.orEmpty()
+        return ERRNO.find(message)?.value ?: STRERROR.entries.firstOrNull { message.contains(it.key, ignoreCase = true) }?.value
     }
 
     private val ERRNO = Regex("\\bE[A-Z]{2,}\\b")
+
+    /** strerror texts without the errno name (the JVM's, some OEM builds'). */
+    private val STRERROR = mapOf(
+        "No such file or directory" to "ENOENT",
+        "Permission denied" to "EACCES",
+        "Operation not permitted" to "EPERM",
+    )
 
     /** A failed open as a [Probe]: refused, missing or other. */
     fun classify(t: Throwable): Probe {
