@@ -30,6 +30,8 @@ fun tagProblemMessage(problem: TagProblem, grant: AccessGrant? = null): String =
     TagProblem.Kind.Unreadable -> stringResource(R.string.tag_problem_unreadable, problem.detail.orEmpty())
     TagProblem.Kind.NeedsRepair -> stringResource(R.string.tag_edit_needs_repair)
     TagProblem.Kind.VirtualTrack -> stringResource(R.string.tag_problem_virtual)
+    TagProblem.Kind.Damaged -> stringResource(R.string.tag_problem_damaged)
+    TagProblem.Kind.ChangedWhileEditing -> stringResource(R.string.tag_problem_changed)
 }
 
 /** The button label that asks for [grant]. */
@@ -65,7 +67,9 @@ fun SkippedSummary(skipped: List<TagFileAccess.Loaded>, style: TextStyle = Mater
             TagProblem.Kind.Unreadable -> pluralStringResource(R.plurals.batch_tag_skip_unreadable, n, n, first?.detail.orEmpty())
             TagProblem.Kind.VirtualTrack -> pluralStringResource(R.plurals.batch_tag_skip_virtual, n, n)
             TagProblem.Kind.NeedsRepair -> pluralStringResource(R.plurals.batch_tag_skip_repair, n, n)
-            TagProblem.Kind.IoError -> pluralStringResource(R.plurals.batch_tag_skip_io, n, n, first?.detail.orEmpty())
+            TagProblem.Kind.IoError, TagProblem.Kind.ChangedWhileEditing ->
+                pluralStringResource(R.plurals.batch_tag_skip_io, n, n, first?.detail.orEmpty())
+            TagProblem.Kind.Damaged -> pluralStringResource(R.plurals.batch_tag_skip_unreadable, n, n, first?.detail.orEmpty())
             TagProblem.Kind.NoAccess, TagProblem.Kind.RestartToApply ->
                 pluralStringResource(R.plurals.batch_tag_needs_access, n, n)
         }

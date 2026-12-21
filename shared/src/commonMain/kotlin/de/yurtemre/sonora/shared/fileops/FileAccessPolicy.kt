@@ -129,6 +129,12 @@ data class TagProblem(val kind: Kind, val detail: String? = null, val format: St
 
         /** A CUE virtual track. */
         VirtualTrack,
+
+        /** The file fails an integrity check (an Ogg page CRC); rewriting it would hide the damage. */
+        Damaged,
+
+        /** The file changed between the copy and the write (another app wrote it); nothing was written. */
+        ChangedWhileEditing,
     }
 }
 

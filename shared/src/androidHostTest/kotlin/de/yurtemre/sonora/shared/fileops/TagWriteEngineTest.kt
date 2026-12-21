@@ -100,6 +100,18 @@ class TagWriteEngineTest {
         return Triple(target, original, edited)
     }
 
+    @Test fun aFileThatChangedSinceTheCopyIsNotWrittenAndLeavesNoEntry() {
+        val (target, original, edited) = originalAndEdit(100_000, 90_000)
+        // Another app writes the file after the copy was made (same size, so only the content tells).
+        val changed = bytes(100_000, 7)
+        target.writeBytes(changed)
+        val ino = inode(target)
+        assertFailsWith<TagFileChangedException> { TagWriteEngine.write(PlainFileTarget(target), original, edited, journal) }
+        assertContentEquals(changed, target.readBytes())
+        assertEquals(ino, inode(target))
+        assertTrue(journal.pending().isEmpty())
+    }
+
     @Test fun shorterOutputLeavesNoTrailingBytes() {
         val (target, original, edited) = originalAndEdit(200_000, 150_000)
         TagWriteEngine.write(PlainFileTarget(target), original, edited, journal)

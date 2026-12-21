@@ -12,6 +12,8 @@
     <string name="tag_problem_missing">このファイルが見つかりません。移動または削除された可能性があります。</string>
     <string name="tag_problem_io">ファイルにアクセスできませんでした: %1$s</string>
     <string name="tag_problem_unreadable">このファイルのタグを読み取れないため、安全に編集できません: %1$s</string>
+    <string name="tag_problem_damaged">このファイルは破損しているため（一部がチェックサムと一致しません）、SonoraKMP は変更しません。</string>
+    <string name="tag_problem_changed">編集中にファイルが変更されたため、何も書き込まれませんでした。もう一度お試しください。</string>
     <string name="tag_problem_virtual">このトラックは CUE シートのもので、別のファイルの一部のため、ここではタグを編集できません。</string>
     <string name="file_access_allow_all">すべてのファイルへのアクセスを許可</string>
     <string name="file_access_pick_folder">フォルダを選択</string>

@@ -39,12 +39,19 @@ interface TagTarget {
 class TagWriteVerifyException(message: String) : IllegalStateException(message)
 
 /**
+ * The file no longer matches the copy the edit was made from (another app or a sync wrote it meanwhile). Thrown
+ * before anything is written, so the file is left exactly as it is; the editor says to try again.
+ */
+class TagFileChangedException(message: String) : java.io.IOException(message)
+
+/**
  * The one write engine for every channel (D-121). The caller has an edited private copy; this puts it into the target
  * in place, under the crash journal ([TagWriteJournalStore], D-118):
  *
  * 1. the original is backed up durably and journaled (Backup), then the entry moves to Writing;
  * 2. the target is opened "rw" (no truncate, no create: it keeps its inode, so MediaStore keeps its row and id),
- *    truncated to 0, written from offset 0, truncated to the new length (no trailing bytes even where a provider ignored
+ *    read back through that same descriptor and checked against the original's SHA-256 in the journal (if it changed
+ *    since the copy was made, [TagFileChangedException] and nothing is written), truncated to 0, written from offset 0, truncated to the new length (no trailing bytes even where a provider ignored
  *    the first truncate) and `fsync`ed;
  * 3. the result is read back through the same channel and verified by SHA-256 before the entry and backup go.
  *
@@ -57,7 +64,7 @@ object TagWriteEngine {
         var opened = false
         try {
             entry = journal.markWriting(entry)
-            overwrite(target, edited) { opened = true }
+            overwrite(target, edited, expectSha256 = entry.originalSha256) { opened = true }
             val now = digestOf(target)
             if (now?.sha256 != entry.editedSha256) {
                 throw TagWriteVerifyException("write not verified: ${now?.size} of ${entry.editedSize} bytes")
@@ -79,11 +86,19 @@ object TagWriteEngine {
         journal.finish(entry)
     }
 
-    /** Copies [source] over the target in place (see the class doc). [onOpened] runs once the target is open. */
-    fun overwrite(target: TagTarget, source: File, onOpened: () -> Unit) {
+    /**
+     * Copies [source] over the target in place (see the class doc). With [expectSha256], the open file is hashed first
+     * and a mismatch throws [TagFileChangedException] before [onOpened] runs and before any byte changes.
+     * [onOpened] runs once the target is open and about to be truncated.
+     */
+    fun overwrite(target: TagTarget, source: File, expectSha256: String? = null, onOpened: () -> Unit) {
         target.openReadWrite().use { f ->
-            onOpened()
             val ch = f.channel
+            if (expectSha256 != null) {
+                val now = TagWriteJournalStore.digest(channelInput(ch)).sha256
+                if (now != expectSha256) throw TagFileChangedException("${target.path} changed since it was read")
+            }
+            onOpened()
             // The journal's evidence model: the file is empty, then written front to back (see TagWriteJournal.isPrefix).
             ch.truncate(0)
             var pos = 0L
@@ -98,6 +113,21 @@ object TagWriteEngine {
             }
             ch.truncate(pos)
             ch.force(true)
+        }
+    }
+
+    /** Reads [ch] from offset 0 with positional reads (leaves its position alone, never closes it). */
+    private fun channelInput(ch: FileChannel): InputStream = object : InputStream() {
+        private var pos = 0L
+        override fun read(): Int {
+            val one = ByteArray(1)
+            return if (read(one, 0, 1) < 0) -1 else one[0].toInt() and 0xFF
+        }
+        override fun read(b: ByteArray, off: Int, len: Int): Int {
+            if (len == 0) return 0
+            val n = ch.read(ByteBuffer.wrap(b, off, len), pos)
+            if (n > 0) pos += n
+            return n
         }
     }
 

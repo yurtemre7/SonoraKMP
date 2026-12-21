@@ -12,6 +12,8 @@
     <string name="tag_problem_missing">This file is missing. It may have been moved or deleted.</string>
     <string name="tag_problem_io">Couldn’t access the file: %1$s</string>
     <string name="tag_problem_unreadable">Couldn’t read this file’s tags, so it can’t be edited safely: %1$s</string>
+    <string name="tag_problem_damaged">This file is damaged (a part of it fails its checksum), so SonoraKMP won’t change it.</string>
+    <string name="tag_problem_changed">The file changed while you were editing it, so nothing was written. Try again.</string>
     <string name="tag_problem_virtual">This track comes from a CUE sheet and lives inside another file, so its tags can’t be edited here.</string>
     <string name="file_access_allow_all">Allow All files access</string>
     <string name="file_access_pick_folder">Choose folder</string>
