@@ -172,7 +172,7 @@ class CueRepositoryTest {
             val accepted = repo.acceptSuggestions(
                 listOf(CueAccept(1, "/m/1.mp3", 8_000), CueAccept(2, "/m/2.mp3", 21_000), CueAccept(3, "/m/3.mp3", 5_500)),
             )
-            assertEquals(2, accepted)
+            assertEquals(setOf(1L, 2L), accepted)
             assertEquals(mapOf(1L to CueRange(8_000, null), 2L to CueRange(21_000, null)), repo.userCues.first())
         } finally { db.close() }
     }

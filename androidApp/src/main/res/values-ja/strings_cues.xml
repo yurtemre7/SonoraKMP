@@ -40,8 +40,8 @@
     <string name="cue_review_state_stopped">停止中</string>
     <string name="cue_review_earlier">−2秒</string>
     <string name="cue_review_later">+2秒</string>
-    <string name="cue_review_earlier_desc">開始を2秒早める</string>
-    <string name="cue_review_later_desc">開始を2秒遅らせる</string>
+    <string name="cue_review_earlier_desc">%1$sの開始を2秒早める</string>
+    <string name="cue_review_later_desc">%1$sの開始を2秒遅らせる</string>
     <string name="cue_review_accept_desc">%1$sの開始位置を適用</string>
     <string name="cue_review_dismiss_desc">%1$sの提案を却下</string>
     <string name="cue_review_mark_desc">%1$sを選択</string>
@@ -52,4 +52,9 @@
         <item quantity="other">%1$d件のキューポイントを保存しました</item>
     </plurals>
     <string name="cue_review_dismissed">提案を却下しました</string>
+    <string name="cue_review_play_failed">この曲を再生できませんでした</string>
+    <string name="cue_review_already_handled">すでに処理済みです</string>
+    <string name="cue_review_save_failed">キューポイントを保存できませんでした</string>
+    <string name="cue_review_accepted_skipped">保存: %1$d件 · 処理済み: %2$d件</string>
+    <string name="cue_review_jam_note">Jam中はプレビューできません。</string>
 </resources>

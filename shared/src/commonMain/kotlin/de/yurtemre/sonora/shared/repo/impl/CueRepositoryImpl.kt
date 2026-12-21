@@ -1,5 +1,7 @@
 package de.yurtemre.sonora.shared.repo.impl
 
+import androidx.room.immediateTransaction
+import androidx.room.useWriterConnection
 import de.yurtemre.sonora.shared.db.SongCueEntity
 import de.yurtemre.sonora.shared.db.SonoraDatabase
 import de.yurtemre.sonora.shared.library.cue.CuePoints
@@ -13,7 +15,7 @@ import de.yurtemre.sonora.shared.repo.api.CueSubject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
-class CueRepositoryImpl(db: SonoraDatabase) : CueRepository {
+class CueRepositoryImpl(private val db: SonoraDatabase) : CueRepository {
     private val dao = db.cueDao()
     private val events = db.playEventDao()
 
@@ -47,8 +49,9 @@ class CueRepositoryImpl(db: SonoraDatabase) : CueRepository {
         for (row in dao.getBySource(CueSource.Suggested.storage)) {
             if (row.songId in bySong) out[row.songId] = row.startMs
         }
-        // Grouped by song, newest first within a song: walk each run once and keep its newest MAX_EVENTS.
-        val rows = events.endPositionsWithoutCue(PlayEndReason.Skipped.code)
+        // Only library songs are read, in chunks under SQLite's bound-variable limit. Each chunk is grouped by song,
+        // newest first within a song, and ids never repeat across chunks: walk each run once, keep its newest events.
+        val rows = bySong.keys.chunked(BULK_CHUNK).flatMap { events.endPositionsWithoutCue(PlayEndReason.Skipped.code, it) }
         val fresh = ArrayList<SongCueEntity>()
         var i = 0
         while (i < rows.size) {
@@ -82,8 +85,20 @@ class CueRepositoryImpl(db: SonoraDatabase) : CueRepository {
         return true
     }
 
-    override suspend fun acceptSuggestions(items: List<CueAccept>): Int =
-        items.count { acceptSuggestion(it.songId, it.filePath, it.startMs) }
+    override suspend fun acceptSuggestions(items: List<CueAccept>): Set<Long> {
+        if (items.isEmpty()) return emptySet()
+        // One write transaction: all marked rows are settled together or (on an error) none is.
+        return db.useWriterConnection { c ->
+            c.immediateTransaction {
+                items.filter { acceptSuggestion(it.songId, it.filePath, it.startMs) }.mapTo(LinkedHashSet()) { it.songId }
+            }
+        }
+    }
+
+    private companion object {
+        /** Song ids per bulk query, under SQLite's 999 bound variables (one more is the reason). */
+        const val BULK_CHUNK = 900
+    }
 
     override suspend fun dismissSuggestion(songId: Long, filePath: String) {
         val row = dao.get(songId) ?: return

@@ -355,15 +355,16 @@ interface PlayEventDao {
     suspend fun endPositions(songId: Long, reason: Int, limit: Int): List<Long>
 
     /**
-     * Bulk form of [endPositions] for the cue suggestions review (D-122): every [reason] event of songs that have no
+     * Bulk form of [endPositions] for the cue suggestions review (D-122): every [reason] event of [songIds] that have no
      * `song_cues` row at all (a user cue, a dismissal or a stored suggestion), grouped by song, newest first within a
-     * song. One query instead of one per song; the caller caps each song at its newest events.
+     * song. Callers pass at most 900 ids per call (SQLite's bound-variable limit); the caller caps each song at its
+     * newest events.
      */
     @Query(
-        "SELECT song_id, end_position_ms FROM play_events WHERE reason = :reason " +
+        "SELECT song_id, end_position_ms FROM play_events WHERE reason = :reason AND song_id IN (:songIds) " +
             "AND song_id NOT IN (SELECT song_id FROM song_cues) ORDER BY song_id, id DESC",
     )
-    suspend fun endPositionsWithoutCue(reason: Int): List<SongEndPositionRow>
+    suspend fun endPositionsWithoutCue(reason: Int, songIds: List<Long>): List<SongEndPositionRow>
 
     /** Bounded delete (index on `started_at_ms`): at most [limit] rows older than [cutoffMs]; returns the rows removed. */
     @Query("DELETE FROM play_events WHERE id IN (SELECT id FROM play_events WHERE started_at_ms < :cutoffMs LIMIT :limit)")

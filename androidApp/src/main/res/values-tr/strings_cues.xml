@@ -41,8 +41,8 @@
     <string name="cue_review_state_stopped">Çalmıyor</string>
     <string name="cue_review_earlier">−2 sn</string>
     <string name="cue_review_later">+2 sn</string>
-    <string name="cue_review_earlier_desc">2 saniye önce başlat</string>
-    <string name="cue_review_later_desc">2 saniye sonra başlat</string>
+    <string name="cue_review_earlier_desc">%1$s şarkısını 2 saniye önce başlat</string>
+    <string name="cue_review_later_desc">%1$s şarkısını 2 saniye sonra başlat</string>
     <string name="cue_review_accept_desc">%1$s için başlangıcı kabul et</string>
     <string name="cue_review_dismiss_desc">%1$s için öneriyi reddet</string>
     <string name="cue_review_mark_desc">%1$s şarkısını işaretle</string>
@@ -55,4 +55,9 @@
         <item quantity="other">%1$d kesim noktası kaydedildi</item>
     </plurals>
     <string name="cue_review_dismissed">Öneri reddedildi</string>
+    <string name="cue_review_play_failed">Bu şarkı çalınamadı</string>
+    <string name="cue_review_already_handled">Zaten işlenmiş</string>
+    <string name="cue_review_save_failed">Kesim noktası kaydedilemedi</string>
+    <string name="cue_review_accepted_skipped">Kaydedilen: %1$d · Zaten işlenmiş: %2$d</string>
+    <string name="cue_review_jam_note">Jam sırasında önizleme kapalı.</string>
 </resources>

@@ -28,8 +28,8 @@ interface CueRepository {
 
     /**
      * Bulk form of [suggestedStart] for the review screen (D-122): songId → suggested start for every song of [songs]
-     * that has a stored suggestion or a fresh hit of the rule, and no user cue and no dismissal. Two queries in all
-     * (stored suggestions, then every skip of songs without a cue row, grouped by song); fresh hits are stored as
+     * that has a stored suggestion or a fresh hit of the rule, and no user cue and no dismissal. One query for the
+     * stored suggestions, then the skips of the given songs without a cue row, grouped by song (900 songs per query); fresh hits are stored as
      * `suggested` rows, as [suggestedStart] does. CUE virtual tracks (negative ids) are never suggested.
      */
     suspend fun suggestedStarts(songs: List<CueSubject>): Map<Long, Long>
@@ -43,8 +43,11 @@ interface CueRepository {
      */
     suspend fun acceptSuggestion(songId: Long, filePath: String, startMs: Long): Boolean
 
-    /** [acceptSuggestion] with an explicit start for each of [items]; returns how many were accepted. */
-    suspend fun acceptSuggestions(items: List<CueAccept>): Int
+    /**
+     * [acceptSuggestion] with an explicit start for each of [items], in one write transaction; returns the ids that
+     * were accepted (the rest were already accepted, dismissed or given a user cue elsewhere).
+     */
+    suspend fun acceptSuggestions(items: List<CueAccept>): Set<Long>
 
     /** Drops the suggestion and remembers the dismissal so it is not suggested again. */
     suspend fun dismissSuggestion(songId: Long, filePath: String)

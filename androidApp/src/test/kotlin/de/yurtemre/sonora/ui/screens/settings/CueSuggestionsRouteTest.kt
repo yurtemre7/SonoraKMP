@@ -62,7 +62,7 @@ class CueSuggestionsRouteTest {
         skips(1, 9_000, 10_000, 11_000)
         show()
         waitFor(app.getString(R.string.cue_review_start, "0:10"))
-        compose.onNode(hasContentDescription(app.getString(R.string.cue_review_later_desc))).performClick()
+        compose.onNode(hasContentDescription(app.getString(R.string.cue_review_later_desc, "Long intro"))).performClick()
         waitFor(app.getString(R.string.cue_review_start, "0:12"))
         compose.onNodeWithTag("cue_review_accept_1").performClick()
         compose.waitUntil(5_000) { userCues() == mapOf(1L to CueRange(12_000, null)) }
