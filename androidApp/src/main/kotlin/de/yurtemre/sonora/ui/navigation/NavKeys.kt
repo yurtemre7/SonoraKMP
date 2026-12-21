@@ -57,6 +57,8 @@ enum class LibraryTab { Songs, Albums, Artists, Playlists;
 @Serializable data object SettingsFileAccess : NavKey
 /** Library > Look up albums online: the batch album lookup (D-118). */
 @Serializable data object SettingsAlbumLookup : NavKey
+/** Library > Suggested cue points: review skip-based start suggestions with a before/after preview (D-122). */
+@Serializable data object SettingsCueSuggestions : NavKey
 /** The batch album lookup's review list: one row per album, Apply / Skip / Other release. */
 @Serializable data object AlbumLookupReview : NavKey
 @Serializable data object SettingsSound : NavKey

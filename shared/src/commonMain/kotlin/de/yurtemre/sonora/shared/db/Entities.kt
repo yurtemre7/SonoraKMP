@@ -167,6 +167,12 @@ data class PlayEventEntity(
     val reason: Int,
 )
 
+/** Query projection of `play_events` for the bulk cue suggestions (not an entity). */
+data class SongEndPositionRow(
+    @ColumnInfo(name = "song_id") val songId: Long,
+    @ColumnInfo(name = "end_position_ms") val endPositionMs: Long,
+)
+
 /** Query projection of `play_events` for the albums-heard-start-to-finish stat (not an entity). */
 data class PlayTraceRow(
     @ColumnInfo(name = "song_id") val songId: Long,

@@ -21,4 +21,35 @@
     <string name="settings_library_cue_scan_needs_folder">フォルダ選択で選んだ音楽フォルダが必要です。</string>
     <string name="settings_library_cue_single_file">単一ファイルとして表示</string>
     <string name="settings_library_cue_single_file_sub">CUEアルバムをトラックに分けず1曲として扱います。</string>
+    <string name="cue_review_title">キューポイントの提案</string>
+    <string name="cue_review_settings_sub">スキップから提案された開始位置を聴き比べて、気に入ったものを残します</string>
+    <string name="cue_review_settings_none">まだ提案はありません</string>
+    <plurals name="cue_review_settings_count">
+        <item quantity="other">%1$d件の提案</item>
+    </plurals>
+    <string name="cue_review_explainer">これらの曲は、ほぼ同じ位置でイントロをスキップしています。元の再生とキューありの再生を聴き比べ、必要なら開始位置を調整してから適用してください。ファイル自体は変更されません。</string>
+    <string name="cue_review_empty_title">まだ提案はありません</string>
+    <string name="cue_review_empty_subtitle">同じイントロを3回スキップすると、SonoraKMPが開始位置を提案します。</string>
+    <string name="cue_review_start">%1$sから開始(0:00–%1$sをスキップ)</string>
+    <string name="cue_review_play_original">元の再生</string>
+    <string name="cue_review_play_cue">キューあり</string>
+    <string name="cue_review_play_original_desc">%1$sの冒頭を再生</string>
+    <string name="cue_review_play_cue_desc">%1$sを%2$sから再生</string>
+    <string name="cue_review_stop_desc">%1$sのプレビューを停止</string>
+    <string name="cue_review_state_playing">プレビュー再生中</string>
+    <string name="cue_review_state_stopped">停止中</string>
+    <string name="cue_review_earlier">−2秒</string>
+    <string name="cue_review_later">+2秒</string>
+    <string name="cue_review_earlier_desc">開始を2秒早める</string>
+    <string name="cue_review_later_desc">開始を2秒遅らせる</string>
+    <string name="cue_review_accept_desc">%1$sの開始位置を適用</string>
+    <string name="cue_review_dismiss_desc">%1$sの提案を却下</string>
+    <string name="cue_review_mark_desc">%1$sを選択</string>
+    <plurals name="cue_review_accept_marked">
+        <item quantity="other">選択した%1$d件をすべて適用</item>
+    </plurals>
+    <plurals name="cue_review_accepted">
+        <item quantity="other">%1$d件のキューポイントを保存しました</item>
+    </plurals>
+    <string name="cue_review_dismissed">提案を却下しました</string>
 </resources>
