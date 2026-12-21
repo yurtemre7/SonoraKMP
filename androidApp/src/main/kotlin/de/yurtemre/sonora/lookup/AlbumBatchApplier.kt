@@ -1,9 +1,10 @@
 package de.yurtemre.sonora.lookup
 
 import android.content.Context
-import android.net.Uri
 import de.yurtemre.sonora.files.FileService
 import de.yurtemre.sonora.platform.BatchTagWriter
+import de.yurtemre.sonora.playback.api.PlaybackConnection
+import de.yurtemre.sonora.platform.TagFileAccess
 import de.yurtemre.sonora.shared.fileops.FolderCoverResult
 import de.yurtemre.sonora.shared.library.BatchReport
 import de.yurtemre.sonora.shared.library.CoverImage
@@ -31,9 +32,9 @@ class FolderChoice(val dir: String, val replaceExisting: Boolean)
 /** One album of a confirmed batch apply: its plan plus the files as read for the preview. */
 class AlbumApplyJob(
     val plan: AlbumApplyPlan,
-    val uris: Map<Long, Uri>,
     val songs: Map<Long, Song>,
-    val skipped: List<Song>,
+    /** Songs of the album that can't be edited, with the reason (shown in the report). */
+    val skipped: List<TagFileAccess.Loaded>,
     val folder: FolderChoice?,
 )
 
@@ -66,6 +67,8 @@ class AlbumBatchApplier(
     private val files: FileService,
     private val client: MusicBrainzClient,
     private val controller: AlbumLookupController,
+    /** The song being played is released from the player while its file is written (D-121). */
+    private val playback: PlaybackConnection? = null,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val cancel = AtomicBoolean(false)
@@ -134,7 +137,7 @@ class AlbumBatchApplier(
             }
             jpeg = bytes
         }
-        val entries = BatchTagWriter.write(context, library, p.plan, job.uris, job.songs, job.skipped, if (p.embedCover) jpeg else null, onFile)
+        val entries = BatchTagWriter.write(context, library, p.plan, job.songs, job.skipped, if (p.embedCover) jpeg else null, playback, onFile)
         // A folder.jpg is only ever a JPEG (as in the single sheet): a PNG cover is embedded but not saved there.
         val folder = job.folder?.takeIf { jpeg != null && CoverImage.mimeOf(jpeg) == "image/jpeg" }
         val folderResult: FolderCoverResult? = if (folder != null && jpeg != null) {

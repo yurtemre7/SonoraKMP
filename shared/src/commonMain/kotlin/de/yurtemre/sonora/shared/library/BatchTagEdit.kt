@@ -174,7 +174,13 @@ enum class FileOutcome { Written, WriteFailed, LibraryFailed, Skipped, NeedsRepa
 
 /** Per-file results of a batch run, for the report. */
 data class BatchReport(val entries: List<Entry>) {
-    data class Entry(val songId: Long, val label: String, val outcome: FileOutcome)
+    /** [problem] is why a file was skipped or not written (D-121), shown in the report; null when written. */
+    data class Entry(
+        val songId: Long,
+        val label: String,
+        val outcome: FileOutcome,
+        val problem: de.yurtemre.sonora.shared.fileops.TagProblem? = null,
+    )
 
     fun count(o: FileOutcome): Int = entries.count { it.outcome == o }
     val succeeded: Int get() = count(FileOutcome.Written)

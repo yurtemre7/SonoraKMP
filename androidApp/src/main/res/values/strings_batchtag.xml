@@ -34,10 +34,6 @@
         <item quantity="one">%1$d song already matches and is left alone</item>
         <item quantity="other">%1$d songs already match and are left alone</item>
     </plurals>
-    <plurals name="batch_tag_skipped">
-        <item quantity="one">%1$d song can’t be edited: the file is missing or can’t be read</item>
-        <item quantity="other">%1$d songs can’t be edited: the files are missing or can’t be read</item>
-    </plurals>
     <plurals name="batch_tag_more">
         <item quantity="one">and %1$d more</item>
         <item quantity="other">and %1$d more</item>
@@ -57,10 +53,6 @@
     <string name="batch_tag_report_skipped">Skipped: the file is missing, can’t be read or needs file access</string>
     <string name="batch_tag_report_needs_repair">Not written: this file has an unfinished repair (Settings › Library)</string>
     <string name="batch_tag_close">Close</string>
-    <plurals name="batch_tag_needs_access">
-        <item quantity="one">%1$d song is outside the system media library. Allow file access to edit it.</item>
-        <item quantity="other">%1$d songs are outside the system media library. Allow file access to edit them.</item>
-    </plurals>
     <string name="batch_tag_nothing_to_change">The files already have these values, so there is nothing to write.</string>
     <string name="batch_tag_nothing_writable">None of the songs can be written, so there is nothing to save.</string>
     <string name="batch_tag_grant_error">Android couldn’t ask for permission to change these files, so nothing was written. Try again.</string>

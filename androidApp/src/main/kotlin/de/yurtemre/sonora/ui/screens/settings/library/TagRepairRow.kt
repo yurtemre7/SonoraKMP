@@ -1,6 +1,6 @@
 package de.yurtemre.sonora.ui.screens.settings.library
 
-import android.net.Uri
+import android.os.Build
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -29,15 +29,17 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.yurtemre.sonora.R
 import de.yurtemre.sonora.platform.TagFileAccess
-import de.yurtemre.sonora.platform.rememberWriteGrant
+import de.yurtemre.sonora.permissions.TagAccessDialogs
+import de.yurtemre.sonora.permissions.TagAccessFixer
+import de.yurtemre.sonora.permissions.rememberTagAccessFixer
 import de.yurtemre.sonora.shared.fileops.RepairItem
 import de.yurtemre.sonora.ui.screens.settings.SettingsRow
 import kotlinx.coroutines.launch
 
 /**
  * "N files need repair" (D-118): interrupted tag writes that start-up recovery would not settle by itself (old, changed
- * since, or a restore that needs a write grant). The owner picks: restore the originals (after the system write
- * prompt where needed) or keep the files as they are. Hidden while there is nothing to repair.
+ * since, or a restore that needs a write grant). The owner picks: restore the originals (All files access first,
+ * D-121; the system write prompt only without it) or keep the files as they are. Hidden while there is nothing to repair.
  */
 @Composable
 fun TagRepairRow(snackbar: SnackbarHostState) {
@@ -68,12 +70,24 @@ fun TagRepairRow(snackbar: SnackbarHostState) {
             )
         }
     }
-    val grant = rememberWriteGrant(
-        onGranted = ::restore,
-        onDenied = { finish(res.getString(R.string.tag_repair_denied)) },
+    // D-121: with All files access a restore needs no prompt; without it, the system write prompt is the fallback.
+    var pendingRestore by remember { mutableStateOf(false) }
+    val fixerRef = remember { arrayOfNulls<TagAccessFixer>(1) }
+    fun proceed() {
+        val items = shown ?: return
+        val uris = TagFileAccess.repairGrantUris(context, items)
+        if (uris.isEmpty()) restore() else fixerRef[0]?.requestMediaWrite(uris)
+    }
+    val fixer = rememberTagAccessFixer(
+        onChanged = { if (pendingRestore) { pendingRestore = false; proceed() } },
+        onMediaGranted = ::restore,
+        onMediaDenied = { finish(res.getString(R.string.tag_repair_denied)) },
         // No grant, no restore: the files stay listed.
-        onError = { finish(res.getString(R.string.tag_repair_grant_error)) },
+        onMediaError = { finish(res.getString(R.string.tag_repair_grant_error)) },
     )
+    fixerRef[0] = fixer
+    // Turning All files access down still restores, through the per-file prompt.
+    TagAccessDialogs(fixer, onDeclined = { if (pendingRestore) { pendingRestore = false; proceed() } })
 
     if (repairs.isEmpty() && shown == null) return
     SettingsRow(
@@ -103,7 +117,12 @@ fun TagRepairRow(snackbar: SnackbarHostState) {
         confirmButton = {
             TextButton(enabled = !busy, onClick = {
                 busy = true
-                grant.request(items.map { Uri.parse(it.entry.uri) })
+                if (Build.VERSION.SDK_INT >= 30 && !fixer.fileAccessGranted) {
+                    pendingRestore = true
+                    fixer.requestFileAccess()
+                } else {
+                    proceed()
+                }
             }) { Text(stringResource(R.string.tag_repair_restore)) }
         },
         dismissButton = {

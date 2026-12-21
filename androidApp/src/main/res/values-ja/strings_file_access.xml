@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- D-121: file access for tag editing (All files access first), the editors' messages and the diagnostics screen. -->
+<resources>
+    <string name="tag_problem_no_access">SonoraKMP はまだこのファイルを開けません。タグを編集するには「すべてのファイルへのアクセス」を許可してください。</string>
+    <string name="tag_problem_no_access_legacy">SonoraKMP はまだこのファイルを開けません。タグを編集するにはファイルへのアクセスを許可してください。</string>
+    <string name="tag_problem_no_access_detail">SonoraKMP にはこのファイルを開く権限がありません: %1$s</string>
+    <string name="tag_problem_folder">Android では、このファイルはフォルダ経由でのみ変更できます。編集を許可するにはフォルダを選択してください。</string>
+    <string name="tag_problem_media_prompt">保存するときに、Android がこの変更の許可を求めます。</string>
+    <string name="tag_problem_media_fallback">「すべてのファイルへのアクセス」がない場合、Android は変更のたびに許可を求めます。一度許可すると直接タグを編集できます。</string>
+    <string name="tag_problem_restart">「すべてのファイルへのアクセス」はオンですが、まだ SonoraKMP に適用されていません。アプリを再起動して完了してください。</string>
+    <string name="tag_problem_unsupported">この形式（%1$s）は編集できません。</string>
+    <string name="tag_problem_missing">このファイルが見つかりません。移動または削除された可能性があります。</string>
+    <string name="tag_problem_io">ファイルにアクセスできませんでした: %1$s</string>
+    <string name="tag_problem_unreadable">このファイルのタグを読み取れないため、安全に編集できません: %1$s</string>
+    <string name="tag_problem_damaged">このファイルは破損しているため（一部がチェックサムと一致しません）、SonoraKMP は変更しません。</string>
+    <string name="tag_problem_changed">編集中にファイルが変更されたため、何も書き込まれませんでした。もう一度お試しください。</string>
+    <string name="tag_problem_virtual">このトラックは CUE シートのもので、別のファイルの一部のため、ここではタグを編集できません。</string>
+    <string name="file_access_allow_all">すべてのファイルへのアクセスを許可</string>
+    <string name="file_access_pick_folder">フォルダを選択</string>
+    <string name="file_access_restart">SonoraKMP を再起動</string>
+    <string name="file_access_allow_change">この変更を許可</string>
+    <string name="file_access_rationale_title">音楽ファイルの編集</string>
+    <string name="file_access_rationale_body">音楽ファイルのタグを直接読み書きするには、SonoraKMP に「すべてのファイルへのアクセス」が必要です。編集したファイルだけを変更し、データが端末の外に出ることはありません。許可しない場合、Android は変更のたびに承認を求め、編集できないファイルもあります。</string>
+    <string name="file_access_restart_title">再起動して適用</string>
+    <string name="file_access_restart_body">「すべてのファイルへのアクセス」はオンと表示されていますが、SonoraKMP はまだファイルを開けません。アプリを再起動すると権限が適用されます。</string>
+    <string name="settings_all_files_title">すべてのファイルへのアクセス</string>
+    <string name="settings_file_access_legacy_title">ファイルへのアクセス</string>
+    <string name="settings_all_files_granted">許可済み: タグはファイルに直接書き込まれます</string>
+    <string name="settings_all_files_missing">未許可: タップしてファイル内のタグ編集を許可</string>
+    <string name="settings_file_diag_title">ファイルアクセスの診断</string>
+    <string name="settings_file_diag_sub">SonoraKMP が音楽ファイルにどうアクセスしているかを確認</string>
+    <string name="onboarding_permission_all_files">すべてのファイルへのアクセス（任意）</string>
+    <string name="onboarding_permission_all_files_body">タグの編集や、ファイルの名前変更・削除をその場で行えます。</string>
+    <string name="diag_intro">これらのチェックはファイルを開くだけで、何も書き込みません。</string>
+    <string name="diag_system">システム</string>
+    <string name="diag_api">Android API レベル: %1$d</string>
+    <string name="diag_all_files">すべてのファイルへのアクセス: %1$s</string>
+    <string name="diag_legacy_write">書き込み権限: %1$s</string>
+    <string name="diag_legacy_storage">レガシーストレージ: %1$s</string>
+    <string name="diag_audio">音楽の権限: %1$s</string>
+    <string name="diag_granted">許可済み</string>
+    <string name="diag_not_granted">未許可</string>
+    <string name="diag_ok">OK</string>
+    <string name="diag_failed">失敗</string>
+    <string name="diag_volumes">ストレージ</string>
+    <string name="diag_volume_line">%1$s（%2$s）: 読み取り %3$s、書き込み %4$s</string>
+    <string name="diag_trees">選択したフォルダ</string>
+    <string name="diag_tree_line">%1$s: 読み取り %2$s、書き込み %3$s</string>
+    <string name="diag_no_trees">選択したフォルダはありません</string>
+    <string name="diag_upgrade">このフォルダでの編集を許可</string>
+    <string name="diag_song">曲をテスト</string>
+    <string name="diag_song_current">再生中の曲を使う</string>
+    <string name="diag_song_search">ライブラリを検索</string>
+    <string name="diag_song_none">曲を選ぶと、読み書きの方法が表示されます。</string>
+    <string name="diag_path">パス: %1$s</string>
+    <string name="diag_format">形式: %1$s</string>
+    <string name="diag_read_route">読み取り: %1$s</string>
+    <string name="diag_write_route">書き込み: %1$s</string>
+    <string name="diag_probes">プローブ</string>
+    <string name="diag_copy">レポートをコピー</string>
+    <string name="diag_copied">レポートをコピーしました</string>
+    <string name="diag_retest">もう一度テスト</string>
+    <string name="diag_channel_file">ファイルに直接</string>
+    <string name="diag_channel_tree">選択したフォルダ</string>
+    <string name="diag_channel_media">メディアライブラリ</string>
+    <string name="diag_needs">%1$s が必要</string>
+    <string name="diag_needs_fallback">%1$s が必要（または変更ごとの書き込み確認）</string>
+    <string name="diag_grant_all_files">すべてのファイルへのアクセス</string>
+    <string name="diag_grant_restart">再起動</string>
+    <string name="diag_grant_legacy">書き込み権限</string>
+    <string name="diag_grant_tree">フォルダの選択</string>
+    <string name="diag_grant_media">書き込みの確認</string>
+    <string name="diag_blocked">ブロック: %1$s</string>
+    <string name="diag_format_unknown">未検出</string>
+    <string name="batch_tag_access_hint">「すべてのファイルへのアクセス」を許可すると直接編集できます。許可しない場合、Android がファイルごとに承認を求めます。</string>
+    <plurals name="batch_tag_skip_unsupported">
+        <item quantity="other">%1$d 曲は編集できません: 未対応の形式（%2$s）</item>
+    </plurals>
+    <plurals name="batch_tag_skip_missing">
+        <item quantity="other">%1$d 曲は編集できません: ファイルが見つかりません</item>
+    </plurals>
+    <plurals name="batch_tag_skip_unreadable">
+        <item quantity="other">%1$d 曲は編集できません: タグを読み取れません（%2$s）</item>
+    </plurals>
+    <plurals name="batch_tag_skip_io">
+        <item quantity="other">%1$d 曲は編集できません: ファイルを開けません（%2$s）</item>
+    </plurals>
+    <plurals name="batch_tag_skip_virtual">
+        <item quantity="other">%1$d 件の CUE トラックは単独で編集できません</item>
+    </plurals>
+    <plurals name="batch_tag_skip_repair">
+        <item quantity="other">%1$d 曲に未完了の修復があります（設定 › ライブラリ）</item>
+    </plurals>
+    <plurals name="batch_tag_needs_access">
+        <item quantity="other">%1$d 曲は、編集する前にファイルへのアクセスが必要です。</item>
+    </plurals>
+    <plurals name="batch_tag_media_prompt">
+        <item quantity="other">%1$d 曲は、書き込み時に承認を求めます。</item>
+    </plurals>
+</resources>

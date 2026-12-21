@@ -95,7 +95,7 @@ val appModule = module {
 
     // Batch album lookup (D-118): live run and review list for the screens, fed by AlbumLookupWorker.
     single { AlbumLookupController(androidContext(), get(), get()) }
-    single { AlbumBatchApplier(androidContext(), get(), get(), get(), get()) }
+    single { AlbumBatchApplier(androidContext(), get(), get(), get(), get(), getOrNull()) }
 
     // Device sync (DSYNC-01..13)
     single { DeviceSyncDiscovery(androidContext()) }

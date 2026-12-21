@@ -10,8 +10,6 @@ import org.jaudiotagger.audio.AudioFileIO
 import org.jaudiotagger.tag.FieldKey
 import java.io.File
 import java.io.RandomAccessFile
-import java.util.logging.Level
-import java.util.logging.Logger
 
 /**
  * LIB-24 sidecar lookup: `<path-no-ext>.lrc` else `.txt`, letter case ignored ([SidecarNames]). Uses java.io.File — on API 30+
@@ -21,7 +19,7 @@ import java.util.logging.Logger
  */
 object LyricsLocator {
     init {
-        try { Logger.getLogger("org.jaudiotagger").level = Level.OFF } catch (_: Throwable) {}
+        Jaudiotagger.configure()
     }
 
     /**

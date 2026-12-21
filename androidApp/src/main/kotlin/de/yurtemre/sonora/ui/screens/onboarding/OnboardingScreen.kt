@@ -1,5 +1,9 @@
 package de.yurtemre.sonora.ui.screens.onboarding
 
+import android.os.Build
+import androidx.compose.ui.platform.testTag
+import de.yurtemre.sonora.permissions.StorageAccessRationale
+import de.yurtemre.sonora.permissions.rememberStorageAccess
 import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -34,6 +38,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
@@ -102,6 +107,9 @@ fun OnboardingScreen(onFinished: (message: String) -> Unit) {
     var audioGranted by remember { mutableStateOf(MediaPermissions.hasAudio(context)) }
     var notificationsGranted by remember { mutableStateOf(MediaPermissions.hasNotifications(context)) }
     var finishing by remember { mutableStateOf(false) }
+    // D-121: All files access is optional here (tag editing, rename, delete); it never blocks onboarding.
+    val allFiles = rememberStorageAccess()
+    StorageAccessRationale(allFiles, title = R.string.file_access_rationale_title, body = R.string.file_access_rationale_body)
 
     LifecycleResumeEffect(Unit) {
         audioGranted = MediaPermissions.hasAudio(context)
@@ -217,6 +225,8 @@ fun OnboardingScreen(onFinished: (message: String) -> Unit) {
                                 },
                                 onOpenSettings = { MediaPermissions.openAppSettings(context) },
                                 showSettings = notificationsAsked && !audioGranted,
+                                allFilesGranted = if (Build.VERSION.SDK_INT >= 30) allFiles.granted else null,
+                                onRequestAllFiles = { allFiles.request() },
                             )
                             else -> FolderPage(folderPath, folderError, onPick = { treeLauncher.launch(null) })
                         }
@@ -297,6 +307,8 @@ private fun PermissionsPage(
     onRequest: () -> Unit,
     onOpenSettings: () -> Unit,
     showSettings: Boolean,
+    allFilesGranted: Boolean? = null,
+    onRequestAllFiles: () -> Unit = {},
 ) {
     PageTitle(stringResource(R.string.onboarding_permissions_title), stringResource(R.string.onboarding_permissions_body))
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
@@ -313,6 +325,19 @@ private fun PermissionsPage(
                 stringResource(R.string.onboarding_permission_notifications_body),
                 notificationsGranted,
             )
+            if (allFilesGranted != null) {
+                PermissionRow(
+                    Icons.Rounded.FolderOpen,
+                    stringResource(R.string.onboarding_permission_all_files),
+                    stringResource(R.string.onboarding_permission_all_files_body),
+                    allFilesGranted,
+                )
+            }
+        }
+    }
+    if (allFilesGranted == false && audioGranted) {
+        OutlinedButton(onClick = onRequestAllFiles, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("onboarding_all_files")) {
+            Text(stringResource(R.string.file_access_allow_all))
         }
     }
     if (!(audioGranted && notificationsGranted)) {

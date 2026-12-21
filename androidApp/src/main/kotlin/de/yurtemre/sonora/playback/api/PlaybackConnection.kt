@@ -107,6 +107,29 @@ interface PlaybackConnection {
     fun setAbLoopB(positionMs: Long? = null) {}
     fun setAbLoopRange(startMs: Long, endMs: Long) {}
     fun clearAbLoop() {}
+
+    /**
+     * D-121: called right before a tag write rewrites [songId]'s file in place. When that song is the loaded one, it
+     * is paused and the player is stopped (its file closed, so the truncate-and-write can't feed the decoder half a
+     * file) and the returned hold says how to bring it back; otherwise nothing happens and null comes back.
+     */
+    suspend fun releaseForFileWrite(songId: Long): FileWriteHold? = null
+
+    /** Prepares the song released by [releaseForFileWrite] again at its position, playing if it was. */
+    fun resumeAfterFileWrite(hold: FileWriteHold) {}
+}
+
+/** What [PlaybackConnection.releaseForFileWrite] stopped: the position and whether it was playing. */
+data class FileWriteHold(val positionMs: Long, val playWhenReady: Boolean)
+
+/** Runs [block] (a tag write to [songId]'s file) with that song released from the player, then re-prepares it. */
+suspend fun <T> PlaybackConnection?.whileFileReleased(songId: Long, block: suspend () -> T): T {
+    val hold = this?.let { runCatching { it.releaseForFileWrite(songId) }.getOrNull() }
+    try {
+        return block()
+    } finally {
+        if (hold != null) runCatching { this?.resumeAfterFileWrite(hold) }
+    }
 }
 
 /** A queue with its position, as [PlaybackConnection.queueSnapshot] returns it. */

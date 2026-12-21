@@ -102,6 +102,8 @@ class SonoraApplication : Application(), SingletonImageLoader.Factory {
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             LegacyListenBrainzCleanup(filesDir, settings).run()
         }
+        // jaudiotagger in Android mode before any tag is read or written (D-121).
+        de.yurtemre.sonora.shared.scan.Jaudiotagger.configure()
         // A tag write cut off by a crash or process death: put the original file back from its journaled backup (D-118).
         // Tag writes wait for it; files it can't settle by itself show up in Settings › Library.
         de.yurtemre.sonora.platform.TagFileAccess.startRecovery(this, CoroutineScope(SupervisorJob() + Dispatchers.IO))

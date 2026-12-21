@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- D-121: file access for tag editing (All files access first), the editors' messages and the diagnostics screen. -->
+<resources>
+    <string name="tag_problem_no_access">SonoraKMP can’t open this file yet. Allow All files access to edit its tags.</string>
+    <string name="tag_problem_no_access_legacy">SonoraKMP can’t open this file yet. Allow file access to edit its tags.</string>
+    <string name="tag_problem_no_access_detail">SonoraKMP isn’t allowed to open this file: %1$s</string>
+    <string name="tag_problem_folder">Android only lets SonoraKMP change this file through its folder. Choose the folder to allow editing.</string>
+    <string name="tag_problem_media_prompt">Android asks you to allow this change when you save.</string>
+    <string name="tag_problem_media_fallback">Without All files access, Android asks you to allow each change. Allow it once to edit tags directly.</string>
+    <string name="tag_problem_restart">All files access is on, but Android hasn’t applied it to SonoraKMP yet. Restart the app to finish.</string>
+    <string name="tag_problem_unsupported">This format (%1$s) can’t be edited.</string>
+    <string name="tag_problem_missing">This file is missing. It may have been moved or deleted.</string>
+    <string name="tag_problem_io">Couldn’t access the file: %1$s</string>
+    <string name="tag_problem_unreadable">Couldn’t read this file’s tags, so it can’t be edited safely: %1$s</string>
+    <string name="tag_problem_damaged">This file is damaged (a part of it fails its checksum), so SonoraKMP won’t change it.</string>
+    <string name="tag_problem_changed">The file changed while you were editing it, so nothing was written. Try again.</string>
+    <string name="tag_problem_virtual">This track comes from a CUE sheet and lives inside another file, so its tags can’t be edited here.</string>
+    <string name="file_access_allow_all">Allow All files access</string>
+    <string name="file_access_pick_folder">Choose folder</string>
+    <string name="file_access_restart">Restart SonoraKMP</string>
+    <string name="file_access_allow_change">Allow this change</string>
+    <string name="file_access_rationale_title">Edit your music files</string>
+    <string name="file_access_rationale_body">To read and write tags right in your music files, SonoraKMP needs All files access. It only changes the files you edit, and nothing leaves your device. Without it, Android asks you to approve every change, and some files can’t be edited.</string>
+    <string name="file_access_restart_title">Restart to apply</string>
+    <string name="file_access_restart_body">Android shows All files access as on, but SonoraKMP still can’t open the file. Restarting the app applies the permission.</string>
+    <string name="settings_all_files_title">All files access</string>
+    <string name="settings_file_access_legacy_title">File access</string>
+    <string name="settings_all_files_granted">Granted: tags are written straight to your files</string>
+    <string name="settings_all_files_missing">Not granted: tap to allow editing tags in place</string>
+    <string name="settings_file_diag_title">File access diagnostics</string>
+    <string name="settings_file_diag_sub">See how SonoraKMP reaches your music files</string>
+    <string name="onboarding_permission_all_files">All files access (optional)</string>
+    <string name="onboarding_permission_all_files_body">Lets you edit tags and rename or delete files right where they are.</string>
+    <string name="diag_intro">These checks only open files; nothing is written.</string>
+    <string name="diag_system">System</string>
+    <string name="diag_api">Android API level: %1$d</string>
+    <string name="diag_all_files">All files access: %1$s</string>
+    <string name="diag_legacy_write">Write permission: %1$s</string>
+    <string name="diag_legacy_storage">Legacy storage: %1$s</string>
+    <string name="diag_audio">Music permission: %1$s</string>
+    <string name="diag_granted">granted</string>
+    <string name="diag_not_granted">not granted</string>
+    <string name="diag_ok">OK</string>
+    <string name="diag_failed">failed</string>
+    <string name="diag_volumes">Storage volumes</string>
+    <string name="diag_volume_line">%1$s (%2$s): read %3$s, write %4$s</string>
+    <string name="diag_trees">Folders you picked</string>
+    <string name="diag_tree_line">%1$s: read %2$s, write %3$s</string>
+    <string name="diag_no_trees">No picked folders</string>
+    <string name="diag_upgrade">Allow editing in this folder</string>
+    <string name="diag_song">Test a song</string>
+    <string name="diag_song_current">Use current song</string>
+    <string name="diag_song_search">Search your library</string>
+    <string name="diag_song_none">Pick a song to see how it is read and written.</string>
+    <string name="diag_path">Path: %1$s</string>
+    <string name="diag_format">Format: %1$s</string>
+    <string name="diag_read_route">Read: %1$s</string>
+    <string name="diag_write_route">Write: %1$s</string>
+    <string name="diag_probes">Probes</string>
+    <string name="diag_copy">Copy report</string>
+    <string name="diag_copied">Report copied</string>
+    <string name="diag_retest">Test again</string>
+    <string name="diag_channel_file">the file itself</string>
+    <string name="diag_channel_tree">picked folder</string>
+    <string name="diag_channel_media">media library</string>
+    <string name="diag_needs">needs %1$s</string>
+    <string name="diag_needs_fallback">needs %1$s (or a write prompt per change)</string>
+    <string name="diag_grant_all_files">All files access</string>
+    <string name="diag_grant_restart">a restart</string>
+    <string name="diag_grant_legacy">the write permission</string>
+    <string name="diag_grant_tree">a folder pick</string>
+    <string name="diag_grant_media">a write prompt</string>
+    <string name="diag_blocked">blocked: %1$s</string>
+    <string name="diag_format_unknown">not detected</string>
+    <string name="batch_tag_access_hint">Allow All files access to edit them directly, or Android asks you to approve each file.</string>
+    <plurals name="batch_tag_skip_unsupported">
+        <item quantity="one">%1$d song can’t be edited: format not supported (%2$s)</item>
+        <item quantity="other">%1$d songs can’t be edited: format not supported (%2$s)</item>
+    </plurals>
+    <plurals name="batch_tag_skip_missing">
+        <item quantity="one">%1$d song can’t be edited: the file is missing</item>
+        <item quantity="other">%1$d songs can’t be edited: the files are missing</item>
+    </plurals>
+    <plurals name="batch_tag_skip_unreadable">
+        <item quantity="one">%1$d song can’t be edited: its tags couldn’t be read (%2$s)</item>
+        <item quantity="other">%1$d songs can’t be edited: their tags couldn’t be read (%2$s)</item>
+    </plurals>
+    <plurals name="batch_tag_skip_io">
+        <item quantity="one">%1$d song can’t be edited: the file couldn’t be opened (%2$s)</item>
+        <item quantity="other">%1$d songs can’t be edited: the files couldn’t be opened (%2$s)</item>
+    </plurals>
+    <plurals name="batch_tag_skip_virtual">
+        <item quantity="one">%1$d CUE track can’t be edited on its own</item>
+        <item quantity="other">%1$d CUE tracks can’t be edited on their own</item>
+    </plurals>
+    <plurals name="batch_tag_skip_repair">
+        <item quantity="one">%1$d song has an unfinished repair (Settings › Library)</item>
+        <item quantity="other">%1$d songs have an unfinished repair (Settings › Library)</item>
+    </plurals>
+    <plurals name="batch_tag_needs_access">
+        <item quantity="one">%1$d song needs file access before it can be edited.</item>
+        <item quantity="other">%1$d songs need file access before they can be edited.</item>
+    </plurals>
+    <plurals name="batch_tag_media_prompt">
+        <item quantity="one">%1$d song will ask for your approval when written.</item>
+        <item quantity="other">%1$d songs will ask for your approval when written.</item>
+    </plurals>
+</resources>

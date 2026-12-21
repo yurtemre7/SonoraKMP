@@ -5,6 +5,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountBox
 import androidx.compose.material.icons.outlined.Analytics
+import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material.icons.rounded.Album
@@ -55,6 +56,7 @@ import de.yurtemre.sonora.ui.navigation.LedgerDuplicates
 import de.yurtemre.sonora.ui.navigation.SettingsAlbumLookup
 import de.yurtemre.sonora.ui.navigation.SettingsFormatting
 import de.yurtemre.sonora.ui.navigation.SettingsOnline
+import de.yurtemre.sonora.ui.navigation.SettingsFileAccess
 import de.yurtemre.sonora.ui.navigation.SettingsTrash
 import de.yurtemre.sonora.ui.navigation.Stats
 import de.yurtemre.sonora.shared.platform.TreeUriPaths
@@ -288,6 +290,15 @@ fun SettingsLibraryRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {}) 
             )
         }
         item(key = "tag_repair") { TagRepairRow(snackbar) }
+        // D-121: All files access is how tags are written; its state, a grant button and the diagnostics page.
+        item(key = "all_files_access") { FileAccessRow() }
+        item(key = "file_access_diag") {
+            SettingsRow(
+                stringResource(R.string.settings_file_diag_title), icon = Icons.Rounded.BugReport,
+                subtitle = stringResource(R.string.settings_file_diag_sub), chevron = true,
+                onClick = { onNavigate(SettingsFileAccess) },
+            )
+        }
         item(key = "trash") {
             SettingsRow(
                 stringResource(R.string.fileops_trash_title), icon = Icons.Rounded.RestoreFromTrash,
