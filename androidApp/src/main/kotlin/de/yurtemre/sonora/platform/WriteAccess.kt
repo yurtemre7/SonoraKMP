@@ -236,7 +236,8 @@ class FileTarget(override val path: String) : TagTarget {
     override fun openRead(): InputStream = FileInputStream(file)
     override fun openReadWrite(): OpenedFile {
         val pfd = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_WRITE)
-        return OpenedFile(FileOutputStream(pfd.fileDescriptor).channel, pfd)
+        // A FileOutputStream channel can't read; the changed-file check reads through a FileInputStream on the same fd.
+        return OpenedFile(FileOutputStream(pfd.fileDescriptor).channel, pfd, reader = FileInputStream(pfd.fileDescriptor).channel)
     }
     override fun lastModified(): Long? = runCatching { file.lastModified() }.getOrNull()?.takeIf { it > 0 }
     override fun certainlyGone(): Boolean = !file.exists() && file.parentFile?.let { it.isDirectory && it.canRead() } == true
@@ -248,7 +249,8 @@ class ContentTarget(private val context: Context, private val uri: Uri, override
     override fun openRead(): InputStream = context.contentResolver.openInputStream(uri) ?: throw FileNotFoundException("$uri: no stream")
     override fun openReadWrite(): OpenedFile {
         val pfd = context.contentResolver.openFileDescriptor(uri, "rw") ?: throw FileNotFoundException("$uri: no descriptor")
-        return OpenedFile(FileOutputStream(pfd.fileDescriptor).channel, pfd)
+        // A FileOutputStream channel can't read; the changed-file check reads through a FileInputStream on the same fd.
+        return OpenedFile(FileOutputStream(pfd.fileDescriptor).channel, pfd, reader = FileInputStream(pfd.fileDescriptor).channel)
     }
     override fun lastModified(): Long? = runCatching { File(path).lastModified() }.getOrNull()?.takeIf { it > 0 }
     override fun certainlyGone(): Boolean {

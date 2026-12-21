@@ -7,8 +7,12 @@ import java.io.InputStream
 import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
 
-/** A file opened "rw" (no truncate, no create) through some channel; [close] releases the channel's descriptor too. */
-class OpenedFile(val channel: FileChannel, private val release: Closeable? = null) : Closeable {
+/**
+ * A file opened "rw" (no truncate, no create) through some channel; [close] releases the channel's descriptor too.
+ * [reader] reads the same open file: a channel made from a descriptor through `FileOutputStream` can't read, so such
+ * targets pass a `FileInputStream` channel over the same descriptor (closed with it through [release]).
+ */
+class OpenedFile(val channel: FileChannel, private val release: Closeable? = null, val reader: FileChannel = channel) : Closeable {
     override fun close() {
         try { channel.close() } finally { release?.close() }
     }
@@ -95,7 +99,7 @@ object TagWriteEngine {
         target.openReadWrite().use { f ->
             val ch = f.channel
             if (expectSha256 != null) {
-                val now = TagWriteJournalStore.digest(channelInput(ch)).sha256
+                val now = TagWriteJournalStore.digest(channelInput(f.reader)).sha256
                 if (now != expectSha256) throw TagFileChangedException("${target.path} changed since it was read")
             }
             onOpened()

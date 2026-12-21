@@ -112,6 +112,30 @@ class TagWriteEngineTest {
         assertTrue(journal.pending().isEmpty())
     }
 
+    /** Like the app's descriptor targets: the write channel comes from a FileOutputStream and can't read. */
+    private class DescriptorTarget(private val f: File) : TagTarget {
+        override val id: String get() = "file://${f.path}"
+        override val path: String get() = f.path
+        override fun openRead(): InputStream = f.inputStream()
+        override fun openReadWrite(): OpenedFile {
+            val raf = java.io.RandomAccessFile(f, "rw")
+            return OpenedFile(java.io.FileOutputStream(raf.fd).channel, raf, reader = java.io.FileInputStream(raf.fd).channel)
+        }
+        override fun lastModified(): Long? = f.lastModified()
+        override fun certainlyGone(): Boolean = !f.exists()
+    }
+
+    @Test fun aWriteOnlyDescriptorChannelIsCheckedThroughItsReader() {
+        val (target, original, edited) = originalAndEdit(120_000, 80_000)
+        TagWriteEngine.write(DescriptorTarget(target), original, edited, journal)
+        assertContentEquals(edited.readBytes(), target.readBytes())
+        // And a change is still caught through the reader.
+        val (t2, o2, e2) = originalAndEdit(50_000, 40_000)
+        t2.writeBytes(bytes(50_000, 9))
+        assertFailsWith<TagFileChangedException> { TagWriteEngine.write(DescriptorTarget(t2), o2, e2, journal) }
+        assertTrue(journal.pending().isEmpty())
+    }
+
     @Test fun shorterOutputLeavesNoTrailingBytes() {
         val (target, original, edited) = originalAndEdit(200_000, 150_000)
         TagWriteEngine.write(PlainFileTarget(target), original, edited, journal)
