@@ -64,6 +64,44 @@ class LibraryFilterTest {
         assertTrue(f.hiddenByNomedia("/storage/emulated/0/Music/x/a.mp3", setOf("$root/x"), root))
     }
 
+    @Test fun preparedCheckerMatchesOneShotCalls() {
+        val f = LibraryFilter(excludedFolders = listOf("/sdcard/Ringtones"), minDurationMs = 15_000)
+        val root = "/storage/emulated/0/Music"
+        val dirs = setOf(root, "/storage/emulated/0/Music/Podcasts", "/sdcard/Music/Hidden")
+        val check = f.prepare(dirs, root)
+        val paths = listOf(
+            "/storage/emulated/0/Music/a.mp3", // .nomedia at the root itself is ignored
+            "/storage/emulated/0/Music/Podcasts/ep1.mp3", // exact .nomedia dir
+            "/storage/emulated/0/Music/Podcasts/Show/ep1.mp3", // nested below it
+            "/storage/emulated/0/Music/Podcasts2/ep1.mp3", // sibling-prefix trap
+            "/storage/self/primary/music/hidden/x.mp3", // alias + case folded onto the .nomedia dir
+            "/storage/emulated/0/Ringtones/r.mp3", // excluded folder
+            "/storage/emulated/0/Ringtones2/r.mp3", // excluded sibling-prefix trap
+            "/elsewhere/Podcasts/ep1.mp3", // outside the root: .nomedia above root never counts
+        )
+        for (path in paths) {
+            assertEquals(f.hiddenByNomedia(path, dirs, root), check.hiddenByNomedia(path), path)
+            assertEquals(f.inExcludedFolder(path), check.inExcludedFolder(path), path)
+            assertEquals(
+                f.inExcludedFolder(path) || f.hiddenByNomedia(path, dirs, root),
+                check.dropsPath(path), path,
+            )
+            for (ms in listOf(0L, 5_000L, 200_000L)) {
+                assertEquals(f.accepts(path, ms, dirs, root), check.accepts(path, ms), "$path $ms")
+            }
+        }
+        assertTrue(check.hiddenByNomedia("/storage/emulated/0/Music/Podcasts/Show/ep1.mp3"))
+        assertFalse(check.hiddenByNomedia("/storage/emulated/0/Music/Podcasts2/ep1.mp3"))
+        assertTrue(check.dropsPath("/storage/emulated/0/ringtones/r.mp3"))
+        assertFalse(check.dropsPath("/storage/emulated/0/Music/a.mp3"))
+    }
+
+    @Test fun preparedCheckerWithNomediaOffHidesNothing() {
+        val check = LibraryFilter(honourNomedia = false).prepare(setOf("/m/p"), "/m")
+        assertFalse(check.hiddenByNomedia("/m/p/a.mp3"))
+        assertTrue(check.accepts("/m/p/a.mp3", 200_000))
+    }
+
     @Test fun applyCombinesAllRules() {
         val f = LibraryFilter(excludedFolders = listOf("/m/ringtones"), minDurationMs = 15_000)
         val songs = listOf(

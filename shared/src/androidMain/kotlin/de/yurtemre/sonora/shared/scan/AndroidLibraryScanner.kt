@@ -111,7 +111,8 @@ class AndroidLibraryScanner(
         // library while their stats rows stay (relinked by path if the folder is included again).
         val rows = existing?.let { all ->
             val noMedia = if (filter.honourNomedia) noMediaDirsOf(all.map { it.filePath }, root) else emptySet()
-            all.filter { filter.accepts(it.filePath, it.durationMs, noMedia, root) }
+            val check = filter.prepare(noMedia, root)
+            all.filter { check.accepts(it.filePath, it.durationMs) }
         }
 
         if (!rows.isNullOrEmpty()) {
