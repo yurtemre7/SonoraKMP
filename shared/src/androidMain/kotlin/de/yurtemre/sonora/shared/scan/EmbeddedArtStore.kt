@@ -7,24 +7,33 @@ import java.security.MessageDigest
  * File layout and replace rules of `filesDir/embedded_art` (covers of directory-scanned songs), pure `java.io`
  * so it is host-testable. Same idea as [ArtworkStore]: the file name changes whenever the picture changes.
  *
- * A picture is stored as `<songId>.<stamp>.jpg`, the stamp being a hash of the picture bytes, so identical bytes
- * map to the same path (no rewrite, no churn) and a new picture gets a new path that the database row, Coil and
- * every `remember(path)` pick up. Writes go to a temp file that is renamed into place, so a half-written file is
- * never served. Nothing is deleted at write time: [prune] runs after a sync has committed and, for every file no
- * song row references, leaves an `.orphan` marker; the file goes [SUPERSEDED_MS] later (queued items, the
- * notification and the widget may still point at it), and is kept for good if a row references it again. The legacy unversioned `<songId>.jpg` keeps working for as long as a
- * song row points at it, and is replaced and pruned like any superseded file once the picture is re-read.
+ * A picture is stored as `<stamp>.jpg`, the stamp being a hash of the picture bytes, so identical bytes map to
+ * the same path (no rewrite, no churn) — tracks of an album sharing one cover share one stored file — and a new
+ * picture gets a new path that the database row, Coil and every `remember(path)` pick up. Writes go to a temp
+ * file that is renamed into place, so a half-written file is never served. Nothing is deleted at write time:
+ * [prune] runs after a sync has committed and, for every file no song row references, leaves an `.orphan` marker;
+ * the file goes [SUPERSEDED_MS] later (queued items, the notification and the widget may still point at it), and
+ * is kept for good if a row references it again — a shared cover therefore survives while any track still points
+ * at it. The legacy per-song `<songId>.jpg` / `<songId>.<stamp>.jpg` names keep working for as long as a song row
+ * points at them, and are replaced and pruned like any superseded file once the picture is re-read.
  */
 class EmbeddedArtStore(val dir: File) {
 
-    /** Stores [bytes] for [songId] and returns the path, or null when it can't be written. */
+    /**
+     * Stores [bytes] and returns the path, or null when it can't be written. The file is keyed by the picture
+     * stamp alone, so every song with the same cover points at the one stored file and repeat writes are a
+     * hash + stat. [songId] only names the temp file and the collision fallback below.
+     */
     fun write(songId: Long, bytes: ByteArray): String? {
         if (bytes.isEmpty()) return null
         return try {
             dir.mkdirs()
-            val target = File(dir, "$songId.${stamp(bytes)}.jpg")
+            val stamp = stamp(bytes)
+            val shared = File(dir, "$stamp.jpg")
+            // A same-stamp file of a different size is a stamp collision (or corruption): never clobber a file
+            // other rows may reference — fall back to this song's own versioned name.
+            val target = if (shared.isFile && shared.length() != bytes.size.toLong()) File(dir, "$songId.$stamp.jpg") else shared
             if (target.isFile && target.length() == bytes.size.toLong()) return target.absolutePath
-            // createTempFile needs a prefix of 3+ chars, which a short song id is not.
             val tmp = File(dir, "$songId.${System.nanoTime().toString(36)}.tmp")
             try {
                 tmp.writeBytes(bytes)
@@ -40,13 +49,17 @@ class EmbeddedArtStore(val dir: File) {
     }
 
     /**
-     * Copies the file at [path] from song [oldId] to [newId] (the scanner reassigned the id) and returns the new
-     * path, or null when it can't be copied. The source stays: until the new row is committed the old one is still
-     * the one in the database; afterwards [prune] retires it like any unreferenced file.
+     * The cover path for a song whose id changed from [oldId] to [newId] (the scanner reassigned it), or null
+     * when it can't be carried over. A stamp-keyed shared cover needs no copy and keeps its path; a legacy
+     * per-song file is copied to the new id's name. The source stays: until the new row is committed the old one
+     * is still the one in the database; afterwards [prune] retires it like any unreferenced file.
      */
     fun reassign(path: String, oldId: Long, newId: Long): String? {
         val src = File(path)
-        if (src.parentFile != dir || !src.name.startsWith("$oldId.") || !src.isFile) return null
+        if (src.parentFile != dir || !src.isFile) return null
+        // A stamp-keyed cover is shared and id-independent: the row keeps pointing at the same file.
+        if (SHARED_REGEX.matches(src.name)) return src.absolutePath
+        if (!src.name.startsWith("$oldId.")) return null
         val dst = File(dir, "$newId." + src.name.removePrefix("$oldId."))
         return try {
             if (!dst.isFile || dst.length() != src.length()) {
@@ -96,8 +109,11 @@ class EmbeddedArtStore(val dir: File) {
         const val SUPERSEDED_MS = 24 * 60 * 60_000L
         private const val ORPHAN_SUFFIX = ".orphan"
 
-        /** `<id>.jpg` (legacy), `<id>.<stamp>.jpg` and `<id>.<random>.tmp`. */
-        private val NAME_REGEX = Regex("""^(\d+)(\.[0-9a-zA-Z_-]+)?\.(jpg|tmp)$""")
+        /** A shared stamp-keyed cover: `<stamp>.jpg`. */
+        private val SHARED_REGEX = Regex("""^[0-9a-f]{16}\.jpg$""")
+
+        /** `<stamp>.jpg` (shared), `<id>.jpg` (legacy), `<id>.<stamp>.jpg` and `<id>.<random>.tmp`. */
+        private val NAME_REGEX = Regex("""^(\d+|[0-9a-f]{16})(\.[0-9a-zA-Z_-]+)?\.(jpg|tmp)$""")
 
         /** 16 hex chars of the SHA-256 of [bytes]. */
         fun stamp(bytes: ByteArray): String =

@@ -20,7 +20,7 @@ class EmbeddedArtStoreTest {
 
     @Test fun writeUsesAVersionedNameAndKeepsTheBytes() {
         val path = store.write(7, "one".toByteArray())!!
-        assertTrue(Regex("""7\.[0-9a-f]{16}\.jpg""").matches(File(path).name))
+        assertTrue(Regex("""[0-9a-f]{16}\.jpg""").matches(File(path).name))
         assertEquals("one", File(path).readText())
         assertEquals(listOf<String>(), root.list()!!.filter { it.endsWith(".tmp") })
     }
@@ -34,8 +34,35 @@ class EmbeddedArtStoreTest {
         assertEquals("two", File(b).readText())
     }
 
-    @Test fun differentSongsNeverShareAFile() {
-        assertNotEquals(store.write(1, "x".toByteArray()), store.write(2, "x".toByteArray()))
+    @Test fun songsWithTheSameCoverShareOneFile() {
+        val a = store.write(1, "x".toByteArray())!!
+        assertEquals(a, store.write(2, "x".toByteArray()))
+        assertEquals(listOf(File(a).name), root.list()!!.toList()) // one stored file for both tracks
+        val b = store.write(3, "y".toByteArray())!!
+        assertNotEquals(a, b)
+        assertEquals(2, root.list()!!.size)
+    }
+
+    @Test fun sharedCoverSurvivesPruneWhileAnySongReferencesIt() {
+        val shared = store.write(1, "x".toByteArray())!!
+        store.write(2, "x".toByteArray())
+        // Song 1 left the library; song 2 still references the shared file.
+        store.prune(setOf(shared))
+        assertTrue(File(shared).exists() && !orphanMarker(File(shared)).exists())
+        store.prune(emptySet()) // now unreferenced: grace, then deletion like any other file
+        assertTrue(File(shared).exists() && orphanMarker(File(shared)).exists())
+        old(orphanMarker(File(shared)), day + 1000)
+        store.prune(emptySet())
+        assertFalse(File(shared).exists())
+    }
+
+    @Test fun stampCollisionFallsBackToAPerSongFileWithoutClobbering() {
+        val bytes = "cover".toByteArray()
+        val clash = File(root, "${EmbeddedArtStore.stamp(bytes)}.jpg").also { it.writeText("someone else's longer cover") }
+        val path = store.write(7, bytes)!!
+        assertEquals("7.${EmbeddedArtStore.stamp(bytes)}.jpg", File(path).name)
+        assertEquals("cover", File(path).readText())
+        assertEquals("someone else's longer cover", clash.readText()) // shared file untouched
     }
 
     @Test fun emptyPictureIsNotWritten() {
@@ -108,15 +135,23 @@ class EmbeddedArtStoreTest {
         assertTrue(freshTmp.exists())
     }
 
-    @Test fun reassignCopiesTheFileAndKeepsTheSource() {
+    @Test fun reassignKeepsASharedCoverAtTheSamePath() {
         val path = store.write(10, "a".toByteArray())!!
-        val moved = store.reassign(path, 10, 11)!!
-        assertEquals(File(path).name.replaceFirst("10.", "11."), File(moved).name)
-        assertTrue(File(path).exists())
+        assertEquals(path, store.reassign(path, 10, 11)) // stamp-keyed: id-independent, no copy
+        assertEquals(listOf(File(path).name), root.list()!!.toList())
+        store.prune(setOf(path))
+        assertTrue(File(path).exists() && !orphanMarker(File(path)).exists())
+    }
+
+    @Test fun reassignCopiesALegacyPerSongFileAndKeepsTheSource() {
+        val legacy = File(root, "10.abc.jpg").also { it.writeText("a") }
+        val moved = store.reassign(legacy.absolutePath, 10, 11)!!
+        assertEquals("11.abc.jpg", File(moved).name)
+        assertTrue(legacy.exists())
         assertEquals("a", File(moved).readText())
         assertEquals(listOf<String>(), root.list()!!.filter { it.endsWith(".tmp") })
         store.prune(setOf(moved)) // after the commit the old id's file is retired through the grace
-        assertTrue(File(path).exists() && orphanMarker(File(path)).exists())
+        assertTrue(legacy.exists() && orphanMarker(legacy).exists())
         assertNull(store.reassign(File(root, "../elsewhere/10.jpg").path, 10, 12))
     }
 }

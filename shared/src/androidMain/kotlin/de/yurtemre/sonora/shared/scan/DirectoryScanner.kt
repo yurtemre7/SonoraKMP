@@ -23,7 +23,7 @@ class DirectoryScanner(
     /** Lyrics facts of the songs this scan parses are added here, so enrichment does not read them again. */
     val lyricsFlags: LyricsFlagCache = LyricsFlagCache(File(context.filesDir, LyricsFiles.FLAGS)),
 ) {
-    /** Covers of the songs found here: `embedded_art/<songId>.<stamp>.jpg`, a new name whenever the picture changes. */
+    /** Covers of the songs found here: `embedded_art/<stamp>.jpg`, shared by identical covers, a new name whenever the picture changes. */
     val artStore = EmbeddedArtStore(File(context.filesDir, "embedded_art"))
 
     private class Listing {
