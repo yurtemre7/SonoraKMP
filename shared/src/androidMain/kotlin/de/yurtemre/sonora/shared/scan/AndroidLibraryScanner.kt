@@ -76,12 +76,15 @@ class AndroidLibraryScanner(
      */
     @Volatile private var treeCache: Pair<String, List<TreeFile>>? = null
 
-    private fun sharedTreeFiles(treeUri: Uri?): List<TreeFile>? {
+    private fun sharedTreeFiles(treeUri: Uri?, filter: LibraryFilter): List<TreeFile>? {
         if (treeUri == null) return null
         val key = treeUri.toString()
         treeCache?.takeIf { it.first == key }?.let { return it.second }
         val files = ArrayList<TreeFile>()
-        val complete = TreeWalker.walk(resolver, treeUri) { files += it }
+        // Pruned like the directory walk: excluded/junk/`.nomedia` subtrees cost no IPC queries. The cached
+        // listing also feeds enrichment's sidecar index, which only serves songs that survived the filter,
+        // so nothing it needs is pruned away.
+        val complete = TreeWalker.walk(resolver, treeUri, DirectoryScanner.walkPrune(filter), filter.honourNomedia) { files += it }
         // A partial listing is good enough for this scan's merge but must not stand in for the sidecar index:
         // enrichment walks again instead, so a transient provider error can't drop SAF-only lyrics.
         if (complete) treeCache = key to files
@@ -135,7 +138,7 @@ class AndroidLibraryScanner(
             rows.orEmpty().maxOfOrNull { it.id } ?: 0L,
             cached.maxOfOrNull { it.id } ?: 0L,
         ) + 1
-        val dir = directoryScanner.scan(root, treeUri, cached, minNextId, treeFiles = runCatching { sharedTreeFiles(treeUri) }.getOrNull(), filter = filter, isActive = scanActive) ?: return null
+        val dir = directoryScanner.scan(root, treeUri, cached, minNextId, treeFiles = runCatching { sharedTreeFiles(treeUri, filter) }.getOrNull(), filter = filter, isActive = scanActive) ?: return null
         return ScanResult(dir.songs, null)
     }
 
@@ -149,7 +152,7 @@ class AndroidLibraryScanner(
         val known = indexed.songs.mapTo(HashSet()) { DirectoryScanner.pathKey(it.filePath) }
         val minNextId = maxOf(indexed.songs.maxOfOrNull { it.id } ?: 0L, cached.maxOfOrNull { it.id } ?: 0L) + 1
         val dir = runCatching {
-            directoryScanner.scan(root, treeUri, cached, minNextId, skipPaths = known, treeFiles = sharedTreeFiles(treeUri), filter = filter, isActive = isActive)
+            directoryScanner.scan(root, treeUri, cached, minNextId, skipPaths = known, treeFiles = sharedTreeFiles(treeUri, filter), filter = filter, isActive = isActive)
         }.getOrNull()
             ?: return indexed
         val extra = dir.songs.filter { DirectoryScanner.pathKey(it.filePath) !in known }

@@ -21,8 +21,19 @@ object TreeWalker {
         DocumentsContract.Document.COLUMN_SIZE,
     )
 
-    /** Returns false when part of the tree could not be listed (the files seen so far were still delivered). */
-    fun walk(resolver: ContentResolver, treeUri: Uri, onFile: (TreeFile) -> Unit): Boolean {
+    /**
+     * Returns false when part of the tree could not be listed (the files seen so far were still delivered).
+     * [pruneDir] (by filesystem path) keeps the walk out of a directory entirely — no IPC query for it or
+     * anything below — and [honourNomedia] drops a non-root directory holding a `.nomedia` file the same
+     * way. The tree root is always listed. Defaults prune nothing, as before.
+     */
+    fun walk(
+        resolver: ContentResolver,
+        treeUri: Uri,
+        pruneDir: (String) -> Boolean = { false },
+        honourNomedia: Boolean = false,
+        onFile: (TreeFile) -> Unit,
+    ): Boolean {
         var complete = true
         val rootDocId = try { DocumentsContract.getTreeDocumentId(treeUri) } catch (e: Exception) { return false }
         val stack = ArrayDeque<String>().apply { add(rootDocId) }
@@ -31,13 +42,25 @@ object TreeWalker {
             val children = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parent)
             try {
                 (resolver.query(children, PROJ, null, null, null) ?: run { complete = false; null })?.use { c ->
+                    // One directory's children are gathered first: a `.nomedia` among them hides the whole
+                    // directory, which is only known once the listing is complete.
+                    val dirs = ArrayList<String>()
+                    val files = ArrayList<TreeFile>()
+                    var noMedia = false
                     while (c.moveToNext()) {
                         val docId = c.getString(0) ?: continue
-                        if (c.getString(1) == DocumentsContract.Document.MIME_TYPE_DIR) { stack.add(docId); continue }
+                        if (c.getString(1) == DocumentsContract.Document.MIME_TYPE_DIR) { dirs += docId; continue }
                         val path = TreeUriPaths.docIdToPath(docId) ?: continue
-                        onFile(TreeFile(path, DocumentsContract.buildDocumentUriUsingTree(treeUri, docId),
-                            if (c.isNull(2)) 0L else c.getLong(2), if (c.isNull(3)) 0L else c.getLong(3)))
+                        if (path.substringAfterLast('/').equals(DirectoryScanner.NOMEDIA, ignoreCase = true)) noMedia = true
+                        files += TreeFile(path, DocumentsContract.buildDocumentUriUsingTree(treeUri, docId),
+                            if (c.isNull(2)) 0L else c.getLong(2), if (c.isNull(3)) 0L else c.getLong(3))
                     }
+                    if (honourNomedia && noMedia && parent != rootDocId) continue
+                    for (docId in dirs) {
+                        val path = TreeUriPaths.docIdToPath(docId)
+                        if (path == null || !pruneDir(path)) stack.add(docId)
+                    }
+                    files.forEach(onFile)
                 }
             } catch (e: Exception) { complete = false /* partial listing, like the original */ }
         }

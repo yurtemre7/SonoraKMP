@@ -2,6 +2,7 @@ package de.yurtemre.sonora.shared.scan
 
 import android.content.Context
 import android.net.Uri
+import android.os.Build
 import de.yurtemre.sonora.shared.devicesync.SyncPaths
 import de.yurtemre.sonora.shared.library.LibraryFilter
 import de.yurtemre.sonora.shared.library.Placeholders
@@ -81,12 +82,13 @@ class DirectoryScanner(
         if (treeUri != null) {
             val add = { f: TreeFile -> classify(listing, f.path, f, f.lastModifiedMs, f.size) }
             // A listing walked earlier in the same sync is reused instead of querying the whole tree again.
-            if (treeFiles != null) treeFiles.forEach(add) else TreeWalker.walk(context.contentResolver, treeUri, add)
+            if (treeFiles != null) treeFiles.forEach(add)
+            else TreeWalker.walk(context.contentResolver, treeUri, walkPrune(filter), filter.honourNomedia, add)
         }
         if (listing.audio.isEmpty()) {
             val dir = File(root)
             if (!dir.isDirectory && treeUri == null) return null
-            walkFiles(dir, listing)
+            walkFiles(dir, listing, filter)
         }
         if (listing.audio.isEmpty() && !File(root).isDirectory && treeUri == null) return null
 
@@ -215,18 +217,54 @@ class DirectoryScanner(
         if (ext in AUDIO_EXTS) { l.audio[path] = saf; l.stats[path] = mtime to size }
     }
 
-    private fun walkFiles(dir: File, l: Listing) {
+    /**
+     * The `File` walk, pruned as it goes instead of listing everything and filtering afterwards: excluded
+     * folders and junk directories ([JUNK_DIRS]) are never descended into, and a directory holding a
+     * `.nomedia` file (when [LibraryFilter.honourNomedia]) contributes nothing below itself. The chosen
+     * root is always listed, whatever it is called or holds — it is the user's to scan, matching
+     * [LibraryFilter.hiddenByNomedia]'s root exemption. Everything the walk does reach is classified
+     * exactly as before, so the listing for included content is unchanged.
+     */
+    private fun walkFiles(dir: File, l: Listing, filter: LibraryFilter) {
+        val prune = walkPrune(filter)
         val stack = ArrayDeque<File>().apply { add(dir) }
         while (stack.isNotEmpty()) {
             val d = stack.removeLast()
             val kids = try { d.listFiles() } catch (e: Exception) { null } ?: continue
-            for (f in kids) {
-                try {
-                    if (java.nio.file.Files.isSymbolicLink(f.toPath())) continue
-                    if (f.isDirectory) stack.add(f) else classify(l, f.absolutePath, null, f.lastModified(), f.length())
-                } catch (e: Exception) {}
+            val entries = kids.mapNotNull { f -> try { entryOf(f) } catch (e: Exception) { null } }
+            if (d != dir && filter.honourNomedia && entries.any { !it.isDirectory && it.file.name.equals(NOMEDIA, ignoreCase = true) }) {
+                l.noMediaDirs += d.absolutePath
+                continue
+            }
+            for (e in entries) {
+                if (e.isDirectory) {
+                    if (!prune(e.file.absolutePath)) stack.add(e.file)
+                } else if (isCandidateName(e.file.name)) {
+                    classify(l, e.file.absolutePath, null, e.lastModifiedMs, e.size)
+                }
             }
         }
+    }
+
+    /** One directory entry with the facts the walk needs; null from [entryOf] means skip (symlink, unreadable). */
+    private class Entry(val file: File, val isDirectory: Boolean, val lastModifiedMs: Long, val size: Long)
+
+    /**
+     * One stat per entry on API 26+ ([java.nio.file.Files.readAttributes] without following links gives
+     * type, mtime and size together, like `SidecarLookup.stat`), instead of a symlink check plus
+     * `isDirectory` plus eager `lastModified()`/`length()` for every file, audio or not. Below that,
+     * mtime/size are only statted for names [classify] would keep. Symlinks are skipped, as before.
+     */
+    private fun entryOf(f: File): Entry? {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val a = java.nio.file.Files.readAttributes(
+                f.toPath(), java.nio.file.attribute.BasicFileAttributes::class.java, java.nio.file.LinkOption.NOFOLLOW_LINKS,
+            )
+            if (a.isSymbolicLink) return null
+            return Entry(f, a.isDirectory, a.lastModifiedTime().toMillis(), a.size())
+        }
+        if (f.isDirectory) return Entry(f, true, 0L, 0L)
+        return if (isCandidateName(f.name)) Entry(f, false, f.lastModified(), f.length()) else Entry(f, false, 0L, 0L)
     }
 
     /** Reads one file's tags; runs on parse-pool threads, so it touches no shared mutable state ([sidecar] and
@@ -292,6 +330,28 @@ class DirectoryScanner(
         /** Canonical set lives in commonMain ([SyncPaths.AUDIO_EXTENSIONS]); discovery derives from it. */
         val AUDIO_EXTS: Set<String> = SyncPaths.AUDIO_EXTENSIONS
         const val NOMEDIA = ".nomedia"
+
+        /**
+         * Directory names the walk never descends into: thumbnail/trash/VCS/system junk that cannot hold
+         * library music. Deliberately not "every dot-directory" — a dot-prefixed album folder is included
+         * today and stays included; only these well-known names (and `.trash-*`) are pruned. The chosen
+         * root itself is exempt even when it has one of these names.
+         */
+        private val JUNK_DIRS = setOf(".thumbnails", ".trash", ".git", ".svn", ".hg", ".android_secure")
+
+        fun isJunkDirName(name: String): Boolean {
+            val n = name.lowercase()
+            return n in JUNK_DIRS || n.startsWith(".trash-")
+        }
+
+        /** Walk pruning for [filter]: user-excluded folders and [JUNK_DIRS], by full path. Never applied to the root. */
+        fun walkPrune(filter: LibraryFilter): (String) -> Boolean =
+            { path -> isJunkDirName(path.substringAfterLast('/')) || filter.inExcludedFolder(path) }
+
+        /** True when [classify] would keep a file of this name (audio, sidecar, folder art, `.nomedia`). */
+        fun isCandidateName(name: String): Boolean =
+            name.equals(NOMEDIA, ignoreCase = true) || ArtworkPolicy.isFolderArtName(name) ||
+                SidecarNames.isSidecarName(name) || name.substringAfterLast('.', "").lowercase() in AUDIO_EXTS
         private val TRACK_RE = Regex("""^(\d+)\s*[-_.]?\s*""")
     }
 }
