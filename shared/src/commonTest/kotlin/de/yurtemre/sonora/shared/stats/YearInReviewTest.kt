@@ -12,13 +12,14 @@ import kotlin.test.assertTrue
 class YearInReviewTest {
     private val utc = TimeZone.UTC
 
-    private fun song(id: Long, artist: String, album: String) = Song(
+    private fun song(id: Long, artist: String, album: String, albumArtist: String? = null) = Song(
         id = id,
         title = "Song $id",
         artist = artist,
         album = album,
         durationMs = 200_000L,
         filePath = "/music/$id.flac",
+        albumArtist = albumArtist,
     )
 
     private fun event(id: Long, songId: Long, month: Int, day: Int, hour: Int, playedMs: Long = 180_000L): PlayEventRecord {
@@ -49,6 +50,36 @@ class YearInReviewTest {
         assertEquals(1L to 2, summary.topSongs.first().let { it.first.id to it.second })
         assertEquals("Artist A" to 3, summary.topArtists.first())
         assertEquals("Album One" to 3, summary.topAlbum)
+    }
+
+    @Test
+    fun compute_topAlbumDoesNotMergeSameTitleAcrossArtists() {
+        val songs = mapOf(
+            1L to song(1L, "Artist A", "Greatest Hits"),
+            2L to song(2L, "Artist B", "Greatest Hits"),
+            3L to song(3L, "Artist C", "Real Album"),
+        )
+        val events = listOf(
+            event(1, 1L, 1, 1, 10), event(2, 1L, 1, 2, 10),
+            event(3, 2L, 2, 1, 10), event(4, 2L, 2, 2, 10),
+            event(5, 3L, 3, 1, 10), event(6, 3L, 3, 2, 10), event(7, 3L, 3, 3, 10),
+        )
+        assertEquals("Real Album" to 3, YearInReview.compute(2026, events, songs, utc).topAlbum)
+    }
+
+    @Test
+    fun compute_topAlbumMergesCompilationByAlbumArtist() {
+        // Per-track artists differ, but the shared album-artist tag makes it one album, as in AlbumGrouper.
+        val songs = mapOf(
+            1L to song(1L, "Artist A", "Compilation", albumArtist = "Various Artists"),
+            2L to song(2L, "Artist B", "compilation", albumArtist = "Various Artists"),
+            3L to song(3L, "Artist C", "Real Album"),
+        )
+        val events = listOf(
+            event(1, 1L, 1, 1, 10), event(2, 2L, 1, 2, 10),
+            event(3, 3L, 2, 1, 10),
+        )
+        assertEquals("Compilation" to 2, YearInReview.compute(2026, events, songs, utc).topAlbum)
     }
 
     @Test

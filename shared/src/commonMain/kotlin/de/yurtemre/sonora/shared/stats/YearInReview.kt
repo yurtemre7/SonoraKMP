@@ -1,5 +1,6 @@
 package de.yurtemre.sonora.shared.stats
 
+import de.yurtemre.sonora.shared.library.AlbumGrouper
 import de.yurtemre.sonora.shared.library.ArtistParser
 import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.shared.repo.api.PlayEventRecord
@@ -44,7 +45,9 @@ object YearInReview {
         }
         val songCounts = HashMap<Long, Int>()
         val artistCounts = HashMap<String, Int>()
-        val albumCounts = HashMap<String, Int>()
+        // Keyed like AlbumGrouper.build: (album name, album artist), so same-titled albums by different
+        // artists ("Greatest Hits", "Live", ...) never merge into one count. Value keeps the display name.
+        val albumCounts = LinkedHashMap<Pair<String, String>, Pair<String, Int>>()
         val hourCounts = IntArray(24)
         val days = HashSet<Int>()
         var totalMs = 0L
@@ -62,7 +65,9 @@ object YearInReview {
             }
             val album = song.album.trim()
             if (album.isNotEmpty()) {
-                albumCounts[album] = (albumCounts[album] ?: 0) + 1
+                val key = album.lowercase() to AlbumGrouper.albumArtistOf(song).lowercase()
+                val prev = albumCounts[key]
+                albumCounts[key] = (prev?.first ?: album) to ((prev?.second ?: 0) + 1)
             }
         }
 
@@ -74,7 +79,7 @@ object YearInReview {
             .sortedByDescending { it.value }
             .map { it.key to it.value }
             .take(topLimit)
-        val topAlbum = albumCounts.entries.maxByOrNull { it.value }?.let { it.key to it.value }
+        val topAlbum = albumCounts.values.maxByOrNull { it.second }
         val peakHour = hourCounts.indices.maxByOrNull { hourCounts[it] }?.takeIf { hourCounts[it] > 0 }
 
         return YearReviewSummary(
