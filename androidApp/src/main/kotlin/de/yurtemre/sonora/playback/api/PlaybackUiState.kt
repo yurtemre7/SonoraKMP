@@ -14,6 +14,8 @@ data class PlayerUiState(
     val currentEntryUid: Long? = null,
     val isPlaying: Boolean = false,
     val isBuffering: Boolean = false,
+    /** Playback is wanted, also while buffering; a paused song can buffer too (after a seek). */
+    val playWhenReady: Boolean = false,
     /** Queue ended with repeat off (mini player shows replay icon). */
     val isCompleted: Boolean = false,
     /** Effective duration = round(rawMs / speed) (PLAY-13). */
@@ -37,7 +39,10 @@ data class PlayerUiState(
     val clipStartMs: Long = 0,
     /** Active or pending A–B section repeat for the current song, or null when off. */
     val abLoop: AbLoopState? = null,
-)
+) {
+    /** Audible, or about to be once buffering ends. */
+    val isPlayingOrAboutTo: Boolean get() = isPlaying || (isBuffering && playWhenReady)
+}
 
 data class QueueItemUi(val entryUid: Long, val song: Song)
 
