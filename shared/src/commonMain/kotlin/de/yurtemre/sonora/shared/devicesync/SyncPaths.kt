@@ -7,9 +7,14 @@ import de.yurtemre.sonora.shared.scan.ArtworkPolicy
  * must pass [sanitize] before it touches the file system.
  */
 object SyncPaths {
-    /** Mirrors `DirectoryScanner.AUDIO_EXTS` (androidMain). */
+    /**
+     * The one audio-extension set: `DirectoryScanner.AUDIO_EXTS` (androidMain) derives from this, so folder
+     * discovery and device sync can never drift apart. Every entry is playable or tag-readable elsewhere in
+     * the app (`AudioFormatSniffer` containers, `TagReader`); `dff`/`ape`/`wv` stay out — no playback.
+     */
     val AUDIO_EXTENSIONS: Set<String> = setOf(
-        "mp3", "m4a", "mp4", "aac", "flac", "ogg", "opus", "wav", "wma", "amr", "3gp", "ts", "mkv", "mid", "midi", "aif", "aiff", "aifc",
+        "mp3", "m4a", "m4b", "mp4", "aac", "flac", "ogg", "oga", "opus", "wav", "wma", "amr", "3gp", "ts",
+        "mkv", "mka", "mid", "midi", "aif", "aiff", "aifc", "dsf",
     )
     val LYRICS_EXTENSIONS: Set<String> = setOf("lrc", "txt")
     val IMAGE_EXTENSIONS: Set<String> = setOf("jpg", "jpeg", "png", "webp")

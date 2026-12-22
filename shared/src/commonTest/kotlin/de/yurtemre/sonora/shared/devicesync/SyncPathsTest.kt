@@ -72,6 +72,22 @@ class SyncPathsTest {
             .forEach { assertEquals(FileKind.Cover, SyncPaths.kindOf("A/B/$it"), it) }
     }
 
+    @Test fun audioExtensionsAreTheCanonicalDiscoverySet() {
+        // DirectoryScanner.AUDIO_EXTS derives from this set; pin it so discovery can't silently lose a format
+        // the app already plays or tag-reads (dsf/oga/m4b/mka were missing), nor gain one it can't (dff/ape/wv).
+        assertEquals(
+            setOf(
+                "mp3", "m4a", "m4b", "mp4", "aac", "flac", "ogg", "oga", "opus", "wav", "wma", "amr", "3gp",
+                "ts", "mkv", "mka", "mid", "midi", "aif", "aiff", "aifc", "dsf",
+            ),
+            SyncPaths.AUDIO_EXTENSIONS,
+        )
+        listOf("song.dsf", "song.oga", "book.m4b", "song.mka")
+            .forEach { assertEquals(FileKind.Audio, SyncPaths.kindOf("A/$it"), it) }
+        listOf("song.dff", "song.ape", "song.wv")
+            .forEach { assertNull(SyncPaths.kindOf("A/$it"), it) }
+    }
+
     @Test fun kindsForDisallowedTypes() {
         listOf("A/app.apk", "A/run.exe", "A/x.sh", "A/index.html", "A/noext", "A/photo.jpg", "A/cover.gif", "A/back.jpg", "A/covers.png")
             .forEach { assertNull(SyncPaths.kindOf(it), it) }
