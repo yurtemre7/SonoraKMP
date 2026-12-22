@@ -58,9 +58,12 @@ jobs:
       - run: ./scripts/check_product_name.sh
       - run: ./scripts/check_hardcoded_strings.sh
 
-  # Lint + APK: needs the Android toolchain, runs in parallel with the checks and tests.
-  build:
-    name: Lint and debug build
+  # Lint and assemble are separate jobs so they run in parallel: stacked in one job they were
+  # the critical path of every run. All Gradle jobs restore one shared cache (the dependency
+  # store dominates it and is identical across jobs); only the build job saves it on main, so
+  # there is one entry per generation instead of three near-duplicates.
+  lint:
+    name: Lint
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
@@ -71,8 +74,32 @@ jobs:
       - uses: ./.github/actions/gradle-setup
         id: gradle
 
-      - name: Lint and assemble
-        run: ./gradlew lintDebug assembleDebug --stacktrace
+      - name: Lint
+        run: ./gradlew lintDebug --stacktrace
+
+      - name: Upload lint reports
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: lint-reports
+          retention-days: 3
+          path: "**/build/reports/lint-results-*.*"
+          if-no-files-found: ignore
+
+  build:
+    name: Debug build
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/gradle-setup
+        id: gradle
+
+      - name: Assemble
+        run: ./gradlew assembleDebug --stacktrace
 
       # FFmpeg decoder natives must ship for both release ABIs; record the APK size for review.
       - name: Check FFmpeg natives and APK size
@@ -116,16 +143,9 @@ jobs:
         with:
           key: ${{ steps.gradle.outputs.cache-key }}
 
-      - name: Upload lint reports
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: lint-reports
-          retention-days: 3
-          path: "**/build/reports/lint-results-*.*"
-          if-no-files-found: ignore
-
+      # PR runs don't need the APK artifact (multi-ABI upload on every run); main pushes keep it.
       - name: Upload debug APK
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@v7
         with:
           name: sonora-debug-apk
@@ -145,18 +165,10 @@ jobs:
 
       - uses: ./.github/actions/gradle-setup
         id: gradle
-        with:
-          name: test
 
       - name: Unit tests
         shell: bash
         run: ./gradlew testDebugUnitTest --stacktrace
-
-      - name: Save Gradle cache
-        if: success() && github.ref == 'refs/heads/main' && steps.gradle.outputs.cache-hit != 'true'
-        uses: ./.github/actions/gradle-cache-save
-        with:
-          key: ${{ steps.gradle.outputs.cache-key }}
 
       - name: Upload test reports
         if: failure()
@@ -172,20 +184,13 @@ jobs:
         shell: bash
         run: |
           echo "### Unit tests on ${{ runner.os }}" >> "$GITHUB_STEP_SUMMARY"
-          echo "Gradle cache: \`${{ steps.gradle.outputs.cache-hit == 'true' && 'exact hit' || 'miss (cold)' }}\`" >> "$GITHUB_STEP_SUMMARY"
-          sim=shared/build/reports/search-simulation.txt
-          if [ -f "$sim" ]; then
-            echo "Search simulation:" >> "$GITHUB_STEP_SUMMARY"
-            echo '```' >> "$GITHUB_STEP_SUMMARY"
-            grep -E '^== Search simulation|^Summary:' "$sim" >> "$GITHUB_STEP_SUMMARY" || true
-            echo '```' >> "$GITHUB_STEP_SUMMARY"
-          fi
+          echo "Gradle cache: \`${{ steps.gradle.outputs.cache-hit == 'true' && 'exact hit' || (steps.gradle.outputs.cache-matched-key != '' && 'prefix hit' || 'miss (cold)') }}\`" >> "$GITHUB_STEP_SUMMARY"
 
   # Single stable check name for branch protection, independent of the matrix.
   ci-ok:
     name: CI passed
     if: ${{ !cancelled() }}
-    needs: [changes, checks, build, test]
+    needs: [changes, checks, lint, build, test]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

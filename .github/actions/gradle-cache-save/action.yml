@@ -10,8 +10,8 @@ inputs:
     required: true
   budget-mb:
     description: >
-      Max compressed size of one entry. A dependency change leaves two generations of three entries
-      (lint, build, test) alive until cache-cleanup runs, so 6 x budget must stay well under 10 GB.
+      Max compressed size of one entry. A dependency change leaves two generations of the one shared entry
+      alive until cache-cleanup runs, so 2 x budget must stay well under 10 GB.
     default: "1500"
   repo-warn-mb:
     description: "Warn when total repo cache usage exceeds this."
