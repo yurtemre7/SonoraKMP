@@ -118,6 +118,14 @@ class DirectoryScannerLyricsArtTest {
         listOf(d1, d2, bonus).forEach { assertEquals(cover, songs.getValue(it).artworkPath, it) }
     }
 
+    @Test fun scanDiscoversDsfOgaM4bAndMkaButNotDff() {
+        // Formats the app already tag-reads/plays must be discoverable; dff has no playback and stays out.
+        val found = listOf("01.dsf", "02.oga", "03.m4b", "04.mka").map { text("A/Album/$it", "x") }
+        text("A/Album/05.dff", "x")
+        val songs = assertNotNull(scanner().scan(root.path, null, emptyList())).songs.map { it.filePath }
+        assertEquals(found.map { it.path }.toSet(), songs.toSet())
+    }
+
     @Test fun noParentArtFromAFolderWithSongsOrFromTheLibraryRoot() {
         image("cover.jpg") // the library root's image belongs to no album
         val loose = mp3("Mixed/loose.mp3").also { image("Mixed/cover.jpg") }

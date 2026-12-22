@@ -2,6 +2,7 @@ package de.yurtemre.sonora.shared.scan
 
 import android.content.Context
 import android.net.Uri
+import de.yurtemre.sonora.shared.devicesync.SyncPaths
 import de.yurtemre.sonora.shared.library.LibraryFilter
 import de.yurtemre.sonora.shared.library.Placeholders
 import de.yurtemre.sonora.shared.lyrics.LyricsQuality
@@ -211,7 +212,8 @@ class DirectoryScanner(
             else -> path
         }
 
-        val AUDIO_EXTS = setOf("mp3", "m4a", "mp4", "aac", "flac", "ogg", "opus", "wav", "wma", "amr", "3gp", "ts", "mkv", "mid", "midi", "aif", "aiff", "aifc")
+        /** Canonical set lives in commonMain ([SyncPaths.AUDIO_EXTENSIONS]); discovery derives from it. */
+        val AUDIO_EXTS: Set<String> = SyncPaths.AUDIO_EXTENSIONS
         const val NOMEDIA = ".nomedia"
         private val TRACK_RE = Regex("""^(\d+)\s*[-_.]?\s*""")
     }
