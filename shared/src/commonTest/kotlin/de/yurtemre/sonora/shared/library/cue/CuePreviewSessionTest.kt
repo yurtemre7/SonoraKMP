@@ -50,6 +50,58 @@ class CuePreviewSessionTest {
         assertFalse(s.stop())
     }
 
+    @Test fun aPreviewStartedWhileMainIsStillResumingPausesMainAndKeepsPlaying() {
+        val s = CuePreviewSession()
+        s.onMainActiveChanged(true)
+        s.start(original, mainActiveNow = true)
+        s.onMainActiveChanged(false)
+        assertTrue(s.stop()) // main is asked to resume, but has not reported it yet
+        assertTrue(s.start(withCue, mainActiveNow = false)) // so it must be paused again
+        assertFalse(s.onMainActiveChanged(true)) // the late report of our own resume
+        assertFalse(s.onMainActiveChanged(false))
+        assertTrue(s.isPlaying(1, CuePreviewKind.WithCue))
+        // A real start by the user still wins.
+        assertTrue(s.onMainActiveChanged(true))
+        assertNull(s.active)
+    }
+
+    @Test fun mainStillResumesAfterAPreviewStartedDuringTheResume() {
+        val s = CuePreviewSession()
+        s.start(original, mainActiveNow = true)
+        s.stop()
+        s.start(withCue, mainActiveNow = false)
+        assertTrue(s.stop())
+    }
+
+    @Test fun aReportedResumeIsNoLongerPending() {
+        val s = CuePreviewSession()
+        s.onMainActiveChanged(true)
+        s.start(original, mainActiveNow = true)
+        s.onMainActiveChanged(false)
+        s.stop()
+        s.onMainActiveChanged(true)
+        s.onMainActiveChanged(false) // the user paused main
+        assertFalse(s.start(withCue, mainActiveNow = false))
+        assertFalse(s.stop())
+    }
+
+    @Test fun aPauseByTheUserAfterAVeryShortPreviewIsKept() {
+        val s = CuePreviewSession()
+        s.onMainActiveChanged(true)
+        s.start(original, mainActiveNow = true)
+        assertTrue(s.stop()) // before main reported our pause
+        s.onMainActiveChanged(false) // the user pauses main later
+        assertFalse(s.start(withCue, mainActiveNow = false))
+        assertFalse(s.stop())
+    }
+
+    @Test fun mainActiveButNotYetReportedIsNotTakenForAUserStart() {
+        val s = CuePreviewSession()
+        assertTrue(s.start(original, mainActiveNow = true))
+        assertFalse(s.onMainActiveChanged(true))
+        assertEquals(original, s.active)
+    }
+
     @Test fun tickEndsOnTimeEndOrExternalPause() {
         val s = CuePreviewSession()
         assertEquals(Tick.Idle, s.tick(0, playWhenReady = true, ended = false))

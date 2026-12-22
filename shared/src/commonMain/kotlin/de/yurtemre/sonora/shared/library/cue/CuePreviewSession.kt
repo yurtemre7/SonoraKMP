@@ -14,6 +14,9 @@ data class CuePreviewTarget(val songId: Long, val kind: CuePreviewKind, val from
  * after the last preview only if it was active before the first one. When something else takes the audio (focus
  * loss, an external pause, a playback error) or the user starts main playback during the session, the preview stops
  * and main playback is left alone: no later pause, no resume.
+ *
+ * Play and pause commands reach the main player with a delay. A preview started right after a resume is therefore
+ * treated as if main were already active again, and the late report of that resume is not taken for the user's start.
  */
 class CuePreviewSession(private val previewMs: Long = PREVIEW_MS) {
     var active: CuePreviewTarget? = null
@@ -25,6 +28,12 @@ class CuePreviewSession(private val previewMs: Long = PREVIEW_MS) {
 
     private var mainActive = false
 
+    /** [stop] asked for a resume that main playback has not reported yet. */
+    private var resumePending = false
+
+    /** The next "main became active" report belongs to a start from before this preview, which was paused again. */
+    private var ignoreNextStart = false
+
     /** Whether tapping [kind] of [songId] stops the preview (it is the one playing) instead of starting one. */
     fun isPlaying(songId: Long, kind: CuePreviewKind): Boolean = active?.let { it.songId == songId && it.kind == kind } == true
 
@@ -33,9 +42,12 @@ class CuePreviewSession(private val previewMs: Long = PREVIEW_MS) {
      * when the caller must pause main playback first.
      */
     fun start(target: CuePreviewTarget, mainActiveNow: Boolean): Boolean {
-        if (mainActiveNow && active == null) resumeMain = true
+        val mainActiveOrResuming = mainActiveNow || resumePending
+        if (mainActiveOrResuming && active == null) resumeMain = true
+        if (resumePending || (mainActiveNow && !mainActive)) ignoreNextStart = true
+        resumePending = false
         active = target
-        return mainActiveNow
+        return mainActiveOrResuming
     }
 
     /** The preview ends normally (tapped again, time up, end of file, screen closed). Returns true: resume main. */
@@ -43,6 +55,9 @@ class CuePreviewSession(private val previewMs: Long = PREVIEW_MS) {
         active = null
         val resume = resumeMain
         resumeMain = false
+        ignoreNextStart = false
+        // Still active means the pause was never reported, so no resume report will follow either.
+        resumePending = resume && !mainActive
         return resume
     }
 
@@ -50,6 +65,8 @@ class CuePreviewSession(private val previewMs: Long = PREVIEW_MS) {
     fun interrupt() {
         active = null
         resumeMain = false
+        resumePending = false
+        ignoreNextStart = false
     }
 
     /**
@@ -60,6 +77,11 @@ class CuePreviewSession(private val previewMs: Long = PREVIEW_MS) {
     fun onMainActiveChanged(nowActive: Boolean): Boolean {
         val started = nowActive && !mainActive
         mainActive = nowActive
+        if (started) resumePending = false
+        if (started && ignoreNextStart) {
+            ignoreNextStart = false
+            return false
+        }
         if (started && active != null) {
             interrupt()
             return true
