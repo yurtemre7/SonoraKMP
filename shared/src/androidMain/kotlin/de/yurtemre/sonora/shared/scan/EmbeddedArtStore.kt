@@ -19,30 +19,39 @@ import java.security.MessageDigest
  */
 class EmbeddedArtStore(val dir: File) {
 
+    // Serializes the check-then-rename in write(): with stamp-keyed names, parallel parse workers storing the
+    // same cover target the same file, and the size-based collision fallback must not race the first write.
+    private val writeLock = Any()
+
     /**
      * Stores [bytes] and returns the path, or null when it can't be written. The file is keyed by the picture
      * stamp alone, so every song with the same cover points at the one stored file and repeat writes are a
-     * hash + stat. [songId] only names the temp file and the collision fallback below.
+     * hash + stat. [songId] only names the temp file and the collision fallback below. Safe to call
+     * concurrently (the directory scan's parse pool does): the stamp is hashed outside [writeLock], and the
+     * exists-check, temp write and rename happen under it, so identical covers stored in parallel land once
+     * and a same-stamp/different-size collision can never clobber the shared file mid-race.
      */
     fun write(songId: Long, bytes: ByteArray): String? {
         if (bytes.isEmpty()) return null
         return try {
             dir.mkdirs()
             val stamp = stamp(bytes)
-            val shared = File(dir, "$stamp.jpg")
-            // A same-stamp file of a different size is a stamp collision (or corruption): never clobber a file
-            // other rows may reference — fall back to this song's own versioned name.
-            val target = if (shared.isFile && shared.length() != bytes.size.toLong()) File(dir, "$songId.$stamp.jpg") else shared
-            if (target.isFile && target.length() == bytes.size.toLong()) return target.absolutePath
-            val tmp = File(dir, "$songId.${System.nanoTime().toString(36)}.tmp")
-            try {
-                tmp.writeBytes(bytes)
-                if (!tmp.renameTo(target)) { tmp.delete(); return null }
-            } catch (t: Throwable) {
-                tmp.delete()
-                return null
+            synchronized(writeLock) {
+                val shared = File(dir, "$stamp.jpg")
+                // A same-stamp file of a different size is a stamp collision (or corruption): never clobber a file
+                // other rows may reference — fall back to this song's own versioned name.
+                val target = if (shared.isFile && shared.length() != bytes.size.toLong()) File(dir, "$songId.$stamp.jpg") else shared
+                if (target.isFile && target.length() == bytes.size.toLong()) return target.absolutePath
+                val tmp = File(dir, "$songId.${System.nanoTime().toString(36)}.tmp")
+                try {
+                    tmp.writeBytes(bytes)
+                    if (!tmp.renameTo(target)) { tmp.delete(); return null }
+                } catch (t: Throwable) {
+                    tmp.delete()
+                    return null
+                }
+                target.absolutePath
             }
-            target.absolutePath
         } catch (_: Throwable) {
             null
         }
