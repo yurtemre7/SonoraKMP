@@ -43,23 +43,28 @@ object TagReader {
     }
 
     fun read(file: File, withPicture: Boolean = true): AudioTags {
-        val tags = readTags(file, withPicture)
-        if (!withPicture || tags.picture != null || file.extension.lowercase() !in OGG_EXTENSIONS) return tags
+        val (tags, pictureChecked) = readTags(file, withPicture)
+        // The Opus parser already looked for METADATA_BLOCK_PICTURE, so re-reading the same comment
+        // header would find nothing new. Vorbis keeps the rescue: jaudiotagger can miss its picture.
+        if (!withPicture || tags.picture != null || pictureChecked || file.extension.lowercase() !in OGG_EXTENSIONS) return tags
         return OggPictureReader.read(file)?.let { tags.copy(picture = it) } ?: tags
     }
 
     private val OGG_EXTENSIONS = setOf("opus", "ogg", "oga")
 
-    private fun readTags(file: File, withPicture: Boolean): AudioTags {
+    /** The tags, plus whether the Opus parser already checked for an embedded picture. */
+    private fun readTags(file: File, withPicture: Boolean): Pair<AudioTags, Boolean> {
         // jaudiotagger has no Opus reader: Opus (also inside `.ogg`) is read with our own OpusTags parser (D-121).
+        var pictureChecked = false
         val primary = try {
-            if (isOpus(file)) readOpus(file, withPicture) else readJaudiotagger(file, withPicture)
+            if (isOpus(file)) readOpus(file, withPicture).also { pictureChecked = withPicture } else readJaudiotagger(file, withPicture)
         } catch (_: Throwable) { null }
-        val needsFallback = primary == null || primary.title == null || primary.durationMs == null ||
-            (withPicture && primary.picture == null)
-        if (!needsFallback) return primary!!
+        // A missing picture alone is not a reason to re-parse the whole file with the retriever:
+        // art-less files are common, and album art has its own multi-source extraction anyway.
+        val needsFallback = primary == null || primary.title == null || primary.durationMs == null
+        if (!needsFallback) return primary!! to pictureChecked
         val fb = try { readRetriever(file, withPicture) } catch (_: Throwable) { null }
-        return when {
+        val tags = when {
             primary == null -> fb ?: AudioTags(format = file.extension.lowercase().ifEmpty { null })
             fb == null -> primary
             else -> primary.copy(
@@ -77,6 +82,7 @@ object TagReader {
                 picture = primary.picture ?: fb.picture,
             )
         }
+        return tags to pictureChecked
     }
 
     private fun isOpus(file: File): Boolean {
@@ -94,6 +100,9 @@ object TagReader {
     private fun readOpus(file: File, withPicture: Boolean): AudioTags {
         val c = OggOpusTags.read(file)
         fun f(vararg keys: String) = c.first(*keys)?.trim()?.ifEmpty { null }
+        // Duration from the last page's granule position, so a titled Opus file needs no retriever
+        // pass at all. When it can't be derived safely this stays null and the fallback fills it in.
+        val durationMs = OggOpusTags.durationMs(file)
         return AudioTags(
             title = f("TITLE"),
             artist = f("ARTIST"),
@@ -103,6 +112,11 @@ object TagReader {
             discNumber = leadingInt(f("DISCNUMBER", "DISC")),
             genre = f("GENRE"),
             year = leadingInt(f("DATE", "YEAR")),
+            durationMs = durationMs,
+            // Container estimate (what the retriever reports for Opus is likewise derived, not stored).
+            bitrate = durationMs?.let { (file.length() * 8 / it).toInt() }?.takeIf { it > 0 },
+            // Opus always decodes at 48 kHz.
+            sampleRate = durationMs?.let { 48_000 },
             format = file.extension.lowercase().ifEmpty { null },
             picture = if (withPicture) OggOpusTags.picture(c) else null,
             embeddedLyrics = c.first("LYRICS", "UNSYNCEDLYRICS")?.takeIf { it.isNotBlank() },

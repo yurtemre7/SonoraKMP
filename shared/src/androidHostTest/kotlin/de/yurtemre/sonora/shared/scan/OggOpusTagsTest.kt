@@ -245,6 +245,27 @@ class OggOpusTagsTest {
         assertContentEquals(byteArrayOf(1, 2, 3, 4, 5), OggOpusTags.pictureData(OggOpusTags.decodePicture(unpadded)!!))
     }
 
+    @Test fun durationFromLastPageGranule() {
+        // Fixture: last granule 19512, pre-skip 312 → (19512 − 312) / 48 kHz = 400 ms.
+        assertEquals(400L, OggOpusTags.durationMs(fixture()))
+        // TagReader surfaces it (plus the 48 kHz decode rate), so no retriever pass is needed.
+        val tags = TagReader.read(fixture("read.opus"))
+        assertEquals("Sine", tags.title)
+        assertEquals(400L, tags.durationMs)
+        assertEquals(48_000, tags.sampleRate)
+        assertTrue((tags.bitrate ?: 0) > 0)
+    }
+
+    @Test fun durationIsNullRatherThanGuessed() {
+        val bytes = fixture().readBytes()
+        val truncated = File(dir, "truncated.opus").apply { writeBytes(bytes.copyOf(bytes.size - 10)) }
+        assertNull(OggOpusTags.durationMs(truncated))
+        // Chained streams (the same file twice) would report only the last link's granule.
+        val chained = File(dir, "chained.opus").apply { writeBytes(bytes + bytes) }
+        assertNull(OggOpusTags.durationMs(chained))
+        assertNull(OggOpusTags.durationMs(File(dir, "missing.opus")))
+    }
+
     @Test fun editFormMatchesTagEdit() {
         val c = OggOpusTags.read(fixture())
         val e = TagWriter.fromComments(c, "fallback")

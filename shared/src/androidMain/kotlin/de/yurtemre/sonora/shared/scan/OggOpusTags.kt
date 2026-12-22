@@ -253,6 +253,54 @@ object OggOpusTags {
     fun read(file: File): VorbisComments = file.inputStream().buffered().use(::read)
 
     /**
+     * Playback duration from the last page's granule position: (granule − pre-skip) samples at 48 kHz
+     * (RFC 7845). Walks page headers only, seeking over bodies. Returns null — never a guess — for
+     * anything but one well-formed stream ending in an EOS page: chained/multiplexed streams, a
+     * truncated tail, or a granule that doesn't cover the pre-skip. Never throws.
+     */
+    fun durationMs(file: File): Long? = try {
+        java.io.RandomAccessFile(file, "r").use { raf ->
+            val length = raf.length()
+            var serial = 0
+            var preSkip = 0L
+            var lastGranule = -1L
+            var sawEos = false
+            var first = true
+            while (raf.filePointer < length) {
+                val header = ByteArray(27)
+                raf.readFully(header)
+                if (header[0] != 'O'.code.toByte() || header[1] != 'g'.code.toByte() ||
+                    header[2] != 'g'.code.toByte() || header[3] != 'S'.code.toByte() || header[4].toInt() != 0
+                ) return null
+                val type = header[5].toInt() and 0xFF
+                val granule = (0 until 8).fold(0L) { acc, i -> acc or ((header[6 + i].toLong() and 0xFF) shl (8 * i)) }
+                val pageSerial = (0 until 4).fold(0) { acc, i -> acc or ((header[14 + i].toInt() and 0xFF) shl (8 * i)) }
+                val segments = header[26].toInt() and 0xFF
+                val lacing = ByteArray(segments).also { raf.readFully(it) }
+                val bodySize = lacing.sumOf { it.toInt() and 0xFF }
+                if (raf.filePointer + bodySize > length) return null
+                if (first) {
+                    if (type and 0x02 == 0 || bodySize < 12) return null
+                    val body = ByteArray(bodySize).also { raf.readFully(it) }
+                    if (!body.copyOfRange(0, 8).contentEquals(OPUS_HEAD)) return null
+                    preSkip = ((body[10].toInt() and 0xFF) or ((body[11].toInt() and 0xFF) shl 8)).toLong()
+                    serial = pageSerial
+                    first = false
+                } else {
+                    if (pageSerial != serial || type and 0x02 != 0) return null // chained or multiplexed
+                    raf.seek(raf.filePointer + bodySize)
+                }
+                if (granule >= 0) lastGranule = granule
+                sawEos = type and 0x04 != 0
+            }
+            if (!sawEos || lastGranule <= preSkip) null
+            else ((lastGranule - preSkip) * 1000 / 48_000).takeIf { it > 0 }
+        }
+    } catch (_: Throwable) {
+        null
+    }
+
+    /**
      * Copies the Opus stream from [input] to [output] with its comments replaced by what [edit] makes of them.
      * Throws (and the caller drops [output]) on any layout it won't touch.
      */
