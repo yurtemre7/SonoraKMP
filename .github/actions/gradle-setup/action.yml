@@ -1,8 +1,9 @@
 name: Gradle setup
 description: >
-  JDK + Gradle with a dependency cache restored by exact key only (no restore-keys
-  fallback). Saving is the caller's job (see "Save Gradle cache" in ci.yml) and happens
-  on main only, so PRs read the cache but never write it.
+  JDK + Gradle with a dependency cache restored by exact key, falling back to the newest
+  entry with the same prefix when the build files changed. Saving is the caller's job (see
+  "Save Gradle cache" in ci.yml) and happens on main only, so PRs read the cache but never
+  write it.
 
 inputs:
   name:
@@ -16,6 +17,9 @@ outputs:
   cache-key:
     description: "The exact cache key."
     value: ${{ steps.cache.outputs.cache-primary-key }}
+  cache-matched-key:
+    description: "Key of the entry actually restored (exact or prefix match); empty on a cold miss."
+    value: ${{ steps.cache.outputs.cache-matched-key }}
 
 runs:
   using: composite
@@ -42,11 +46,17 @@ runs:
           echo "systemProp.org.gradle.internal.repository.initial.backoff=5000"
         } >> ~/.gradle/gradle.properties
 
-    - name: Restore Gradle cache (exact key)
+    - name: Restore Gradle cache
       id: cache
       uses: actions/cache/restore@v5
       with:
         key: gradle-${{ runner.os }}-${{ inputs.name }}-v3-${{ hashFiles('gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties', '**/*.gradle.kts') }}
+        # Prefix fallback: a build-file change restores the previous entry instead of going
+        # fully cold. Safe because Gradle validates cached artifacts by content hash and
+        # re-downloads/rebuilds whatever no longer matches; the exact-hit output above still
+        # drives save-on-main, so the new exact entry replaces this one after the next main run.
+        restore-keys: |
+          gradle-${{ runner.os }}-${{ inputs.name }}-v3-
         # Keep this list identical to gradle-cache-save (the cache version is derived from it).
         # Bump -v3- when the list changes, otherwise an exact hit on the old entry never re-saves.
         path: |
@@ -57,4 +67,3 @@ runs:
           ~/.gradle/caches/[0-9]*/kotlin-dsl
           ~/.gradle/caches/build-cache-1
           ~/.gradle/wrapper/dists
-        # No restore-keys on purpose: a miss is a cold build, never a stale partial cache.
