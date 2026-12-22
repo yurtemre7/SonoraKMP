@@ -24,7 +24,7 @@ class DuplicatePickerTest {
     )
 
     @Test fun isLosslessRecognizesKnownFormatsCaseInsensitively() {
-        for (fmt in listOf("flac", "FLAC", "Alac", "wav", "AIFF", "aifc", "PCM", "ape", "wv", " .Flac ")) {
+        for (fmt in listOf("flac", "FLAC", "Alac", "wav", "AIFF", "aif", "AIF", "aifc", "PCM", "ape", "wv", "dsf", "dff", " .Flac ")) {
             assertTrue(DuplicatePicker.isLossless(fmt), "Expected lossless: $fmt")
         }
         for (fmt in listOf("mp3", "aac", "ogg", "opus", "m4a", "", "  ", null)) {
@@ -38,6 +38,16 @@ class DuplicatePickerTest {
 
         assertEquals(listOf(2L, 1L), DuplicatePicker.sortedBestFirst(listOf(mp3, flac)).map { it.id })
         assertEquals(2L, DuplicatePicker.recommendedKeep(listOf(mp3, flac))?.id)
+    }
+
+    @Test fun aifCopyIsKeptOverLossyCopy() {
+        // ".aif" is the common AIFF extension; with no bitrate on the lossless copy (as MediaStore rows can
+        // leave it), it must still win the lossless tier instead of being pre-selected for deletion.
+        val mp3 = copy(1, "/m/track.mp3", format = "mp3", bitrate = 320_000, sampleRate = 48_000, fileSize = 8_000_000L)
+        val aif = copy(2, "/m/track.aif", format = "aif", bitrate = null, sampleRate = 44_100, fileSize = 30_000_000L)
+
+        assertEquals(2L, DuplicatePicker.recommendedKeep(listOf(mp3, aif))?.id)
+        assertEquals(setOf(1L), DuplicatePicker.defaultDeleteIds(listOf(mp3, aif)))
     }
 
     @Test fun higherBitrateWinsWithinSameTierIncludingMixedUnits() {

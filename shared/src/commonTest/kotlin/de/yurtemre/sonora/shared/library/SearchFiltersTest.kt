@@ -41,6 +41,24 @@ class SearchFiltersTest {
     }
 
     @Test
+    fun searchFilters_losslessChipCoversEveryLosslessFormat() {
+        val songs = listOf(
+            song(1, "/music/1.aif"),
+            song(2, "/music/2.aifc"),
+            song(3, "/music/3.dsf"),
+            song(4, "/music/4.ape"),
+            song(5, "/music/5.mp3"),
+        )
+        val filtered = SearchFilters.apply(
+            songs = songs,
+            active = setOf(SearchQuickFilter.Lossless),
+            favoriteIds = emptySet(),
+            playedSongIds = emptySet(),
+        )
+        assertEquals(listOf(1L, 2L, 3L, 4L), filtered.map { it.id })
+    }
+
+    @Test
     fun searchFilters_combinesMultipleActiveChips() {
         val songs = listOf(
             song(1, "/music/1.flac", hasLyrics = true),

@@ -41,12 +41,8 @@ object SearchHistory {
 
 /** Pure quick-filter predicate logic for search results. */
 object SearchFilters {
-    private val LOSSLESS_EXTENSIONS = setOf("flac", "alac", "wav", "aiff", "aif", "dsf", "dff")
-
-    fun isLossless(song: Song): Boolean {
-        val ext = song.filePath.substringAfterLast('.', "").lowercase()
-        return ext in LOSSLESS_EXTENSIONS
-    }
+    fun isLossless(song: Song): Boolean =
+        DuplicatePicker.isLossless(song.filePath.substringAfterLast('.', ""))
 
     fun apply(
         songs: List<Song>,
