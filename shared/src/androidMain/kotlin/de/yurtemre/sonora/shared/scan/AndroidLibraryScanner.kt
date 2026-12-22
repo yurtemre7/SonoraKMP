@@ -33,7 +33,8 @@ import java.security.MessageDigest
  * MediaStore first; directory scan when MediaStore is empty or fails for the folder, and merged in for files
  * MediaStore does not list. One
  * [TreeSidecarIndex] per scan (when a tree URI is persisted) feeds `hasLyrics` for every song and
- * SAF-only artist images. Returns null (= repository keeps the cache) on missing folder or any failure.
+ * SAF-only artist images. Returns null (= repository keeps the cache) on missing folder or any failure;
+ * a partly listable folder returns a result with `complete = false` (repository keeps unseen songs).
  * The unchanged rule (LIB-04) is applied by the repository; this class only produces its inputs
  * (`filePath`, `lastModifiedMs`, `fileSize`, `artworkPath`).
  */
@@ -76,19 +77,21 @@ class AndroidLibraryScanner(
      */
     @Volatile private var treeCache: Pair<String, List<TreeFile>>? = null
 
-    private fun sharedTreeFiles(treeUri: Uri?, filter: LibraryFilter): List<TreeFile>? {
+    /** The pruned tree listing plus whether it is complete; null only when there is no tree. */
+    private fun sharedTreeFiles(treeUri: Uri?, filter: LibraryFilter): Pair<List<TreeFile>, Boolean>? {
         if (treeUri == null) return null
         val key = treeUri.toString()
-        treeCache?.takeIf { it.first == key }?.let { return it.second }
+        treeCache?.takeIf { it.first == key }?.let { return it.second to true }
         val files = ArrayList<TreeFile>()
         // Pruned like the directory walk: excluded/junk/`.nomedia` subtrees cost no IPC queries. The cached
         // listing also feeds enrichment's sidecar index, which only serves songs that survived the filter,
         // so nothing it needs is pruned away.
         val complete = TreeWalker.walk(resolver, treeUri, DirectoryScanner.walkPrune(filter), filter.honourNomedia) { files += it }
         // A partial listing is good enough for this scan's merge but must not stand in for the sidecar index:
-        // enrichment walks again instead, so a transient provider error can't drop SAF-only lyrics.
+        // enrichment walks again instead, so a transient provider error can't drop SAF-only lyrics. The
+        // incompleteness itself travels with the scan result, so unseen songs are kept, not deleted.
         if (complete) treeCache = key to files
-        return files
+        return files to complete
     }
 
     private fun takeTreeFiles(treeUri: Uri?): List<TreeFile>? {
@@ -138,8 +141,11 @@ class AndroidLibraryScanner(
             rows.orEmpty().maxOfOrNull { it.id } ?: 0L,
             cached.maxOfOrNull { it.id } ?: 0L,
         ) + 1
-        val dir = directoryScanner.scan(root, treeUri, cached, minNextId, treeFiles = runCatching { sharedTreeFiles(treeUri, filter) }.getOrNull(), filter = filter, isActive = scanActive) ?: return null
-        return ScanResult(dir.songs, null)
+        // A failed shared walk leaves treeFiles null: the directory scanner then walks the tree itself.
+        val shared = runCatching { sharedTreeFiles(treeUri, filter) }.getOrNull()
+        val dir = directoryScanner.scan(root, treeUri, cached, minNextId,
+            treeFiles = shared?.first, treeFilesComplete = shared?.second ?: true, filter = filter, isActive = scanActive) ?: return null
+        return ScanResult(dir.songs, null, complete = dir.complete)
     }
 
     /**
@@ -152,11 +158,15 @@ class AndroidLibraryScanner(
         val known = indexed.songs.mapTo(HashSet()) { DirectoryScanner.pathKey(it.filePath) }
         val minNextId = maxOf(indexed.songs.maxOfOrNull { it.id } ?: 0L, cached.maxOfOrNull { it.id } ?: 0L) + 1
         val dir = runCatching {
-            directoryScanner.scan(root, treeUri, cached, minNextId, skipPaths = known, treeFiles = sharedTreeFiles(treeUri, filter), filter = filter, isActive = isActive)
+            val shared = sharedTreeFiles(treeUri, filter)
+            directoryScanner.scan(root, treeUri, cached, minNextId, skipPaths = known,
+                treeFiles = shared?.first, treeFilesComplete = shared?.second ?: true, filter = filter, isActive = isActive)
         }.getOrNull()
-            ?: return indexed
+            // The walk failed outright: the MediaStore result stands, but cached unindexed songs it does
+            // not list are unseen, not deleted — mark the result partial so the repository keeps them.
+            ?: return indexed.copy(complete = false)
         val extra = dir.songs.filter { DirectoryScanner.pathKey(it.filePath) !in known }
-        if (extra.isEmpty()) return indexed
+        if (extra.isEmpty()) return indexed.copy(complete = dir.complete)
         // A cached directory-scan id can equal a MediaStore _ID handed out later: never share an id. Replacements
         // start above every id in play and are reserved as they are assigned.
         val used = indexed.songs.mapTo(HashSet()) { it.id }
@@ -164,7 +174,7 @@ class AndroidLibraryScanner(
         val merged = extra.map { s ->
             if (used.add(s.id)) s else s.copy(id = nextId++).let { moveEmbeddedArt(s, it) }.also { used += it.id }
         }
-        return ScanResult(indexed.songs + merged, indexed.artistImages)
+        return ScanResult(indexed.songs + merged, indexed.artistImages, complete = dir.complete)
     }
 
     /**

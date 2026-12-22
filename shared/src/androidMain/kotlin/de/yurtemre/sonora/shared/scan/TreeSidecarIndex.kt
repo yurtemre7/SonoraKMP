@@ -6,8 +6,11 @@ import android.provider.DocumentsContract
 import de.yurtemre.sonora.shared.lyrics.SidecarNames
 import de.yurtemre.sonora.shared.platform.TreeUriPaths
 
-/** One file found under a SAF tree: filesystem-style [path] plus its document [uri]. */
-data class TreeFile(val path: String, val uri: Uri, val lastModifiedMs: Long, val size: Long)
+/**
+ * One file found under a SAF tree: filesystem-style [path] plus its document [uri] (null only for
+ * listings built without SAF, e.g. in host tests, where no concrete [Uri] exists).
+ */
+data class TreeFile(val path: String, val uri: Uri?, val lastModifiedMs: Long, val size: Long)
 
 /**
  * Fast SAF tree walk via `DocumentsContract` child queries (one query per directory, far cheaper than
@@ -119,7 +122,7 @@ class TreeSidecarIndex private constructor(
             val name = f.path.substringAfterLast('/')
             when {
                 SidecarNames.isSidecarName(name) -> lyrics.getOrPut(f.path.substringBeforeLast('/', "")) { HashMap() }[name] = f
-                name.substringAfterLast('.', "").lowercase() in IMAGE_EXTS -> images[f.path] = f.uri
+                name.substringAfterLast('.', "").lowercase() in IMAGE_EXTS -> f.uri?.let { images[f.path] = it }
             }
         }
 

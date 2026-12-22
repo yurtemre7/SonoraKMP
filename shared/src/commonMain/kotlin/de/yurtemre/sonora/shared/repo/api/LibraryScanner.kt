@@ -76,4 +76,10 @@ data class ScanResult(
     val songs: List<Song>,
     /** LIB-07: artist nameLower → local image path; null = resolved later by [LibraryScanner.enrich]. */
     val artistImages: Map<String, String>?,
+    /**
+     * False when part of the folder could not be listed (SAF provider error, unreadable subfolder):
+     * [songs] is a lower bound, so the repository keeps cached songs the scan did not see instead of
+     * deleting them as stale. Deletions and exclusions then apply on the next complete scan.
+     */
+    val complete: Boolean = true,
 )

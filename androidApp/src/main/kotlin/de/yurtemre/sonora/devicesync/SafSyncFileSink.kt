@@ -88,7 +88,8 @@ class SafSyncFileSink(context: android.content.Context, private val treeUri: Uri
     @Synchronized fun cleanupLeftovers() {
         cleaned = true
         TreeWalker.walk(resolver, treeUri) { f ->
-            if (f.path.endsWith(SyncNames.PART_SUFFIX)) runCatching { DocumentsContract.deleteDocument(resolver, f.uri) }
+            val uri = f.uri
+            if (uri != null && f.path.endsWith(SyncNames.PART_SUFFIX)) runCatching { DocumentsContract.deleteDocument(resolver, uri) }
         }
     }
 
