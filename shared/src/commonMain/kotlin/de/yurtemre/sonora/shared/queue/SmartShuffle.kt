@@ -27,13 +27,15 @@ object SmartShuffle {
     /**
      * Weighted shuffle (Efraimidis-Spirakis keys `u^(1/w)`, descending, taken in log space as `ln(u) / w` so tiny
      * weights never underflow to ties), followed by a pass that
-     * separates back-to-back songs of the same artist where possible.
+     * separates back-to-back songs of the same artist where possible, and one that eases the tempo and energy steps
+     * between neighbours ([ShuffleFlow]). [after] is the song that plays right before the result, if any.
      */
     fun order(
         songs: List<Song>,
         stats: Map<Long, SongStats>,
         nowMs: Long,
         random: Random = Random,
+        after: Song? = null,
     ): List<Song> {
         if (songs.size < 2) return songs
         val out = songs
@@ -46,6 +48,7 @@ object SmartShuffle {
             .map { it.first }
             .toMutableList()
         separateArtists(out)
+        ShuffleFlow.smooth(out, after)
         return out
     }
 
@@ -53,7 +56,7 @@ object SmartShuffle {
      * Smart shuffle of queue [entries] by their songs ([index]: id -> song). Entries whose song is not in [index]
      * keep their relative order at the end; a song queued several times hands out its entries in queue order.
      * A null [index] (the library is not loaded yet, e.g. right after a cold start) gives a plain shuffle instead
-     * of keeping the original order.
+     * of keeping the original order. [afterSongId] is the current song the entries follow, if any.
      */
     fun reorderEntries(
         entries: List<QueueEntry>,
@@ -61,11 +64,12 @@ object SmartShuffle {
         stats: Map<Long, SongStats>,
         nowMs: Long,
         random: Random = Random,
+        afterSongId: Long? = null,
     ): List<QueueEntry> {
         if (index == null) return entries.shuffled(random)
         val known = entries.filter { it.songId in index }
         val unknown = entries.filter { it.songId !in index }
-        val order = order(known.map { index.getValue(it.songId) }, stats, nowMs, random)
+        val order = order(known.map { index.getValue(it.songId) }, stats, nowMs, random, after = afterSongId?.let(index::get))
         val bySong = known.groupBy { it.songId }.mapValues { ArrayDeque(it.value) }
         return order.map { bySong.getValue(it.id).removeFirst() } + unknown
     }

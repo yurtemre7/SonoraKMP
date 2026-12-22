@@ -679,16 +679,19 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
     /**
      * Smart shuffle ordering for upcoming entries, or null (plain shuffle) when the setting is off. Before the song
      * index has loaded (cold start) it is a plain shuffle too ([SmartShuffle.reorderEntries]).
+     * [afterSongId] is the current song the shuffled entries follow, when it stays.
      */
-    private fun smartReorder(): ((List<QueueEntry>) -> List<QueueEntry>)? {
+    private fun smartReorder(afterSongId: Long? = null): ((List<QueueEntry>) -> List<QueueEntry>)? {
         if (!settings.smartShuffle) return null
         return { entries ->
-            SmartShuffle.reorderEntries(entries, songIndexState.value, statsState.value.orEmpty(), System.currentTimeMillis())
+            SmartShuffle.reorderEntries(
+                entries, songIndexState.value, statsState.value.orEmpty(), System.currentTimeMillis(), afterSongId = afterSongId,
+            )
         }
     }
 
     private fun toggleShuffle(s: QueueState) {
-        val ns = s.toggleShuffle(reorder = smartReorder())
+        val ns = s.toggleShuffle(reorder = smartReorder(s.currentEntry?.songId))
         if (ns.isShuffled) recorder.onShuffleSessionStarted()
         queue.applyEdit(ns)
     }

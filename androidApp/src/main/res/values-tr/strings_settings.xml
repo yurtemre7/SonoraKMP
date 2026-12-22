@@ -132,7 +132,7 @@
     <string name="settings_skip_silence">Sessizliği atla</string>
     <string name="settings_skip_silence_subtitle">Şarkılardaki sessiz bölümleri atla</string>
     <string name="settings_smart_shuffle">Akıllı karıştırma</string>
-    <string name="settings_smart_shuffle_subtitle">Az atladığın şarkıları ve favorilerini daha sık çalar, art arda aynı sanatçıyı çalmaz</string>
+    <string name="settings_smart_shuffle_subtitle">Az atladığın şarkıları ve favorilerini daha sık çalar, art arda aynı sanatçıyı çalmaz; analiz edilen şarkılarda tempo ve enerjiyi yumuşak geçişlerle sıralar</string>
     <string name="settings_fade_songs">Şarkılar arası geçiş</string>
     <string name="settings_fade_songs_subtitle">Şarkının sonunu kısıp sonrakini yavaşça açar. Şarkılar üst üste binmez.</string>
     <string name="settings_overlap_crossfade">Üst üste bindir (deneysel)</string>
