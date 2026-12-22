@@ -60,7 +60,7 @@ components. See [docs/DESIGN.md](docs/DESIGN.md).
 - Remembers the position of long tracks; quick settings tile; Now Playing with configurable action buttons and backdrops
 - Tempo (BPM) and energy estimated on the device while charging and idle, for BPM and energy smart-playlist rules and
   a "similar-energy queue" from any song (estimates, never written to your files)
-- Smart shuffle (optional): plays songs you skip less and favourites more, and avoids the same artist twice in a row
+- Smart shuffle (optional): plays songs you skip less and favourites more, avoids the same artist twice in a row, and eases tempo and energy from song to song
 - Jam: play the same queue on up to 8 phones on the same Wi-Fi at once, each from its own library; guests join with
   a 6-digit code or a QR code, no internet or account needed ([how it works](docs/JAM.md)); a session recap,
   "pass the aux" and an opt-in "Songs we all have" list (salted hashes only, off in every new Jam) are included
