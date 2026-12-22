@@ -69,6 +69,16 @@ class M3uCodecTest {
         assertEquals(listOf(2L, 1L, 3L, 2L, 1L), got.map { it.id })
     }
 
+    @Test fun importResolvesForeignAbsoluteEntriesByFolderTail() {
+        val lib = listOf(song(1, "$root/X/01.mp3"), song(2, "$root/Y/01.mp3"))
+        val got = M3uCodec.match(
+            listOf("C:\\Music\\Y\\01.mp3", "/home/emre/Music/Y/01.mp3", "/other/01.mp3"),
+            lib,
+        )
+        // The folder tail identifies Y's track; with no folder match the file-name fallback still applies.
+        assertEquals(listOf(2L, 2L, 1L), got.map { it.id })
+    }
+
     @Test fun relativeRoundTripKeepsEqualNamesApart() {
         val lib = listOf(song(1, "$root/X/01.mp3"), song(2, "$root/Y/01.mp3"))
         val text = M3uCodec.encode(lib.reversed(), root, root)

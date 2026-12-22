@@ -45,10 +45,7 @@ object M3uCodec {
 
     private fun segments(path: String): List<String> = path.split('/').filter { it.isNotEmpty() && it != "." }
 
-    private fun isAbsolute(path: String): Boolean =
-        path.startsWith("/") || path.startsWith("\\") || (path.length > 1 && path[1] == ':') || "://" in path
-
-    /** A relative entry reduced to its meaningful tail: `\` as `/`, `.` dropped, leading `..` dropped, `a/../b` folded. */
+    /** An entry reduced to its meaningful tail: `\` as `/`, `.` dropped, leading `..` dropped, `a/../b` folded. */
     private fun relativeTail(path: String): List<String> {
         val out = ArrayList<String>()
         for (seg in path.replace('\\', '/').split('/')) {
@@ -66,9 +63,9 @@ object M3uCodec {
         content.removePrefix("\uFEFF").lines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }
 
     /**
-     * Exact path → else, for a relative entry (as written by relative export), the song whose path ends with that
-     * relative path (folders disambiguate equal file names) → else case-insensitive equal (URL-decoded) file name,
-     * first in library order. Duplicates kept.
+     * Exact path → else the song whose path ends with the longest matching folder tail of the entry (folders
+     * disambiguate equal file names, including for absolute paths written on another device or OS) → else
+     * case-insensitive equal (URL-decoded) file name, first in library order. Duplicates kept.
      */
     fun match(paths: List<String>, library: List<Song>): List<Song> {
         val byPath = HashMap<String, Song>()
@@ -81,17 +78,24 @@ object M3uCodec {
             allByName.getOrPut(name) { ArrayList() } += s
         }
         return paths.mapNotNull { p ->
-            byPath[p] ?: byRelativeTail(p, allByName)
+            byPath[p] ?: byFolderTail(p, allByName)
                 ?: byName[percentDecode(fileName(p)).lowercase()] ?: byName[fileName(p).lowercase()]
         }
     }
 
-    private fun byRelativeTail(entry: String, allByName: Map<String, List<Song>>): Song? {
-        if (isAbsolute(entry)) return null
+    private fun byFolderTail(entry: String, allByName: Map<String, List<Song>>): Song? {
         val tail = relativeTail(percentDecode(entry)).map { it.lowercase() }
         if (tail.size < 2) return null
-        val suffix = "/" + tail.joinToString("/")
-        return allByName[tail.last()]?.firstOrNull { it.filePath.replace('\\', '/').lowercase().endsWith(suffix) }
+        val candidates = allByName[tail.last()] ?: return null
+        val normalizedPaths = candidates.map { it.filePath.replace('\\', '/').lowercase() }
+        // Longest tail first, so a foreign absolute path (another device or OS) still matches on as many
+        // trailing folders as the local library shares with it; at least folder + file name must match.
+        for (start in 0..tail.size - 2) {
+            val suffix = "/" + tail.drop(start).joinToString("/")
+            val index = normalizedPaths.indexOfFirst { it.endsWith(suffix) }
+            if (index >= 0) return candidates[index]
+        }
+        return null
     }
 
     fun sanitizeFileName(name: String): String = illegal.replace(name, "_")
