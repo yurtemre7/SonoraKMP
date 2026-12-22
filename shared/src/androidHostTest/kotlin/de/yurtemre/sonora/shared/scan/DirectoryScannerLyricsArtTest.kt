@@ -183,4 +183,31 @@ class DirectoryScannerLyricsArtTest {
         assertNull(songs.getValue(top).artworkPath)
         assertFalse(songs.values.any { it.artworkPath == File(root, "cover.jpg").path })
     }
+
+    @Test fun emptyFolderIsCompleteAndMissingFolderIsNull() {
+        val empty = assertNotNull(scanner().scan(root.path, null, emptyList()))
+        assertTrue(empty.songs.isEmpty())
+        assertTrue(empty.complete) // genuinely empty: authoritative, may clear the library
+        assertNull(scanner().scan(File(dir, "nope").path, null, emptyList()))
+    }
+
+    @Test fun partialTreeListingBackfillsFromFileAndStaysIncomplete() {
+        val seen = mp3("A/Album/01.mp3")
+        val unseen = mp3("B/Album/02.mp3")
+        // No document Uri: the host android.jar has no concrete Uri to fabricate, and the scan reads
+        // these files via java.io.File anyway.
+        val treeFiles = listOf(TreeFile(seen, null, File(seen).lastModified(), File(seen).length()))
+
+        // Complete SAF listing: authoritative as-is, no filesystem walk.
+        val complete = assertNotNull(scanner().scan(root.path, null, emptyList(), treeFiles = treeFiles))
+        assertTrue(complete.complete)
+        assertEquals(listOf(seen), complete.songs.map { it.filePath })
+
+        // Partial SAF listing: the filesystem backfills what the provider missed, but the result stays
+        // incomplete so unseen cached songs are kept rather than deleted.
+        val partial = assertNotNull(scanner().scan(root.path, null, emptyList(),
+            treeFiles = treeFiles, treeFilesComplete = false))
+        assertFalse(partial.complete)
+        assertEquals(setOf(seen, unseen), partial.songs.map { it.filePath }.toSet())
+    }
 }

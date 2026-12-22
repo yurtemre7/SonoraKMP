@@ -30,7 +30,8 @@ class ReceiverIndexBuilder(
         if (root != null) {
             TreeWalker.walk(resolver, destination) { f ->
                 val rel = relativeTo(root, f.path)
-                if (rel != null && !rel.endsWith(PART_SUFFIX)) files.putIfAbsent(rel, DestinationFile(f.uri, f.size, f.lastModifiedMs))
+                val uri = f.uri // null only for listings built without SAF
+                if (rel != null && uri != null && !rel.endsWith(PART_SUFFIX)) files.putIfAbsent(rel, DestinationFile(uri, f.size, f.lastModifiedMs))
             }
         }
         val songs = library.songs.first().map { toReceiverSong(it, root) }

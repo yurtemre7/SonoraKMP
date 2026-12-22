@@ -14,8 +14,12 @@ import java.util.concurrent.Callable
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
 
-/** Result of a directory scan (LIB-06). [songs] keep cached entries for unchanged files. */
-data class DirectoryScanResult(val songs: List<Song>, val reparsedCount: Int)
+/**
+ * Result of a directory scan (LIB-06). [songs] keep cached entries for unchanged files.
+ * [complete] is false when part of the tree could not be listed (a SAF provider error, an unreadable
+ * subfolder): [songs] is then a lower bound, and songs the scan did not see must not be deleted as stale.
+ */
+data class DirectoryScanResult(val songs: List<Song>, val reparsedCount: Int, val complete: Boolean = true)
 
 /**
  * LIB-06 directory scan fallback (audit/data §2.4). Walks the persisted SAF tree (DocumentsContract child
@@ -62,10 +66,13 @@ class DirectoryScanner(
      * @param skipPaths [pathKey]s of files to leave out of the result (already indexed by MediaStore): they are neither parsed
      *   nor returned, so a merge with a MediaStore result only pays for the unindexed files.
      * @param treeFiles an already walked listing of [treeUri]; null = walk it here.
+     * @param treeFilesComplete whether [treeFiles] listed the whole tree (ignored when walking here).
      * @param filter exclusion rules: excluded folders and `.nomedia` trees are skipped before parsing, short tracks after.
      * @param isActive cancellation check, polled before each file parse; false aborts the scan (at most the
      *   parses already in flight finish) and returns null, so the cache stays untouched like an unreachable folder.
-     * @return null when the folder is unreachable or the scan was cancelled (cache must stay untouched).
+     * @return null when the folder is unreachable or the scan was cancelled (cache must stay untouched). A
+     *   reachable but only partly listable folder returns a result with [DirectoryScanResult.complete] false
+     *   instead of pretending the unseen part is empty; a genuinely empty folder returns an empty, complete result.
      */
     fun scan(
         rootPath: String,
@@ -74,23 +81,34 @@ class DirectoryScanner(
         minNextId: Long = 1,
         skipPaths: Set<String> = emptySet(),
         treeFiles: List<TreeFile>? = null,
+        treeFilesComplete: Boolean = true,
         filter: LibraryFilter = LibraryFilter.None,
         isActive: () -> Boolean = { true },
     ): DirectoryScanResult? {
         val root = rootPath.trimEnd('/')
         val listing = Listing()
-        if (treeUri != null) {
-            val add = { f: TreeFile -> classify(listing, f.path, f, f.lastModifiedMs, f.size) }
-            // A listing walked earlier in the same sync is reused instead of querying the whole tree again.
-            if (treeFiles != null) treeFiles.forEach(add)
-            else TreeWalker.walk(context.contentResolver, treeUri, walkPrune(filter), filter.honourNomedia, add)
+        var complete = true
+        // A listing walked earlier in the same sync is reused instead of querying the whole tree again;
+        // it stands on its own, [treeUri] is only needed to walk here. The walk is pruned like the
+        // `File` walk: excluded/junk/`.nomedia` subtrees cost no IPC queries.
+        if (treeFiles != null) {
+            treeFiles.forEach { f -> classify(listing, f.path, f, f.lastModifiedMs, f.size) }
+            complete = treeFilesComplete
+        } else if (treeUri != null) {
+            complete = TreeWalker.walk(context.contentResolver, treeUri, walkPrune(filter), filter.honourNomedia) { f ->
+                classify(listing, f.path, f, f.lastModifiedMs, f.size)
+            }
         }
-        if (listing.audio.isEmpty()) {
-            val dir = File(root)
-            if (!dir.isDirectory && treeUri == null) return null
-            walkFiles(dir, listing, filter)
+        val rootDir = File(root)
+        if (treeUri == null && treeFiles == null && !rootDir.isDirectory) return null
+        if (listing.audio.isEmpty() || !complete) {
+            // `java.io.File` as fallback (SAF saw nothing) and as backfill union when the SAF listing was
+            // partial, so a provider error mid-tree does not hide the files the filesystem can still see.
+            // Completeness still requires every route used to have seen the whole tree: File may not see
+            // everything SAF sees under scoped storage, so a clean File walk alone does not prove the
+            // SAF-only remainder is empty.
+            if (rootDir.isDirectory) complete = walkFiles(rootDir, listing, filter) && complete
         }
-        if (listing.audio.isEmpty() && !File(root).isDirectory && treeUri == null) return null
 
         val byPath = existing.associateBy { it.filePath }
         var nextId = maxOf(minNextId, (existing.maxOfOrNull { it.id } ?: 0L) + 1)
@@ -158,7 +176,7 @@ class DirectoryScanner(
         }
         val out = slots.filterNotNull()
         val kept = if (filter.minDurationMs > 0) out.filter { !filter.tooShort(it.durationMs) } else out
-        return DirectoryScanResult(kept, jobs.size)
+        return DirectoryScanResult(kept, jobs.size, complete)
     }
 
     /** A file that needs its tags (re)read; [slot] is its position in the result, [id] already assigned. */
@@ -210,11 +228,17 @@ class DirectoryScanner(
         val realName = path.substringAfterLast('/')
         if (ArtworkPolicy.isFolderArtName(realName)) { l.art.getOrPut(parent) { ArrayList(2) } += realName; return }
         if (SidecarNames.isSidecarName(realName)) {
-            l.sidecars.getOrPut(parent) { HashMap() }[realName] = SidecarRef(path, mtime, size, saf?.uri)
+            // A File backfill must not overwrite a SAF entry: its Uri is how the file is read at all
+            // when java.io.File cannot (scoped storage).
+            val byName = l.sidecars.getOrPut(parent) { HashMap() }
+            if (realName !in byName || saf != null) byName[realName] = SidecarRef(path, mtime, size, saf?.uri)
             return
         }
         val ext = name.substringAfterLast('.', "")
-        if (ext in AUDIO_EXTS) { l.audio[path] = saf; l.stats[path] = mtime to size }
+        if (ext in AUDIO_EXTS) {
+            if (path !in l.audio || saf != null) l.audio[path] = saf
+            l.stats[path] = mtime to size
+        }
     }
 
     /**
@@ -224,14 +248,22 @@ class DirectoryScanner(
      * root is always listed, whatever it is called or holds — it is the user's to scan, matching
      * [LibraryFilter.hiddenByNomedia]'s root exemption. Everything the walk does reach is classified
      * exactly as before, so the listing for included content is unchanged.
+     *
+     * Returns false when any directory or entry could not be listed/read (the rest was still classified),
+     * so a partial walk is never mistaken for an empty folder.
      */
-    private fun walkFiles(dir: File, l: Listing, filter: LibraryFilter) {
+    private fun walkFiles(dir: File, l: Listing, filter: LibraryFilter): Boolean {
+        var complete = true
         val prune = walkPrune(filter)
         val stack = ArrayDeque<File>().apply { add(dir) }
         while (stack.isNotEmpty()) {
             val d = stack.removeLast()
-            val kids = try { d.listFiles() } catch (e: Exception) { null } ?: continue
-            val entries = kids.mapNotNull { f -> try { entryOf(f) } catch (e: Exception) { null } }
+            val kids = try { d.listFiles() } catch (e: Exception) { null }
+            if (kids == null) { complete = false; continue }
+            val entries = ArrayList<Entry>(kids.size)
+            for (f in kids) {
+                try { entryOf(f)?.let { entries += it } } catch (e: Exception) { complete = false }
+            }
             if (d != dir && filter.honourNomedia && entries.any { !it.isDirectory && it.file.name.equals(NOMEDIA, ignoreCase = true) }) {
                 l.noMediaDirs += d.absolutePath
                 continue
@@ -244,6 +276,7 @@ class DirectoryScanner(
                 }
             }
         }
+        return complete
     }
 
     /** One directory entry with the facts the walk needs; null from [entryOf] means skip (symlink, unreadable). */

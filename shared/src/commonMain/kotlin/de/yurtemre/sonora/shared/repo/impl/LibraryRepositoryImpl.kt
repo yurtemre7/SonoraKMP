@@ -161,7 +161,11 @@ class LibraryRepositoryImpl(
             } catch (c: CancellationException) { throw c } catch (t: Throwable) {
                 return SyncOutcome.Failed(t) // D-19: cache untouched
             } ?: return SyncOutcome.FolderMissing
-            val merged = merge(cached, result.songs)
+            // A partial scan (part of the tree unlistable) only adds/updates: cached songs it did not see
+            // are kept, not deleted as stale. A complete scan — including a genuinely empty folder — is
+            // authoritative and clears what is gone.
+            val scanned = if (result.complete) result.songs else retainUnseen(cached, result.songs)
+            val merged = merge(cached, scanned)
             val next = merged.map { it.toEntity() }
             // Write only the difference: an unchanged library issues no write, so nothing re-emits and nothing is relinked.
             val oldById = cachedEntities.associateBy { it.id }
@@ -221,6 +225,20 @@ class LibraryRepositoryImpl(
             val dao = db.cueTrackDao()
             if (dao.getAll().toSet() != rows.toSet()) db.useWriterConnection { c -> c.immediateTransaction { dao.replaceAll(rows) } }
         } catch (c: CancellationException) { throw c } catch (_: Throwable) {}
+    }
+
+    /**
+     * Partial scan: [scanned] plus every cached song it did not see (by path), so an unlistable subtree
+     * cannot delete its songs. A retained song whose id a scanned song now owns (a MediaStore `_ID`
+     * handed out later) is renumbered above every id in play; relinking by path carries its stats over.
+     */
+    private fun retainUnseen(cached: List<Song>, scanned: List<Song>): List<Song> {
+        val seenPaths = scanned.mapTo(HashSet()) { it.filePath }
+        val usedIds = scanned.mapTo(HashSet()) { it.id }
+        var nextId = maxOf(scanned.maxOfOrNull { it.id } ?: 0L, cached.maxOfOrNull { it.id } ?: 0L) + 1
+        val retained = cached.filter { it.filePath !in seenPaths }
+            .map { if (usedIds.add(it.id)) it else it.copy(id = nextId++).also { s -> usedIds += s.id } }
+        return scanned + retained
     }
 
     /** LIB-04 unchanged rule; changed rows carry seed colour by path. */

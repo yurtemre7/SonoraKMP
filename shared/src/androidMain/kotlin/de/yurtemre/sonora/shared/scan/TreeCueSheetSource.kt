@@ -26,7 +26,7 @@ class TreeCueSheetSource(private val context: Context) : CueSheetSource {
         }
         cues.mapNotNull { f ->
             try {
-                val bytes = context.contentResolver.openInputStream(f.uri)?.use { it.readBytes() } ?: return@mapNotNull null
+                val bytes = f.uri?.let { context.contentResolver.openInputStream(it) }?.use { it.readBytes() } ?: return@mapNotNull null
                 FoundCue(f.path, CueText.decode(bytes))
             } catch (_: Exception) {
                 null

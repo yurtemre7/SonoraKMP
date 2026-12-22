@@ -76,7 +76,8 @@ class SenderManifestBuilder(
             if (treeUri != null) {
                 TreeWalker.walk(resolver, treeUri) { f ->
                     // Keep the first entry per path so size, mtime and Uri always come from the same document.
-                    if (uris.putIfAbsent(f.path, f.uri) == null) walked += WalkedFile(f.path, f.size, f.lastModifiedMs)
+                    val uri = f.uri
+                    if (uri != null && uris.putIfAbsent(f.path, uri) == null) walked += WalkedFile(f.path, f.size, f.lastModifiedMs)
                 }
             } else {
                 // Only the song directories, non-recursively: lyrics and covers matter only next to audio, and the
