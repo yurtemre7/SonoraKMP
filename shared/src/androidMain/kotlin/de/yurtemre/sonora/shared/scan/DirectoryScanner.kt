@@ -9,6 +9,9 @@ import de.yurtemre.sonora.shared.lyrics.LyricsQuality
 import de.yurtemre.sonora.shared.lyrics.SidecarNames
 import de.yurtemre.sonora.shared.model.Song
 import java.io.File
+import java.util.concurrent.Callable
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.Executors
 
 /** Result of a directory scan (LIB-06). [songs] keep cached entries for unchanged files. */
 data class DirectoryScanResult(val songs: List<Song>, val reparsedCount: Int)
@@ -59,7 +62,9 @@ class DirectoryScanner(
      *   nor returned, so a merge with a MediaStore result only pays for the unindexed files.
      * @param treeFiles an already walked listing of [treeUri]; null = walk it here.
      * @param filter exclusion rules: excluded folders and `.nomedia` trees are skipped before parsing, short tracks after.
-     * @return null when the folder is unreachable (cache must stay untouched).
+     * @param isActive cancellation check, polled before each file parse; false aborts the scan (at most the
+     *   parses already in flight finish) and returns null, so the cache stays untouched like an unreachable folder.
+     * @return null when the folder is unreachable or the scan was cancelled (cache must stay untouched).
      */
     fun scan(
         rootPath: String,
@@ -69,6 +74,7 @@ class DirectoryScanner(
         skipPaths: Set<String> = emptySet(),
         treeFiles: List<TreeFile>? = null,
         filter: LibraryFilter = LibraryFilter.None,
+        isActive: () -> Boolean = { true },
     ): DirectoryScanResult? {
         val root = rootPath.trimEnd('/')
         val listing = Listing()
@@ -86,15 +92,11 @@ class DirectoryScanner(
 
         val byPath = existing.associateBy { it.filePath }
         var nextId = maxOf(minNextId, (existing.maxOfOrNull { it.id } ?: 0L) + 1)
-        val out = ArrayList<Song>(listing.audio.size)
-        var reparsed = 0
+        // One slot per kept file, in listing order: unchanged songs fill theirs here, parse jobs fill theirs
+        // after the parallel pass, so ids and output order match a sequential scan exactly.
+        val slots = ArrayList<Song?>(listing.audio.size)
+        val jobs = ArrayList<ParseJob>()
         val now = System.currentTimeMillis()
-        // has_lyrics of the songs parsed now follows the content (placeholder sidecars, embedded lyrics, hidden songs)
-        // like LyricsResolver; unchanged songs keep the flag enrichment committed. Built on the first parse only.
-        val lyricsPass by lazy {
-            val hidden = hiddenLyrics.all()
-            LyricsFlagPass(fetchedLyrics::has, hidden, lyricsFlags.read(), LyricsFlagPass.reader { context.contentResolver })
-        }
         // Bound once: the normalized .nomedia set must not be rebuilt for every file of the scan.
         val check = filter.prepare(listing.noMediaDirs, root)
         for ((path, saf) in listing.audio) {
@@ -114,18 +116,89 @@ class DirectoryScanner(
                 val folderArt = if (art == null || ArtworkPolicy.isFolderArtName(art.substringAfterLast('/'))) {
                     ArtworkPolicy.folderArtFor(path.substringBeforeLast('/', ""), root, listing::artIn, listing::hasAudio)
                 } else art
-                out += if (cached.dateAddedMs == added && folderArt == art) cached
+                slots += if (cached.dateAddedMs == added && folderArt == art) cached
                 else cached.copy(dateAddedMs = added, artworkPath = folderArt, seedColor = cached.seedColor.takeIf { folderArt == art })
                 continue
             }
-            val id = cached?.id ?: nextId++
-            out += parse(path, saf?.uri, id, root, listing, mtime, size, cached?.artworkPath, lyricsPass).copy(isFavorite = cached?.isFavorite ?: false,
-                favoriteDateMs = cached?.favoriteDateMs, seedColor = null, dateAddedMs = added)
-            reparsed++
+            // Listing lookups (sidecar, folder art) happen here, on this thread: Listing memoizes into plain
+            // HashMaps, so parse workers must never touch it.
+            jobs += ParseJob(
+                slot = slots.size, path = path, uri = saf?.uri, id = cached?.id ?: nextId++,
+                mtime = mtime, size = size, cachedArt = cached?.artworkPath,
+                sidecar = listing.sidecarFor(path),
+                folderArt = ArtworkPolicy.folderArtFor(path.substringBeforeLast('/', ""), root, listing::artIn, listing::hasAudio),
+                cached = cached, added = added,
+            )
+            slots += null
         }
-        if (reparsed > 0) lyricsFlags.putAll(lyricsPass.facts)
+        if (jobs.isNotEmpty()) {
+            if (!isActive()) return null
+            // has_lyrics of the songs parsed now follows the content (placeholder sidecars, embedded lyrics, hidden
+            // songs) like LyricsResolver; unchanged songs keep the flag enrichment committed. Each parse job gets its
+            // own LyricsFlagPass over these shared, read-only inputs (its facts map and counters are not thread-safe);
+            // the per-job facts merge back in listing order below.
+            val hidden = hiddenLyrics.all()
+            val cachedFacts = lyricsFlags.read()
+            val readSidecar = LyricsFlagPass.reader { context.contentResolver }
+            val parsed = parseAll(jobs, isActive) { job ->
+                val pass = LyricsFlagPass(fetchedLyrics::has, hidden, cachedFacts, readSidecar)
+                val song = parse(job.path, job.uri, job.id, root, job.sidecar, job.folderArt, job.mtime, job.size, job.cachedArt, pass)
+                    .copy(isFavorite = job.cached?.isFavorite ?: false, favoriteDateMs = job.cached?.favoriteDateMs,
+                        seedColor = null, dateAddedMs = job.added)
+                song to pass.facts
+            } ?: return null // cancelled mid-parse: nothing committed, cache stays untouched
+            val facts = HashMap<String, LyricsFacts>()
+            jobs.forEachIndexed { i, job ->
+                slots[job.slot] = parsed[i].first
+                facts.putAll(parsed[i].second)
+            }
+            lyricsFlags.putAll(facts)
+        }
+        val out = slots.filterNotNull()
         val kept = if (filter.minDurationMs > 0) out.filter { !filter.tooShort(it.durationMs) } else out
-        return DirectoryScanResult(kept, reparsed)
+        return DirectoryScanResult(kept, jobs.size)
+    }
+
+    /** A file that needs its tags (re)read; [slot] is its position in the result, [id] already assigned. */
+    private class ParseJob(
+        val slot: Int, val path: String, val uri: Uri?, val id: Long, val mtime: Long, val size: Long,
+        val cachedArt: String?, val sidecar: SidecarRef?, val folderArt: String?, val cached: Song?, val added: Long,
+    )
+
+    /**
+     * Runs [parseOne] for every job on a pool of clamp(cores, 1, 4) threads (the [ArtworkCache.extractAll] idiom),
+     * returning results in job order, or null when [isActive] turns false before some job starts. Tag reading is
+     * the cold-scan bottleneck and overlaps well; everything shared is either read-only by then or per-job.
+     */
+    private fun <T> parseAll(jobs: List<ParseJob>, isActive: () -> Boolean, parseOne: (ParseJob) -> T): List<T>? {
+        val threads = Runtime.getRuntime().availableProcessors().coerceIn(1, 4)
+        if (threads == 1 || jobs.size == 1) {
+            val out = ArrayList<T>(jobs.size)
+            for (job in jobs) {
+                if (!isActive()) return null
+                out += parseOne(job)
+            }
+            return out
+        }
+        val pool = Executors.newFixedThreadPool(threads)
+        try {
+            val futures = jobs.map { job ->
+                pool.submit(Callable { if (isActive()) parseOne(job) else null })
+            }
+            val out = ArrayList<T>(jobs.size)
+            for (future in futures) {
+                val result = try {
+                    future.get()
+                } catch (e: ExecutionException) {
+                    throw e.cause ?: e
+                }
+                if (result == null) return null // cancelled: queued jobs skip, in-flight ones finish uncommitted
+                out += result
+            }
+            return out
+        } finally {
+            pool.shutdownNow()
+        }
     }
 
     private fun classify(l: Listing, path: String, saf: TreeFile?, mtime: Long, size: Long) {
@@ -156,9 +229,11 @@ class DirectoryScanner(
         }
     }
 
+    /** Reads one file's tags; runs on parse-pool threads, so it touches no shared mutable state ([sidecar] and
+     *  [folderArt] were resolved from the listing beforehand, [lyricsPass] is this job's own). */
     private fun parse(
-        path: String, uri: Uri?, id: Long, root: String, listing: Listing, mtime: Long, size: Long, cachedArt: String?,
-        lyricsPass: LyricsFlagPass,
+        path: String, uri: Uri?, id: Long, root: String, sidecar: SidecarRef?, folderArt: String?,
+        mtime: Long, size: Long, cachedArt: String?, lyricsPass: LyricsFlagPass,
     ): Song {
         val file = File(path)
         var temp: File? = null
@@ -188,13 +263,13 @@ class DirectoryScanner(
 
         // A failed write (disk full) keeps the cover the row already has; nothing is deleted before the sync commits.
         val art = tags.picture?.let { artStore.write(id, it) ?: cachedArt?.takeIf { c -> File(c).parentFile == artStore.dir } }
-            ?: ArtworkPolicy.folderArtFor(parentDir, root, listing::artIn, listing::hasAudio)
+            ?: folderArt
 
         return Song(
             id = id, title = title, artist = artist.orEmpty(), album = album, durationMs = tags.durationMs ?: 0L,
             filePath = path, artworkPath = art, format = tags.format, bitrate = tags.bitrate,
             sampleRate = tags.sampleRate, lastModifiedMs = mtime, fileSize = size,
-            hasLyrics = lyricsPass.flag(path, mtime, size, listing.sidecarFor(path), embeddedLyrics), trackNumber = track, discNumber = tags.discNumber,
+            hasLyrics = lyricsPass.flag(path, mtime, size, sidecar, embeddedLyrics), trackNumber = track, discNumber = tags.discNumber,
             albumArtist = tags.albumArtist?.trim()?.ifEmpty { null },
             genre = tags.genre, year = tags.year,
         )

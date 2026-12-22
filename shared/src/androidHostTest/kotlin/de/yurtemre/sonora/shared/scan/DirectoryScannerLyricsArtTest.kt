@@ -118,6 +118,52 @@ class DirectoryScannerLyricsArtTest {
         listOf(d1, d2, bonus).forEach { assertEquals(cover, songs.getValue(it).artworkPath, it) }
     }
 
+    @Test fun parallelParseKeepsListingOrderIdsAndFlags() {
+        // Enough files to fill the parse pool several times over, with sidecars and folder art mixed in.
+        val paths = (1..4).flatMap { album ->
+            image("Artist/Album $album/folder.jpg")
+            (1..6).map { track ->
+                mp3("Artist/Album $album/0$track.mp3").also {
+                    if (track % 2 == 0) text("Artist/Album $album/0$track.lrc", "[00:01.00]Line $album $track")
+                }
+            }
+        }
+        val first = assertNotNull(scanner().scan(root.path, null, emptyList()))
+        assertEquals(paths.size, first.reparsedCount)
+        // Ids are pre-assigned in listing order: contiguous from 1, in output order, whatever order parses finish.
+        assertEquals((1L..paths.size.toLong()).toList(), first.songs.map { it.id })
+        assertEquals(paths.toSet(), first.songs.map { it.filePath }.toSet())
+        assertTrue(first.songs.all { it.artworkPath?.endsWith("folder.jpg") == true })
+        assertEquals(paths.size / 2, first.songs.count { it.hasLyrics })
+        // A second cold scan (fresh app dir, so no lyrics facts carry over) produces the identical result.
+        val cold = assertNotNull(DirectoryScanner(AudioFixtures.HostContext(File(dir, "app2"))).scan(root.path, null, emptyList()))
+        assertEquals(
+            first.songs.map { listOf(it.id, it.filePath, it.title, it.hasLyrics, it.artworkPath) },
+            cold.songs.map { listOf(it.id, it.filePath, it.title, it.hasLyrics, it.artworkPath) },
+        )
+        // Mixed rescan: unchanged songs keep their ids, new files continue after them.
+        val added = (1..3).map { mp3("Artist/Album 5/0$it.mp3") }
+        val second = assertNotNull(scanner().scan(root.path, null, first.songs))
+        assertEquals(added.size, second.reparsedCount)
+        val byPath = second.songs.associateBy { it.filePath }
+        first.songs.forEach { assertEquals(it.id, byPath.getValue(it.filePath).id) }
+        assertEquals(
+            ((paths.size + 1).toLong()..(paths.size + added.size).toLong()).toList(),
+            added.map { byPath.getValue(it).id }.sorted(),
+        )
+    }
+
+    @Test fun cancelledScanReturnsNullAndCommitsNothing() {
+        (1..8).forEach { i -> mp3("A/Album/0$i.mp3").also { text("A/Album/0$i.lrc", "[00:01.00]Line $i") } }
+        assertNull(scanner().scan(root.path, null, emptyList(), isActive = { false }))
+        assertTrue(cache.read().isEmpty()) // no lyrics facts from a scan that never ran
+        // Nothing to parse = nothing to cancel: an unchanged rescan still answers.
+        val first = assertNotNull(scanner().scan(root.path, null, emptyList()))
+        val second = assertNotNull(scanner().scan(root.path, null, first.songs, isActive = { false }))
+        assertEquals(0, second.reparsedCount)
+        assertEquals(first.songs.map { it.id }, second.songs.map { it.id })
+    }
+
     @Test fun scanDiscoversDsfOgaM4bAndMkaButNotDff() {
         // Formats the app already tag-reads/plays must be discoverable; dff has no playback and stays out.
         val found = listOf("01.dsf", "02.oga", "03.m4b", "04.mka").map { text("A/Album/$it", "x") }

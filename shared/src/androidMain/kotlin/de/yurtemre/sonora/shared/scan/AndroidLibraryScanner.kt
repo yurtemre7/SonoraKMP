@@ -14,6 +14,7 @@ import de.yurtemre.sonora.shared.repo.api.LibraryScanner
 import de.yurtemre.sonora.shared.repo.api.ScanEnrichment
 import de.yurtemre.sonora.shared.repo.api.ScanResult
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -96,6 +97,9 @@ class AndroidLibraryScanner(
 
     private suspend fun scanInternal(folderPath: String?, folderUri: String?, cached: List<Song>, filter: LibraryFilter): ScanResult? {
         treeCache = null
+        // The blocking directory scan polls this between file parses, so cancelling the sync stops it promptly.
+        val job = currentCoroutineContext()[Job]
+        val scanActive = { job?.isActive != false }
         val treeUri: Uri? = folderUri?.let { runCatching { Uri.parse(it) }.getOrNull() }
         val root = folderPath ?: treeUri?.let { TreeUriPaths.treeUriToPath(it) }
         // Missing/unmounted folder → keep cache (LIB-04). A readable SAF tree counts as present.
@@ -117,7 +121,7 @@ class AndroidLibraryScanner(
 
         if (!rows.isNullOrEmpty()) {
             val indexed = fromMediaStore(rows, cached)
-            return if (root == null) indexed else mergeUnindexed(indexed, root, treeUri, cached, filter)
+            return if (root == null) indexed else mergeUnindexed(indexed, root, treeUri, cached, filter, scanActive)
         }
 
         if (root == null) {
@@ -131,7 +135,7 @@ class AndroidLibraryScanner(
             rows.orEmpty().maxOfOrNull { it.id } ?: 0L,
             cached.maxOfOrNull { it.id } ?: 0L,
         ) + 1
-        val dir = directoryScanner.scan(root, treeUri, cached, minNextId, treeFiles = runCatching { sharedTreeFiles(treeUri) }.getOrNull(), filter = filter) ?: return null
+        val dir = directoryScanner.scan(root, treeUri, cached, minNextId, treeFiles = runCatching { sharedTreeFiles(treeUri) }.getOrNull(), filter = filter, isActive = scanActive) ?: return null
         return ScanResult(dir.songs, null)
     }
 
@@ -141,11 +145,11 @@ class AndroidLibraryScanner(
      * shows every song. Files MediaStore knows are skipped (not parsed). If the walk fails, the MediaStore result
      * stands unchanged.
      */
-    private fun mergeUnindexed(indexed: ScanResult, root: String, treeUri: Uri?, cached: List<Song>, filter: LibraryFilter): ScanResult {
+    private fun mergeUnindexed(indexed: ScanResult, root: String, treeUri: Uri?, cached: List<Song>, filter: LibraryFilter, isActive: () -> Boolean): ScanResult {
         val known = indexed.songs.mapTo(HashSet()) { DirectoryScanner.pathKey(it.filePath) }
         val minNextId = maxOf(indexed.songs.maxOfOrNull { it.id } ?: 0L, cached.maxOfOrNull { it.id } ?: 0L) + 1
         val dir = runCatching {
-            directoryScanner.scan(root, treeUri, cached, minNextId, skipPaths = known, treeFiles = sharedTreeFiles(treeUri), filter = filter)
+            directoryScanner.scan(root, treeUri, cached, minNextId, skipPaths = known, treeFiles = sharedTreeFiles(treeUri), filter = filter, isActive = isActive)
         }.getOrNull()
             ?: return indexed
         val extra = dir.songs.filter { DirectoryScanner.pathKey(it.filePath) !in known }
