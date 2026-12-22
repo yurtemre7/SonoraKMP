@@ -16,7 +16,9 @@ data class CuePreviewTarget(val songId: Long, val kind: CuePreviewKind, val from
  * and main playback is left alone: no later pause, no resume.
  *
  * Play and pause commands reach the main player with a delay. A preview started right after a resume is therefore
- * treated as if main were already active again, and the late report of that resume is not taken for the user's start.
+ * treated as if main were already active again. After every pause this session asks for, main's reports may flip for
+ * [SETTLE_MS] (a late resume, the fade-out still running) and are not taken for a start by the user; if main is still
+ * active after that, it is one ([mainTookOver]). Times are any monotonic clock in ms.
  */
 class CuePreviewSession(private val previewMs: Long = PREVIEW_MS) {
     var active: CuePreviewTarget? = null
@@ -31,8 +33,8 @@ class CuePreviewSession(private val previewMs: Long = PREVIEW_MS) {
     /** [stop] asked for a resume that main playback has not reported yet. */
     private var resumePending = false
 
-    /** The next "main became active" report belongs to a start from before this preview, which was paused again. */
-    private var ignoreNextStart = false
+    /** Until this time main may still report the state from before our pause. */
+    private var settlesAtMs = Long.MIN_VALUE
 
     /** Whether tapping [kind] of [songId] stops the preview (it is the one playing) instead of starting one. */
     fun isPlaying(songId: Long, kind: CuePreviewKind): Boolean = active?.let { it.songId == songId && it.kind == kind } == true
@@ -41,10 +43,10 @@ class CuePreviewSession(private val previewMs: Long = PREVIEW_MS) {
      * Starts (or switches to) [target]; [mainActiveNow] is whether main playback plays or is about to. Returns true
      * when the caller must pause main playback first.
      */
-    fun start(target: CuePreviewTarget, mainActiveNow: Boolean): Boolean {
+    fun start(target: CuePreviewTarget, mainActiveNow: Boolean, nowMs: Long): Boolean {
         val mainActiveOrResuming = mainActiveNow || resumePending
         if (mainActiveOrResuming && active == null) resumeMain = true
-        if (resumePending || (mainActiveNow && !mainActive)) ignoreNextStart = true
+        if (mainActiveOrResuming) settlesAtMs = nowMs + SETTLE_MS
         resumePending = false
         active = target
         return mainActiveOrResuming
@@ -55,7 +57,6 @@ class CuePreviewSession(private val previewMs: Long = PREVIEW_MS) {
         active = null
         val resume = resumeMain
         resumeMain = false
-        ignoreNextStart = false
         // Still active means the pause was never reported, so no resume report will follow either.
         resumePending = resume && !mainActive
         return resume
@@ -66,7 +67,6 @@ class CuePreviewSession(private val previewMs: Long = PREVIEW_MS) {
         active = null
         resumeMain = false
         resumePending = false
-        ignoreNextStart = false
     }
 
     /**
@@ -74,19 +74,21 @@ class CuePreviewSession(private val previewMs: Long = PREVIEW_MS) {
      * screen asked for is never mistaken for a start). Returns true when the user started main playback during a
      * preview: the caller stops the preview player, and main playback is left alone (the session is interrupted).
      */
-    fun onMainActiveChanged(nowActive: Boolean): Boolean {
+    fun onMainActiveChanged(nowActive: Boolean, nowMs: Long): Boolean {
         val started = nowActive && !mainActive
         mainActive = nowActive
         if (started) resumePending = false
-        if (started && ignoreNextStart) {
-            ignoreNextStart = false
-            return false
-        }
-        if (started && active != null) {
-            interrupt()
-            return true
-        }
-        return false
+        return started && mainTookOver(nowMs)
+    }
+
+    /**
+     * Whether main playback is active during a preview although our pause has settled: the user started it. Interrupts
+     * the session then. Ask regularly while a preview plays, so a start within the settling time is still noticed.
+     */
+    fun mainTookOver(nowMs: Long): Boolean {
+        if (active == null || !mainActive || nowMs < settlesAtMs) return false
+        interrupt()
+        return true
     }
 
     /** Share of the preview played at [positionMs] of the file, 0..1. */
@@ -114,5 +116,8 @@ class CuePreviewSession(private val previewMs: Long = PREVIEW_MS) {
     companion object {
         /** How long a preview plays before it stops by itself. */
         const val PREVIEW_MS = 12_000L
+
+        /** Time for a pause to show up in main playback's state: its 400 ms fade-out plus the session round trips. */
+        const val SETTLE_MS = 1_000L
     }
 }
