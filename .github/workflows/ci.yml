@@ -59,7 +59,9 @@ jobs:
       - run: ./scripts/check_hardcoded_strings.sh
 
   # Lint and assemble are separate jobs so they run in parallel: stacked in one job they were
-  # the critical path of every run. Each saves its own cache on main (distinct cache names).
+  # the critical path of every run. All Gradle jobs restore one shared cache (the dependency
+  # store dominates it and is identical across jobs); only the build job saves it on main, so
+  # there is one entry per generation instead of three near-duplicates.
   lint:
     name: Lint
     needs: changes
@@ -71,17 +73,9 @@ jobs:
 
       - uses: ./.github/actions/gradle-setup
         id: gradle
-        with:
-          name: lint
 
       - name: Lint
         run: ./gradlew lintDebug --stacktrace
-
-      - name: Save Gradle cache
-        if: success() && github.ref == 'refs/heads/main' && steps.gradle.outputs.cache-hit != 'true'
-        uses: ./.github/actions/gradle-cache-save
-        with:
-          key: ${{ steps.gradle.outputs.cache-key }}
 
       - name: Upload lint reports
         if: failure()
@@ -171,18 +165,10 @@ jobs:
 
       - uses: ./.github/actions/gradle-setup
         id: gradle
-        with:
-          name: test
 
       - name: Unit tests
         shell: bash
         run: ./gradlew testDebugUnitTest --stacktrace
-
-      - name: Save Gradle cache
-        if: success() && github.ref == 'refs/heads/main' && steps.gradle.outputs.cache-hit != 'true'
-        uses: ./.github/actions/gradle-cache-save
-        with:
-          key: ${{ steps.gradle.outputs.cache-key }}
 
       - name: Upload test reports
         if: failure()
