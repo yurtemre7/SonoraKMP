@@ -193,6 +193,7 @@ class PlaybackConnectionImpl(
             currentEntryUid = cur?.uid,
             isPlaying = playing,
             isBuffering = state == Player.STATE_BUFFERING,
+            playWhenReady = c?.playWhenReady == true,
             isCompleted = state == Player.STATE_ENDED,
             durationMs = duration,
             repeat = repeat,

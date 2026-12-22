@@ -1,5 +1,6 @@
 package de.yurtemre.sonora.ui.screens.settings.library
 
+import android.os.SystemClock
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -184,8 +185,8 @@ fun CueSuggestionsRoute(onBack: () -> Unit) {
         val player = previewPlayer ?: PlayerFactory.create(
             context.applicationContext, handleAudioFocus = true, chain = AudioChain(),
         ).also { previewPlayer = it }
-        val main = playback.player.value
-        if (session.start(CuePreviewTarget(song.id, kind, fromMs), mainActiveNow = main.isPlaying || main.isBuffering)) {
+        val mainActive = playback.player.value.isPlayingOrAboutTo
+        if (session.start(CuePreviewTarget(song.id, kind, fromMs), mainActive, SystemClock.elapsedRealtime())) {
             playback.pause()
         }
         active = session.active
@@ -201,8 +202,8 @@ fun CueSuggestionsRoute(onBack: () -> Unit) {
 
     // Main playback watch: a start by the user during a preview stops the preview and is left alone.
     LaunchedEffect(Unit) {
-        playback.player.map { it.isPlaying || it.isBuffering }.distinctUntilChanged().collect { mainActive ->
-            if (session.onMainActiveChanged(mainActive)) haltPlayer()
+        playback.player.map { it.isPlayingOrAboutTo }.distinctUntilChanged().collect { mainActive ->
+            if (session.onMainActiveChanged(mainActive, SystemClock.elapsedRealtime())) haltPlayer()
         }
     }
     LaunchedEffect(inJam) { if (inJam && session.active != null) stopPreview() }
@@ -243,6 +244,7 @@ fun CueSuggestionsRoute(onBack: () -> Unit) {
     LaunchedEffect(active) {
         while (session.active != null) {
             val player = previewPlayer ?: break
+            if (session.mainTookOver(SystemClock.elapsedRealtime())) { haltPlayer(); break }
             val position = player.currentPosition
             progress = session.progress(position)
             val playing = player.playWhenReady && player.playbackState != Player.STATE_IDLE
