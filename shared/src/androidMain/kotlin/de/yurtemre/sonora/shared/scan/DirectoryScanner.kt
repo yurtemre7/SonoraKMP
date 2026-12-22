@@ -109,7 +109,6 @@ class DirectoryScanner(
             // SAF-only remainder is empty.
             if (rootDir.isDirectory) complete = walkFiles(rootDir, listing, filter) && complete
         }
-        }
 
         val byPath = existing.associateBy { it.filePath }
         var nextId = maxOf(minNextId, (existing.maxOfOrNull { it.id } ?: 0L) + 1)
