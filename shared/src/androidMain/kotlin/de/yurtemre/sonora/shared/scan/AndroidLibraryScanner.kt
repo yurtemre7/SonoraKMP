@@ -182,7 +182,7 @@ class AndroidLibraryScanner(
         return seen.filterValues { it }.keys
     }
 
-    /** Embedded art is stored per song id: carry it over when the id changes so the next scan's prune keeps it. */
+    /** Carry embedded art over when the id changes (a shared stamp-keyed cover keeps its path) so prune keeps it. */
     private fun moveEmbeddedArt(old: Song, new: Song): Song {
         val from = old.artworkPath ?: return new
         if (File(from).parentFile != directoryScanner.artStore.dir) return new
