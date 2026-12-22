@@ -7,7 +7,10 @@ import de.yurtemre.sonora.shared.model.Song
  * pre-selected for deletion.
  */
 object DuplicatePicker {
-    private val losslessFormats = setOf("flac", "alac", "wav", "aiff", "aifc", "pcm", "ape", "wv")
+    // The one lossless-format set for the app: SearchFilters delegates here so the duplicate picker and the
+    // Lossless search chip can never disagree about a format.
+    private val losslessFormats =
+        setOf("flac", "alac", "wav", "aiff", "aif", "aifc", "pcm", "ape", "wv", "dsf", "dff")
 
     /** True when [format] is a lossless audio format (case-insensitive). */
     fun isLossless(format: String?): Boolean {
