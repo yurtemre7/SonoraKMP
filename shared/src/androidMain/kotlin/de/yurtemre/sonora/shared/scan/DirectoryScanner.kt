@@ -94,9 +94,11 @@ class DirectoryScanner(
             val hidden = hiddenLyrics.all()
             LyricsFlagPass(fetchedLyrics::has, hidden, lyricsFlags.read(), LyricsFlagPass.reader { context.contentResolver })
         }
+        // Bound once: the normalized .nomedia set must not be rebuilt for every file of the scan.
+        val check = filter.prepare(listing.noMediaDirs, root)
         for ((path, saf) in listing.audio) {
             if (skipPaths.isNotEmpty() && pathKey(path) in skipPaths) continue
-            if (filter.inExcludedFolder(path) || filter.hiddenByNomedia(path, listing.noMediaDirs, root)) continue
+            if (check.dropsPath(path)) continue
             val (mtime, size) = listing.stats[path] ?: (0L to 0L)
             val cached = byPath[path]
             // "Added" = first time this path was seen (persisted on the song row); first scan / legacy rows use mtime.
