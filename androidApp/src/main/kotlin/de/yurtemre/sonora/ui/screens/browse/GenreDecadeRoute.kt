@@ -36,6 +36,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -50,6 +51,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation3.runtime.NavKey
 import de.yurtemre.sonora.R
 import de.yurtemre.sonora.playback.api.PlaybackConnection
 import de.yurtemre.sonora.shared.library.GenreYearGrouper
@@ -60,6 +62,12 @@ import de.yurtemre.sonora.ui.components.AlbumArt
 import de.yurtemre.sonora.ui.components.SongRow
 import de.yurtemre.sonora.ui.components.displayTitle
 import de.yurtemre.sonora.ui.components.rememberQueueSwipeActions
+import de.yurtemre.sonora.ui.components.rememberSelectionState
+import de.yurtemre.sonora.ui.navigation.albumKeyOf
+import de.yurtemre.sonora.ui.navigation.artistKeyOf
+import de.yurtemre.sonora.ui.screens.album.DetailSelectionBar
+import de.yurtemre.sonora.ui.sheets.SongActionsHost
+import de.yurtemre.sonora.ui.sheets.rememberSongActionsState
 import org.koin.compose.koinInject
 
 /** Browse the local library by Genre (respecting configured genre splitting) or by Decade / Year. */
@@ -67,6 +75,7 @@ import org.koin.compose.koinInject
 @Composable
 fun GenreDecadeRoute(
     onBack: () -> Unit,
+    onNavigate: (NavKey) -> Unit,
     library: LibraryRepository = koinInject(),
     playback: PlaybackConnection = koinInject(),
 ) {
@@ -88,6 +97,16 @@ fun GenreDecadeRoute(
     val activeDecade = selectedDecade?.let { dec -> decades.firstOrNull { it.decade == dec } }
     val inDetail = activeGenre != null || activeDecade != null
 
+    val detailSongs: List<Song> = when {
+        activeGenre != null -> activeGenre.songs
+        activeDecade != null -> {
+            val y = selectedYear
+            if (y != null) activeDecade.songs.filter { it.year == y } else activeDecade.songs
+        }
+        else -> emptyList()
+    }
+    val actions = rememberSongActionsState()
+
     fun closeDetail() {
         selectedGenre = null
         selectedDecade = null
@@ -95,6 +114,9 @@ fun GenreDecadeRoute(
     }
 
     BackHandler(enabled = inDetail) { closeDetail() }
+    // After the handler above, so back leaves the selection before the genre.
+    val selection = rememberSelectionState()
+    LaunchedEffect(detailSongs) { if (songs.isNotEmpty()) selection.keepOnly(detailSongs.map { it.id }) }
 
     val title = when {
         activeGenre != null -> activeGenre.name
@@ -114,16 +136,9 @@ fun GenreDecadeRoute(
             )
         },
         snackbarHost = { SnackbarHost(snackbar) },
+        bottomBar = { if (selection.active) DetailSelectionBar(selection, detailSongs, snackbar) },
     ) { padding ->
         if (inDetail) {
-            val detailSongs: List<Song> = when {
-                activeGenre != null -> activeGenre.songs
-                activeDecade != null -> {
-                    val y = selectedYear
-                    if (y != null) activeDecade.songs.filter { it.year == y } else activeDecade.songs
-                }
-                else -> emptyList()
-            }
             LazyColumn(
                 modifier = Modifier.fillMaxSize().padding(padding),
                 contentPadding = PaddingValues(bottom = 88.dp),
@@ -182,7 +197,11 @@ fun GenreDecadeRoute(
                         title = song.displayTitle(),
                         artist = song.artist,
                         durationMs = song.durationMs,
-                        onClick = { playback.playSong(song, detailSongs) },
+                        onClick = { if (!selection.onTap(song.id)) playback.playSong(song, detailSongs) },
+                        onLongClick = { if (selection.active) selection.onLongPress(song.id) else actions.show(song) },
+                        onMoreClick = { actions.show(song) },
+                        selected = selection.isSelected(song.id),
+                        swipeEnabled = !selection.active,
                         artwork = song.artworkPath,
                         showArtwork = true,
                         isPlaying = player.currentSong?.id == song.id,
@@ -263,6 +282,13 @@ fun GenreDecadeRoute(
             }
         }
     }
+    SongActionsHost(
+        state = actions,
+        snackbarHostState = snackbar,
+        onSelect = { selection.onLongPress(it.id) },
+        onGoToAlbum = { onNavigate(albumKeyOf(it)) },
+        onGoToArtist = { onNavigate(artistKeyOf(it)) },
+    )
 }
 
 @Composable

@@ -20,6 +20,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
@@ -54,6 +55,8 @@ import de.yurtemre.sonora.ui.navigation.artistKeyOf
 import de.yurtemre.sonora.ui.screens.home.tabs.emptyRes
 import de.yurtemre.sonora.ui.screens.home.tabs.icon
 import de.yurtemre.sonora.ui.screens.home.tabs.titleRes
+import de.yurtemre.sonora.ui.components.rememberSelectionState
+import de.yurtemre.sonora.ui.screens.album.DetailSelectionBar
 import de.yurtemre.sonora.ui.sheets.SongActionsHost
 import de.yurtemre.sonora.ui.sheets.TextInputDialog
 import de.yurtemre.sonora.ui.sheets.rememberSongActionsState
@@ -115,6 +118,7 @@ fun SmartSongListScreen(
     val playlists: PlaylistRepository = koinInject()
     val player by playback.player.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
+    val selection = rememberSelectionState()
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     var showSave by remember { mutableStateOf(false) }
@@ -122,6 +126,7 @@ fun SmartSongListScreen(
     val savedText = stringResource(R.string.sheets_dialog_saved_queue, "%s")
     val saveFailedText = stringResource(R.string.sheets_dialog_save_queue_failed)
     val ui = SmartListUi(loaded, songs)
+    LaunchedEffect(ui.songs) { if (ui.loaded) selection.keepOnly(ui.songs.map { it.id }) }
 
     Scaffold(
         topBar = {
@@ -142,6 +147,7 @@ fun SmartSongListScreen(
             )
         },
         snackbarHost = { SnackbarHost(snackbar) },
+        bottomBar = { if (selection.active) DetailSelectionBar(selection, ui.songs, snackbar) },
     ) { padding ->
         when {
             !ui.loaded -> Box(Modifier.fillMaxSize().padding(padding))
@@ -161,10 +167,12 @@ fun SmartSongListScreen(
                         artwork = song.artworkPath,
                         showArtwork = true,
                         isPlaying = player.currentSong?.id == song.id,
-                        onClick = { playback.playSong(song, ui.songs) },
+                        selected = selection.isSelected(song.id),
+                        swipeEnabled = !selection.active,
+                        onClick = { if (!selection.onTap(song.id)) playback.playSong(song, ui.songs) },
                         onLongClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            actions.show(song)
+                            if (selection.active) selection.onLongPress(song.id) else actions.show(song)
                         },
                         onMoreClick = { actions.show(song) },
                         swipeActions = rememberQueueSwipeActions(song, snackbar),
@@ -201,6 +209,7 @@ fun SmartSongListScreen(
     SongActionsHost(
         state = actions,
         snackbarHostState = snackbar,
+        onSelect = { selection.onLongPress(it.id) },
         onGoToAlbum = { onNavigate(albumKeyOf(it)) },
         onGoToArtist = { onNavigate(artistKeyOf(it)) },
     )

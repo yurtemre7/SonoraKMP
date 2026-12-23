@@ -37,9 +37,9 @@
 
     <string name="fileops_trash_title">最近削除した項目</string>
     <string name="fileops_trash_subtitle">削除した曲は30日間ここに残ります。元に戻すか、完全に削除できます。</string>
-    <string name="fileops_trash_explainer">フォルダから削除した曲は30日間ここに残り、その後は完全に削除されます。元に戻すと、曲は元のフォルダに戻ります。</string>
+    <string name="fileops_trash_explainer">削除した曲は30日間ここに残り、その後は完全に削除されます。元に戻すと、曲は元のフォルダに戻ります。</string>
     <string name="fileops_trash_empty_title">削除した項目はありません</string>
-    <string name="fileops_trash_empty_subtitle">フォルダから削除した曲は、30日間ここに表示されます。</string>
+    <string name="fileops_trash_empty_subtitle">削除した曲は、30日間ここに表示されます。</string>
     <plurals name="fileops_trash_days_left">
         <item quantity="other">残り%1$d日</item>
     </plurals>
@@ -55,5 +55,5 @@
     <string name="fileops_trash_needs_access">元に戻すにはファイルへのアクセスが必要です。「元に戻す」をタップして設定してください。</string>
 
     <string name="settings_perm_files_title">音楽ファイルの変更</string>
-    <string name="settings_perm_files_body">Android 11以降では「すべてのファイルへのアクセス」、それ以前ではストレージへの書き込み権限です。フォルダで曲の名前変更、移動、削除をしたときだけ使います。削除した曲は「最近削除した項目」に30日間残ります。勝手にファイルを変更することはなく、これ以外の機能は許可なしで使えます。</string>
+    <string name="settings_perm_files_body">Android 11以降では「すべてのファイルへのアクセス」、それ以前ではストレージへの書き込み権限です。曲の名前変更、移動、削除をしたときだけ使います。削除した曲は「最近削除した項目」に30日間残ります。勝手にファイルを変更することはなく、これ以外の機能は許可なしで使えます。</string>
 </resources>

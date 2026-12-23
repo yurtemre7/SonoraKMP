@@ -124,6 +124,7 @@ fun NowPlayingOverlay(
     val guestActions = remember(jamController) { JamGuestActions(jamController) }
     val scope = rememberCoroutineScope()
     val res = LocalResources.current
+    val messages = snackbarHostState ?: remember { SnackbarHostState() }
     if (showJamStart) JamStartSheet(
         onDismiss = { showJamStart = false },
         onStart = { settings -> showJamStart = false; onJam(Jam.hosting(settings)) },
@@ -302,7 +303,7 @@ fun NowPlayingOverlay(
                         onFetch = { jamSong -> jamController.requestFetch(jamSong) },
                     )
                     else if (upNext != null) upNext()
-                    else UpNextView(snackbarHostState ?: remember { SnackbarHostState() }, connection = playback)
+                    else UpNextView(messages, onOpenAlbum = onOpenAlbum, onOpenArtist = onOpenArtist, connection = playback)
                 },
                 lyrics = {
                     val positionState = vm.positionMs.collectAsStateWithLifecycle()
@@ -316,8 +317,9 @@ fun NowPlayingOverlay(
                     RelatedView(
                         song = song,
                         onPlay = { s, list -> playback.playSong(s, list) },
-                        onOpenAlbum = { onOpenAlbum(song) },
-                        onOpenArtist = { onOpenArtist(song) },
+                        onOpenAlbum = onOpenAlbum,
+                        onOpenArtist = onOpenArtist,
+                        snackbarHostState = messages,
                         modifier = Modifier.fillMaxSize(),
                     )
                 },

@@ -22,6 +22,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.retain.retain
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -62,9 +63,10 @@ fun TagEditorSheet(song: Song, onDismiss: () -> Unit, onSaved: () -> Unit) {
     val playback: PlaybackConnection = koinInject()
     val scope = rememberCoroutineScope()
 
-    var edit by remember { mutableStateOf(TagEdit.from(song)) }
+    // The form, what the file held and the picked cover are kept across a rotation; the rest is read again.
+    var edit by retain { mutableStateOf(TagEdit.from(song)) }
     // The form as read from the file itself: only fields that differ from it get written.
-    var baseline by remember { mutableStateOf<TagEdit?>(null) }
+    var baseline by retain { mutableStateOf<TagEdit?>(null) }
     var loaded by remember { mutableStateOf<TagFileAccess.Loaded?>(null) }
     var loading by remember { mutableStateOf(true) }
     var saving by remember { mutableStateOf(false) }
@@ -73,7 +75,7 @@ fun TagEditorSheet(song: Song, onDismiss: () -> Unit, onSaved: () -> Unit) {
     var message by remember { mutableStateOf<Int?>(null) }
     var showErrors by remember { mutableStateOf(false) }
     // Front cover picked from the Cover Art Archive; embedded together with the tags on save.
-    var pendingCover by remember { mutableStateOf<ByteArray?>(null) }
+    var pendingCover by retain { mutableStateOf<ByteArray?>(null) }
 
     // Every grant (All files access, a folder, a prompt) re-resolves the file here; a save waiting for one continues.
     var loadAttempt by remember { mutableIntStateOf(0) }
@@ -102,11 +104,14 @@ fun TagEditorSheet(song: Song, onDismiss: () -> Unit, onSaved: () -> Unit) {
                 // The file now holds `submitted`: retries must diff against it, not the stale load.
                 baseline = submitted.normalized()
                 pendingCover = null
-                try { library.updateTags(song.id, submitted); SaveResult.Saved to null } catch (_: Throwable) { SaveResult.LibraryFailed to null }
+                try { library.updateTags(song.id, submitted) } catch (_: Throwable) { return@withContext SaveResult.LibraryFailed to null }
+                // Closes here, not below: an editor reopened by a rotation during the save has to close too.
+                onDismiss()
+                SaveResult.Saved to null
             }
             currentCoroutineContext().ensureActive() // the save above ran to completion; skip UI callbacks if we were cancelled
             when (result.first) {
-                SaveResult.Saved -> { onSaved(); onDismiss() }
+                SaveResult.Saved -> onSaved()
                 SaveResult.LibraryFailed -> { saving = false; message = R.string.batch_tag_report_library_failed }
                 SaveResult.FileFailed -> {
                     saving = false

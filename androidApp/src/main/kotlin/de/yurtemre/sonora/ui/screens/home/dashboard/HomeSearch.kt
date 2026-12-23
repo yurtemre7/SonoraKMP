@@ -30,6 +30,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -51,6 +53,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation3.runtime.NavKey
 import de.yurtemre.sonora.R
 import de.yurtemre.sonora.playback.api.PlaybackConnection
 import de.yurtemre.sonora.shared.library.SearchFilters
@@ -63,7 +66,11 @@ import de.yurtemre.sonora.ui.components.EmptyState
 import de.yurtemre.sonora.ui.components.SonoraInsets
 import de.yurtemre.sonora.ui.components.SongRow
 import de.yurtemre.sonora.ui.components.displayTitle
+import de.yurtemre.sonora.ui.navigation.albumKeyOf
+import de.yurtemre.sonora.ui.navigation.artistKeyOf
 import de.yurtemre.sonora.ui.screens.home.SearchField
+import de.yurtemre.sonora.ui.sheets.SongActionsHost
+import de.yurtemre.sonora.ui.sheets.rememberSongActionsState
 import de.yurtemre.sonora.ui.theme.PillShape
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -75,6 +82,7 @@ import org.koin.compose.koinInject
  * null until the first result; while a newer query waits for its debounce the older results stay on screen (count
  * faded), and Play / Shuffle go through [play], which uses the current query's songs (computing them if the shown
  * ones are older) in a scope that outlives the panel; it gets the query, whether to shuffle and the quick filters.
+ * A long press on a song opens the usual song menu; [onNavigate] opens its album or artist.
  */
 @Composable
 fun HomeSearchPanel(
@@ -84,6 +92,7 @@ fun HomeSearchPanel(
     playback: PlaybackConnection,
     onQueryChange: (String) -> Unit,
     onClose: () -> Unit,
+    onNavigate: (NavKey) -> Unit,
     modifier: Modifier = Modifier,
     settingsRepo: SettingsRepository = koinInject(),
     favoritesRepo: FavoritesRepository = koinInject(),
@@ -92,6 +101,8 @@ fun HomeSearchPanel(
     BackHandler(onBack = onClose)
     val focus = LocalFocusManager.current
     val scope = rememberCoroutineScope()
+    val actions = rememberSongActionsState()
+    val snackbar = remember { SnackbarHostState() }
     val history by settingsRepo.searchHistory.collectAsStateWithLifecycle(emptyList())
     val favIds by remember(favoritesRepo) { favoritesRepo.favoriteSongs.map { it.keys } }
         .collectAsStateWithLifecycle(emptySet())
@@ -120,6 +131,7 @@ fun HomeSearchPanel(
     }
 
     Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+      Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(SonoraInsets.top).imePadding()) {
             SearchField(query, onQueryChange, onClose, onSearchSubmit = ::saveQueryIfNeeded)
             Row(
@@ -223,12 +235,21 @@ fun HomeSearchPanel(
                             artwork = song.artworkPath,
                             showArtwork = true,
                             onClick = { saveQueryIfNeeded(); focus.clearFocus(); playback.playSong(song, filtered) },
+                            onMoreClick = { focus.clearFocus(); actions.show(song) },
                         )
                     }
                 }
             }
         }
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).imePadding())
+      }
     }
+    SongActionsHost(
+        state = actions,
+        snackbarHostState = snackbar,
+        onGoToAlbum = { saveQueryIfNeeded(); onNavigate(albumKeyOf(it)) },
+        onGoToArtist = { saveQueryIfNeeded(); onNavigate(artistKeyOf(it)) },
+    )
 }
 
 @Composable

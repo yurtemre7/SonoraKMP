@@ -10,6 +10,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.outlined.Album
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -24,23 +25,30 @@ import de.yurtemre.sonora.shared.repo.api.LibraryRepository
 import de.yurtemre.sonora.ui.components.EmptyState
 import de.yurtemre.sonora.ui.components.SectionHeader
 import de.yurtemre.sonora.ui.components.SongRow
+import de.yurtemre.sonora.ui.sheets.SongActionsHost
+import de.yurtemre.sonora.ui.sheets.rememberSongActionsState
 import org.koin.compose.koinInject
 
 /**
  * Related (UI-32): "From this album" and "More by this artist", both excluding the current song.
- * Tapping a row plays it within that section's list.
+ * Tapping a row plays it within that section's list; a long press opens the song menu.
  */
 @Composable
 fun RelatedView(
     song: Song,
     onPlay: (song: Song, list: List<Song>) -> Unit,
-    onOpenAlbum: () -> Unit,
-    onOpenArtist: () -> Unit,
+    onOpenAlbum: (Song) -> Unit,
+    onOpenArtist: (Song) -> Unit,
+    snackbarHostState: SnackbarHostState,
     modifier: Modifier = Modifier,
     library: LibraryRepository = koinInject(),
 ) {
     val songs by library.songs.collectAsStateWithLifecycle(initialValue = emptyList())
     val haptics = LocalHapticFeedback.current
+    val actions = rememberSongActionsState()
+    AppThemedPopup {
+        SongActionsHost(actions, snackbarHostState, onGoToAlbum = onOpenAlbum, onGoToArtist = onOpenArtist)
+    }
     val (album, artist) = remember(songs, song.id) {
         val albumSongs = songs.filter {
             it.id != song.id && if (song.albumId != null) it.albumId == song.albumId
@@ -59,7 +67,7 @@ fun RelatedView(
         if (album.isNotEmpty()) {
             item(key = "h-album") {
                 SectionHeader(stringResource(R.string.related_from_album), count = album.size, trailing = {
-                    IconButton(onClick = onOpenAlbum) {
+                    IconButton(onClick = { onOpenAlbum(song) }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowForward, stringResource(R.string.related_open_album))
                     }
                 })
@@ -68,7 +76,8 @@ fun RelatedView(
                 SongRow(
                     title = s.displayTitle(), artist = s.artist, durationMs = s.durationMs, trackNumber = s.trackNumber,
                     onClick = { haptics.performHapticFeedback(HapticFeedbackType.ContextClick); onPlay(s, album) },
-                    swipeActions = de.yurtemre.sonora.ui.components.rememberQueueSwipeActions(s, null),
+                    onMoreClick = { actions.show(s) },
+                    swipeActions = de.yurtemre.sonora.ui.components.rememberQueueSwipeActions(s, snackbarHostState),
                     modifier = Modifier.animateItem(),
                 )
             }
@@ -76,7 +85,7 @@ fun RelatedView(
         if (artist.isNotEmpty()) {
             item(key = "h-artist") {
                 SectionHeader(stringResource(R.string.related_more_by_artist), count = artist.size, trailing = {
-                    IconButton(onClick = onOpenArtist) {
+                    IconButton(onClick = { onOpenArtist(song) }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowForward, stringResource(R.string.related_open_artist))
                     }
                 })
@@ -85,7 +94,8 @@ fun RelatedView(
                 SongRow(
                     title = s.displayTitle(), artist = displayAlbum(s.album), durationMs = s.durationMs, artwork = s.artworkPath, showArtwork = true,
                     onClick = { haptics.performHapticFeedback(HapticFeedbackType.ContextClick); onPlay(s, artist) },
-                    swipeActions = de.yurtemre.sonora.ui.components.rememberQueueSwipeActions(s, null),
+                    onMoreClick = { actions.show(s) },
+                    swipeActions = de.yurtemre.sonora.ui.components.rememberQueueSwipeActions(s, snackbarHostState),
                     modifier = Modifier.animateItem(),
                 )
             }

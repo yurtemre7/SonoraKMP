@@ -39,9 +39,9 @@
 
     <string name="fileops_trash_title">Son silinenler</string>
     <string name="fileops_trash_subtitle">Silinen şarkılar 30 gün burada bekler. Geri yükle veya kalıcı olarak sil.</string>
-    <string name="fileops_trash_explainer">Klasörlerden sildiğin şarkılar 30 gün burada bekler, sonra kalıcı olarak silinir. Geri yüklemek şarkıyı klasörüne geri koyar.</string>
+    <string name="fileops_trash_explainer">Sildiğin şarkılar 30 gün burada bekler, sonra kalıcı olarak silinir. Geri yüklemek şarkıyı klasörüne geri koyar.</string>
     <string name="fileops_trash_empty_title">Silinen bir şey yok</string>
-    <string name="fileops_trash_empty_subtitle">Klasörlerden sildiğin şarkılar 30 gün burada görünür.</string>
+    <string name="fileops_trash_empty_subtitle">Sildiğin şarkılar 30 gün burada görünür.</string>
     <plurals name="fileops_trash_days_left">
         <item quantity="one">%1$d gün kaldı</item>
         <item quantity="other">%1$d gün kaldı</item>
@@ -58,5 +58,5 @@
     <string name="fileops_trash_needs_access">Geri yüklemek için dosya erişimi gerekir. Ayarlamak için Geri yükle\'ye dokun.</string>
 
     <string name="settings_perm_files_title">Müzik dosyalarını değiştir</string>
-    <string name="settings_perm_files_body">Android 11 ve üstünde tüm dosyalara erişim, daha eski sürümlerde depolamaya yazma izni. Yalnızca Klasörler\'de bir şarkıyı yeniden adlandırdığında, taşıdığında veya sildiğinde kullanılır; silinen şarkı 30 gün Son silinenler\'de bekler. Dosyaları kendiliğinden asla değiştirmez ve geri kalan her şey bu izin olmadan çalışır.</string>
+    <string name="settings_perm_files_body">Android 11 ve üstünde tüm dosyalara erişim, daha eski sürümlerde depolamaya yazma izni. Yalnızca bir şarkıyı yeniden adlandırdığında, taşıdığında veya sildiğinde kullanılır; silinen şarkı 30 gün Son silinenler\'de bekler. Dosyaları kendiliğinden asla değiştirmez ve geri kalan her şey bu izin olmadan çalışır.</string>
 </resources>

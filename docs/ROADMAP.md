@@ -42,6 +42,7 @@ Wikipedia artist info (row 64).
 | Select duplicate candidates in bulk (row 36) | #240 | Not confirmed |
 | Choose among several front covers in album lookup (row 61, D-124) | #243 | Not confirmed |
 | Save fetched lyrics as a file next to the song (row 59, D-125) | #244 | Not confirmed |
+| The same song menu everywhere, with Delete (D-127) | #249 | Not confirmed |
 
 #237 to #239 (CI and tests) and #241 (dependency updates) add no features.
 

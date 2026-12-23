@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.rounded.ClearAll
+import androidx.compose.material.icons.rounded.PlaylistRemove
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -51,10 +52,14 @@ import de.yurtemre.sonora.R
 import de.yurtemre.sonora.playback.RecordModeController
 import de.yurtemre.sonora.playback.api.PlaybackConnection
 import de.yurtemre.sonora.playback.api.QueueItemUi
+import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.shared.repo.api.PlaylistRepository
 import de.yurtemre.sonora.ui.components.SongRow
 import de.yurtemre.sonora.ui.components.SongRowAction
 import de.yurtemre.sonora.ui.sheets.SaveQueueAsPlaylistDialog
+import de.yurtemre.sonora.ui.sheets.SongActionsHost
+import de.yurtemre.sonora.ui.sheets.SongSheetAction
+import de.yurtemre.sonora.ui.sheets.rememberSongActionsState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
@@ -63,12 +68,15 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
 
 /**
  * Up Next queue (UI-18, PLAY-06): current item highlighted, drag handle to reorder, swipe to remove
- * (by entry uid, with undo snackbar that re-inserts at the old index), tap to skip, scroll-to-current,
+ * (by entry uid, with undo snackbar that re-inserts at the old index), tap to skip, long-press for the song menu
+ * (with "Remove from queue" for that very entry), scroll-to-current,
  * and a button that saves the whole queue as a new playlist (LIB-16).
  */
 @Composable
 fun UpNextView(
     snackbarHostState: SnackbarHostState,
+    onOpenAlbum: (Song) -> Unit,
+    onOpenArtist: (Song) -> Unit,
     modifier: Modifier = Modifier,
     connection: PlaybackConnection = koinInject(),
     playlists: PlaylistRepository = koinInject(),
@@ -136,6 +144,27 @@ fun UpNextView(
         }
     }
 
+    val removeLabel = stringResource(R.string.up_next_remove)
+    // The menu is about a song, "Remove from queue" about this entry of it (a song can be queued twice).
+    val actions = rememberSongActionsState()
+    var menuUid by remember { mutableStateOf<Long?>(null) }
+    AppThemedPopup {
+        SongActionsHost(
+            state = actions,
+            snackbarHostState = snackbarHostState,
+            onGoToAlbum = onOpenAlbum,
+            onGoToArtist = onOpenArtist,
+            extraActions = {
+                listOf(
+                    SongSheetAction(removeLabel, Icons.Rounded.PlaylistRemove, destructive = true) {
+                        val index = items.indexOfFirst { it.entryUid == menuUid }
+                        if (index >= 0) remove(items[index], index)
+                    },
+                )
+            },
+        )
+    }
+
     if (items.isEmpty()) {
         Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -155,7 +184,6 @@ fun UpNextView(
         return
     }
 
-    val removeLabel = stringResource(R.string.up_next_remove)
     val upLabel = stringResource(R.string.up_next_move_up)
     val downLabel = stringResource(R.string.up_next_move_down)
     val handleLabel = stringResource(R.string.up_next_drag_handle)
@@ -212,6 +240,7 @@ fun UpNextView(
                                     else scrollToTappedUid = item.entryUid
                                     connection.skipToQueueItem(item.entryUid)
                                 },
+                                onMoreClick = { menuUid = item.entryUid; actions.show(item.song) },
                                 modifier = Modifier.weight(1f),
                                 artwork = item.song.artworkPath,
                                 showArtwork = true,
