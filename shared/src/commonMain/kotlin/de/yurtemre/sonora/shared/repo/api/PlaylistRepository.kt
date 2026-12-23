@@ -1,7 +1,12 @@
 package de.yurtemre.sonora.shared.repo.api
 
 import de.yurtemre.sonora.shared.model.Playlist
+import de.yurtemre.sonora.shared.playlist.PlaylistCopy
+import de.yurtemre.sonora.shared.playlist.PlaylistEdits
 import kotlinx.coroutines.flow.Flow
+
+/** An entry taken out by [PlaylistRepository.removeEntries], with the [position] it had. */
+data class RemovedPlaylistEntry(val position: Int, val songId: Long, val filePath: String?)
 
 /** Playlists (LIB-16..19). Song ids not in the library are kept in storage (LIB-16). */
 interface PlaylistRepository {
@@ -18,8 +23,16 @@ interface PlaylistRepository {
     suspend fun setCover(id: String, jpegBytes: ByteArray?)
     /** LIB-16: dedupes, appends. */
     suspend fun addSongs(id: String, songIds: List<Long>)
-    /** LIB-16: removes all occurrences. */
+    /** LIB-16: removes all occurrences ("this song is not in the playlist"); [removeEntries] removes single entries. */
     suspend fun removeSongs(id: String, songIds: List<Long>)
+    /** LIB-16: removes exactly the named [copies]; the result undoes it through [restoreEntries]. */
+    suspend fun removeEntries(id: String, copies: Collection<PlaylistCopy>): List<RemovedPlaylistEntry>
+    /** Puts [removed] back where they were, keeping whatever else changed since. No-op when the playlist is gone. */
+    suspend fun restoreEntries(id: String, removed: List<RemovedPlaylistEntry>)
+    /**
+     * LIB-16: puts the entries named by [songIds] in that order. Never adds or drops an entry: the ones [songIds] leaves
+     * out (hidden or missing songs the screen cannot show) keep their place ([PlaylistEdits.reorder]).
+     */
     suspend fun reorder(id: String, songIds: List<Long>)
     /** LIB-16 save queue as playlist — no dedupe. */
     suspend fun createFromQueue(name: String, songIds: List<Long>): Playlist

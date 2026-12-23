@@ -6,9 +6,11 @@ import androidx.datastore.preferences.core.emptyPreferences
 import de.yurtemre.sonora.playback.api.PlaybackConnection
 import de.yurtemre.sonora.shared.model.Playlist
 import de.yurtemre.sonora.shared.model.Song
+import de.yurtemre.sonora.shared.playlist.PlaylistCopy
 import de.yurtemre.sonora.shared.repo.api.FavoritesRepository
 import de.yurtemre.sonora.shared.repo.api.PlayEventRecord
 import de.yurtemre.sonora.shared.repo.api.PlaylistRepository
+import de.yurtemre.sonora.shared.repo.api.RemovedPlaylistEntry
 import de.yurtemre.sonora.shared.repo.api.StatsRepository
 import de.yurtemre.sonora.shared.repo.api.StatsSnapshot
 import de.yurtemre.sonora.shared.stats.PlayEndReason
@@ -54,6 +56,8 @@ class FakePlaylists(initial: List<Playlist> = emptyList()) : PlaylistRepository 
     override suspend fun setCover(id: String, jpegBytes: ByteArray?) {}
     override suspend fun addSongs(id: String, songIds: List<Long>) {}
     override suspend fun removeSongs(id: String, songIds: List<Long>) {}
+    override suspend fun removeEntries(id: String, copies: Collection<PlaylistCopy>): List<RemovedPlaylistEntry> = emptyList()
+    override suspend fun restoreEntries(id: String, removed: List<RemovedPlaylistEntry>) {}
     override suspend fun reorder(id: String, songIds: List<Long>) {}
     override suspend fun createFromQueue(name: String, songIds: List<Long>): Playlist = error("unused")
     override suspend fun exportM3u(id: String, relativeTo: String?): String = ""

@@ -2,10 +2,12 @@ package de.yurtemre.sonora.shared.library
 
 import de.yurtemre.sonora.shared.model.Playlist
 import de.yurtemre.sonora.shared.model.Song
+import de.yurtemre.sonora.shared.playlist.PlaylistCopy
 import de.yurtemre.sonora.shared.repo.api.BackgroundWork
 import de.yurtemre.sonora.shared.repo.api.Clock
 import de.yurtemre.sonora.shared.repo.api.LibraryRepository
 import de.yurtemre.sonora.shared.repo.api.PlaylistRepository
+import de.yurtemre.sonora.shared.repo.api.RemovedPlaylistEntry
 import de.yurtemre.sonora.shared.repo.api.SongStats
 import de.yurtemre.sonora.shared.repo.api.StatsRepository
 import de.yurtemre.sonora.shared.repo.api.StatsSnapshot
@@ -94,6 +96,8 @@ class WeeklyMixRepositoryTest {
         override suspend fun setCover(id: String, jpegBytes: ByteArray?) = TODO()
         override suspend fun addSongs(id: String, songIds: List<Long>) = TODO()
         override suspend fun removeSongs(id: String, songIds: List<Long>) = TODO()
+        override suspend fun removeEntries(id: String, copies: Collection<PlaylistCopy>) = TODO()
+        override suspend fun restoreEntries(id: String, removed: List<RemovedPlaylistEntry>) = TODO()
         override suspend fun reorder(id: String, songIds: List<Long>) = TODO()
         override suspend fun createFromQueue(name: String, songIds: List<Long>): Playlist = TODO()
         override suspend fun exportM3u(id: String, relativeTo: String?): String = TODO()
