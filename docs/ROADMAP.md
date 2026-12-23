@@ -9,11 +9,12 @@ planning purposes (that file stays the status board for shipped work). Last revi
 This covers `main` up to #241. The latest stable release is 1.31.0 (2026-12-19, up to #218); #219 and later are only
 in the Main builds so far.
 
-Everything marked **Done** below is merged to `main` and was built and tested in CI. **No feature has a recorded check
-on a real phone yet**, so read every **Done** as "merged, not confirmed on a phone"; the open checks are listed in
-[Needs a device check](#needs-a-device-check). Some faults were found in real use and fixed: the player controls
+Everything marked **Done** below is merged to `main` and was built and tested in CI. **Only one
+feature has a recorded check on a real phone:** editing the tags of a single Opus song (#222), confirmed by the owner on
+a Pixel 10 Pro with Android 17 on 2026-12-23 (Main build `1.31.1-main.202612230834`). Read every other **Done** as
+"merged, not confirmed on a phone"; the open checks are listed in [Needs a device check](#needs-a-device-check). Some faults were found in real use and fixed: the player controls
 flashing between views (#219), album matches that could not be applied in 1.31.0 (#221) and tag editing on a Pixel 10
-Pro with Android 17 (#222). Those fixes are not confirmed on a phone either.
+Pro with Android 17 (#222). Of those fixes, only the single-song Opus edit is confirmed.
 
 In the master table the *Tier* column now holds the status: **Done** (with the PR numbers), **Partial** (with what is
 missing), **Deferred** (with the reason), **Not started** and **Rejected**. The old tiers (Now, Next, Later, Maybe) are
@@ -30,7 +31,7 @@ among several front covers (row 61) and Wikipedia artist info (row 64).
 | Now Playing controls and accent stay steady across the player, Lyrics, Up next and Related views (D-119) | #219 | Not confirmed |
 | Lyrics button with three states: off, on the cover, full view (D-120) | #220 | Not confirmed |
 | Apply several album matches at once, with crash-safe tag writes and a repair flow (row 61, D-118) | #221 | Not confirmed |
-| Tag file access rebuilt around *All files access*, Opus tag reading and writing, file access diagnostics (D-121) | #222 | Not confirmed |
+| Tag file access rebuilt around *All files access*, Opus tag reading and writing, file access diagnostics (D-121) | #222 | Confirmed for editing one Opus song (Pixel 10 Pro, Android 17); batch editing and other formats not confirmed |
 | Review screen for suggested cue points with a before/after preview (row 42, D-122) | #223, #225 (test fix #224) | Not confirmed |
 | Smart shuffle eases tempo and energy between songs (row 54, D-123) | #226 | Not confirmed |
 | M3U import matches absolute paths from other devices by folder (row 30) | #227 | Not confirmed |
@@ -290,7 +291,7 @@ Settings → Privacy lists every permission, its feature and whether it is grant
 
 ### Needs a device check
 
-Everything merged so far was verified by unit tests and CI only. These need a real phone before anyone relies on them:
+Apart from single-song Opus tag editing (#222), everything merged so far was verified by unit tests and CI only. These need a real phone before anyone relies on them:
 
 - Gapless playback with the custom audio chain
 - AIFF, ALAC and the FFmpeg fallback (AC-3, E-AC-3, DTS, TrueHD)
@@ -310,7 +311,7 @@ Everything merged so far was verified by unit tests and CI only. These need a re
 - Synced lyrics from a real SYLT-tagged MP3, and the lyric card's look and text fit (including ja and tr) and share sheet hand-off
 - Album lookup against real MusicBrainz and Cover Art Archive answers (multi-disc, various artists), saving `folder.jpg` (also on an SD card) and the rescan after writing
 - BPM and energy analysis: accuracy on real music (octave errors), CPU and battery cost while charging, and the Room v11 upgrade on an existing library
-- Tag editing after #222: All files access taking effect without a restart on Android 17, the MediaStore id staying the same after an in-place write, writes through picked folders and MediaStore, real yt-dlp Opus files
+- Tag editing after #222, beyond editing one Opus song: batch editing, other formats, All files access taking effect without a restart on Android 17, the MediaStore id staying the same after an in-place write, and writes through picked folders and MediaStore
 - Batch album lookup and batch apply: the notification and Stop action, pausing and resuming on Wi-Fi changes, resume after the process is killed, per-file prompts on Android 10, SD card writes, and the repair flow after a cut-off write
 - Suggested cue points: the hand-over between the preview and the main player, and preview start time on large FLAC files
 - Smart shuffle's tempo and energy steps, by ear
