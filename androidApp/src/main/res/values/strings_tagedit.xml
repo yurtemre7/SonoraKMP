@@ -11,4 +11,8 @@
     <string name="tag_edit_error_number">Enter a number</string>
     <string name="tag_edit_permission_denied">Permission to modify the file was not granted.</string>
     <string name="tag_edit_needs_repair">This file has an unfinished repair. Settle it in Settings › Library first.</string>
+    <string name="tag_edit_discard_title">Discard changes?</string>
+    <string name="tag_edit_discard_message">Your edits haven’t been saved.</string>
+    <string name="tag_edit_discard_confirm">Discard</string>
+    <string name="tag_edit_discard_keep">Keep editing</string>
 </resources>

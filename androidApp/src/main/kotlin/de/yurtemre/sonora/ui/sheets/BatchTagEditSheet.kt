@@ -16,15 +16,11 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.SheetValue
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -91,7 +87,6 @@ private const val MAX_REPORT_OK_ROWS = 50
  * returns to the same preview, so nothing is retyped. Without All files access the system's per-file prompt is the
  * fallback. Songs that can't be edited are left out with the reason (format, missing, unreadable, CUE, repair).
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BatchTagEditSheet(
     songs: List<Song>,
@@ -109,11 +104,6 @@ fun BatchTagEditSheet(
     val titles = remember(prefill) { prefill?.titles.orEmpty() }
     val folder = prefill?.folder
     var phase by remember { mutableStateOf(if (prefill != null) Phase.Reading else Phase.Form) }
-    // Reading and writing can't be swiped or backed away (a write runs to its report).
-    val sheetState = rememberModalBottomSheetState(
-        skipPartiallyExpanded = true,
-        confirmValueChange = { it != SheetValue.Hidden || (phase != Phase.Reading && phase != Phase.Writing) },
-    )
     var fields by remember { mutableStateOf(prefill?.fields ?: BatchTagFields()) }
     var cover by remember { mutableStateOf(prefill?.embedCover) }
     var folderResult by remember { mutableStateOf<FolderCoverResult?>(null) }
@@ -246,8 +236,14 @@ fun BatchTagEditSheet(
         if (prefill != null) review()
     }
 
+    // Reading and writing can't be swiped or backed away (a write runs to its report).
     val busy = phase == Phase.Reading || phase == Phase.Writing
-    ModalBottomSheet(onDismissRequest = { if (!busy) onDismiss() }, sheetState = sheetState) {
+    // Only what was typed or picked in the form counts: a lookup [prefill] can simply be opened again, and a preview
+    // with nothing to write has nothing to lose.
+    val previewAction = plan?.let { BatchTagEdit.previewAction(it.toWrite.size, folder != null, needAccess) }
+    val dirty = prefill == null && (!fields.isEmpty() || cover != null) &&
+        (phase == Phase.Form || phase == Phase.Preview && previewAction != BatchTagEdit.PreviewAction.Nothing)
+    EditorBottomSheet(dirty = dirty, busy = busy, onDismiss = onDismiss) { leave ->
         Column(
             Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp)
                 .testTag("batch_tag_sheet"),
@@ -277,7 +273,7 @@ fun BatchTagEditSheet(
                     coverProblem?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
                     formMessage?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
                     Row(Modifier.fillMaxWidth().padding(bottom = 16.dp).navigationBarsPadding(), horizontalArrangement = Arrangement.End) {
-                        TextButton(onClick = onDismiss, enabled = enabled) { Text(stringResource(R.string.tag_edit_cancel)) }
+                        TextButton(onClick = { leave(onDismiss) }, enabled = enabled) { Text(stringResource(R.string.tag_edit_cancel)) }
                         Button(onClick = ::review, enabled = enabled, modifier = Modifier.testTag("batch_tag_review")) {
                             Text(stringResource(if (enabled) R.string.batch_tag_review else R.string.batch_tag_reading))
                         }

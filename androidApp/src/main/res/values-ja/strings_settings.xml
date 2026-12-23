@@ -30,7 +30,11 @@
     <string name="settings_library_min_length_seconds">%1$d秒</string>
     <string name="settings_library_nomedia">.nomedia ファイルを尊重</string>
     <string name="settings_library_nomedia_sub">.nomedia ファイルがあるフォルダをスキップします。</string>
-    <string name="settings_library_artists_header">アーティストとジャンル</string>
+    <string name="settings_library_artists_header">タイトル・アーティスト・ジャンル</string>
+    <string name="settings_library_lyrics_header">歌詞</string>
+    <string name="settings_library_cleanup_header">統計と整理</string>
+    <string name="settings_library_files_header">ファイル</string>
+    <string name="settings_library_sheets_header">CUEシートとM3U</string>
     <string name="settings_library_artist_delims">アーティストの区切り文字</string>
     <string name="settings_library_artist_delims_sub">複数アーティストのタグを個別のアーティストに分けます。再スキャンなしですぐに反映されます。</string>
     <string name="settings_library_delim_add">区切り文字を追加</string>

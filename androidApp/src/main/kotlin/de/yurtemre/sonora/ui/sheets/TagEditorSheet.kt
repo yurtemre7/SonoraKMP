@@ -12,12 +12,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -58,14 +55,12 @@ import org.koin.compose.koinInject
  * save; without it the editor asks for it up front, and a save it can't do yet asks for what is missing (All files
  * access, a folder, a restart, or as a fallback the system's per-file prompt) and then continues by itself.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TagEditorSheet(song: Song, onDismiss: () -> Unit, onSaved: () -> Unit) {
     val context = LocalContext.current
     val library: LibraryRepository = koinInject()
     val playback: PlaybackConnection = koinInject()
     val scope = rememberCoroutineScope()
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     var edit by remember { mutableStateOf(TagEdit.from(song)) }
     // The form as read from the file itself: only fields that differ from it get written.
@@ -106,6 +101,7 @@ fun TagEditorSheet(song: Song, onDismiss: () -> Unit, onSaved: () -> Unit) {
                 if (failure != null) return@withContext SaveResult.FileFailed to failure
                 // The file now holds `submitted`: retries must diff against it, not the stale load.
                 baseline = submitted.normalized()
+                pendingCover = null
                 try { library.updateTags(song.id, submitted); SaveResult.Saved to null } catch (_: Throwable) { SaveResult.LibraryFailed to null }
             }
             currentCoroutineContext().ensureActive() // the save above ran to completion; skip UI callbacks if we were cancelled
@@ -169,7 +165,9 @@ fun TagEditorSheet(song: Song, onDismiss: () -> Unit, onSaved: () -> Unit) {
         proceed(l)
     }
 
-    ModalBottomSheet(onDismissRequest = { if (!saving) onDismiss() }, sheetState = sheetState) {
+    // Before the file is read the form can't be edited, so there is nothing to lose.
+    val dirty = pendingCover != null || baseline?.let { it.normalized() != edit.normalized() } == true
+    EditorBottomSheet(dirty = dirty, busy = saving, onDismiss = onDismiss) { leave ->
         Column(
             Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp)
                 .testTag("tag_editor_sheet"),
@@ -207,7 +205,7 @@ fun TagEditorSheet(song: Song, onDismiss: () -> Unit, onSaved: () -> Unit) {
                     )
                 },
                 onCoverChosen = { pendingCover = it },
-                onNavigateAway = onDismiss,
+                onNavigateAway = { open -> leave { onDismiss(); open() } },
             )
             val errorColor = androidx.compose.material3.MaterialTheme.colorScheme.error
             message?.let { Text(stringResource(it), color = errorColor) }
@@ -223,7 +221,7 @@ fun TagEditorSheet(song: Song, onDismiss: () -> Unit, onSaved: () -> Unit) {
                 }
             }
             Row(Modifier.fillMaxWidth().padding(bottom = 16.dp).navigationBarsPadding(), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = onDismiss, enabled = !saving) { Text(stringResource(R.string.tag_edit_cancel)) }
+                TextButton(onClick = { leave(onDismiss) }, enabled = !saving) { Text(stringResource(R.string.tag_edit_cancel)) }
                 Button(onClick = ::save, enabled = enabled, modifier = Modifier.testTag("tag_editor_save")) {
                     Text(stringResource(if (saving) R.string.tag_edit_saving else R.string.tag_edit_save))
                 }

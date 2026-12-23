@@ -32,7 +32,11 @@
     <string name="settings_library_min_length_seconds">%1$d sn</string>
     <string name="settings_library_nomedia">.nomedia dosyalarına uy</string>
     <string name="settings_library_nomedia_sub">.nomedia dosyası içeren klasörleri atla.</string>
-    <string name="settings_library_artists_header">Sanatçılar ve türler</string>
+    <string name="settings_library_artists_header">Başlıklar, sanatçılar ve türler</string>
+    <string name="settings_library_lyrics_header">Sözler</string>
+    <string name="settings_library_cleanup_header">İstatistikler ve düzen</string>
+    <string name="settings_library_files_header">Dosyalar</string>
+    <string name="settings_library_sheets_header">CUE dosyaları ve M3U</string>
     <string name="settings_library_artist_delims">Sanatçı ayırıcıları</string>
     <string name="settings_library_artist_delims_sub">Birleşik sanatçı etiketleri ayrı sanatçılara bölünür. Yeniden tarama gerekmeden hemen uygulanır.</string>
     <string name="settings_library_delim_add">Ayırıcı ekle</string>

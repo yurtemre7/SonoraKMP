@@ -11,4 +11,8 @@
     <string name="tag_edit_error_number">数字を入力してください</string>
     <string name="tag_edit_permission_denied">ファイルの変更が許可されませんでした。</string>
     <string name="tag_edit_needs_repair">このファイルには未完了の修復があります。先に設定 › ライブラリで解決してください。</string>
+    <string name="tag_edit_discard_title">変更を破棄しますか？</string>
+    <string name="tag_edit_discard_message">編集内容はまだ保存されていません。</string>
+    <string name="tag_edit_discard_confirm">破棄</string>
+    <string name="tag_edit_discard_keep">編集を続ける</string>
 </resources>
