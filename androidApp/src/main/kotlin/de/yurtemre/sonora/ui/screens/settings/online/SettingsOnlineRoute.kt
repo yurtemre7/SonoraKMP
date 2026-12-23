@@ -22,11 +22,10 @@ import de.yurtemre.sonora.shared.net.OnlineFeature
 import de.yurtemre.sonora.shared.settings.SettingsRepository
 import de.yurtemre.sonora.ui.components.ConfirmDialog
 import de.yurtemre.sonora.ui.navigation.SettingsUpdates
-import de.yurtemre.sonora.ui.screens.settings.SettingsNote
 import de.yurtemre.sonora.ui.screens.settings.SettingsRow
 import de.yurtemre.sonora.ui.screens.settings.SettingsScaffold
 import de.yurtemre.sonora.ui.screens.settings.SwitchRow
-import de.yurtemre.sonora.ui.screens.settings.settingsHeader
+import de.yurtemre.sonora.ui.screens.settings.settingsGroup
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
@@ -78,35 +77,37 @@ fun SettingsOnlineRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {}) {
     var confirmGlobal by remember { mutableStateOf(false) }
 
     SettingsScaffold(stringResource(R.string.online_title), onBack) {
-        item(key = "disclosure") { SettingsNote(stringResource(R.string.online_disclosure)) }
-        item(key = "global") {
-            SwitchRow(
-                stringResource(R.string.online_global_title), s.onlineFeaturesEnabled,
-                { on -> if (on) confirmGlobal = true else scope.launch { repo.setOnlineFeaturesEnabled(false) } },
-                icon = Icons.Rounded.Language, subtitle = stringResource(R.string.online_global_subtitle),
-            )
-        }
-
-        settingsHeader("extras") { stringResource(R.string.online_section_extras) }
-        if (!s.onlineFeaturesEnabled) {
-            item(key = "needs_global") { SettingsNote(stringResource(R.string.online_needs_global)) }
-        }
-        extras.forEach { feature ->
-            item(key = "feature_${feature.storageName}") {
+        settingsGroup("global_group", note = { stringResource(R.string.online_disclosure) }) {
+            row("global") {
                 SwitchRow(
-                    feature.title(), s.onlineFeatureEnabled(feature),
-                    { v -> scope.launch { repo.setOnlineFeatureEnabled(feature, v) } },
-                    icon = feature.icon(), subtitle = feature.sentNote(), enabled = s.onlineFeaturesEnabled,
+                    stringResource(R.string.online_global_title), s.onlineFeaturesEnabled,
+                    { on -> if (on) confirmGlobal = true else scope.launch { repo.setOnlineFeaturesEnabled(false) } },
+                    icon = Icons.Rounded.Language, subtitle = stringResource(R.string.online_global_subtitle),
                 )
             }
         }
-
-        item(key = "update_check") {
-            SettingsRow(
-                OnlineFeature.UpdateCheck.title(), icon = OnlineFeature.UpdateCheck.icon(),
-                subtitle = OnlineFeature.UpdateCheck.sentNote(), chevron = true,
-                onClick = { onNavigate(SettingsUpdates) },
-            )
+        settingsGroup(
+            "extras", { stringResource(R.string.online_section_extras) },
+            note = if (s.onlineFeaturesEnabled) null else ({ stringResource(R.string.online_needs_global) }),
+        ) {
+            extras.forEach { feature ->
+                row("feature_${feature.storageName}") {
+                    SwitchRow(
+                        feature.title(), s.onlineFeatureEnabled(feature),
+                        { v -> scope.launch { repo.setOnlineFeatureEnabled(feature, v) } },
+                        icon = feature.icon(), subtitle = feature.sentNote(), enabled = s.onlineFeaturesEnabled,
+                    )
+                }
+            }
+        }
+        settingsGroup("updates_group") {
+            row("update_check") {
+                SettingsRow(
+                    OnlineFeature.UpdateCheck.title(), icon = OnlineFeature.UpdateCheck.icon(),
+                    subtitle = OnlineFeature.UpdateCheck.sentNote(), chevron = true,
+                    onClick = { onNavigate(SettingsUpdates) },
+                )
+            }
         }
     }
 

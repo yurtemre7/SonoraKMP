@@ -94,8 +94,8 @@
         <item quantity="other">%1$d CUE tracks can’t be edited on their own</item>
     </plurals>
     <plurals name="batch_tag_skip_repair">
-        <item quantity="one">%1$d song has an unfinished repair (Settings › Library)</item>
-        <item quantity="other">%1$d songs have an unfinished repair (Settings › Library)</item>
+        <item quantity="one">%1$d song has an unfinished repair (Settings › Cleanup and files)</item>
+        <item quantity="other">%1$d songs have an unfinished repair (Settings › Cleanup and files)</item>
     </plurals>
     <plurals name="batch_tag_needs_access">
         <item quantity="one">%1$d song needs file access before it can be edited.</item>

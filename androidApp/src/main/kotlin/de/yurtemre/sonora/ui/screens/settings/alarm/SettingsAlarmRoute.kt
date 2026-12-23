@@ -4,11 +4,11 @@ import android.Manifest
 import android.content.ActivityNotFoundException
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.Fullscreen
+import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Switch
@@ -38,13 +38,15 @@ import de.yurtemre.sonora.shared.alarm.AlarmSchedule
 import de.yurtemre.sonora.shared.alarm.AlarmsData
 import de.yurtemre.sonora.shared.model.Playlist
 import de.yurtemre.sonora.shared.model.Song
+import de.yurtemre.sonora.shared.queue.isEmpty
 import de.yurtemre.sonora.shared.repo.api.LibraryRepository
 import de.yurtemre.sonora.shared.repo.api.PlaylistRepository
 import de.yurtemre.sonora.ui.screens.settings.SettingsNote
 import de.yurtemre.sonora.ui.screens.settings.SettingsRow
 import de.yurtemre.sonora.ui.screens.settings.SettingsScaffold
-import de.yurtemre.sonora.ui.screens.settings.settingsHeader
+import de.yurtemre.sonora.ui.screens.settings.settingsGroup
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
 import org.koin.compose.koinInject
@@ -113,74 +115,79 @@ fun SettingsAlarmRoute(onBack: () -> Unit) {
     SettingsScaffold(stringResource(R.string.alarm_title), onBack) {
         item(key = "explainer") { SettingsNote(stringResource(R.string.alarm_explainer)) }
         if (next != null) {
-            item(key = "next") {
-                SettingsRow(
-                    stringResource(R.string.alarm_next_ring, durationLabel((next.atMs - now).coerceAtLeast(0))),
-                    icon = Icons.Rounded.Alarm,
-                )
-            }
-        }
-        settingsHeader("alarms") { stringResource(R.string.alarm_section_alarms) }
-        if (data.alarms.isEmpty()) {
-            item(key = "empty") {
-                SettingsRow(
-                    stringResource(R.string.alarm_empty_title),
-                    subtitle = stringResource(R.string.alarm_empty_subtitle),
-                )
-            }
-        }
-        items(data.alarms.sortedWith(compareBy({ it.hour }, { it.minute })), key = { it.id }) { alarm ->
-            val time = AlarmFormat.time(context, alarm.hour, alarm.minute)
-            val source = sourceSummary(alarm.source, songs, playlists)
-            SettingsRow(
-                title = time,
-                subtitle = listOf(alarm.label, repeatSummary(alarm.repeatDays), source.text).filter { it.isNotBlank() }.joinToString(" · "),
-                enabled = true,
-                onClick = {
-                    editingIsNew = false
-                    editing = alarm
-                },
-                trailing = {
-                    val description = stringResource(R.string.alarm_switch_description, time)
-                    Switch(
-                        checked = alarm.enabled,
-                        onCheckedChange = { on ->
-                            mutate { it.setEnabled(alarm.id, on) }
-                            if (on) askForMissingPermissions()
-                        },
-                        modifier = Modifier.semantics { contentDescription = description },
+            settingsGroup("next_group") {
+                row("next") {
+                    SettingsRow(
+                        stringResource(R.string.alarm_next_ring, durationLabel((next.atMs - now).coerceAtLeast(0))),
+                        icon = Icons.Rounded.Alarm,
                     )
-                },
-            )
+                }
+            }
         }
-        item(key = "add") {
-            SettingsRow(
-                stringResource(R.string.alarm_add),
-                icon = Icons.Rounded.Add,
-                onClick = {
-                    editingIsNew = true
-                    editing = Alarm(id = System.currentTimeMillis().toString(), hour = 7, minute = 0)
-                },
-            )
+        settingsGroup("alarms", { stringResource(R.string.alarm_section_alarms) }) {
+            if (data.alarms.isEmpty()) {
+                row("empty") {
+                    SettingsRow(
+                        stringResource(R.string.alarm_empty_title),
+                        subtitle = stringResource(R.string.alarm_empty_subtitle),
+                    )
+                }
+            }
+            data.alarms.sortedWith(compareBy({ it.hour }, { it.minute })).forEach { alarm ->
+                row(alarm.id) {
+                    val time = AlarmFormat.time(context, alarm.hour, alarm.minute)
+                    val source = sourceSummary(alarm.source, songs, playlists)
+                    SettingsRow(
+                        title = time,
+                        subtitle = listOf(alarm.label, repeatSummary(alarm.repeatDays), source.text).filter { it.isNotBlank() }.joinToString(" · "),
+                        enabled = true,
+                        onClick = {
+                            editingIsNew = false
+                            editing = alarm
+                        },
+                        trailing = {
+                            val description = stringResource(R.string.alarm_switch_description, time)
+                            Switch(
+                                checked = alarm.enabled,
+                                onCheckedChange = { on ->
+                                    mutate { it.setEnabled(alarm.id, on) }
+                                    if (on) askForMissingPermissions()
+                                },
+                                modifier = Modifier.semantics { contentDescription = description },
+                            )
+                        },
+                    )
+                }
+            }
+            row("add") {
+                SettingsRow(
+                    stringResource(R.string.alarm_add),
+                    icon = Icons.Rounded.Add,
+                    onClick = {
+                        editingIsNew = true
+                        editing = Alarm(id = System.currentTimeMillis().toString(), hour = 7, minute = 0)
+                    },
+                )
+            }
         }
-        settingsHeader("permissions") { stringResource(R.string.alarm_section_permissions) }
-        item(key = "perm_notifications") {
-            SettingsRow(
-                stringResource(R.string.alarm_perm_notifications_title),
-                icon = Icons.Rounded.NotificationsActive,
-                subtitle = stringResource(if (notificationsOk) R.string.alarm_perm_notifications_ok else R.string.alarm_perm_notifications_missing),
-                onClick = if (notificationsOk) null else ({ rationale = Rationale.Notifications }),
-            )
+        settingsGroup("permissions", { stringResource(R.string.alarm_section_permissions) }, note = { stringResource(R.string.alarm_battery_note) }) {
+            row("perm_notifications") {
+                SettingsRow(
+                    stringResource(R.string.alarm_perm_notifications_title),
+                    icon = Icons.Rounded.NotificationsActive,
+                    subtitle = stringResource(if (notificationsOk) R.string.alarm_perm_notifications_ok else R.string.alarm_perm_notifications_missing),
+                    onClick = if (notificationsOk) null else ({ rationale = Rationale.Notifications }),
+                )
+            }
+            row("perm_fullscreen") {
+                SettingsRow(
+                    stringResource(R.string.alarm_perm_fullscreen_title),
+                    icon = Icons.Rounded.Fullscreen,
+                    subtitle = stringResource(if (fullScreenOk) R.string.alarm_perm_fullscreen_ok else R.string.alarm_perm_fullscreen_missing),
+                    onClick = if (fullScreenOk) null else ({ rationale = Rationale.FullScreen }),
+                )
+            }
         }
-        item(key = "perm_fullscreen") {
-            SettingsRow(
-                stringResource(R.string.alarm_perm_fullscreen_title),
-                icon = Icons.Rounded.Fullscreen,
-                subtitle = stringResource(if (fullScreenOk) R.string.alarm_perm_fullscreen_ok else R.string.alarm_perm_fullscreen_missing),
-                onClick = if (fullScreenOk) null else ({ rationale = Rationale.FullScreen }),
-            )
-        }
-        item(key = "battery_note") { SettingsNote(stringResource(R.string.alarm_battery_note)) }
     }
 
     editing?.let { alarm ->

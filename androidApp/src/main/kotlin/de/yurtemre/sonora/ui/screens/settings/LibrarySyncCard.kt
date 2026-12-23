@@ -4,6 +4,7 @@ import de.yurtemre.sonora.ui.format.relativeTimeText
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Sync
@@ -55,7 +57,7 @@ fun LibrarySyncCard(
     val cs = MaterialTheme.colorScheme
     Surface(
         modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-        shape = MaterialTheme.shapes.large,
+        shape = RoundedCornerShape(20.dp),
         color = cs.surfaceContainerLow,
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -86,7 +88,7 @@ fun LibrarySyncCard(
             )
             val tasks by koinInject<LibraryRepository>().backgroundTasks.collectAsStateWithLifecycle()
             BackgroundWorkProgress(tasks)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = onChangeFolder, enabled = !syncing, modifier = Modifier.heightIn(min = 48.dp)) {
                     Text(stringResource(if (folderPath == null) R.string.settings_library_choose_folder else R.string.settings_library_change_folder))
                 }

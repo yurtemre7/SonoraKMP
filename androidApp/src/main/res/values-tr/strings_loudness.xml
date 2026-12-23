@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="settings_loudness_scan_title">Şarjdayken ve boştayken ses seviyesini ve tempoyu analiz et</string>
-    <string name="settings_loudness_scan_subtitle">Şarkılar, telefon şarjdayken ve boştayken bu telefonda bir kez çözülür: ReplayGain etiketi olmayan şarkıların ses seviyesi eşit çalsınlar diye ölçülür, tüm şarkıların tempo (BPM) ve enerjisi ise akıllı çalma listeleri ve benzer enerjili kuyruklar için tahmin edilir. Dosyalarınıza hiçbir şey yazılmaz.</string>
+    <string name="settings_loudness_scan_title">Şarjdayken şarkıları analiz et</string>
+    <string name="settings_loudness_scan_subtitle">Telefon şarjdayken ve boştayken, her şarkı için bir kez bu telefonda çalışır. ReplayGain etiketi olmayan şarkıların ses yüksekliğini ölçer; akıllı listeler ve benzer enerjili sıralar için tempo (BPM) ve enerjiyi tahmin eder. Dosyalarına hiçbir şey yazılmaz.</string>
     <string name="settings_loudness_now_title">Şimdi analiz et</string>
     <string name="settings_loudness_now_subtitle">Telefonu kullanıyor olsanız bile şarj olmaya başlar başlamaz çalışır. Bekleyen şarkı: %1$d</string>
     <string name="settings_loudness_now_none">Analiz bekleyen şarkı yok.</string>

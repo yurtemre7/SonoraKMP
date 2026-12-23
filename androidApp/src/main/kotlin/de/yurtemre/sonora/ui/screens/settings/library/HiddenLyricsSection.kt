@@ -25,7 +25,7 @@ import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
 
 /**
- * Settings › Library row that brings back every song's own lyrics the user removed from the lyrics view. Shows how many
+ * Settings › Lyrics row that brings back every song's own lyrics the user removed from the lyrics view. Shows how many
  * songs are hidden; tapping restores them all. The music files were never changed, so this only clears the in-app marks.
  */
 @Composable

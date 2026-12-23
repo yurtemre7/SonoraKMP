@@ -45,7 +45,7 @@ components. See [docs/DESIGN.md](docs/DESIGN.md).
   until you confirm)
 - Synced `.lrc` and plain `.txt` lyrics (word-level highlight for enhanced LRC), or lyrics embedded in the file's tags
   (including synced ID3 `SYLT`); share a single lyric line as a card image; opt-in single-song and batch lyrics
-  fetching from LRCLIB (*Settings → Library*); save fetched lyrics as a file next to the song; remove or hide bad lyrics per song (placeholders such as "instrumental" are ignored automatically)
+  fetching from LRCLIB (*Settings → Lyrics*); save fetched lyrics as a file next to the song; remove or hide bad lyrics per song (placeholders such as "instrumental" are ignored automatically)
 - Cue points and liner notes per song, and embedded chapters in Song info
 - Album "record mode" with Side A and B; CUE sheets as virtual tracks (Beta, off by default)
 
@@ -72,7 +72,7 @@ components. See [docs/DESIGN.md](docs/DESIGN.md).
   TrueHD are supported through a bundled FFmpeg fallback that is only used when the phone has no decoder of its own.
   APE and WavPack are **not** supported. AC-3, E-AC-3, DTS and TrueHD are patent-encumbered in some regions; this app
   decodes locally for personal playback and makes no patent licence claim, check your local rules if you redistribute it.
-  The FFmpeg libraries are LGPL 2.1 only (no GPL or nonfree parts), see *Settings → Licenses*. Song info shows which
+  The FFmpeg libraries are LGPL 2.1 only (no GPL or nonfree parts), see *Settings → Info and support*. Song info shows which
   decoder plays a song.
 
 **Yours**
@@ -94,7 +94,7 @@ components. See [docs/DESIGN.md](docs/DESIGN.md).
 
 SonoraKMP asks only for what it uses: audio files (the folder you pick), optional file access to rename, move or delete
 songs in Folders (`MANAGE_EXTERNAL_STORAGE`, shown as **All files access**, on Android 11 and newer, and
-`WRITE_EXTERNAL_STORAGE` on Android 10 and older; asked only when you tap Rename, Move or Delete, with an explanation first; deleted songs wait 30 days in Settings → Library → Recently deleted;
+`WRITE_EXTERNAL_STORAGE` on Android 10 and older; asked only when you tap Rename, Move or Delete, with an explanation first; deleted songs wait 30 days in Settings → Cleanup and files → Recently deleted;
 SonoraKMP never changes a file unless you ask, and everything else works without it), notifications for playback controls,
 the internet for update checks and the optional online features (see Privacy), the camera only while the QR scanner
 for Jam and Device sync is open (never to take or save photos; you can type the code instead), Bluetooth devices (Android 12 and newer, only when you tap **Show Bluetooth details**, with an explanation first; it shows what a connected Bluetooth output reports and nothing else), an optional battery
@@ -103,7 +103,7 @@ notification access for the wake-up alarm (so it survives a reboot and can show 
 permission), and (only when you update) permission to hand the download to Android's installer. **Jam**, **Device sync** and mixtapes talk to other phones on your Wi-Fi (an optional "Find nearby devices in the background" switch, on by default, only searches while the app is open), so on Android 17 and
 later they ask for **local network access** before they start (Wi-Fi multicast is used for discovery on every
 version). Without it neither feature runs; music playback is unaffected. Nothing leaves your Wi-Fi. The full list is
-in *Settings → Privacy*.
+in *Settings → Privacy and data*.
 
 ## Install
 
@@ -113,7 +113,7 @@ manager. Requires Android 7.0 or newer.
 
 **Coming from Flutter Sonora?** The two apps install side by side (different
 app ID and signing key). Export a backup in the Flutter app
-(*Settings → Backup*), then restore it in this one. Playlists, favourites,
+(*Settings → Backup and restore*), then restore it in this one. Playlists, favourites,
 stats and settings carry over; songs are matched against your library.
 
 ## Build

@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.stateIn
 
 /**
  * The per-device speaker delay for [JamEnvironment.speakerDelayMs]: follows [settings] from the first emission on
- * (a change in Settings › Playback reaches a running Jam at its next start), clamped to
+ * (a change in Settings › Connect and share reaches a running Jam at its next start), clamped to
  * [AppSettings.JAM_SPEAKER_DELAY_RANGE_MS]. 0 until the settings are read.
  */
 fun jamSpeakerDelay(settings: Flow<AppSettings>, scope: CoroutineScope): () -> Int {

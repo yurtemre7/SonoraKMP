@@ -39,10 +39,11 @@ import kotlinx.coroutines.launch
 /**
  * "N files need repair" (D-118): interrupted tag writes that start-up recovery would not settle by itself (old, changed
  * since, or a restore that needs a write grant). The owner picks: restore the originals (All files access first,
- * D-121; the system write prompt only without it) or keep the files as they are. Hidden while there is nothing to repair.
+ * D-121; the system write prompt only without it) or keep the files as they are. Draws nothing without repairs; [onOpenChange]
+ * tells the page to keep the row while its dialog is up.
  */
 @Composable
-fun TagRepairRow(snackbar: SnackbarHostState) {
+fun TagRepairRow(snackbar: SnackbarHostState, onOpenChange: (Boolean) -> Unit = {}) {
     val repairs by TagFileAccess.repairs.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val res = LocalResources.current
@@ -51,9 +52,14 @@ fun TagRepairRow(snackbar: SnackbarHostState) {
     var shown by remember { mutableStateOf<List<RepairItem>?>(null) }
     var busy by remember { mutableStateOf(false) }
 
+    fun show(items: List<RepairItem>?) {
+        shown = items
+        onOpenChange(items != null)
+    }
+
     fun finish(message: String?) {
         busy = false
-        shown = null
+        show(null)
         if (message != null) scope.launch { snackbar.showSnackbar(message) }
     }
 
@@ -94,11 +100,11 @@ fun TagRepairRow(snackbar: SnackbarHostState) {
         title = pluralStringResource(R.plurals.tag_repair_title, repairs.size, repairs.size),
         icon = Icons.Rounded.Healing,
         subtitle = stringResource(R.string.tag_repair_sub),
-        onClick = { if (repairs.isNotEmpty()) shown = repairs },
+        onClick = { if (repairs.isNotEmpty()) show(repairs) },
     )
     val items = shown ?: return
     AlertDialog(
-        onDismissRequest = { if (!busy) shown = null },
+        onDismissRequest = { if (!busy) show(null) },
         title = { Text(pluralStringResource(R.plurals.tag_repair_title, items.size, items.size)) },
         text = {
             Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
@@ -134,7 +140,7 @@ fun TagRepairRow(snackbar: SnackbarHostState) {
                         finish(null)
                     }
                 }) { Text(stringResource(R.string.tag_repair_keep)) }
-                TextButton(enabled = !busy, onClick = { shown = null }) { Text(stringResource(R.string.tag_repair_later)) }
+                TextButton(enabled = !busy, onClick = { show(null) }) { Text(stringResource(R.string.tag_repair_later)) }
             }
         },
     )

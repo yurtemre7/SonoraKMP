@@ -64,7 +64,7 @@ internal fun PlayerStylePicker(
     art: PreviewArt,
     onPreview: (NowPlayingStyle, Offset) -> Unit,
 ) {
-    Column(Modifier.fillMaxWidth()) {
+    Column(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
         SettingsRow(stringResource(R.string.settings_np_style_title), icon = Icons.Rounded.ArtTrack)
         val sample = art.title ?: stringResource(R.string.settings_player_style_sample)
         val artist = art.artist ?: stringResource(R.string.settings_player_style_artist)

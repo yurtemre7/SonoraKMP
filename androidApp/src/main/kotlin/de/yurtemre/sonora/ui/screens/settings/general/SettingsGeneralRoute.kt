@@ -3,100 +3,125 @@ package de.yurtemre.sonora.ui.screens.settings.general
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.SwipeLeft
 import androidx.compose.material.icons.rounded.SwipeRight
+import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation3.runtime.NavKey
 import de.yurtemre.sonora.R
 import de.yurtemre.sonora.locale.AppLocales
+import de.yurtemre.sonora.shared.jam.apply
+import de.yurtemre.sonora.shared.model.AppLocale
 import de.yurtemre.sonora.shared.model.AppSettings
+import de.yurtemre.sonora.shared.model.NotificationAction
 import de.yurtemre.sonora.shared.model.SongSwipeAction
 import de.yurtemre.sonora.shared.settings.SettingsRepository
+import de.yurtemre.sonora.ui.navigation.SettingsHomeLayout
 import de.yurtemre.sonora.ui.screens.settings.ChoiceRow
-import de.yurtemre.sonora.ui.screens.settings.LanguageDialog
 import de.yurtemre.sonora.ui.screens.settings.SettingsRow
 import de.yurtemre.sonora.ui.screens.settings.SettingsScaffold
-import de.yurtemre.sonora.ui.screens.settings.languageLabel
-import de.yurtemre.sonora.ui.screens.settings.settingsHeader
+import de.yurtemre.sonora.ui.screens.settings.settingsGroup
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
-/** General page of the settings hub: app language (L10N-03), start page, and song-row swipe actions. */
+/** General: app language (L10N-03), where the app opens, the Home layout, and what swipes and the notification button do. */
 @Composable
-fun SettingsGeneralRoute(onBack: () -> Unit) {
+fun SettingsGeneralRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {}) {
     val repo: SettingsRepository = koinInject()
     val s by repo.settings.collectAsStateWithLifecycle(AppSettings())
-    val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
-    var showLanguage by remember { mutableStateOf(false) }
 
     SettingsScaffold(stringResource(R.string.settings_section_general), onBack) {
-        item(key = "language") {
-            SettingsRow(
-                title = stringResource(R.string.settings_language_title),
-                subtitle = languageLabel(s.appLocale),
-                icon = Icons.Rounded.Language,
-                onClick = { showLanguage = true },
-            )
+        settingsGroup("language") {
+            row("app_language") {
+                ChoiceRow(
+                    title = stringResource(R.string.settings_language_title),
+                    options = AppLocale.entries,
+                    selected = s.appLocale,
+                    label = { languageLabel(it) },
+                    onSelect = { locale ->
+                        scope.launch {
+                            repo.setAppLocale(locale)
+                            AppLocales.apply(locale)
+                        }
+                    },
+                    icon = Icons.Rounded.Language,
+                )
+            }
         }
-        settingsHeader("startup") { stringResource(R.string.settings_section_startup) }
-        item(key = "start_page") {
-            ChoiceRow(
-                title = stringResource(R.string.settings_start_page),
-                options = listOf(-1, 0, 1, 2, 3),
-                selected = if (s.startOnHome) -1 else s.defaultStartPage,
-                label = { startPageLabel(it) },
-                onSelect = { scope.launch { repo.setStartView(it == -1, it.coerceAtLeast(0)) } },
-                icon = Icons.Rounded.Home,
-                subtitle = stringResource(R.string.settings_start_page_subtitle),
-            )
+        settingsGroup("startup", { stringResource(R.string.settings_section_startup) }) {
+            row("start_page") {
+                ChoiceRow(
+                    title = stringResource(R.string.settings_start_page),
+                    options = listOf(-1, 0, 1, 2, 3),
+                    selected = if (s.startOnHome) -1 else s.defaultStartPage,
+                    label = { startPageLabel(it) },
+                    onSelect = { scope.launch { repo.setStartView(it == -1, it.coerceAtLeast(0)) } },
+                    icon = Icons.Rounded.Home,
+                    subtitle = stringResource(R.string.settings_start_page_subtitle),
+                )
+            }
+            row("home_layout") {
+                SettingsRow(
+                    stringResource(R.string.home_layout_title), icon = Icons.Rounded.ViewAgenda,
+                    subtitle = stringResource(R.string.home_layout_row_subtitle), chevron = true,
+                    onClick = { onNavigate(SettingsHomeLayout) },
+                )
+            }
         }
-        settingsHeader("swipes") { stringResource(R.string.settings_section_swipes) }
-        item(key = "swipe_right") {
-            ChoiceRow(
-                title = stringResource(R.string.settings_swipe_right),
-                options = SongSwipeAction.entries,
-                selected = s.swipeRightAction,
-                label = { swipeActionLabel(it) },
-                onSelect = { scope.launch { repo.setSwipeRightAction(it) } },
-                icon = Icons.Rounded.SwipeRight,
-            )
+        settingsGroup("swipes", { stringResource(R.string.settings_section_swipes) }) {
+            row("swipe_right") {
+                ChoiceRow(
+                    title = stringResource(R.string.settings_swipe_right),
+                    options = SongSwipeAction.entries,
+                    selected = s.swipeRightAction,
+                    label = { swipeActionLabel(it) },
+                    onSelect = { scope.launch { repo.setSwipeRightAction(it) } },
+                    icon = Icons.Rounded.SwipeRight,
+                )
+            }
+            row("swipe_left") {
+                ChoiceRow(
+                    title = stringResource(R.string.settings_swipe_left),
+                    options = SongSwipeAction.entries,
+                    selected = s.swipeLeftAction,
+                    label = { swipeActionLabel(it) },
+                    onSelect = { scope.launch { repo.setSwipeLeftAction(it) } },
+                    icon = Icons.Rounded.SwipeLeft,
+                )
+            }
         }
-        item(key = "swipe_left") {
-            ChoiceRow(
-                title = stringResource(R.string.settings_swipe_left),
-                options = SongSwipeAction.entries,
-                selected = s.swipeLeftAction,
-                label = { swipeActionLabel(it) },
-                onSelect = { scope.launch { repo.setSwipeLeftAction(it) } },
-                icon = Icons.Rounded.SwipeLeft,
-            )
+        settingsGroup("notification", { stringResource(R.string.settings_section_notification) }) {
+            row("notification_action") {
+                ChoiceRow(
+                    title = stringResource(R.string.settings_notification_action_title),
+                    options = NotificationAction.entries,
+                    selected = s.notificationAction,
+                    label = { notificationActionLabel(it) },
+                    onSelect = { scope.launch { repo.setNotificationAction(it) } },
+                    icon = Icons.Rounded.Notifications,
+                    subtitle = stringResource(R.string.settings_notification_action_subtitle),
+                )
+            }
         }
-    }
-
-    if (showLanguage) {
-        LanguageDialog(
-            current = s.appLocale,
-            onSelect = { locale ->
-                showLanguage = false
-                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                scope.launch {
-                    repo.setAppLocale(locale)
-                    AppLocales.apply(locale)
-                }
-            },
-            onDismiss = { showLanguage = false },
-        )
     }
 }
+
+/** Language names are shown in their own language (L10N-03); "Follow system" follows the UI language. */
+@Composable
+private fun languageLabel(locale: AppLocale): String = stringResource(
+    when (locale) {
+        AppLocale.System -> R.string.language_system
+        AppLocale.English -> R.string.settings_language_english
+        AppLocale.Japanese -> R.string.settings_language_japanese
+        AppLocale.Turkish -> R.string.settings_language_turkish
+    },
+)
 
 @Composable
 private fun swipeActionLabel(action: SongSwipeAction): String = stringResource(
@@ -108,9 +133,16 @@ private fun swipeActionLabel(action: SongSwipeAction): String = stringResource(
     },
 )
 
-/** Label of the start view in [settings]: Home, or the library tab it opens on. */
 @Composable
-fun startPageLabel(settings: AppSettings): String = startPageLabel(if (settings.startOnHome) -1 else settings.defaultStartPage)
+private fun notificationActionLabel(action: NotificationAction): String = stringResource(
+    when (action) {
+        NotificationAction.Close -> R.string.settings_notification_action_close
+        NotificationAction.Favorite -> R.string.settings_notification_action_favorite
+        NotificationAction.Repeat -> R.string.settings_notification_action_repeat
+        NotificationAction.Shuffle -> R.string.settings_notification_action_shuffle
+        NotificationAction.None -> R.string.settings_notification_action_none
+    },
+)
 
 /** -1 is Home, 0..3 the library tabs. */
 @Composable

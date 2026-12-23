@@ -115,7 +115,7 @@ private suspend fun computeSuggestions(repo: CueRepository, songs: List<Song>): 
     }
 
 /**
- * Settings › Library › Suggested cue points (D-122): every skip-based start suggestion in one list. Each row plays the
+ * Settings › Cleanup and files › Suggested cue points (D-122): every skip-based start suggestion in one list. Each row plays the
  * first seconds of the song as it is and from the suggested start (one short-lived preview player owned by this
  * screen, never the main queue), nudges the start by 2 s, and accepts, dismisses or marks it for *Accept all marked*.
  * The preview rules (pause and resume of main playback, interruptions, the 12 s stop) live in [CuePreviewSession].
@@ -517,7 +517,7 @@ private fun PreviewButton(
 }
 
 /**
- * The Settings › Library and Collector's ledger entry: the screen's title and how many suggestions are waiting
+ * The Settings › Cleanup and files and Collector's ledger entry: the screen's title and how many suggestions are waiting
  * ("12 suggestions"), counted off the main thread with the same bulk call the screen uses.
  */
 @Composable

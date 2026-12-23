@@ -44,7 +44,7 @@
     <string name="batch_tag_report_write_failed">このファイルに書き込めませんでした。形式が編集に対応していない可能性があります。元のファイルは保持されています。</string>
     <string name="batch_tag_report_library_failed">ファイルは書き込まれましたが、ライブラリが更新されていません。再スキャンしてください。</string>
     <string name="batch_tag_report_skipped">スキップ:ファイルがないか、読み取れないか、ファイルへのアクセスが必要です</string>
-    <string name="batch_tag_report_needs_repair">書き込んでいません:このファイルには未完了の修復があります(設定 › ライブラリ)</string>
+    <string name="batch_tag_report_needs_repair">書き込んでいません:このファイルには未完了の修復があります(設定 › 整理とファイル)</string>
     <string name="batch_tag_close">閉じる</string>
     <string name="batch_tag_nothing_to_change">ファイルはすでにこの値になっているため、書き込むものはありません。</string>
     <string name="batch_tag_nothing_writable">書き込める曲がないため、保存するものはありません。</string>

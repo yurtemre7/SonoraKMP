@@ -1,16 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="settings_hub_section_music">Müzik</string>
     <string name="settings_hub_section_app">Uygulama</string>
     <string name="settings_hub_connect_title">Bağlan ve paylaş</string>
     <string name="settings_hub_connect_subtitle">Wi-Fi üzerinden cihaz eşitleme ve Jam</string>
     <string name="settings_hub_data_title">Gizlilik ve veriler</string>
-    <string name="settings_hub_data_subtitle">İzinler, yedekleme ve uygulamayı sıfırlama</string>
+    <string name="settings_hub_data_subtitle">İzinler ve uygulamayı sıfırlama</string>
     <string name="settings_hub_about_subtitle">Sürüm, lisanslar ve topluluk</string>
     <string name="settings_hub_sound_title">Ses</string>
-    <string name="settings_hub_queue_title">Sıra ve kaldığı yerden devam</string>
-    <string name="settings_hub_interruptions_title">Kulaklık ve kesintiler</string>
-    <string name="settings_hub_all_off">Hepsi kapalı</string>
     <string name="settings_hub_value">%1$s: %2$s</string>
     <string name="settings_battery_title">Çalmayı sürdür</string>
     <string name="settings_battery_subtitle">Pil optimizasyonu ve telefona özel adımlar</string>
@@ -41,4 +37,37 @@
     <string name="battery_huawei_3">Son uygulamalar ekranında SonoraKMP\'yi kilitleyin ki temizlenmesin.</string>
     <string name="battery_other_1">Yukarıdaki Arka planda çalmaya izin ver düğmesine dokunup sistem iletişim kutusunu onaylayın.</string>
     <string name="battery_other_2">Çalma yine duruyorsa uygulama ayarlarında Pil bölümünü açıp Kısıtlanmamış seçeneğini seçin.</string>
+    <!-- Hub: groups, topics and their one-line summaries -->
+    <string name="settings_hub_section_listening">Dinleme</string>
+    <string name="settings_hub_section_collection">Müzik koleksiyonu</string>
+    <string name="settings_hub_section_connections">Bağlantılar</string>
+    <string name="settings_hub_on">Açık</string>
+    <string name="settings_hub_general_subtitle">Dil, açılış sayfası, Ana sayfa ve kaydırmalar</string>
+    <string name="settings_hub_playback_subtitle">Geçişler, sıra, devam etme ve arka plan</string>
+    <string name="settings_hub_sound_subtitle">Ses dengeleme, ön yükseltme ve analiz</string>
+    <string name="settings_hub_equalizer_title">Ekolayzır</string>
+    <string name="settings_hub_headphones_subtitle">Bağlanma, düğmeler, çapraz besleme ve profiller</string>
+    <string name="settings_hub_timers_title">Uyku sayacı ve alarm</string>
+    <string name="settings_hub_names_subtitle">Adların nasıl ayrılıp gösterileceği</string>
+    <string name="settings_hub_lyrics_subtitle">Eksikleri indir, gizlenenleri geri getir</string>
+    <string name="settings_hub_cleanup_title">Düzen ve dosyalar</string>
+    <string name="settings_hub_cleanup_subtitle">Kopyalar, eksikler, dosya erişimi, silinenler</string>
+    <string name="settings_hub_backup_subtitle">Listeler, istatistikler ve ayarlar tek dosyada</string>
+    <!-- Section headers and control titles on the topic pages -->
+    <string name="settings_section_notification">Bildirim</string>
+    <string name="settings_section_between_songs">Şarkılar arasında</string>
+    <string name="settings_section_queue">Sıra</string>
+    <string name="settings_section_resume">Kaldığın yerden devam</string>
+    <string name="settings_section_background">Arka plan ve diğer uygulamalar</string>
+    <string name="settings_section_volume">Ses düzeyi</string>
+    <string name="settings_section_analysis">Analiz</string>
+    <string name="settings_section_connecting">Kulaklık bağlanınca veya ayrılınca</string>
+    <string name="settings_section_genres">Türler</string>
+    <string name="settings_section_cleanup">Bul ve düzelt</string>
+    <string name="settings_section_np_look">Görünüm</string>
+    <string name="settings_section_np_controls">Kontroller</string>
+    <string name="settings_theme_mode">Açık veya koyu</string>
+    <string name="settings_color_source">Renk teması</string>
+    <string name="settings_preamp_less">0,5 dB kıs</string>
+    <string name="settings_preamp_more">0,5 dB yükselt</string>
 </resources>

@@ -1,179 +1,138 @@
 package de.yurtemre.sonora.ui.screens.settings.playback
 
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Alarm
+import androidx.compose.material.icons.outlined.PlayCircle
+import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.BatterySaver
-import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.Headset
-import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.JoinInner
+import androidx.compose.material.icons.rounded.NotificationsPaused
 import androidx.compose.material.icons.rounded.Shuffle
-import androidx.compose.material.icons.rounded.Timer
-import kotlinx.coroutines.launch
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.VolumeDown
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import de.yurtemre.sonora.R
-import de.yurtemre.sonora.alarm.AlarmFormat
-import de.yurtemre.sonora.alarm.AlarmStore
-import de.yurtemre.sonora.shared.alarm.AlarmSchedule
-import kotlinx.datetime.TimeZone
+import de.yurtemre.sonora.shared.audio.TransitionFade
 import de.yurtemre.sonora.shared.model.AppSettings
-import de.yurtemre.sonora.shared.model.ReplayGainMode
+import de.yurtemre.sonora.shared.queue.ResumeRule
 import de.yurtemre.sonora.shared.settings.SettingsRepository
-import de.yurtemre.sonora.ui.navigation.SettingsAlarm
 import de.yurtemre.sonora.ui.navigation.SettingsBattery
-import de.yurtemre.sonora.ui.navigation.SettingsInterruptions
-import de.yurtemre.sonora.ui.navigation.SettingsQueue
-import de.yurtemre.sonora.ui.navigation.SettingsSleepTimer
-import de.yurtemre.sonora.ui.navigation.SettingsSound
+import de.yurtemre.sonora.ui.screens.settings.ChipsRow
 import de.yurtemre.sonora.ui.screens.settings.SettingsRow
 import de.yurtemre.sonora.ui.screens.settings.SettingsScaffold
+import de.yurtemre.sonora.ui.screens.settings.SwitchRow
+import de.yurtemre.sonora.ui.screens.settings.settingsGroup
+import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
-/**
- * Playback hub (SET-04): one row per playback page, each with a live summary of what is switched on.
- * The pages themselves live in PlaybackPages.kt.
+/*
+ * SET-04 playback pages (audit/settings §5). The playback service collects [SettingsRepository.settings],
+ * so each write reaches the running player immediately.
  */
+
+/** Playback: how songs follow each other, how the queue is shuffled, what survives closing the app, and interruptions. */
 @Composable
 fun SettingsPlaybackRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {}) {
     val repo: SettingsRepository = koinInject()
     val s by repo.settings.collectAsStateWithLifecycle(AppSettings())
-    val allOff = stringResource(R.string.settings_hub_all_off)
-    val alarmStore: AlarmStore = koinInject()
-    val alarms by alarmStore.data.collectAsStateWithLifecycle()
-    val context = LocalContext.current
-    val nextAlarm = remember(alarms) { AlarmSchedule.next(alarms, System.currentTimeMillis(), TimeZone.currentSystemDefault()) }
-    val nextAlarmTime = nextAlarm?.let { next ->
-        val local = java.util.Calendar.getInstance().apply { timeInMillis = next.atMs }
-        AlarmFormat.time(context, local.get(java.util.Calendar.HOUR_OF_DAY), local.get(java.util.Calendar.MINUTE))
-    }
+    val scope = rememberCoroutineScope()
+    fun save(block: suspend SettingsRepository.() -> Unit) { scope.launch { repo.block() } }
 
     SettingsScaffold(stringResource(R.string.playback), onBack) {
-        item(key = "sound") {
-            SettingsRow(
-                stringResource(R.string.settings_hub_sound_title), icon = Icons.Rounded.GraphicEq,
-                subtitle = summary(
-                    allOff,
-                    if (s.replayGainMode != ReplayGainMode.Off) {
-                        valueLabel(stringResource(R.string.settings_replay_gain), replayGainLabel(s.replayGainMode))
-                    } else null,
-                    if (s.skipSilence) stringResource(R.string.settings_skip_silence) else null,
-                    if (s.parametricEqEnabled) stringResource(R.string.eq_switch_title) else null,
-                    if (s.bluetoothMfxPatch) stringResource(R.string.mfx_bluetooth_patch) else null,
-                    if (s.fadeBetweenSongsSeconds > 0) {
-                        valueLabel(
-                            stringResource(R.string.settings_fade_songs),
-                            stringResource(R.string.settings_seconds, s.fadeBetweenSongsSeconds),
-                        )
-                    } else null,
-                ),
-                chevron = true,
-                onClick = { onNavigate(SettingsSound) },
-            )
+        settingsGroup("between", { stringResource(R.string.settings_section_between_songs) }) {
+            row("fade_between_songs") {
+                ChipsRow(
+                    title = stringResource(R.string.settings_fade_songs),
+                    options = TransitionFade.OPTIONS_SECONDS,
+                    // The repository snaps stored values to these options.
+                    selected = s.fadeBetweenSongsSeconds,
+                    label = { secondsLabel(it) },
+                    onSelect = { save { setFadeBetweenSongsSeconds(it) } },
+                    icon = Icons.Rounded.VolumeDown,
+                    subtitle = stringResource(R.string.settings_fade_songs_subtitle),
+                )
+            }
+            row("overlap_crossfade") {
+                SwitchRow(
+                    stringResource(R.string.settings_overlap_crossfade), s.overlapCrossfade, { save { setOverlapCrossfade(it) } },
+                    icon = Icons.Rounded.JoinInner, subtitle = stringResource(R.string.settings_overlap_crossfade_subtitle),
+                )
+            }
+            row("skip_silence") {
+                SwitchRow(
+                    stringResource(R.string.settings_skip_silence), s.skipSilence, { save { setSkipSilence(it) } },
+                    icon = Icons.Rounded.SkipNext, subtitle = stringResource(R.string.settings_skip_silence_subtitle),
+                )
+            }
         }
-        item(key = "queue") {
-            SettingsRow(
-                stringResource(R.string.settings_hub_queue_title), icon = Icons.Rounded.Shuffle,
-                subtitle = summary(
-                    allOff,
-                    if (s.smartShuffle) stringResource(R.string.settings_smart_shuffle) else null,
-                    if (s.recordFlipPause) stringResource(R.string.settings_record_flip_pause) else null,
-                    if (s.keepPlayingOnClose) stringResource(R.string.settings_keep_playing) else null,
-                    if (s.restoreLastPlayedSong) stringResource(R.string.settings_restore_last) else null,
-                ),
-                chevron = true,
-                onClick = { onNavigate(SettingsQueue) },
-            )
+        settingsGroup("queue", { stringResource(R.string.settings_section_queue) }) {
+            row("smart_shuffle") {
+                SwitchRow(
+                    stringResource(R.string.settings_smart_shuffle), s.smartShuffle, { save { setSmartShuffle(it) } },
+                    icon = Icons.Rounded.Shuffle, subtitle = stringResource(R.string.settings_smart_shuffle_subtitle),
+                )
+            }
+            row("record_flip_pause") {
+                SwitchRow(
+                    stringResource(R.string.settings_record_flip_pause), s.recordFlipPause, { save { setRecordFlipPause(it) } },
+                    icon = Icons.Rounded.Album, subtitle = stringResource(R.string.settings_record_flip_pause_subtitle),
+                )
+            }
         }
-        item(key = "interruptions") {
-            SettingsRow(
-                stringResource(R.string.settings_hub_interruptions_title), icon = Icons.Rounded.Headset,
-                subtitle = summary(
-                    allOff,
-                    if (s.pauseOnDisconnect) stringResource(R.string.settings_pause_on_disconnect) else null,
-                    if (s.resumeOnConnect) stringResource(R.string.settings_resume_on_connect) else null,
-                    if (s.pauseOnDuck) stringResource(R.string.settings_pause_on_duck) else null,
-                ),
-                chevron = true,
-                onClick = { onNavigate(SettingsInterruptions) },
-            )
+        settingsGroup("resume", { stringResource(R.string.settings_section_resume) }) {
+            row("restore_last") {
+                SwitchRow(
+                    stringResource(R.string.settings_restore_last), s.restoreLastPlayedSong, { save { setRestoreLastPlayedSong(it) } },
+                    icon = Icons.Rounded.History, subtitle = stringResource(R.string.settings_restore_last_subtitle),
+                )
+            }
+            row("remember_position") {
+                ChipsRow(
+                    title = stringResource(R.string.settings_remember_position),
+                    options = ResumeRule.THRESHOLD_OPTIONS,
+                    // The repository snaps stored values to these options.
+                    selected = s.rememberPositionMinutes,
+                    label = {
+                        if (it == 0) stringResource(R.string.settings_remember_position_never)
+                        else stringResource(R.string.settings_minutes, it)
+                    },
+                    onSelect = { save { setRememberPositionMinutes(it) } },
+                    icon = Icons.Rounded.Bookmark,
+                    subtitle = stringResource(R.string.settings_remember_position_subtitle),
+                )
+            }
         }
-        item(key = "sleep") {
-            SettingsRow(
-                stringResource(R.string.settings_section_sleep_timer), icon = Icons.Rounded.Timer,
-                subtitle = summary(
-                    allOff,
-                    stringResource(R.string.settings_minutes, s.sleepTimerDefaultMinutes),
-                    if (s.sleepTimerFadeOutSeconds > 0) {
-                        valueLabel(
-                            stringResource(R.string.settings_sleep_fade),
-                            stringResource(R.string.settings_seconds, s.sleepTimerFadeOutSeconds),
-                        )
-                    } else null,
-                    if (s.sleepTimerFinishSong) stringResource(R.string.settings_finish_song) else null,
-                ),
-                chevron = true,
-                onClick = { onNavigate(SettingsSleepTimer) },
-            )
-        }
-        item(key = "alarm") {
-            SettingsRow(
-                stringResource(R.string.alarm_title), icon = Icons.Rounded.Alarm,
-                subtitle = nextAlarmTime?.let { stringResource(R.string.alarm_hub_next, it) } ?: stringResource(R.string.alarm_hub_off),
-                chevron = true,
-                onClick = { onNavigate(SettingsAlarm) },
-            )
-        }
-        item(key = "battery") {
-            SettingsRow(
-                stringResource(R.string.settings_battery_title), icon = Icons.Rounded.BatterySaver,
-                subtitle = stringResource(R.string.settings_battery_subtitle),
-                chevron = true,
-                onClick = { onNavigate(SettingsBattery) },
-            )
-        }
-        item(key = "notification_action") {
-            val scope = androidx.compose.runtime.rememberCoroutineScope()
-            de.yurtemre.sonora.ui.screens.settings.ChoiceRow(
-                title = stringResource(R.string.settings_notification_action_title),
-                subtitle = stringResource(R.string.settings_notification_action_subtitle),
-                options = de.yurtemre.sonora.shared.model.NotificationAction.entries,
-                selected = s.notificationAction,
-                label = { notificationActionLabel(it) },
-                onSelect = { scope.launch { repo.setNotificationAction(it) } },
-                icon = Icons.Rounded.Notifications,
-            )
+        settingsGroup("background", { stringResource(R.string.settings_section_background) }) {
+            row("keep_playing") {
+                SwitchRow(
+                    stringResource(R.string.settings_keep_playing), s.keepPlayingOnClose, { save { setKeepPlayingOnClose(it) } },
+                    icon = Icons.Outlined.PlayCircle, subtitle = stringResource(R.string.settings_keep_playing_subtitle),
+                )
+            }
+            row("pause_on_duck") {
+                SwitchRow(
+                    stringResource(R.string.settings_pause_on_duck), s.pauseOnDuck, { save { setPauseOnDuck(it) } },
+                    icon = Icons.Rounded.NotificationsPaused, subtitle = stringResource(R.string.settings_pause_on_duck_subtitle),
+                )
+            }
+            row("battery") {
+                SettingsRow(
+                    stringResource(R.string.settings_battery_title), icon = Icons.Rounded.BatterySaver,
+                    subtitle = stringResource(R.string.settings_battery_subtitle), chevron = true,
+                    onClick = { onNavigate(SettingsBattery) },
+                )
+            }
         }
     }
 }
 
+/** "Off" or "6 s". */
 @Composable
-private fun notificationActionLabel(action: de.yurtemre.sonora.shared.model.NotificationAction): String = stringResource(
-    when (action) {
-        de.yurtemre.sonora.shared.model.NotificationAction.Close -> R.string.settings_notification_action_close
-        de.yurtemre.sonora.shared.model.NotificationAction.Favorite -> R.string.settings_notification_action_favorite
-        de.yurtemre.sonora.shared.model.NotificationAction.Repeat -> R.string.settings_notification_action_repeat
-        de.yurtemre.sonora.shared.model.NotificationAction.Shuffle -> R.string.settings_notification_action_shuffle
-        de.yurtemre.sonora.shared.model.NotificationAction.None -> R.string.settings_notification_action_none
-    },
-)
-
-/** The non-null [parts] joined with a middle dot, or [empty] when none is set. */
-private fun summary(empty: String, vararg parts: String?): String = parts.filterNotNull().joinToString(" · ").ifEmpty { empty }
-
-/** "Name: value", with the locale's own punctuation. */
-@Composable
-private fun valueLabel(name: String, value: String): String = stringResource(R.string.settings_hub_value, name, value)
-
-@Composable
-internal fun replayGainLabel(mode: ReplayGainMode): String = stringResource(
-    when (mode) {
-        ReplayGainMode.Off -> R.string.settings_replay_gain_off
-        ReplayGainMode.Track -> R.string.settings_replay_gain_track
-        ReplayGainMode.Album -> R.string.settings_replay_gain_album
-    },
-)
+internal fun secondsLabel(seconds: Int): String =
+    if (seconds == 0) stringResource(R.string.settings_off) else stringResource(R.string.settings_seconds, seconds)

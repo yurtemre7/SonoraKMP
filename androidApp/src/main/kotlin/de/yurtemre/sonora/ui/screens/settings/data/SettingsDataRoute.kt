@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.ContextWrapper
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.PrivacyTip
-import androidx.compose.material.icons.rounded.SettingsBackupRestore
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -22,15 +21,15 @@ import de.yurtemre.sonora.R
 import de.yurtemre.sonora.platform.AppWiper
 import de.yurtemre.sonora.shared.settings.SettingsRepository
 import de.yurtemre.sonora.ui.components.ConfirmDialog
-import de.yurtemre.sonora.ui.navigation.SettingsBackup
 import de.yurtemre.sonora.ui.navigation.SettingsPrivacy
 import de.yurtemre.sonora.ui.screens.settings.SettingsRow
 import de.yurtemre.sonora.ui.screens.settings.SettingsScaffold
+import de.yurtemre.sonora.ui.screens.settings.settingsGroup
 import de.yurtemre.sonora.ui.screens.settings.settingsHeader
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
-/** Privacy and data: permissions explained (SET-05), backup and restore (SET-06) and the danger zone (SET-08). */
+/** Privacy and data: permissions explained (SET-05) and the danger zone (SET-08). */
 @Composable
 fun SettingsDataRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {}) {
     val repo: SettingsRepository = koinInject()
@@ -45,19 +44,14 @@ fun SettingsDataRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {}) {
     )
 
     SettingsScaffold(stringResource(R.string.settings_hub_data_title), onBack, snackbar) {
-        item(key = "privacy") {
-            SettingsRow(
-                stringResource(R.string.settings_privacy_title), icon = Icons.Outlined.PrivacyTip,
-                subtitle = stringResource(R.string.privacy_subtitle), chevron = true,
-                onClick = { onNavigate(SettingsPrivacy) },
-            )
-        }
-        item(key = "backup") {
-            SettingsRow(
-                stringResource(R.string.settings_backup_title), icon = Icons.Rounded.SettingsBackupRestore,
-                subtitle = stringResource(R.string.settings_backup_subtitle), chevron = true,
-                onClick = { onNavigate(SettingsBackup) },
-            )
+        settingsGroup("privacy_group") {
+            row("privacy") {
+                SettingsRow(
+                    stringResource(R.string.settings_privacy_title), icon = Icons.Outlined.PrivacyTip,
+                    subtitle = stringResource(R.string.privacy_subtitle), chevron = true,
+                    onClick = { onNavigate(SettingsPrivacy) },
+                )
+            }
         }
 
         settingsHeader("danger") { stringResource(R.string.settings_section_danger) }

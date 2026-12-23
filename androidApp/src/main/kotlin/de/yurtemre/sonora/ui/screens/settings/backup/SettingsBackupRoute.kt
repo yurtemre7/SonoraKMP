@@ -5,6 +5,7 @@ import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.OptIn
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -30,8 +31,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -40,21 +41,25 @@ import de.yurtemre.sonora.R
 import de.yurtemre.sonora.locale.AppLocales
 import de.yurtemre.sonora.shared.backup.BackupReminder
 import de.yurtemre.sonora.shared.backup.BackupReminderInterval
+import de.yurtemre.sonora.shared.jam.apply
+import de.yurtemre.sonora.shared.queue.add
 import de.yurtemre.sonora.shared.repo.api.BackupExportResult
 import de.yurtemre.sonora.shared.repo.api.BackupRepository
 import de.yurtemre.sonora.shared.repo.api.BackupRestoreResult
 import de.yurtemre.sonora.shared.settings.SettingsRepository
 import de.yurtemre.sonora.ui.components.ConfirmDialog
-import de.yurtemre.sonora.ui.screens.settings.ChoiceRow
+import de.yurtemre.sonora.ui.screens.settings.ChipsRow
 import de.yurtemre.sonora.ui.screens.settings.SettingsNote
 import de.yurtemre.sonora.ui.screens.settings.SettingsRow
 import de.yurtemre.sonora.ui.screens.settings.SettingsScaffold
+import de.yurtemre.sonora.ui.screens.settings.settingsGroup
+import java.time.LocalDate
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
-import java.time.LocalDate
 
 private enum class BackupBusy { Exporting, Restoring }
 
@@ -128,44 +133,49 @@ fun SettingsBackupRoute(onBack: () -> Unit) {
                 SettingsNote(stringResource(R.string.backup_reminder_due))
             }
         }
-        item(key = "export") {
-            SettingsRow(
-                stringResource(R.string.settings_backup_export_title), icon = Icons.Rounded.UploadFile,
-                subtitle = stringResource(R.string.settings_backup_export_body), enabled = busy == null, chevron = true,
-                onClick = { launchSafely { exportLauncher.launch(defaultFileName()) } },
-            )
-        }
-        item(key = "import") {
-            SettingsRow(
-                stringResource(R.string.settings_backup_import_title), icon = Icons.Rounded.SettingsBackupRestore,
-                subtitle = stringResource(R.string.settings_backup_import_body), enabled = busy == null, chevron = true,
-                onClick = { launchSafely { importLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) } },
-            )
-        }
-        item(key = "reminder") {
-            val days = BackupReminder.daysSince(lastBackupMs, nowMs)
-            val statusSub = when {
-                days == null -> stringResource(R.string.backup_reminder_never)
-                days == 0 -> stringResource(R.string.backup_reminder_today)
-                else -> pluralStringResource(R.plurals.backup_reminder_days_ago, days, days)
+        settingsGroup("files") {
+            row("export") {
+                SettingsRow(
+                    stringResource(R.string.settings_backup_export_title), icon = Icons.Rounded.UploadFile,
+                    subtitle = stringResource(R.string.settings_backup_export_body), enabled = busy == null, chevron = true,
+                    onClick = { launchSafely { exportLauncher.launch(defaultFileName()) } },
+                )
             }
-            ChoiceRow(
-                title = stringResource(R.string.backup_reminder_title),
-                subtitle = statusSub,
-                options = BackupReminderInterval.entries,
-                selected = reminderInterval,
-                label = { backupReminderLabel(it) },
-                onSelect = { scope.launch { settingsRepo.setBackupReminderInterval(it) } },
-                icon = Icons.Rounded.NotificationsActive,
-            )
+            row("import") {
+                SettingsRow(
+                    stringResource(R.string.settings_backup_import_title), icon = Icons.Rounded.SettingsBackupRestore,
+                    subtitle = stringResource(R.string.settings_backup_import_body), enabled = busy == null, chevron = true,
+                    onClick = { launchSafely { importLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) } },
+                )
+            }
         }
-        item(key = "contents") {
-            SettingsRow(
-                stringResource(R.string.settings_backup_contents_title),
-                icon = Icons.Outlined.Info,
-            )
+        settingsGroup("reminder_group") {
+            row("reminder") {
+                val days = BackupReminder.daysSince(lastBackupMs, nowMs)
+                val statusSub = when {
+                    days == null -> stringResource(R.string.backup_reminder_never)
+                    days == 0 -> stringResource(R.string.backup_reminder_today)
+                    else -> pluralStringResource(R.plurals.backup_reminder_days_ago, days, days)
+                }
+                ChipsRow(
+                    title = stringResource(R.string.backup_reminder_title),
+                    subtitle = statusSub,
+                    options = BackupReminderInterval.entries,
+                    selected = reminderInterval,
+                    label = { backupReminderLabel(it) },
+                    onSelect = { scope.launch { settingsRepo.setBackupReminderInterval(it) } },
+                    icon = Icons.Rounded.NotificationsActive,
+                )
+            }
         }
-        item(key = "contents_body") { SettingsNote(stringResource(R.string.backup_contents_content)) }
+        settingsGroup("contents_group") {
+            row("contents") {
+                SettingsRow(
+                    stringResource(R.string.settings_backup_contents_title), icon = Icons.Outlined.Info,
+                    subtitle = stringResource(R.string.backup_contents_content),
+                )
+            }
+        }
     }
 
     pendingRestore?.let { uri ->

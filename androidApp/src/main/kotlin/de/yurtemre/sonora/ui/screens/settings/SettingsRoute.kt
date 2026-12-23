@@ -1,151 +1,212 @@
 package de.yurtemre.sonora.ui.screens.settings
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Palette
-import androidx.compose.material.icons.outlined.PlayCircle
-import androidx.compose.material.icons.outlined.PrivacyTip
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.Alarm
+import androidx.compose.material.icons.rounded.ArtTrack
+import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material.icons.rounded.BugReport
+import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.Cloud
+import androidx.compose.material.icons.rounded.DeveloperMode
 import androidx.compose.material.icons.rounded.Devices
-import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.Equalizer
+import androidx.compose.material.icons.rounded.Headset
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.Lyrics
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.PrivacyTip
+import androidx.compose.material.icons.rounded.Sell
+import androidx.compose.material.icons.rounded.SettingsBackupRestore
 import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import de.yurtemre.sonora.BuildConfig
 import de.yurtemre.sonora.R
+import de.yurtemre.sonora.alarm.AlarmStore
+import de.yurtemre.sonora.diagnostics.DiagnosticsLog
 import de.yurtemre.sonora.shared.model.AppSettings
 import de.yurtemre.sonora.shared.repo.api.LibraryRepository
 import de.yurtemre.sonora.shared.settings.SettingsRepository
 import de.yurtemre.sonora.ui.navigation.DebugCaches
+import de.yurtemre.sonora.ui.navigation.Diagnostics
 import de.yurtemre.sonora.ui.navigation.SettingsAppearance
+import de.yurtemre.sonora.ui.navigation.SettingsBackup
+import de.yurtemre.sonora.ui.navigation.SettingsCleanup
 import de.yurtemre.sonora.ui.navigation.SettingsConnect
 import de.yurtemre.sonora.ui.navigation.SettingsData
+import de.yurtemre.sonora.ui.navigation.SettingsEqualizer
 import de.yurtemre.sonora.ui.navigation.SettingsGeneral
+import de.yurtemre.sonora.ui.navigation.SettingsHeadphones
 import de.yurtemre.sonora.ui.navigation.SettingsInfo
 import de.yurtemre.sonora.ui.navigation.SettingsLibrary
+import de.yurtemre.sonora.ui.navigation.SettingsLyrics
+import de.yurtemre.sonora.ui.navigation.SettingsNames
+import de.yurtemre.sonora.ui.navigation.SettingsNowPlaying
 import de.yurtemre.sonora.ui.navigation.SettingsOnline
 import de.yurtemre.sonora.ui.navigation.SettingsPlayback
+import de.yurtemre.sonora.ui.navigation.SettingsSound
+import de.yurtemre.sonora.ui.navigation.SettingsTimers
 import de.yurtemre.sonora.ui.navigation.SettingsUpdates
-import de.yurtemre.sonora.ui.screens.settings.general.startPageLabel
+import de.yurtemre.sonora.ui.navigation.Stats
+import de.yurtemre.sonora.ui.screens.settings.appearance.labelRes
 import de.yurtemre.sonora.ui.screens.settings.online.enabledOnlineExtras
+import de.yurtemre.sonora.ui.screens.settings.playback.nextAlarmTime
 import org.koin.compose.koinInject
 
 /**
- * Settings hub (SET-01, L10N-03): one row per focused sub page, grouped as Music (library, playback, connect),
- * App (appearance, general, privacy and data) and About (updates, info; developer tools in debug builds).
- * Rows whose page holds a few values show a live summary. [onNavigate] pushes a destination; [onOpenUpdates] opens
- * the update/channel screen (P5-22), else the Updates page is pushed.
+ * Settings hub (SET-01, DESIGN §6c): one row per topic, in six cards. Every topic is one screen away, there are no hubs
+ * inside the hub. The tile colour marks the card a topic belongs to; rows show the current value where one line can
+ * hold it. [onNavigate] pushes a destination.
  */
 @Composable
-fun SettingsRoute(
-    onBack: () -> Unit,
-    onNavigate: (NavKey) -> Unit = {},
-    onOpenUpdates: (() -> Unit)? = null,
-) {
+fun SettingsRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {}) {
     val settingsRepository: SettingsRepository = koinInject()
     val libraryRepository: LibraryRepository = koinInject()
-    val settings by settingsRepository.settings.collectAsStateWithLifecycle(AppSettings())
+    val alarmStore: AlarmStore = koinInject()
+    val s by settingsRepository.settings.collectAsStateWithLifecycle(AppSettings())
     val songs by libraryRepository.songs.collectAsStateWithLifecycle(emptyList())
+    val alarms by alarmStore.data.collectAsStateWithLifecycle()
+    val nextAlarm = nextAlarmTime(alarms)
+    val cs = MaterialTheme.colorScheme
 
     SettingsScaffold(stringResource(R.string.nav_title_settings), onBack) {
-        settingsHeader("music") { stringResource(R.string.settings_hub_section_music) }
-        item(key = "library") {
-            SettingsRow(
-                stringResource(R.string.settings_section_library), icon = Icons.Rounded.LibraryMusic,
-                subtitle = if (settings.scanFolderPath == null) stringResource(R.string.settings_library_no_folder)
-                else pluralStringResource(R.plurals.settings_library_song_count, songs.size, songs.size),
-                chevron = true,
-                onClick = { onNavigate(SettingsLibrary) },
-            )
+        settingsGroup("app", { stringResource(R.string.settings_hub_section_app) }) {
+            val tone = Tone(cs.primary, cs.onPrimary)
+            row("appearance") {
+                HubRow(R.string.settings_appearance_title, Icons.Rounded.Palette, tone, "${stringResource(s.themeMode.labelRes)} · ${stringResource(s.themeColorSource.labelRes)}") {
+                    onNavigate(SettingsAppearance)
+                }
+            }
+            row("now_playing") {
+                HubRow(R.string.settings_section_now_playing, Icons.Rounded.ArtTrack, tone, "${stringResource(s.nowPlayingStyle.labelRes)} · ${stringResource(s.playerBackdrop.labelRes)}") {
+                    onNavigate(SettingsNowPlaying)
+                }
+            }
+            row("general") {
+                HubRow(R.string.settings_section_general, Icons.Rounded.Tune, tone, stringResource(R.string.settings_hub_general_subtitle)) {
+                    onNavigate(SettingsGeneral)
+                }
+            }
         }
-        item(key = "playback") {
-            SettingsRow(
-                stringResource(R.string.playback), icon = Icons.Outlined.PlayCircle,
-                subtitle = stringResource(R.string.settings_playback_subtitle), chevron = true,
-                onClick = { onNavigate(SettingsPlayback) },
-            )
+        settingsGroup("listening", { stringResource(R.string.settings_hub_section_listening) }) {
+            val tone = Tone(cs.inverseSurface, cs.inverseOnSurface)
+            row("playback") {
+                HubRow(R.string.playback, Icons.Rounded.PlayArrow, tone, stringResource(R.string.settings_hub_playback_subtitle)) { onNavigate(SettingsPlayback) }
+            }
+            row("sound") {
+                HubRow(R.string.settings_hub_sound_title, Icons.AutoMirrored.Rounded.VolumeUp, tone, stringResource(R.string.settings_hub_sound_subtitle)) { onNavigate(SettingsSound) }
+            }
+            row("equalizer") {
+                HubRow(
+                    R.string.settings_hub_equalizer_title, Icons.Rounded.Equalizer, tone,
+                    stringResource(if (s.parametricEqEnabled) R.string.settings_hub_on else R.string.settings_off),
+                ) { onNavigate(SettingsEqualizer) }
+            }
+            row("headphones") {
+                HubRow(R.string.settings_section_headphones, Icons.Rounded.Headset, tone, stringResource(R.string.settings_hub_headphones_subtitle)) { onNavigate(SettingsHeadphones) }
+            }
+            row("timers") {
+                HubRow(
+                    R.string.settings_hub_timers_title, Icons.Rounded.Alarm, tone,
+                    nextAlarm?.let { stringResource(R.string.settings_hub_value, stringResource(R.string.alarm_title), it) } ?: stringResource(R.string.alarm_hub_off),
+                ) { onNavigate(SettingsTimers) }
+            }
         }
-        item(key = "connect") {
-            SettingsRow(
-                stringResource(R.string.settings_hub_connect_title), icon = Icons.Rounded.Devices,
-                subtitle = stringResource(R.string.settings_hub_connect_subtitle), chevron = true,
-                onClick = { onNavigate(SettingsConnect) },
-            )
+        settingsGroup("collection", { stringResource(R.string.settings_hub_section_collection) }) {
+            val tone = Tone(cs.tertiary, cs.onTertiary)
+            row("library") {
+                HubRow(
+                    R.string.settings_section_library, Icons.Rounded.LibraryMusic, tone,
+                    if (s.scanFolderPath == null) stringResource(R.string.settings_library_no_folder)
+                    else pluralStringResource(R.plurals.settings_library_song_count, songs.size, songs.size),
+                ) { onNavigate(SettingsLibrary) }
+            }
+            row("names") {
+                HubRow(R.string.settings_library_artists_header, Icons.Rounded.Sell, tone, stringResource(R.string.settings_hub_names_subtitle)) { onNavigate(SettingsNames) }
+            }
+            row("lyrics") {
+                HubRow(R.string.settings_library_lyrics_header, Icons.Rounded.Lyrics, tone, stringResource(R.string.settings_hub_lyrics_subtitle)) { onNavigate(SettingsLyrics) }
+            }
+            row("cleanup") {
+                HubRow(R.string.settings_hub_cleanup_title, Icons.Rounded.CleaningServices, tone, stringResource(R.string.settings_hub_cleanup_subtitle)) { onNavigate(SettingsCleanup) }
+            }
+            row("stats") {
+                HubRow(R.string.settings_stats_title, Icons.Rounded.Insights, tone, stringResource(R.string.view_statistics_subtitle)) { onNavigate(Stats) }
+            }
         }
-        item(key = "online") {
-            SettingsRow(
-                stringResource(R.string.online_title), icon = Icons.Rounded.Cloud,
-                subtitle = if (!settings.onlineFeaturesEnabled) stringResource(R.string.online_hub_subtitle_off)
-                else stringResource(R.string.online_hub_subtitle_on, settings.enabledOnlineExtras()),
-                chevron = true, onClick = { onNavigate(SettingsOnline) },
-            )
+        settingsGroup("connections", { stringResource(R.string.settings_hub_section_connections) }) {
+            val tone = Tone(cs.secondary, cs.onSecondary)
+            row("connect") {
+                HubRow(R.string.settings_hub_connect_title, Icons.Rounded.Devices, tone, stringResource(R.string.settings_hub_connect_subtitle)) { onNavigate(SettingsConnect) }
+            }
+            row("online") {
+                HubRow(
+                    R.string.online_title, Icons.Rounded.Cloud, tone,
+                    if (!s.onlineFeaturesEnabled) stringResource(R.string.online_hub_subtitle_off)
+                    else stringResource(R.string.online_hub_subtitle_on, s.enabledOnlineExtras()),
+                ) { onNavigate(SettingsOnline) }
+            }
         }
-
-        settingsHeader("app") { stringResource(R.string.settings_hub_section_app) }
-        item(key = "appearance") {
-            SettingsRow(
-                stringResource(R.string.settings_appearance_title), icon = Icons.Outlined.Palette,
-                subtitle = stringResource(R.string.settings_appearance_subtitle), chevron = true,
-                onClick = { onNavigate(SettingsAppearance) },
-            )
+        settingsGroup("data", { stringResource(R.string.settings_section_data) }) {
+            val tone = Tone(cs.primaryContainer, cs.onPrimaryContainer)
+            row("backup") {
+                HubRow(R.string.settings_backup_title, Icons.Rounded.SettingsBackupRestore, tone, stringResource(R.string.settings_hub_backup_subtitle)) { onNavigate(SettingsBackup) }
+            }
+            row("privacy") {
+                HubRow(R.string.settings_hub_data_title, Icons.Rounded.PrivacyTip, tone, stringResource(R.string.settings_hub_data_subtitle)) { onNavigate(SettingsData) }
+            }
         }
-        item(key = "general") {
-            SettingsRow(
-                stringResource(R.string.settings_section_general), icon = Icons.Rounded.Language,
-                subtitle = "${languageLabel(settings.appLocale)} · ${startPageLabel(settings)}", chevron = true,
-                onClick = { onNavigate(SettingsGeneral) },
-            )
-        }
-        item(key = "data") {
-            SettingsRow(
-                stringResource(R.string.settings_hub_data_title), icon = Icons.Outlined.PrivacyTip,
-                subtitle = stringResource(R.string.settings_hub_data_subtitle), chevron = true,
-                onClick = { onNavigate(SettingsData) },
-            )
-        }
-
-        settingsHeader("about") { stringResource(R.string.settings_section_about) }
-        item(key = "updates") {
-            SettingsRow(
-                stringResource(R.string.settings_updates_title), icon = Icons.Rounded.SystemUpdate,
-                subtitle = stringResource(R.string.settings_updates_subtitle), chevron = true,
-                onClick = { onOpenUpdates?.invoke() ?: onNavigate(SettingsUpdates) },
-            )
-        }
-        item(key = "info") {
-            SettingsRow(
-                stringResource(R.string.settings_info_title), icon = Icons.Outlined.Info,
-                subtitle = stringResource(R.string.settings_hub_about_subtitle), chevron = true,
-                onClick = { onNavigate(SettingsInfo) },
-            )
-        }
-        item(key = "diagnostics") {
-            val prevCrashed = de.yurtemre.sonora.diagnostics.DiagnosticsLog.previousSummary.hasCrash
-            SettingsRow(
-                stringResource(R.string.diagnostics_title),
-                icon = Icons.Rounded.BugReport,
-                subtitle = stringResource(
-                    if (prevCrashed) R.string.diagnostics_settings_crashed else R.string.diagnostics_settings_subtitle,
-                ),
-                chevron = true,
-                onClick = { onNavigate(de.yurtemre.sonora.ui.navigation.Diagnostics) },
-            )
-        }
-        if (BuildConfig.DEBUG) {
-            settingsHeader("debug") { stringResource(R.string.settings_section_developer) }
-            item(key = "debug") {
-                SettingsRow(
-                    stringResource(R.string.settings_debug_title), icon = Icons.Rounded.BugReport,
-                    subtitle = stringResource(R.string.settings_debug_subtitle), chevron = true,
-                    onClick = { onNavigate(DebugCaches) },
-                )
+        settingsGroup("about", { stringResource(R.string.settings_section_about) }) {
+            val tone = Tone(cs.surfaceContainerHighest, cs.onSurface)
+            row("updates") {
+                HubRow(R.string.settings_updates_title, Icons.Rounded.SystemUpdate, tone, stringResource(R.string.settings_updates_subtitle)) { onNavigate(SettingsUpdates) }
+            }
+            row("info") {
+                HubRow(R.string.settings_info_title, Icons.Rounded.Info, tone, stringResource(R.string.settings_hub_about_subtitle)) { onNavigate(SettingsInfo) }
+            }
+            row("diagnostics") {
+                val crashed = DiagnosticsLog.previousSummary.hasCrash
+                HubRow(
+                    R.string.diagnostics_title, Icons.Rounded.BugReport, tone,
+                    stringResource(if (crashed) R.string.diagnostics_settings_crashed else R.string.diagnostics_settings_subtitle),
+                ) { onNavigate(Diagnostics) }
+            }
+            if (BuildConfig.DEBUG) row("debug") {
+                HubRow(R.string.settings_debug_title, Icons.Rounded.DeveloperMode, tone, stringResource(R.string.settings_debug_subtitle)) { onNavigate(DebugCaches) }
             }
         }
     }
+}
+
+/** Flat colour pair of a hub tile. */
+private class Tone(val container: Color, val content: Color)
+
+@Composable
+private fun HubRow(title: Int, icon: ImageVector, tone: Tone, subtitle: String, onClick: () -> Unit) {
+    SettingsRow(
+        stringResource(title), subtitle = subtitle, chevron = true, onClick = onClick,
+        iconTile = {
+            Box(Modifier.size(40.dp).background(tone.container, MaterialTheme.shapes.medium), contentAlignment = Alignment.Center) {
+                Icon(icon, null, Modifier.size(24.dp), tint = tone.content)
+            }
+        },
+    )
 }

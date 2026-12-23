@@ -84,7 +84,6 @@
     <string name="filter_title_artist_subtitle">Şarkı adlarının başındaki \"sanatçı - \" kısmını gizler.</string>
     <string name="filter_title_features">Başlıktaki (feat.) kısmını sil</string>
     <string name="filter_title_features_subtitle">Varsa konuk sanatçı bilgisini şarkı adından gizler.</string>
-    <string name="formatting_subtitle">Şarkı adlarının nasıl görüneceğini ayarla</string>
     <string name="get_started">Başlayalım</string>
     <string name="good_afternoon">Tünaydın %1$s, ne çalalım?</string>
     <string name="good_evening">Akşam oldu %1$s, sesi aç</string>

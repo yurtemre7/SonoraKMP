@@ -83,7 +83,6 @@
     <string name="filter_title_artist_subtitle">曲名の先頭にある「Artist - 」を非表示にします。</string>
     <string name="filter_title_features">タイトル内の（feat.）を削除</string>
     <string name="filter_title_features_subtitle">曲名に含まれるフィーチャリング情報を非表示にします。</string>
-    <string name="formatting_subtitle">曲名の表示方法を設定します</string>
     <string name="get_started">はじめる</string>
     <string name="good_afternoon">%1$sさん、午後も音楽と</string>
     <string name="good_evening">%1$sさん、今夜は何を聴く？</string>

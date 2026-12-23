@@ -27,10 +27,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import de.yurtemre.sonora.R
-import de.yurtemre.sonora.ui.screens.settings.SettingsNote
+import de.yurtemre.sonora.ui.screens.home.tabs.titleRes
 import de.yurtemre.sonora.ui.screens.settings.SettingsRow
 import de.yurtemre.sonora.ui.screens.settings.SettingsScaffold
-import de.yurtemre.sonora.ui.screens.settings.settingsHeader
+import de.yurtemre.sonora.ui.screens.settings.settingsGroup
+import kotlinx.coroutines.flow.catch
 
 /**
  * Keep playback alive: whether the app is exempt from battery optimisation, a button for the system request, per-maker
@@ -48,14 +49,15 @@ fun SettingsBatteryRoute(onBack: () -> Unit) {
     val maker = remember { batteryMakerFor(Build.MANUFACTURER) }
 
     SettingsScaffold(stringResource(R.string.settings_battery_title), onBack) {
-        item(key = "status") {
-            SettingsRow(
-                stringResource(R.string.settings_battery_status_title),
-                icon = Icons.Rounded.BatterySaver,
-                subtitle = stringResource(if (exempt) R.string.settings_battery_exempt else R.string.settings_battery_not_exempt),
-            )
+        settingsGroup("status_group", note = { stringResource(R.string.settings_battery_rationale) }) {
+            row("status") {
+                SettingsRow(
+                    stringResource(R.string.settings_battery_status_title),
+                    icon = Icons.Rounded.BatterySaver,
+                    subtitle = stringResource(if (exempt) R.string.settings_battery_exempt else R.string.settings_battery_not_exempt),
+                )
+            }
         }
-        item(key = "rationale") { SettingsNote(stringResource(R.string.settings_battery_rationale)) }
         item(key = "buttons") {
             Column(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
@@ -71,9 +73,10 @@ fun SettingsBatteryRoute(onBack: () -> Unit) {
                 }
             }
         }
-        settingsHeader("steps") { stringResource(R.string.settings_battery_steps_header, stringResource(maker.titleRes())) }
-        batteryStepsFor(maker).forEachIndexed { i, step ->
-            item(key = "step_$i") { SettingsNote(stringResource(R.string.settings_battery_step, i + 1, stringResource(step))) }
+        settingsGroup("steps", { stringResource(R.string.settings_battery_steps_header, stringResource(maker.titleRes())) }) {
+            batteryStepsFor(maker).forEachIndexed { i, step ->
+                row("step_$i") { SettingsRow(stringResource(R.string.settings_battery_step, i + 1, stringResource(step))) }
+            }
         }
     }
 }

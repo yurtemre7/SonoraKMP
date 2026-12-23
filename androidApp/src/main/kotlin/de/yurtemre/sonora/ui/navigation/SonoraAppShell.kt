@@ -95,15 +95,18 @@ import de.yurtemre.sonora.ui.screens.smartlist.SmartListRoute
 import de.yurtemre.sonora.ui.screens.smartlist.SmartRuleListRoute
 import de.yurtemre.sonora.ui.screens.weekly.WeeklyMixRoute
 import de.yurtemre.sonora.ui.screens.settings.SettingsRoute
+import de.yurtemre.sonora.ui.screens.settings.appearance.SettingsNowPlayingRoute
+import de.yurtemre.sonora.ui.screens.settings.playback.SettingsEqualizerRoute
+import de.yurtemre.sonora.ui.screens.settings.playback.SettingsHeadphonesRoute
+import de.yurtemre.sonora.ui.screens.settings.playback.SettingsTimersRoute
+import de.yurtemre.sonora.ui.screens.settings.library.SettingsNamesRoute
+import de.yurtemre.sonora.ui.screens.settings.library.SettingsLyricsRoute
+import de.yurtemre.sonora.ui.screens.settings.library.SettingsCleanupRoute
 import de.yurtemre.sonora.ui.screens.settings.appearance.SettingsAppearanceRoute
 import de.yurtemre.sonora.ui.screens.settings.appearance.SettingsHomeLayoutRoute
 import de.yurtemre.sonora.ui.screens.settings.backup.SettingsBackupRoute
-import de.yurtemre.sonora.ui.screens.settings.formatting.SettingsFormattingRoute
 import de.yurtemre.sonora.ui.screens.settings.info.SettingsInfoRoute
 import de.yurtemre.sonora.ui.screens.settings.playback.SettingsPlaybackRoute
-import de.yurtemre.sonora.ui.screens.settings.playback.SettingsInterruptionsRoute
-import de.yurtemre.sonora.ui.screens.settings.playback.SettingsQueueRoute
-import de.yurtemre.sonora.ui.screens.settings.playback.SettingsSleepTimerRoute
 import de.yurtemre.sonora.ui.screens.settings.playback.SettingsOutputProfilesRoute
 import de.yurtemre.sonora.ui.screens.settings.playback.SettingsSoundRoute
 import de.yurtemre.sonora.ui.screens.settings.connect.SettingsConnectRoute
@@ -266,17 +269,20 @@ fun SonoraAppShell(
                 entry<YearInReview> { de.yurtemre.sonora.ui.screens.stats.YearInReviewRoute(goBack) }
                 entry<Ledger> { TextWidth { LedgerRoute(goBack, navigate) } }
                 entry<LedgerDuplicates> { TextWidth { LedgerRoute(goBack, navigate, initialExpanded = LedgerKind.Duplicates.key) } }
-                entry<Settings> { TextWidth { SettingsRoute(goBack, navigate, onOpenUpdates = { navigate(SettingsUpdates) }) } }
-                entry<SettingsAppearance> { TextWidth { SettingsAppearanceRoute(goBack, onOpenHomeLayout = { navigate(SettingsHomeLayout) }) } }
+                entry<Settings> { TextWidth { SettingsRoute(goBack, navigate) } }
+                entry<SettingsAppearance> { TextWidth { SettingsAppearanceRoute(goBack) } }
+                entry<SettingsNowPlaying> { TextWidth { SettingsNowPlayingRoute(goBack) } }
                 entry<SettingsHomeLayout> { TextWidth { SettingsHomeLayoutRoute(goBack) } }
-                entry<SettingsFormatting> { TextWidth { SettingsFormattingRoute(goBack) } }
                 entry<SettingsPlayback> { TextWidth { SettingsPlaybackRoute(goBack, navigate) } }
-                entry<SettingsSound> { TextWidth { SettingsSoundRoute(goBack, onOpenOutputProfiles = { navigate(SettingsOutputProfiles) }) } }
+                entry<SettingsSound> { TextWidth { SettingsSoundRoute(goBack) } }
+                entry<SettingsEqualizer> { TextWidth { SettingsEqualizerRoute(goBack) } }
+                entry<SettingsHeadphones> { TextWidth { SettingsHeadphonesRoute(goBack, navigate) } }
+                entry<SettingsTimers> { TextWidth { SettingsTimersRoute(goBack, navigate) } }
                 entry<SettingsOutputProfiles> { TextWidth { SettingsOutputProfilesRoute(goBack) } }
-                entry<SettingsQueue> { TextWidth { SettingsQueueRoute(goBack) } }
-                entry<SettingsInterruptions> { TextWidth { SettingsInterruptionsRoute(goBack) } }
-                entry<SettingsSleepTimer> { TextWidth { SettingsSleepTimerRoute(goBack) } }
-                entry<SettingsLibrary> { TextWidth { SettingsLibraryRoute(goBack, navigate) } }
+                entry<SettingsLibrary> { TextWidth { SettingsLibraryRoute(goBack) } }
+                entry<SettingsNames> { TextWidth { SettingsNamesRoute(goBack) } }
+                entry<SettingsLyrics> { TextWidth { SettingsLyricsRoute(goBack, navigate) } }
+                entry<SettingsCleanup> { TextWidth { SettingsCleanupRoute(goBack, navigate) } }
                 entry<SettingsTrash> { TextWidth { SettingsTrashRoute(goBack) } }
                 entry<SettingsFileAccess> { TextWidth { SettingsFileAccessRoute(goBack) } }
                 entry<SettingsAlbumLookup> { TextWidth { SettingsAlbumLookupRoute(goBack, navigate) } }
@@ -284,7 +290,7 @@ fun SonoraAppShell(
                 entry<SettingsCueSuggestions> { TextWidth { CueSuggestionsRoute(goBack) } }
                 entry<SettingsBattery> { TextWidth { SettingsBatteryRoute(goBack) } }
                 entry<SettingsAlarm> { TextWidth { SettingsAlarmRoute(goBack) } }
-                entry<SettingsGeneral> { TextWidth { SettingsGeneralRoute(goBack) } }
+                entry<SettingsGeneral> { TextWidth { SettingsGeneralRoute(goBack, navigate) } }
                 entry<SettingsConnect> { TextWidth { SettingsConnectRoute(goBack, navigate) } }
                 entry<SettingsData> { TextWidth { SettingsDataRoute(goBack, navigate) } }
                 entry<SettingsOnline> { TextWidth { SettingsOnlineRoute(goBack, navigate) } }

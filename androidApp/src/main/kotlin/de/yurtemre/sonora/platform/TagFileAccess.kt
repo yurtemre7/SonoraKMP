@@ -223,7 +223,7 @@ object TagFileAccess {
 
     private val repairState = MutableStateFlow<List<RepairItem>>(emptyList())
 
-    /** Interrupted writes recovery could not settle by itself (Settings › Library offers to repair them). */
+    /** Interrupted writes recovery could not settle by itself (Settings › Cleanup and files offers to repair them). */
     val repairs: StateFlow<List<RepairItem>> = repairState
 
     /** Runs recovery once in [scope] (app start); tag writes wait for it. */

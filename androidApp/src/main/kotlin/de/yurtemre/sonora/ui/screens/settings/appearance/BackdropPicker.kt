@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -31,7 +32,7 @@ import de.yurtemre.sonora.ui.screens.settings.SettingsRow
  */
 @Composable
 internal fun BackdropPicker(selected: PlayerBackdrop, art: PreviewArt, onSelect: (PlayerBackdrop) -> Unit) {
-    Column(Modifier.fillMaxWidth()) {
+    Column(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
         SettingsRow(stringResource(R.string.settings_backdrop_title), icon = Icons.Rounded.Wallpaper)
         val simplified = stringResource(R.string.settings_backdrop_simplified)
         val new = stringResource(R.string.badge_new)

@@ -16,6 +16,7 @@ import de.yurtemre.sonora.ui.navigation.Changelog
 import de.yurtemre.sonora.ui.screens.settings.SettingsRow
 import de.yurtemre.sonora.ui.screens.settings.SettingsScaffold
 import de.yurtemre.sonora.ui.screens.settings.SwitchRow
+import de.yurtemre.sonora.ui.screens.settings.settingsGroup
 import de.yurtemre.sonora.ui.screens.update.UpdateChannelPicker
 import de.yurtemre.sonora.ui.screens.update.UpdateCheckTile
 import kotlinx.coroutines.launch
@@ -29,21 +30,27 @@ fun SettingsUpdatesRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {}) 
     val scope = rememberCoroutineScope()
 
     SettingsScaffold(stringResource(R.string.settings_updates_title), onBack) {
-        item(key = "update_check") { UpdateCheckTile() }
-        item(key = "auto_update") {
-            SwitchRow(
-                stringResource(R.string.settings_auto_updates), settings.autoCheckUpdates,
-                { v -> scope.launch { repo.setAutoCheckUpdates(v) } }, icon = Icons.Rounded.Sync,
-                subtitle = stringResource(R.string.settings_auto_updates_subtitle),
-            )
+        settingsGroup("check") {
+            row("update_check") { UpdateCheckTile() }
+            row("auto_update") {
+                SwitchRow(
+                    stringResource(R.string.settings_auto_updates), settings.autoCheckUpdates,
+                    { v -> scope.launch { repo.setAutoCheckUpdates(v) } }, icon = Icons.Rounded.Sync,
+                    subtitle = stringResource(R.string.settings_auto_updates_subtitle),
+                )
+            }
         }
-        item(key = "channel") { UpdateChannelPicker() }
-        item(key = "changelog") {
-            SettingsRow(
-                stringResource(R.string.settings_changelog), icon = Icons.Rounded.History,
-                subtitle = stringResource(R.string.settings_changelog_subtitle), chevron = true,
-                onClick = { onNavigate(Changelog) },
-            )
+        settingsGroup("channel_group") {
+            row("channel") { UpdateChannelPicker() }
+        }
+        settingsGroup("changelog_group") {
+            row("changelog") {
+                SettingsRow(
+                    stringResource(R.string.settings_changelog), icon = Icons.Rounded.History,
+                    subtitle = stringResource(R.string.settings_changelog_subtitle), chevron = true,
+                    onClick = { onNavigate(Changelog) },
+                )
+            }
         }
     }
 }

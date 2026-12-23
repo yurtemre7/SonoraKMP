@@ -23,7 +23,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
- * Settings › Library › File access diagnostics (D-121): what SonoraKMP can reach and how, gathered without writing
+ * Settings › Cleanup and files › File access diagnostics (D-121): what SonoraKMP can reach and how, gathered without writing
  * anything (write probes open "rw" and close again, no truncate, no create). [report] is the plain-text form the
  * "Copy report" button puts on the clipboard (technical key: value lines, not localized, for bug reports).
  */

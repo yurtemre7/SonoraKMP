@@ -59,7 +59,7 @@ class AlarmScheduler(
             pending.cancel()
         }
 
-        /** Full wipe (Settings > Data): no alarm file, no armed alarm. */
+        /** Full wipe (Settings › Privacy and data): no alarm file, no armed alarm. */
         fun wipe(context: Context) {
             cancelSystemAlarm(context)
             runCatching { AlarmStore.fileIn(context).delete() }

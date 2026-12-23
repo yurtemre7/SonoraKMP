@@ -89,7 +89,7 @@
         <item quantity="other">%1$d 件の CUE トラックは単独で編集できません</item>
     </plurals>
     <plurals name="batch_tag_skip_repair">
-        <item quantity="other">%1$d 曲に未完了の修復があります（設定 › ライブラリ）</item>
+        <item quantity="other">%1$d 曲に未完了の修復があります（設定 › 整理とファイル）</item>
     </plurals>
     <plurals name="batch_tag_needs_access">
         <item quantity="other">%1$d 曲は、編集する前にファイルへのアクセスが必要です。</item>

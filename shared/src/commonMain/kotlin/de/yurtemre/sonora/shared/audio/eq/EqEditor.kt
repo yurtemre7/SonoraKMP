@@ -20,7 +20,7 @@ sealed interface EqImportResult {
 }
 
 /**
- * Pure state/validation logic for the parametric EQ editor (Settings > Sound). Every operation takes and returns an
+ * Pure state/validation logic for the parametric EQ editor (Settings › Equalizer). Every operation takes and returns an
  * immutable [EqProfile], keeps values inside the editor ranges and rounds them to what AutoEQ text can hold
  * (whole Hz, 0.1 dB, 0.01 Q), so what the editor shows is exactly what is stored, exported and played.
  */

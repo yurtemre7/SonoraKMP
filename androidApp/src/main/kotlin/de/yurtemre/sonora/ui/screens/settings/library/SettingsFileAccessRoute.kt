@@ -7,6 +7,7 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -49,10 +50,12 @@ import de.yurtemre.sonora.shared.fileops.AccessChannel
 import de.yurtemre.sonora.shared.fileops.AccessDecision
 import de.yurtemre.sonora.shared.fileops.AccessGrant
 import de.yurtemre.sonora.shared.model.Song
+import de.yurtemre.sonora.shared.queue.isEmpty
 import de.yurtemre.sonora.shared.repo.api.LibraryRepository
 import de.yurtemre.sonora.ui.screens.settings.SettingsNote
 import de.yurtemre.sonora.ui.screens.settings.SettingsRow
 import de.yurtemre.sonora.ui.screens.settings.SettingsScaffold
+import de.yurtemre.sonora.ui.screens.settings.settingsGroup
 import de.yurtemre.sonora.ui.screens.settings.settingsHeader
 import de.yurtemre.sonora.ui.sheets.tagProblemMessage
 import kotlinx.coroutines.Dispatchers
@@ -63,7 +66,7 @@ import org.koin.compose.koinInject
 private const val MAX_SEARCH_RESULTS = 20
 
 /**
- * Settings › Library › File access diagnostics (D-121): the system's grants, each storage volume and picked folder with
+ * Settings › Cleanup and files › File access diagnostics (D-121): the system's grants, each storage volume and picked folder with
  * read/write, and for one song (the current one or picked by search) its read and write route, every probe with its
  * exception and errno, and the detected format. Nothing is written. "Copy report" puts it all on the clipboard.
  */
@@ -114,39 +117,48 @@ fun SettingsFileAccessRoute(onBack: () -> Unit) {
 
     SettingsScaffold(stringResource(R.string.settings_file_diag_title), onBack, snackbar = snackbar) {
         item(key = "intro") { SettingsNote(stringResource(R.string.diag_intro)) }
-        settingsHeader("system") { stringResource(R.string.diag_system) }
-        item(key = "system") {
-            SettingsNote(stringResource(R.string.diag_api, system.sdk))
-            if (system.sdk >= 30) {
-                SettingsNote(stringResource(R.string.diag_all_files, granted(system.allFiles)))
-            } else {
-                SettingsNote(stringResource(R.string.diag_legacy_write, granted(system.legacyWrite)))
-                if (system.sdk == 29) SettingsNote(stringResource(R.string.diag_legacy_storage, granted(system.legacyStorage)))
-            }
-            SettingsNote(stringResource(R.string.diag_audio, granted(system.audioRead)))
-            if (!fixer.fileAccessGranted) {
-                TextButton(onClick = { fixer.requestFileAccess() }, modifier = Modifier.padding(horizontal = 8.dp)) {
-                    Text(stringResource(if (Build.VERSION.SDK_INT >= 30) R.string.file_access_allow_all else R.string.album_lookup_folder_allow))
+        settingsGroup("system_group", { stringResource(R.string.diag_system) }) {
+            row("system") {
+                Column(Modifier.padding(vertical = 12.dp)) {
+                    SettingsNote(stringResource(R.string.diag_api, system.sdk))
+                    if (system.sdk >= 30) {
+                        SettingsNote(stringResource(R.string.diag_all_files, granted(system.allFiles)))
+                    } else {
+                        SettingsNote(stringResource(R.string.diag_legacy_write, granted(system.legacyWrite)))
+                        if (system.sdk == 29) SettingsNote(stringResource(R.string.diag_legacy_storage, granted(system.legacyStorage)))
+                    }
+                    SettingsNote(stringResource(R.string.diag_audio, granted(system.audioRead)))
+                    if (!fixer.fileAccessGranted) {
+                        TextButton(onClick = { fixer.requestFileAccess() }, modifier = Modifier.padding(horizontal = 8.dp)) {
+                            Text(stringResource(if (Build.VERSION.SDK_INT >= 30) R.string.file_access_allow_all else R.string.album_lookup_folder_allow))
+                        }
+                    }
                 }
             }
         }
-        settingsHeader("volumes") { stringResource(R.string.diag_volumes) }
-        items(volumes, key = { "v_" + it.path }) { v ->
-            SettingsRow(
-                v.label, icon = Icons.Rounded.SdStorage,
-                subtitle = stringResource(R.string.diag_volume_line, v.label, v.path, okFailed(v.read), okFailed(v.write)),
-            )
+        settingsGroup("volumes", { stringResource(R.string.diag_volumes) }) {
+            volumes.forEach { v ->
+                row("v_" + v.path) {
+                    SettingsRow(
+                        v.label, icon = Icons.Rounded.SdStorage,
+                        subtitle = stringResource(R.string.diag_volume_line, v.label, v.path, okFailed(v.read), okFailed(v.write)),
+                    )
+                }
+            }
         }
-        settingsHeader("trees") { stringResource(R.string.diag_trees) }
-        if (trees.isEmpty()) item(key = "no_trees") { SettingsNote(stringResource(R.string.diag_no_trees)) }
-        items(trees, key = { "t_" + it.uri }) { t ->
-            SettingsRow(
-                t.path ?: t.uri, icon = Icons.Rounded.FolderOpen,
-                subtitle = stringResource(R.string.diag_tree_line, t.path ?: t.uri, okFailed(t.read), okFailed(t.write)),
-            )
-            if (!t.write) {
-                TextButton(onClick = { runCatching { upgrade.launch(Uri.parse(t.uri)) } }, modifier = Modifier.padding(horizontal = 8.dp)) {
-                    Text(stringResource(R.string.diag_upgrade))
+        settingsGroup("trees", { stringResource(R.string.diag_trees) }) {
+            if (trees.isEmpty()) row("no_trees") { SettingsRow(stringResource(R.string.diag_no_trees)) }
+            trees.forEach { t ->
+                row("t_" + t.uri) {
+                    SettingsRow(
+                        t.path ?: t.uri, icon = Icons.Rounded.FolderOpen,
+                        subtitle = stringResource(R.string.diag_tree_line, t.path ?: t.uri, okFailed(t.read), okFailed(t.write)),
+                    )
+                    if (!t.write) {
+                        TextButton(onClick = { runCatching { upgrade.launch(Uri.parse(t.uri)) } }, modifier = Modifier.padding(horizontal = 8.dp)) {
+                            Text(stringResource(R.string.diag_upgrade))
+                        }
+                    }
                 }
             }
         }
@@ -232,7 +244,7 @@ private fun decisionText(d: AccessDecision): String = when (d) {
     is AccessDecision.Blocked -> stringResource(R.string.diag_blocked, tagProblemMessage(d.problem))
 }
 
-/** Settings › Library row: All files access granted, or a tap to grant it (the legacy write permission below API 30). */
+/** Settings › Cleanup and files row: All files access granted, or a tap to grant it (the legacy write permission below API 30). */
 @Composable
 fun FileAccessRow() {
     val context = LocalContext.current

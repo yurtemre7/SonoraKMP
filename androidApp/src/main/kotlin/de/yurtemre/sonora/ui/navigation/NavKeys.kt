@@ -41,8 +41,8 @@ enum class LibraryTab { Songs, Albums, Artists, Playlists;
 @Serializable data object LedgerDuplicates : NavKey
 @Serializable data object Settings : NavKey
 @Serializable data object SettingsAppearance : NavKey
+@Serializable data object SettingsNowPlaying : NavKey
 @Serializable data object SettingsHomeLayout : NavKey
-@Serializable data object SettingsFormatting : NavKey
 @Serializable data object SettingsPlayback : NavKey
 @Serializable data object SettingsPrivacy : NavKey
 @Serializable data object SettingsBackup : NavKey
@@ -50,24 +50,30 @@ enum class LibraryTab { Songs, Albums, Artists, Playlists;
 /** Device sync opened for sending one playlist as a mixtape (D-102); the sleeve texts travel in the key. */
 @Serializable data class DeviceSyncMixtape(val playlistId: String, val title: String, val note: String, val from: String) : NavKey
 @Serializable data object SettingsInfo : NavKey
-/** Settings sub pages of the hub (SET-01 rework): library, playback pages, general, connect, data, updates. */
+/** Settings topics (SET-01, DESIGN §6c): each is one tap from the Settings root. */
 @Serializable data object SettingsLibrary : NavKey
-/** Library > Recently deleted: the app trash of songs deleted from Folders (30 days). */
+/** Titles, artists and genres. */
+@Serializable data object SettingsNames : NavKey
+@Serializable data object SettingsLyrics : NavKey
+/** Cleanup and files. */
+@Serializable data object SettingsCleanup : NavKey
+/** Cleanup and files > Recently deleted: the app trash of songs deleted from Folders (30 days). */
 @Serializable data object SettingsTrash : NavKey
 @Serializable data object SettingsFileAccess : NavKey
-/** Library > Look up albums online: the batch album lookup (D-118). */
+/** Cleanup and files > Look up albums online: the batch album lookup (D-118). */
 @Serializable data object SettingsAlbumLookup : NavKey
-/** Library > Suggested cue points: review skip-based start suggestions with a before/after preview (D-122). */
+/** Cleanup and files > Suggested cue points: review skip-based start suggestions with a before/after preview (D-122). */
 @Serializable data object SettingsCueSuggestions : NavKey
 /** The batch album lookup's review list: one row per album, Apply / Skip / Other release. */
 @Serializable data object AlbumLookupReview : NavKey
 @Serializable data object SettingsSound : NavKey
 @Serializable data object SettingsOutputProfiles : NavKey
-@Serializable data object SettingsQueue : NavKey
-@Serializable data object SettingsInterruptions : NavKey
-@Serializable data object SettingsSleepTimer : NavKey
+@Serializable data object SettingsEqualizer : NavKey
+@Serializable data object SettingsHeadphones : NavKey
+/** Sleep timer and alarm. */
+@Serializable data object SettingsTimers : NavKey
 @Serializable data object SettingsBattery : NavKey
-/** Playback > Wake-up alarm: the alarm list and editor. */
+/** Sleep timer and alarm > Wake-up alarm: the alarm list and editor. */
 @Serializable data object SettingsAlarm : NavKey
 @Serializable data object SettingsGeneral : NavKey
 @Serializable data object SettingsConnect : NavKey
