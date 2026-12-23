@@ -1,6 +1,7 @@
 package de.yurtemre.sonora.ui.screens.stats
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -8,6 +9,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Album
@@ -16,6 +19,9 @@ import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.FactCheck
 import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -24,9 +30,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,6 +49,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -53,12 +63,16 @@ import de.yurtemre.sonora.shared.fileops.DeleteResult
 import de.yurtemre.sonora.shared.fileops.Refusal
 import de.yurtemre.sonora.shared.fileops.RestoreResult
 import de.yurtemre.sonora.shared.fileops.TrashEntry
+import de.yurtemre.sonora.shared.library.DuplicatePicker
 import de.yurtemre.sonora.shared.library.LedgerFinding
 import de.yurtemre.sonora.shared.library.LedgerKind
+import de.yurtemre.sonora.shared.library.Placeholders
 import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.shared.repo.api.LibraryRepository
 import de.yurtemre.sonora.shared.settings.SettingsRepository
 import de.yurtemre.sonora.ui.components.EmptyState
+import de.yurtemre.sonora.ui.format.DurationFormat
+import de.yurtemre.sonora.ui.format.fileSizeText
 import de.yurtemre.sonora.ui.components.SectionHeader
 import de.yurtemre.sonora.ui.navigation.SettingsAlbumLookup
 import de.yurtemre.sonora.ui.navigation.SettingsCueSuggestions
@@ -67,6 +81,7 @@ import de.yurtemre.sonora.ui.navigation.albumKeyOf
 import de.yurtemre.sonora.ui.screens.folders.deleteFailureMessage
 import de.yurtemre.sonora.ui.screens.settings.SettingsRow
 import de.yurtemre.sonora.ui.screens.settings.SettingsScaffold
+import java.util.Locale
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
@@ -112,6 +127,23 @@ fun LedgerRoute(
     var expandedRaw by rememberSaveable(initialExpanded) { mutableStateOf(initialExpanded.orEmpty()) }
     val expanded = expandedRaw.split(',').filter { it.isNotEmpty() }.toSet()
     var resolving by remember { mutableStateOf<LedgerFinding?>(null) }
+    // Bulk duplicate selection across all groups, as a comma separated id list so it survives rotation.
+    var selectingDupes by rememberSaveable { mutableStateOf(false) }
+    var dupeSelectionRaw by rememberSaveable { mutableStateOf("") }
+    val dupeFindings = ui.report?.of(LedgerKind.Duplicates).orEmpty()
+    val dupeGroups = remember(dupeFindings) { dupeFindings.map { it.songs } }
+    val dupeSelection = dupeSelectionRaw.split(',').mapNotNull { it.toLongOrNull() }.toSet()
+        .intersect(dupeGroups.flatMap { g -> g.map { it.id } }.toSet())
+    val selectedDupeSongs = dupeFindings.flatMap { it.songs }.filter { it.id in dupeSelection }
+    fun setDupeSelection(ids: Set<Long>) { dupeSelectionRaw = ids.joinToString(",") }
+    fun exitDupeSelection() {
+        selectingDupes = false
+        setDupeSelection(emptySet())
+    }
+    // Nothing left to select (e.g. the delete landed): leave selection mode on its own.
+    LaunchedEffect(selectingDupes, ui.report, dupeFindings.isEmpty()) {
+        if (selectingDupes && ui.report != null && dupeFindings.isEmpty()) exitDupeSelection()
+    }
     val ignoredMsg = stringResource(R.string.ledger_ignored_done)
     val access = rememberStorageAccess(onResult = { granted ->
         if (!granted) scope.launch { snackbar.showSnackbar(resources.getString(R.string.storage_access_denied)) }
@@ -157,7 +189,42 @@ fun LedgerRoute(
         }
     }
 
-    SettingsScaffold(stringResource(R.string.ledger_title), onBack, snackbar) {
+    SettingsScaffold(
+        stringResource(R.string.ledger_title), onBack, snackbar,
+        bottomBar = {
+            if (selectingDupes) {
+                Surface(tonalElevation = 3.dp) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            stringResource(R.string.selected_count, selectedDupeSongs.size),
+                            Modifier.weight(1f),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        TextButton(onClick = ::exitDupeSelection) {
+                            Text(stringResource(R.string.duplicates_cancel))
+                        }
+                        Button(
+                            onClick = {
+                                runDelete(selectedDupeSongs)
+                                exitDupeSelection()
+                            },
+                            enabled = selectedDupeSongs.isNotEmpty(),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.error,
+                                contentColor = MaterialTheme.colorScheme.onError,
+                            ),
+                        ) {
+                            Text(stringResource(R.string.duplicates_delete_action, selectedDupeSongs.size))
+                        }
+                    }
+                }
+            }
+        },
+    ) {
         val report = ui.report
         when {
             report == null -> item(key = "loading") {
@@ -241,7 +308,83 @@ fun LedgerRoute(
                             )
                         }
                     }
-                    if (open) items(findings, key = { "f_${it.key}" }, contentType = { "finding" }) { f ->
+                    if (open && kind == LedgerKind.Duplicates) {
+                        item(key = "dupes_bulk_actions", contentType = "dupes_actions") {
+                            if (!selectingDupes) {
+                                Row(
+                                    Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                                    horizontalArrangement = Arrangement.End,
+                                ) {
+                                    TextButton(onClick = {
+                                        setDupeSelection(DuplicatePicker.bulkDefaultDeleteIds(dupeGroups))
+                                        selectingDupes = true
+                                    }) {
+                                        Text(stringResource(R.string.duplicates_select_candidates))
+                                    }
+                                }
+                            } else {
+                                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                                    Text(
+                                        stringResource(R.string.duplicates_bulk_note),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    Row(
+                                        Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.End,
+                                    ) {
+                                        TextButton(onClick = {
+                                            setDupeSelection(DuplicatePicker.bulkDefaultDeleteIds(dupeGroups))
+                                        }) {
+                                            Text(stringResource(R.string.duplicates_select_lower_quality))
+                                        }
+                                        TextButton(
+                                            onClick = { setDupeSelection(emptySet()) },
+                                            enabled = dupeSelection.isNotEmpty(),
+                                        ) {
+                                            Text(stringResource(R.string.duplicates_clear_selection))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if (open && kind == LedgerKind.Duplicates && selectingDupes) {
+                        for (f in findings) {
+                            item(key = "dupes_group_${f.key}", contentType = "dupes_group") {
+                                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+                                    Text(
+                                        f.subject,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        pluralStringResource(R.plurals.ledger_dup_sub, f.songs.size, f.artist, f.songs.size),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                            val ordered = DuplicatePicker.sortedBestFirst(f.songs)
+                            val recommendedId = ordered.firstOrNull()?.id
+                            items(ordered, key = { "dupes_copy_${f.key}_${it.id}" }, contentType = { "dupes_copy" }) { song ->
+                                BulkDuplicateCopyRow(
+                                    song = song,
+                                    checked = song.id in dupeSelection,
+                                    isRecommended = song.id == recommendedId,
+                                    isLastKept = DuplicatePicker.isLastKeptCopy(f.songs, dupeSelection, song.id),
+                                    onToggle = {
+                                        setDupeSelection(
+                                            DuplicatePicker.toggleBulkSelection(dupeGroups, dupeSelection, song.id),
+                                        )
+                                    },
+                                )
+                            }
+                        }
+                    } else if (open) items(findings, key = { "f_${it.key}" }, contentType = { "finding" }) { f ->
                         FindingRow(
                             f,
                             onShow = { f.songs.firstOrNull()?.let { onNavigate(albumKeyOf(it)) } },
@@ -320,4 +463,113 @@ private fun FindingRow(
             }
         },
     )
+}
+
+/**
+ * One copy in bulk duplicate selection: filename, folder, and quality facts so synced copies can be told
+ * apart, with a checkbox. The last kept copy of a group is disabled and badged, so a group can never be
+ * selected away entirely.
+ */
+@Composable
+private fun BulkDuplicateCopyRow(
+    song: Song,
+    checked: Boolean,
+    isRecommended: Boolean,
+    isLastKept: Boolean,
+    onToggle: () -> Unit,
+) {
+    val filename = song.filePath.substringAfterLast('/')
+    val parentFolder = shortParentPath(song.filePath)
+    val album = song.album.trim().takeUnless(Placeholders::isUnknownAlbum)
+    val format = song.format?.takeIf { it.isNotBlank() }
+        ?: filename.substringAfterLast('.', "").takeIf { it.isNotBlank() }
+    val kbps = song.bitrate?.takeIf { it > 0 }?.let { if (it >= 10_000) it / 1000 else it }
+    val sampleRateText = song.sampleRate?.takeIf { it > 0 }?.let { hz ->
+        val khz = if (hz % 1000 == 0) (hz / 1000).toString() else String.format(Locale.US, "%.1f", hz / 1000.0)
+        stringResource(R.string.duplicates_sample_rate_khz, khz)
+    }
+    val size = song.fileSize?.takeIf { it > 0L }?.let { fileSizeText(it) }
+    val duration = song.durationMs.takeIf { it > 0L }?.let { DurationFormat.clockMs(it) }
+    val techLine = buildList {
+        format?.let { add(it.uppercase(Locale.ROOT)) }
+        kbps?.let { add(stringResource(R.string.sheets_info_bitrate_value, it)) }
+        sampleRateText?.let { add(it) }
+        size?.let { add(it) }
+        duration?.let { add(it) }
+    }.joinToString(" · ")
+    val locationLine = buildList {
+        album?.let { add(it) }
+        if (parentFolder.isNotEmpty()) add(parentFolder)
+    }.joinToString(" · ")
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .toggleable(
+                value = checked,
+                enabled = !isLastKept,
+                role = Role.Checkbox,
+                onValueChange = { onToggle() },
+            )
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Checkbox(checked = checked, onCheckedChange = null, enabled = !isLastKept)
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = filename,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = if (isLastKept) FontWeight.Medium else null,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                val badge = when {
+                    isRecommended -> R.string.duplicates_best_quality
+                    isLastKept -> R.string.duplicates_kept_badge
+                    else -> null
+                }
+                if (badge != null) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        shape = RoundedCornerShape(8.dp),
+                    ) {
+                        Text(
+                            text = stringResource(badge),
+                            style = MaterialTheme.typography.labelSmall,
+                            maxLines = 1,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                        )
+                    }
+                }
+            }
+            if (locationLine.isNotEmpty()) {
+                Text(
+                    text = locationLine,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (techLine.isNotEmpty()) {
+                Text(
+                    text = techLine,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
 }

@@ -17,6 +17,10 @@
     <string name="duplicates_all_selected_warning">All copies are selected — none will be kept.</string>
     <string name="duplicates_cancel">Cancel</string>
     <string name="duplicates_delete_action">Delete (%1$d)</string>
+    <string name="duplicates_select_candidates">Select candidates</string>
+    <string name="duplicates_bulk_note">Lower-quality copies are pre-selected. At least one copy of each song is kept.</string>
+    <string name="duplicates_clear_selection">Clear</string>
+    <string name="duplicates_kept_badge">Kept</string>
     <string name="settings_duplicates_title">Find duplicate songs</string>
     <string name="settings_duplicates_none">No duplicates found</string>
     <plurals name="settings_duplicates_count">

@@ -51,4 +51,28 @@ object DuplicatePicker {
         val keepId = recommendedKeep(songs)?.id ?: return emptySet()
         return songs.mapNotNullTo(LinkedHashSet()) { song -> song.id.takeIf { it != keepId } }
     }
+
+    /** Bulk pre-selection across duplicate [groups]: every group's lower-quality copies. */
+    fun bulkDefaultDeleteIds(groups: List<List<Song>>): Set<Long> =
+        groups.flatMapTo(LinkedHashSet()) { defaultDeleteIds(it) }
+
+    /**
+     * True when [songId] is the only copy of its group not selected for deletion, so selecting it would
+     * leave nothing kept. Bulk selection keeps at least one copy of every group.
+     */
+    fun isLastKeptCopy(group: List<Song>, selectedIds: Set<Long>, songId: Long): Boolean =
+        songId !in selectedIds && group.any { it.id == songId } &&
+            group.all { it.id == songId || it.id in selectedIds }
+
+    /**
+     * Toggles [songId] in a bulk [selectedIds] selection over duplicate [groups]. Unchecking always works;
+     * checking is refused (selection returned unchanged) when it would select every copy of a group, and
+     * for ids that belong to no group.
+     */
+    fun toggleBulkSelection(groups: List<List<Song>>, selectedIds: Set<Long>, songId: Long): Set<Long> {
+        if (songId in selectedIds) return selectedIds - songId
+        val group = groups.firstOrNull { g -> g.any { it.id == songId } } ?: return selectedIds
+        if (isLastKeptCopy(group, selectedIds, songId)) return selectedIds
+        return selectedIds + songId
+    }
 }
