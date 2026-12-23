@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lyrics_save_file">Şarkının yanına kaydet</string>
+    <string name="lyrics_save_done">Kaydedildi: %1$s</string>
+    <string name="lyrics_save_failed">Söz dosyası kaydedilemedi</string>
+    <string name="lyrics_save_no_access">Dosya erişimi olmadığı için sözler kaydedilmedi</string>
+    <string name="lyrics_save_exists_title">Söz dosyası değiştirilsin mi?</string>
+    <string name="lyrics_save_exists_body">Bu şarkının yanında zaten bir dosya var: %1$s. Değiştirirsen geri alamazsın.</string>
+    <string name="lyrics_save_replace">Değiştir</string>
+    <string name="lyrics_save_keep">Kalsın</string>
+    <string name="lyrics_save_access_title">Sözleri müziğinin yanına kaydet</string>
+    <string name="lyrics_save_access_body">Müzik klasörüne söz dosyası kaydetmek için SonoraKMP’nin Tüm dosyalara erişime ihtiyacı var. Yalnızca kaydetmeyi seçtiğin sözleri yazar, bir dosyayı değiştirmeden önce sorar ve hiçbir şey cihazından çıkmaz.</string>
+</resources>

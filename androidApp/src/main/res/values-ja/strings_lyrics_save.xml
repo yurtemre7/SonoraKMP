@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lyrics_save_file">曲の隣に保存</string>
+    <string name="lyrics_save_done">%1$sとして保存しました</string>
+    <string name="lyrics_save_failed">歌詞ファイルを保存できませんでした</string>
+    <string name="lyrics_save_no_access">ファイルにアクセスできないため、歌詞を保存しませんでした</string>
+    <string name="lyrics_save_exists_title">歌詞ファイルを置き換えますか？</string>
+    <string name="lyrics_save_exists_body">この曲の隣にはすでに%1$sがあります。置き換えると元に戻せません。</string>
+    <string name="lyrics_save_replace">置き換える</string>
+    <string name="lyrics_save_keep">そのまま残す</string>
+    <string name="lyrics_save_access_title">歌詞を音楽の隣に保存</string>
+    <string name="lyrics_save_access_body">音楽フォルダに歌詞ファイルを保存するには、SonoraKMP に「すべてのファイルへのアクセス」が必要です。書き込むのはあなたが保存を選んだ歌詞だけです。既存のファイルを置き換える前には確認し、データが端末の外に出ることはありません。</string>
+</resources>

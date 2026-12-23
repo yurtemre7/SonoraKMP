@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lyrics_save_file">Save next to song</string>
+    <string name="lyrics_save_done">Saved as %1$s</string>
+    <string name="lyrics_save_failed">Could not save the lyrics file</string>
+    <string name="lyrics_save_no_access">No file access, so the lyrics were not saved</string>
+    <string name="lyrics_save_exists_title">Replace the lyrics file?</string>
+    <string name="lyrics_save_exists_body">%1$s is already next to this song. Replacing it can’t be undone.</string>
+    <string name="lyrics_save_replace">Replace</string>
+    <string name="lyrics_save_keep">Keep it</string>
+    <string name="lyrics_save_access_title">Save lyrics next to your music</string>
+    <string name="lyrics_save_access_body">To save a lyrics file in your music folder, SonoraKMP needs All files access. It only writes the lyrics you choose to save, asks before replacing a file, and nothing leaves your device.</string>
+</resources>

@@ -26,7 +26,7 @@ sealed interface LrclibResult {
 /**
  * LRCLIB (lrclib.net) lookup, ROADMAP §3.2. Goes through [OnlineClient] only (gate, User-Agent, 1 req/s, cache).
  * One song per call and only on explicit user action; never bulk. The lyrics are for personal display and are never
- * shared or exported as a whole.
+ * shared as a whole; the user can save them as a file next to the song (LIB-28).
  */
 class LrclibClient(private val online: OnlineClient, private val baseUrl: String = "https://lrclib.net") {
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }

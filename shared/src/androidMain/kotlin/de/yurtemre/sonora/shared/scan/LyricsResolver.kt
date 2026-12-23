@@ -105,6 +105,19 @@ class LyricsResolver(
     /** Brings the song's own lyrics back. */
     fun showOriginal(songPath: String) = hidden.unhide(songPath)
 
+    /**
+     * After the fetched copy was saved as a file next to the song: that file becomes the song's lyrics, so the private
+     * copy goes and a hide mark (it was for the lyrics from before) is lifted. Only when the file really reads back as
+     * the same text; else nothing changes and the fetched copy keeps showing (a folder only reachable through SAF).
+     */
+    fun adoptSidecar(songPath: String): Boolean {
+        val text = fetched.readText(songPath) ?: return false
+        if (LyricsLocator.readText(songPath) != text) return false
+        hidden.unhide(songPath)
+        fetched.delete(songPath)
+        return true
+    }
+
     /** Clears every hide mark; returns the paths that were hidden (their `hasLyrics` flag needs a refresh). */
     fun restoreAll(): Set<String> = hidden.clear()
 

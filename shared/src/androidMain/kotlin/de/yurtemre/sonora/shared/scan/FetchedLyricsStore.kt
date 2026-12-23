@@ -5,8 +5,8 @@ import de.yurtemre.sonora.shared.model.Lyrics
 import java.io.File
 
 /**
- * Lyrics fetched from LRCLIB, kept in app-private storage ([dir]) as `.lrc` files keyed by song path. Never written
- * next to the music. Personal display only: nothing here is exported or shared.
+ * Lyrics fetched from LRCLIB, kept in app-private storage ([dir]) as `.lrc` files keyed by song path. Written next to the
+ * music only when the user asks for it, one song at a time (LIB-28). Personal display only: nothing here is shared.
  */
 class FetchedLyricsStore(private val dir: File) {
     private fun file(songPath: String) = File(dir, "${fnv1a64(songPath).toULong().toString(16)}.lrc")

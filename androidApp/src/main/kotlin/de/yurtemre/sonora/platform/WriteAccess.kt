@@ -93,30 +93,38 @@ object WriteAccess {
     /** Resolves [storedPath] (blocking; call on IO). [virtual]: a CUE track, never edited on its own. */
     fun resolve(context: Context, storedPath: String, virtual: Boolean = false): Resolved {
         val path = realPath(context, storedPath)
-        val docId = StoragePaths.docId(path, TreeUriPaths.primaryRoot)
-        val trees = runCatching { context.contentResolver.persistedUriPermissions }.getOrDefault(emptyList())
-            .filter { it.uri.authority == TreeUriPaths.AUTHORITY && runCatching { DocumentsContract.isTreeUri(it.uri) }.getOrDefault(false) }
-        fun treeDocId(p: UriPermission) = runCatching { DocumentsContract.getTreeDocumentId(p.uri) }.getOrNull()
-        val writableTree = docId?.let { id -> StoragePaths.coveringTree(id, trees.filter { it.isWritePermission }, ::treeDocId) }
-        val anyTree = writableTree ?: docId?.let { id -> StoragePaths.coveringTree(id, trees.filter { it.isReadPermission }, ::treeDocId) }
-        val treeDocUri = if (anyTree != null && docId != null) {
-            runCatching { DocumentsContract.buildDocumentUriUsingTree(anyTree.uri, StoragePaths.docIdUnder(treeDocId(anyTree)!!, docId)) }.getOrNull()
-        } else null
+        val tree = coveringTree(context, path)
         val mediaUri = if (virtual) null else mediaStoreUri(context, path)
         val facts = AccessFacts(
             sdk = Build.VERSION.SDK_INT,
             allFilesGranted = allFilesGranted(),
             legacyWriteGranted = legacyWriteGranted(context),
             legacyStorageActive = legacyStorageActive(),
-            treeCovers = treeDocUri != null,
-            treeWritable = anyTree?.isWritePermission == true,
+            treeCovers = tree?.docUri != null,
+            treeWritable = tree?.writable == true,
             mediaIndexed = mediaUri != null,
             virtual = virtual,
         )
-        val probes = RecordedProbes(context, path, treeDocUri, mediaUri)
+        val probes = RecordedProbes(context, path, tree?.docUri, mediaUri)
         val read = FileAccessPolicy.decideRead(facts, probes)
         val write = FileAccessPolicy.decideWrite(facts, probes)
-        return Resolved(path, facts, probes, read, write, mediaUri, anyTree?.uri, treeDocUri, anyTree?.uri?.takeIf { anyTree.isWritePermission.not() })
+        return Resolved(path, facts, probes, read, write, mediaUri, tree?.uri, tree?.docUri, tree?.uri?.takeIf { !tree.writable })
+    }
+
+    /** The persisted SAF tree that covers a path; [docUri] is that path's document under it. */
+    internal class CoveringTree(val uri: Uri, val docUri: Uri?, val writable: Boolean)
+
+    /** The deepest persisted tree over [path] (a file or a folder), one with write access first; null when there is none. */
+    internal fun coveringTree(context: Context, path: String): CoveringTree? {
+        val docId = StoragePaths.docId(path, TreeUriPaths.primaryRoot) ?: return null
+        val trees = runCatching { context.contentResolver.persistedUriPermissions }.getOrDefault(emptyList())
+            .filter { it.uri.authority == TreeUriPaths.AUTHORITY && runCatching { DocumentsContract.isTreeUri(it.uri) }.getOrDefault(false) }
+        fun treeDocId(p: UriPermission) = runCatching { DocumentsContract.getTreeDocumentId(p.uri) }.getOrNull()
+        val tree = StoragePaths.coveringTree(docId, trees.filter { it.isWritePermission }, ::treeDocId)
+            ?: StoragePaths.coveringTree(docId, trees.filter { it.isReadPermission }, ::treeDocId)
+            ?: return null
+        val docUri = runCatching { DocumentsContract.buildDocumentUriUsingTree(tree.uri, StoragePaths.docIdUnder(treeDocId(tree)!!, docId)) }.getOrNull()
+        return CoveringTree(tree.uri, docUri, tree.isWritePermission)
     }
 
     /** MediaStore item URI of the file at [path] (also under its user-0 alias), or null when it is not indexed. */
