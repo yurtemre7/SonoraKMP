@@ -33,7 +33,7 @@ object SettingsKeys {
     val NOTIFICATION_ACTION = stringPreferencesKey("notification_action")
     /** KMP-only, per device (not in backups): newline-separated recent search queries. */
     val SEARCH_HISTORY = stringPreferencesKey("search_history")
-    /** KMP-only, per device (not in backups): file paths hidden from library browsing & shuffle. */
+    /** KMP-only: file paths hidden from library browsing & shuffle. In backups by song (`hiddenSongs`, BAK-07), not as a setting. */
     val HIDDEN_SONG_PATHS = stringSetPreferencesKey("hidden_song_paths")
     /** KMP-only, per device (not in backups): local backup reminder interval & last export time. */
     val BACKUP_REMINDER_INTERVAL = stringPreferencesKey("backup_reminder_interval")
@@ -71,7 +71,7 @@ object SettingsKeys {
     val SMART_SHUFFLE = booleanPreferencesKey("smart_shuffle")
     /** Native-only and per device (not in backups): minutes a song must last to be resumed where it was left; 0 = never. */
     val REMEMBER_POSITION_MINUTES = intPreferencesKey("remember_position_minutes")
-    /** Native-only and per device (not in backups): months of `play_events` kept, 0 = forever. */
+    /** Native-only (in backups; a restore only ever lengthens it): months of `play_events` kept, 0 = forever. */
     val PLAY_EVENT_RETENTION_MONTHS = intPreferencesKey("play_event_retention_months")
     /** Native-only. */
     val FADE_BETWEEN_SONGS_SECONDS = intPreferencesKey("fade_between_songs_seconds")

@@ -27,6 +27,7 @@ object SettingsWhitelist {
     const val LEGACY_INCLUDE_PRERELEASES = "include_prereleases"
     const val SMART_SHUFFLE = "smart_shuffle"
     const val START_ON_HOME = "start_on_home"
+    const val PLAY_EVENT_RETENTION = "play_event_retention_months"
 
     private val B = PrefType.Boolean
     private val I = PrefType.Integer
@@ -69,7 +70,8 @@ object SettingsWhitelist {
     // (`auto_check_updates`, the update check's own switch, predates this and stays whitelisted.)
     // `album_lookup_mobile_data` (batch album lookup may use mobile data, D-118) is an online setting too: absent.
     // `remember_position_minutes` is absent too: per device, like the positions themselves (a separate local file).
-    // `play_event_retention_months` is absent as well: the `play_events` table is not in backup v1, so neither is its setting.
+    // `play_event_retention_months` is present: the diary is in backups, and the default would prune a restored one that
+    // was kept longer. `RestorePlanner` only ever takes over a longer retention.
     // Deliberately absent: native-only keys such as `skip_silence`, `fade_between_songs_seconds` and the Jam's
     // `jam_speaker_delay_ms` and `jam_warm_discovery`. The speaker delay depends on this phone's speaker or
     // headphones, and the background search on this phone's battery and network, so restoring them on another device
@@ -85,13 +87,13 @@ object SettingsWhitelist {
     // `blurred_backgrounds` flag (which is whitelisted) is mirrored by `setPlayerBackdrop` (true for any non-Tint
     // backdrop), so a Flutter or older backup still carries "image backdrop on or off".
 
-    /** Keys KMP writes on export (backup types); Flutter ignores the KMP-only [THEME_COLOR_SOURCE], [UPDATE_CHANNEL], [SMART_SHUFFLE] and [START_ON_HOME] as unknown. */
+    /** Keys KMP writes on export (backup types); Flutter ignores the KMP-only [THEME_COLOR_SOURCE], [UPDATE_CHANNEL], [SMART_SHUFFLE], [START_ON_HOME] and [PLAY_EVENT_RETENTION] as unknown. */
     val exportKeys: Map<String, PrefType> =
-        flutterKeys.filterKeys { it !in importOnlyKeys } + (THEME_COLOR_SOURCE to S) + (UPDATE_CHANNEL to S) + (SMART_SHUFFLE to B) + (START_ON_HOME to B)
+        flutterKeys.filterKeys { it !in importOnlyKeys } + (THEME_COLOR_SOURCE to S) + (UPDATE_CHANNEL to S) + (SMART_SHUFFLE to B) + (START_ON_HOME to B) + (PLAY_EVENT_RETENTION to I)
 
     /** Keys accepted (and type-checked) by the KMP parser. */
     val parseKeys: Map<String, PrefType> =
-        flutterKeys + (THEME_COLOR_SOURCE to S) + (UPDATE_CHANNEL to S) + (SMART_SHUFFLE to B) + (START_ON_HOME to B) + (LEGACY_INCLUDE_PRERELEASES to B)
+        flutterKeys + (THEME_COLOR_SOURCE to S) + (UPDATE_CHANNEL to S) + (SMART_SHUFFLE to B) + (START_ON_HOME to B) + (PLAY_EVENT_RETENTION to I) + (LEGACY_INCLUDE_PRERELEASES to B)
 
     /** Flutter keys removed on restore when a `settings` section lacks them (audit/data §12.5). */
     val flutterRemovedWhenAbsent = listOf(MFX_PRESET_NAME, "mfx_preset", MFX_CUSTOM_EQ_GAINS)

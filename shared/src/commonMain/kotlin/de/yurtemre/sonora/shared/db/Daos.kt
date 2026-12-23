@@ -346,12 +346,13 @@ interface StatsDao {
 @Dao
 interface PlayEventDao {
     @Insert suspend fun insert(event: PlayEventEntity)
+    @Insert suspend fun insertAll(events: List<PlayEventEntity>)
 
     @Query("SELECT * FROM play_events ORDER BY id") suspend fun getAll(): List<PlayEventEntity>
     @Query("SELECT COUNT(*) FROM play_events") suspend fun count(): Int
 
     /** Where the song was left through "next" (cue suggestions), newest first, bounded by [limit]. */
-    @Query("SELECT end_position_ms FROM play_events WHERE song_id = :songId AND reason = :reason ORDER BY id DESC LIMIT :limit")
+    @Query("SELECT end_position_ms FROM play_events WHERE song_id = :songId AND reason = :reason ORDER BY started_at_ms DESC, id DESC LIMIT :limit")
     suspend fun endPositions(songId: Long, reason: Int, limit: Int): List<Long>
 
     /**
@@ -362,7 +363,7 @@ interface PlayEventDao {
      */
     @Query(
         "SELECT song_id, end_position_ms FROM play_events WHERE reason = :reason AND song_id IN (:songIds) " +
-            "AND song_id NOT IN (SELECT song_id FROM song_cues) ORDER BY song_id, id DESC",
+            "AND song_id NOT IN (SELECT song_id FROM song_cues) ORDER BY song_id, started_at_ms DESC, id DESC",
     )
     suspend fun endPositionsWithoutCue(reason: Int, songIds: List<Long>): List<SongEndPositionRow>
 
@@ -401,6 +402,7 @@ interface RatingDao {
     @Query("SELECT * FROM song_ratings") fun observeAll(): Flow<List<SongRatingEntity>>
     @Query("SELECT * FROM song_ratings") suspend fun getAll(): List<SongRatingEntity>
     @Upsert suspend fun upsert(item: SongRatingEntity)
+    @Upsert suspend fun upsertAll(items: List<SongRatingEntity>)
     @Query("DELETE FROM song_ratings WHERE song_id = :songId") suspend fun delete(songId: Long)
     @Query("DELETE FROM song_ratings WHERE song_id IN (:ids)") suspend fun deleteAll(ids: List<Long>)
     @Query("DELETE FROM song_ratings") suspend fun clearAll()
@@ -408,11 +410,13 @@ interface RatingDao {
 
 @Dao
 interface CueDao {
+    @Query("SELECT * FROM song_cues") suspend fun getAll(): List<SongCueEntity>
     @Query("SELECT * FROM song_cues") fun observeAll(): Flow<List<SongCueEntity>>
     @Query("SELECT * FROM song_cues WHERE song_id IN (:ids)") suspend fun getByIds(ids: List<Long>): List<SongCueEntity>
     @Query("SELECT * FROM song_cues WHERE song_id = :songId") suspend fun get(songId: Long): SongCueEntity?
     @Query("SELECT * FROM song_cues WHERE source = :source") suspend fun getBySource(source: String): List<SongCueEntity>
     @Upsert suspend fun upsert(item: SongCueEntity)
+    @Upsert suspend fun upsertAll(items: List<SongCueEntity>)
     @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insertAllIgnoring(items: List<SongCueEntity>)
     @Query("DELETE FROM song_cues WHERE song_id = :songId") suspend fun delete(songId: Long)
     @Query("DELETE FROM song_cues") suspend fun clearAll()
@@ -423,9 +427,11 @@ interface LinerNoteDao {
     @Query("SELECT * FROM liner_notes WHERE song_id = :songId ORDER BY position_ms, id")
     fun observe(songId: Long): Flow<List<LinerNoteEntity>>
 
+    @Query("SELECT * FROM liner_notes ORDER BY id") suspend fun getAll(): List<LinerNoteEntity>
     @Query("SELECT * FROM liner_notes WHERE id = :id") suspend fun get(id: Long): LinerNoteEntity?
     @Query("SELECT COUNT(*) FROM liner_notes WHERE song_id = :songId") suspend fun count(songId: Long): Int
     @Insert suspend fun insert(item: LinerNoteEntity): Long
+    @Upsert suspend fun upsertAll(items: List<LinerNoteEntity>)
     @Query("UPDATE liner_notes SET position_ms = :positionMs, text = :text WHERE id = :id")
     suspend fun update(id: Long, positionMs: Long, text: String)
     @Query("DELETE FROM liner_notes WHERE id = :id") suspend fun delete(id: Long)
@@ -453,6 +459,7 @@ interface SmartPlaylistDao {
     @Query("SELECT * FROM smart_playlists ORDER BY position, created_at_ms")
     fun observeAll(): Flow<List<SmartPlaylistEntity>>
 
+    @Query("SELECT * FROM smart_playlists ORDER BY position, created_at_ms") suspend fun getAll(): List<SmartPlaylistEntity>
     @Query("SELECT * FROM smart_playlists WHERE id = :id") suspend fun get(id: String): SmartPlaylistEntity?
     @Query("SELECT COALESCE(MAX(position), -1) FROM smart_playlists") suspend fun maxPosition(): Int
     @Upsert suspend fun upsert(item: SmartPlaylistEntity)

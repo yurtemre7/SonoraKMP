@@ -3,7 +3,7 @@ package de.yurtemre.sonora.shared.repo.api
 import de.yurtemre.sonora.shared.library.notes.LinerNote
 import kotlinx.coroutines.flow.Flow
 
-/** Private time-anchored notes per song (roadmap rank 43). On device only; not part of backup v1. */
+/** Private time-anchored notes per song (roadmap rank 43). Leave the device only in the user's own backups and device sync (BAK-07). */
 interface LinerNoteRepository {
     /** The notes of [songId], ordered by position. */
     fun notes(songId: Long): Flow<List<LinerNote>>

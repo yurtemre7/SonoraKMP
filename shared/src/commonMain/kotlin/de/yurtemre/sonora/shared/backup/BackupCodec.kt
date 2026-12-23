@@ -10,6 +10,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
@@ -55,6 +56,7 @@ object BackupCodec {
         storedSettings: Map<String, SettingValue>,
         appVersion: String,
         nowMs: Long,
+        userData: BackupUserData = BackupUserData(),
     ): BackupDocument {
         if (library.isEmpty()) throw BackupError.LibraryEmpty()
         val byId = library.associateBy { it.id }
@@ -75,6 +77,7 @@ object BackupCodec {
             songSlotPlays = raw.songSlotPlays.filterKeys(::keep),
             firstPlayedSongId = raw.firstPlayedSongId.takeIf { it < 0 || keep(it) } ?: -1,
         )
+        val outUserData = userData.remap { id -> id.takeIf(::keep) }
         val songs = LinkedHashMap<Long, BackupSongRef>()
         for (id in referenced) {
             val s = byId.getValue(id)
@@ -85,6 +88,7 @@ object BackupCodec {
             settings = SettingsWhitelist.toBackup(storedSettings), hasSettings = true,
             playlists = outPlaylists, favoriteSongs = favorites,
             favoriteAlbums = favoriteAlbums, favoriteArtists = favoriteArtists, stats = outStats,
+            userData = outUserData,
         )
     }
 
@@ -134,6 +138,32 @@ object BackupCodec {
                     id.toString() to JsonArray(listOf(p.morning, p.afternoon, p.evening, p.night).map { JsonPrimitive(it) })
                 }))
             }
+        })
+        putUserData(doc.userData)
+    }
+
+    /** Additive v1 sections (BAK-07), each written only when it holds something, so other files stay as before. */
+    private fun JsonObjectBuilder.putUserData(u: BackupUserData) {
+        fun section(key: String, items: Collection<JsonElement>) { if (items.isNotEmpty()) put(key, JsonArray(items.toList())) }
+        if (u.ratings.isNotEmpty()) put("ratings", longMap(u.ratings.entries.associate { it.key.toString() to it.value.toLong() }))
+        section("smartPlaylists", u.smartPlaylists.map { (id, p) ->
+            buildJsonObject {
+                put("id", id); put("name", p.name); put("matchAll", p.matchAll)
+                put("rules", runCatching { Json.parseToJsonElement(p.rulesJson) }.getOrNull() as? JsonArray ?: JsonArray(emptyList()))
+                put("createdAtMs", p.createdAtMs)
+            }
+        })
+        section("cuePoints", u.cues.map { (id, c) ->
+            buildJsonObject { put("id", id); put("startMs", c.startMs); put("endMs", c.endMs); put("dismissed", c.dismissed) }
+        })
+        section("linerNotes", u.notes.map { (k, n) ->
+            buildJsonObject { put("id", k.songId); put("positionMs", n.positionMs); put("text", n.text); put("createdAtMs", k.createdAtMs) }
+        })
+        if (u.lyricsOffsets.isNotEmpty()) put("lyricsOffsets", longMap(u.lyricsOffsets.mapKeys { it.key.toString() }))
+        section("hiddenSongs", u.hiddenSongs.map(::JsonPrimitive))
+        // One string per play: a diary can hold tens of thousands, and pretty-printed objects would take 8 lines each.
+        section("diary", u.plays.map { (k, p) ->
+            JsonPrimitive("${k.songId} ${k.startedAtMs} ${p.endedAtMs} ${p.playedMs} ${p.endPositionMs} ${p.reason}")
         })
     }
 
@@ -251,8 +281,42 @@ object BackupCodec {
             appVersion = str(decoded["appVersion"]) ?: "",
             songs = songs, settings = settings, hasSettings = rawSettings != null,
             playlists = playlists, favoriteSongs = favSongs, favoriteAlbums = favAlbums,
-            favoriteArtists = favArtists, stats = stats,
+            favoriteArtists = favArtists, stats = stats, userData = userData(decoded),
         )
+    }
+
+    private fun userData(doc: JsonObject): BackupUserData {
+        fun <T> items(key: String, read: (JsonElement, String) -> T): List<T> =
+            doc[key].orNull()?.let { e -> list(e, key).mapIndexed { i, raw -> read(raw, "$key[$i]") } }.orEmpty()
+        return BackupUserData(
+            ratings = idKeyedMap(doc["ratings"].orNull(), "ratings").mapValues { it.value.coerceIn(0, Int.MAX_VALUE.toLong()).toInt() },
+            smartPlaylists = items("smartPlaylists") { raw, p ->
+                val m = obj(raw, p)
+                string(m["id"], "$p.id") to BackupSmartPlaylist(
+                    name = string(m["name"], "$p.name"), matchAll = bool(m["matchAll"], "$p.matchAll"),
+                    rulesJson = list(m["rules"], "$p.rules").toString(), createdAtMs = int(m["createdAtMs"], "$p.createdAtMs"),
+                )
+            }.toMap(),
+            cues = items("cuePoints") { raw, p ->
+                val m = obj(raw, p)
+                int(m["id"], "$p.id") to BackupCue(
+                    startMs = int(m["startMs"], "$p.startMs"), endMs = m["endMs"].orNull()?.let { int(it, "$p.endMs") },
+                    dismissed = m["dismissed"].orNull()?.let { bool(it, "$p.dismissed") } ?: false,
+                )
+            }.toMap(),
+            notes = items("linerNotes") { raw, p ->
+                val m = obj(raw, p)
+                NoteKey(int(m["id"], "$p.id"), int(m["createdAtMs"], "$p.createdAtMs")) to
+                    BackupNote(int(m["positionMs"], "$p.positionMs"), string(m["text"], "$p.text"))
+            }.toMap(),
+            lyricsOffsets = idKeyedMap(doc["lyricsOffsets"].orNull(), "lyricsOffsets"),
+            hiddenSongs = items("hiddenSongs") { raw, p -> int(raw, p) }.toSet(),
+            plays = items("diary") { raw, p ->
+                val n = string(raw, p).split(' ').map { it.toLongOrNull() ?: malformed(p) }
+                if (n.size != 6) malformed(p)
+                PlayKey(n[0], n[1]) to BackupPlay(n[2], n[3], n[4], n[5].coerceIn(0, Int.MAX_VALUE.toLong()).toInt())
+            }.toMap(),
+        ).sanitized()
     }
 
     /** Dart `DateTime.tryParse` subset: ISO-8601 with optional offset (none = treated as UTC here). */
@@ -280,6 +344,9 @@ object BackupCodec {
     private fun list(e: JsonElement?, path: String): JsonArray = e as? JsonArray ?: malformed(path)
     private fun string(e: JsonElement?, path: String): String = str(e) ?: malformed(path)
     private fun int(e: JsonElement?, path: String): Long = intOrNull(e) ?: malformed(path)
+
+    private fun bool(e: JsonElement?, path: String): Boolean =
+        (e as? JsonPrimitive)?.takeIf { !it.isString }?.content?.toBooleanStrictOrNull() ?: malformed(path)
 
     private fun intMap(e: JsonElement, path: String): Map<String, Long> =
         obj(e, path).entries.associate { (k, v) -> k to int(v, "$path.$k") }

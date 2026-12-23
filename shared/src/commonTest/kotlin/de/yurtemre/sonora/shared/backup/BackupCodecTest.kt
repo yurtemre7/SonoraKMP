@@ -244,6 +244,64 @@ class BackupCodecTest {
         assertFailsWith<BackupError.Malformed> { BackupCodec.parse(bad) }
     }
 
+    private fun exportWith(userData: BackupUserData) = BackupCodec.buildExport(
+        library = listOf(song(1), song(2)), playlists = emptyList(),
+        favoriteAlbums = emptyMap(), favoriteArtists = emptyMap(), stats = StatsSnapshot(),
+        storedSettings = emptyMap(), appVersion = "1.0+1", nowMs = 0, userData = userData,
+    )
+
+    private val userData = BackupUserData(
+        ratings = mapOf(1L to 5),
+        smartPlaylists = mapOf("9" to BackupSmartPlaylist("New rules", true, """[{"field":"FromTheFuture","op":"Is","value":"x"}]""", 9)),
+        cues = mapOf(1L to BackupCue(1_000, null), 2L to BackupCue(4_000, null, dismissed = true)),
+        notes = mapOf(NoteKey(2, 77) to BackupNote(1_500, "line one\nline \"two\"")),
+        lyricsOffsets = mapOf(2L to -300L),
+        hiddenSongs = setOf(2L),
+        plays = mapOf(PlayKey(1, 100) to BackupPlay(200, 90, 95, 1)),
+    )
+
+    @Test fun userDataSurvivesBackupRoundTrip() {
+        val doc = exportWith(userData)
+        val json = BackupCodec.encode(doc)
+        val parsed = BackupCodec.parse(json)
+        assertEquals(userData, parsed.userData, "a smart rule this version does not know is kept as it is")
+        assertEquals(setOf(1L, 2L), parsed.songs.keys)
+        assertEquals(json, BackupCodec.encode(parsed))
+    }
+
+    @Test fun userDataOfSongsOutsideTheLibraryIsNotExported() {
+        val doc = exportWith(BackupUserData(ratings = mapOf(1L to 3, 99L to 4), plays = mapOf(PlayKey(99, 1) to BackupPlay(2, 1, 1, 0))))
+        assertEquals(BackupUserData(ratings = mapOf(1L to 3)), doc.userData)
+        assertEquals(setOf(1L), doc.songs.keys)
+    }
+
+    @Test fun backupsWithoutUserDataStayUnchanged() {
+        val keys = Json.parseToJsonElement(BackupCodec.encode(exportWith(BackupUserData()))).jsonObject.keys
+        assertEquals(setOf("format", "version", "createdAt", "appVersion", "songs", "settings", "playlists", "favorites", "stats"), keys)
+        assertTrue(BackupCodec.parse(FLUTTER_1_28_1_BACKUP).userData.isEmpty)
+    }
+
+    @Test fun malformedUserDataIsRejected() {
+        val malformed = listOf(
+            """"ratings":{"1":"5"}""", """"ratings":[]""", """"smartPlaylists":[{"id":"a","name":"b","matchAll":1,"rules":[],"createdAtMs":1}]""",
+            """"smartPlaylists":[{"id":"a","name":"b","matchAll":true,"createdAtMs":1}]""", """"cuePoints":[{"id":1}]""",
+            """"linerNotes":[{"id":1,"positionMs":1,"createdAtMs":1}]""", """"hiddenSongs":["1"]""",
+            """"diary":["1 2 3"]""", """"diary":["1 2 3 4 5 x"]""", """"lyricsOffsets":{"a":1}""",
+        )
+        for (m in malformed) assertFailsWith<BackupError.Malformed>(m) { BackupCodec.parse(minimal(",$m")) }
+    }
+
+    @Test fun valuesTheAppNeverStoresAreDropped() {
+        val long = "x".repeat(501)
+        val u = BackupCodec.parse(minimal(
+            ""","ratings":{"1":9,"2":0,"3":2},"cuePoints":[{"id":1,"startMs":0,"endMs":200},{"id":2,"startMs":5000,"endMs":5100}],
+            "linerNotes":[{"id":1,"positionMs":1,"text":"$long","createdAtMs":1},{"id":1,"positionMs":-4,"text":" ok ","createdAtMs":2}]""",
+        )).userData
+        assertEquals(mapOf(3L to 2), u.ratings)
+        assertEquals(mapOf(2L to BackupCue(5_000, null)), u.cues)
+        assertEquals(mapOf(NoteKey(1, 2) to BackupNote(0, "ok")), u.notes)
+    }
+
     private fun flutterFixtureReEncodesStably() {
         val doc = BackupCodec.parse(FLUTTER_1_28_1_BACKUP)
         assertEquals(doc, BackupCodec.parse(BackupCodec.encode(doc)))

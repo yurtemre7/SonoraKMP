@@ -62,7 +62,7 @@
     <string name="settings_playback_subtitle">Volume levelling, headphones, sleep timer</string>
     <string name="settings_privacy_title">Privacy and permissions</string>
     <string name="settings_backup_title">Backup and restore</string>
-    <string name="settings_backup_subtitle">Save or restore playlists, favorites, stats and settings</string>
+    <string name="settings_backup_subtitle">Save or restore playlists, ratings, notes, stats and settings</string>
     <string name="settings_updates_title">Updates</string>
     <string name="settings_updates_subtitle">Check for a new version, pick a channel</string>
     <string name="settings_info_title">Info and support</string>
@@ -211,7 +211,7 @@
     <string name="settings_backup_import_body">Pick a backup file to restore it</string>
     <string name="settings_backup_contents_title">What\'s included</string>
     <string name="settings_backup_confirm_title">Restore this backup?</string>
-    <string name="settings_backup_confirm_body">Settings from the backup replace your current ones. Playlists are merged, favorites are added and listening stats are replaced. Songs that aren\'t in your library are skipped.</string>
+    <string name="settings_backup_confirm_body">Settings from the backup replace your current ones, and listening stats are replaced. Playlists, favorites, ratings, cue points, notes and the listening diary are merged: where both have a version, the backup\'s is used, and anything only on this phone stays. Songs that aren\'t in your library are skipped.</string>
     <string name="settings_backup_exporting">Saving backup…</string>
     <string name="settings_backup_restoring">Restoring backup…</string>
 

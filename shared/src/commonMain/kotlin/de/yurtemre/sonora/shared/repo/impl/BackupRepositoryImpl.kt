@@ -41,7 +41,7 @@ class BackupRepositoryImpl(
                 library = data.library(), playlists = data.playlists(),
                 favoriteAlbums = data.favoriteAlbums(), favoriteArtists = data.favoriteArtists(),
                 stats = stats.snapshot.first(), storedSettings = data.storedSettings(prefs),
-                appVersion = appVersion, nowMs = clock.nowMs(),
+                appVersion = appVersion, nowMs = clock.nowMs(), userData = data.userData(prefs),
             )
             files.writeUriText(uri, BackupCodec.encode(doc))
             BackupExportResult.Success

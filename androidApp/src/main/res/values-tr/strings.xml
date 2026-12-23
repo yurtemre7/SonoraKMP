@@ -416,7 +416,7 @@
     <string name="backup_restore">Yedekle ve geri yükle</string>
     <string name="backup_restore_subtitle">Listeleri, favorileri, istatistikleri ve ayarları dosyaya kaydet</string>
     <string name="backup_contents_title">Yedekte neler var?</string>
-    <string name="backup_contents_content">Çalma listeleri, favori şarkı, albüm ve sanatçılar, dinleme istatistikleri ve ayarların. Müzik dosyaları, liste kapakları ve kitaplık önbelleği yedeğe girmez; yeni cihazda kitaplık yeniden taranır.</string>
+    <string name="backup_contents_content">Çalma listeleri ve akıllı listeler, favoriler, yıldızlı puanlar, kesim noktaları, kapak notları, söz zamanlaması, gizlenen şarkılar, dinleme istatistikleri, dinleme günlüğün ve ayarlarının çoğu. Müzik dosyaları, liste kapakları, alarmlar, bu telefona özgü ayarlar (ses çıkışı ve klasörler gibi) ve kitaplık önbelleği yedeğe girmez; yeni cihazda kitaplık yeniden taranır.</string>
     <string name="backup_export_title">Yedeği dışa aktar</string>
     <string name="backup_export_description">Kişisel verini güvenli bir yerde saklayabileceğin bir JSON dosyasına kaydet.</string>
     <string name="backup_import_title">Yedeği geri yükle</string>

@@ -37,7 +37,7 @@
     <string name="diary_on_this_day_empty">Nothing played on this day in earlier years.</string>
     <string name="diary_on_this_day_top">%1$s (%2$s)</string>
     <string name="diary_retention_title">Keep history for</string>
-    <string name="diary_retention_summary">Older plays are deleted automatically. Everything stays on this device.</string>
+    <string name="diary_retention_summary">Older plays are deleted automatically. The diary only leaves this device in your own backups and Device sync.</string>
     <string name="diary_retention_3">3 months</string>
     <string name="diary_retention_12">1 year</string>
     <string name="diary_retention_36">3 years</string>

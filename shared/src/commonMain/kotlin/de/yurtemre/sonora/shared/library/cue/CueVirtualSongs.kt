@@ -29,6 +29,12 @@ object CueVirtualSongs {
 
     fun isVirtual(songId: Long): Boolean = songId < 0
 
+    /**
+     * How a backup names a virtual track: the parent's path plus the track number. Never a real path, so an app version
+     * that does not know CUE tracks cannot take it for the whole file.
+     */
+    fun backupPath(parentPath: String, trackNo: Int): String = "$parentPath#$trackNo"
+
     /** Rows for every usable track of [sheet] in the file of [parent]; empty for multi-FILE sheets or unknown length. */
     fun rowsFor(parent: Song, cuePath: String, sheet: CueSheet): List<CueTrackEntity> {
         if (parent.durationMs <= 0 || !sheet.isSingleFile) return emptyList()

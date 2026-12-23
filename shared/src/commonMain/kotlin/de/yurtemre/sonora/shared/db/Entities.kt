@@ -154,7 +154,7 @@ data class StatsSummaryEntity(
  * One row per track end (roadmap rank 35; shared by the listening diary, cue points and smart shuffle).
  * [playedMs] is the listened media time, [endPositionMs] where playback stood when the track ended,
  * [reason] one of the PlayEndReason codes. No foreign key: rows outlive a song's re-scan.
- * Deliberately NOT part of backup v1 (SPEC §5): it is bulky, per device and pruned by the retention setting.
+ * In backups and device sync as the optional `diary` section (BAK-07); pruned by the retention setting.
  */
 @Entity(tableName = "play_events", indices = [Index("song_id"), Index("started_at_ms")])
 data class PlayEventEntity(
@@ -183,7 +183,7 @@ data class PlayTraceRow(
 
 /**
  * Star rating (1..5) of a song; unrated songs have no row. Keyed like favourites: by song id plus file path so the
- * rating survives a MediaStore id change (D-26/D-49 relink). Not part of backup v1 (SPEC §5.5).
+ * rating survives a MediaStore id change (D-26/D-49 relink). In backups and device sync (BAK-07).
  */
 @Entity(tableName = "song_ratings", indices = [Index("file_path")])
 data class SongRatingEntity(
@@ -195,7 +195,7 @@ data class SongRatingEntity(
 /**
  * Cue points of a song (roadmap rank 42): playback starts at [startMs] and ends at [endMs] (null = the end of the
  * file). [source] is `user` (set by hand) or `suggested` (from skip history, later PR); only `user` cues clip
- * playback. Keyed like ratings: song id plus file path for the D-49 relink. Not part of backup v1.
+ * playback. Keyed like ratings: song id plus file path for the D-49 relink. `user` and `dismissed` rows are in backups (BAK-07).
  */
 @Entity(tableName = "song_cues", indices = [Index("file_path")])
 data class SongCueEntity(
@@ -208,8 +208,8 @@ data class SongCueEntity(
 
 /**
  * A private note anchored to [positionMs] (file time) of a song (roadmap rank 43, liner notes). Keyed like ratings and
- * cues: [songId] plus [filePath] for the D-49 relink after a rescan. Up to 500 characters of [text]. Not part of
- * backup v1; never leaves the device.
+ * cues: [songId] plus [filePath] for the D-49 relink after a rescan. Up to 500 characters of [text].
+ * Leaves the device only in the user's own backups and device sync (BAK-07).
  */
 @Entity(tableName = "liner_notes", indices = [Index("song_id"), Index("file_path")])
 data class LinerNoteEntity(
@@ -244,7 +244,7 @@ data class CueTrackEntity(
     val source: String,
 )
 
-/** A user-defined rule-based playlist; [rulesJson] is `SmartRulesJson`. Not part of backup v1. */
+/** A user-defined rule-based playlist; [rulesJson] is `SmartRulesJson`. In backups and device sync (BAK-07). */
 @Entity(tableName = "smart_playlists")
 data class SmartPlaylistEntity(
     @PrimaryKey val id: String,

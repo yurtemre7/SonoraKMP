@@ -37,7 +37,7 @@
     <string name="diary_on_this_day_empty">Önceki yıllarda bu günde çalınan bir şey yok.</string>
     <string name="diary_on_this_day_top">%1$s (%2$s)</string>
     <string name="diary_retention_title">Geçmişi şu kadar sakla</string>
-    <string name="diary_retention_summary">Eski çalmalar otomatik silinir. Her şey bu cihazda kalır.</string>
+    <string name="diary_retention_summary">Eski çalmalar otomatik silinir. Günlük bu cihazdan yalnızca kendi yedeklerinle ve Cihaz eşitleme ile çıkar.</string>
     <string name="diary_retention_3">3 ay</string>
     <string name="diary_retention_12">1 yıl</string>
     <string name="diary_retention_36">3 yıl</string>

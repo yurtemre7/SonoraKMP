@@ -417,7 +417,7 @@
     <string name="backup_restore">Backup &amp; restore</string>
     <string name="backup_restore_subtitle">Save playlists, favorites, stats and settings to a file</string>
     <string name="backup_contents_title">What\'s in a backup</string>
-    <string name="backup_contents_content">Playlists, favorite songs, albums and artists, listening stats and your settings. Music files, playlist cover images and the library cache are not included; the library is rescanned on the new device.</string>
+    <string name="backup_contents_content">Playlists and smart playlists, favorites, star ratings, cue points, liner notes, lyrics timing, hidden songs, listening stats, your listening diary and most settings. Not included: music files, playlist cover images, alarms, settings that belong to this phone (such as sound output and folders) and the library cache; the library is rescanned on the new device.</string>
     <string name="backup_export_title">Export backup</string>
     <string name="backup_export_description">Save your personal data to a JSON file you can keep somewhere safe.</string>
     <string name="backup_import_title">Restore backup</string>

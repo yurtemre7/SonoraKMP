@@ -9,7 +9,7 @@ data class CueSubject(val songId: Long, val filePath: String, val durationMs: Lo
 /** A suggestion accepted at [startMs] (file ms), the suggested start or a nudged one. */
 data class CueAccept(val songId: Long, val filePath: String, val startMs: Long)
 
-/** User-set cue points (roadmap rank 42). Songs without a cue are absent. Not part of backup v1. */
+/** User-set cue points (roadmap rank 42). Songs without a cue are absent. In backups and device sync (BAK-07). */
 interface CueRepository {
     /** songId → the user's cue range. */
     val userCues: Flow<Map<Long, CueRange>>

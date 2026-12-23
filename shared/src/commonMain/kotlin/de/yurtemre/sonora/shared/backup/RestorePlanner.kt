@@ -1,5 +1,6 @@
 package de.yurtemre.sonora.shared.backup
 
+import de.yurtemre.sonora.shared.model.AppSettings
 import de.yurtemre.sonora.shared.model.Playlist
 import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.shared.repo.api.StatsSnapshot
@@ -12,6 +13,8 @@ data class RestoreState(
     val favoriteArtists: Map<String, Long>,
     /** Stored KMP settings (see [SettingsWhitelist]); only consulted for keys the plan touches. */
     val settings: Map<String, SettingValue>,
+    /** Keyed by library song ids. */
+    val userData: BackupUserData = BackupUserData(),
 )
 
 /** Summary counts of a restore (BAK-06). */
@@ -43,10 +46,12 @@ data class RestorePlan(
     /** Replaces the stats entirely when non-null. */
     val stats: StatsSnapshot?,
     val counts: RestoreCounts,
+    /** Ratings, smart playlists, cues, notes, offsets, hidden songs and diary rows to add or update (library ids). */
+    val userData: BackupUserData = BackupUserData(),
 ) {
     val isNoOp: Boolean
         get() = settingWrites.isEmpty() && settingRemovals.isEmpty() && favoriteAlbums == null &&
-            favoriteArtists == null && playlists == null && newFavoriteSongs.isEmpty() && stats == null
+            favoriteArtists == null && playlists == null && newFavoriteSongs.isEmpty() && stats == null && userData.isEmpty
 }
 
 /** Pure restore planner (BAK-04, Flutter `BackupService._restore` plan phase, audit/data §12.5). */
@@ -55,8 +60,9 @@ object RestorePlanner {
      * @param requireMatches when false (device sync, DSYNC-05) an empty library or a backup none of whose songs
      *   match is planned like any partial match instead of throwing [BackupError.LibraryEmpty] /
      *   [BackupError.NoMatchingSongs].
+     * @param lastReceived for device sync, see [BackupUserData.changesFor]; keyed by library song ids. Null = a restore.
      */
-    fun plan(doc: BackupDocument, state: RestoreState, nowMs: Long, requireMatches: Boolean = true): RestorePlan {
+    fun plan(doc: BackupDocument, state: RestoreState, nowMs: Long, requireMatches: Boolean = true, lastReceived: BackupUserData? = null): RestorePlan {
         val library = state.library
         if (requireMatches && library.isEmpty()) throw BackupError.LibraryEmpty()
         val idMap = SongMatcher.match(doc.songs.values, library)
@@ -66,6 +72,7 @@ object RestorePlanner {
 
         // Settings: overwrite; drop effect keys absent from a present settings section.
         val writes = SettingsWhitelist.fromBackup(doc.settings)
+            .filter { (key, value) -> key != SettingsWhitelist.PLAY_EVENT_RETENTION || keepsDiaryLonger(value, state.settings[key]) }
         val removals = if (doc.hasSettings) {
             SettingsWhitelist.removedWhenAbsent.filter { it !in writes && it in state.settings }.toSet()
         } else emptySet()
@@ -125,12 +132,18 @@ object RestorePlanner {
                 statsRestored = stats != null,
                 localeChanged = localeChanged,
             ),
+            userData = doc.userData.remap(idMap::get).changesFor(state.userData, lastReceived),
         )
     }
 
-    /** Remaps and dedups, dropping unmatched ids. */
-    internal fun remapIds(ids: List<Long>, idMap: Map<Long, Long>): List<Long> {
-        val seen = HashSet<Long>()
-        return ids.mapNotNull { idMap[it] }.filter { seen.add(it) }
+    /** A shorter diary retention is never taken over: the next start would delete plays this device still has. */
+    private fun keepsDiaryLonger(new: SettingValue, current: SettingValue?): Boolean {
+        fun months(v: SettingValue?) = (v as? SettingValue.Int)?.value?.toInt()?.takeIf { it in AppSettings.PLAY_EVENT_RETENTION_OPTIONS }
+        fun length(months: Int) = if (months == 0) Int.MAX_VALUE else months
+        val offered = months(new) ?: return false
+        return length(offered) > length(months(current) ?: AppSettings().playEventRetentionMonths)
     }
+
+    /** Remaps in order, dropping unmatched ids. A song the user put in twice stays in twice (matches are one-to-one). */
+    internal fun remapIds(ids: List<Long>, idMap: Map<Long, Long>): List<Long> = ids.mapNotNull { idMap[it] }
 }
