@@ -76,7 +76,8 @@ sealed interface MbTracklistResult {
     data object Unavailable : MbTracklistResult
 }
 
-/** A front image of a release in the Cover Art Archive. [thumbUrl] is ~250 px, [imageUrl] ~500 px. */
+/** A front image of a release in the Cover Art Archive. [thumbUrl] is ~250 px, [imageUrl] ~500 px. Stored in [AlbumReview.covers]. */
+@Serializable
 data class CoverImage(val id: String, val thumbUrl: String, val imageUrl: String)
 
 sealed interface CoverArtResult {

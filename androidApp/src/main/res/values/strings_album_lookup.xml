@@ -26,8 +26,15 @@
     <string name="album_lookup_order_differs">The track numbers do not line up with this release, so no tags are offered.</string>
     <string name="album_lookup_cover_title">Cover</string>
     <string name="album_lookup_cover_check">Check Cover Art Archive for a front cover</string>
-    <string name="album_lookup_cover_privacy">Sends the release ID to coverartarchive.org and downloads a small preview from archive.org. The full image is only downloaded when you review a cover option below.</string>
+    <string name="album_lookup_cover_privacy">Sends the release ID to coverartarchive.org and downloads small previews from archive.org. The full image is only downloaded when you review a cover option below.</string>
     <string name="album_lookup_cover_found">A front cover is available (500 px).</string>
+    <plurals name="album_lookup_covers_found">
+        <item quantity="one">%1$d front cover is available (500 px).</item>
+        <item quantity="other">%1$d front covers are available (500 px). Tap the one you want.</item>
+    </plurals>
+    <string name="album_lookup_covers_show_all">Show all covers</string>
+    <string name="album_lookup_cover_option">Front cover %1$d of %2$d</string>
+    <string name="album_lookup_cover_previews_failed">Some previews could not be loaded.</string>
     <string name="album_lookup_embed">Use cover from Cover Art Archive (embed in the album’s files)</string>
     <string name="album_lookup_folder">Save as folder.jpg in the album’s folder</string>
     <string name="album_lookup_folder_multi">Saving folder.jpg is not offered because the album’s files are in more than one folder.</string>

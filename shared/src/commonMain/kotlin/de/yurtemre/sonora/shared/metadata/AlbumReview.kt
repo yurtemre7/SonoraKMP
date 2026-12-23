@@ -57,8 +57,10 @@ data class StoredTrack(val disc: Int, val position: Int, val title: String)
 
 /**
  * One album in the review list. [songIds] are the album's song ids at lookup time, sorted; [tracks] is the best
- * release's track list when it was loaded (Strong or Good only). [coverImageUrl] is the 500 px front image, fetched
- * only when the owner applies the cover; its 250 px preview is kept by the store next to the entry.
+ * release's track list when it was loaded (Strong or Good only). [coverImageUrl] is the chosen 500 px front image (the
+ * first one until the owner picks another, [chooseCover]), fetched only when the owner applies the cover; its 250 px
+ * preview is kept by the store next to the entry. [covers] are all front images the release offers, [coverImageUrl]
+ * among them; empty in rows stored before D-124.
  */
 @Serializable
 data class AlbumReview(
@@ -70,6 +72,7 @@ data class AlbumReview(
     val choices: List<StoredRelease> = emptyList(),
     val tracks: List<StoredTrack>? = null,
     val coverImageUrl: String? = null,
+    val covers: List<CoverImage> = emptyList(),
     val lookedUpAtMs: Long = 0,
     /** The [AlbumLookupRun.id] that stored this row, so a resumed run counts it once. */
     val runId: String? = null,
@@ -78,6 +81,9 @@ data class AlbumReview(
 
     /** True while the row waits for the owner (Pending or No match). */
     val open: Boolean get() = status == ReviewStatus.Pending || status == ReviewStatus.NoMatch
+
+    /** True when there is more than one front cover to pick from. */
+    val hasCoverChoice: Boolean get() = coverImageUrl != null && covers.size > 1
 
     /** The release's track list as the single lookup's [MbTracklist], or null when none was loaded. */
     fun tracklist(): MbTracklist? {

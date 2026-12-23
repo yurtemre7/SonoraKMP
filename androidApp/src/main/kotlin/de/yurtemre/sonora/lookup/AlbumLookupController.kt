@@ -6,8 +6,10 @@ import androidx.work.WorkManager
 import de.yurtemre.sonora.shared.metadata.AlbumLookupRun
 import de.yurtemre.sonora.shared.metadata.AlbumReview
 import de.yurtemre.sonora.shared.metadata.AlbumReviewStore
+import de.yurtemre.sonora.shared.metadata.CoverImage
 import de.yurtemre.sonora.shared.metadata.ReviewStatus
 import de.yurtemre.sonora.shared.metadata.RunEnd
+import de.yurtemre.sonora.shared.metadata.chooseCover
 import de.yurtemre.sonora.shared.metadata.setStatus
 import de.yurtemre.sonora.shared.settings.SettingsRepository
 import kotlinx.coroutines.CoroutineScope
@@ -93,6 +95,12 @@ class AlbumLookupController(
     /** *Skip N selected*: dismisses several rows at once. */
     suspend fun skipAll(keys: Collection<String>) = withContext(Dispatchers.IO) {
         keys.forEach { store.setStatus(it, ReviewStatus.Skipped) }
+        refreshReviews()
+    }
+
+    /** *Choose cover*: the picked front cover and its preview are kept with the row; nothing is written to files. */
+    suspend fun chooseCover(key: String, cover: CoverImage, thumb: ByteArray) = withContext(Dispatchers.IO) {
+        store.chooseCover(key, cover, thumb)
         refreshReviews()
     }
 
