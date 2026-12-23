@@ -5,6 +5,7 @@ import de.yurtemre.sonora.shared.net.OnlineDisabledException
 import de.yurtemre.sonora.shared.net.OnlineFeature
 import de.yurtemre.sonora.shared.net.OnlineHostPausedException
 import io.ktor.http.URLBuilder
+import io.ktor.http.Url
 import io.ktor.http.appendPathSegments
 import kotlinx.coroutines.CancellationException
 import kotlinx.io.IOException
@@ -19,16 +20,22 @@ sealed interface LrclibResult {
     data object NotFound : LrclibResult
     /** The Online features switch or the Lyrics switch is off; nothing was sent. */
     data object Disabled : LrclibResult
-    /** Network error, throttling, paused host or malformed answer. */
+    /** A wrong or unreadable answer for this song. */
     data object Failed : LrclibResult
+    /**
+     * LRCLIB is unreachable, throttling or paused after repeated failures: worth trying again later. [untilMs] is when
+     * lookups go on by themselves; null when nothing is paused.
+     */
+    data class Unavailable(val untilMs: Long?) : LrclibResult
 }
 
 /**
- * LRCLIB (lrclib.net) lookup, ROADMAP §3.2. Goes through [OnlineClient] only (gate, User-Agent, 1 req/s, cache).
- * One song per call and only on explicit user action; never bulk. The lyrics are for personal display and are never
+ * LRCLIB (lrclib.net) lookup, ROADMAP §3.2. Goes through [OnlineClient] only (gate, User-Agent, rate limit, cache).
+ * One song per call and only on explicit user action (*Get lyrics*, or a library download the user started). The lyrics are for personal display and are never
  * shared as a whole; the user can save them as a file next to the song (LIB-28).
  */
 class LrclibClient(private val online: OnlineClient, private val baseUrl: String = "https://lrclib.net") {
+    private val host = Url(baseUrl).host.lowercase()
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
 
     @Serializable
@@ -39,6 +46,11 @@ class LrclibClient(private val online: OnlineClient, private val baseUrl: String
         val duration: Double? = null,
     )
 
+    /** Lifts a pause after failures, because the user asked to go on (never a wait LRCLIB itself asked for). */
+    suspend fun resume() = online.resume(host)
+
+    private suspend fun unavailable() = LrclibResult.Unavailable(online.pausedUntilMs(host))
+
     /** Exact signature lookup first; `/api/search` only when that answers 404. [durationSec] <= 0 means unknown. */
     suspend fun find(title: String, artist: String, album: String, durationSec: Int): LrclibResult = try {
         val get = online.get(
@@ -48,6 +60,7 @@ class LrclibClient(private val online: OnlineClient, private val baseUrl: String
         when {
             get.isSuccess -> decodeTrack(get.body)?.let(::pick) ?: LrclibResult.Failed
             get.status == 404 -> search(title, artist, album, durationSec)
+            isThrottled(get.status) -> unavailable()
             else -> LrclibResult.Failed
         }
     } catch (e: CancellationException) {
@@ -55,10 +68,13 @@ class LrclibClient(private val online: OnlineClient, private val baseUrl: String
     } catch (e: OnlineDisabledException) {
         LrclibResult.Disabled
     } catch (e: OnlineHostPausedException) {
-        LrclibResult.Failed
+        LrclibResult.Unavailable(e.untilMs)
     } catch (e: IOException) {
-        LrclibResult.Failed
+        unavailable()
     }
+
+    /** [OnlineClient] already retried these and paused the host. */
+    private fun isThrottled(status: Int) = status == 429 || status == 503
 
     private suspend fun search(title: String, artist: String, album: String, durationSec: Int): LrclibResult {
         val r = online.get(
@@ -66,6 +82,7 @@ class LrclibClient(private val online: OnlineClient, private val baseUrl: String
             cacheTtlMs = HIT_TTL_MS, negativeTtlMs = MISS_TTL_MS,
         )
         if (r.status == 404) return LrclibResult.NotFound
+        if (isThrottled(r.status)) return unavailable()
         if (!r.isSuccess) return LrclibResult.Failed
         val tracks = try {
             json.decodeFromString<List<Track>>(r.body)

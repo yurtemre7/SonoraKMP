@@ -5,7 +5,10 @@
     <string name="lyrics_get_online_off">Online lyrics are switched off. Turn on Online features and Lyrics in Settings to fetch lyrics from LRCLIB.</string>
     <string name="lyrics_get_open_settings">Open Online features</string>
     <string name="lyrics_get_not_found">LRCLIB has no lyrics for this song.</string>
-    <string name="lyrics_get_failed">Could not reach LRCLIB. Try again later.</string>
+    <string name="lyrics_get_failed">LRCLIB sent an answer SonoraKMP can’t use. Try again later.</string>
+    <string name="lyrics_get_unreachable">Could not reach LRCLIB. Try again later.</string>
+    <string name="lyrics_get_paused">LRCLIB isn’t available right now. Lookups go on around %1$s, or tap Try now.</string>
+    <string name="lyrics_try_now">Try now</string>
     <string name="lyrics_get_privacy_note">Sends this song’s title, artist, album and duration to lrclib.net.</string>
     <string name="lyrics_credit_lrclib">Lyrics from LRCLIB</string>
 </resources>

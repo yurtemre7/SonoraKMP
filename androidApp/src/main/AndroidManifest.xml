@@ -203,6 +203,10 @@
         <receiver
             android:name=".lookup.AlbumLookupStopReceiver"
             android:exported="false" />
+        <!-- Lyrics download (D-128): Stop and Try now in its notifications; its job uses the service above -->
+        <receiver
+            android:name=".lyrics.BatchLyricsActionReceiver"
+            android:exported="false" />
 
         <!-- Per-app language persistence (AppCompat) -->
         <service

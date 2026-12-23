@@ -30,12 +30,14 @@ import de.yurtemre.sonora.shared.net.allowsOnline
 import de.yurtemre.sonora.shared.scan.FetchedLyricsStore
 import de.yurtemre.sonora.shared.settings.SettingsRepository
 import de.yurtemre.sonora.ui.components.EmptyState
+import de.yurtemre.sonora.ui.format.timeText
+import java.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
 
-private enum class FetchState { Idle, Busy, NotFound, Failed }
+private enum class FetchState { Idle, Busy, NotFound, Failed, Unavailable }
 
 /**
  * "No lyrics" state with an explicit *Get lyrics* action (ROADMAP §3.2 LRCLIB): one request for this song, only when
@@ -56,10 +58,15 @@ fun GetLyricsEmpty(
     val current by settings.settings.collectAsStateWithLifecycle(initialValue = null)
     val allowed = current?.allowsOnline(OnlineFeature.Lyrics) == true
     var state by remember(song.id) { mutableStateOf(FetchState.Idle) }
+    // Set while lookups rest after repeated failures; the button is then *Try now*.
+    var pausedUntil by remember(song.id) { mutableStateOf<Long?>(null) }
     val scope = rememberCoroutineScope()
     val subtitle = when {
         !allowed -> stringResource(R.string.lyrics_get_online_off)
         state == FetchState.NotFound -> stringResource(R.string.lyrics_get_not_found)
+        state == FetchState.Unavailable && pausedUntil != null ->
+            stringResource(R.string.lyrics_get_paused, timeText(Instant.ofEpochMilli(pausedUntil!!)))
+        state == FetchState.Unavailable -> stringResource(R.string.lyrics_get_unreachable)
         state == FetchState.Failed -> stringResource(R.string.lyrics_get_failed)
         else -> stringResource(R.string.lyrics_empty_subtitle)
     }
@@ -76,8 +83,10 @@ fun GetLyricsEmpty(
                     Button(
                         enabled = state != FetchState.Busy,
                         onClick = {
+                            val tryNow = state == FetchState.Unavailable
                             state = FetchState.Busy
                             scope.launch {
+                                if (tryNow) client.resume()
                                 val result = client.find(song.title, song.artist, song.album, ((song.durationMs + 500) / 1000).toInt())
                                 state = when (result) {
                                     is LrclibResult.Found -> if (LyricsQuality.isPlaceholderText(result.text)) {
@@ -92,12 +101,24 @@ fun GetLyricsEmpty(
                                     }
                                     LrclibResult.NotFound -> FetchState.NotFound
                                     LrclibResult.Failed -> FetchState.Failed
+                                    is LrclibResult.Unavailable -> {
+                                        pausedUntil = result.untilMs
+                                        FetchState.Unavailable
+                                    }
                                     LrclibResult.Disabled -> FetchState.Idle
                                 }
                             }
                         },
                     ) {
-                        Text(stringResource(if (state == FetchState.Busy) R.string.lyrics_get_busy else R.string.lyrics_get_button))
+                        Text(
+                            stringResource(
+                                when (state) {
+                                    FetchState.Busy -> R.string.lyrics_get_busy
+                                    FetchState.Unavailable -> R.string.lyrics_try_now
+                                    else -> R.string.lyrics_get_button
+                                },
+                            ),
+                        )
                     }
                     Text(
                         stringResource(R.string.lyrics_get_privacy_note),

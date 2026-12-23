@@ -8,6 +8,7 @@ import de.yurtemre.sonora.alarm.AlarmScheduler
 import de.yurtemre.sonora.locale.AppLocales
 import de.yurtemre.sonora.lookup.AlbumLookupNotifier
 import de.yurtemre.sonora.lookup.AlbumLookupScheduling
+import de.yurtemre.sonora.lyrics.BatchLyricsController
 import de.yurtemre.sonora.playback.api.PlaybackConnection
 import de.yurtemre.sonora.shared.db.ArtistImageDao
 import de.yurtemre.sonora.shared.metadata.FileAlbumReviewStore
@@ -50,6 +51,7 @@ class AppWiper(
     private val smartPlaylists: SmartPlaylistRepository,
     private val cues: CueRepository,
     private val linerNotes: LinerNoteRepository,
+    private val lyricsDownload: BatchLyricsController,
 ) {
     suspend fun wipe() {
         withContext(Dispatchers.Main) { playback.closePlayer() }
@@ -70,6 +72,7 @@ class AppWiper(
             AlarmScheduler.wipe(app) // alarms file + the armed system alarm
             File(app.filesDir, "playlist_covers").deleteRecursively()
             File(app.filesDir, "embedded_art").deleteRecursively()
+            lyricsDownload.clear() // before the lyrics below, so the job cannot add new ones
             // What Device sync remembers of each sender holds notes and diary rows, and would keep wiped data from coming back.
             File(app.filesDir, "device_sync/peers").deleteRecursively()
             // Lyrics kept in the app: fetched LRCLIB copies, hidden-lyrics marks and the has_lyrics facts cache.

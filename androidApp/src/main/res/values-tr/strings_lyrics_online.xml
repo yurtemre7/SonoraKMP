@@ -5,7 +5,10 @@
     <string name="lyrics_get_online_off">Çevrimiçi sözler kapalı. LRCLIB’den söz almak için Ayarlar’da Çevrimiçi özellikleri ve Sözler’i açın.</string>
     <string name="lyrics_get_open_settings">Çevrimiçi özellikleri aç</string>
     <string name="lyrics_get_not_found">LRCLIB’de bu şarkı için söz yok.</string>
-    <string name="lyrics_get_failed">LRCLIB’e ulaşılamadı. Daha sonra tekrar deneyin.</string>
+    <string name="lyrics_get_failed">LRCLIB’den geçerli bir yanıt gelmedi. Daha sonra tekrar dene.</string>
+    <string name="lyrics_get_unreachable">LRCLIB’e ulaşılamadı. Daha sonra tekrar dene.</string>
+    <string name="lyrics_get_paused">LRCLIB şu anda kullanılamıyor. Aramalar yaklaşık şu saatte sürecek: %1$s. Beklemeden denemek için Şimdi dene’ye dokun.</string>
+    <string name="lyrics_try_now">Şimdi dene</string>
     <string name="lyrics_get_privacy_note">Bu şarkının adı, sanatçısı, albümü ve süresi lrclib.net’e gönderilir.</string>
     <string name="lyrics_credit_lrclib">Sözler LRCLIB’den</string>
 </resources>

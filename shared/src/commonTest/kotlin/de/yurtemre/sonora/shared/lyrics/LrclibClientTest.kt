@@ -96,6 +96,27 @@ class LrclibClientTest {
         assertEquals(LrclibResult.Failed, client().find("T3", "A", "B", 100))
     }
 
+    @Test fun throttlingIsUnavailableWithTheTimeLookupsGoOn() = runTest {
+        getAnswer = HttpStatusCode.TooManyRequests to ""
+        val c = client()
+        val first = c.find("T", "A", "B", 100)
+        assertEquals(LrclibResult.Unavailable(now + 3_600_000), first)
+        // The next lookup says the same without sending anything.
+        val n = seen.size
+        val until = (c.find("T2", "A", "B", 100) as LrclibResult.Unavailable).untilMs!!
+        assertTrue(until > now)
+        assertEquals(n, seen.size)
+    }
+
+    @Test fun resumeLetsLookupsGoOnAtOnce() = runTest {
+        getAnswer = HttpStatusCode.ServiceUnavailable to ""
+        val c = client()
+        assertTrue(c.find("T", "A", "B", 100) is LrclibResult.Unavailable)
+        getAnswer = HttpStatusCode.OK to track(lrc)
+        c.resume()
+        assertEquals(LrclibResult.Found(lrc, synced = true), c.find("T", "A", "B", 100))
+    }
+
     @Test fun missIsNegativelyCached() = runTest {
         val c = client()
         c.find("T", "A", "B", 100)

@@ -22,7 +22,7 @@ import kotlin.random.Random
 
 /**
  * Rate and concurrency policy for a host. Hosts with the same [group] share one budget and semaphore
- * (MusicBrainz and the Cover Art Archive share 1 req/s, ROADMAP §3.2; LRCLIB allows up to 10 concurrent lookups).
+ * (MusicBrainz and the Cover Art Archive share 1 req/s, LRCLIB gets one request at a time, ROADMAP §3.2).
  */
 data class HostPolicy(
     val group: String,
@@ -82,6 +82,9 @@ class OnlineClient(
         val lock = Mutex()
         var nextAllowedMs = 0L
         var pausedUntilMs = 0L
+
+        /** The part of the pause the server asked for (`Retry-After`); [resume] never cuts it short. */
+        var serverWaitUntilMs = 0L
     }
 
     private val states = HashMap<String, HostState>()
@@ -115,6 +118,26 @@ class OnlineClient(
         headers: Map<String, String> = emptyMap(),
     ): OnlineResponse = execute(feature, HttpMethod.Post, url, headers, body, null, null)
 
+    /** When requests to [host] go out again, or null when it is not paused. */
+    suspend fun pausedUntilMs(host: String): Long? {
+        val state = existingState(host) ?: return null
+        return state.lock.withLock { state.pausedUntilMs.takeIf { it > clock.nowMs() } }
+    }
+
+    /**
+     * Lifts the pause of [host] (and its group) that repeated failures caused, because the user asked to go on. A wait
+     * the server itself asked for with `Retry-After` stays.
+     */
+    suspend fun resume(host: String) {
+        val state = existingState(host) ?: return
+        state.lock.withLock { state.pausedUntilMs = minOf(state.pausedUntilMs, state.serverWaitUntilMs) }
+    }
+
+    private suspend fun existingState(host: String): HostState? =
+        statesLock.withLock { states[policyFor(host).group] }
+
+    private fun policyFor(host: String): HostPolicy = hostPolicies[host] ?: HostPolicy(host, DEFAULT_MIN_INTERVAL_MS)
+
     private suspend fun execute(
         feature: OnlineFeature,
         method: HttpMethod,
@@ -137,7 +160,7 @@ class OnlineClient(
             }
         }
 
-        val policy = hostPolicies[host] ?: HostPolicy(host, DEFAULT_MIN_INTERVAL_MS)
+        val policy = policyFor(host)
         val state = statesLock.withLock { states.getOrPut(policy.group) { HostState(policy.maxConcurrency) } }
         val response = state.semaphore.withPermit {
             state.lock.withLock {
@@ -220,7 +243,7 @@ class OnlineClient(
 
             val retryAfterMs = throttled?.let { retryAfterMs(it.headers) }
             if (n >= retry.maxAttempts || (retryAfterMs != null && retryAfterMs > retry.maxDelayMs)) {
-                state.lock.withLock { pause(state) }
+                state.lock.withLock { pause(state, retryAfterMs ?: 0) }
                 return throttled ?: error("unreachable: I/O failures rethrow on the last attempt")
             }
             val backoff = retryAfterMs ?: backoffMs(n)
@@ -230,8 +253,10 @@ class OnlineClient(
         }
     }
 
-    private fun pause(state: HostState) {
-        state.pausedUntilMs = clock.nowMs() + retry.pauseAfterFailureMs
+    private fun pause(state: HostState, serverWaitMs: Long = 0) {
+        val now = clock.nowMs()
+        state.serverWaitUntilMs = now + serverWaitMs
+        state.pausedUntilMs = now + maxOf(retry.pauseAfterFailureMs, serverWaitMs)
     }
 
     /** 2 s, 4 s, 8 s ... capped at [RetryPolicy.maxDelayMs], plus up to [RetryPolicy.jitterFraction] jitter. */
@@ -250,18 +275,23 @@ class OnlineClient(
     companion object {
         const val PROJECT_URL = "https://github.com/yurtemre7/SonoraKMP"
         const val DEFAULT_MIN_INTERVAL_MS = 1_000L
-        const val LRCLIB_MAX_CONCURRENCY = 10
+
+        /**
+         * LRCLIB (lrclib.net/docs) allows an app that names itself about 90 requests a minute per IP, asks for requests
+         * one after another and may ban clients that ignore its limit. 750 ms keeps it at 80 a minute.
+         */
+        const val LRCLIB_MIN_INTERVAL_MS = 750L
 
         /** `SonoraKMP/<version> ( https://github.com/yurtemre7/SonoraKMP )`; build metadata (`+code`) is dropped. */
         fun userAgent(versionName: String): String = "SonoraKMP/${versionName.substringBefore('+')} ( $PROJECT_URL )"
 
         private val musicBrainz = HostPolicy("musicbrainz", 1_000)
 
-        /** ROADMAP §3.2: MusicBrainz and the Cover Art Archive share a 1 req/s budget; LRCLIB allows 10 concurrent lookups. */
+        /** ROADMAP §3.2: MusicBrainz and the Cover Art Archive share a 1 req/s budget; LRCLIB has its own. */
         val DEFAULT_HOST_POLICIES: Map<String, HostPolicy> = mapOf(
             "musicbrainz.org" to musicBrainz,
             "coverartarchive.org" to musicBrainz,
-            "lrclib.net" to HostPolicy("lrclib.net", minIntervalMs = 0L, maxConcurrency = LRCLIB_MAX_CONCURRENCY),
+            "lrclib.net" to HostPolicy("lrclib.net", LRCLIB_MIN_INTERVAL_MS),
         )
     }
 }
