@@ -2,20 +2,71 @@
 
 One priority-ranked list of everything proposed for SonoraKMP after 1.0: audit fixes, offline features,
 parity gaps and opt-in online features. It replaces scattered backlog notes in `FEATURE_IDEAS.md` for
-planning purposes (that file stays the status board for shipped work). Last reviewed 2026-12-07.
+planning purposes (that file stays the status board for shipped work). Last reviewed 2026-12-23.
 
-## Status as of 2026-12-07
+## Status as of 2026-12-23
 
-Everything marked **Done** below is merged to `main` and was built and tested in CI only; **nothing has been verified on
-a device** (see [Needs a device check](#needs-a-device-check)). In the master table the *Tier* column now holds the
-status: **Done** (with the PR numbers), **Partial** (with what is missing), **Deferred** (with the reason),
-**Not started** and **Rejected**. The old tiers (Now, Next, Later, Maybe) are gone from those rows; read the rank
-as the order the items were built in.
+This covers `main` up to #241. The latest stable release is 1.31.0 (2026-12-19, up to #218); #219 and later are only
+in the Main builds so far.
 
-Also shipped, not ranked in the table: playback hardening (#139), the real FFT visualizer without a microphone
-permission (#142, D-100; a pulse on the seek bar is not built), background search for Device sync senders (#140),
-the follow-ups in #146 (localized unknown artist in the media session and widget, "local artist images" moved to
-Settings › Library), and the removal of ListenBrainz scrobbling (#153, D-107).
+Everything marked **Done** below is merged to `main` and was built and tested in CI. **Only one
+feature has a recorded check on a real phone:** editing the tags of a single Opus song (#222), confirmed by the owner on
+a Pixel 10 Pro with Android 17 on 2026-12-23 (Main build `1.31.1-main.202612230834`). Read every other **Done** as
+"merged, not confirmed on a phone"; the open checks are listed in [Needs a device check](#needs-a-device-check). Some faults were found in real use and fixed: the player controls
+flashing between views (#219), album matches that could not be applied in 1.31.0 (#221) and tag editing on a Pixel 10
+Pro with Android 17 (#222). Of those fixes, only the single-song Opus edit is confirmed.
+
+In the master table the *Tier* column now holds the status: **Done** (with the PR numbers), **Partial** (with what is
+missing), **Deferred** (with the reason), **Not started** and **Rejected**. The old tiers (Now, Next, Later, Maybe) are
+gone from those rows; read the rank as the order the items were built in.
+
+**Not built yet in the table:** QuickTime chapters and chapters as virtual songs (row 46), Jam delay calibration
+(row 49, deferred), bit-perfect output (row 55), USB DAC driver (row 56), AutoEQ profile download (row 60), choosing
+among several front covers (row 61) and Wikipedia artist info (row 64).
+
+**On `main` since 1.31.0 (not in a stable release).** "Not confirmed" means not confirmed on a real phone.
+
+| Change | PRs | Phone check |
+| --- | --- | --- |
+| Now Playing controls and accent stay steady across the player, Lyrics, Up next and Related views (D-119) | #219 | Not confirmed |
+| Lyrics button with three states: off, on the cover, full view (D-120) | #220 | Not confirmed |
+| Apply several album matches at once, with crash-safe tag writes and a repair flow (row 61, D-118) | #221 | Not confirmed |
+| Tag file access rebuilt around *All files access*, Opus tag reading and writing, file access diagnostics (D-121) | #222 | Confirmed for editing one Opus song (Pixel 10 Pro, Android 17); batch editing and other formats not confirmed |
+| Review screen for suggested cue points with a before/after preview (row 42, D-122) | #223, #225 (test fix #224) | Not confirmed |
+| Smart shuffle eases tempo and energy between songs (row 54, D-123) | #226 | Not confirmed |
+| M3U import matches absolute paths from other devices by folder (row 30) | #227 | Not confirmed |
+| Lossless detection for AIF and DSD files; year in review counts albums by album artist | #228, #229 | Not confirmed |
+| Folder scan finds DSF, OGA, M4B and MKA files (DSF playback itself is unverified) | #230 | Not confirmed |
+| Faster folder scans: fewer re-parses, shared covers, parallel tag parsing, skipped subtrees | #231 to #235 | Not confirmed |
+| An incomplete folder scan no longer removes songs from the library | #236 | Not confirmed |
+| Select duplicate candidates in bulk (row 36) | #240 | Not confirmed |
+
+#237 to #239 (CI and tests) and #241 (dependency updates) add no features.
+
+**Shipped in 1.31.0 (not confirmed on a phone):**
+
+- Ranked: the duplicate finder and batch lyrics (rows 36 and 59, #165, #190), the pinch-to-zoom artist grid (row 29,
+  #207), batch album lookup with a review list (row 61, #216) and the remaining test gaps (row 14, #217).
+- Now Playing: seven cover-led styles with a full-screen preview (#193, #194), which follow the app theme and keep text
+  readable (#195, #197, #198, #201, #203, #205, #209, #211; D-110 to D-116).
+- Artwork: sharper thumbnails and full-size covers on demand (#196, #200, #208, #210, D-112).
+- Search: one matcher everywhere, better folding and ranking (#212, #214), and faster search on large libraries (#215,
+  measured on a desktop JVM only).
+- Lyrics: per-song offset (#184), two-line bilingual LRC (#185), removing or hiding bad lyrics (#206, D-117) and an
+  accurate *Has lyrics* filter (#213).
+- Library and stats: genre and decade browsing (#179), search history and quick filters (#180), hiding songs (#181), a
+  year in review screen (#182) and folder cover names (#213).
+- Playback and queue: A-B loop (#174), clear upcoming with undo (#176), a configurable notification action (#177),
+  Driving mode (#178, #191) and Jam guests fetching missing songs from the host (#187).
+- App: the Greenery theme and true-black AMOLED (#161), the *Shuffle all* button (#163, #164, #169), configurable swipe
+  actions (#175), a backup reminder (#183), artwork card sharing (#186), local session logs (#189), overflow menus
+  (#199), the window and splash following the theme (#202, D-115), and four rounds of safety, playback, library and UI
+  fixes (#170 to #173).
+
+**Shipped in 1.30.0 or earlier, not ranked in the table (not confirmed on a phone):** playback hardening (#139), the
+real FFT visualizer without a microphone permission (#142, D-100; a pulse on the seek bar is not built), background
+search for Device sync senders (#140), the follow-ups in #146 (localized unknown artist in the media session and widget,
+"local artist images" moved to Settings › Library), and the removal of ListenBrainz scrobbling (#153, D-107).
 
 Not built and not planned: Last.fm (rejected), Wear OS, Android Auto and Chromecast (out), APE and WavPack
 (unsupported), bundled AutoEQ profiles (licence), renaming or moving whole folders and recursive folder delete.
@@ -79,7 +130,7 @@ Effort: S (≤ 2 days), M (≤ 1-2 weeks), L (multi-week, risky). Perm/online li
 | 11 | D11 Locale-aware percent format (`NumberFormat.getPercentInstance`) | Done (#77) | S | 2 | 4 | 1 | 12 | - | - | ja/tr show wrong format |
 | 12 | D10 CornerPaletteLoader: memory + disk cache keyed by art path + mtime | Done (#80) | S | 2 | 3 | 2 | 12 | - | Fewer Palette passes | Repeated bitmap decode; Colour crate reuses it |
 | 13 | D8 Store sentinel values (null / key) for Unknown artist/album and default user name; localize at display | Done (#85; #146 also localizes the unknown artist in the media session, notification and widget) | M | 3 | 4 | 2 | 12 | - | - | English stored in DB/prefs, untranslated in ja/tr; needs a data migration |
-| 14 | D9 Test gaps: gesture classes, Home VM, PlaybackPersistence, Compose UI tests in CI (Robolectric) | Done (#147: persistence, dashboard VM, gestures, media items, Compose smoke test; follow-up: HomeViewModel library tabs and Home search Play/Shuffle on virtual time, the pinch pointer-input composable, FastScroller and MiniPlayer drag handlers as Robolectric gesture tests plus pure release/target math) | M | 1 | 3 | 4 | 11 | - | CI only | Most later PRs touch these areas |
+| 14 | D9 Test gaps: gesture classes, Home VM, PlaybackPersistence, Compose UI tests in CI (Robolectric) | Done (#147: persistence, dashboard VM, gestures, media items, Compose smoke test; #217: HomeViewModel library tabs and Home search Play/Shuffle on virtual time, the pinch pointer-input composable, FastScroller and MiniPlayer drag handlers as Robolectric gesture tests plus pure release/target math) | M | 1 | 3 | 4 | 11 | - | CI only | Most later PRs touch these areas |
 | 15 | D14 Docs drift: README "29 tests", SPEC §1 "out of scope: tag editing / online lyrics", SPEC §5.2 "version 1", D-68 "frozen at v3", FEATURE_IDEAS QR "Not planned" | Done (#82) | S | 1 | 3 | 2 | 11 | - | - | Docs contradict shipped code and this roadmap |
 
 ### 2.2 Quick wins (S / S-M)
@@ -99,8 +150,8 @@ Effort: S (≤ 2 days), M (≤ 1-2 weeks), L (multi-week, risky). Perm/online li
 | 26 | B Quick Settings tile (play/pause, long-press opens app) | Done (#98; tap toggles; opens the app when nothing is loaded; long-press is the system default) | S | 3 | 4 | 1 | 13 | - (service bind permission only) | - | System-level control without the widget |
 | 27 | B Output switcher button on Now Playing (`MediaRouter2` system output picker, API 30+) | Done (#95; API 34+ system switcher; API 29-33 volume panel; hidden below) | S | 3 | 4 | 1 | 13 | - | - | One tap to move to headphones/speaker |
 | 28 | B Configurable Now Playing action buttons + seekbar style choice (wavy / flat) | Done (#105) | S | 3 | 4 | 1 | 13 | - | Flat bar = no animation cost | Common request; stays within Sleeve components |
-| 29 | B Pinch-to-zoom album/artist grids (2-5 columns, persisted) | Done (#100: Albums grid zooms; this PR: the Artists tab pinches from the list into a 2-5 column grid, remembered per device) | S | 3 | 4 | 1 | 13 | - | - | Tablet/foldable friendliness |
-| 30 | B Relative-path M3U export (option, default on for files saved next to music) | Done (#106) | S | 3 | 4 | 1 | 13 | - | - | Playlists portable to PCs and other players |
+| 29 | B Pinch-to-zoom album/artist grids (2-5 columns, persisted) | Done (#100: Albums grid zooms; #207: the Artists tab pinches from the list into a 2-5 column grid, remembered per device) | S | 3 | 4 | 1 | 13 | - | - | Tablet/foldable friendliness |
+| 30 | B Relative-path M3U export (option, default on for files saved next to music) | Done (#106; #227 import matches absolute paths from other devices by folder) | S | 3 | 4 | 1 | 13 | - | - | Playlists portable to PCs and other players |
 | 31 | A Record mode: play an album as Side A/B with a "flip" moment; "albums heard start to finish" stat | Done (#103; no migration: the stat is derived from `play_events` on demand) | S-M | 3 | 5 | 1 | 13 | - | - | Pure Sleeve identity |
 | 32 | B Remember position for long files (> 20 min or genre podcast/audiobook), per-song | Done (#101) | S-M | 3 | 4 | 1 | 12 | - | - | Needs D4's queue store split |
 | 33 | B Crossfeed (headphone, Bauer-style `AudioProcessor`, 3 strengths) | Done (#127) | S | 2 | 4 | 1 | 12 | - | Tiny DSP cost | Cheap audiophile nicety |
@@ -111,13 +162,13 @@ Effort: S (≤ 2 days), M (≤ 1-2 weeks), L (multi-week, risky). Perm/online li
 | Rank | Item | Status (was Tier) | Effort | Value | Fit | Unblocks | Score | Permission / online | Battery note | One-line why |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 35 | Enabler: `play_events` table (song, start, end, end position, reason: completed/skipped/seeked), `RecordSkip` gains position; Room v5 + migration test | Done (#83) | M | 2 | 4 | 5 | 14 | - | One insert per play | Shared by Listening diary, Cue points, Record mode stat, better smart shuffle |
-| 36 | A Collector's ledger: library health (duplicates, split albums, track-number gaps, missing art, low bitrate, no ReplayGain, lyrics coverage), each with a fix or "ignore" | Done (#86, #165: multi-signal duplicate finder with verified full-file SHA-256 hashing, interactive A/B audio preview, explicit copy choice and 30-day trash) | M | 4 | 5 | 3 | 15 | - | Full scan only charging + idle | Turns metadata mess into a to-do list; feeds batch tag edit and online lookup |
-| 37 | A Listening diary: per-play log with retention setting, "on this day", heat grid, streaks/year in review, forget-this-day, local CSV/JSON export (merges FEATURE_IDEAS streak + export items) | Done (#88) | M-L | 4 | 5 | 2 | 13 | - | Aggregation in background | The private alternative to cloud scrobblers |
+| 36 | A Collector's ledger: library health (duplicates, split albums, track-number gaps, missing art, low bitrate, no ReplayGain, lyrics coverage), each with a fix or "ignore" | Done (#86, #165: multi-signal duplicate finder with verified full-file SHA-256 hashing, interactive A/B audio preview, explicit copy choice and 30-day trash; #240 bulk selection) | M | 4 | 5 | 3 | 15 | - | Full scan only charging + idle | Turns metadata mess into a to-do list; feeds batch tag edit and online lookup |
+| 37 | A Listening diary: per-play log with retention setting, "on this day", heat grid, streaks/year in review, forget-this-day, local CSV/JSON export (merges FEATURE_IDEAS streak + export items) | Done (#88; #182 year in review screen) | M-L | 4 | 5 | 2 | 13 | - | Aggregation in background | The private alternative to cloud scrobblers |
 | 38 | B Rule-based smart playlists (field/op/value rules, live) + 5-star rating field (migration) | Done (#97; rules, ratings, Room v6; neither is in backup v1, see D-77) | M | 4 | 4 | 2 | 13 | - | - | Only 3 presets today; `sampleRate`, genre, year already on `Song` |
 | 39 | B Batch tag edit + embed cover art from a local image (single-song edit is done) | Done (#136) | M | 4 | 4 | 2 | 13 | Write access (SAF tree or `MANAGE_EXTERNAL_STORAGE`) | - | Fixes what the ledger finds |
 | 40 | B EBU R128 loudness scan for untagged files + ReplayGain pre-amp/boost with limiter + gain in an `AudioProcessor` (fixes R-01 boundary lag) | Done (#110 meter, #113 stored loudness, #116 scan while charging and idle, #119 ReplayGain fallback, #122 gain stage with limiter, #132 preamp) | M | 4 | 4 | 2 | 13 | - | Scan only charging + idle | Untagged libraries get no levelling today |
 | 41 | B Folder browsing tab + rename / move / delete | Partial (#133 browser, #148 rename and delete with app trash and Undo, #149 move to and multi-select; #154 saves `folder.jpg`; not built: renaming or moving whole folders, recursive folder delete) | M | 4 | 3 | 2 | 12 | `MANAGE_EXTERNAL_STORAGE` | - | Long-standing idea; owner now allows all-files access |
-| 42 | A Cue points: suggest trimming an intro/outro you skip repeatedly; play via Media3 `ClippingConfiguration`; `song_cues` table; ignored in Jam | Done (#123 cue points, #126 skip-based suggestions, review screen with before/after preview) | M | 3 | 5 | 1 | 12 | - | - | Needs `play_events` skip positions |
+| 42 | A Cue points: suggest trimming an intro/outro you skip repeatedly; play via Media3 `ClippingConfiguration`; `song_cues` table; ignored in Jam | Done (#123 cue points, #126 skip-based suggestions, #223 and #225 review screen with before/after preview, D-122) | M | 3 | 5 | 1 | 12 | - | - | Needs `play_events` skip positions |
 | 43 | A Liner notes: private time-anchored notes per song, ticks on the seek bar | Done (#135) | M | 3 | 5 | 1 | 12 | - | - | Personal, offline, on-brand |
 | 44 | A Colour crate: browse albums by cover colour (`SeedColorBuckets`) | Done (#134) | M | 3 | 5 | 1 | 12 | - | Seeds already stored | Unique Sleeve browsing mode; needs D10 cache |
 | 45 | B True overlapping crossfade (two ExoPlayer instances or mixing `AudioProcessor`) | Done (#125 policy, #129 overlap; experimental, off by default) | M | 4 | 3 | 1 | 11 | - | Two decoders during fade only | Current fade is out/in, no overlap; must keep gapless albums untouched |
@@ -134,7 +185,7 @@ Effort: S (≤ 2 days), M (≤ 1-2 weeks), L (multi-week, risky). Perm/online li
 | Rank | Item | Status (was Tier) | Effort | Value | Fit | Unblocks | Score | Permission / online | Battery note | One-line why |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 53 | B Parametric EQ (10-band biquads in an `AudioProcessor`, preamp, bundled AutoEQ snapshot import/export) | Done (#111 math and parser, #115 processor, #117 editor with `ParametricEQ.txt` import and export, #159 tail limiter and EQ UX clarity; the bundled AutoEQ snapshot was dropped, licence not cleared) | L | 4 | 4 | 2 | 11 | - | DSP cost small | OEM `audiofx.Equalizer` varies by device; unlocks per-device profiles |
-| 54 | B On-device BPM / energy analysis for mood queues and smarter shuffle | Done (#155; tempo and energy in the loudness pass, smart-rule fields and a similar-energy queue, Room v11, D-108; smart shuffle eases tempo and energy steps, D-123) | L | 3 | 4 | 2 | 10 | - | **Only charging + idle**, resumable, per-song cache | Fully offline "radio" quality |
+| 54 | B On-device BPM / energy analysis for mood queues and smarter shuffle | Done (#155; tempo and energy in the loudness pass, smart-rule fields and a similar-energy queue, Room v11, D-108; #226 smart shuffle eases tempo and energy steps, D-123) | L | 3 | 4 | 2 | 10 | - | **Only charging + idle**, resumable, per-song cache | Fully offline "radio" quality |
 | 55 | B Native / bit-perfect output (AAudio exclusive where supported, sample-rate switching) | Not started (Maybe) | L | 3 | 3 | 1 | 8 | - | Higher sample rates cost power | Android mixer resamples; real gain only with USB DACs |
 | 56 | B USB DAC driver (USB host audio class 2, DSD via DoP) | Not started (Maybe) | L | 3 | 3 | 1 | 8 | USB device grant dialog (no manifest permission) | DAC draws phone power | Custom userspace driver is a project of its own |
 | 57 | ~~Wear OS companion~~ | Rejected | - | - | - | - | - | - | - | Owner decision 2026-12-05: no Wear OS |
@@ -144,9 +195,9 @@ Effort: S (≤ 2 days), M (≤ 1-2 weeks), L (multi-week, risky). Perm/online li
 | Rank | Item | Status (was Tier) | Effort | Value | Fit | Unblocks | Score | Permission / online | Battery note | One-line why |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 58 | Online foundation: shared HTTP client, per-host limiter, disk cache, backoff, offline queue, global + per-feature switches, disclosure screen | Done (#87) | M | 2 | 3 | 5 | 13 | `INTERNET` (exists) | Batches on unmetered + charging | Nothing online ships without it |
-| 59 | LRCLIB synced lyrics (on demand for the playing song; save as `.lrc` sidecar or DB cache) | Done (#90 on tap, #165 opt-in batch fetch in Settings › Library; app-private store; *Save next to song* in the lyrics menu, D-124) | S-M | 4 | 3 | 1 | 12 | lrclib.net | One request per song (1 req/s), cached forever | Biggest gap users feel; SPEC §1 "online lyrics out of scope" must be amended |
+| 59 | LRCLIB synced lyrics (on demand for the playing song; save as `.lrc` sidecar or DB cache) | Done (#90 on tap, #165 opt-in batch fetch in Settings › Library, #190 up to 10 lookups at once; app-private store; #244 *Save next to song* in the lyrics menu, D-124) | S-M | 4 | 3 | 1 | 12 | lrclib.net | One request per song (1 req/s), cached forever | Biggest gap users feel; SPEC §1 "online lyrics out of scope" must be amended |
 | 60 | AutoEQ profile download (pick headphone, fetch one file) | Not started (the one-file download is not built; `ParametricEQ.txt` import exists, #117) | S | 2 | 3 | 1 | 11 | raw.githubusercontent.com | One-time | Only after rank 53; bundled snapshot covers offline |
-| 61 | MusicBrainz lookup + Cover Art Archive art (fix tags/missing art; save `folder.jpg` or embed) | Partial (#96 tag editor lookup, #154 album lookup, Cover Art Archive embed and `folder.jpg`, D-109; batch lookup across albums with a review list, D-118; not built: choosing among several front images) | M | 4 | 3 | 1 | 11 | musicbrainz.org, coverartarchive.org, archive.org | Batch: owner-started, Wi-Fi only by default, per-album review, 1 req/s | Fixes what the ledger finds; open data |
+| 61 | MusicBrainz lookup + Cover Art Archive art (fix tags/missing art; save `folder.jpg` or embed) | Partial (#96 tag editor lookup, #154 album lookup, Cover Art Archive embed and `folder.jpg`, D-109; #216 batch lookup across albums with a review list, #221 applying several matches at once, D-118; not built: choosing among several front images) | M | 4 | 3 | 1 | 11 | musicbrainz.org, coverartarchive.org, archive.org | Batch: owner-started, Wi-Fi only by default, per-album review, 1 req/s | Fixes what the ledger finds; open data |
 | 62 | ~~ListenBrainz scrobbling (user token, offline queue, `playing_now` + `single`/`import`)~~ | ~~Done (#99)~~ Removed (owner decision, D-107; token and queue deleted on update) | M | 3 | 3 | 1 | 10 | api.listenbrainz.org | Batched flush, not per song when offline | Open, non-commercial; user's own account |
 | 63 | ~~Last.fm scrobbling~~ | Rejected | - | - | - | - | - | - | - | Owner decision 2026-12-05: no Last.fm feature (ListenBrainz scrobbling shipped in #99 and was removed later, D-107) |
 | 64 | Wikipedia / Wikimedia artist bio + image | Not started (Maybe) | M | 2 | 2 | 1 | 8 | *.wikipedia.org, upload.wikimedia.org | Cached 30 days | Per-image licences and attribution make it heavy for small value |
@@ -223,11 +274,11 @@ implementer of each PR must re-read the primary page linked in the row and updat
 Each permission is requested only when its feature is first used, after a one-screen rationale with
 "Not now". Denial disables that feature only.
 
-| Permission | Feature | Rationale shown to the user | Status (2026-12-07) |
+| Permission | Feature | Rationale shown to the user | Status (2026-12-23) |
 | --- | --- | --- | --- |
 | `CAMERA` | QR joining (Jam, Device sync) | "To scan the code on the other phone. The camera is used only while the scanner is open; nothing is saved." | In the manifest (#91) |
 | `RECORD_AUDIO` | Jam delay calibration | "To hear a short test tone from each speaker and line them up. Audio is analysed on this phone and never saved or sent." | Not added: the calibration is deferred (row 49). The FFT visualizer does not need it (it analyses the app's own audio chain, D-100) |
-| `MANAGE_EXTERNAL_STORAGE` (Android 11+), `WRITE_EXTERNAL_STORAGE` (up to API 29) | Folder rename, move and delete | "To show your folders and let you rename, move or delete files and save cover art next to them. SonoraKMP only changes files when you ask." | In the manifest (#148, D-103); asked only when a file action is tapped, after an in-app rationale. Saving `folder.jpg` shipped with the album lookup (#154, D-109) |
+| `MANAGE_EXTERNAL_STORAGE` (Android 11+), `WRITE_EXTERNAL_STORAGE` (up to API 29) | Folder rename, move and delete | "To show your folders and let you rename, move or delete files and save cover art next to them. SonoraKMP only changes files when you ask." | In the manifest (#148, D-103); asked after an in-app rationale when a file action needs it, and since #222 also up front by the tag editors, with an optional onboarding row (D-121). Saving `folder.jpg` shipped with the album lookup (#154, D-109) |
 | `SCHEDULE_EXACT_ALARM` (API 31-32) / `USE_EXACT_ALARM` (33+) | Wake-up alarm | "So your alarm rings at the exact minute you set." | **Not used**: the alarm is armed with `AlarmManager.setAlarmClock` (D-101) |
 | `USE_FULL_SCREEN_INTENT` | Wake-up alarm | "To show the alarm on the lock screen." | In the manifest (#143) |
 | `RECEIVE_BOOT_COMPLETED` | Wake-up alarm (re-arm after reboot) | "So your alarm still rings after the phone restarts." (no dialog; listed in Settings → Privacy) | In the manifest (#143) |
@@ -240,7 +291,7 @@ Settings → Privacy lists every permission, its feature and whether it is grant
 
 ### Needs a device check
 
-Everything merged so far was verified by unit tests and CI only. These need a real phone before anyone relies on them:
+Apart from single-song Opus tag editing (#222), everything merged so far was verified by unit tests and CI only. These need a real phone before anyone relies on them:
 
 - Gapless playback with the custom audio chain
 - AIFF, ALAC and the FFmpeg fallback (AC-3, E-AC-3, DTS, TrueHD)
@@ -260,6 +311,18 @@ Everything merged so far was verified by unit tests and CI only. These need a re
 - Synced lyrics from a real SYLT-tagged MP3, and the lyric card's look and text fit (including ja and tr) and share sheet hand-off
 - Album lookup against real MusicBrainz and Cover Art Archive answers (multi-disc, various artists), saving `folder.jpg` (also on an SD card) and the rescan after writing
 - BPM and energy analysis: accuracy on real music (octave errors), CPU and battery cost while charging, and the Room v11 upgrade on an existing library
+- Tag editing after #222, beyond editing one Opus song: batch editing, other formats, All files access taking effect without a restart on Android 17, the MediaStore id staying the same after an in-place write, and writes through picked folders and MediaStore
+- Batch album lookup and batch apply: the notification and Stop action, pausing and resuming on Wi-Fi changes, resume after the process is killed, per-file prompts on Android 10, SD card writes, and the repair flow after a cut-off write
+- Suggested cue points: the hand-over between the preview and the main player, and preview start time on large FLAC files
+- Smart shuffle's tempo and energy steps, by ear
+- Now Playing: the look of every cover-led style and its Lyrics, Up next and Related views in light, dark and AMOLED, the steady controls (#219), the three lyrics button states (#220), and TalkBack on them
+- Style preview: the grow transition, insets and swiping cost
+- Sharper artwork: rebuild time and cache size on a large library, and memory use while swiping Now Playing
+- App theme: the splash on Android 12 and newer after changing Appearance, and system bar icons on Android 7 to 10
+- Search speed on a large library
+- Folder scan: speed on a large library, songs staying after an incomplete scan, and playback of DSF, OGA, M4B and MKA files
+- The duplicate finder: A/B preview, bulk selection, delete and Undo
+- A-B loop, Driving mode, the notification action, and Jam guests fetching missing songs
 
 ---
 
@@ -302,9 +365,9 @@ README).
 | Spotify/Apple Music/YouTube metadata | Commercial APIs with keys and terms that forbid this use or need accounts. |
 | Scraping lyric sites (Genius, Musixmatch HTML) | Violates terms; LRCLIB is the only lyrics source. |
 
-Items from `FEATURE_IDEAS.md` not ranked here (genre/year browsing, per-song hide, search history, swipe
-actions, queue undo for clear, share file, notification custom actions, backup reminder, Jam fetch missing
-songs, Jam mid-song seek) stay in that backlog unchanged; they are small and can be slotted in as Quick wins.
+Of the `FEATURE_IDEAS.md` items not ranked here, genre/year browsing, per-song hide, search history, swipe actions,
+queue undo for clear, the notification action, the backup reminder and Jam fetch missing songs have shipped (#175 to
+#177, #179 to #181, #183, #187), and so has sharing a song file. Jam mid-song seek stays in that backlog.
 
 
 ---
