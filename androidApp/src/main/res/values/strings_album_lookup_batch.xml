@@ -51,6 +51,11 @@
         <item quantity="other">%1$d track titles change</item>
     </plurals>
     <string name="album_batch_cover_found">Cover found</string>
+    <plurals name="album_batch_covers_found">
+        <item quantity="one">%1$d cover found</item>
+        <item quantity="other">%1$d covers found</item>
+    </plurals>
+    <string name="album_batch_choose_cover">Choose cover</string>
     <string name="album_batch_channel_name">Album lookup</string>
     <string name="album_batch_channel_description">Progress while albums are looked up online</string>
     <string name="album_batch_notif_progress">%1$d of %2$d albums</string>

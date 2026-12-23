@@ -29,6 +29,10 @@ class FileAlbumReviewStoreTest {
         ),
         tracks = listOf(StoredTrack(1, 1, "So What"), StoredTrack(1, 2, "Freddie Freeloader")),
         coverImageUrl = "https://coverartarchive.org/release/x/1-500.jpg",
+        covers = listOf(
+            CoverImage("1", "https://coverartarchive.org/release/x/1-250.jpg", "https://coverartarchive.org/release/x/1-500.jpg"),
+            CoverImage("2", "https://coverartarchive.org/release/x/2-250.jpg", "https://coverartarchive.org/release/x/2-500.jpg"),
+        ),
         lookedUpAtMs = 123,
     )
 
@@ -49,6 +53,27 @@ class FileAlbumReviewStoreTest {
         assertEquals(ReviewStatus.Skipped, store.get(review.key)!!.status)
         assertEquals(1, store.all().size)
         assertContentEquals(byteArrayOf(1, 2), store.thumb(review.key))
+    }
+
+    @Test fun aChosenCoverSurvivesANewInstance() {
+        store.put(review, byteArrayOf(1))
+        assertTrue(store.chooseCover(review.key, review.covers[1], byteArrayOf(2)))
+        val again = FileAlbumReviewStore(dir)
+        assertEquals(review.covers[1].imageUrl, again.get(review.key)!!.coverImageUrl)
+        assertEquals(review.covers, again.get(review.key)!!.covers)
+        assertContentEquals(byteArrayOf(2), again.thumb(review.key))
+    }
+
+    /** Rows stored before D-124 have a cover but no list of covers: they load, keep it, and offer no choice. */
+    @Test fun aRowStoredWithoutTheCoverListKeepsItsCover() {
+        dir.mkdirs()
+        File(dir, "reviews.json").writeText(
+            """[{"key":"k","albumName":"A","albumArtist":"B","songIds":[1],"status":"Pending","coverImageUrl":"https://c/1-500.jpg"}]""",
+        )
+        val old = store.get("k")!!
+        assertEquals("https://c/1-500.jpg", old.coverImageUrl)
+        assertTrue(old.covers.isEmpty())
+        assertFalse(old.hasCoverChoice)
     }
 
     @Test fun removeDropsTheEntryAndItsThumb() {

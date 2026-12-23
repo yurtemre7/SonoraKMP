@@ -151,6 +151,53 @@ class BatchAlbumLookupTest {
         assertEquals(step.review, store.get(kindOfBlue().key()))
     }
 
+    /** A release with [n] front covers in the cover index. */
+    private fun answerWithCovers(n: Int) {
+        val images = (1..n).joinToString(",") { i ->
+            """{"id":"$i","front":true,"approved":true,"image":"https://coverartarchive.org/release/$mbid/$i.jpg",
+                "thumbnails":{"250":"https://coverartarchive.org/release/$mbid/$i-250.jpg","500":"https://coverartarchive.org/release/$mbid/$i-500.jpg"}}"""
+        }
+        answers = { path -> if (path == "/release/$mbid") HttpStatusCode.OK to """{"images":[$images]}""" else answer(path) }
+    }
+
+    @Test fun everyFrontCoverIsListedButOnlyTheFirstPreviewIsDownloaded() = runTest {
+        answerWithCovers(3)
+        val review = assertIs<BatchAlbumLookup.Step.Stored>(lookup().lookUp(kindOfBlue())).review
+        assertEquals(listOf("1", "2", "3"), review.covers.map { it.id })
+        assertEquals("https://coverartarchive.org/release/$mbid/1-500.jpg", review.coverImageUrl)
+        assertTrue(review.hasCoverChoice)
+        assertEquals(listOf("/release/$mbid/1-250.jpg"), seen.map { it.path }.filter { it.endsWith(".jpg") })
+    }
+
+    @Test fun aSingleFrontCoverIsNoChoice() = runTest {
+        val review = assertIs<BatchAlbumLookup.Step.Stored>(lookup().lookUp(kindOfBlue())).review
+        assertEquals(1, review.covers.size)
+        assertFalse(review.hasCoverChoice)
+    }
+
+    @Test fun theChosenCoverAndItsPreviewReplaceTheFirstAndAreWhatApplyWrites() = runTest {
+        answerWithCovers(3)
+        val album = kindOfBlue()
+        val review = assertIs<BatchAlbumLookup.Step.Stored>(lookup().lookUp(album)).review
+        assertTrue(store.chooseCover(review.key, review.covers[1], "SECOND".encodeToByteArray()))
+        val chosen = store.get(review.key)!!
+        assertEquals(review.copy(coverImageUrl = review.covers[1].imageUrl), chosen) // nothing else changes
+        assertEquals("SECOND", store.thumb(review.key)!!.decodeToString())
+        assertEquals("https://coverartarchive.org/release/$mbid/2-500.jpg", AlbumBatchApply.request(chosen, album)!!.coverImageUrl)
+    }
+
+    @Test fun aCoverTheRowDoesNotOfferOrAClosedRowIsLeftAlone() = runTest {
+        answerWithCovers(2)
+        val review = assertIs<BatchAlbumLookup.Step.Stored>(lookup().lookUp(kindOfBlue())).review
+        val new = "NEW".encodeToByteArray()
+        assertFalse(store.chooseCover(review.key, CoverImage("9", "https://x/t", "https://x/i"), new))
+        assertFalse(store.chooseCover("gone", review.covers[1], new))
+        store.setStatus(review.key, ReviewStatus.Skipped)
+        assertFalse(store.chooseCover(review.key, review.covers[1], new))
+        assertEquals(review.coverImageUrl, store.get(review.key)!!.coverImageUrl)
+        assertEquals("JPEGTHUMB", store.thumb(review.key)!!.decodeToString())
+    }
+
     @Test fun requestsKeepTheSharedOneSecondBudget() = runTest {
         lookup().lookUp(kindOfBlue())
         val gaps = seen.zipWithNext { a, b -> b.atMs - a.atMs }
@@ -208,6 +255,7 @@ class BatchAlbumLookupTest {
         val step = assertIs<BatchAlbumLookup.Step.Stored>(lookup(cover = false).lookUp(kindOfBlue()))
         assertEquals(ReviewStatus.Pending, step.review.status)
         assertNull(step.review.coverImageUrl)
+        assertTrue(step.review.covers.isEmpty())
         assertTrue(seen.all { it.host == "musicbrainz.org" }, seen.map { it.host }.toString())
     }
 

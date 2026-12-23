@@ -75,6 +75,18 @@ fun AlbumReviewStore.setStatus(key: String, status: ReviewStatus) {
 }
 
 /**
+ * The owner picked [cover] among the row's front covers (D-124): it replaces the chosen one, with its 250 px preview
+ * [thumb], and is what Apply and *Apply N selected* download. Returns false, changing nothing, when the row is gone, no
+ * longer waits for review, or does not offer that cover (e.g. it was looked up again meanwhile).
+ */
+fun AlbumReviewStore.chooseCover(key: String, cover: CoverImage, thumb: ByteArray): Boolean {
+    val r = get(key) ?: return false
+    if (!r.open || cover !in r.covers) return false
+    put(r.copy(coverImageUrl = cover.imageUrl), thumb)
+    return true
+}
+
+/**
  * Batch album lookup (D-118, roadmap 61): the candidate rule, one album's lookup and the resumable run loop. Every
  * request goes through [MusicBrainzClient] and so through `OnlineClient` (gate, User-Agent, the shared 1 req/s
  * musicbrainz/coverartarchive budget, backoff, cache). Nothing here writes tags, embeds art or saves `folder.jpg`:
@@ -97,7 +109,8 @@ class BatchAlbumLookup(
 
     /**
      * Looks one album up: search and rank (1 request); the best release's track list when it is Strong or Good (1);
-     * when the album has no art, the cover index and a 250 px preview (2, `CoverArt` switch). A Weak best match or no
+     * when the album has no art, the cover index and a 250 px preview of the first front cover (2, `CoverArt` switch); the
+     * other front covers are only listed, their previews wait until the owner opens the choice. A Weak best match or no
      * result is stored as No match with the ranked list kept. A failed search, track list or cover index stores nothing
      * (the album is looked up again later); so does a paused or unreachable host ([Step.Unavailable]).
      */
@@ -127,14 +140,13 @@ class BatchAlbumLookup(
             MbTracklistResult.Unavailable -> return Step.Unavailable
             MbTracklistResult.Disabled -> return Step.Disabled
         }
-        var imageUrl: String? = null
+        var covers = emptyList<CoverImage>()
         var thumb: ByteArray? = null
         if (album.songs.all { it.artworkPath.isNullOrBlank() }) {
-            when (val covers = client.findCovers(best.release.mbid)) {
+            when (val found = client.findCovers(best.release.mbid)) {
                 is CoverArtResult.Found -> {
-                    val front = covers.images.first()
-                    imageUrl = front.imageUrl
-                    thumb = (client.fetchImage(front.thumbUrl) as? ImageResult.Ok)?.bytes
+                    covers = found.images
+                    thumb = (client.fetchImage(covers.first().thumbUrl) as? ImageResult.Ok)?.bytes
                 }
                 CoverArtResult.Failed -> return Step.Failed
                 CoverArtResult.Unavailable -> return Step.Unavailable
@@ -142,7 +154,7 @@ class BatchAlbumLookup(
                 CoverArtResult.NotFound, CoverArtResult.Disabled -> Unit
             }
         }
-        val review = base.copy(status = ReviewStatus.Pending, tracks = tracks, coverImageUrl = imageUrl)
+        val review = base.copy(status = ReviewStatus.Pending, tracks = tracks, coverImageUrl = covers.firstOrNull()?.imageUrl, covers = covers)
         store.put(review, thumb)
         return Step.Stored(review)
     }

@@ -26,8 +26,15 @@
     <string name="album_lookup_order_differs">Parça numaraları bu sürümle örtüşmüyor, bu yüzden etiket önerilmiyor.</string>
     <string name="album_lookup_cover_title">Kapak</string>
     <string name="album_lookup_cover_check">Cover Art Archive\'da ön kapak var mı diye bak</string>
-    <string name="album_lookup_cover_privacy">Sürüm kimliği coverartarchive.org\'a gönderilir ve archive.org\'dan küçük bir önizleme indirilir. Tam görsel yalnızca aşağıdaki kapak seçeneklerini incelediğinde indirilir.</string>
+    <string name="album_lookup_cover_privacy">Sürüm kimliği coverartarchive.org\'a gönderilir ve archive.org\'dan küçük önizlemeler indirilir. Tam görsel yalnızca aşağıdaki kapak seçeneklerini incelediğinde indirilir.</string>
     <string name="album_lookup_cover_found">Bir ön kapak var (500 px).</string>
+    <plurals name="album_lookup_covers_found">
+        <item quantity="one">%1$d ön kapak var (500 px). İstediğine dokun.</item>
+        <item quantity="other">%1$d ön kapak var (500 px). İstediğine dokun.</item>
+    </plurals>
+    <string name="album_lookup_covers_show_all">Tüm kapakları göster</string>
+    <string name="album_lookup_cover_option">Ön kapak %1$d / %2$d</string>
+    <string name="album_lookup_cover_previews_failed">Bazı önizlemeler yüklenemedi.</string>
     <string name="album_lookup_embed">Cover Art Archive kapağını kullan (albümün dosyalarına göm)</string>
     <string name="album_lookup_folder">Albümün klasörüne folder.jpg olarak kaydet</string>
     <string name="album_lookup_folder_multi">Albümün dosyaları birden fazla klasörde olduğu için folder.jpg kaydetme önerilmiyor.</string>
