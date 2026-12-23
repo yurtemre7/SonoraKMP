@@ -78,6 +78,7 @@ import de.yurtemre.sonora.ui.components.AppDropdownMenu
 import de.yurtemre.sonora.ui.components.AppMenuItem
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.SnackbarHostState
@@ -187,6 +188,7 @@ fun LyricsView(
             reload++
         }
     }
+    val saveToFile = rememberLyricsFileSaver(store, resolver, appScope, snackbarHostState, onSaved = { reload++ })
     when (val l = load) {
         LyricsLoad.Loading -> Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) { LoadingIndicator() }
         LyricsLoad.None -> Box(modifier.fillMaxSize()) {
@@ -205,7 +207,11 @@ fun LyricsView(
                     offsetScope.launch { settingsRepo.setLyricsOffset(song.filePath, next) }
                 },
                 menu = {
-                    LyricsMenu(canRemove = true, canShowOriginal = hiddenOriginal, onRemove = removeLyrics, onShowOriginal = showOriginal)
+                    LyricsMenu(
+                        canRemove = true, canShowOriginal = hiddenOriginal, onRemove = removeLyrics, onShowOriginal = showOriginal,
+                        // Library songs only: a CUE track has no file of its own, a Jam song is not in the library.
+                        onSaveToFile = if (l.fromLrclib && song.id > 0L) ({ saveToFile(song) }) else null,
+                    )
                 },
             )
             Box(Modifier.weight(1f)) {
@@ -285,9 +291,15 @@ private fun LyricsOffsetBar(
     }
 }
 
-/** Overflow menu of the lyrics view: remove the lyrics (never touches the music files) or bring hidden originals back. */
+/**
+ * Overflow menu of the lyrics view: save fetched lyrics next to the song, remove the lyrics (never touches the music
+ * files) or bring hidden originals back.
+ */
 @Composable
-private fun LyricsMenu(canRemove: Boolean, canShowOriginal: Boolean, onRemove: () -> Unit, onShowOriginal: () -> Unit) {
+private fun LyricsMenu(
+    canRemove: Boolean, canShowOriginal: Boolean, onRemove: () -> Unit, onShowOriginal: () -> Unit,
+    onSaveToFile: (() -> Unit)? = null,
+) {
     if (!canRemove && !canShowOriginal) return
     var open by remember { mutableStateOf(false) }
     Box {
@@ -295,6 +307,7 @@ private fun LyricsMenu(canRemove: Boolean, canShowOriginal: Boolean, onRemove: (
         // The menu must keep the app's colours when a cover-led style puts the cover theme under this view.
         AppThemedPopup {
             AppDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                if (onSaveToFile != null) AppMenuItem(Icons.Rounded.Save, stringResource(R.string.lyrics_save_file), { open = false; onSaveToFile() })
                 if (canRemove) AppMenuItem(Icons.Rounded.Delete, stringResource(R.string.lyrics_remove), { open = false; onRemove() })
                 if (canShowOriginal) AppMenuItem(Icons.Rounded.Visibility, stringResource(R.string.lyrics_show_original), { open = false; onShowOriginal() })
             }

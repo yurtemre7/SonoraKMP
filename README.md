@@ -45,7 +45,7 @@ components. See [docs/DESIGN.md](docs/DESIGN.md).
   until you confirm)
 - Synced `.lrc` and plain `.txt` lyrics (word-level highlight for enhanced LRC), or lyrics embedded in the file's tags
   (including synced ID3 `SYLT`); share a single lyric line as a card image; opt-in single-song and batch lyrics
-  fetching from LRCLIB (*Settings → Library*); remove or hide bad lyrics per song (placeholders such as "instrumental" are ignored automatically)
+  fetching from LRCLIB (*Settings → Library*); save fetched lyrics as a file next to the song; remove or hide bad lyrics per song (placeholders such as "instrumental" are ignored automatically)
 - Cue points and liner notes per song, and embedded chapters in Song info
 - Album "record mode" with Side A and B; CUE sheets as virtual tracks (Beta, off by default)
 

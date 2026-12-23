@@ -146,4 +146,29 @@ class LyricsResolverTest {
         fetched.delete("/m/b.mp3")
         assertNull(fetched.readText("/m/b.mp3"))
     }
+
+    @Test fun aSavedSidecarTakesOverFromTheFetchedCopy() {
+        fetched.save(song, "[00:01.00]Fetched")
+        hidden.hide(song)
+        sidecar("[00:01.00]Fetched")
+        assertTrue(resolver.adoptSidecar(song))
+        assertFalse(fetched.has(song))
+        assertFalse(hidden.isHidden(song))
+        assertFalse(assertNotNull(resolver.load(song)).fromLrclib)
+    }
+
+    @Test fun theFetchedCopyStaysWhileTheSavedSidecarCannotBeRead() {
+        fetched.save(song, "[00:01.00]Fetched")
+        hidden.hide(song)
+        assertFalse(resolver.adoptSidecar(song)) // no readable sidecar (a folder only SAF can see)
+        assertTrue(fetched.has(song))
+        assertTrue(hidden.isHidden(song))
+    }
+
+    @Test fun aSidecarWithOtherLyricsDoesNotReplaceTheFetchedCopy() {
+        fetched.save(song, "[00:01.00]Fetched")
+        sidecar("[00:01.00]Other")
+        assertFalse(resolver.adoptSidecar(song))
+        assertTrue(fetched.has(song))
+    }
 }

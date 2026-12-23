@@ -41,6 +41,7 @@ Wikipedia artist info (row 64).
 | An incomplete folder scan no longer removes songs from the library | #236 | Not confirmed |
 | Select duplicate candidates in bulk (row 36) | #240 | Not confirmed |
 | Choose among several front covers in album lookup (row 61, D-124) | #243 | Not confirmed |
+| Save fetched lyrics as a file next to the song (row 59, D-125) | #244 | Not confirmed |
 
 #237 to #239 (CI and tests) and #241 (dependency updates) add no features.
 
@@ -196,7 +197,7 @@ Effort: S (≤ 2 days), M (≤ 1-2 weeks), L (multi-week, risky). Perm/online li
 | Rank | Item | Status (was Tier) | Effort | Value | Fit | Unblocks | Score | Permission / online | Battery note | One-line why |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 58 | Online foundation: shared HTTP client, per-host limiter, disk cache, backoff, offline queue, global + per-feature switches, disclosure screen | Done (#87) | M | 2 | 3 | 5 | 13 | `INTERNET` (exists) | Batches on unmetered + charging | Nothing online ships without it |
-| 59 | LRCLIB synced lyrics (on demand for the playing song; save as `.lrc` sidecar or DB cache) | Done (#90 on tap, #165 opt-in batch fetch in Settings › Library, #190 up to 10 lookups at once; app-private store; no "save next to file" option yet) | S-M | 4 | 3 | 1 | 12 | lrclib.net | One request per song (1 req/s), cached forever | Biggest gap users feel; SPEC §1 "online lyrics out of scope" must be amended |
+| 59 | LRCLIB synced lyrics (on demand for the playing song; save as `.lrc` sidecar or DB cache) | Done (#90 on tap, #165 opt-in batch fetch in Settings › Library, #190 up to 10 lookups at once; app-private store; #244 *Save next to song* in the lyrics menu, D-125) | S-M | 4 | 3 | 1 | 12 | lrclib.net | One request per song (1 req/s), cached forever | Biggest gap users feel; SPEC §1 "online lyrics out of scope" must be amended |
 | 60 | AutoEQ profile download (pick headphone, fetch one file) | Not started (the one-file download is not built; `ParametricEQ.txt` import exists, #117) | S | 2 | 3 | 1 | 11 | raw.githubusercontent.com | One-time | Only after rank 53; bundled snapshot covers offline |
 | 61 | MusicBrainz lookup + Cover Art Archive art (fix tags/missing art; save `folder.jpg` or embed) | Done (#96 tag editor lookup, #154 album lookup, Cover Art Archive embed and `folder.jpg`, D-109; #216 batch lookup across albums with a review list, #221 applying several matches at once, D-118; #243 choosing among several front covers, D-124) | M | 4 | 3 | 1 | 11 | musicbrainz.org, coverartarchive.org, archive.org | Batch: owner-started, Wi-Fi only by default, per-album review, 1 req/s | Fixes what the ledger finds; open data |
 | 62 | ~~ListenBrainz scrobbling (user token, offline queue, `playing_now` + `single`/`import`)~~ | ~~Done (#99)~~ Removed (owner decision, D-107; token and queue deleted on update) | M | 3 | 3 | 1 | 10 | api.listenbrainz.org | Batched flush, not per song when offline | Open, non-commercial; user's own account |

@@ -82,16 +82,21 @@ fun rememberTagAccessFixer(
 }
 
 /**
- * The fixer's dialogs: the All files rationale (tag wording) and "Restart to apply". Call once next to it.
+ * The fixer's dialogs: the All files rationale (tag wording, unless [allFilesTitle] / [allFilesBody] say otherwise) and "Restart to apply". Call once next to it.
  * [onDeclined] runs when the rationale or the restart is turned down (a pending edit is dropped then).
  */
 @Composable
-fun TagAccessDialogs(fixer: TagAccessFixer, onDeclined: () -> Unit = {}) {
+fun TagAccessDialogs(
+    fixer: TagAccessFixer,
+    allFilesTitle: Int = R.string.file_access_rationale_title,
+    allFilesBody: Int = R.string.file_access_rationale_body,
+    onDeclined: () -> Unit = {},
+) {
     val context = LocalContext.current
     StorageAccessRationale(
         fixer.storage,
-        title = if (Build.VERSION.SDK_INT >= 30) R.string.file_access_rationale_title else R.string.storage_access_title,
-        body = if (Build.VERSION.SDK_INT >= 30) R.string.file_access_rationale_body else R.string.storage_access_body,
+        title = if (Build.VERSION.SDK_INT >= 30) allFilesTitle else R.string.storage_access_title,
+        body = if (Build.VERSION.SDK_INT >= 30) allFilesBody else R.string.storage_access_body,
         onDeclined = onDeclined,
     )
     if (fixer.restartVisible) {
