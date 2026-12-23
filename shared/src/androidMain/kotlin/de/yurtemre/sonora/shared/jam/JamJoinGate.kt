@@ -107,7 +107,7 @@ internal class JamJoinGate(clock: () -> Long, private val maxInHandshake: Int) {
     }
 
     /** Counts a wrong guess against [code], unless the host has replaced it meanwhile. */
-    private fun recordWrongCode(code: String) = synchronized(lock) {
+    private fun recordWrongCode(code: String): Unit = synchronized(lock) {
         if (code != this.code) return
         lockout.recordFailure()
         if (++failures >= MAX_WRONG_CODES) _exhausted.value = true
