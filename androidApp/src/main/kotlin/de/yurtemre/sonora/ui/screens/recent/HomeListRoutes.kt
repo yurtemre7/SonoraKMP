@@ -27,6 +27,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -56,6 +57,8 @@ import de.yurtemre.sonora.ui.components.displayTitle
 import de.yurtemre.sonora.ui.navigation.Album
 import de.yurtemre.sonora.ui.navigation.albumKeyOf
 import de.yurtemre.sonora.ui.navigation.artistKeyOf
+import de.yurtemre.sonora.ui.components.rememberSelectionState
+import de.yurtemre.sonora.ui.screens.album.DetailSelectionBar
 import de.yurtemre.sonora.ui.sheets.SongActionsHost
 import de.yurtemre.sonora.ui.sheets.rememberSongActionsState
 import de.yurtemre.sonora.ui.theme.SleeveShape
@@ -99,6 +102,8 @@ fun RecommendedRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {}) {
     val player by playback.player.collectAsStateWithLifecycle()
     val actions = rememberSongActionsState()
     val snackbar = remember { SnackbarHostState() }
+    val selection = rememberSelectionState()
+    LaunchedEffect(ui.songs) { if (ui.loaded) selection.keepOnly(ui.songs.map { it.id }) }
 
     Scaffold(
         topBar = {
@@ -115,6 +120,7 @@ fun RecommendedRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {}) {
             )
         },
         snackbarHost = { SnackbarHost(snackbar) },
+        bottomBar = { if (selection.active) DetailSelectionBar(selection, ui.songs, snackbar) },
     ) { padding ->
         when {
             !ui.loaded -> Box(Modifier.fillMaxSize().padding(padding))
@@ -135,8 +141,10 @@ fun RecommendedRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {}) {
                         artwork = song.artworkPath,
                         showArtwork = true,
                         isPlaying = player.currentSong?.id == song.id,
-                        onClick = { playback.playSong(song, ui.songs) },
-                        onLongClick = { actions.show(song) },
+                        selected = selection.isSelected(song.id),
+                        swipeEnabled = !selection.active,
+                        onClick = { if (!selection.onTap(song.id)) playback.playSong(song, ui.songs) },
+                        onLongClick = { if (selection.active) selection.onLongPress(song.id) else actions.show(song) },
                         onMoreClick = { actions.show(song) },
                         swipeActions = de.yurtemre.sonora.ui.components.rememberQueueSwipeActions(song, snackbar),
                         modifier = Modifier.animateItem(),
@@ -148,7 +156,7 @@ fun RecommendedRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {}) {
     SongActionsHost(
         state = actions,
         snackbarHostState = snackbar,
-        onSelect = {},
+        onSelect = { selection.onLongPress(it.id) },
         onGoToAlbum = { onNavigate(albumKeyOf(it)) },
         onGoToArtist = { onNavigate(artistKeyOf(it)) },
     )

@@ -367,6 +367,7 @@ fun HomeDashboard(
             playback = playback,
             onQueryChange = vm::setQuery,
             onClose = { searchOpen = false; vm.setQuery("") },
+            onNavigate = onNavigate,
         )
     }
     }

@@ -38,6 +38,12 @@ class SelectionState(initial: Set<Long> = emptySet()) {
         selected = ids.toSet()
     }
 
+    /** Drops selected songs that are no longer in the list ([ids]), e.g. after a delete or another filter. */
+    fun keepOnly(ids: Collection<Long>) {
+        val kept = selected.intersect(ids.toSet())
+        if (kept.size != selected.size) selected = kept
+    }
+
     fun clear() {
         selected = emptySet()
     }

@@ -34,6 +34,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -69,6 +70,8 @@ import de.yurtemre.sonora.ui.format.DateFormats
 import de.yurtemre.sonora.ui.format.currentLocale
 import de.yurtemre.sonora.ui.navigation.albumKeyOf
 import de.yurtemre.sonora.ui.navigation.artistKeyOf
+import de.yurtemre.sonora.ui.components.rememberSelectionState
+import de.yurtemre.sonora.ui.screens.album.DetailSelectionBar
 import de.yurtemre.sonora.ui.sheets.SongActionsHost
 import de.yurtemre.sonora.ui.sheets.rememberSongActionsState
 import kotlinx.coroutines.flow.map
@@ -97,6 +100,8 @@ fun WeeklyMixRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {}) {
     LifecycleResumeEffect(vm) { vm.onResume(); onPauseOrDispose { } }
     val player by playback.player.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
+    val selection = rememberSelectionState()
+    LaunchedEffect(ui.songs) { if (ui.loaded) selection.keepOnly(ui.songs.map { it.id }) }
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -140,6 +145,7 @@ fun WeeklyMixRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {}) {
             )
         },
         snackbarHost = { SnackbarHost(snackbar) },
+        bottomBar = { if (selection.active) DetailSelectionBar(selection, ui.songs, snackbar) },
     ) { padding ->
         when {
             !ui.loaded -> Box(Modifier.fillMaxSize().padding(padding))
@@ -205,10 +211,12 @@ fun WeeklyMixRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {}) {
                         artwork = song.artworkPath,
                         showArtwork = true,
                         isPlaying = player.currentSong?.id == song.id,
-                        onClick = { playback.playSong(song, ui.songs) },
+                        selected = selection.isSelected(song.id),
+                        swipeEnabled = !selection.active,
+                        onClick = { if (!selection.onTap(song.id)) playback.playSong(song, ui.songs) },
                         onLongClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            actions.show(song)
+                            if (selection.active) selection.onLongPress(song.id) else actions.show(song)
                         },
                         onMoreClick = { actions.show(song) },
                         swipeActions = rememberQueueSwipeActions(song, snackbar),
@@ -231,6 +239,7 @@ fun WeeklyMixRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {}) {
     SongActionsHost(
         state = actions,
         snackbarHostState = snackbar,
+        onSelect = { selection.onLongPress(it.id) },
         onGoToAlbum = { onNavigate(albumKeyOf(it)) },
         onGoToArtist = { onNavigate(artistKeyOf(it)) },
         whyThis = { song -> reasonTexts[song.id] },

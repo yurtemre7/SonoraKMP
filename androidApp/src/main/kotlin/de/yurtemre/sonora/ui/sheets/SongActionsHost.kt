@@ -21,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.retain.retain
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
@@ -76,12 +77,13 @@ class SongActionsState {
     }
 }
 
+/** Kept across a rotation, so an open menu or tag editor stays open. */
 @Composable
-fun rememberSongActionsState(): SongActionsState = remember { SongActionsState() }
+fun rememberSongActionsState(): SongActionsState = retain { SongActionsState() }
 
 /**
- * Renders the song long-press menu for [state]; put it once per screen. Playback, favourites and
- * playlists are wired via Koin; navigation stays with the caller ([onGoToAlbum] / [onGoToArtist], hidden
+ * Renders the song long-press menu for [state]; put it once per screen, where it stays composed (not only while the
+ * menu is open). Playback, favourites, playlists and Delete (always the last row) are wired via Koin; navigation stays with the caller ([onGoToAlbum] / [onGoToArtist], hidden
  * when null). [extraActions] adds screen-specific rows (e.g. remove from playlist). Confirmations go to
  * [snackbarHostState]. [onSelect] adds a "Select" row that starts multi-select with this song. [whyThis] returns the
  * reason a song was picked, shown as a "Why this?" row when non-null.
@@ -96,6 +98,10 @@ fun SongActionsHost(
     onSelect: ((Song) -> Unit)? = null,
     whyThis: (Song) -> String? = { null },
 ) {
+    // Remembered before the early return: they outlive the sheet, or closing it would take "Added to queue" and the
+    // delete confirmation down with it.
+    val scope = rememberCoroutineScope()
+    val deletion = rememberSongDeletion(snackbarHostState)
     val song = state.song ?: return
     val selectLabel = androidx.compose.ui.res.stringResource(R.string.home2_select)
     val playback: PlaybackConnection = koinInject()
@@ -104,7 +110,6 @@ fun SongActionsHost(
     val context = LocalContext.current
     val resources = LocalResources.current
     val haptics = LocalHapticFeedback.current
-    val scope = rememberCoroutineScope()
     fun snack(msg: String) = scope.launch {
         snackbarHostState.currentSnackbarData?.dismiss()
         snackbarHostState.showSnackbar(msg)
@@ -235,7 +240,7 @@ fun SongActionsHost(
             },
             extraActions = onSelect?.let { sel ->
                 listOf(SongSheetAction(selectLabel, androidx.compose.material.icons.Icons.Rounded.CheckCircle) { sel(song) })
-            }.orEmpty() + moodAction + sleeveCardAction + hideAction + extraActions(song),
+            }.orEmpty() + moodAction + sleeveCardAction + hideAction + extraActions(song) + deletion.action(song),
         )
         SongActionsState.Mode.Playlist -> PlaylistSelectorSheetHost(
             songIds = listOf(song.id),
