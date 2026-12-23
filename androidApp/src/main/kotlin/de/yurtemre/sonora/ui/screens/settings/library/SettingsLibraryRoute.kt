@@ -225,90 +225,6 @@ fun SettingsLibraryRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {}) 
                 subtitle = stringResource(R.string.settings_library_nomedia_sub),
             )
         }
-        item(key = "local_images") {
-            SwitchRow(
-                stringResource(R.string.settings_local_artist_images), settings.preferLocalArtistImages,
-                { v -> scope.launch { settingsRepository.setPreferLocalArtistImages(v) } },
-                icon = Icons.Outlined.AccountBox,
-                subtitle = stringResource(R.string.settings_local_artist_images_subtitle),
-            )
-        }
-        item(key = "m3u_relative") {
-            SwitchRow(
-                title = stringResource(R.string.settings_library_m3u_relative),
-                checked = settings.m3uRelativePaths,
-                onCheckedChange = { v -> scope.launch { settingsRepository.setM3uRelativePaths(v) } },
-                icon = Icons.Rounded.FileDownload,
-                subtitle = stringResource(R.string.settings_library_m3u_relative_sub),
-            )
-        }
-        // CUE sheets: only a folder picked with the folder picker (SAF) can be read; off by default.
-        item(key = "cue_scan") {
-            SwitchRow(
-                title = stringResource(R.string.settings_library_cue_scan),
-                checked = settings.cueScan,
-                onCheckedChange = { v ->
-                    scope.launch {
-                        settingsRepository.setCueScan(v)
-                        if (v) runSync()
-                    }
-                },
-                icon = Icons.Rounded.Album,
-                subtitle = stringResource(
-                    if (settings.scanFolderUri == null) R.string.settings_library_cue_scan_needs_folder else R.string.settings_library_cue_scan_sub,
-                ),
-            )
-        }
-        item(key = "cue_single_file") {
-            SwitchRow(
-                title = stringResource(R.string.settings_library_cue_single_file),
-                checked = settings.cueSingleFile,
-                onCheckedChange = { v -> scope.launch { settingsRepository.setCueSingleFile(v) } },
-                icon = Icons.Rounded.Album,
-                subtitle = stringResource(R.string.settings_library_cue_single_file_sub),
-                enabled = settings.cueScan,
-            )
-        }
-        artistSplittingSection(
-            settings, settingsRepository, scope,
-            onAddDelimiter = { showDelimiterDialog = true }, onAddException = { showExceptionDialog = true },
-        )
-        // Recently deleted: songs deleted from Folders wait here for 30 days (restore or delete for good).
-        item(key = "batch_lyrics") {
-            BatchLyricsRow(
-                songs = songs,
-                onlineLyricsAllowed = settings.allowsOnline(OnlineFeature.Lyrics),
-                onOpenOnlineSettings = { onNavigate(SettingsOnline) },
-            )
-        }
-        item(key = "hidden_lyrics") { HiddenLyricsRow(songs) }
-        // Batch album lookup (D-118): its own page with Start / Stop, progress and the review list.
-        item(key = "album_lookup") {
-            SettingsRow(
-                stringResource(R.string.album_batch_title), icon = Icons.Rounded.Album,
-                subtitle = stringResource(R.string.album_batch_settings_sub), chevron = true,
-                onClick = { onNavigate(SettingsAlbumLookup) },
-            )
-        }
-        // D-122: every skip-based start suggestion in one list, with a before/after preview.
-        item(key = "cue_suggestions") { CueSuggestionsRow(onOpen = { onNavigate(SettingsCueSuggestions) }) }
-        item(key = "tag_repair") { TagRepairRow(snackbar) }
-        // D-121: All files access is how tags are written; its state, a grant button and the diagnostics page.
-        item(key = "all_files_access") { FileAccessRow() }
-        item(key = "file_access_diag") {
-            SettingsRow(
-                stringResource(R.string.settings_file_diag_title), icon = Icons.Rounded.BugReport,
-                subtitle = stringResource(R.string.settings_file_diag_sub), chevron = true,
-                onClick = { onNavigate(SettingsFileAccess) },
-            )
-        }
-        item(key = "trash") {
-            SettingsRow(
-                stringResource(R.string.fileops_trash_title), icon = Icons.Rounded.RestoreFromTrash,
-                subtitle = stringResource(R.string.fileops_trash_subtitle), chevron = true,
-                onClick = { onNavigate(SettingsTrash) },
-            )
-        }
         item(key = "hidden_songs") {
             val hiddenPaths by settingsRepository.hiddenSongPaths.collectAsStateWithLifecycle(emptySet())
             var showHiddenDialog by remember { mutableStateOf(false) }
@@ -366,6 +282,11 @@ fun SettingsLibraryRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {}) 
                 )
             }
         }
+
+        artistSplittingSection(
+            settings, settingsRepository, scope,
+            onAddDelimiter = { showDelimiterDialog = true }, onAddException = { showExceptionDialog = true },
+        )
         item(key = "formatting") {
             SettingsRow(
                 stringResource(R.string.settings_formatting_title), icon = Icons.Rounded.Title,
@@ -373,6 +294,26 @@ fun SettingsLibraryRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {}) 
                 onClick = { onNavigate(SettingsFormatting) },
             )
         }
+        item(key = "local_images") {
+            SwitchRow(
+                stringResource(R.string.settings_local_artist_images), settings.preferLocalArtistImages,
+                { v -> scope.launch { settingsRepository.setPreferLocalArtistImages(v) } },
+                icon = Icons.Outlined.AccountBox,
+                subtitle = stringResource(R.string.settings_local_artist_images_subtitle),
+            )
+        }
+
+        settingsHeader("lyrics") { stringResource(R.string.settings_library_lyrics_header) }
+        item(key = "batch_lyrics") {
+            BatchLyricsRow(
+                songs = songs,
+                onlineLyricsAllowed = settings.allowsOnline(OnlineFeature.Lyrics),
+                onOpenOnlineSettings = { onNavigate(SettingsOnline) },
+            )
+        }
+        item(key = "hidden_lyrics") { HiddenLyricsRow(songs) }
+
+        settingsHeader("cleanup") { stringResource(R.string.settings_library_cleanup_header) }
         item(key = "stats") {
             SettingsRow(
                 title = stringResource(R.string.settings_stats_title),
@@ -380,6 +321,15 @@ fun SettingsLibraryRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {}) 
                 icon = Icons.Outlined.Analytics,
                 chevron = true,
                 onClick = { onNavigate(Stats) },
+            )
+        }
+        item(key = "ledger") {
+            SettingsRow(
+                title = stringResource(R.string.ledger_title),
+                subtitle = stringResource(R.string.ledger_settings_subtitle),
+                icon = Icons.Rounded.FactCheck,
+                chevron = true,
+                onClick = { onNavigate(Ledger) },
             )
         }
         item(key = "duplicates") {
@@ -396,13 +346,72 @@ fun SettingsLibraryRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {}) 
                 onClick = { onNavigate(LedgerDuplicates) },
             )
         }
-        item(key = "ledger") {
+        // Batch album lookup (D-118): its own page with Start / Stop, progress and the review list.
+        item(key = "album_lookup") {
             SettingsRow(
-                title = stringResource(R.string.ledger_title),
-                subtitle = stringResource(R.string.ledger_settings_subtitle),
-                icon = Icons.Rounded.FactCheck,
-                chevron = true,
-                onClick = { onNavigate(Ledger) },
+                stringResource(R.string.album_batch_title), icon = Icons.Rounded.Album,
+                subtitle = stringResource(R.string.album_batch_settings_sub), chevron = true,
+                onClick = { onNavigate(SettingsAlbumLookup) },
+            )
+        }
+        // D-122: every skip-based start suggestion in one list, with a before/after preview.
+        item(key = "cue_suggestions") { CueSuggestionsRow(onOpen = { onNavigate(SettingsCueSuggestions) }) }
+
+        settingsHeader("files") { stringResource(R.string.settings_library_files_header) }
+        item(key = "tag_repair") { TagRepairRow(snackbar) }
+        // D-121: All files access is how tags are written; its state, a grant button and the diagnostics page.
+        item(key = "all_files_access") { FileAccessRow() }
+        item(key = "file_access_diag") {
+            SettingsRow(
+                stringResource(R.string.settings_file_diag_title), icon = Icons.Rounded.BugReport,
+                subtitle = stringResource(R.string.settings_file_diag_sub), chevron = true,
+                onClick = { onNavigate(SettingsFileAccess) },
+            )
+        }
+        // Recently deleted: songs deleted from Folders wait here for 30 days (restore or delete for good).
+        item(key = "trash") {
+            SettingsRow(
+                stringResource(R.string.fileops_trash_title), icon = Icons.Rounded.RestoreFromTrash,
+                subtitle = stringResource(R.string.fileops_trash_subtitle), chevron = true,
+                onClick = { onNavigate(SettingsTrash) },
+            )
+        }
+
+        settingsHeader("sheets") { stringResource(R.string.settings_library_sheets_header) }
+        // CUE sheets: only a folder picked with the folder picker (SAF) can be read; off by default.
+        item(key = "cue_scan") {
+            SwitchRow(
+                title = stringResource(R.string.settings_library_cue_scan),
+                checked = settings.cueScan,
+                onCheckedChange = { v ->
+                    scope.launch {
+                        settingsRepository.setCueScan(v)
+                        if (v) runSync()
+                    }
+                },
+                icon = Icons.Rounded.Album,
+                subtitle = stringResource(
+                    if (settings.scanFolderUri == null) R.string.settings_library_cue_scan_needs_folder else R.string.settings_library_cue_scan_sub,
+                ),
+            )
+        }
+        item(key = "cue_single_file") {
+            SwitchRow(
+                title = stringResource(R.string.settings_library_cue_single_file),
+                checked = settings.cueSingleFile,
+                onCheckedChange = { v -> scope.launch { settingsRepository.setCueSingleFile(v) } },
+                icon = Icons.Rounded.Album,
+                subtitle = stringResource(R.string.settings_library_cue_single_file_sub),
+                enabled = settings.cueScan,
+            )
+        }
+        item(key = "m3u_relative") {
+            SwitchRow(
+                title = stringResource(R.string.settings_library_m3u_relative),
+                checked = settings.m3uRelativePaths,
+                onCheckedChange = { v -> scope.launch { settingsRepository.setM3uRelativePaths(v) } },
+                icon = Icons.Rounded.FileDownload,
+                subtitle = stringResource(R.string.settings_library_m3u_relative_sub),
             )
         }
     }

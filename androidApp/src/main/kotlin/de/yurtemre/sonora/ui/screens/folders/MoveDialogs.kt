@@ -1,19 +1,14 @@
 package de.yurtemre.sonora.ui.screens.folders
 
 import android.content.res.Resources
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.DriveFileMove
 import androidx.compose.material.icons.rounded.Edit
@@ -24,7 +19,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -36,8 +30,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -46,8 +38,9 @@ import de.yurtemre.sonora.shared.fileops.MoveProblem
 import de.yurtemre.sonora.shared.fileops.MoveResult
 import de.yurtemre.sonora.shared.library.FolderBrowser
 import de.yurtemre.sonora.shared.model.Song
+import de.yurtemre.sonora.ui.components.SelectionAction
+import de.yurtemre.sonora.ui.components.SelectionBar
 import de.yurtemre.sonora.ui.components.SelectionState
-import de.yurtemre.sonora.ui.theme.SleeveColors
 
 fun moveMessage(result: MoveResult, resources: Resources, count: Int): String? = when (result) {
     is MoveResult.Done -> resources.getQuantityString(R.plurals.fileops_moved, count, count)
@@ -141,26 +134,11 @@ fun FileSelectionBar(
     modifier: Modifier = Modifier,
 ) {
     val n = selection.count
-    Surface(modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-        Row(Modifier.heightIn(min = 64.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { selection.clear() }) { Icon(Icons.Rounded.Close, stringResource(R.string.selection_close)) }
-            Text(
-                pluralStringResource(R.plurals.selection_count, n, n),
-                color = SleeveColors.Ink,
-                style = MaterialTheme.typography.labelLarge,
-                modifier = Modifier
-                    .semantics { liveRegion = LiveRegionMode.Polite }
-                    .background(SleeveColors.Label, MaterialTheme.shapes.small)
-                    .padding(horizontal = 10.dp, vertical = 4.dp),
-            )
-            Spacer(Modifier.weight(1f))
-            IconButton(onClick = onSelectAll) { Icon(Icons.Rounded.SelectAll, stringResource(R.string.selection_select_all)) }
-            if (n == 1) IconButton(onClick = onRename) { Icon(Icons.Rounded.Edit, stringResource(R.string.fileops_action_rename)) }
-            IconButton(onClick = onMove) { Icon(Icons.Rounded.DriveFileMove, stringResource(R.string.fileops_action_move)) }
-            IconButton(onClick = onDelete) {
-                Icon(Icons.Rounded.DeleteOutline, stringResource(R.string.fileops_action_delete), tint = MaterialTheme.colorScheme.error)
-            }
-            Spacer(Modifier.width(4.dp))
-        }
+    val actions = buildList {
+        add(SelectionAction(Icons.Rounded.SelectAll, stringResource(R.string.selection_select_all), onClick = onSelectAll))
+        if (n == 1) add(SelectionAction(Icons.Rounded.Edit, stringResource(R.string.fileops_action_rename), onClick = onRename))
+        add(SelectionAction(Icons.Rounded.DriveFileMove, stringResource(R.string.fileops_action_move), onClick = onMove))
+        add(SelectionAction(Icons.Rounded.DeleteOutline, stringResource(R.string.fileops_action_delete), destructive = true, onClick = onDelete))
     }
+    SelectionBar(count = n, onClose = { selection.clear() }, actions = actions, modifier = modifier)
 }

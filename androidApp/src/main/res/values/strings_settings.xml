@@ -33,7 +33,11 @@
     <string name="settings_library_min_length_seconds">%1$d seconds</string>
     <string name="settings_library_nomedia">Respect .nomedia files</string>
     <string name="settings_library_nomedia_sub">Skip folders that contain a .nomedia file.</string>
-    <string name="settings_library_artists_header">Artists and genres</string>
+    <string name="settings_library_artists_header">Titles, artists and genres</string>
+    <string name="settings_library_lyrics_header">Lyrics</string>
+    <string name="settings_library_cleanup_header">Statistics and cleanup</string>
+    <string name="settings_library_files_header">Files</string>
+    <string name="settings_library_sheets_header">CUE sheets and M3U</string>
     <string name="settings_library_artist_delims">Artist delimiters</string>
     <string name="settings_library_artist_delims_sub">Combined artist tags are split into separate artists. Applies at once, no rescan.</string>
     <string name="settings_library_delim_add">Add delimiter</string>

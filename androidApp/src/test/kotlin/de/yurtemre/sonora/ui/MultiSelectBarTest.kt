@@ -19,7 +19,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], application = Application::class)
+@Config(sdk = [35], application = Application::class, qualifiers = "w600dp-h891dp") // every action inline
 class MultiSelectBarTest {
     @get:Rule val compose = createComposeRule()
     private val res = ApplicationProvider.getApplicationContext<Application>().resources

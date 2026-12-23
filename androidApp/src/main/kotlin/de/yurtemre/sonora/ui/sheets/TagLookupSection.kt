@@ -81,7 +81,8 @@ internal fun TagLookupSection(
     coverChosen: Boolean,
     onApply: (MbCandidate) -> Unit,
     onCoverChosen: (ByteArray?) -> Unit,
-    onNavigateAway: () -> Unit,
+    /** Closes the editor (it may ask first), then runs the given navigation. */
+    onNavigateAway: (then: () -> Unit) -> Unit,
 ) {
     val settings = koinInject<SettingsRepository>()
     val client = koinInject<MusicBrainzClient>()
@@ -122,7 +123,7 @@ internal fun TagLookupSection(
 
         if (!lookupAllowed) {
             Note(R.string.mb_lookup_online_off)
-            TextButton(onClick = { onNavigateAway(); openSettings() }) {
+            TextButton(onClick = { onNavigateAway(openSettings) }) {
                 Text(stringResource(R.string.mb_lookup_open_settings))
             }
         } else {
@@ -162,7 +163,7 @@ internal fun TagLookupSection(
             }
             if (!coverAllowed) {
                 Note(R.string.mb_cover_online_off)
-                TextButton(onClick = { onNavigateAway(); openSettings() }) {
+                TextButton(onClick = { onNavigateAway(openSettings) }) {
                     Text(stringResource(R.string.mb_lookup_open_settings))
                 }
             } else {
