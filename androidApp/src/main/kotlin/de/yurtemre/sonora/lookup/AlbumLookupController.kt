@@ -27,7 +27,7 @@ import java.util.UUID
 
 /**
  * The batch album lookup's app side (D-118): starts and stops the run the owner asked for, and holds the live run and
- * review list for the screens (the worker publishes each saved step here, like `BatchLyricsFetcher`'s progress). The
+ * review list for the screens (the worker publishes each saved step here, like `BatchLyricsController`'s). The
  * source of truth is the [AlbumReviewStore]; these flows only mirror it.
  */
 class AlbumLookupController(

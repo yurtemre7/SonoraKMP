@@ -4,229 +4,115 @@ import de.yurtemre.sonora.shared.lyrics.LrclibClient
 import de.yurtemre.sonora.shared.lyrics.LrclibResult
 import de.yurtemre.sonora.shared.lyrics.LyricsQuality
 import de.yurtemre.sonora.shared.model.Song
+import de.yurtemre.sonora.shared.repo.api.Clock
 import de.yurtemre.sonora.shared.scan.FetchedLyricsStore
-import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.supervisorScope
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
-data class BatchLyricsProgress(
-    val running: Boolean = false,
-    val total: Int = 0,
-    val done: Int = 0,
-    val found: Int = 0,
-    val notFound: Int = 0,
-    val failed: Int = 0,
-    val currentTitle: String? = null,
-    val cancelled: Boolean = false,
-    val finished: Boolean = false,
-)
-
 /**
- * Fetches missing lyrics from LRCLIB via [LrclibClient] (up to [concurrency] songs in parallel, default 10)
- * and persists hits into [FetchedLyricsStore].
- * Runs in its own [CoroutineScope] so an active batch continues even if the user navigates away from Settings.
+ * Fetches missing lyrics from LRCLIB via [LrclibClient] into [FetchedLyricsStore], one song after another as LRCLIB
+ * asks, and saves the run in [runs] after every song so it can go on after a pause or a killed process (D-128).
+ * [BatchLyricsWorker] calls [run]; [BatchLyricsController] starts and stops it.
  */
 class BatchLyricsFetcher(
     private val client: LrclibClient,
     private val store: FetchedLyricsStore,
+    private val runs: LyricsRunStore,
+    private val clock: Clock,
     private val io: CoroutineDispatcher = Dispatchers.IO,
-    private val concurrency: Int = DEFAULT_CONCURRENCY,
     private val onLyricsSaved: suspend (Song) -> Unit = {},
     /** Songs whose lyrics the user removed: skipped, or a bad fetched copy would come straight back. */
     private val hiddenPaths: () -> Set<String> = { emptySet() },
 ) {
-    private val scope = CoroutineScope(SupervisorJob() + io)
-    private val _progress = MutableStateFlow(BatchLyricsProgress())
-    val progress: StateFlow<BatchLyricsProgress> = _progress.asStateFlow()
-
-    private var activeJob: Job? = null
+    private enum class Outcome { Found, NotFound, Failed, Skipped }
 
     private fun isMissing(song: Song, hidden: Set<String>): Boolean =
         song.id > 0L && !song.hasLyrics && song.filePath !in hidden && song.title.isNotBlank() && song.artist.isNotBlank() && !store.has(song.filePath)
 
-    suspend fun missingCount(songs: List<Song>): Int = withContext(io) {
+    suspend fun missing(songs: List<Song>): List<Song> = withContext(io) {
         val hidden = hiddenPaths()
-        songs.count { isMissing(it, hidden) }
+        songs.filter { isMissing(it, hidden) }
     }
 
-    @Synchronized
-    fun start(songs: List<Song>) {
-        if (activeJob?.isActive == true || _progress.value.running) return
-        _progress.value = BatchLyricsProgress(running = true)
-        activeJob = scope.launch {
-            val stateLock = Any()
-            var done = 0
-            var found = 0
-            var notFound = 0
-            var failed = 0
-            val inFlightTitles = LinkedHashMap<Long, String>()
-            val disabled = AtomicBoolean(false)
-            try {
-                val hidden = hiddenPaths()
-                val missing = songs.filter { isMissing(it, hidden) }
-                if (missing.isEmpty()) {
-                    _progress.value = BatchLyricsProgress(running = false, finished = true)
-                    return@launch
-                }
-
-                _progress.value = BatchLyricsProgress(
-                    running = true,
-                    total = missing.size,
-                    currentTitle = missing.first().title,
-                )
-
-                val nextIndex = AtomicInteger(0)
-                val workerCount = minOf(concurrency.coerceAtLeast(1), missing.size)
-
-                supervisorScope {
-                    val parentJob = coroutineContext[Job]
-                    repeat(workerCount) {
-                        launch {
-                            val myJob = coroutineContext[Job]
-                            while (!disabled.get()) {
-                                val idx = nextIndex.getAndIncrement()
-                                if (idx >= missing.size) break
-                                val song = missing[idx]
-                                synchronized(stateLock) {
-                                    inFlightTitles[song.id] = song.title
-                                    _progress.update { p ->
-                                        if (p.running) p.copy(currentTitle = inFlightTitles.values.firstOrNull() ?: song.title) else p
-                                    }
-                                }
-                                val durationSec = ((song.durationMs + 500) / 1000).toInt()
-                                var songFound = false
-                                var songNotFound = false
-                                var songFailed = false
-                                var songDisabled = false
-                                try {
-                                    when (val result = client.find(song.title, song.artist, song.album, durationSec)) {
-                                        is LrclibResult.Found -> if (LyricsQuality.isPlaceholderText(result.text)) {
-                                            songNotFound = true // an "instrumental" note is not lyrics
-                                        } else {
-                                            store.save(song.filePath, result.text)
-                                            onLyricsSaved(song)
-                                            songFound = true
-                                        }
-                                        LrclibResult.NotFound -> songNotFound = true
-                                        LrclibResult.Failed -> songFailed = true
-                                        LrclibResult.Disabled -> songDisabled = true
-                                    }
-                                } catch (e: CancellationException) {
-                                    throw e
-                                } catch (_: Throwable) {
-                                    songFailed = true
-                                }
-                                if (songDisabled) {
-                                    if (disabled.compareAndSet(false, true)) {
-                                        parentJob?.children?.forEach { child ->
-                                            if (child !== myJob) child.cancel()
-                                        }
-                                    }
-                                    break
-                                }
-                                if (disabled.get()) break
-                                synchronized(stateLock) {
-                                    inFlightTitles.remove(song.id)
-                                    if (songFound) found++
-                                    if (songNotFound) notFound++
-                                    if (songFailed) failed++
-                                    done++
-                                    if (!disabled.get()) {
-                                        _progress.value = BatchLyricsProgress(
-                                            running = true,
-                                            total = missing.size,
-                                            done = done,
-                                            found = found,
-                                            notFound = notFound,
-                                            failed = failed,
-                                            currentTitle = inFlightTitles.values.firstOrNull() ?: song.title,
-                                        )
-                                    }
-                                }
-                            }
+    /**
+     * Works through the stored run [id] from its position; [songs] is the library by song id. Returns the ended run, or
+     * a still active one with [LyricsRun.pausedUntilMs] set when LRCLIB is unavailable (the position stays on that
+     * song, so nothing is skipped), or null when the run was stopped or replaced meanwhile.
+     */
+    suspend fun run(
+        id: String,
+        songs: Map<Long, Song>,
+        onSong: (Song) -> Unit = {},
+        onProgress: (LyricsRun) -> Unit = {},
+    ): LyricsRun? = withContext(io) {
+        val queue = runs.queue()
+        val hidden = hiddenPaths()
+        var run = runs.update(id) { it.copy(pausedUntilMs = null) } ?: return@withContext null
+        while (run.position < queue.size) {
+            ensureActive()
+            val position = run.position
+            val song = songs[queue[position]]
+            val outcome = when {
+                song == null -> Outcome.Skipped
+                // Saved just before the process was killed, before the run was: count it, do not fetch it again.
+                !song.hasLyrics && store.has(song.filePath) -> saved(song)
+                !isMissing(song, hidden) -> Outcome.Skipped
+                else -> {
+                    onSong(song)
+                    when (val r = client.find(song.title, song.artist, song.album, ((song.durationMs + 500) / 1000).toInt())) {
+                        is LrclibResult.Found ->
+                            // An "instrumental" note is not lyrics.
+                            if (LyricsQuality.isPlaceholderText(r.text)) Outcome.NotFound else saved(song, r.text)
+                        LrclibResult.NotFound -> Outcome.NotFound
+                        LrclibResult.Failed -> Outcome.Failed
+                        is LrclibResult.Unavailable -> {
+                            val until = r.untilMs ?: (clock.nowMs() + SHORT_PAUSE_MS)
+                            return@withContext runs.update(id) { it.copy(pausedUntilMs = until) }
                         }
+                        LrclibResult.Disabled -> return@withContext runs.update(id) { it.copy(end = LyricsRunEnd.Disabled) }
                     }
                 }
-
-                synchronized(stateLock) {
-                    inFlightTitles.clear()
-                    if (disabled.get()) {
-                        _progress.value = BatchLyricsProgress(
-                            running = false,
-                            total = missing.size,
-                            done = done,
-                            found = found,
-                            notFound = notFound,
-                            failed = failed,
-                            currentTitle = null,
-                            cancelled = true,
-                            finished = false,
-                        )
-                    } else {
-                        _progress.value = BatchLyricsProgress(
-                            running = false,
-                            total = missing.size,
-                            done = done,
-                            found = found,
-                            notFound = notFound,
-                            failed = failed,
-                            currentTitle = null,
-                            cancelled = false,
-                            finished = true,
-                        )
-                    }
-                }
-            } catch (e: CancellationException) {
-                synchronized(stateLock) {
-                    inFlightTitles.clear()
-                    _progress.value = BatchLyricsProgress(
-                        running = false,
-                        total = _progress.value.total,
-                        done = done,
-                        found = found,
-                        notFound = notFound,
-                        failed = failed,
-                        currentTitle = null,
-                        cancelled = true,
-                        finished = false,
-                    )
-                }
-                throw e
-            } finally {
-                _progress.update { if (it.running) it.copy(running = false, currentTitle = null) else it }
             }
+            run = runs.update(id) { it.after(position, outcome) } ?: return@withContext null
+            if (!run.active) return@withContext run
+            onProgress(run)
         }
+        runs.update(id) { it.copy(end = LyricsRunEnd.Finished) }
     }
 
-    @Synchronized
-    fun cancel() {
-        val job = activeJob
-        activeJob = null
-        job?.cancel()
-        _progress.update {
-            if (it.running) it.copy(running = false, cancelled = true, currentTitle = null) else it
-        }
+    /** Stores [text] (null: already stored) and marks the song; a full disk or a database error fails this song only. */
+    private suspend fun saved(song: Song, text: String? = null): Outcome = try {
+        if (text != null) store.save(song.filePath, text)
+        onLyricsSaved(song)
+        Outcome.Found
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        Outcome.Failed
     }
 
-    fun dismissSummary() {
-        _progress.update {
-            if (!it.running && (it.finished || it.cancelled)) BatchLyricsProgress() else it
+    private fun LyricsRun.after(position: Int, outcome: Outcome): LyricsRun {
+        if (this.position != position) return this // another job of this run was here first
+        val inARow = when (outcome) {
+            Outcome.Failed -> failedInARow + 1
+            Outcome.Skipped -> failedInARow
+            else -> 0
         }
+        return copy(
+            position = position + 1,
+            found = found + if (outcome == Outcome.Found) 1 else 0,
+            notFound = notFound + if (outcome == Outcome.NotFound) 1 else 0,
+            failed = failed + if (outcome == Outcome.Failed) 1 else 0,
+            failedInARow = inARow,
+            end = if (inARow >= MAX_FAILURES_IN_A_ROW) LyricsRunEnd.Failed else null,
+        )
     }
 
     companion object {
-        const val DEFAULT_CONCURRENCY = 10
+        const val MAX_FAILURES_IN_A_ROW = 5
+        private const val SHORT_PAUSE_MS = 60_000L
     }
 }

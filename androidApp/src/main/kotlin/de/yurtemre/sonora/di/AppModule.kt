@@ -7,7 +7,10 @@ import de.yurtemre.sonora.devicesync.AndroidDeviceName
 import de.yurtemre.sonora.files.FileService
 import de.yurtemre.sonora.lookup.AlbumBatchApplier
 import de.yurtemre.sonora.lookup.AlbumLookupController
+import de.yurtemre.sonora.lyrics.BatchLyricsController
 import de.yurtemre.sonora.lyrics.BatchLyricsFetcher
+import de.yurtemre.sonora.lyrics.LyricsRunStore
+import de.yurtemre.sonora.lyrics.WorkManagerLyricsJob
 import de.yurtemre.sonora.devicesync.AndroidReceiverLibrary
 import de.yurtemre.sonora.devicesync.AndroidReceiverStorage
 import de.yurtemre.sonora.devicesync.AndroidReplacedFileDeleter
@@ -81,17 +84,21 @@ val appModule = module {
     // Folder file actions (rename, delete to the app trash); rules in commonMain `FileActions`.
     single { FileService(androidContext(), get(), get(), get(), get()) }
 
-    // Batch lyrics fetcher (LRCLIB): survives leaving Settings while a run is active.
+    // Lyrics download for the whole library (LRCLIB, D-128): the stored run goes on in BatchLyricsWorker.
+    single { LyricsRunStore(File(androidContext().filesDir, LyricsRunStore.DIR)) }
     single {
         val songDao = get<SongDao>()
         val hiddenLyrics = get<de.yurtemre.sonora.shared.scan.HiddenLyricsStore>()
         BatchLyricsFetcher(
             client = get(),
             store = get(),
+            runs = get(),
+            clock = get(),
             hiddenPaths = hiddenLyrics::all,
             onLyricsSaved = { song -> songDao.updateHasLyrics(listOf(song.id), true) },
         )
     }
+    single { BatchLyricsController(get(), get(), get(), WorkManagerLyricsJob(androidContext()), get()) }
 
     // Batch album lookup (D-118): live run and review list for the screens, fed by AlbumLookupWorker.
     single { AlbumLookupController(androidContext(), get(), get()) }

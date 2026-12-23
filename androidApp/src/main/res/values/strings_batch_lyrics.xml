@@ -6,11 +6,21 @@
     <string name="batch_lyrics_online_off">Turn on Online features › Lyrics to fetch from LRCLIB</string>
     <string name="batch_lyrics_all_present">All songs already have lyrics</string>
     <string name="batch_lyrics_progress">%1$d / %2$d · %3$d found</string>
-    <string name="batch_lyrics_progress_with_title">%1$d / %2$d · %3$d found\n%4$s</string>
     <string name="batch_lyrics_summary">Found %1$d, %2$d not found</string>
     <string name="batch_lyrics_summary_with_failed">Found %1$d, %2$d not found, %3$d failed</string>
-    <string name="batch_lyrics_summary_cancelled">Stopped · Found %1$d, %2$d not found</string>
-    <string name="batch_lyrics_summary_cancelled_with_failed">Stopped · Found %1$d, %2$d not found, %3$d failed</string>
+    <string name="batch_lyrics_summary_stopped">Stopped · %1$s</string>
+    <string name="batch_lyrics_summary_disabled">Stopped because an online switch is off · %1$s</string>
+    <string name="batch_lyrics_summary_errors">Stopped after several errors in a row, try again later · %1$s</string>
+    <string name="batch_lyrics_paused_title">Lyrics download paused</string>
+    <string name="batch_lyrics_paused">LRCLIB isn’t available right now. The download goes on by itself around %1$s.</string>
+    <string name="batch_lyrics_waiting_wifi">Waiting for Wi-Fi</string>
+    <string name="batch_lyrics_waiting_network">Waiting for a connection</string>
+    <string name="batch_lyrics_use_mobile_data">Use mobile data</string>
+    <string name="batch_lyrics_notifications_off">Notifications are off, so the progress only shows here.</string>
+    <string name="batch_lyrics_notif_finished">Lyrics download finished</string>
+    <string name="batch_lyrics_notif_stopped">Lyrics download stopped</string>
+    <string name="batch_lyrics_channel_name">Lyrics download</string>
+    <string name="batch_lyrics_channel_description">Progress while missing lyrics are fetched from LRCLIB</string>
     <string name="batch_lyrics_confirm_title">Fetch missing lyrics?</string>
     <string name="batch_lyrics_confirm_action">Fetch</string>
     <plurals name="batch_lyrics_missing_count">
@@ -18,7 +28,7 @@
         <item quantity="other">%1$d songs without lyrics (LRCLIB)</item>
     </plurals>
     <plurals name="batch_lyrics_confirm_message">
-        <item quantity="one">Title, artist, album and duration of %1$d song will be sent to lrclib.net (about 1 song/sec) and saved in app-private storage.</item>
-        <item quantity="other">Title, artist, album and duration of %1$d songs will be sent to lrclib.net (about 1 song/sec) and saved in app-private storage.</item>
+        <item quantity="one">Title, artist, album and duration of %1$d song will be sent to lrclib.net, at most about 1 song per second. Found lyrics are saved in app-private storage. The download uses Wi-Fi and goes on when you leave the app.</item>
+        <item quantity="other">Title, artist, album and duration of %1$d songs will be sent to lrclib.net, at most about 1 song per second. Found lyrics are saved in app-private storage. The download uses Wi-Fi and goes on when you leave the app.</item>
     </plurals>
 </resources>

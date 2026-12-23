@@ -5,7 +5,10 @@
     <string name="lyrics_get_online_off">オンライン歌詞はオフです。設定でオンライン機能と歌詞をオンにすると、LRCLIBから歌詞を取得できます。</string>
     <string name="lyrics_get_open_settings">オンライン機能を開く</string>
     <string name="lyrics_get_not_found">LRCLIBにこの曲の歌詞はありません。</string>
-    <string name="lyrics_get_failed">LRCLIBに接続できませんでした。後でもう一度お試しください。</string>
+    <string name="lyrics_get_failed">LRCLIBから正しい応答がありませんでした。後でもう一度お試しください。</string>
+    <string name="lyrics_get_unreachable">LRCLIBに接続できませんでした。後でもう一度お試しください。</string>
+    <string name="lyrics_get_paused">現在LRCLIBを利用できません。%1$sごろに再開します。「今すぐ試す」で先に試せます。</string>
+    <string name="lyrics_try_now">今すぐ試す</string>
     <string name="lyrics_get_privacy_note">この曲のタイトル、アーティスト、アルバム、長さをlrclib.netに送信します。</string>
     <string name="lyrics_credit_lrclib">歌詞の提供元: LRCLIB</string>
 </resources>

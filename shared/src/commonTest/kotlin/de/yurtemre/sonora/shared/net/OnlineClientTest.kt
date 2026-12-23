@@ -4,22 +4,19 @@ import de.yurtemre.sonora.shared.model.AppSettings
 import de.yurtemre.sonora.shared.repo.api.Clock
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
-import io.ktor.client.engine.mock.MockEngineConfig
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.test.runTest
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class OnlineClientTest {
@@ -104,50 +101,17 @@ class OnlineClientTest {
         assertTrue(seen[2].atMs - seen[1].atMs >= 1_000)
     }
 
-    @Test fun lrclibAllowsTenConcurrentRequestsAtATime() = runTest {
-        val gate = CompletableDeferred<Unit>()
-        val allTenInFlight = CompletableDeferred<Unit>()
-        val countLock = Mutex()
-        var inFlight = 0
-        var maxObserved = 0
-        val settings = AppSettings(onlineFeaturesEnabled = true)
-            .let { it.copy(onlineFeatureFlags = it.onlineFeatureFlags + (OnlineFeature.Lyrics to true)) }
-        val config = MockEngineConfig().apply {
-            dispatcher = StandardTestDispatcher(testScheduler)
-            addHandler { req ->
-                val cur = countLock.withLock {
-                    inFlight++
-                    if (inFlight > maxObserved) maxObserved = inFlight
-                    inFlight
-                }
-                if (cur == OnlineClient.LRCLIB_MAX_CONCURRENCY) allTenInFlight.complete(Unit)
-                gate.await()
-                countLock.withLock { inFlight-- }
-                respond("ok-${req.url.encodedQuery}", HttpStatusCode.OK)
-            }
-        }
-        val http = HttpClient(MockEngine(config))
-        try {
-            val online = OnlineClient(
-                http = http,
-                gate = OnlineGate { settings.allowsOnline(it) },
-                clock = clock,
-                versionName = "1.2.3+1",
-                delayFn = { ms -> now += ms },
-            )
-            val jobs = (1..15).map { i ->
-                async { online.get(OnlineFeature.Lyrics, "https://lrclib.net/api/get?n=$i") }
-            }
-            allTenInFlight.await()
-            testScheduler.advanceUntilIdle()
-            assertEquals(10, countLock.withLock { inFlight })
-            assertEquals(10, countLock.withLock { maxObserved })
-            gate.complete(Unit)
-            jobs.forEach { assertEquals(200, it.await().status) }
-            assertEquals(10, countLock.withLock { maxObserved })
-        } finally {
-            http.close()
-        }
+    /** LRCLIB asks for one request after another and allows about 90 a minute to an app that names itself. */
+    @Test fun lrclibRequestsStayBelowNinetyAMinute() = runTest {
+        val c = client()
+        (1..100).map { i -> async { c.get(OnlineFeature.Lyrics, "https://lrclib.net/api/get?n=$i") } }.awaitAll()
+        assertEquals(100, seen.size)
+        val busiestMinute = seen.maxOf { first -> seen.count { it.atMs >= first.atMs && it.atMs < first.atMs + 60_000 } }
+        assertTrue(busiestMinute in 60..85, "sent $busiestMinute in one minute")
+    }
+
+    @Test fun lrclibSendsOneRequestAtATime() {
+        assertEquals(1, OnlineClient.DEFAULT_HOST_POLICIES.getValue("lrclib.net").maxConcurrency)
     }
 
     @Test fun musicBrainzAndCoverArtArchiveShareOneBudget() = runTest {
@@ -203,6 +167,41 @@ class OnlineClientTest {
         assertEquals(3, seen.size)
         now += RetryPolicy().pauseAfterFailureMs + 1
         assertEquals(429, c.get(OnlineFeature.Lyrics, "https://lrclib.net/api/get?later").status) // queue still 429, but it was sent
+    }
+
+    @Test fun resumeLiftsAPauseAfterFailures() = runTest {
+        repeat(3) { statuses += HttpStatusCode.ServiceUnavailable to noHeaders }
+        val c = client(retry = RetryPolicy(maxAttempts = 3))
+        c.get(OnlineFeature.Lyrics, "https://lrclib.net/api/get")
+        assertEquals(now + RetryPolicy().pauseAfterFailureMs, c.pausedUntilMs("lrclib.net"))
+        c.resume("lrclib.net")
+        assertNull(c.pausedUntilMs("lrclib.net"))
+        assertEquals(200, c.get(OnlineFeature.Lyrics, "https://lrclib.net/api/get").status)
+    }
+
+    @Test fun resumeNeverCutsAWaitTheServerAskedFor() = runTest {
+        statuses += HttpStatusCode.TooManyRequests to listOf("Retry-After" to "600")
+        val c = client()
+        c.get(OnlineFeature.Lyrics, "https://lrclib.net/api/get")
+        val asked = now + 600_000
+        c.resume("lrclib.net")
+        assertEquals(asked, c.pausedUntilMs("lrclib.net"))
+        assertFailsWith<OnlineHostPausedException> { c.get(OnlineFeature.Lyrics, "https://lrclib.net/api/get") }
+        assertEquals(1, seen.size)
+    }
+
+    @Test fun aServerWaitLongerThanThePauseIsKept() = runTest {
+        statuses += HttpStatusCode.TooManyRequests to listOf("Retry-After" to "86400")
+        val c = client()
+        c.get(OnlineFeature.Lyrics, "https://lrclib.net/api/get")
+        assertEquals(now + 86_400_000, c.pausedUntilMs("lrclib.net"))
+    }
+
+    @Test fun aHostThatNeverFailedIsNotPaused() = runTest {
+        val c = client()
+        assertNull(c.pausedUntilMs("lrclib.net"))
+        c.resume("lrclib.net")
+        assertNull(c.pausedUntilMs("lrclib.net"))
     }
 
     @Test fun cacheHitAvoidsTheRequestUntilTheTtlExpires() = runTest {
