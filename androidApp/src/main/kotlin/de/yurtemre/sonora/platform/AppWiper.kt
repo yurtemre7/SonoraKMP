@@ -70,6 +70,8 @@ class AppWiper(
             AlarmScheduler.wipe(app) // alarms file + the armed system alarm
             File(app.filesDir, "playlist_covers").deleteRecursively()
             File(app.filesDir, "embedded_art").deleteRecursively()
+            // What Device sync remembers of each sender holds notes and diary rows, and would keep wiped data from coming back.
+            File(app.filesDir, "device_sync/peers").deleteRecursively()
             // Lyrics kept in the app: fetched LRCLIB copies, hidden-lyrics marks and the has_lyrics facts cache.
             File(app.filesDir, LyricsFiles.FETCHED_DIR).deleteRecursively()
             File(app.filesDir, LyricsFiles.HIDDEN).delete()

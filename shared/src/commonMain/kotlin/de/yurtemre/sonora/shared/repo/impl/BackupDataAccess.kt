@@ -8,13 +8,25 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
+import de.yurtemre.sonora.shared.backup.BackupCue
+import de.yurtemre.sonora.shared.backup.BackupNote
+import de.yurtemre.sonora.shared.backup.BackupPlay
+import de.yurtemre.sonora.shared.backup.BackupSmartPlaylist
+import de.yurtemre.sonora.shared.backup.BackupUserData
+import de.yurtemre.sonora.shared.backup.NoteKey
+import de.yurtemre.sonora.shared.backup.PlayKey
 import de.yurtemre.sonora.shared.backup.RestorePlan
 import de.yurtemre.sonora.shared.backup.RestoreState
 import de.yurtemre.sonora.shared.backup.SettingValue
 import de.yurtemre.sonora.shared.db.FavoriteAlbumEntity
 import de.yurtemre.sonora.shared.db.FavoriteArtistEntity
 import de.yurtemre.sonora.shared.db.FavoriteSongEntity
+import de.yurtemre.sonora.shared.db.LinerNoteEntity
+import de.yurtemre.sonora.shared.db.PlayEventEntity
 import de.yurtemre.sonora.shared.db.PlaylistStatsEntity
+import de.yurtemre.sonora.shared.db.SmartPlaylistEntity
+import de.yurtemre.sonora.shared.db.SongCueEntity
+import de.yurtemre.sonora.shared.db.SongRatingEntity
 import de.yurtemre.sonora.shared.db.SongStatsEntity
 import de.yurtemre.sonora.shared.db.SonoraDatabase
 import de.yurtemre.sonora.shared.db.StatsSummaryEntity
@@ -23,6 +35,9 @@ import de.yurtemre.sonora.shared.db.buildPlaylists
 import de.yurtemre.sonora.shared.db.toEntity
 import de.yurtemre.sonora.shared.db.toEntryEntities
 import de.yurtemre.sonora.shared.db.toModel
+import de.yurtemre.sonora.shared.library.cue.CueSource
+import de.yurtemre.sonora.shared.library.cue.CueVirtualSongs
+import de.yurtemre.sonora.shared.lyrics.LyricsOffset
 import de.yurtemre.sonora.shared.model.Playlist
 import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.shared.repo.api.Clock
@@ -46,9 +61,44 @@ internal class BackupDataAccess(
 
     // ── Reads ───────────────────────────────────────────────────────────────
 
+    /** Every file plus every CUE track (shown or not), hidden songs included. CUE tracks carry [CueVirtualSongs.backupPath]. */
     suspend fun library(): List<Song> {
         val favs = favDao.getSongs().associateBy { it.songId }
-        return songDao.getAll().map { it.toModel(favs[it.id]) }
+        val files = songDao.getAll().map { it.toModel(favs[it.id]) }
+        val byPath = files.associateBy { it.filePath }
+        val tracks = db.cueTrackDao().getAll().mapNotNull { row ->
+            val track = byPath[row.filePath]?.let { CueVirtualSongs.toSong(it, row) } ?: return@mapNotNull null
+            val fav = favs[track.id]
+            track.copy(
+                filePath = CueVirtualSongs.backupPath(row.filePath, row.trackNo),
+                isFavorite = fav != null, favoriteDateMs = fav?.favoritedAtMs,
+            )
+        }
+        return files + tracks
+    }
+
+    /** BAK-07, keyed by library song ids; suggested cues are left out (they are computed again from the diary). */
+    suspend fun userData(prefs: Preferences): BackupUserData {
+        val idByPath = songDao.getAll().associate { it.filePath to it.id }
+        return BackupUserData(
+            ratings = db.ratingDao().getAll().associate { it.songId to it.rating },
+            smartPlaylists = db.smartPlaylistDao().getAll()
+                .associate { it.id to BackupSmartPlaylist(it.name, it.matchAll, it.rulesJson, it.createdAtMs) },
+            cues = db.cueDao().getAll().mapNotNull { c ->
+                when (CueSource.fromStorage(c.source)) {
+                    CueSource.User -> c.songId to BackupCue(c.startMs, c.endMs)
+                    CueSource.Dismissed -> c.songId to BackupCue(c.startMs, c.endMs, dismissed = true)
+                    CueSource.Suggested -> null
+                }
+            }.toMap(),
+            notes = db.linerNoteDao().getAll().associate { NoteKey(it.songId, it.createdAt) to BackupNote(it.positionMs, it.text) },
+            lyricsOffsets = LyricsOffset.parseMap(prefs[SettingsKeys.LYRICS_OFFSETS])
+                .mapNotNull { (path, ms) -> idByPath[path]?.let { it to ms } }.toMap(),
+            hiddenSongs = prefs[SettingsKeys.HIDDEN_SONG_PATHS].orEmpty().mapNotNullTo(LinkedHashSet()) { idByPath[it] },
+            plays = db.playEventDao().getAll().associate {
+                PlayKey(it.songId, it.startedAtMs) to BackupPlay(it.endedAtMs, it.playedMs, it.endPositionMs, it.reason)
+            },
+        )
     }
 
     suspend fun playlists(): List<Playlist> =
@@ -61,7 +111,7 @@ internal class BackupDataAccess(
     suspend fun restoreState(prefs: Preferences): RestoreState = RestoreState(
         library = library(), playlists = playlists(),
         favoriteAlbums = favoriteAlbums(), favoriteArtists = favoriteArtists(),
-        settings = storedSettings(prefs),
+        settings = storedSettings(prefs), userData = userData(prefs),
     )
 
     suspend fun readPrefs(): Preferences {
@@ -96,8 +146,20 @@ internal class BackupDataAccess(
     }
 
     suspend fun applySettings(plan: RestorePlan) {
-        if (plan.settingWrites.isEmpty() && plan.settingRemovals.isEmpty()) return
+        val offsets = plan.userData.lyricsOffsets
+        val hidden = plan.userData.hiddenSongs
+        if (plan.settingWrites.isEmpty() && plan.settingRemovals.isEmpty() && offsets.isEmpty() && hidden.isEmpty()) return
+        val pathById = if (offsets.isEmpty() && hidden.isEmpty()) emptyMap() else songDao.getAll().associate { it.id to it.filePath }
         settings.edit { m ->
+            if (offsets.isNotEmpty()) {
+                val current = LyricsOffset.parseMap(m[SettingsKeys.LYRICS_OFFSETS])
+                val added = offsets.mapNotNull { (id, ms) -> pathById[id]?.let { it to ms } }.toMap()
+                // The store keeps the newest entries when it is full, so this device's own go last.
+                m[SettingsKeys.LYRICS_OFFSETS] = LyricsOffset.serializeMap(added + (current - added.keys))
+            }
+            if (hidden.isNotEmpty()) {
+                m[SettingsKeys.HIDDEN_SONG_PATHS] = m[SettingsKeys.HIDDEN_SONG_PATHS].orEmpty() + hidden.mapNotNull { pathById[it] }
+            }
             for (k in plan.settingRemovals) {
                 m.asMap().keys.filter { it.name == k }.forEach { m.remove(it) }
             }
@@ -119,11 +181,13 @@ internal class BackupDataAccess(
     suspend fun applyDb(plan: RestorePlan) = db.useWriterConnection { c ->
         c.immediateTransaction {
             val pathById = songDao.getAll().associate { it.id to it.filePath }
+            // Favorites, ratings, cues and notes of a CUE track store the path of its file, as the app does.
+            val ownerPath = pathById + db.cueTrackDao().getAll().associate { it.virtualId to it.filePath }
             plan.favoriteAlbums?.let { m -> favDao.upsertAlbums(m.map { FavoriteAlbumEntity(it.key, it.value) }) }
             plan.favoriteArtists?.let { m -> favDao.upsertArtists(m.map { FavoriteArtistEntity(it.key, it.value) }) }
             if (plan.newFavoriteSongs.isNotEmpty()) {
                 favDao.upsertSongs(plan.newFavoriteSongs.mapNotNull { (id, date) ->
-                    pathById[id]?.let { FavoriteSongEntity(id, it, date) }
+                    ownerPath[id]?.let { FavoriteSongEntity(id, it, date) }
                 })
             }
             plan.playlists?.let { list ->
@@ -152,6 +216,33 @@ internal class BackupDataAccess(
                     shuffleSessionStarts = s.shuffleSessions,
                 ))
             }
+            applyUserData(plan.userData, ownerPath)
+        }
+    }
+
+    /** Inside the caller's transaction. */
+    private suspend fun applyUserData(u: BackupUserData, pathById: Map<Long, String>) {
+        db.ratingDao().upsertAll(u.ratings.mapNotNull { (id, r) -> pathById[id]?.let { SongRatingEntity(id, it, r) } })
+        db.cueDao().upsertAll(u.cues.mapNotNull { (id, c) ->
+            pathById[id]?.let { SongCueEntity(id, it, c.startMs, c.endMs, BackupUserData.cueSource(c).storage) }
+        })
+        if (u.notes.isNotEmpty()) {
+            val rowIds = db.linerNoteDao().getAll().associate { NoteKey(it.songId, it.createdAt) to it.id }
+            db.linerNoteDao().upsertAll(u.notes.mapNotNull { (k, n) ->
+                pathById[k.songId]?.let { LinerNoteEntity(rowIds[k] ?: 0, k.songId, it, n.positionMs, n.text, k.createdAtMs) }
+            })
+        }
+        val smartDao = db.smartPlaylistDao()
+        for ((id, p) in u.smartPlaylists) {
+            val position = smartDao.get(id)?.position ?: (smartDao.maxPosition() + 1)
+            smartDao.upsert(SmartPlaylistEntity(id, p.name, p.matchAll, p.rulesJson, p.createdAtMs, position))
+        }
+        if (u.plays.isNotEmpty()) {
+            // A play is a fact: one already in the diary is left as it is, never doubled.
+            val known = db.playEventDao().getAll().mapTo(HashSet()) { PlayKey(it.songId, it.startedAtMs) }
+            db.playEventDao().insertAll(u.plays.entries.filter { it.key !in known }.sortedBy { it.key.startedAtMs }.map { (k, p) ->
+                PlayEventEntity(0, k.songId, k.startedAtMs, p.endedAtMs, p.playedMs, p.endPositionMs, p.reason)
+            })
         }
     }
 

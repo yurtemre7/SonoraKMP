@@ -20,7 +20,7 @@
     <string name="settings_perm_devicesync_body">Device sync finds your other phone on the same Wi-Fi (Wi-Fi multicast; on Android 17 and later it asks for local network access) and copies files directly between the two phones, encrypted with the code you enter. A data sync foreground service keeps the transfer running in the background and shows its progress.</string>
     <string name="settings_devicesync_title">Device sync</string>
     <string name="settings_devicesync_subtitle">Copy music and data to another phone on the same Wi-Fi</string>
-    <string name="devicesync_intro">Copy music, playlists, favorites, settings and stats from one phone to another. Both phones need SonoraKMP and the same Wi-Fi. It works one way: the receiving phone gets what the sending phone has.</string>
+    <string name="devicesync_intro">Copy music, playlists, favorites, ratings, notes, settings, stats and your listening diary from one phone to another. Both phones need SonoraKMP and the same Wi-Fi. It works one way: the receiving phone gets what the sending phone has.</string>
     <string name="devicesync_send_title">Send from this phone</string>
     <string name="devicesync_send_body">Show a code that the other phone enters</string>
     <string name="devicesync_receive_title">Receive on this phone</string>

@@ -19,7 +19,7 @@
     <string name="settings_perm_devicesync_body">Cihaz eşitleme, aynı Wi-Fi\'daki diğer telefonunu bulur (Wi-Fi multicast; Android 17 ve sonrasında yerel ağ erişimi ister) ve dosyaları iki telefon arasında, girdiğin kodla şifreleyerek doğrudan kopyalar. Veri eşitleme ön plan hizmeti, aktarımı arka planda sürdürür ve ilerlemeyi gösterir.</string>
     <string name="settings_devicesync_title">Cihaz eşitleme</string>
     <string name="settings_devicesync_subtitle">Müzik ve verileri aynı Wi-Fi\'daki başka telefona kopyala</string>
-    <string name="devicesync_intro">Müziği, çalma listelerini, favorileri, ayarları ve istatistikleri bir telefondan diğerine kopyala. İki telefonda da SonoraKMP ve aynı Wi-Fi gerekir. Tek yönlü çalışır: alan telefon, gönderen telefondakini alır.</string>
+    <string name="devicesync_intro">Müziği, çalma listelerini, favorileri, puanları, notları, ayarları, istatistikleri ve dinleme günlüğünü bir telefondan diğerine kopyala. İki telefonda da SonoraKMP ve aynı Wi-Fi gerekir. Tek yönlü çalışır: alan telefon, gönderen telefondakini alır.</string>
     <string name="devicesync_send_title">Bu telefondan gönder</string>
     <string name="devicesync_send_body">Diğer telefonun gireceği kodu göster</string>
     <string name="devicesync_receive_title">Bu telefona al</string>

@@ -19,7 +19,7 @@
     <string name="settings_perm_devicesync_body">デバイス同期は、同じWi-Fi上の別のスマートフォンを見つけ（Wi-Fiマルチキャスト。Android 17以降はローカルネットワークへのアクセスを求めます）、入力したコードで暗号化して2台の間で直接ファイルをコピーします。データ同期用のフォアグラウンドサービスで、バックグラウンドでも転送を続け、進行状況を表示します。</string>
     <string name="settings_devicesync_title">デバイス同期</string>
     <string name="settings_devicesync_subtitle">同じWi-Fiの別のスマートフォンに音楽とデータをコピー</string>
-    <string name="devicesync_intro">音楽、プレイリスト、お気に入り、設定、再生統計を別のスマートフォンにコピーします。両方のスマートフォンにSonoraKMPが入っていて、同じWi-Fiにつながっている必要があります。コピーは一方向で、受信側に送信側の内容が届きます。</string>
+    <string name="devicesync_intro">音楽、プレイリスト、お気に入り、評価、ノート、設定、再生統計、リスニング日記を別のスマートフォンにコピーします。両方のスマートフォンにSonoraKMPが入っていて、同じWi-Fiにつながっている必要があります。コピーは一方向で、受信側に送信側の内容が届きます。</string>
     <string name="devicesync_send_title">このスマートフォンから送信</string>
     <string name="devicesync_send_body">相手のスマートフォンで入力するコードを表示します</string>
     <string name="devicesync_receive_title">このスマートフォンで受信</string>

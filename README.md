@@ -76,7 +76,8 @@ components. See [docs/DESIGN.md](docs/DESIGN.md).
   decoder plays a song.
 
 **Yours**
-- Backup and restore to a JSON file (compatible with Flutter Sonora backups)
+- Backup and restore to a JSON file, including ratings, smart playlists, cue points, liner notes and the listening
+  diary (compatible with Flutter Sonora backups)
 - Device sync: send songs, lyrics, covers, playlists, favorites, settings and
   stats to another phone on the same Wi-Fi with a 6-digit code or a QR code (one way, encrypted)
 - Mixtape: gift one playlist to another phone with *Send as mixtape* in the playlist menu. It uses the same

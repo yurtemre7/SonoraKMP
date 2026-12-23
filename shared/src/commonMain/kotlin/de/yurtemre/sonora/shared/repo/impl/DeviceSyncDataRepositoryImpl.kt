@@ -5,8 +5,12 @@ import androidx.room.useWriterConnection
 import de.yurtemre.sonora.shared.backup.BackupCodec
 import de.yurtemre.sonora.shared.backup.BackupDocument
 import de.yurtemre.sonora.shared.backup.BackupError
+import de.yurtemre.sonora.shared.backup.BackupPlay
+import de.yurtemre.sonora.shared.backup.BackupUserData
+import de.yurtemre.sonora.shared.backup.PlayKey
 import de.yurtemre.sonora.shared.backup.RestorePlanner
 import de.yurtemre.sonora.shared.backup.SettingsWhitelist
+import de.yurtemre.sonora.shared.backup.SongMatcher
 import de.yurtemre.sonora.shared.db.SonoraDatabase
 import de.yurtemre.sonora.shared.devicesync.DeviceSyncSettings
 import de.yurtemre.sonora.shared.devicesync.StatsDelta
@@ -59,7 +63,8 @@ class DeviceSyncDataRepositoryImpl(
 
     override suspend fun exportBundle(): SyncBundle {
         val library = data.library()
-        val stored = data.storedSettings(data.readPrefs()).filterKeys { !DeviceSyncSettings.isExcluded(it) }
+        val prefs = data.readPrefs()
+        val stored = data.storedSettings(prefs).filterKeys { !DeviceSyncSettings.isExcluded(it) }
         val snapshot = stats.snapshot.first()
         val doc = if (library.isEmpty()) {
             BackupDocument(createdAtMs = clock.nowMs(), appVersion = appVersion, songs = emptyMap(),
@@ -70,6 +75,7 @@ class DeviceSyncDataRepositoryImpl(
                 library = library, playlists = data.playlists(),
                 favoriteAlbums = data.favoriteAlbums(), favoriteArtists = data.favoriteArtists(),
                 stats = snapshot, storedSettings = stored, appVersion = appVersion, nowMs = clock.nowMs(),
+                userData = data.userData(prefs).let { it.copy(plays = it.plays.newest(MAX_PLAYS)) },
             ).copy(stats = null)
         }
         val pathById = library.associate { it.id to it.filePath }
@@ -86,20 +92,27 @@ class DeviceSyncDataRepositoryImpl(
         return applyLock.withLock {
             stats.pauseRecording()
             try {
-                apply(doc, bundle.stats, files.filesPath("$PEERS_DIR/$senderDeviceId.json"))
+                apply(doc, bundle.stats, files.filesPath("$PEERS_DIR/$senderDeviceId"))
             } finally {
                 stats.resumeRecording()
             }
         }
     }
 
-    private suspend fun apply(doc: BackupDocument, senderStats: SyncStats, baselinePath: String): DeviceSyncApplyResult {
+    private suspend fun apply(doc: BackupDocument, senderStats: SyncStats, peerPath: String): DeviceSyncApplyResult {
+        val baselinePath = "$peerPath.json"
+        val receivedPath = "$peerPath.data.json"
         val prefsBefore = data.readPrefs()
         val state = data.restoreState(prefsBefore)
         val libraryEmpty = state.library.isEmpty()
         // Empty library: settings only; stats and the baseline wait for a sync that can map songs.
         val source = if (libraryEmpty) BackupDocument(doc.createdAtMs, doc.appVersion, emptyMap(), doc.settings, doc.hasSettings) else doc
-        val raw = RestorePlanner.plan(source, state, clock.nowMs(), requireMatches = false)
+        val idByPath = SongMatcher.match(source.songs.values, state.library).entries
+            .associate { (ref, id) -> source.songs.getValue(ref).path to id }
+        val raw = RestorePlanner.plan(
+            source, state, clock.nowMs(), requireMatches = false,
+            lastReceived = readReceived(receivedPath, idByPath),
+        )
         val plan = raw.copy(
             settingWrites = raw.settingWrites.filterKeys { !DeviceSyncSettings.isExcluded(it) },
             settingRemovals = raw.settingRemovals.filterNot(DeviceSyncSettings::isExcluded).toSet(),
@@ -120,6 +133,8 @@ class DeviceSyncDataRepositoryImpl(
         var listens = 0
         if (!libraryEmpty) {
             try {
+                // An older sender has no such sections: what it sent before the downgrade stays remembered.
+                if (!doc.userData.isEmpty) writeReceived(receivedPath, doc, plan.idMap.keys)
                 val baseline = readBaseline(baselinePath)
                 val diff = StatsDelta.difference(senderStats, baseline)
                 val pathToId = plan.idMap.mapNotNull { (ref, id) -> doc.songs[ref]?.let { it.path to id } }.toMap()
@@ -150,6 +165,25 @@ class DeviceSyncDataRepositoryImpl(
     private suspend fun readBaseline(path: String): SyncStats? =
         if (!files.exists(path)) null
         else runCatching { json.decodeFromString(SyncStats.serializer(), files.readText(path)) }.getOrNull()
+
+    /**
+     * The user data this sender sent last time, for the songs that matched here, as a backup document without any other
+     * section. Read back through the sender's song paths ([idByPath]: sender path → song here), like the stats baseline,
+     * so it survives a rescan on either phone. Missing or unreadable = none.
+     */
+    private suspend fun readReceived(path: String, idByPath: Map<String, Long>): BackupUserData {
+        if (!files.exists(path)) return BackupUserData()
+        val doc = runCatching { BackupCodec.parse(files.readText(path)) }.getOrNull() ?: return BackupUserData()
+        return doc.userData.remap { ref -> doc.songs[ref]?.let { idByPath[it.path] } }
+    }
+
+    private suspend fun writeReceived(path: String, doc: BackupDocument, matched: Set<Long>) {
+        val data = doc.userData.remap { id -> id.takeIf { it in matched } }
+        files.writeText(path, BackupCodec.encode(BackupDocument(
+            createdAtMs = doc.createdAtMs, appVersion = doc.appVersion,
+            songs = doc.songs.filterKeys(data.songIds::contains), settings = emptyMap(), userData = data,
+        )))
+    }
 
     override suspend fun relinkReplaced(oldToNew: Map<Long, Long>) {
         if (oldToNew.isEmpty()) return
@@ -189,6 +223,13 @@ class DeviceSyncDataRepositoryImpl(
         const val DB_CHUNK = 500
         const val DEVICE_ID_FILE = "device_sync/device_id"
         const val PEERS_DIR = "device_sync/peers"
+
+        /** Newest diary rows sent (about 15 MB of JSON), so a huge diary never pushes the manifest over its size cap. */
+        const val MAX_PLAYS = 200_000
+
+        fun Map<PlayKey, BackupPlay>.newest(max: Int): Map<PlayKey, BackupPlay> =
+            if (size <= max) this else entries.sortedByDescending { it.key.startedAtMs }.take(max).associate { it.toPair() }
+
         val ID_PATTERN = Regex("[A-Za-z0-9-]{1,64}")
         val json = Json { ignoreUnknownKeys = true }
 

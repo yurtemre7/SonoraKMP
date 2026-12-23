@@ -58,7 +58,7 @@
     <string name="settings_playback_subtitle">Ses dengeleme, kulaklık, uyku sayacı</string>
     <string name="settings_privacy_title">Gizlilik ve izinler</string>
     <string name="settings_backup_title">Yedekle ve geri yükle</string>
-    <string name="settings_backup_subtitle">Listeleri, favorileri, istatistikleri ve ayarları kaydet ya da geri yükle</string>
+    <string name="settings_backup_subtitle">Listeleri, puanları, notları, istatistikleri ve ayarları kaydet ya da geri yükle</string>
     <string name="settings_updates_title">Güncellemeler</string>
     <string name="settings_updates_subtitle">Yeni sürümü denetle, kanal seç</string>
     <string name="settings_info_title">Bilgi ve destek</string>
@@ -195,7 +195,7 @@
     <string name="settings_backup_import_body">Geri yüklemek için bir yedek dosyası seç</string>
     <string name="settings_backup_contents_title">Neler var?</string>
     <string name="settings_backup_confirm_title">Bu yedek yüklensin mi?</string>
-    <string name="settings_backup_confirm_body">Yedekteki ayarlar şimdikilerin yerine geçer. Listeler birleştirilir, favoriler eklenir, dinleme istatistikleri değişir. Kitaplığında olmayan şarkılar atlanır.</string>
+    <string name="settings_backup_confirm_body">Yedekteki ayarlar ve dinleme istatistikleri şimdikilerin yerine geçer. Listeler, favoriler, puanlar, kesim noktaları, notlar ve dinleme günlüğü birleştirilir: ikisinde de olanlarda yedekteki kullanılır, yalnızca bu telefonda olanlar kalır. Kitaplığında olmayan şarkılar atlanır.</string>
     <string name="settings_backup_exporting">Yedek kaydediliyor…</string>
     <string name="settings_backup_restoring">Yedek geri yükleniyor…</string>
     <string name="settings_about_title">SonoraKMP hakkında</string>

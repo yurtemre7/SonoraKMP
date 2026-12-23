@@ -2,7 +2,7 @@ package de.yurtemre.sonora.shared.repo.api
 
 import kotlinx.coroutines.flow.Flow
 
-/** Star ratings (roadmap rank 38). Unrated songs are absent from the map. Not part of backup v1. */
+/** Star ratings (roadmap rank 38). Unrated songs are absent from the map. In backups and device sync (BAK-07). */
 interface RatingsRepository {
     /** songId → 1..5. */
     val ratings: Flow<Map<Long, Int>>

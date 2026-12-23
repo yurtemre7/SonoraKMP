@@ -410,7 +410,7 @@
     <string name="backup_restore">バックアップと復元</string>
     <string name="backup_restore_subtitle">プレイリスト、お気に入り、統計、設定をファイルに保存</string>
     <string name="backup_contents_title">バックアップの内容</string>
-    <string name="backup_contents_content">プレイリスト、お気に入りの曲・アルバム・アーティスト、再生統計、各種設定が含まれます。音楽ファイル、プレイリストのカバー画像、ライブラリのキャッシュは含まれません。新しい端末ではライブラリが再スキャンされます。</string>
+    <string name="backup_contents_content">プレイリストとスマートプレイリスト、お気に入り、星評価、キューポイント、ライナーノーツ、歌詞のタイミング、非表示の曲、再生統計、リスニング日記、ほとんどの設定が含まれます。音楽ファイル、プレイリストのカバー画像、アラーム、この端末に固有の設定（音声出力やフォルダなど）、ライブラリのキャッシュは含まれません。新しい端末ではライブラリが再スキャンされます。</string>
     <string name="backup_export_title">バックアップを書き出す</string>
     <string name="backup_export_description">個人データをJSONファイルに保存します。安全な場所に保管してください。</string>
     <string name="backup_import_title">バックアップから復元</string>

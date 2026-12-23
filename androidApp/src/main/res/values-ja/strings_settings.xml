@@ -56,7 +56,7 @@
     <string name="settings_playback_subtitle">音量の均一化、ヘッドホン、スリープタイマー</string>
     <string name="settings_privacy_title">プライバシーと権限</string>
     <string name="settings_backup_title">バックアップと復元</string>
-    <string name="settings_backup_subtitle">プレイリスト、お気に入り、統計、設定を保存・復元</string>
+    <string name="settings_backup_subtitle">プレイリスト、評価、ノート、統計、設定を保存・復元</string>
     <string name="settings_updates_title">アップデート</string>
     <string name="settings_updates_subtitle">新しいバージョンの確認とチャンネルの選択</string>
     <string name="settings_info_title">情報とサポート</string>
@@ -198,7 +198,7 @@
     <string name="settings_backup_import_body">バックアップファイルを選んで復元します</string>
     <string name="settings_backup_contents_title">含まれるもの</string>
     <string name="settings_backup_confirm_title">このバックアップを復元しますか？</string>
-    <string name="settings_backup_confirm_body">現在の設定はバックアップの設定に置き換わります。プレイリストは統合され、お気に入りは追加され、再生統計は置き換えられます。ライブラリにない曲はスキップされます。</string>
+    <string name="settings_backup_confirm_body">現在の設定と再生統計はバックアップの内容に置き換わります。プレイリスト、お気に入り、評価、キューポイント、ノート、リスニング日記は統合されます。両方にあるものはバックアップの内容になり、この端末にしかないものはそのまま残ります。ライブラリにない曲はスキップされます。</string>
     <string name="settings_backup_exporting">バックアップを保存中…</string>
     <string name="settings_backup_restoring">バックアップを復元中…</string>
 

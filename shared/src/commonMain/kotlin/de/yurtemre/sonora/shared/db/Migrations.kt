@@ -27,7 +27,7 @@ val MIGRATION_3_4: Migration = object : Migration(3, 4) {
     }
 }
 
-/** v5 adds the `play_events` history table (one row per track end). Not part of backup v1. */
+/** v5 adds the `play_events` history table (one row per track end). */
 val MIGRATION_4_5: Migration = object : Migration(4, 5) {
     override fun migrate(connection: SQLiteConnection) {
         connection.execSQL(

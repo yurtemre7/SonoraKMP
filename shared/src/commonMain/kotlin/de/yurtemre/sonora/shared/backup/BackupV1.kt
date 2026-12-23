@@ -152,11 +152,14 @@ data class BackupDocument(
     val favoriteAlbums: Map<String, Long>? = null,
     val favoriteArtists: Map<String, Long>? = null,
     val stats: BackupStats? = null,
+    /** Additive v1 sections (BAK-07); empty in Flutter and older backups. */
+    val userData: BackupUserData = BackupUserData(),
 ) {
     val referencedSongIds: Set<Long>
         get() = LinkedHashSet<Long>().apply {
             playlists?.forEach { addAll(it.songIds) }
             favoriteSongs?.let { addAll(it.keys) }
             stats?.let { addAll(it.songIds) }
+            addAll(userData.songIds)
         }
 }
