@@ -19,9 +19,9 @@ In the master table the *Tier* column now holds the status: **Done** (with the P
 missing), **Deferred** (with the reason), **Not started** and **Rejected**. The old tiers (Now, Next, Later, Maybe) are
 gone from those rows; read the rank as the order the items were built in.
 
-**Still open in the table:** folder rename, move and recursive delete (row 41), QuickTime chapters and chapters as
-virtual songs (row 46), Jam delay calibration (row 49, deferred), bit-perfect output (row 55), USB DAC driver (row 56),
-AutoEQ profile download (row 60), choosing among several front covers (row 61) and Wikipedia artist info (row 64).
+**Not built yet in the table:** QuickTime chapters and chapters as virtual songs (row 46), Jam delay calibration
+(row 49, deferred), bit-perfect output (row 55), USB DAC driver (row 56), AutoEQ profile download (row 60), choosing
+among several front covers (row 61) and Wikipedia artist info (row 64).
 
 **On `main` since 1.31.0 (not in a stable release).** "Not confirmed" means not confirmed on a real phone.
 
@@ -290,8 +290,7 @@ Settings → Privacy lists every permission, its feature and whether it is grant
 
 ### Needs a device check
 
-Everything merged so far was verified by unit tests and CI only. These need a real phone before anyone relies on them.
-Remove an item only once someone has checked it on a phone, and note the phone and Android version in the PR.
+Everything merged so far was verified by unit tests and CI only. These need a real phone before anyone relies on them:
 
 - Gapless playback with the custom audio chain
 - AIFF, ALAC and the FFmpeg fallback (AC-3, E-AC-3, DTS, TrueHD)
@@ -366,9 +365,8 @@ README).
 | Scraping lyric sites (Genius, Musixmatch HTML) | Violates terms; LRCLIB is the only lyrics source. |
 
 Of the `FEATURE_IDEAS.md` items not ranked here, genre/year browsing, per-song hide, search history, swipe actions,
-queue undo for clear, sharing a song file, the notification action, the backup reminder and Jam fetch missing songs have
-shipped (all but file sharing in #175 to
-#177, #179 to #181, #183, #187). Jam mid-song seek stays in that backlog.
+queue undo for clear, the notification action, the backup reminder and Jam fetch missing songs have shipped (#175 to
+#177, #179 to #181, #183, #187), and so has sharing a song file. Jam mid-song seek stays in that backlog.
 
 
 ---
