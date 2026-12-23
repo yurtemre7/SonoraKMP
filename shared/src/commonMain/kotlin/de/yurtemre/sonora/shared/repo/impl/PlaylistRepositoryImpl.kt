@@ -3,6 +3,7 @@ package de.yurtemre.sonora.shared.repo.impl
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
 import de.yurtemre.sonora.shared.db.PlaylistEntity
+import de.yurtemre.sonora.shared.db.PlaylistEntryEntity
 import de.yurtemre.sonora.shared.db.SonoraDatabase
 import de.yurtemre.sonora.shared.db.buildPlaylists
 import de.yurtemre.sonora.shared.db.toEntity
@@ -10,9 +11,12 @@ import de.yurtemre.sonora.shared.db.toEntryEntities
 import de.yurtemre.sonora.shared.db.toModel
 import de.yurtemre.sonora.shared.model.Playlist
 import de.yurtemre.sonora.shared.playlist.M3uCodec
+import de.yurtemre.sonora.shared.playlist.PlaylistCopy
+import de.yurtemre.sonora.shared.playlist.PlaylistEdits
 import de.yurtemre.sonora.shared.repo.api.Clock
 import de.yurtemre.sonora.shared.repo.api.FileStore
 import de.yurtemre.sonora.shared.repo.api.PlaylistRepository
+import de.yurtemre.sonora.shared.repo.api.RemovedPlaylistEntry
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -44,10 +48,16 @@ class PlaylistRepositoryImpl(
         }
     }
 
-    private suspend fun writeEntries(id: String, songIds: List<Long>) {
-        val paths = pathsOf(songIds)
-        dao.setEntries(id, songIds) { paths[it] }
+    /**
+     * Replaces the entries of [id] with [entries] in list order. Paths are refreshed from the library; a song that is away
+     * (e.g. on an unmounted card) keeps its stored path, which is what links it again when it returns (D-49).
+     */
+    private suspend fun writeEntries(id: String, entries: List<PlaylistEntryEntity>) {
+        val paths = pathsOf(entries.map { it.songId })
+        dao.setEntries(id, entries.map { it.copy(filePath = paths[it.songId] ?: it.filePath) })
     }
+
+    private fun newEntry(id: String, songId: Long) = PlaylistEntryEntity(id, 0, songId)
 
     override suspend fun create(name: String, songIds: List<Long>, description: String?): Playlist =
         insertNew(name, songIds.distinct(), description)
@@ -60,7 +70,7 @@ class PlaylistRepositoryImpl(
         while (dao.getPlaylist(id.toString()) != null) id++ // D-24
         val p = Playlist(id.toString(), name, songIds, null, description)
         dao.insertPlaylist(p.toEntity(now, dao.maxPosition() + 1))
-        writeEntries(p.id, songIds)
+        writeEntries(p.id, songIds.map { newEntry(p.id, it) })
         p
     }
 
@@ -84,18 +94,33 @@ class PlaylistRepositoryImpl(
     }
 
     override suspend fun addSongs(id: String, songIds: List<Long>) = tx {
-        val current = dao.getEntries(id).map { it.songId }
-        val seen = current.toHashSet()
+        val current = dao.getEntries(id)
+        val seen = current.mapTo(HashSet()) { it.songId }
         val added = songIds.filter { seen.add(it) }
-        if (added.isNotEmpty()) writeEntries(id, current + added)
+        if (added.isNotEmpty()) writeEntries(id, current + added.map { newEntry(id, it) })
     }
 
     override suspend fun removeSongs(id: String, songIds: List<Long>) = tx {
         val drop = songIds.toSet()
-        writeEntries(id, dao.getEntries(id).map { it.songId }.filterNot { it in drop })
+        writeEntries(id, dao.getEntries(id).filterNot { it.songId in drop })
     }
 
-    override suspend fun reorder(id: String, songIds: List<Long>) = tx { writeEntries(id, songIds) }
+    override suspend fun removeEntries(id: String, copies: Collection<PlaylistCopy>): List<RemovedPlaylistEntry> = tx {
+        val (kept, removed) = PlaylistEdits.remove(dao.getEntries(id), copies) { it.songId }
+        if (removed.isNotEmpty()) writeEntries(id, kept)
+        removed.map { (at, e) -> RemovedPlaylistEntry(at, e.songId, e.filePath) }
+    }
+
+    override suspend fun restoreEntries(id: String, removed: List<RemovedPlaylistEntry>) = tx {
+        if (removed.isNotEmpty() && dao.getPlaylist(id) != null) {
+            val back = removed.map { it.position to PlaylistEntryEntity(id, it.position, it.songId, it.filePath) }
+            writeEntries(id, PlaylistEdits.restore(dao.getEntries(id), back))
+        }
+    }
+
+    override suspend fun reorder(id: String, songIds: List<Long>) = tx {
+        writeEntries(id, PlaylistEdits.reorder(dao.getEntries(id), songIds) { it.songId })
+    }
 
     override suspend fun exportM3u(id: String, relativeTo: String?): String {
         val p = dao.getPlaylist(id) ?: error("No playlist $id")
@@ -123,8 +148,10 @@ class PlaylistRepositoryImpl(
         if (idRemap.isEmpty()) return
         tx {
             for (p in dao.getPlaylists()) {
-                val ids = dao.getEntries(p.id).map { it.songId }
-                if (ids.any { it in idRemap }) writeEntries(p.id, ids.map { idRemap[it] ?: it })
+                val entries = dao.getEntries(p.id)
+                if (entries.any { it.songId in idRemap }) {
+                    writeEntries(p.id, entries.map { it.copy(songId = idRemap[it.songId] ?: it.songId) })
+                }
             }
         }
     }

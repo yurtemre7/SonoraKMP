@@ -180,11 +180,11 @@ interface PlaylistDao {
     @Query("UPDATE playlist_entries SET song_id = :newId WHERE song_id = :oldId")
     suspend fun relinkSongId(oldId: Long, newId: Long)
 
-    /** Replaces the ordered song list of a playlist (positions 0..n-1). */
+    /** Replaces the entries of a playlist; positions follow the list order (0..n-1). */
     @Transaction
-    suspend fun setEntries(playlistId: String, songIds: List<Long>, pathOf: (Long) -> String? = { null }) {
+    suspend fun setEntries(playlistId: String, entries: List<PlaylistEntryEntity>) {
         deleteEntries(playlistId)
-        insertEntries(songIds.mapIndexed { i, id -> PlaylistEntryEntity(playlistId, i, id, pathOf(id)) })
+        insertEntries(entries.mapIndexed { i, e -> e.copy(playlistId = playlistId, position = i) })
     }
 
     @Transaction

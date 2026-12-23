@@ -8,6 +8,7 @@ import de.yurtemre.sonora.shared.repo.api.Clock
 import de.yurtemre.sonora.shared.repo.api.FileStore
 import de.yurtemre.sonora.shared.repo.impl.FavoritesRepositoryImpl
 import de.yurtemre.sonora.shared.library.RuleField
+import de.yurtemre.sonora.shared.playlist.PlaylistCopy
 import de.yurtemre.sonora.shared.library.RuleOp
 import de.yurtemre.sonora.shared.library.SmartPlaylist
 import de.yurtemre.sonora.shared.library.SmartRule
@@ -122,9 +123,51 @@ class RepositoriesTest {
         playlists.addSongs(p.id, listOf(2, 3, 3))
         assertEquals(listOf(1L, 2, 3), playlists.playlist(p.id).first()!!.songIds)
         playlists.createFromQueue("Q", listOf(5, 5)).let { assertEquals(listOf(5L, 5), playlists.playlist(it.id).first()!!.songIds) }
-        playlists.reorder(p.id, listOf(3, 1, 2, 1))
-        playlists.removeSongs(p.id, listOf(1))
-        assertEquals(listOf(3L, 2), playlists.playlist(p.id).first()!!.songIds)
+        playlists.reorder(p.id, listOf(3, 1, 2))
+        assertEquals(listOf(3L, 1, 2), idsOf(p.id))
+        val twice = playlists.createFromQueue("Twice", listOf(3, 1, 2, 1))
+        playlists.removeSongs(twice.id, listOf(1))
+        assertEquals(listOf(3L, 2), idsOf(twice.id))
+    }
+
+    private suspend fun idsOf(id: String) = playlists.playlist(id).first()!!.songIds
+
+    @Test fun reorderKeepsSongsTheCallerCannotSee() = runBlocking {
+        val p = playlists.create("P", listOf(1, 9, 2, 3))
+        playlists.reorder(p.id, listOf(3, 1, 2)) // 9 is hidden from the screen that reorders
+        assertEquals(listOf(3L, 9, 1, 2), idsOf(p.id))
+    }
+
+    @Test fun removeEntriesDropsOnlyThatCopyAndRestorePutsItBack() = runBlocking {
+        val p = playlists.createFromQueue("Q", listOf(5, 9, 7, 5))
+        val removed = playlists.removeEntries(p.id, listOf(PlaylistCopy(5, 2)))
+        assertEquals(listOf(5L, 9, 7), idsOf(p.id))
+        playlists.addSongs(p.id, listOf(8)) // added while Undo is still on screen
+        playlists.restoreEntries(p.id, removed)
+        assertEquals(listOf(5L, 9, 7, 5, 8), idsOf(p.id))
+    }
+
+    @Test fun restoreEntriesIgnoresADeletedPlaylist() = runBlocking {
+        val p = playlists.create("P", listOf(1, 2))
+        val removed = playlists.removeEntries(p.id, listOf(PlaylistCopy(1, 1)))
+        playlists.delete(p.id)
+        playlists.restoreEntries(p.id, removed)
+        assertNull(playlists.playlist(p.id).first())
+    }
+
+    /** A song on an unmounted card is not in the library; its stored path is what brings it back under a new id. */
+    @Test fun editsKeepThePathOfASongThatIsAwaySoItCanReturn() = runBlocking {
+        db.songDao().upsertAll(listOf(song(1, "/m/1.mp3"), song(2, "/sd/2.mp3"), song(3, "/m/3.mp3"), song(4, "/m/4.mp3")))
+        val p = playlists.create("P", listOf(1, 2, 3))
+        db.songDao().replaceAll(listOf(song(1, "/m/1.mp3"), song(3, "/m/3.mp3"), song(4, "/m/4.mp3")))
+        playlists.reorder(p.id, listOf(3, 1))
+        playlists.addSongs(p.id, listOf(4))
+        val removed = playlists.removeEntries(p.id, listOf(PlaylistCopy(1, 1)))
+        playlists.restoreEntries(p.id, removed)
+        playlists.removeSongs(p.id, listOf(3))
+        db.songDao().replaceAll(listOf(song(1, "/m/1.mp3"), song(20, "/sd/2.mp3"), song(4, "/m/4.mp3")))
+        db.relinkDao().relinkAll()
+        assertEquals(listOf(20L, 1, 4), idsOf(p.id))
     }
 
 

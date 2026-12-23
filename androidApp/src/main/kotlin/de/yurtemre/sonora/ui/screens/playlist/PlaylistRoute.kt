@@ -165,15 +165,24 @@ private fun PlaylistDetailScreen(
     val playback: PlaybackConnection = koinInject()
     val settingsRepo: de.yurtemre.sonora.shared.settings.SettingsRepository = koinInject()
     val snackbar = remember { SnackbarHostState() }
+    /** Holds row keys ([PlaylistEntry.key]), so that each copy of a repeated song is selected on its own. */
     val selection = rememberSelectionState()
     val actions = rememberSongActionsState()
     var dialog by rememberSaveable { mutableStateOf(Dialog.None) }
+    /** The row the song menu was opened for. */
+    var menuKey by remember { mutableStateOf<Long?>(null) }
     var multiTargets by remember { mutableStateOf<List<Long>>(emptyList()) }
     val playlist = s.playlist
 
     // Local copy for immediate drag/swipe feedback; resynced whenever the repository emits.
     var entries by remember { mutableStateOf(s.entries) }
-    LaunchedEffect(s.entries) { entries = s.entries }
+    // Rows removed here; an emission that was already on its way must not bring one back.
+    val removedKeys = remember { HashSet<Long>() }
+    LaunchedEffect(s.entries) {
+        entries = s.entries.filterNot { it.key in removedKeys }
+        val known = selection.selected intersect s.entries.mapTo(HashSet()) { it.key }
+        if (known.size != selection.count) selection.selectAll(known)
+    }
     val songs = entries.map { it.song }
 
     val undoLabel = stringResource(R.string.playlist_detail_undo)
@@ -182,17 +191,17 @@ private fun PlaylistDetailScreen(
         val r = snackbar.showSnackbar(msg, if (onUndo != null) undoLabel else null, duration = SnackbarDuration.Short)
         if (r == SnackbarResult.ActionPerformed) onUndo?.invoke()
     }
-    fun removeIds(ids: List<Long>, msg: String) {
-        val previous = playlist.songIds
-        entries = entries.filterNot { it.song.id in ids }
+    fun removeRows(keys: Set<Long>, msg: String) {
+        val removal = vm.remove(entries, keys)
+        removedKeys += keys
+        entries = entries.filterNot { it.key in keys }
         haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-        vm.remove(ids)
-        snack(msg) { vm.restore(previous, ids) }
+        snack(msg) { vm.restore(removal) }
     }
     fun moveTo(from: Int, to: Int) {
         val next = entries.toMutableList().apply { add(to, removeAt(from)) }
         entries = next
-        vm.reorder(next.map { it.song.id })
+        vm.reorder(next)
     }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
@@ -215,8 +224,7 @@ private fun PlaylistDetailScreen(
     // Persist once the drag settles.
     LaunchedEffect(reorderState.isAnyItemDragging) {
         if (!reorderState.isAnyItemDragging) {
-            val order = entries.map { it.song.id }
-            if (order.size == s.entries.size && order != s.entries.map { it.song.id }) vm.reorder(order)
+            if (entries.size == s.entries.size && entries.map { it.song.id } != s.entries.map { it.song.id }) vm.reorder(entries)
         }
     }
     val showTitle by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 } }
@@ -233,9 +241,9 @@ private fun PlaylistDetailScreen(
                 actions = {
                     if (selection.active) {
                         IconButton(onClick = {
-                            val ids = selection.selected.toList()
+                            val keys = selection.selected
                             selection.clear()
-                            removeIds(ids, res.getQuantityString(R.plurals.playlist_detail_removed_many, ids.size, ids.size))
+                            removeRows(keys, res.getQuantityString(R.plurals.playlist_detail_removed_many, keys.size, keys.size))
                         }) { Icon(Icons.Rounded.PlaylistRemove, stringResource(R.string.playlist_detail_remove)) }
                     } else {
                         Overflow(
@@ -260,17 +268,17 @@ private fun PlaylistDetailScreen(
         },
         bottomBar = {
             AnimatedVisibility(selection.active) {
-                fun pick(ids: Set<Long>) = songs.filter { it.id in ids }.distinctBy { it.id }
+                fun pick(keys: Set<Long>) = entries.filter { it.key in keys }.map { it.song }
                 MultiSelectActionBar(
                     selection = selection,
-                    allIds = { songs.map { it.id } },
+                    allIds = { entries.map { it.key } },
                     snackbarHostState = snackbar,
-                    onPlayNext = { ids -> playback.ranNow { playNext(pick(ids)) } },
-                    onAddToQueue = { ids -> playback.ranNow { addToQueue(pick(ids)) } },
-                    onAddToPlaylist = { ids -> multiTargets = ids.toList(); dialog = Dialog.AddToPlaylist },
-                    allFavorite = selection.active && selection.selected.all { it in s.favoriteIds },
-                    onFavoriteToggle = { ids, fav -> vm.setFavorite(pick(ids), fav) },
-                    shareItems = { ids -> pick(ids).map { ShareHelper.Item(it.filePath, it.id) } },
+                    onPlayNext = { keys -> playback.ranNow { playNext(pick(keys)) } },
+                    onAddToQueue = { keys -> playback.ranNow { addToQueue(pick(keys)) } },
+                    onAddToPlaylist = { keys -> multiTargets = pick(keys).map { it.id }.distinct(); dialog = Dialog.AddToPlaylist },
+                    allFavorite = selection.active && pick(selection.selected).all { it.id in s.favoriteIds },
+                    onFavoriteToggle = { keys, fav -> vm.setFavorite(pick(keys), fav) },
+                    shareItems = { keys -> pick(keys).distinctBy { it.id }.map { ShareHelper.Item(it.filePath, it.id) } },
                 )
             }
         },
@@ -335,6 +343,7 @@ private fun PlaylistDetailScreen(
             }
             itemsIndexed(entries, key = { _, e -> e.key }) { index, entry ->
                 val song = entry.song
+                fun showMenu() { menuKey = entry.key; actions.show(song) }
                 ReorderableItem(reorderState, key = entry.key) { dragging ->
                     val dismiss = rememberSwipeToDismissBoxState()
                     // Per-screen swipes (DESIGN §6b.2): right = play next (springs back), left keeps "remove from playlist".
@@ -349,7 +358,7 @@ private fun PlaylistDetailScreen(
                         state = dismiss,
                         gesturesEnabled = !selection.active,
                         onDismiss = {
-                            if (it == SwipeToDismissBoxValue.EndToStart) removeIds(listOf(song.id), removedMsg(song))
+                            if (it == SwipeToDismissBoxValue.EndToStart) removeRows(setOf(entry.key), removedMsg(song))
                             else { swipes.right?.onSwipe?.invoke(); swipeScope.launch { dismiss.reset() } }
                         },
                         backgroundContent = {
@@ -375,16 +384,16 @@ private fun PlaylistDetailScreen(
                                 artwork = song.artworkPath,
                                 showArtwork = true,
                                 isPlaying = song.id == currentId,
-                                selected = selection.isSelected(song.id),
-                                onClick = { if (!selection.onTap(song.id)) playback.playSong(song, songs, playlist.id) },
+                                selected = selection.isSelected(entry.key),
+                                onClick = { if (!selection.onTap(entry.key)) playback.playSong(song, songs, playlist.id) },
                                 onLongClick = {
                                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    if (selection.active) selection.onLongPress(song.id) else actions.show(song)
+                                    if (selection.active) selection.onLongPress(entry.key) else showMenu()
                                 },
-                                onMoreClick = if (selection.active) null else ({ actions.show(song) }),
+                                onMoreClick = if (selection.active) null else ({ showMenu() }),
                                 accessibilityActions = buildList {
                                     add(SongRowAction(swipes.right!!.label, swipes.right!!.onSwipe))
-                                    add(SongRowAction(removeLabel) { removeIds(listOf(song.id), removedMsg(song)) })
+                                    add(SongRowAction(removeLabel) { removeRows(setOf(entry.key), removedMsg(song)) })
                                     if (index > 0) add(SongRowAction(upLabel) { moveTo(index, index - 1) })
                                     if (index < entries.lastIndex) add(SongRowAction(downLabel) { moveTo(index, index + 1) })
                                 },
@@ -410,13 +419,13 @@ private fun PlaylistDetailScreen(
     SongActionsHost(
         state = actions,
         snackbarHostState = snackbar,
-        onSelect = { selection.onLongPress(it.id) },
+        onSelect = { menuKey?.let(selection::onLongPress) },
         onGoToAlbum = onNavigate?.let { nav -> { song: Song -> nav(de.yurtemre.sonora.ui.navigation.albumKeyOf(song)) } },
         onGoToArtist = onNavigate?.let { nav -> { song: Song -> nav(de.yurtemre.sonora.ui.navigation.artistKeyOf(song)) } },
         extraActions = { song ->
             listOf(
                 SongSheetAction(removeFromPlaylist, Icons.Rounded.PlaylistRemove, destructive = true) {
-                    removeIds(listOf(song.id), res.getString(R.string.playlist_detail_removed, song.title))
+                    menuKey?.let { removeRows(setOf(it), res.getString(R.string.playlist_detail_removed, song.title)) }
                 },
             )
         },
