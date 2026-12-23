@@ -17,6 +17,10 @@
     <string name="duplicates_all_selected_warning">すべてのコピーが選択されています。残るファイルがありません。</string>
     <string name="duplicates_cancel">キャンセル</string>
     <string name="duplicates_delete_action">削除 (%1$d)</string>
+    <string name="duplicates_select_candidates">候補を選択</string>
+    <string name="duplicates_bulk_note">低音質のコピーがあらかじめ選択されています。各曲につき少なくとも1つのコピーが保持されます。</string>
+    <string name="duplicates_clear_selection">クリア</string>
+    <string name="duplicates_kept_badge">保持</string>
     <string name="settings_duplicates_title">重複する曲を探す</string>
     <string name="settings_duplicates_none">重複は見つかりませんでした</string>
     <plurals name="settings_duplicates_count">

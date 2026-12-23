@@ -483,7 +483,7 @@ private fun DuplicateCopyRow(
     }
 }
 
-private fun shortParentPath(filePath: String): String {
+internal fun shortParentPath(filePath: String): String {
     val normalized = filePath.replace('\\', '/')
     val dir = normalized.substringBeforeLast('/', "")
     if (dir.isEmpty()) return ""

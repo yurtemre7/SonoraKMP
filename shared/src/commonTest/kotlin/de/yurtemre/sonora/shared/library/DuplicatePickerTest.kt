@@ -92,4 +92,49 @@ class DuplicatePickerTest {
 
         assertEquals(setOf(1L, 3L), DuplicatePicker.defaultDeleteIds(listOf(low, best, mid)))
     }
+
+    @Test fun bulkDefaultSelectsLowerQualityCopiesOfEveryGroup() {
+        val groupA = listOf(
+            copy(1, "/m/a.mp3", format = "mp3", bitrate = 128),
+            copy(2, "/sync/a.flac", format = "flac", bitrate = 900),
+        )
+        val groupB = listOf(
+            copy(3, "/m/b.mp3", format = "mp3", bitrate = 320),
+            copy(4, "/sync/b.mp3", format = "mp3", bitrate = 128),
+            copy(5, "/sync2/b.mp3", format = "mp3", bitrate = 192),
+        )
+
+        assertEquals(setOf(1L, 4L, 5L), DuplicatePicker.bulkDefaultDeleteIds(listOf(groupA, groupB)))
+        assertEquals(emptySet(), DuplicatePicker.bulkDefaultDeleteIds(emptyList()))
+        assertEquals(emptySet(), DuplicatePicker.bulkDefaultDeleteIds(listOf(listOf(copy(6)))))
+    }
+
+    @Test fun bulkToggleNeverSelectsEveryCopyOfAGroup() {
+        val groupA = listOf(copy(1, "/m/a.mp3"), copy(2, "/sync/a.mp3"))
+        val groupB = listOf(copy(3, "/m/b.mp3"), copy(4, "/sync/b.mp3"), copy(5, "/sync2/b.mp3"))
+        val groups = listOf(groupA, groupB)
+
+        // Checking and unchecking ordinary copies works.
+        var selected = DuplicatePicker.toggleBulkSelection(groups, emptySet(), 1L)
+        assertEquals(setOf(1L), selected)
+        selected = DuplicatePicker.toggleBulkSelection(groups, selected, 1L)
+        assertEquals(emptySet(), selected)
+
+        // The last kept copy of a group cannot be checked, whichever copy that is.
+        selected = setOf(1L, 3L, 4L)
+        assertTrue(DuplicatePicker.isLastKeptCopy(groupA, selected, 2L))
+        assertTrue(DuplicatePicker.isLastKeptCopy(groupB, selected, 5L))
+        assertEquals(selected, DuplicatePicker.toggleBulkSelection(groups, selected, 2L))
+        assertEquals(selected, DuplicatePicker.toggleBulkSelection(groups, selected, 5L))
+
+        // Swapping the kept copy works: uncheck one, then the previously kept copy becomes selectable.
+        selected = DuplicatePicker.toggleBulkSelection(groups, selected, 1L)
+        assertFalse(DuplicatePicker.isLastKeptCopy(groupA, selected, 2L))
+        assertEquals(setOf(3L, 4L, 2L), DuplicatePicker.toggleBulkSelection(groups, selected, 2L))
+
+        // Unknown ids and already-selected ids are not last-kept.
+        assertFalse(DuplicatePicker.isLastKeptCopy(groupA, selected, 99L))
+        assertEquals(selected, DuplicatePicker.toggleBulkSelection(groups, selected, 99L))
+        assertFalse(DuplicatePicker.isLastKeptCopy(groupA, setOf(1L), 1L))
+    }
 }
