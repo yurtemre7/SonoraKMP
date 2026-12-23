@@ -47,6 +47,10 @@
         <item quantity="other">%1$d曲のタイトルが変わります</item>
     </plurals>
     <string name="album_batch_cover_found">カバーが見つかりました</string>
+    <plurals name="album_batch_covers_found">
+        <item quantity="other">カバーが%1$d枚見つかりました</item>
+    </plurals>
+    <string name="album_batch_choose_cover">カバーを選ぶ</string>
     <string name="album_batch_channel_name">アルバム検索</string>
     <string name="album_batch_channel_description">アルバムをオンラインで検索している間の進行状況</string>
     <string name="album_batch_notif_progress">%2$d件中%1$d件のアルバム</string>

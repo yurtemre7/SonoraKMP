@@ -75,6 +75,7 @@ import de.yurtemre.sonora.ui.screens.settings.SettingsScaffold
 import de.yurtemre.sonora.ui.sheets.AlbumLookupApply
 import de.yurtemre.sonora.ui.sheets.AlbumLookupSheet
 import de.yurtemre.sonora.ui.sheets.BatchTagEditSheet
+import de.yurtemre.sonora.ui.sheets.CoverChoiceSheet
 import de.yurtemre.sonora.ui.sheets.StoredLookup
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -90,7 +91,7 @@ private class Target(val review: AlbumReview, val album: AlbumGroup)
  * track titles). Values that differ only in letter case or diacritics are already fine and not offered; a row with
  * nothing left says *Already matches*. *Apply* (shown only when it has something to write) opens the single lookup
  * sheet on the stored release and then the batch tag preview; the row is marked applied only after that write
- * succeeded. *Skip* dismisses it. *Other release* and *Search yourself* open the single sheet on the stored results.
+ * succeeded. *Choose cover* (only when the release has several front covers) picks the one Apply uses. *Skip* dismisses it. *Other release* and *Search yourself* open the single sheet on the stored results.
  *
  * *Select* ticks several rows (only rows Apply can write; *Select all strong matches* ticks every Strong one): *Apply N
  * selected* opens one combined preview and writes after its single confirm ([AlbumBatchApplySheet]); *Skip N selected*
@@ -119,6 +120,7 @@ fun AlbumLookupReviewRoute(onBack: () -> Unit) {
     var applyKey by rememberSaveable { mutableStateOf<String?>(null) }
     val prefillSaver = remember(context) { applySaver(File(context.cacheDir, PENDING_APPLY_COVER)) }
     var applyPrefill by rememberSaveable(stateSaver = prefillSaver) { mutableStateOf<AlbumLookupApply?>(null) }
+    var coverKey by rememberSaveable { mutableStateOf<String?>(null) }
     var selecting by rememberSaveable { mutableStateOf(false) }
     var selected by rememberSaveable { mutableStateOf(emptySet<String>()) }
     var batchKeys by rememberSaveable { mutableStateOf<ArrayList<String>?>(null) }
@@ -217,9 +219,11 @@ fun AlbumLookupReviewRoute(onBack: () -> Unit) {
                                 tracklist = review.tracklist(),
                                 coverImageUrl = review.coverImageUrl,
                                 coverThumb = controller.thumb(review.key),
+                                covers = review.covers,
                             )
                         }
                     },
+                    onChooseCover = { coverKey = review.key },
                     onOther = {
                         if (album != null) lookup = Target(review, album) to StoredLookup(review.choices.map(StoredRelease::toScored))
                     },
@@ -232,6 +236,20 @@ fun AlbumLookupReviewRoute(onBack: () -> Unit) {
         item(key = "attribution") { SettingsNote(stringResource(R.string.album_lookup_attribution)) }
     }
 
+    coverKey?.let { k -> open.firstOrNull { it.key == k && it.hasCoverChoice } }?.let { review ->
+        CoverChoiceSheet(
+            albumName = review.albumName,
+            covers = review.covers,
+            selectedUrl = review.coverImageUrl,
+            selectedPreview = remember(review.key) { controller.thumb(review.key) },
+            enabled = actionsEnabled,
+            onPick = { cover, preview ->
+                coverKey = null
+                scope.launch { controller.chooseCover(review.key, cover, preview) }
+            },
+            onDismiss = { coverKey = null },
+        )
+    }
     lookup?.let { (target, stored) ->
         AlbumLookupSheet(
             songs = target.album.songs,
@@ -284,11 +302,12 @@ private fun ReviewRow(
     checked: Boolean,
     onCheck: (Boolean) -> Unit,
     onApply: () -> Unit,
+    onChooseCover: () -> Unit,
     onOther: () -> Unit,
     onSkip: () -> Unit,
     onLookUpAgain: () -> Unit,
 ) {
-    val thumb by produceState<ImageBitmap?>(null, review.key, review.lookedUpAtMs) {
+    val thumb by produceState<ImageBitmap?>(null, review.key, review.lookedUpAtMs, review.coverImageUrl) {
         value = withContext(Dispatchers.IO) {
             thumbOf(review.key)?.let { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() }
         }
@@ -346,7 +365,7 @@ private fun ReviewRow(
         if (changed) {
             Text(stringResource(R.string.album_batch_changed), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         } else if (pending && proposal != null) {
-            Diff(proposal)
+            Diff(proposal, covers = review.covers.size)
         }
         if (!selecting) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -361,6 +380,11 @@ private fun ReviewRow(
                                 Text(stringResource(R.string.album_batch_apply))
                             }
                         }
+                        if (review.hasCoverChoice) {
+                            TextButton(onClick = onChooseCover, enabled = actionsEnabled, modifier = Modifier.testTag("album_batch_choose_cover")) {
+                                Text(stringResource(R.string.album_batch_choose_cover))
+                            }
+                        }
                         TextButton(onClick = onOther) { Text(stringResource(R.string.album_batch_other_release)) }
                     }
                     else -> OutlinedButton(onClick = onOther) { Text(stringResource(R.string.album_batch_search_yourself)) }
@@ -373,7 +397,7 @@ private fun ReviewRow(
 
 /** Old → new for album, album artist and year (only real changes), then the track titles or why none are offered. */
 @Composable
-private fun Diff(p: ReviewProposal) {
+private fun Diff(p: ReviewProposal, covers: Int) {
     val empty = stringResource(R.string.batch_tag_empty_value)
     val style = MaterialTheme.typography.bodySmall
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -397,7 +421,13 @@ private fun Diff(p: ReviewProposal) {
         TrackMatch.OrderDiffers -> stringResource(R.string.album_lookup_order_differs)
     }
     note?.let { Text(it, style = style) }
-    if (p.coverOffered) Text(stringResource(R.string.album_batch_cover_found), style = style, color = muted)
+    if (p.coverOffered) {
+        Text(
+            if (covers > 1) pluralStringResource(R.plurals.album_batch_covers_found, covers, covers) else stringResource(R.string.album_batch_cover_found),
+            style = style,
+            color = muted,
+        )
+    }
 }
 
 @Composable

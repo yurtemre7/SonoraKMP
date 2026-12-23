@@ -28,7 +28,7 @@ import java.io.FileOutputStream
 import java.io.IOException
 
 /**
- * LIB-28 (D-124): writes a lyrics file next to a song. The channel is picked by the same [FileAccessPolicy] as tag
+ * LIB-28 (D-125): writes a lyrics file next to a song. The channel is picked by the same [FileAccessPolicy] as tag
  * writes (D-121), with probes that ask about the *folder*: All files access first, then a persisted SAF tree with
  * write. MediaStore is never offered: it can't create a `.lrc` in a music folder.
  */

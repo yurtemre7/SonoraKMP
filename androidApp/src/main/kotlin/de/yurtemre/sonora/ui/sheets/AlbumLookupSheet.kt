@@ -1,6 +1,5 @@
 package de.yurtemre.sonora.ui.sheets
 
-import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -32,8 +31,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -51,6 +48,7 @@ import de.yurtemre.sonora.shared.library.BatchTagFields
 import de.yurtemre.sonora.shared.library.TrackNumbers
 import de.yurtemre.sonora.shared.metadata.AlbumLookup
 import de.yurtemre.sonora.shared.metadata.CoverArtResult
+import de.yurtemre.sonora.shared.metadata.CoverImage
 import de.yurtemre.sonora.shared.metadata.ImageResult
 import de.yurtemre.sonora.shared.metadata.LocalTrack
 import de.yurtemre.sonora.shared.metadata.MatchQuality
@@ -65,9 +63,8 @@ import de.yurtemre.sonora.shared.net.OnlineFeature
 import de.yurtemre.sonora.shared.net.allowsOnline
 import de.yurtemre.sonora.shared.settings.SettingsRepository
 import de.yurtemre.sonora.ui.navigation.LocalOpenOnlineSettings
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
 import de.yurtemre.sonora.shared.library.CoverImage as LocalCoverImage
 
@@ -93,6 +90,8 @@ class StoredLookup(
     val tracklist: MbTracklist? = null,
     val coverImageUrl: String? = null,
     val coverThumb: ByteArray? = null,
+    /** Every front cover of [open]'s release, [coverImageUrl] among them; empty when only that one is known. */
+    val covers: List<CoverImage> = emptyList(),
 )
 
 private sealed interface Stage {
@@ -108,14 +107,16 @@ private sealed interface Stage {
 private sealed interface CoverStage {
     data object Idle : CoverStage
     data object Busy : CoverStage
-    data class Found(val imageUrl: String, val thumb: ImageBitmap?) : CoverStage
+
+    /** [imageUrl] is the chosen cover, one of [covers] (which is empty for a row stored without the list). */
+    data class Found(val imageUrl: String, val covers: List<CoverImage>) : CoverStage
     data object NotFound : CoverStage
     data object Failed : CoverStage
 }
 
 /**
  * "Look up album online" (ROADMAP §3.1, D-109). Every network step is an explicit tap: the release search, the
- * cover check and the 500 px download when reviewing. Choosing a release only offers things: album, album artist,
+ * cover check (with a small preview of each front cover, to choose from) and the 500 px download when reviewing. Choosing a release only offers things: album, album artist,
  * year and per-track titles when the track count and order match, a cover to embed and a `folder.jpg` to save. The
  * result goes to [onApply], which opens the batch tag editor's preview; nothing is written before its confirm.
  */
@@ -154,7 +155,10 @@ fun AlbumLookupSheet(
     val storedCover = remember(stored) {
         val url = stored?.coverImageUrl
         if (stored?.open == null || url == null) null
-        else CoverStage.Found(url, stored.coverThumb?.let { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() })
+        else CoverStage.Found(url, stored.covers)
+    }
+    val previews = remember(stored) {
+        CoverPreviews().also { p -> if (storedCover != null) stored?.coverThumb?.let { p.put(storedCover.imageUrl, it) } }
     }
     var stage by remember {
         mutableStateOf(
@@ -167,6 +171,9 @@ fun AlbumLookupSheet(
     }
     var applyTags by remember { mutableStateOf(true) }
     var cover by remember { mutableStateOf<CoverStage>(storedCover ?: CoverStage.Idle) }
+    // A stored row has only its chosen cover's preview: the others are downloaded on *Show all covers*.
+    var showCovers by remember { mutableStateOf(false) }
+    var coverJob by remember { mutableStateOf<Job?>(null) }
     var embed by remember { mutableStateOf(storedCover != null) }
     var saveFolder by remember { mutableStateOf(false) }
     var replaceConfirmed by remember { mutableStateOf(false) }
@@ -190,7 +197,9 @@ fun AlbumLookupSheet(
 
     fun choose(item: ScoredRelease) {
         stage = Stage.LoadingTracks(item)
+        coverJob?.cancel() // an answer for the release left behind must not become this one's cover
         cover = CoverStage.Idle
+        showCovers = false
         embed = false
         saveFolder = false
         replaceConfirmed = false
@@ -202,22 +211,24 @@ fun AlbumLookupSheet(
         }
     }
 
+    fun loadPreviews(covers: List<CoverImage>) {
+        showCovers = true
+        coverJob?.cancel()
+        coverJob = scope.launch { previews.load(covers, client::previewBytes) }
+    }
+
     fun checkCover(item: ScoredRelease) {
         cover = CoverStage.Busy
-        scope.launch {
+        coverJob?.cancel()
+        coverJob = scope.launch {
             cover = when (val r = client.findCovers(item.release.mbid)) {
-                is CoverArtResult.Found -> {
-                    val front = r.images.first()
-                    val bytes = (client.fetchImage(front.thumbUrl) as? ImageResult.Ok)?.bytes
-                    val bmp = bytes?.let {
-                        withContext(Dispatchers.Default) { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() }
-                    }
-                    CoverStage.Found(front.imageUrl, bmp)
-                }
+                is CoverArtResult.Found -> CoverStage.Found(r.images.first().imageUrl, r.images)
                 CoverArtResult.NotFound -> CoverStage.NotFound
                 CoverArtResult.Failed, CoverArtResult.Unavailable -> CoverStage.Failed
                 CoverArtResult.Disabled -> CoverStage.Idle
             }
+            // Same tap: every front cover's preview, so there is something to choose from.
+            (cover as? CoverStage.Found)?.let { showCovers = true; previews.load(it.covers, client::previewBytes) }
         }
     }
 
@@ -296,16 +307,32 @@ fun AlbumLookupSheet(
                             }
                             when (c) {
                                 is CoverStage.Found -> {
-                                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        c.thumb?.let {
-                                            Image(
-                                                bitmap = it,
-                                                contentDescription = stringResource(R.string.mb_cover_thumb_description),
-                                                contentScale = ContentScale.Crop,
-                                                modifier = Modifier.size(88.dp).clip(RoundedCornerShape(8.dp)),
-                                            )
+                                    if (c.covers.size > 1 && showCovers) {
+                                        CoverChoices(
+                                            covers = c.covers,
+                                            selectedUrl = c.imageUrl,
+                                            previews = previews,
+                                            enabled = !reviewing,
+                                            onSelect = { picked, _ -> cover = c.copy(imageUrl = picked.imageUrl); imageError = false },
+                                            onRetry = { loadPreviews(c.covers) },
+                                        )
+                                    } else {
+                                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                            (previews[c.imageUrl] as? CoverPreview.Ready)?.let {
+                                                Image(
+                                                    bitmap = it.bitmap,
+                                                    contentDescription = stringResource(R.string.mb_cover_thumb_description),
+                                                    contentScale = ContentScale.Crop,
+                                                    modifier = Modifier.size(88.dp).clip(RoundedCornerShape(8.dp)),
+                                                )
+                                            }
+                                            Note(stringResource(R.string.album_lookup_cover_found))
                                         }
-                                        Note(stringResource(R.string.album_lookup_cover_found))
+                                        if (c.covers.size > 1) {
+                                            TextButton(onClick = { loadPreviews(c.covers) }, modifier = Modifier.testTag("album_lookup_show_covers")) {
+                                                Text(stringResource(R.string.album_lookup_covers_show_all))
+                                            }
+                                        }
                                     }
                                     CheckRow(embed, stringResource(R.string.album_lookup_embed), "album_lookup_embed") { embed = it }
                                     val dir = folderDir

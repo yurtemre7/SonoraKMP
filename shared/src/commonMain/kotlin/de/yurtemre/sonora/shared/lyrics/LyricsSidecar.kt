@@ -21,7 +21,7 @@ sealed interface SidecarSave {
 }
 
 /**
- * LIB-28 (D-124): saves fetched lyrics as a file next to the song, under the name the app (and other players) look for
+ * LIB-28 (D-125): saves fetched lyrics as a file next to the song, under the name the app (and other players) look for
  * (LIB-24): `<song>.lrc` for synced lyrics, `<song>.txt` for plain ones. An existing `.lrc` is always the target, since
  * it would win over a new `.txt`; an existing `.txt` stays when a new `.lrc` is saved next to it. A file that is there
  * is only replaced when its own name was confirmed.

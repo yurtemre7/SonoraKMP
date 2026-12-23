@@ -51,6 +51,11 @@
         <item quantity="other">%1$d parça adı değişir</item>
     </plurals>
     <string name="album_batch_cover_found">Kapak bulundu</string>
+    <plurals name="album_batch_covers_found">
+        <item quantity="one">%1$d kapak bulundu</item>
+        <item quantity="other">%1$d kapak bulundu</item>
+    </plurals>
+    <string name="album_batch_choose_cover">Kapak seç</string>
     <string name="album_batch_channel_name">Albüm araması</string>
     <string name="album_batch_channel_description">Albümler çevrimiçi aranırken ilerleme</string>
     <string name="album_batch_notif_progress">%1$d / %2$d albüm</string>

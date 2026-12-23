@@ -33,7 +33,7 @@ private data class ReplaceQuestion(val song: Song, val name: String)
 private data class WaitingSave(val song: Song, val replace: String?, val grant: AccessGrant)
 
 /**
- * LIB-28 (D-124): the *Save next to song* action for lyrics fetched from LRCLIB. Returns the function that saves one
+ * LIB-28 (D-125): the *Save next to song* action for lyrics fetched from LRCLIB. Returns the function that saves one
  * song's fetched copy; its dialogs (file access, replace an existing file) are part of this composable. A save that
  * had to ask for access continues by itself once it is given. [scope] outlives the view, so a save is never cut off.
  */
