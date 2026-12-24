@@ -170,7 +170,7 @@
     <string name="settings_tab_artists">Sanatçılar</string>
     <string name="settings_tab_playlists">Listeler</string>
     <string name="settings_privacy_data_title">Verilerin telefonunda kalır</string>
-    <string name="settings_privacy_data_body">SonoraKMP\'de hesap, analiz ve reklam yok. Kitaplığın, listelerin, favorilerin ve dinleme istatistiklerin, Cihaz eşitleme ile başka telefona kopyalamadıkça cihazından asla çıkmaz. Tek internet isteği, GitHub\'da yeni sürüm aramaktır.</string>
+    <string name="settings_privacy_data_body">SonoraKMP\'de hesap, analiz ve reklam yok. Kitaplığın, listelerin, favorilerin ve dinleme istatistiklerin; yedek dışa aktarmadıkça, Cihaz eşitleme ile kopyalamadıkça veya bir Jam\'de müzik paylaşmadıkça bu cihazda kalır. Varsayılan olarak açık tek internet isteği, GitHub\'da yeni sürüm aramaktır. Çevrimiçi özellikler sen açana kadar kapalıdır ve her biri ne gönderdiğini söyler.</string>
     <string name="settings_section_permissions">İzinler ne işe yarar?</string>
     <string name="settings_perm_audio_title">Müzik ve ses</string>
     <string name="settings_perm_audio_body">Seçtiğin klasördeki ses dosyalarını ve yanlarındaki cover.jpg gibi kapak görsellerini okur. SonoraKMP fotoğraflarına veya videolarına erişim istemez.</string>
@@ -179,7 +179,7 @@
     <string name="settings_perm_wake_title">Uyanık tutma</string>
     <string name="settings_perm_wake_body">Cihazın şarkının ortasında uykuya dalmasını engeller.</string>
     <string name="settings_perm_internet_title">İnternet</string>
-    <string name="settings_perm_internet_body">GitHub\'dan sürüm bilgisini ve yenilikleri almak için, ayrıca Cihaz eşitlemenin aynı Wi-Fi\'daki diğer telefonuna doğrudan bağlanması için kullanılır. Müziğin ve verilerin internete asla yüklenmez.</string>
+    <string name="settings_perm_internet_body">GitHub\'dan sürüm bilgisini ve yenilikleri almak için, ayrıca Cihaz eşitleme ve Jam\'in aynı Wi-Fi\'daki diğer telefonlara doğrudan bağlanması için kullanılır. Çevrimiçi özellikleri açarsan şarkı, sanatçı ve albüm adları orada belirtilen hizmetlere gönderilir. Müzik dosyaların internete asla yüklenmez.</string>
     <string name="settings_perm_install_title">Güncellemeleri kur</string>
     <string name="settings_perm_install_body">SonoraKMP\'nin indirilen güncellemeyi Android yükleyicisine vermesini sağlar. Onayın olmadan hiçbir şey kurulmaz.</string>
     <string name="settings_privacy_delete_title">Her şeyi sil</string>

@@ -29,7 +29,7 @@
     <string name="jam_join">Join a Jam</string>
     <string name="jam_join_body">Play along with a Jam on the same Wi-Fi</string>
     <string name="jam_open">Open Jam</string>
-    <string name="jam_how_it_works">Songs play from each phone\'s own library, so nothing is streamed and no internet is needed. Up to 8 phones can join.</string>
+    <string name="jam_how_it_works">Each phone plays songs from its own library, so no internet is needed. The host can also let guests fetch missing songs over the Wi-Fi. Up to 8 phones can join.</string>
     <string name="settings_jam_warm_discovery">Find nearby devices in the background</string>
     <string name="settings_jam_warm_discovery_subtitle">While SonoraKMP is open, looks for Jams and Device sync senders on your Wi-Fi, so they are listed the moment you open Jam or Device sync. It only searches and checks that devices you synced with before still answer; nothing is sent and nothing is accepted automatically. Uses a little battery. Needs local network access; it never asks for it.</string>
     <string name="settings_perm_jam_title">Jam and local network</string>
