@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- App shortcuts and the Quick start and Jump back in widgets. -->
+<resources>
+    <string name="shortcut_search_long">音楽を検索</string>
+    <string name="widget_quick_label">クイックスタート</string>
+    <string name="widget_quick_description">すべてシャッフル、お気に入り、今週のミックスをワンタップで再生します</string>
+    <string name="widget_jump_description">最近再生したアルバムを表示します。タップで再生します</string>
+    <string name="widget_start_no_songs">曲はまだありません</string>
+    <string name="widget_start_no_favorites">お気に入りの曲はまだありません</string>
+    <string name="widget_start_album_gone">このアルバムはライブラリにありません</string>
+    <string name="widget_start_in_jam">Jamに参加中です。自分の音楽を再生するにはSonoraKMPを開いてください。</string>
+    <string name="shortcut_search">検索</string>
+</resources>

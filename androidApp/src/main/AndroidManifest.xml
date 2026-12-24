@@ -178,6 +178,29 @@
                 android:resource="@xml/now_playing_square_widget_info" />
         </receiver>
 
+        <receiver
+            android:name=".widget.QuickStartWidgetProvider"
+            android:exported="false"
+            android:label="@string/widget_quick_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/quick_start_widget_info" />
+        </receiver>
+        <receiver
+            android:name=".widget.JumpBackWidgetProvider"
+            android:exported="false"
+            android:label="@string/home_jump_back_in">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/jump_back_widget_info" />
+        </receiver>
+
         <!-- PackageInstaller session result (UPD-08) -->
         <receiver
             android:name=".update.InstallResultReceiver"

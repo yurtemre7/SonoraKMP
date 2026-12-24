@@ -14,6 +14,7 @@ import de.yurtemre.sonora.shared.audio.ClickCounter
 import de.yurtemre.sonora.shared.audio.HeadsetButtons
 import de.yurtemre.sonora.shared.audio.HeadsetOutcome
 import android.util.Log
+import android.widget.Toast
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -34,6 +35,7 @@ import androidx.media3.session.SessionCommands
 import de.yurtemre.sonora.jam.JamController
 import de.yurtemre.sonora.jam.JamFetchedSongs
 import de.yurtemre.sonora.jam.JamGuestActions
+import de.yurtemre.sonora.jam.JamPlaybackGuard
 import de.yurtemre.sonora.jam.JamUiState
 import androidx.media3.session.SessionResult
 import com.google.common.util.concurrent.Futures
@@ -85,6 +87,9 @@ import de.yurtemre.sonora.shared.settings.RememberedPositionStore
 import de.yurtemre.sonora.shared.stats.PlayEventRetention
 import de.yurtemre.sonora.shared.settings.SavedPlaybackState
 import de.yurtemre.sonora.shared.settings.SettingsRepository
+import de.yurtemre.sonora.widget.JumpBackWidget
+import de.yurtemre.sonora.widget.QuickStart
+import de.yurtemre.sonora.widget.QuickStartSongs
 import de.yurtemre.sonora.widget.WidgetActions
 import de.yurtemre.sonora.widget.WidgetStateStore
 import de.yurtemre.sonora.widget.WidgetUpdater
@@ -104,6 +109,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 
@@ -389,6 +395,7 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
             }
         }
         scope.launch { queue.state.collect { queueBus.state.value = it } }
+        scope.launch { JumpBackWidget.follow(this@SonoraPlaybackService, library, stats) }
         scope.launch { sleepTimer.uiState.collect { publishExtras() } }
         scope.launch { queue.state.map { it.currentEntry?.uid }.distinctUntilChanged().collect { sleepTimer.onEntryChanged() } }
         scope.launch { effects.eqInfo.collect { publishExtras() } }
@@ -423,6 +430,11 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
                 }
             }
         }
+        QuickStart.from(action)?.let { start ->
+            enterForeground()
+            session?.let(::addSession)
+            scope.launch { quickStart(start, intent, startId) }
+        }
         return super.onStartCommand(intent, flags, startId)
     }
 
@@ -454,6 +466,23 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
         } catch (e: IllegalStateException) { // ForegroundServiceStartNotAllowedException (API 31+)
             Log.w(TAG, "Not allowed to enter the foreground", e)
         }
+    }
+
+    /** A tap on the Quick start or Jump back in widget. */
+    private suspend fun quickStart(start: QuickStart, intent: Intent?, startId: Int) {
+        val songs = withContext(Dispatchers.Default) {
+            QuickStartSongs(library, favoritesRepo, getKoin().get())
+                .of(start, intent?.getStringExtra(QuickStart.EXTRA_ALBUM), intent?.getStringExtra(QuickStart.EXTRA_ALBUM_ARTIST))
+        }
+        // A Jam guest is asked first, like for the app's own Play buttons; the question waits in the app.
+        val started = songs.isNotEmpty() && getKoin().get<JamPlaybackGuard>().request(songs, isAdd = false) {
+            playNewQueue(songs.map { it.id }, songs.first().id, playlist = null, shuffle = start.shuffled)
+        }
+        if (started) return // Media3 keeps the service in the foreground from here
+        val message = if (songs.isEmpty()) start.nothing else R.string.widget_start_in_jam
+        Toast.makeText(this, withAppLocale().getString(message), Toast.LENGTH_LONG).show()
+        restoreJob?.join()
+        if (queue.state.value.entries.isEmpty()) stopWithNothingToPlay(startId) else triggerNotificationUpdate()
     }
 
     /** A widget button with no queue to go on with (restoring is off, or its songs are gone): says so and goes away. */
@@ -634,14 +663,7 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
             C.SET_QUEUE -> {
                 val ids = a.getLongArray(C.ARG_IDS)?.toList().orEmpty()
                 val playlist = a.getString(C.ARG_PLAYLIST)
-                userLoaded = true
-                val ns = if (a.getBoolean(C.ARG_SHUFFLE)) {
-                    recorder.onShuffleSessionStarted()
-                    s.quickShuffle(ids, playlistContext = playlist, reorder = smartReorder())
-                } else {
-                    s.load(ids, a.getLong(C.ARG_START_SONG, -1L).takeIf { it >= 0 }, playlist)
-                }
-                queue.setQueue(ns)
+                playNewQueue(ids, a.getLong(C.ARG_START_SONG, -1L).takeIf { it >= 0 }, playlist, a.getBoolean(C.ARG_SHUFFLE))
             }
             C.RESTORE_QUEUE -> C.decodeQueue(a.getString(C.ARG_QUEUE_JSON))?.let {
                 userLoaded = true
@@ -766,6 +788,18 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
 
     private fun extendTimer(sec: Long) =
         sleepTimer.extend(sec, settings.sleepTimerFinishSong, settings.sleepTimerFadeOutSeconds)
+
+    private fun playNewQueue(ids: List<Long>, startSong: Long?, playlist: String?, shuffle: Boolean) {
+        userLoaded = true
+        val s = queue.latestState
+        val next = if (shuffle) {
+            recorder.onShuffleSessionStarted()
+            s.quickShuffle(ids, playlistContext = playlist, reorder = smartReorder())
+        } else {
+            s.load(ids, startSong, playlist)
+        }
+        queue.setQueue(next)
+    }
 
     /**
      * PLAY-21: clear queue + saved session + widget; Media3 drops the foreground notification once idle/empty.

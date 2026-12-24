@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- App shortcuts and the Quick start and Jump back in widgets. -->
+<resources>
+    <string name="shortcut_search_long">Search your music</string>
+    <string name="widget_quick_label">Quick start</string>
+    <string name="widget_quick_description">Start playing with one tap: shuffle all, favorites or the weekly mix</string>
+    <string name="widget_jump_description">Albums you played last; tap one to play it</string>
+    <string name="widget_start_no_songs">No songs yet</string>
+    <string name="widget_start_no_favorites">No favorite songs yet</string>
+    <string name="widget_start_album_gone">This album is no longer in your library</string>
+    <string name="widget_start_in_jam">You\'re in a Jam. Open SonoraKMP to play your own music.</string>
+    <string name="shortcut_search">Search</string>
+</resources>

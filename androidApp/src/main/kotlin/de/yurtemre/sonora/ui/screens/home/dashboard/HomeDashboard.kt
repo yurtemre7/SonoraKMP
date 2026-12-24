@@ -102,6 +102,7 @@ import de.yurtemre.sonora.ui.components.displayTitle
 import de.yurtemre.sonora.ui.navigation.Album
 import de.yurtemre.sonora.ui.navigation.Favorites
 import de.yurtemre.sonora.ui.navigation.JumpBack
+import de.yurtemre.sonora.ui.screens.home.HomeSearchRequest
 import de.yurtemre.sonora.ui.navigation.LibraryTab
 import de.yurtemre.sonora.ui.navigation.RecentlyPlayed
 import de.yurtemre.sonora.ui.navigation.Recommended
@@ -148,6 +149,7 @@ fun HomeDashboard(
     val searchResults by vm.searchResults.collectAsStateWithLifecycle()
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(searchOpen) { vm.setSearchActive(searchOpen) }
+    LaunchedEffect(Unit) { HomeSearchRequest.events.collect { searchOpen = true } }
     val settingsRepo = koinInject<SettingsRepository>()
     val stored by remember(settingsRepo) { settingsRepo.settings.map { it.homeLayout }.distinctUntilChanged() }
         .collectAsStateWithLifecycle(null)

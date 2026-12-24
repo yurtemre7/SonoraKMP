@@ -27,6 +27,17 @@ class JumpBackInTest {
         assertTrue(JumpBackIn.recentAlbums(songs, StatsSnapshot()).isEmpty())
     }
 
+    @Test fun albumSongsFindsTheSameSongsAgain() {
+        val songs = listOf(
+            song(1, album = "X", artist = "P", track = 2), song(2, album = "x ", artist = "P", track = 1),
+            song(3, album = "X", artist = "Q"), song(4, album = " ", artist = "P"),
+        )
+        val item = JumpBackIn.recentAlbums(songs, snap(1L to 9)).single()
+        assertEquals(listOf(2L, 1L), JumpBackIn.albumSongs(songs, item.albumName, item.albumArtist).map { it.id })
+        assertTrue(JumpBackIn.albumSongs(songs, "gone", "P").isEmpty())
+        assertTrue(JumpBackIn.albumSongs(songs, " ", "P").isEmpty())
+    }
+
     @Test fun respectsLimit() {
         val songs = (1L..5L).map { song(it, album = "A$it") }
         val r = JumpBackIn.recentAlbums(songs, snap(1L to 1, 2L to 2, 3L to 3, 4L to 4, 5L to 5), limit = 2)

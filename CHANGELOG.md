@@ -6,6 +6,8 @@ All notable changes to SonoraKMP. Generated from Conventional Commits.
 
 ### Features
 
+- **widget:** Two new widgets that play with one tap, without opening the app: *Quick start* (Shuffle all, Favorites, Weekly mix) and *Jump back in* (the albums you played last)
+- **ui:** App shortcuts: long-press the SonoraKMP icon for *Shuffle all*, *Search*, *Favorites* and *Driving mode*
 - **settings:** Seven new color themes: Sakura, Lagoon, Ultraviolet, Cassette, Glacier, Merlot and Mono, each with its own light, dark and pitch black look; *Settings › Appearance* now shows every theme as a card in its own colors
 - **settings:** *Settings › Now playing* is simpler: the preview is the real player and opens the full preview with a tap, *Background* only shows for styles that use it, and two options are gone: *Title style* (a title that doesn't fit always shows in full as well) and the *Poster* background, a copy of the Poster style (now shown as Blur)
 - **settings:** Settings is rebuilt from the ground up: 20 topics in six cards (App, Listening, Music collection, Connections, Your data, About), each one tap away, with roomier rows and one kind of control per kind of value (switches, connected buttons, chips, dropdowns, sliders with − and +). New pages of their own for Now playing, Sound, Equalizer, Headphones and Bluetooth, Lyrics, and Cleanup and files; every setting is still there and keeps its value

@@ -107,6 +107,8 @@ class SonoraApplication : Application(), SingletonImageLoader.Factory {
         // A tag write cut off by a crash or process death: put the original file back from its journaled backup (D-118).
         // Tag writes wait for it; files it can't settle by itself show up in Settings › Cleanup and files.
         de.yurtemre.sonora.platform.TagFileAccess.startRecovery(this, CoroutineScope(SupervisorJob() + Dispatchers.IO))
+        // App shortcuts are there after an update without opening the app: the alarm receiver starts the process then.
+        CoroutineScope(SupervisorJob() + Dispatchers.Default).launch { de.yurtemre.sonora.shortcuts.AppShortcuts.publish(this@SonoraApplication) }
         // Wake-up alarm: arm the next one again at every start (cheap and idempotent), e.g. after "force stop".
         val alarmScheduler: AlarmScheduler by inject()
         CoroutineScope(SupervisorJob() + Dispatchers.Default).launch { runCatching { alarmScheduler.reschedule() } }

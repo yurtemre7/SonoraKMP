@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- App shortcuts and the Quick start and Jump back in widgets. -->
+<resources>
+    <string name="shortcut_search_long">Müziğinde ara</string>
+    <string name="widget_quick_label">Hızlı başlat</string>
+    <string name="widget_quick_description">Tek dokunuşla çal: hepsini karıştır, favoriler veya haftalık karışım</string>
+    <string name="widget_jump_description">Son çaldığın albümler; çalmak için birine dokun</string>
+    <string name="widget_start_no_songs">Henüz şarkı yok</string>
+    <string name="widget_start_no_favorites">Henüz favori şarkın yok</string>
+    <string name="widget_start_album_gone">Bu albüm artık kitaplığında değil</string>
+    <string name="widget_start_in_jam">Bir Jam\'desin. Kendi müziğini çalmak için SonoraKMP\'yi aç.</string>
+    <string name="shortcut_search">Ara</string>
+</resources>
