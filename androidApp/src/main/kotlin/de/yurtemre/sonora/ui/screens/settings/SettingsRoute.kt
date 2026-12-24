@@ -66,6 +66,7 @@ import de.yurtemre.sonora.ui.navigation.SettingsSound
 import de.yurtemre.sonora.ui.navigation.SettingsTimers
 import de.yurtemre.sonora.ui.navigation.SettingsUpdates
 import de.yurtemre.sonora.ui.navigation.Stats
+import de.yurtemre.sonora.ui.screens.nowplaying.ignoresBackdrop
 import de.yurtemre.sonora.ui.screens.settings.appearance.labelRes
 import de.yurtemre.sonora.ui.screens.settings.online.enabledOnlineExtras
 import de.yurtemre.sonora.ui.screens.settings.playback.nextAlarmTime
@@ -96,7 +97,7 @@ fun SettingsRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {}) {
                 }
             }
             row("now_playing") {
-                HubRow(R.string.settings_section_now_playing, Icons.Rounded.ArtTrack, tone, "${stringResource(s.nowPlayingStyle.labelRes)} · ${stringResource(s.playerBackdrop.labelRes)}") {
+                HubRow(R.string.settings_section_now_playing, Icons.Rounded.ArtTrack, tone, nowPlayingSummary(s)) {
                     onNavigate(SettingsNowPlaying)
                 }
             }
@@ -194,6 +195,13 @@ fun SettingsRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {}) {
             }
         }
     }
+}
+
+/** The player style, with the background where the style shows one. */
+@Composable
+private fun nowPlayingSummary(s: AppSettings): String {
+    val style = stringResource(s.nowPlayingStyle.labelRes)
+    return if (s.nowPlayingStyle.ignoresBackdrop) style else "$style · ${stringResource(s.playerBackdrop.labelRes)}"
 }
 
 /** Flat colour pair of a hub tile. */

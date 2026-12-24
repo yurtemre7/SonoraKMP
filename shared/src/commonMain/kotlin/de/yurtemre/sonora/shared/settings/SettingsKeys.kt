@@ -21,7 +21,6 @@ object SettingsKeys {
     val BLURRED_BACKGROUNDS = booleanPreferencesKey("blurred_backgrounds")
     val PLAYER_BACKDROP = stringPreferencesKey("player_backdrop")
     val NOW_PLAYING_STYLE = stringPreferencesKey("now_playing_style")
-    val TITLE_STYLE = stringPreferencesKey("title_style")
     /** KMP-only, per device (not in backups): `wavy` or `flat`. */
     val SEEKBAR_STYLE = stringPreferencesKey("seekbar_style")
     /** KMP-only, per device (not in backups): comma list of the shown Now Playing actions, see `NowPlayingActions`. */

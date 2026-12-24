@@ -26,7 +26,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import de.yurtemre.sonora.shared.model.NowPlayingStyle
 import de.yurtemre.sonora.shared.model.Song
-import de.yurtemre.sonora.shared.model.TitleStyle
 import de.yurtemre.sonora.ui.components.displayArtist
 import de.yurtemre.sonora.ui.components.displayTitle
 
@@ -49,7 +48,6 @@ internal fun StylePanelView(
     song: Song,
     immersive: Boolean,
     view: NowPlayingView,
-    titleStyle: TitleStyle,
     landscape: Boolean,
     controls: ControlsSlot,
     panel: @Composable () -> Unit,
@@ -57,8 +55,7 @@ internal fun StylePanelView(
 ) {
     val header: @Composable () -> Unit = {
         if (style == NowPlayingStyle.Minimalist) {
-            val ts = titleStyle.resolved()
-            Spine(song.displayTitle(), Modifier.fillMaxWidth(), horizontal = true, style = ts, centered = !ts.usesSpine)
+            Spine(song.displayTitle(), Modifier.fillMaxWidth(), horizontal = true)
             Text(
                 displayArtist(song.artist),
                 style = MaterialTheme.typography.titleMedium,

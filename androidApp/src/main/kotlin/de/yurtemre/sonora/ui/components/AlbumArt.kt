@@ -27,6 +27,7 @@ import de.yurtemre.sonora.ui.theme.SonoraTheme
  * A cover. Without [fullRes] it shows the stored thumbnail (lists, grids, the mini player), decoded at the
  * size the layout gives it. With [fullRes] the thumbnail is shown first and the original cover from the
  * song's file fades in over it once decoded, so full-screen views are sharp without a flicker.
+ * [placeholderText] off keeps a missing cover a plain colour, for layers with the player's own text on top.
  */
 @Composable
 fun AlbumArt(
@@ -37,16 +38,17 @@ fun AlbumArt(
     decorative: Boolean = false,
     artist: String? = null,
     fullRes: FullArt? = null,
+    placeholderText: Boolean = true,
 ) {
     val context = LocalContext.current
     val desc = if (decorative) null else stringResource(R.string.cd_album_art, title)
     if (model == null && fullRes == null) {
-        PlaceholderArt(title, modifier.clip(shape), artist)
+        PlaceholderArt(title, modifier.clip(shape), artist, placeholderText)
         return
     }
     Box(modifier.clip(shape)) {
         if (model == null) {
-            PlaceholderArt(title, Modifier.matchParentSize(), artist)
+            PlaceholderArt(title, Modifier.matchParentSize(), artist, placeholderText)
         } else {
             val request = remember(model) { ImageRequest.Builder(context).data(model).crossfade(true).build() }
             SubcomposeAsyncImage(
@@ -54,8 +56,8 @@ fun AlbumArt(
                 contentDescription = desc,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.matchParentSize(),
-                loading = { PlaceholderArt(title, artist = artist) },
-                error = { PlaceholderArt(title, artist = artist) },
+                loading = { PlaceholderArt(title, artist = artist, showText = placeholderText) },
+                error = { PlaceholderArt(title, artist = artist, showText = placeholderText) },
             )
         }
         if (fullRes != null) {

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="settings_np_style_poster">Poster</string>
-    <string name="settings_np_style_poster_desc">The cover fills the whole screen, with the title and controls on a dark shadow at the bottom. Swipe it to skip.</string>
+    <string name="settings_np_style_poster_desc">The cover fills the whole screen, with the title and controls on a soft fade at the bottom. Swipe it to skip.</string>
     <string name="settings_np_style_cinema">Cinema</string>
     <string name="settings_np_style_cinema_desc">The cover on top fades into a black stage with the controls below, like a film poster.</string>
     <string name="settings_np_style_gallery">Gallery</string>

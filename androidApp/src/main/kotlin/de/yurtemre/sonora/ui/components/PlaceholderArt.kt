@@ -30,15 +30,15 @@ fun sleeveColorFor(title: String): Color = SleeveFills[(title.hashCode() and 0x7
 
 /**
  * Typographic sleeve for missing artwork (DESIGN §3): a flat block, album title bottom-left in
- * condensed 800, artist above it, 12% inset. Text is hidden on thumbnails too small to read.
+ * condensed 800, artist above it, 12% inset. Text is hidden on thumbnails too small to read, and without [showText].
  */
 @Composable
-fun PlaceholderArt(title: String, modifier: Modifier = Modifier, artist: String? = null) {
+fun PlaceholderArt(title: String, modifier: Modifier = Modifier, artist: String? = null, showText: Boolean = true) {
     val fill = remember(title) { sleeveColorFor(title) }
     val onFill = remember(fill) { ThemeContrast.onColorFor(fill) }
     BoxWithConstraints(modifier.clip(SleeveShape).background(fill)) {
         val side = minOf(maxWidth, maxHeight)
-        if (side < 56.dp) return@BoxWithConstraints
+        if (!showText || side < 56.dp) return@BoxWithConstraints
         val density = LocalDensity.current
         val titleSp = with(density) { (side * 0.14f).toSp().value.toInt().coerceIn(10, 64) }
         val artistSp = (titleSp * 0.5f).toInt().coerceIn(9, 20)

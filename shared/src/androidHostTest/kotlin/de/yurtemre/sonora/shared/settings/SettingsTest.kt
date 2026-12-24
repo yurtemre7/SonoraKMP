@@ -38,7 +38,6 @@ class SettingsTest {
             check("blurredBackgrounds", true, ::setBlurredBackgrounds) { it.blurredBackgrounds }
             check("playerBackdrop", PlayerBackdrop.Aurora, ::setPlayerBackdrop) { it.playerBackdrop }
             check("nowPlayingStyle", NowPlayingStyle.entries.last(), ::setNowPlayingStyle) { it.nowPlayingStyle }
-            check("titleStyle", TitleStyle.entries.last(), ::setTitleStyle) { it.titleStyle }
             check("m3uRelativePaths", false, ::setM3uRelativePaths) { it.m3uRelativePaths }
             check("cueScan", true, ::setCueScan) { it.cueScan }
             check("cueSingleFile", true, ::setCueSingleFile) { it.cueSingleFile }
@@ -157,9 +156,9 @@ class SettingsTest {
         assertEquals(PlayerBackdrop.Tint, legacyBlur.settings.first().playerBackdrop)
         legacyBlur.setBlurredBackgrounds(true)
         assertEquals(PlayerBackdrop.Blur, legacyBlur.settings.first().playerBackdrop)
-        legacyBlur.setPlayerBackdrop(PlayerBackdrop.Poster)
+        legacyBlur.setPlayerBackdrop(PlayerBackdrop.Mesh)
         legacyBlur.settings.first().let {
-            assertEquals(PlayerBackdrop.Poster, it.playerBackdrop)
+            assertEquals(PlayerBackdrop.Mesh, it.playerBackdrop)
             assertEquals(true, it.blurredBackgrounds)
         }
         legacyBlur.setPlayerBackdrop(PlayerBackdrop.Tint)

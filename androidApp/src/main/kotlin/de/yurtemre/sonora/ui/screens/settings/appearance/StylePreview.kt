@@ -20,7 +20,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -47,7 +50,7 @@ import org.koin.compose.koinInject
 import kotlin.math.roundToInt
 
 /*
- * Shared pieces of the style pickers (title style, player style): a selectable card that shows a miniature of the
+ * Shared pieces of the style pickers (player style, background): a selectable card that shows a miniature of the
  * real Now Playing area. The miniature is composed at its design size and drawn scaled down, so it uses the real
  * components (and animates) instead of a screenshot.
  */
@@ -94,7 +97,6 @@ internal fun PreviewCard(
     label: String,
     selected: Boolean,
     onClick: () -> Unit,
-    badge: String? = null,
     caption: String? = null,
     content: @Composable () -> Unit,
 ) {
@@ -106,18 +108,7 @@ internal fun PreviewCard(
         border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) cs.primary else cs.outlineVariant),
     ) {
         Column {
-            Box {
-                Box(Modifier.clipToBounds().scaledTo(PREVIEW_WIDTH, PREVIEW_HEIGHT, PREVIEW_CARD_WIDTH)) { content() }
-                if (badge != null) {
-                    Text(
-                        badge,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = cs.onTertiaryContainer,
-                        modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).clip(CircleShape)
-                            .background(cs.tertiaryContainer).padding(horizontal = 8.dp, vertical = 2.dp),
-                    )
-                }
-            }
+            Box(Modifier.clipToBounds().scaledTo(PREVIEW_WIDTH, PREVIEW_HEIGHT, PREVIEW_CARD_WIDTH)) { content() }
             Text(
                 label,
                 style = MaterialTheme.typography.labelLarge,
@@ -136,6 +127,18 @@ internal fun PreviewCard(
             }
         }
     }
+}
+
+/** The state of a picker's card row: it opens with the [selected] card in view, also once the saved value has loaded. */
+@Composable
+internal fun rememberPickerRowState(selected: Int): LazyListState {
+    val state = rememberLazyListState()
+    LaunchedEffect(selected) {
+        val shown = state.layoutInfo.visibleItemsInfo.firstOrNull { it.index == selected }
+        val whole = shown != null && shown.offset >= 0 && shown.offset + shown.size <= state.layoutInfo.viewportEndOffset
+        if (!whole) state.scrollToItem(selected)
+    }
+    return state
 }
 
 /** The current song's cover, or a flat stand-in when [artworkPath] is null. */

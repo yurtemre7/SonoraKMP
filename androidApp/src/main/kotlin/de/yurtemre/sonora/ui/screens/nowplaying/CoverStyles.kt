@@ -457,7 +457,7 @@ internal fun CoverLayer(song: Song, mode: CoverMode, modifier: Modifier = Modifi
         when (mode) {
             CoverMode.None -> Unit
             CoverMode.Poster -> {
-                AlbumArt(song.artworkPath, song.album, Modifier.fillMaxSize(), RectangleShape, decorative = true, artist = song.artist, fullRes = song.fullArt())
+                AlbumArt(song.artworkPath, song.album, Modifier.fillMaxSize(), RectangleShape, decorative = true, artist = song.artist, fullRes = song.fullArt(), placeholderText = false)
                 // The theme's surface fades in: at the top for the header, at the bottom (or the right in landscape) from where the text starts.
                 HeaderScrim(s)
                 TextScrim(s, vertical = !landscape, alpha = s.bottomPeak)
@@ -468,7 +468,7 @@ internal fun CoverLayer(song: Song, mode: CoverMode, modifier: Modifier = Modifi
             CoverMode.Polaroid -> PolaroidLayer(song, s)
             CoverMode.Cinema -> {
                 Box(Modifier.fillMaxSize().background(s.scrim))
-                AlbumArt(song.artworkPath, song.album, Modifier.fillMaxWidth().fillMaxHeight(CoverBands.CINEMA_COVER).align(Alignment.TopCenter), RectangleShape, decorative = true, artist = song.artist, fullRes = song.fullArt())
+                AlbumArt(song.artworkPath, song.album, Modifier.fillMaxWidth().fillMaxHeight(CoverBands.CINEMA_COVER).align(Alignment.TopCenter), RectangleShape, decorative = true, artist = song.artist, fullRes = song.fullArt(), placeholderText = false)
                 // The solved stops (not fixed ones): the header holds its alpha, the title the text alpha, then solid into the surface below the cover.
                 Box(
                     Modifier.fillMaxWidth().fillMaxHeight(CoverBands.CINEMA_COVER).align(Alignment.TopCenter).background(
@@ -658,7 +658,7 @@ internal fun CoverControls(c: CoverPaneContext, extras: Boolean = !c.immersive) 
 /** The cover cropped over the whole layer (no rounding), the base of every full-bleed look. */
 @Composable
 internal fun FullBleedCover(song: Song, modifier: Modifier = Modifier) {
-    AlbumArt(song.artworkPath, song.album, modifier.fillMaxSize(), RectangleShape, decorative = true, artist = song.artist, fullRes = song.fullArt())
+    AlbumArt(song.artworkPath, song.album, modifier.fillMaxSize(), RectangleShape, decorative = true, artist = song.artist, fullRes = song.fullArt(), placeholderText = false)
 }
 
 /** How far a scrim takes to ease out above the text (fraction of the cover's view). */

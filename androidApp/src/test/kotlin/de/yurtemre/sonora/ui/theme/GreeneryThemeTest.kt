@@ -38,6 +38,25 @@ class GreeneryThemeTest {
         assertAllKeyPairsPass("NeutralAmoled", neutralAmoled)
     }
 
+    @Test
+    fun everyNamedThemePassesContrastInLightDarkAndPitchBlack() {
+        val named = ThemeColorSourceUi.entries.mapNotNull { source -> source.named?.let { source.name to it } }
+        assertEquals(7, named.size)
+        for ((name, theme) in named) {
+            assertAllKeyPairsPass("${name}Light", theme.light)
+            assertAllKeyPairsPass("${name}Dark", theme.dark)
+            val amoled = theme.dark.withAmoledSurfaces()
+            assertTrueAmoled("${name}Amoled", amoled)
+            assertAllKeyPairsPass("${name}Amoled", amoled)
+            for (s in listOf(theme.light, theme.dark, amoled)) {
+                for (card in listOf(s.surfaceContainerLow, s.surfaceContainer, s.surfaceContainerHigh)) {
+                    assertTrue("$name text on a card", ContrastMath.ratio(s.onSurfaceVariant, card) >= ContrastMath.MIN_TEXT)
+                }
+                assertTrue("$name accent text", ContrastMath.ratio(s.primary, s.surfaceContainerLow) >= ContrastMath.MIN_TEXT)
+            }
+        }
+    }
+
     private fun assertTrueAmoled(name: String, s: ColorScheme) {
         assertEquals("$name background", Color.Black, s.background)
         assertEquals("$name surface", Color.Black, s.surface)

@@ -35,8 +35,8 @@ internal fun BackdropPicker(selected: PlayerBackdrop, art: PreviewArt, onSelect:
     Column(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
         SettingsRow(stringResource(R.string.settings_backdrop_title), icon = Icons.Rounded.Wallpaper)
         val simplified = stringResource(R.string.settings_backdrop_simplified)
-        val new = stringResource(R.string.badge_new)
         LazyRow(
+            state = rememberPickerRowState(PlayerBackdrop.entries.indexOf(selected)),
             modifier = Modifier.selectableGroup(),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -46,7 +46,6 @@ internal fun BackdropPicker(selected: PlayerBackdrop, art: PreviewArt, onSelect:
                     label = stringResource(backdrop.labelRes),
                     selected = backdrop == selected,
                     onClick = { onSelect(backdrop) },
-                    badge = if (backdrop == PlayerBackdrop.Poster) new else null,
                     caption = if (!BlurSupported && backdrop.needsBlur) simplified else null,
                 ) {
                     PreviewBackdrop(backdrop, art) {
@@ -66,14 +65,13 @@ internal fun BackdropPicker(selected: PlayerBackdrop, art: PreviewArt, onSelect:
 
 /** Backdrops that rely on RenderEffect blur and fall back to a simpler look below Android 12. */
 private val PlayerBackdrop.needsBlur: Boolean get() = when (this) {
-    PlayerBackdrop.Blur, PlayerBackdrop.Poster, PlayerBackdrop.Aurora, PlayerBackdrop.Duotone -> true
+    PlayerBackdrop.Blur, PlayerBackdrop.Aurora, PlayerBackdrop.Duotone -> true
     PlayerBackdrop.Tint, PlayerBackdrop.Mesh -> false
 }
 
 internal val PlayerBackdrop.labelRes: Int get() = when (this) {
     PlayerBackdrop.Tint -> R.string.backdrop_tint
     PlayerBackdrop.Blur -> R.string.backdrop_blur
-    PlayerBackdrop.Poster -> R.string.backdrop_poster
     PlayerBackdrop.Mesh -> R.string.backdrop_mesh
     PlayerBackdrop.Aurora -> R.string.backdrop_aurora
     PlayerBackdrop.Duotone -> R.string.backdrop_duotone
@@ -82,7 +80,6 @@ internal val PlayerBackdrop.labelRes: Int get() = when (this) {
 internal val PlayerBackdrop.descRes: Int get() = when (this) {
     PlayerBackdrop.Tint -> R.string.backdrop_tint_desc
     PlayerBackdrop.Blur -> R.string.backdrop_blur_desc
-    PlayerBackdrop.Poster -> R.string.backdrop_poster_desc
     PlayerBackdrop.Mesh -> R.string.backdrop_mesh_desc
     PlayerBackdrop.Aurora -> R.string.backdrop_aurora_desc
     PlayerBackdrop.Duotone -> R.string.backdrop_duotone_desc
