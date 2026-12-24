@@ -43,12 +43,13 @@
     <string name="jam_code_a11y">Jam kodu %1$s</string>
     <string name="jam_host_hint">Diğer telefonlarda SonoraKMP\'de Jam\'e katıl\'ı aç, bu telefonu seç ve kodu yaz. Herkes aynı Wi-Fi\'da olmalı.</string>
     <string name="jam_host_address">Diğer telefonda görünmüyor mu? Bunun yerine şu adresi yaz: %1$s</string>
+    <string name="jam_host_no_wifi">Bu telefon Wi-Fi\'a bağlı değil. Başkalarının katılabilmesi için Wi-Fi\'a bağlan ya da hotspot\'u aç.</string>
     <string name="jam_host_code_blocked">Biri çok fazla yanlış kod girdi, bu yüzden bu kod artık çalışmıyor. Daha fazla misafir için yeni kod üret.</string>
     <string name="jam_new_code">Yeni kod</string>
     <string name="jam_no_guests">Henüz misafir yok</string>
     <string name="jam_remove_guest">Çıkar: %1$s</string>
     <string name="jam_remove_title">%1$s çıkarılsın mı?</string>
-    <string name="jam_remove_body">Telefonu eşlik etmeyi bırakır, kendi müziğine döner.</string>
+    <string name="jam_remove_body">Telefonu eşlik etmeyi bırakır, kendi müziğine döner. Jam yeni bir kod alır, eski kodla geri gelemez.</string>
     <string name="jam_remove_confirm">Çıkar</string>
     <string name="jam_permissions_title">Misafirler neler yapabilir?</string>
     <string name="jam_speed_note">Sessizliği atlama açık; misafirler onsuz çalar ve geri kalabilir.</string>

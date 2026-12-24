@@ -54,8 +54,8 @@ class DeviceSyncDiscovery(context: Context) {
     /** The device's site-local IPv4 on Wi-Fi (wlan* preferred), for showing "IP:port" on the sender. */
     fun localIpv4(): String? {
         val candidates = runCatching { NetworkInterface.getNetworkInterfaces()?.toList() }.getOrNull().orEmpty()
-            .filter { runCatching { it.isUp && !it.isLoopback }.getOrDefault(false) }
-        // Prefer Wi-Fi (wlan*) or hotspot (ap*) interfaces, falling back to any other.
+            .filter { runCatching { it.isUp && !it.isLoopback }.getOrDefault(false) && LanSockets.isLan(it.name) }
+        // Prefer Wi-Fi (wlan*) or hotspot (ap*) interfaces, falling back to any other local one (cable, Bluetooth, USB).
         val sorted = candidates.sortedByDescending { it.name.startsWith("wlan") || it.name.startsWith("ap") }
         for (iface in sorted) {
             val addr = iface.inetAddresses.toList()

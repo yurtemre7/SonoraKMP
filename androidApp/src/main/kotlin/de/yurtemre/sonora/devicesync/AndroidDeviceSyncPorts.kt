@@ -109,7 +109,7 @@ suspend fun <T> stopOnFailure(stop: () -> Unit, block: suspend () -> T): T = try
 }
 
 /** [SyncClient] over a fresh [DeviceSyncClient]. */
-class DeviceSyncClientAdapter(private val client: DeviceSyncClient = DeviceSyncClient()) : SyncClient {
+class DeviceSyncClientAdapter(private val client: DeviceSyncClient) : SyncClient {
     override suspend fun connect(host: String, port: Int, code: String, hello: Hello): Manifest =
         client.connect(host, port, code, hello)
 

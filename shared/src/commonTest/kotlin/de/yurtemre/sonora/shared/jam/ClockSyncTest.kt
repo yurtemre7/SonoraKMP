@@ -94,4 +94,25 @@ class ClockSyncTest {
         c.addSample(Long.MAX_VALUE - 10, Long.MAX_VALUE, Long.MAX_VALUE)
         assertEquals(Long.MAX_VALUE - (Long.MAX_VALUE - 10 + 5), c.offsetMs())
     }
+
+    /** Pongs that waited behind a song's data travel seconds one way: half of that is a wrong offset. */
+    @Test fun aSlowWindowDoesNotReplaceAGoodOffset() {
+        val c = ClockSync()
+        repeat(8) { c.addSample(0, 1010, 20) } // offset 1000
+        c.reset()
+        repeat(8) { c.addSample(10_000, 14_900, 14_000) } // rtt 4000: offset 2900
+        c.commit()
+        assertEquals(1000L, c.offsetMs())
+        c.reset()
+        repeat(8) { c.addSample(20_000, 21_030, 20_040) } // rtt 40: offset 1010
+        assertEquals(1010L, c.offsetMs())
+    }
+
+    /** The clocks of two phones drift apart, so an offset cannot be kept for ever on a network that stays slow. */
+    @Test fun aNetworkThatStaysSlowIsBelievedInTheEnd() {
+        val c = ClockSync()
+        repeat(8) { c.addSample(0, 1010, 20) }
+        repeat(40) { c.reset(); repeat(8) { c.addSample(0, 1300, 400) } } // offset 1100
+        assertEquals(1100L, c.offsetMs())
+    }
 }

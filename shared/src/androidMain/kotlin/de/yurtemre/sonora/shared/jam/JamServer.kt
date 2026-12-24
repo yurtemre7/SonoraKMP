@@ -18,7 +18,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -38,14 +40,16 @@ import kotlinx.coroutines.withContext
  *   guesses in before the lock. After [MAX_WRONG_CODES] wrong codes in total the code is dead ([codeExhausted])
  *   until the host calls [replaceCode]. Reconnects never need the code and are not affected by either.
  * - **Handshake limits:** at most [MAX_HANDSHAKES] connections between accept and registration, of which joins may
- *   hold [MAX_JOIN_HANDSHAKES] (the rest stay free for reconnects); each has a total deadline of
+ *   hold [MAX_JOIN_HANDSHAKES] (the rest stay free for reconnects). When they are all taken, the oldest connection that
+ *   has neither started a join nor named a valid reconnect key makes room, so silent ones never keep a guest out; each has a total deadline of
  *   [pairingTimeoutMs] from accept, however slowly it trickles bytes.
  * - **Reconnect:** a guest that drops (not one that left, was kicked, or a stopped Jam) may come back with its key
  *   within [RECONNECT_WINDOW_MS] of the drop ([clock]); its slot stays reserved meanwhile. Keys are single-use and
  *   bound to the guest id; each reconnect gets a fresh key. See [JamWire] for the handshake.
  * - **Sending:** [broadcast] / [sendTo] never block: each guest has a bounded queue ([sendQueueCapacity]) drained by
  *   its own writer; a guest whose queue is full, or whose write takes longer than [sendTimeoutMs], is disconnected
- *   (as a drop: it may reconnect) so it cannot hold up the others.
+ *   (as a drop: it may reconnect) so it cannot hold up the others. [sendBulk] is for song data: it waits for the writer,
+ *   which takes a large frame only when nothing else is queued.
  * - **Guest frames:** [Ping] is answered with [Pong] stamped by [clock]; [JamAddRequest] / [JamAddManyRequest] /
  *   [JamControl] become [JamEvent.AddRequest] / [JamEvent.AddManyRequest] / [JamEvent.Control] ([clock] time; at
  *   most [MAX_REQUESTS_PER_SECOND] per guest, a batch counting once, more are ignored); [JamEnd] from a guest means it
@@ -62,6 +66,8 @@ class JamServer(
     private val sendTimeoutMs: Long = SEND_TIMEOUT_MS,
     private val sendQueueCapacity: Int = SEND_QUEUE_CAPACITY,
     private val random: SecureRandom = SecureRandom(),
+    /** This phone's display name, for guests that join without having seen the advertisement (QR code, address). */
+    private val hostName: String = "",
 ) {
     init {
         require(sendQueueCapacity > ClockSync.WINDOW) { "The queue must hold a full ping burst's replies" }
@@ -97,6 +103,8 @@ class JamServer(
     private val guests = HashMap<String, Guest>()
     private val tickets = HashMap<String, Ticket>()
     private val handshaking = HashSet<Socket>()
+    /** Of [handshaking], those that have proven nothing yet, oldest first: they make room when it is full. */
+    private val unproven = LinkedHashSet<Socket>()
     private var serverSocket: ServerSocket? = null
     private var stopped = false
 
@@ -107,6 +115,8 @@ class JamServer(
 
     private inner class Guest(val id: String, val socket: Socket, val channel: SecureChannel) {
         val outbox = Channel<JamFrame>(sendQueueCapacity)
+        /** No buffer: a large frame is only made when the writer is ready for it. */
+        val bulk = Channel<JamFrame>()
         private var windowStartMs = Long.MIN_VALUE
         private var windowCount = 0
 
@@ -127,10 +137,12 @@ class JamServer(
         fun finish(frame: JamFrame) {
             outbox.trySend(frame)
             outbox.close()
+            bulk.cancel()
         }
 
         fun drop() {
             outbox.close()
+            bulk.cancel()
             runCatching { socket.close() }
         }
     }
@@ -186,6 +198,21 @@ class JamServer(
         synchronized(lock) { guests[guestId] }?.let { deliver(it, frame) }
     }
 
+    /**
+     * Sends one guest a large [frame] (a piece of a song): waits until the writer has nothing more urgent and takes it, so
+     * at most one is on its way and state frames and [Pong]s never queue behind them. False when the guest is gone.
+     */
+    suspend fun sendBulk(guestId: String, frame: JamFrame): Boolean {
+        val guest = synchronized(lock) { guests[guestId] } ?: return false
+        return try {
+            guest.bulk.send(frame)
+            true
+        } catch (e: CancellationException) {
+            currentCoroutineContext().ensureActive() // the caller was cancelled, not the guest's channel
+            false
+        }
+    }
+
     /** Removes a guest: it gets [JamEnd] [REASON_KICKED], its reconnect key is revoked. */
     fun kick(guestId: String) {
         val guest = synchronized(lock) {
@@ -234,7 +261,16 @@ class JamServer(
             } catch (e: IOException) {
                 return // closed by stop()
             }
-            val admitted = synchronized(lock) { !stopped && handshaking.size < MAX_HANDSHAKES && handshaking.add(socket) }
+            val admitted = synchronized(lock) {
+                if (handshaking.size >= MAX_HANDSHAKES) {
+                    unproven.firstOrNull()?.let {
+                        unproven -= it
+                        handshaking -= it
+                        runCatching { it.close() }
+                    }
+                }
+                (!stopped && handshaking.size < MAX_HANDSHAKES && handshaking.add(socket)).also { if (it) unproven += socket }
+            }
             if (!admitted) {
                 runCatching { socket.close() }
                 continue
@@ -274,7 +310,10 @@ class JamServer(
         } catch (e: Exception) {
             // Disconnect, timeout, malformed data, a wrong reconnect key: the connection just ends.
         } finally {
-            synchronized(lock) { handshaking.remove(socket) }
+            synchronized(lock) {
+                handshaking.remove(socket)
+                unproven.remove(socket)
+            }
             if (guest == null) runCatching { socket.close() }
         }
     }
@@ -283,19 +322,21 @@ class JamServer(
     private suspend fun handshake(socket: Socket, deadlineAtNs: Long): Handshake? {
         socket.soTimeout = pairingTimeoutMs
         socket.tcpNoDelay = true
+        socket.sendBufferSize = SEND_BUFFER_BYTES // what is in here cannot be overtaken any more
         val input = DataInputStream(socket.getInputStream().buffered())
         val output = DataOutputStream(socket.getOutputStream().buffered())
         val channel: SecureChannel
         var code: String? = null
         var reconnect: Pair<String, Ticket>? = null
         if (JamWire.readPreamble(input) == JamWire.MODE_JOIN) {
+            synchronized(lock) { unproven.remove(socket) } // from here on the join gate limits it
             val waitMs = (deadlineAtNs - System.nanoTime()) / 1_000_000
             val pairing = gate.pair(input, output, waitMs) ?: return null
             channel = pairing.channel
             code = pairing.code
         } else {
             val (guestId, clientNonce) = JamWire.readReconnectRequest(input)
-            val ticket = synchronized(lock) { tickets[guestId]?.takeIf(::redeemable) }
+            val ticket = synchronized(lock) { tickets[guestId]?.takeIf(::redeemable)?.also { unproven.remove(socket) } }
             if (ticket == null) {
                 JamWire.writeStatus(output, JamWire.STATUS_REFUSED)
                 return null
@@ -342,7 +383,7 @@ class JamServer(
             val key = JamWire.randomBytes(random, JamWire.KEY_SIZE)
             tickets[id] = Ticket(key)
             val guest = Guest(id, socket, handshake.channel)
-            guest.offer(JamWelcome(id, key.toHex())) // first in its queue, before any broadcast can reach it
+            guest.offer(JamWelcome(id, key.toHex(), hostName)) // first in its queue, before any broadcast can reach it
             guests[id] = guest
             eventChannel.trySend(JamEvent.GuestJoined(id, handshake.name))
             Admission.In(guest)
@@ -361,7 +402,7 @@ class JamServer(
 
     /** Serves a registered guest until it leaves, drops, or (kicked / stopped) has read its [JamEnd] and closed. */
     private suspend fun run(guest: Guest) = coroutineScope {
-        val writer = launch { JamWire.drain(guest.outbox, guest.channel, guest.socket, sendTimeoutMs) }
+        val writer = launch { JamWire.drain(guest.outbox, guest.channel, guest.socket, sendTimeoutMs, guest.bulk) }
         val left = try {
             guest.socket.soTimeout = idleTimeoutMs // inside the try: a closed socket throws here, detach still runs
             readLoop(guest)
@@ -431,6 +472,7 @@ class JamServer(
         /** AddRequest/AddManyRequest/Control events per guest and second; more are ignored. */
         const val MAX_REQUESTS_PER_SECOND = 20
         const val MAX_NAME_LENGTH = 64
+        private const val SEND_BUFFER_BYTES = 256 * 1024
         private const val GUEST_ID_BYTES = 8
 
         /** [JamEnd] reasons. */

@@ -213,6 +213,9 @@ class FakeHostTransport : JamHostTransport {
     override suspend fun start(code: String): Int { startGate?.await(); codes += code; return 41_234 }
     override fun broadcast(frame: JamFrame) { broadcasts += frame }
     override fun sendTo(guestId: String, frame: JamFrame) { sent += guestId to frame }
+    /** When set, every large frame waits for one permit. */
+    var bulkGate: Channel<Unit>? = null
+    override suspend fun sendBulk(guestId: String, frame: JamFrame): Boolean { bulkGate?.receive(); sent += guestId to frame; return true }
     override fun kick(guestId: String) { kicked += guestId }
     override fun replaceCode(code: String) { codes += code }
     override fun stop() { stopped = true; eventChannel.close() }
@@ -225,6 +228,7 @@ class FakeLink(offsetMs: Long? = null) : JamGuestLink {
     val sent = mutableListOf<JamFrame>()
     /** This guest's id in the Jam (what the host's `auxGuestId` names). */
     override var guestId: String = ""
+    override var hostName: String = ""
     var closed = false
     /** Frames the outbox still takes (null: all); a refused frame is not recorded in [sent]. */
     var accepts: Int? = null

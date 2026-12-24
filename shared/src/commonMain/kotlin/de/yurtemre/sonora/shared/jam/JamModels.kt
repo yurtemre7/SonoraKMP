@@ -108,7 +108,7 @@ data class JamFetchChunk(
     val dataBase64: String,
 ) : JamFrame
 
-/** Host → guest: [song] could not be served ([reason]: "disabled", "not_found", "too_large", "error"). */
+/** Host → guest: [song] could not be served ([reason]: "disabled", "not_found", "too_large", "error", "busy": it waits for too many already). */
 data class JamFetchError(val song: JamSong, val reason: String) : JamFrame
 
 data class Ping(val id: Long, val sentMs: Long) : JamFrame
@@ -117,9 +117,10 @@ data class JamEnd(val reason: String) : JamFrame
 
 /**
  * Host → guest, right after a successful join or reconnect, inside the encrypted channel: the guest's id and its
- * single-use reconnect key (128 bits, lowercase hex). Consumed by the Jam client, never shown.
+ * single-use reconnect key (128 bits, lowercase hex). Consumed by the Jam client, never shown. [hostName]: the host's
+ * display name, blank from a host that does not send it yet.
  */
-data class JamWelcome(val guestId: String, val reconnectKey: String) : JamFrame {
+data class JamWelcome(val guestId: String, val reconnectKey: String, val hostName: String = "") : JamFrame {
     override fun toString() = "JamWelcome(guestId=$guestId)"
 }
 

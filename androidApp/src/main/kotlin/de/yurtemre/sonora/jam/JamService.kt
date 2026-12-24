@@ -34,7 +34,7 @@ import org.koin.android.ext.android.inject
 
 /**
  * Keeps a Jam running with the screen off (the [de.yurtemre.sonora.devicesync.DeviceSyncService] pattern): a
- * foreground service with a low-latency Wi-Fi lock and a partial wake lock while [JamController.state] is hosting,
+ * foreground service with Wi-Fi locks and a partial wake lock while [JamController.state] is hosting,
  * joining or joined; it stops itself in every other state. Type `mediaPlayback`, not `dataSync` like device sync:
  * a Jam is synchronized playback and may run for hours, and `dataSync` has a daily time limit (API 35+).
  *
@@ -45,7 +45,7 @@ class JamService : Service() {
     private val controller: JamController by inject()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var observer: Job? = null
-    private var wifiLock: WifiManager.WifiLock? = null
+    private var wifiLocks: List<WifiManager.WifiLock> = emptyList()
     private var wakeLock: PowerManager.WakeLock? = null
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
     private var lastKind: Class<*>? = null
@@ -103,7 +103,7 @@ class JamService : Service() {
         stopSelfResult(lastStartId)
     }
 
-    @Suppress("DEPRECATION") // WIFI_MODE_FULL_HIGH_PERF: the low-latency mode needs API 29
+    @Suppress("DEPRECATION") // WIFI_MODE_FULL_HIGH_PERF: until Android 13 the only one that works with the screen off
     private fun holdLocks() {
         if (wakeLock == null) {
             val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
@@ -112,23 +112,20 @@ class JamService : Service() {
                 acquire(MAX_LOCK_MS)
             }
         }
-        if (wifiLock == null) {
+        if (wifiLocks.isEmpty()) {
             val wm = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
-            val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                WifiManager.WIFI_MODE_FULL_LOW_LATENCY
-            } else {
-                WifiManager.WIFI_MODE_FULL_HIGH_PERF
-            }
-            wifiLock = wm.createWifiLock(mode, WAKE_LOCK_TAG).apply {
-                setReferenceCounted(false)
-                acquire()
+            wifiLocks = wifiLockModes(Build.VERSION.SDK_INT).map { mode ->
+                wm.createWifiLock(mode, WAKE_LOCK_TAG).apply {
+                    setReferenceCounted(false)
+                    acquire()
+                }
             }
         }
     }
 
     private fun releaseLocks() {
-        wifiLock?.let { if (it.isHeld) it.release() }
-        wifiLock = null
+        wifiLocks.forEach { if (it.isHeld) it.release() }
+        wifiLocks = emptyList()
         wakeLock?.let { if (it.isHeld) it.release() }
         wakeLock = null
     }
@@ -219,6 +216,13 @@ class JamService : Service() {
     }
 
     companion object {
+        /** Low latency (API 29) only works with the screen on, high performance also with it off, until API 34 merged them. */
+        @Suppress("DEPRECATION")
+        internal fun wifiLockModes(sdk: Int): List<Int> = buildList {
+            if (sdk < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) add(WifiManager.WIFI_MODE_FULL_HIGH_PERF)
+            if (sdk >= Build.VERSION_CODES.Q) @Suppress("InlinedApi") add(WifiManager.WIFI_MODE_FULL_LOW_LATENCY)
+        }
+
         const val CHANNEL_ID = "jam"
         const val NOTIFICATION_ID = 8891
         const val ACTION_LEAVE = "de.yurtemre.sonora.action.JAM_LEAVE"

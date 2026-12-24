@@ -51,6 +51,8 @@ class JamClient(
     private val pingReplyTimeoutMs: Long = PING_REPLY_TIMEOUT_MS,
     private val random: SecureRandom = SecureRandom(),
     internal val protocol: Int = JAM_PROTOCOL_VERSION,
+    /** An unconnected socket for the given host (Android picks the network it leaves through). */
+    private val newSocket: (host: String) -> Socket = { Socket() },
 ) {
     suspend fun join(host: String, port: Int, code: String, name: String): JamConnection =
         connect(host, port, name) { input, output ->
@@ -88,7 +90,7 @@ class JamClient(
         reconnecting: Boolean = false,
         handshake: (DataInputStream, DataOutputStream) -> SecureChannel,
     ): JamConnection {
-        val socket = Socket()
+        val socket = newSocket(host)
         val (channel, welcome) = try {
             closingOnCancel(socket) {
                 socket.connect(InetSocketAddress(host, port), connectTimeoutMs)
@@ -178,6 +180,8 @@ class JamConnection internal constructor(
     private var nextPingId = 0L
 
     val guestId: String = welcome.guestId
+    /** The host's display name; blank when it did not send one. */
+    val hostName: String = welcome.hostName.filterNot(Char::isISOControl).trim().take(JamServer.MAX_NAME_LENGTH)
     val clockSync = ClockSync()
     val frames: Flow<JamFrame> = incoming.receiveAsFlow()
 

@@ -50,6 +50,8 @@ data class FetchResult(val committed: List<Int>, val failed: Map<Int, String>)
 class DeviceSyncClient(
     private val readTimeoutMs: Int = SOCKET_TIMEOUT_MS,
     private val connectTimeoutMs: Int = CONNECT_TIMEOUT_MS,
+    /** An unconnected socket for the given host (Android picks the network it leaves through). */
+    private val newSocket: (host: String) -> Socket = { Socket() },
 ) {
     @Volatile private var socket: Socket? = null
     @Volatile private var channel: SecureChannel? = null
@@ -66,7 +68,7 @@ class DeviceSyncClient(
      */
     suspend fun connect(host: String, port: Int, code: String, hello: Hello): Manifest {
         check(socket == null) { "DeviceSyncClient is single-use" }
-        val socket = Socket().also { socket = it }
+        val socket = newSocket(host).also { socket = it }
         return blocking(socket) {
             socket.connect(InetSocketAddress(host, port), connectTimeoutMs)
             socket.soTimeout = readTimeoutMs

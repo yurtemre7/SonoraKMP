@@ -50,12 +50,13 @@
     <string name="jam_code_a11y">Jam code %1$s</string>
     <string name="jam_host_hint">On the other phones, open Join a Jam in SonoraKMP, pick this phone and type the code. Everyone must be on the same Wi-Fi.</string>
     <string name="jam_host_address">Not listed on the other phone? Type this address instead: %1$s</string>
+    <string name="jam_host_no_wifi">This phone isn\'t on Wi-Fi. Connect it or turn on its hotspot so others can join.</string>
     <string name="jam_host_code_blocked">Someone typed a wrong code too often, so this code no longer works. Make a new code to let more guests join.</string>
     <string name="jam_new_code">New code</string>
     <string name="jam_no_guests">No guests yet</string>
     <string name="jam_remove_guest">Remove %1$s</string>
     <string name="jam_remove_title">Remove %1$s?</string>
-    <string name="jam_remove_body">Their phone stops playing along and goes back to its own music.</string>
+    <string name="jam_remove_body">Their phone stops playing along and goes back to its own music. The Jam gets a new code, so they can\'t come back with the old one.</string>
     <string name="jam_remove_confirm">Remove</string>
     <string name="jam_permissions_title">What guests can do</string>
     <string name="jam_speed_note">Skip silence is on; guests play without it and may fall behind.</string>

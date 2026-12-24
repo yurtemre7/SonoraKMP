@@ -49,12 +49,13 @@
     <string name="jam_code_a11y">Jam のコード %1$s</string>
     <string name="jam_host_hint">ほかのスマホで SonoraKMP の「Jam に参加」を開き、このスマホを選んでコードを入力してください。全員が同じ Wi-Fi に接続している必要があります。</string>
     <string name="jam_host_address">相手のスマホに表示されないときは、代わりにこのアドレスを入力してください：%1$s</string>
+    <string name="jam_host_no_wifi">このスマホは Wi-Fi に接続していません。ほかのスマホが参加できるように、Wi-Fi に接続するか、テザリングをオンにしてください。</string>
     <string name="jam_host_code_blocked">間違ったコードが何度も入力されたため、このコードは使えなくなりました。ゲストを追加するには新しいコードを作成してください。</string>
     <string name="jam_new_code">新しいコード</string>
     <string name="jam_no_guests">まだゲストはいません</string>
     <string name="jam_remove_guest">%1$s を削除</string>
     <string name="jam_remove_title">%1$s を削除しますか？</string>
-    <string name="jam_remove_body">そのスマホは Jam から外れ、自分の音楽に戻ります。</string>
+    <string name="jam_remove_body">そのスマホは Jam から外れ、自分の音楽に戻ります。Jam のコードは新しくなり、前のコードでは参加できません。</string>
     <string name="jam_remove_confirm">削除</string>
     <string name="jam_permissions_title">ゲストができること</string>
     <string name="jam_speed_note">無音スキップがオンです。ゲストは無音スキップなしで再生するため、少しずつ遅れることがあります。</string>

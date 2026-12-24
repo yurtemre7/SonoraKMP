@@ -16,6 +16,8 @@ interface JamHostTransport {
     suspend fun start(code: String): Int
     fun broadcast(frame: JamFrame)
     fun sendTo(guestId: String, frame: JamFrame)
+    /** A large frame: suspends until it is this guest's turn; false when the guest is gone. */
+    suspend fun sendBulk(guestId: String, frame: JamFrame): Boolean
     fun kick(guestId: String)
     fun replaceCode(code: String)
     fun stop()
@@ -30,6 +32,9 @@ interface JamGuestLink {
 
     /** This guest's id in the Jam (the host's `auxGuestId` names it); blank when a link does not know it. */
     val guestId: String get() = ""
+
+    /** The host's display name as the host says it; blank when it does not. */
+    val hostName: String get() = ""
 
     /** Queues [frame]; false when it was not queued (closed, or a burst filled the outbox: never a disconnect). */
     fun send(frame: JamFrame): Boolean
@@ -57,6 +62,7 @@ class ServerHostTransport(
     override suspend fun start(code: String): Int = server.start(code, preferredPort()).also { onListening(it) }
     override fun broadcast(frame: JamFrame) = server.broadcast(frame)
     override fun sendTo(guestId: String, frame: JamFrame) = server.sendTo(guestId, frame)
+    override suspend fun sendBulk(guestId: String, frame: JamFrame) = server.sendBulk(guestId, frame)
     override fun kick(guestId: String) = server.kick(guestId)
     override fun replaceCode(code: String) = server.replaceCode(code)
     override fun stop() = server.stop()
@@ -67,6 +73,7 @@ class ClientGuestConnector(private val client: JamClient) : JamGuestConnector {
         override val frames get() = connection.frames
         override val clock get() = connection.clockSync
         override val guestId get() = connection.guestId
+        override val hostName get() = connection.hostName
         override fun send(frame: JamFrame) = connection.send(frame)
         override fun close() = connection.close()
     }

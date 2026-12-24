@@ -30,6 +30,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import de.yurtemre.sonora.R
 import de.yurtemre.sonora.devicesync.DeviceSyncDiscovery
 import de.yurtemre.sonora.jam.JamGuestUi
@@ -44,6 +47,7 @@ import de.yurtemre.sonora.ui.screens.settings.SettingsRow
 import de.yurtemre.sonora.ui.screens.settings.SettingsScaffold
 import de.yurtemre.sonora.ui.screens.settings.settingsHeader
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 /**
@@ -67,7 +71,16 @@ internal fun JamHostScreen(
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
-    val ip by produceState<String?>(null) { value = withContext(Dispatchers.IO) { DeviceSyncDiscovery(context).localIpv4() } }
+    // Asked again and again while the screen shows: Wi-Fi may come back with another address, and nothing announces a hotspot.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val lan by produceState<LanAddress?>(null) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                value = LanAddress(withContext(Dispatchers.IO) { DeviceSyncDiscovery(context).localIpv4() })
+                delay(ADDRESS_CHECK_MS)
+            }
+        }
+    }
     SettingsScaffold(stringResource(R.string.jam_title), onBack) {
         item(key = "code") { JamCodeCard(state.code) }
         if (state.codeExhausted) {
@@ -82,7 +95,8 @@ internal fun JamHostScreen(
             }
         }
         item(key = "hint") { SettingsNote(stringResource(R.string.jam_host_hint)) }
-        ip?.let { address ->
+        if (lan != null && lan?.ip == null) item(key = "no_wifi") { ErrorNote(stringResource(R.string.jam_host_no_wifi)) }
+        lan?.ip?.let { address ->
             if (!state.codeExhausted) {
                 item(key = "qr") { JoinQrCard(JoinLink.Jam(address, state.port, state.code), stringResource(R.string.qrjoin_jam_desc)) }
             }
@@ -152,6 +166,11 @@ internal fun JamHostScreen(
         }
     }
 }
+
+/** [ip] null = this phone is on no network that other phones can reach. */
+private data class LanAddress(val ip: String?)
+
+private const val ADDRESS_CHECK_MS = 3_000L
 
 /** The code, large and monospaced in groups of three; TalkBack reads "Jam code 1 2 3 4 5 6". */
 @Composable

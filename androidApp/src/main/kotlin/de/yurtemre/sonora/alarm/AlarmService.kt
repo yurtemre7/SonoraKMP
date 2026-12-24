@@ -12,6 +12,7 @@ import android.os.IBinder
 import android.os.PowerManager
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import de.yurtemre.sonora.jam.JamController
 import de.yurtemre.sonora.playback.RAW_PLAYBACK
 import de.yurtemre.sonora.playback.api.PlaybackConnection
 import de.yurtemre.sonora.shared.alarm.Alarm
@@ -59,6 +60,8 @@ class AlarmService : Service(), KoinComponent {
     private val settings: SettingsRepository by inject()
     // The raw connection: a Jam guest's "choose what to do" gate must never swallow an alarm.
     private val playback: PlaybackConnection by inject(RAW_PLAYBACK)
+
+    private val jam: JamController by inject()
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val notifier by lazy { AlarmNotifier(this) }
@@ -145,7 +148,10 @@ class AlarmService : Service(), KoinComponent {
                 AlarmSourceResolver.resolve(alarm.source, library.songs.first(), playlists.playlists.first())
             }
         }
-        if (resolved != null) playMusic(alarm, resolved)
+        if (resolved != null) {
+            jam.leaveForAlarm() // the host's next state would put its own music, or silence, in the alarm's place
+            playMusic(alarm, resolved)
+        }
         playDefaultSound(alarm)
     }
 

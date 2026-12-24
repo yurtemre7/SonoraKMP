@@ -34,7 +34,7 @@ object JamFrameCodec {
     @Serializable private class EndP(val reason: String)
     @Serializable private class CommonHashesP(val hashes: List<String>)
     @Serializable private class CommonResultP(val participants: Int, val hashes: List<String>)
-    @Serializable private class WelcomeP(val guestId: String, val reconnectKey: String)
+    @Serializable private class WelcomeP(val guestId: String, val reconnectKey: String, val hostName: String = "")
     @Serializable private class FetchRequestP(val song: JamSong)
     @Serializable private class FetchChunkP(
         val song: JamSong,
@@ -57,7 +57,7 @@ object JamFrameCodec {
             is Pong -> T_PONG to json.encodeToString(PongP.serializer(), PongP(frame.id, frame.sentMs, frame.hostMs))
             is JamEnd -> T_END to json.encodeToString(EndP.serializer(), EndP(frame.reason))
             is JamWelcome ->
-                T_WELCOME to json.encodeToString(WelcomeP.serializer(), WelcomeP(frame.guestId, frame.reconnectKey))
+                T_WELCOME to json.encodeToString(WelcomeP.serializer(), WelcomeP(frame.guestId, frame.reconnectKey, frame.hostName))
             is JamAddManyRequest -> T_ADD_MANY to json.encodeToString(AddManyP.serializer(), AddManyP(frame.songs))
             is JamCommonHashes -> T_COMMON_HASHES to json.encodeToString(CommonHashesP.serializer(), CommonHashesP(frame.hashes))
             is JamCommonResult ->
@@ -108,7 +108,7 @@ object JamFrameCodec {
                 T_PING -> json.decodeFromString(PingP.serializer(), text).let { Ping(it.id, it.sentMs) }
                 T_PONG -> json.decodeFromString(PongP.serializer(), text).let { Pong(it.id, it.sentMs, it.hostMs) }
                 T_END -> JamEnd(json.decodeFromString(EndP.serializer(), text).reason)
-                T_WELCOME -> json.decodeFromString(WelcomeP.serializer(), text).let { JamWelcome(it.guestId, it.reconnectKey) }
+                T_WELCOME -> json.decodeFromString(WelcomeP.serializer(), text).let { JamWelcome(it.guestId, it.reconnectKey, it.hostName) }
                 T_ADD_MANY -> json.decodeFromString(AddManyP.serializer(), text).songs.let { songs ->
                     if (songs.size > MAX_ADD_BATCH) throw DeviceSyncProtocolException("Too many songs in one jam add: ${songs.size}")
                     JamAddManyRequest(songs)
