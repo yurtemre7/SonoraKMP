@@ -32,7 +32,7 @@
         <item quantity="one">Delete %1$d song?</item>
         <item quantity="other">Delete %1$d songs?</item>
     </plurals>
-    <string name="fileops_delete_body">%1$s moves to Recently deleted (Settings, Library). You can restore it for 30 days, then it is removed for good. Its CUE sheet moves with it.</string>
+    <string name="fileops_delete_body">%1$s moves to Recently deleted (Settings › Cleanup and files). You can restore it for 30 days, then it is removed for good. Its CUE sheet moves with it.</string>
     <string name="fileops_delete_confirm">Delete</string>
     <plurals name="fileops_deleted">
         <item quantity="one">Moved %1$d song to Recently deleted</item>

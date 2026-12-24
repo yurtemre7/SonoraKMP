@@ -201,7 +201,7 @@ fun GenreDecadeRoute(
                         onLongClick = { if (selection.active) selection.onLongPress(song.id) else actions.show(song) },
                         onMoreClick = { actions.show(song) },
                         selected = selection.isSelected(song.id),
-                        swipeEnabled = !selection.active,
+                        selectionActive = selection.active,
                         artwork = song.artworkPath,
                         showArtwork = true,
                         isPlaying = player.currentSong?.id == song.id,

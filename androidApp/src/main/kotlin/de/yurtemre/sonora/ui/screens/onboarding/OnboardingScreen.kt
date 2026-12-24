@@ -104,6 +104,7 @@ fun OnboardingScreen(onFinished: (message: String) -> Unit) {
     var folderUri by rememberSaveable { mutableStateOf<String?>(null) }
     var folderError by rememberSaveable { mutableStateOf(false) }
     var notificationsAsked by rememberSaveable { mutableStateOf(false) }
+    var audioAsked by rememberSaveable { mutableStateOf(false) }
     var audioGranted by remember { mutableStateOf(MediaPermissions.hasAudio(context)) }
     var notificationsGranted by remember { mutableStateOf(MediaPermissions.hasNotifications(context)) }
     var finishing by remember { mutableStateOf(false) }
@@ -123,6 +124,7 @@ fun OnboardingScreen(onFinished: (message: String) -> Unit) {
         if (audioGranted) page = 2
     }
     val storageLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
+        audioAsked = true
         audioGranted = result[MediaPermissions.audio] == true || MediaPermissions.hasAudio(context)
         val notif = MediaPermissions.notifications
         if (notif != null && !notificationsGranted) notificationLauncher.launch(notif)
@@ -224,7 +226,8 @@ fun OnboardingScreen(onFinished: (message: String) -> Unit) {
                                     else MediaPermissions.notifications?.let(notificationLauncher::launch)
                                 },
                                 onOpenSettings = { MediaPermissions.openAppSettings(context) },
-                                showSettings = notificationsAsked && !audioGranted,
+                                // Refused for good, Android answers without a dialog: only its settings can still allow it.
+                                showSettings = audioAsked && !audioGranted,
                                 allFilesGranted = if (Build.VERSION.SDK_INT >= 30) allFiles.granted else null,
                                 onRequestAllFiles = { allFiles.request() },
                             )

@@ -49,7 +49,7 @@ ci: upload lint reports
 1. Branch off `main` (`feat/sleep-timer`, `fix/rescan-order`, ...).
 2. Keep each PR focused on one change; split unrelated work.
 3. Run the local checks below before pushing.
-4. Open a PR against `main`. CI runs lint, unit tests and a debug build; it must be green.
+4. Open a PR against `main`. CI runs lint, unit tests and a debug build, and starts the release build on an emulator; it must be green.
 5. PRs are squash-merged, so the PR title must itself be a valid Conventional Commit subject.
 
 ## Running checks locally
@@ -60,7 +60,14 @@ Requires JDK 17+ and the Android SDK (the Gradle wrapper handles the rest).
 ./gradlew lintDebug              # Android lint (fails on errors)
 ./gradlew testDebugUnitTest      # unit tests
 ./gradlew assembleDebug          # debug APK -> androidApp/build/outputs/apk/debug/
-./gradlew lintDebug testDebugUnitTest assembleDebug   # everything CI runs
+./gradlew lintDebug testDebugUnitTest assembleDebug   # everything CI runs without a device
+```
+
+CI also starts the minified release build. With an English emulator running and `adb` on the `PATH`:
+
+```sh
+./gradlew assembleRelease
+python3 scripts/smoke_release.py androidApp/build/outputs/apk/release/*.apk
 ```
 
 Debug builds install next to release builds (`.dev` application ID, "SonoraKMP Dev" label).

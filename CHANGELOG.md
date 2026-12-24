@@ -24,6 +24,11 @@ All notable changes to SonoraKMP. Generated from Conventional Commits.
 
 ### Fixes
 
+- **library:** Opening a folder in *Folders* starts at the top of its list, and going back returns to where you were
+- **onboarding:** Setup no longer gets stuck on Android 7 to 12 after music access was refused for good: the button now opens the system settings
+- **player:** The buttons at the bottom of *Up next* no longer cover the last songs
+- **ui:** TalkBack no longer says "Not selected" on every song, and reads the checkboxes of the album lookup
+- **l10n:** Many Turkish and Japanese texts are corrected: wrong meanings, wrong names of settings, a mix of formal and informal Turkish, and Japanese punctuation
 - **jam:** After a call or a voice message, a guest's phone rejoins the host by itself instead of playing out of step
 - **jam:** All phones change songs together again when *Overlap* is on: during a Jam every song plays to its end
 - **jam:** A long queue no longer freezes the phone of a guest who doesn't have most of its songs

@@ -3,7 +3,7 @@
     <string name="batch_lyrics_title">Eksik sözleri al</string>
     <string name="batch_lyrics_fetching_title">Sözler alınıyor…</string>
     <string name="batch_lyrics_stop">Durdur</string>
-    <string name="batch_lyrics_online_off">LRCLIB’den almak için Çevrimiçi özellikler › Sözler’i aç</string>
+    <string name="batch_lyrics_online_off">LRCLIB’den almak için Çevrimiçi özellikler › Şarkı sözleri seçeneğini aç</string>
     <string name="batch_lyrics_all_present">Tüm şarkıların sözü zaten var</string>
     <string name="batch_lyrics_progress">%1$d / %2$d · %3$d bulundu</string>
     <string name="batch_lyrics_summary">%1$d bulundu, %2$d bulunamadı</string>

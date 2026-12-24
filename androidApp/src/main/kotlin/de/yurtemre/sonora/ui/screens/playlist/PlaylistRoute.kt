@@ -386,6 +386,7 @@ private fun PlaylistDetailScreen(
                                 showArtwork = true,
                                 isPlaying = song.id == currentId,
                                 selected = selection.isSelected(entry.key),
+                                selectionActive = selection.active,
                                 onClick = { if (!selection.onTap(entry.key)) playback.playSong(song, songs, playlist.id) },
                                 onLongClick = {
                                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)

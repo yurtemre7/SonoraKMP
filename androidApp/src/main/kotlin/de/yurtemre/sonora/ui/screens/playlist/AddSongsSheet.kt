@@ -118,6 +118,7 @@ internal fun AddSongsSheet(existing: Set<Long>, onAdd: (List<Long>) -> Unit, onD
                             title = s.displayTitle(), artist = s.artist, durationMs = s.durationMs,
                             artwork = s.artworkPath, showArtwork = true,
                             selected = s.id in picked,
+                            selectionActive = true,
                             onClick = { picked = LinkedHashSet(picked).apply { if (!remove(s.id)) add(s.id) } },
                         )
                     }

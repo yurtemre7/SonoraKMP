@@ -161,13 +161,14 @@ fun SongRow(
     onMoreClick: (() -> Unit)? = null,
     accessibilityActions: List<SongRowAction> = emptyList(),
     swipeActions: SongSwipeActions? = null,
-    swipeEnabled: Boolean = true,
+    /** Multi-select is on: a tap ticks the row, so TalkBack says whether it is selected, and swipes are off. */
+    selectionActive: Boolean = false,
     /** Small secondary line under the artist (e.g. why a weekly mix song was picked). */
     supportingText: String? = null,
 ) {
-    if (swipeActions == null || !swipeEnabled) {
+    if (swipeActions == null || selectionActive) {
         SongRowContent(title, artist, durationMs, onClick, modifier, trackNumber, artwork, showArtwork, isPlaying, selected,
-            onLongClick, onMoreClick, accessibilityActions, supportingText)
+            selectionActive, onLongClick, onMoreClick, accessibilityActions, supportingText)
         return
     }
     val state = rememberSwipeToDismissBoxState()
@@ -207,7 +208,7 @@ fun SongRow(
         },
     ) {
         SongRowContent(title, artist, durationMs, onClick, Modifier.background(MaterialTheme.colorScheme.surface), trackNumber, artwork,
-            showArtwork, isPlaying, selected, onLongClick, onMoreClick, swipeA11y + accessibilityActions, supportingText)
+            showArtwork, isPlaying, selected, selectionActive, onLongClick, onMoreClick, swipeA11y + accessibilityActions, supportingText)
     }
 }
 
@@ -224,6 +225,7 @@ private fun SongRowContent(
     showArtwork: Boolean,
     isPlaying: Boolean,
     selected: Boolean,
+    selectionActive: Boolean,
     onLongClick: (() -> Unit)?,
     onMoreClick: (() -> Unit)?,
     accessibilityActions: List<SongRowAction>,
@@ -245,9 +247,14 @@ private fun SongRowContent(
             .background(bg)
             .combinedClickable(onClick = onClick, onLongClick = longPress)
             .clearAndSetSemantics {
-                contentDescription = desc
-                if (isPlaying) stateDescription = playingDesc
-                this.selected = selected
+                // Without a state of its own the row reads "Selected" or "Not selected", which only means something while selecting.
+                if (selectionActive) {
+                    contentDescription = if (isPlaying) "$desc. $playingDesc" else desc
+                    this.selected = selected
+                } else {
+                    contentDescription = desc
+                    if (isPlaying) stateDescription = playingDesc
+                }
                 onClick { onClick(); true }
                 if (longPress != null) onLongClick { longPress(); true }
                 customActions = buildList {

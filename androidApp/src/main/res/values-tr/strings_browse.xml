@@ -3,10 +3,10 @@
     <string name="browse_genres_decades_title">Türler ve on yıllar</string>
     <string name="browse_tab_genres">Türler</string>
     <string name="browse_tab_decades">On yıllar</string>
-    <string name="browse_decade_label">%1$d’ler</string>
+    <string name="browse_decade_label">%1$d dönemi</string>
     <string name="browse_all_years">Tüm yıllar</string>
-    <string name="browse_empty_genres">Kütüphanende tür etiketi bulunamadı</string>
-    <string name="browse_empty_decades">Kütüphanende yıl etiketi bulunamadı</string>
+    <string name="browse_empty_genres">Kitaplığında tür etiketi bulunamadı</string>
+    <string name="browse_empty_decades">Kitaplığında yıl etiketi bulunamadı</string>
     <string name="browse_play_all">Tümünü çal</string>
     <string name="browse_shuffle">Karıştır</string>
     <plurals name="browse_song_count">

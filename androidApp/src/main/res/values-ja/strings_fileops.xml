@@ -27,7 +27,7 @@
     <plurals name="fileops_delete_title">
         <item quantity="other">%1$d曲を削除しますか？</item>
     </plurals>
-    <string name="fileops_delete_body">%1$s は「最近削除した項目」（設定のライブラリ）に移動します。30日間は元に戻せて、その後は完全に削除されます。CUEシートも一緒に移動します。</string>
+    <string name="fileops_delete_body">%1$s は「最近削除した項目」（設定 › 整理とファイル）に移動します。30日間は元に戻せて、その後は完全に削除されます。CUEシートも一緒に移動します。</string>
     <string name="fileops_delete_confirm">削除</string>
     <plurals name="fileops_deleted">
         <item quantity="other">%1$d曲を「最近削除した項目」に移動しました</item>

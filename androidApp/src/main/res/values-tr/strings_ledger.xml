@@ -7,7 +7,7 @@
     <string name="ledger_clean_title">Düzeltilecek bir şey yok</string>
     <string name="ledger_clean_subtitle">Kitaplığın derli toplu görünüyor.</string>
     <string name="ledger_lyrics_title">Söz kapsamı</string>
-    <string name="ledger_lyrics_value">Şarkıların %%%1$d’inde söz var (%3$d şarkıdan %2$d)</string>
+    <string name="ledger_lyrics_value">Sözü olan şarkılar: %%%1$d (%2$d / %3$d)</string>
     <string name="ledger_dup_title">Kopyalar</string>
     <string name="ledger_dup_hint">Başlık ve sanatçı aynı, süreler 2 saniye içinde.</string>
     <string name="ledger_split_title">Bölünmüş albümler</string>

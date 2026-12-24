@@ -10,7 +10,7 @@
         <item quantity="other">年、カバー、アルバムアーティストのいずれかがないアルバムが%1$d件あります</item>
     </plurals>
     <plurals name="album_batch_candidates_all">
-        <item quantity="other">検索するアルバム: %1$d件</item>
+        <item quantity="other">検索するアルバム：%1$d件</item>
     </plurals>
     <string name="album_batch_none">検索するアルバムはありません</string>
     <string name="album_batch_include_all">すべてのアルバムを含める</string>
@@ -23,8 +23,8 @@
     <string name="album_batch_progress">%1$d / %2$d · 約%3$d分</string>
     <string name="album_batch_waiting_wifi">Wi-Fiを待っています</string>
     <string name="album_batch_waiting_network">接続を待っています</string>
-    <string name="album_batch_summary_finished">完了: %1$d件見つかり、%2$d件は一致なし</string>
-    <string name="album_batch_summary_stopped">停止しました: %1$d件見つかり、%2$d件は一致なし</string>
+    <string name="album_batch_summary_finished">完了：%1$d件見つかり、%2$d件は一致なし</string>
+    <string name="album_batch_summary_stopped">停止しました：%1$d件見つかり、%2$d件は一致なし</string>
     <string name="album_batch_summary_failed">MusicBrainzから応答がないため検索を停止しました。後でもう一度お試しください。</string>
     <string name="album_batch_summary_disabled">オンライン機能のスイッチがオフのため検索を停止しました。</string>
     <string name="album_batch_privacy">各アルバムの名前とアルバムアーティストをmusicbrainz.orgに送信し（1秒に約1回）、カバーのないアルバムはcoverartarchive.orgで確認します。各アルバムを確認するまで、ファイルには何も書き込まれません。</string>
@@ -58,7 +58,7 @@
     <plurals name="album_batch_notif_review">
         <item quantity="other">%1$d件のアルバムが確認を待っています</item>
     </plurals>
-    <string name="album_batch_already_matches">一致しています:変更はありません</string>
+    <string name="album_batch_already_matches">一致しています：変更はありません</string>
     <string name="album_batch_select">選択</string>
     <string name="album_batch_select_done">完了</string>
     <string name="album_batch_select_strong">強く一致するものをすべて選択</string>
@@ -78,11 +78,11 @@
     <plurals name="album_batch_album_files">
         <item quantity="other">%1$d個のファイル</item>
     </plurals>
-    <string name="album_batch_writing_album">%1$s(%3$d枚中%2$d枚目)</string>
+    <string name="album_batch_writing_album">%1$s（%3$d枚中%2$d枚目）</string>
     <string name="album_batch_cancelling">このアルバムの後で停止します…</string>
     <string name="album_batch_report_summary">%2$d枚中%1$d枚のアルバムを適用しました</string>
     <plurals name="album_batch_report_not_started">
-        <item quantity="other">キャンセルしました:%1$d枚のアルバムは書き込まれていません</item>
+        <item quantity="other">キャンセルしました：%1$d枚のアルバムは書き込まれていません</item>
     </plurals>
     <string name="album_batch_report_line">書き込み%1$d · 失敗%2$d · スキップ%3$d</string>
     <string name="album_batch_report_cover_failed">カバーをダウンロードできなかったため、このアルバムには何も書き込まれていません。</string>

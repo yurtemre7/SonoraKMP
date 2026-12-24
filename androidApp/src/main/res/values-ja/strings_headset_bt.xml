@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="settings_headset_buttons_header">ヘッドセットのボタン</string>
-    <string name="settings_headset_buttons_note">1回押すと再生・一時停止は今までどおりです。2回と3回押したときの動作を選べます。長押しは無視されます。両方が「標準」のときはAndroidが従来どおり処理し、それ以外では1回押しの後に少し待って続けて押されるか確認します。</string>
+    <string name="settings_headset_buttons_note">1回押したときの再生・一時停止は今までどおりです。2回と3回押したときの動作を選べます。長押しは無視されます。両方が「標準」のときはAndroidが従来どおり処理し、それ以外では1回押しの後に少し待って続けて押されるか確認します。</string>
     <string name="settings_headset_double">2回押し</string>
     <string name="settings_headset_triple">3回押し</string>
     <string name="headset_action_default_next">標準（次の曲）</string>

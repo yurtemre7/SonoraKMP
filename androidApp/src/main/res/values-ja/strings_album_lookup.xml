@@ -10,7 +10,7 @@
     <string name="album_lookup_quality_strong">高い一致度</string>
     <string name="album_lookup_quality_good">まずまずの一致度</string>
     <string name="album_lookup_quality_weak">低い一致度</string>
-    <string name="album_lookup_quality_unchecked">一致の可能性あり(曲は未比較)</string>
+    <string name="album_lookup_quality_unchecked">一致の可能性あり（曲は未比較）</string>
     <string name="album_lookup_quality_other">別の曲</string>
     <plurals name="album_lookup_tracks">
         <item quantity="other">%1$d曲</item>
@@ -30,14 +30,14 @@
     <string name="album_lookup_cover_title">カバー</string>
     <string name="album_lookup_cover_check">Cover Art Archiveにフロントカバーがあるか確認</string>
     <string name="album_lookup_cover_privacy">リリース ID を coverartarchive.org に送信し、小さなプレビューを archive.org からダウンロードします。元の画像は、下のカバー設定を確認するときにだけダウンロードされます。</string>
-    <string name="album_lookup_cover_found">フロントカバーがあります(500 px)。</string>
+    <string name="album_lookup_cover_found">フロントカバーがあります（500 px）。</string>
     <plurals name="album_lookup_covers_found">
-        <item quantity="other">フロントカバーが%1$d枚あります(500 px)。使いたいものをタップしてください。</item>
+        <item quantity="other">フロントカバーが%1$d枚あります（500 px）。使いたいものをタップしてください。</item>
     </plurals>
     <string name="album_lookup_covers_show_all">すべてのカバーを表示</string>
     <string name="album_lookup_cover_option">フロントカバー %1$d / %2$d</string>
     <string name="album_lookup_cover_previews_failed">一部のプレビューを読み込めませんでした。</string>
-    <string name="album_lookup_embed">Cover Art Archiveのカバーを使う(アルバムのファイルに埋め込む)</string>
+    <string name="album_lookup_embed">Cover Art Archiveのカバーを使う（アルバムのファイルに埋め込む）</string>
     <string name="album_lookup_folder">アルバムのフォルダにfolder.jpgとして保存</string>
     <string name="album_lookup_folder_multi">アルバムのファイルが複数のフォルダにあるため、folder.jpgの保存は選べません。</string>
     <string name="album_lookup_folder_need_access">folder.jpgを保存するには、音楽フォルダ内のファイルを変更する権限が必要です。</string>
@@ -45,7 +45,7 @@
     <string name="album_lookup_folder_exists">このフォルダにはすでにfolder.jpgがあります。</string>
     <string name="album_lookup_folder_replace">既存のfolder.jpgを置き換える</string>
     <string name="album_lookup_personal_use">Cover Art Archiveの画像は個人利用向けです。ここで選んだ場合にだけ保存または埋め込みます。</string>
-    <string name="album_lookup_attribution">リリース情報: MusicBrainz。カバーアート: Cover Art Archive。</string>
+    <string name="album_lookup_attribution">リリース情報：MusicBrainz。カバーアート：Cover Art Archive。</string>
     <string name="album_lookup_review">変更を確認</string>
     <string name="album_lookup_review_busy">カバーをダウンロード中…</string>
     <string name="album_lookup_image_failed">カバーをダウンロードできませんでした。後でもう一度お試しください。</string>

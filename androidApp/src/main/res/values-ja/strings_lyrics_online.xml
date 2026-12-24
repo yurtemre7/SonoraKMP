@@ -10,5 +10,5 @@
     <string name="lyrics_get_paused">現在LRCLIBを利用できません。%1$sごろに再開します。「今すぐ試す」で先に試せます。</string>
     <string name="lyrics_try_now">今すぐ試す</string>
     <string name="lyrics_get_privacy_note">この曲のタイトル、アーティスト、アルバム、長さをlrclib.netに送信します。</string>
-    <string name="lyrics_credit_lrclib">歌詞の提供元: LRCLIB</string>
+    <string name="lyrics_credit_lrclib">歌詞の提供元：LRCLIB</string>
 </resources>

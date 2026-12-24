@@ -7,7 +7,7 @@
     <string name="duplicates_not_duplicate">重複ではない</string>
     <string name="duplicates_play_desc">%1$sをプレビュー再生</string>
     <string name="duplicates_pause_desc">%1$sのプレビューを一時停止</string>
-    <string name="duplicates_matched_by">一致理由: %1$s</string>
+    <string name="duplicates_matched_by">一致理由：%1$s</string>
     <string name="duplicates_signal_exact_file">同一ファイル</string>
     <string name="duplicates_signal_metadata_duration">曲名・アーティスト・長さ</string>
     <string name="duplicates_signal_same_album">同じアルバム</string>
@@ -16,7 +16,7 @@
     <string name="duplicates_sample_rate_khz">%1$s kHz</string>
     <string name="duplicates_all_selected_warning">すべてのコピーが選択されています。残るファイルがありません。</string>
     <string name="duplicates_cancel">キャンセル</string>
-    <string name="duplicates_delete_action">削除 (%1$d)</string>
+    <string name="duplicates_delete_action">削除（%1$d）</string>
     <string name="duplicates_select_candidates">候補を選択</string>
     <string name="duplicates_bulk_note">低音質のコピーがあらかじめ選択されています。各曲につき少なくとも1つのコピーが保持されます。お気に入り、プレイリスト、再生回数は残すコピーに引き継がれます。</string>
     <string name="duplicates_clear_selection">クリア</string>

@@ -2,11 +2,11 @@
 <resources>
     <string name="eq_switch_title">パラメトリックEQ</string>
     <string name="eq_switch_subtitle">最大10個のフィルターとプリアンプ。オンの間は、エフェクトシートのイコライザーの代わりに動作します。</string>
-    <string name="eq_curve_description">周波数特性: %1$s dB から %2$s dB</string>
+    <string name="eq_curve_description">周波数特性：%1$s dB から %2$s dB</string>
     <string name="eq_preamp_title">プリアンプ</string>
     <string name="eq_preamp_subtitle">フィルターの前に適用するレベル</string>
     <string name="eq_auto_preamp">自動プリアンプ</string>
-    <string name="eq_filters_header">フィルター (%1$d / %2$d)</string>
+    <string name="eq_filters_header">フィルター（%1$d / %2$d）</string>
     <string name="eq_filters_empty">フィルターがありません。追加するか、AutoEQプロファイルを読み込んでください。</string>
     <string name="eq_filter_title">フィルター %1$d</string>
     <string name="eq_filter_remove">フィルター %1$d を削除</string>
@@ -14,10 +14,10 @@
     <string name="eq_type_peak">ピーク</string>
     <string name="eq_type_low_shelf">ローシェルフ</string>
     <string name="eq_type_high_shelf">ハイシェルフ</string>
-    <string name="eq_field_frequency">周波数 (Hz)</string>
-    <string name="eq_field_gain">ゲイン (dB)</string>
+    <string name="eq_field_frequency">周波数（Hz）</string>
+    <string name="eq_field_gain">ゲイン（dB）</string>
     <string name="eq_field_q">Q</string>
-    <string name="eq_field_preamp">プリアンプ (dB)</string>
+    <string name="eq_field_preamp">プリアンプ（dB）</string>
     <string name="eq_error_not_a_number">数値を入力してください</string>
     <string name="eq_error_range">%1$s ～ %2$s</string>
     <string name="eq_import_title">AutoEQプロファイルを読み込む</string>

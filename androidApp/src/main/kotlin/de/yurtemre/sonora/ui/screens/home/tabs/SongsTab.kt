@@ -232,7 +232,7 @@ private fun SongItem(
         onLongClick = onLongClick,
         accessibilityActions = listOf(SongRowAction(stringResource(R.string.cd_more_options), onLongClick), SongRowAction(fav, onFavorite)),
         swipeActions = rememberQueueSwipeActions(song, snackbar),
-        swipeEnabled = !selectionActive,
+        selectionActive = selectionActive,
     )
 }
 

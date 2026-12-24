@@ -231,7 +231,7 @@ fun DetailSongRow(
             onMoreClick = onMore ?: { menu = true },
             accessibilityActions = listOf(SongRowAction(favLabel, toggleFav)),
             swipeActions = de.yurtemre.sonora.ui.components.rememberQueueSwipeActions(song, snackbar),
-            swipeEnabled = !selectionActive,
+            selectionActive = selectionActive,
         )
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, modifier = Modifier.align(Alignment.TopEnd)) {
             DropdownMenuItem(text = { Text(playNext) }, onClick = { menu = false; onPlayNext() })

@@ -44,7 +44,7 @@
         <item quantity="other">%1$d dosyaya yaz</item>
     </plurals>
     <string name="batch_tag_title_writing">Etiketler yazılıyor</string>
-    <string name="batch_tag_writing">%2$d dosyadan %1$d yazılıyor…</string>
+    <string name="batch_tag_writing">Yazılıyor: %1$d / %2$d…</string>
     <string name="batch_tag_report_title">Sonuç</string>
     <string name="batch_tag_report_done">%2$d dosyadan %1$d tanesi güncellendi</string>
     <string name="batch_tag_report_ok">Güncellendi</string>

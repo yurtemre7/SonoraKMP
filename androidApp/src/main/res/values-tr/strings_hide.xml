@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="hide_song_action">Kütüphaneden gizle</string>
-    <string name="hide_song_snack">“%1$s” kütüphaneden gizlendi</string>
+    <string name="hide_song_action">Kitaplıktan gizle</string>
+    <string name="hide_song_snack">“%1$s” kitaplıktan gizlendi</string>
     <string name="hide_song_undo">Geri al</string>
     <string name="settings_hidden_songs_title">Gizlenen şarkılar</string>
     <string name="settings_hidden_songs_none">Gizlenen şarkı yok</string>

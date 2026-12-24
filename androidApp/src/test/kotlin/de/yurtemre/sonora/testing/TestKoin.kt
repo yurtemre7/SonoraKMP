@@ -25,6 +25,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respondError
 import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -33,15 +34,24 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
+import org.koin.core.error.ClosedScopeException
 import org.koin.dsl.module
 import org.koin.dsl.onClose
 import java.io.File
 
 fun testSong(id: Long, title: String) =
     Song(id = id, title = title, artist = "Artist $id", album = "Album", durationMs = 180_000, filePath = "/music/$id.mp3")
+
+/** Cancelling can't stop work that is just creating something when Koin closes; that is no fault of the app, which never closes it. */
+private val ignoreClosedKoin = CoroutineExceptionHandler { _, error ->
+    if (generateSequence(error) { it.cause }.none { it is ClosedScopeException }) {
+        CoroutineScope(Dispatchers.Unconfined).launch { throw error } // anything else still fails the test
+    }
+}
 
 /** Real shared module with an in-memory DB, a temp DataStore, an offline HTTP client and fake library/playback. */
 fun startTestKoin(context: Context, songs: List<Song> = emptyList(), playback: PlaybackConnection = FakePlayback()) {
@@ -63,7 +73,7 @@ fun startTestKoin(context: Context, songs: List<Song> = emptyList(), playback: P
                     }
                 }
                 // The app's own scope ends with Koin: work still waiting in it would fail in the middle of a later test.
-                single<CoroutineScope> { CoroutineScope(SupervisorJob() + Dispatchers.Default) } onClose { it?.cancel() }
+                single<CoroutineScope> { CoroutineScope(SupervisorJob() + Dispatchers.Default + ignoreClosedKoin) } onClose { it?.cancel() }
                 single { HttpClient(MockEngine { respondError(HttpStatusCode.NotFound) }) { expectSuccess = false } }
                 single<LibraryRepository> { FakeLibrary(songs) }
                 single<PlaybackConnection> { playback }

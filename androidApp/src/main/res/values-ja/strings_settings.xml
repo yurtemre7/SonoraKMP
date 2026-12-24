@@ -36,7 +36,7 @@
     <string name="settings_library_artist_delims_sub">複数アーティストのタグを個別のアーティストに分けます。再スキャンなしですぐに反映されます。</string>
     <string name="settings_library_delim_add">区切り文字を追加</string>
     <string name="settings_library_delim_label">区切り文字</string>
-    <string name="settings_library_delim_hint">単語(feat. や with)は前後のスペースで、記号(; |)はどこでも区切ります。</string>
+    <string name="settings_library_delim_hint">単語（feat. や with）は前後のスペースで、記号（; |）はどこでも区切ります。</string>
     <string name="settings_library_delim_remove">区切り文字 %1$s を削除</string>
     <string name="settings_library_artist_exceptions">分割しない</string>
     <string name="settings_library_artist_exceptions_sub">AC/DC や Simon &amp; Garfunkel のように、そのまま扱う名前です。</string>
@@ -159,7 +159,7 @@
     <string name="settings_smart_shuffle_subtitle">スキップの少ない曲やお気に入りを優先し、アーティストを分散させ、分析済みの曲はテンポとエネルギーをなめらかにつなぎます</string>
     <string name="settings_fade_songs">曲間のフェード</string>
     <string name="settings_fade_songs_subtitle">曲の終わりをフェードアウトし、次の曲をフェードインします。曲は重なりません。</string>
-    <string name="settings_overlap_crossfade">オーバーラップ(試験的)</string>
+    <string name="settings_overlap_crossfade">オーバーラップ（試験的）</string>
     <string name="settings_overlap_crossfade_subtitle">フェードの設定中、曲の終わりに次の曲を重ねます。端末によっては音が乱れることがあります。同じアルバムの曲は途切れなく続きます。</string>
     <string name="settings_finish_song">今の曲を最後まで再生</string>
     <string name="settings_finish_song_subtitle">曲が終わるのを待ってから停止します</string>
@@ -185,7 +185,7 @@
     <string name="settings_perm_install_title">アップデートのインストール</string>
     <string name="settings_perm_install_body">ダウンロードしたアップデートをAndroidのインストーラーに渡します。あなたの確認なしにインストールされることはありません。</string>
     <string name="settings_privacy_delete_title">すべてを削除</string>
-    <string name="settings_privacy_delete_body">設定、プレイリスト、お気に入り、統計、キャッシュは「プライバシーとデータ」の危険ゾーンからいつでも消去できます。</string>
+    <string name="settings_privacy_delete_body">設定、プレイリスト、お気に入り、統計、キャッシュは「プライバシーとデータ」の「データの初期化」からいつでも消去できます。</string>
 
     <string name="settings_backup_export_title">バックアップを書き出す</string>
     <string name="settings_backup_export_body">好きな場所にバックアップファイルを保存します</string>

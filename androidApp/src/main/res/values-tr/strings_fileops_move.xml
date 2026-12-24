@@ -10,7 +10,7 @@
         <item quantity="one">%1$d şarkı taşınsın mı?</item>
         <item quantity="other">%1$d şarkı taşınsın mı?</item>
     </plurals>
-    <string name="fileops_move_confirm_body">Hedef: %1$s\n\nŞarkılara ait CUE sayfaları ve kapaklar da birlikte taşınır. Hiçbir şeyin üzerine yazılmaz: kullanılan bir ada numara eklenir.</string>
+    <string name="fileops_move_confirm_body">Hedef: %1$s\n\nŞarkılara ait CUE dosyaları ve kapaklar da birlikte taşınır. Hiçbir şeyin üzerine yazılmaz: kullanılan bir ada numara eklenir.</string>
     <string name="fileops_move_confirm">Taşı</string>
     <plurals name="fileops_moved">
         <item quantity="one">%1$d şarkı taşındı</item>

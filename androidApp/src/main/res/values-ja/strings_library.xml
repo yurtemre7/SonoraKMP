@@ -23,7 +23,7 @@
     <string name="library_new_playlist">新しいプレイリスト</string>
     <string name="library_import_m3u">M3Uを読み込む</string>
     <plurals name="library_imported_found">
-        <item quantity="other">プレイリストを読み込みました: %2$d曲中%1$d曲が見つかりました</item>
+        <item quantity="other">プレイリストを読み込みました：%2$d曲中%1$d曲が見つかりました</item>
     </plurals>
     <string name="library_import_no_matches">ファイル内の曲がライブラリに見つかりませんでした</string>
     <string name="library_import_wrong_type">.m3u または .m3u8 ファイルを選んでください</string>

@@ -15,7 +15,7 @@
 
     <string name="fileops_rename_title">Dosyayı yeniden adlandır</string>
     <string name="fileops_rename_label">Ad</string>
-    <string name="fileops_rename_ext_kept">%1$s dosya türü aynı kalır. Aynı adlı CUE sayfası veya kapak da birlikte yeniden adlandırılır.</string>
+    <string name="fileops_rename_ext_kept">%1$s dosya türü aynı kalır. Aynı adlı CUE dosyası veya kapak da birlikte yeniden adlandırılır.</string>
     <string name="fileops_rename_confirm">Yeniden adlandır</string>
     <string name="fileops_rename_invalid">Bu ad kullanılamaz. / \\ : * ? \" &lt; &gt; | karakterlerini kullanma ve noktayla bitirme.</string>
     <string name="fileops_rename_exists">Bu adda bir dosya zaten var. Hiçbir şey değişmedi.</string>
@@ -28,7 +28,7 @@
         <item quantity="one">%1$d şarkı silinsin mi?</item>
         <item quantity="other">%1$d şarkı silinsin mi?</item>
     </plurals>
-    <string name="fileops_delete_body">%1$s, Son silinenler\'e (Ayarlar, Kitaplık) taşınır. 30 gün boyunca geri yükleyebilirsin, sonra kalıcı olarak silinir. CUE sayfası da birlikte taşınır.</string>
+    <string name="fileops_delete_body">%1$s, Son silinenler\'e (Ayarlar › Düzen ve dosyalar) taşınır. 30 gün boyunca geri yükleyebilirsin, sonra kalıcı olarak silinir. CUE dosyası da birlikte taşınır.</string>
     <string name="fileops_delete_confirm">Sil</string>
     <plurals name="fileops_deleted">
         <item quantity="one">%1$d şarkı Son silinenler\'e taşındı</item>
