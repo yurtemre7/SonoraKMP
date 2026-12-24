@@ -105,7 +105,11 @@ object SmartRules {
                     ArtistParser.parse(song.artist)).map { it.trim().lowercase() }
                 text(rule.op, v) { names.any(it) }
             }
-            RuleField.Genre -> text(rule.op, v) { f -> song.genre?.trim()?.lowercase()?.let(f) ?: false }
+            RuleField.Genre -> {
+                // The whole tag, and the genres the app splits it into (as the artist rule does).
+                val genres = (listOfNotNull(song.genre) + GenreGrouper.parse(song.genre)).map { it.trim().lowercase() }
+                text(rule.op, v) { genres.any(it) }
+            }
             RuleField.Format -> {
                 val fmt = song.format?.trim()?.trimStart('.')?.lowercase()
                 val want = v.trimStart('.').lowercase()

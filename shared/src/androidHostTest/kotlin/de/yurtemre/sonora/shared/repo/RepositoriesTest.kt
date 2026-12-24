@@ -62,6 +62,15 @@ class RepositoriesTest {
 
     private fun song(id: Long, path: String) = SongEntity(id, "t$id", "a", "al", 60_000, path)
 
+    /** B-12: "Select all" in a large library, then "Remove from favourites". */
+    @Test fun aHugeSelectionLeavesTheFavourites() = runBlocking {
+        val all = (1L..40_000L).associateWith { "/m/$it.mp3" }
+        favorites.setSongsFavorite(all, true)
+        assertEquals(40_000, favorites.favoriteSongs.first().size)
+        favorites.setSongsFavorite(all - 5L, false)
+        assertEquals(setOf(5L), favorites.favoriteSongs.first().keys)
+    }
+
     /** L-8: with full storage the playlist keeps the cover it had. */
     @Test fun aCoverThatCannotBeSavedLeavesTheOldOne() = runBlocking {
         db.songDao().upsertAll(listOf(song(1, "/m/a.mp3")))

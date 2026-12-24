@@ -40,6 +40,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -54,6 +55,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import de.yurtemre.sonora.R
 import de.yurtemre.sonora.playback.api.PlaybackConnection
+import de.yurtemre.sonora.shared.library.DecadeGroup
+import de.yurtemre.sonora.shared.library.GenreGroup
 import de.yurtemre.sonora.shared.library.GenreYearGrouper
 import de.yurtemre.sonora.shared.library.SplitRules
 import de.yurtemre.sonora.shared.model.Song
@@ -68,6 +71,8 @@ import de.yurtemre.sonora.ui.navigation.artistKeyOf
 import de.yurtemre.sonora.ui.screens.album.DetailSelectionBar
 import de.yurtemre.sonora.ui.sheets.SongActionsHost
 import de.yurtemre.sonora.ui.sheets.rememberSongActionsState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
 
 /** Browse the local library by Genre (respecting configured genre splitting) or by Decade / Year. */
@@ -79,11 +84,15 @@ fun GenreDecadeRoute(
     library: LibraryRepository = koinInject(),
     playback: PlaybackConnection = koinInject(),
 ) {
-    val songs by library.songs.collectAsStateWithLifecycle(emptyList())
+    val songs by library.songs.collectAsStateWithLifecycle(null)
     val player by playback.player.collectAsStateWithLifecycle()
     val genreRules by SplitRules.genre.collectAsStateWithLifecycle()
-    val genres = remember(songs, genreRules) { GenreYearGrouper.genres(songs, genreRules) }
-    val decades = remember(songs) { GenreYearGrouper.decades(songs) }
+    val groups by produceState<Pair<List<GenreGroup>, List<DecadeGroup>>?>(null, songs, genreRules) {
+        val all = songs ?: return@produceState
+        value = withContext(Dispatchers.Default) { GenreYearGrouper.genres(all, genreRules) to GenreYearGrouper.decades(all) }
+    }
+    val genres = groups?.first.orEmpty()
+    val decades = groups?.second.orEmpty()
     val res = LocalResources.current
     val snackbar = remember { SnackbarHostState() }
 
@@ -116,7 +125,7 @@ fun GenreDecadeRoute(
     BackHandler(enabled = inDetail) { closeDetail() }
     // After the handler above, so back leaves the selection before the genre.
     val selection = rememberSelectionState()
-    LaunchedEffect(detailSongs) { if (songs.isNotEmpty()) selection.keepOnly(detailSongs.map { it.id }) }
+    LaunchedEffect(detailSongs) { if (groups != null) selection.keepOnly(detailSongs.map { it.id }) }
 
     val title = when {
         activeGenre != null -> activeGenre.name
@@ -229,6 +238,7 @@ fun GenreDecadeRoute(
                 )
             }
 
+            if (groups == null) return@Column // still grouping: neither a list nor "nothing here"
             if (tab == 0) {
                 if (genres.isEmpty()) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

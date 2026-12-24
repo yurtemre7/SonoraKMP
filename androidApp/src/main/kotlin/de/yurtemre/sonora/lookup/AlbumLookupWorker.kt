@@ -67,6 +67,11 @@ class AlbumLookupWorker(context: Context, params: WorkerParameters) : CoroutineW
             // Stopped by WorkManager (network lost, time limit): it runs again once the constraint holds.
             if (store.run()?.let { it.active && it.id == start.id } == true) AlbumLookupNotifier.showWaiting(ctx, mobileData)
             throw e
+        } catch (_: Exception) {
+            // Such as a full disk: the run is still stored and active, so try again later instead of leaving it stuck.
+            controller.publish(store.run())
+            AlbumLookupNotifier.showWaiting(ctx, mobileData)
+            return Result.retry()
         }
     }
 

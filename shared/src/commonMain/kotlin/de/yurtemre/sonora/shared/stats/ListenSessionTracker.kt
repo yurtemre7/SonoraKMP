@@ -117,12 +117,13 @@ class ListenSessionTracker(
     /** The player goes away at [positionMs]: the track in progress ends here. */
     fun onReleased(positionMs: Long) { advance(positionMs); endTrack(null) }
 
-    /** UI "next": skip unless on the last queue item. [positionMs] is where the track is left. */
+    /** UI "next": skip unless on the last queue item, or after the track counted as played. [positionMs] is where the track is left. */
     fun onSkipNext(isLastItem: Boolean, positionMs: Long = this.positionMs) {
         if (isLastItem) return
         advance(positionMs)
         skipPending = true
-        record { StatsEvent.RecordSkip(it, positionMs) }
+        // Heard to (nearly) its end: that counted as a play, and is no sign of dislike.
+        if (!completeDone) record { StatsEvent.RecordSkip(it, positionMs) }
     }
 
     /** UI "previous" with position > 3 s → restart. */

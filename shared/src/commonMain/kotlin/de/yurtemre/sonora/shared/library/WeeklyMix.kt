@@ -33,6 +33,9 @@ object WeeklyMix {
     fun weekStart(nowMs: Long, zone: TimeZone): Long =
         latestStart(nowMs, zone).toInstant(zone).toEpochMilliseconds()
 
+    /** Local date of that Monday: the same week in every time zone. */
+    fun weekDate(nowMs: Long, zone: TimeZone): String = latestStart(nowMs, zone).date.toString()
+
     /** Epoch millis of the Monday 08:00 (local) following the current week's start; always > [nowMs]. */
     fun nextRefresh(nowMs: Long, zone: TimeZone): Long {
         val start = latestStart(nowMs, zone)

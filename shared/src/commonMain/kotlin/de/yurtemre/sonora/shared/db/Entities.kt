@@ -7,7 +7,7 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 
 /** Library cache row (SPEC §5.2 `songs`). */
-@Entity(tableName = "songs", indices = [Index(value = ["file_path"], unique = true)])
+@Entity(tableName = "songs", indices = [Index(value = ["file_path"], unique = true), Index(value = ["album_id"])])
 data class SongEntity(
     @PrimaryKey val id: Long,
     val title: String,

@@ -16,26 +16,43 @@ object ArtistGrouper {
                 songsByArtist.getOrPut(lower) { ArrayList() }.add(song)
             }
         }
-        val albumArtists = albums.map { album ->
-            val set = HashSet<String>()
-            album.songs.forEach { s -> ArtistParser.parse(s.artist).forEach { set += it.lowercase() } }
-            set += album.artist.lowercase()
-            set
+        // One pass over the albums, not one per artist: that grew with the square of the library.
+        val albumsByArtist = HashMap<String, MutableList<AlbumGroup>>()
+        for (album in albums) {
+            for (lower in artistsOf(album)) albumsByArtist.getOrPut(lower) { ArrayList() }.add(album)
         }
         return names.map { (lower, display) ->
             ArtistGroup(
                 name = display,
                 songs = songsByArtist.getValue(lower),
-                albums = albums.filterIndexed { i, _ -> lower in albumArtists[i] },
+                albums = albumsByArtist[lower].orEmpty(),
                 localImagePath = localImages?.get(lower),
             )
         }.sortedBy { it.name.lowercase() }
     }
 
-    /** `buildArtistGroup(name, songs)` lookup. */
+    /** Lower-case names of everyone on [album]: its own artist and those of its songs. */
+    private fun artistsOf(album: AlbumGroup): Set<String> {
+        val names = HashSet<String>()
+        album.songs.forEach { s -> ArtistParser.parse(s.artist).forEach { names += it.lowercase() } }
+        names += album.artist.lowercase()
+        return names
+    }
+
+    /** `buildArtistGroup(name, songs)` lookup; groups only this artist. */
     fun find(name: String, songs: List<Song>, localImages: Map<String, String>? = null): ArtistGroup {
         val lower = name.trim().lowercase()
-        return build(songs, AlbumGrouper.build(songs), localImages).firstOrNull { it.name.lowercase() == lower }
-            ?: ArtistGroup(name, emptyList(), emptyList(), null)
+        var display: String? = null
+        val own = songs.filter { song ->
+            val match = ArtistParser.parse(song.artist).firstOrNull { it.lowercase() == lower } ?: return@filter false
+            if (display == null) display = match
+            true
+        }
+        return ArtistGroup(
+            name = display ?: return ArtistGroup(name, emptyList(), emptyList(), null),
+            songs = own,
+            albums = AlbumGrouper.build(songs).filter { lower in artistsOf(it) },
+            localImagePath = localImages?.get(lower),
+        )
     }
 }

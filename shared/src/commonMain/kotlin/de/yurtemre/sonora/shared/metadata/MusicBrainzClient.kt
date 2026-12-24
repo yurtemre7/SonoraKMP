@@ -210,7 +210,7 @@ class MusicBrainzClient(
                 r.status == 404 -> MbSearchResult.NotFound
                 !r.isSuccess -> MbSearchResult.Failed
                 else -> {
-                    val found = parseRecordings(r.body, durationMs)
+                    val found = parseRecordings(r.body, album, durationMs)
                     when {
                         found == null -> MbSearchResult.Failed
                         found.isEmpty() -> MbSearchResult.NotFound
@@ -382,7 +382,7 @@ class MusicBrainzClient(
     private fun lucene(s: String): String =
         "\"" + s.trim().lowercase().replace(WHITESPACE, " ").replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 
-    private fun parseRecordings(body: String, durationMs: Long): List<MbCandidate>? {
+    private fun parseRecordings(body: String, album: String, durationMs: Long): List<MbCandidate>? {
         val parsed = try {
             json.decodeFromString<RecordingSearch>(body)
         } catch (e: IllegalArgumentException) { // SerializationException is one
@@ -397,8 +397,10 @@ class MusicBrainzClient(
                     if (durationMs > 0 && len != null) abs(len - durationMs) else Long.MAX_VALUE
                 },
             )
-            .map(::toCandidate)
+            .map { toCandidate(it, album) }
     }
+
+    private fun titleKey(s: String) = s.trim().lowercase().replace(WHITESPACE, " ")
 
     private fun credit(list: List<Credit>): String =
         list.joinToString("") { (it.name ?: it.artist?.name).orEmpty() + it.joinphrase.orEmpty() }.trim()
@@ -442,9 +444,12 @@ class MusicBrainzClient(
         return MbTracklist(toRelease(r).copy(trackCount = ordered.size), ordered)
     }
 
-    private fun toCandidate(r: Rec): MbCandidate {
-        // Earliest dated release (an original over later reissues); an undated one only if nothing is dated.
-        val valid = r.releases.filter { it.id.isNotBlank() }
+    private fun toCandidate(r: Rec, album: String): MbCandidate {
+        // The album that was searched for, when the recording is on it, else any. Of those the earliest dated release
+        // (an original over later reissues); an undated one only if nothing is dated.
+        val all = r.releases.filter { it.id.isNotBlank() }
+        val wanted = titleKey(album)
+        val valid = all.filter { wanted.isNotEmpty() && titleKey(it.title) == wanted }.ifEmpty { all }
         val release = valid.filter { !it.date.isNullOrBlank() }.minByOrNull { it.date.orEmpty() } ?: valid.firstOrNull()
         val medium = release?.media?.firstOrNull { it.track.isNotEmpty() }
         return MbCandidate(

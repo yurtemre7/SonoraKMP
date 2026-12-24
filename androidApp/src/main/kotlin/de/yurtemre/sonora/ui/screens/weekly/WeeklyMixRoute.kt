@@ -38,6 +38,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -74,8 +75,10 @@ import de.yurtemre.sonora.ui.components.rememberSelectionState
 import de.yurtemre.sonora.ui.screens.album.DetailSelectionBar
 import de.yurtemre.sonora.ui.sheets.SongActionsHost
 import de.yurtemre.sonora.ui.sheets.rememberSongActionsState
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
 import androidx.compose.runtime.saveable.rememberSaveable
 import de.yurtemre.sonora.jam.JamController
@@ -112,8 +115,10 @@ fun WeeklyMixRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {}) {
     // Reasons come from local stats and are recomputed when they change (a played pick loses its "never played").
     val snapshot by stats.snapshot.collectAsStateWithLifecycle(initialValue = StatsSnapshot())
     val librarySongs by library.songs.collectAsStateWithLifecycle(initialValue = emptyList())
-    val reasons = remember(ui.songs, snapshot, librarySongs) {
-        PickReasons.explainAll(ui.songs, librarySongs, snapshot, clock.nowMs(), TimeZone.currentSystemDefault())
+    val reasons by produceState(emptyMap(), ui.songs, snapshot, librarySongs) {
+        value = withContext(Dispatchers.Default) {
+            PickReasons.explainAll(ui.songs, librarySongs, snapshot, clock.nowMs(), TimeZone.currentSystemDefault())
+        }
     }
     val reasonTexts = reasons.mapValues { (_, r) -> r.text() }
 

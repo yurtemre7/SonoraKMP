@@ -33,7 +33,7 @@ class FavoritesRepositoryImpl(
     override suspend fun setSongsFavorite(songs: Map<Long, String>, favorite: Boolean) {
         if (songs.isEmpty()) return
         val now = clock.nowMs()
-        if (!favorite) return dao.deleteSongs(songs.keys.toList())
+        if (!favorite) return tx { songs.keys.chunked(DB_CHUNK).forEach { dao.deleteSongs(it) } } // SQLite takes only so many ids
         tx {
             val existing = dao.getSongs().associateBy { it.songId }
             // Already-favorited songs keep their date.
@@ -75,4 +75,8 @@ class FavoritesRepositoryImpl(
     }
 
     override suspend fun clearAll() = dao.clearAll()
+
+    private companion object {
+        const val DB_CHUNK = 500
+    }
 }
