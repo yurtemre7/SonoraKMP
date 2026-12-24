@@ -13,6 +13,7 @@ import java.io.File
 import de.yurtemre.sonora.alarm.AlarmScheduler
 import de.yurtemre.sonora.di.appModule
 import de.yurtemre.sonora.playback.AudioChain
+import de.yurtemre.sonora.playback.HiResOutput
 import de.yurtemre.sonora.playback.CrossfeedProcessor
 import de.yurtemre.sonora.playback.ParametricEqProcessor
 import de.yurtemre.sonora.playback.SpectrumBus
@@ -80,6 +81,9 @@ class SonoraApplication : Application(), SingletonImageLoader.Factory {
         // The audio visualizer tap is part of the chain only while the setting is on (read when the sink is configured).
         CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
             settings.settings.map { it.showVisualizer }.distinctUntilChanged().collect { SpectrumBus.shared.enabled = it }
+        }
+        CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
+            settings.settings.map { it.hiResOutput }.distinctUntilChanged().collect { HiResOutput.enabled = it }
         }
         CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).launch {
             settings.settings.map { it.themeMode }.distinctUntilChanged().collect { mode ->

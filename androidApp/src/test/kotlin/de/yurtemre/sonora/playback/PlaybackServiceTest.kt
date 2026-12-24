@@ -764,21 +764,20 @@ class PlaybackServiceTest {
         play(1, 2)
         var reason: Int? = null
         controller.addListener(object : Player.Listener {
-            override fun onPositionDiscontinuity(old: Player.PositionInfo, new: Player.PositionInfo, r: Int) {
-                if (old.mediaItemIndex != new.mediaItemIndex) reason = r
-            }
+            // Not the position jump: the player corrects its place right after it, and Media3 may send only the later of the two.
+            override fun onMediaItemTransition(item: MediaItem?, r: Int) { reason = r }
         })
         seekTo(SONG_MS - 9_000L)
         waitFor("the next song") { reason != null }
         return checkNotNull(reason)
     }
 
-    @Test fun overlapMovesOnEarly() = assertEquals(Player.DISCONTINUITY_REASON_SEEK, songChangeWithOverlap())
+    @Test fun overlapMovesOnEarly() = assertEquals(Player.MEDIA_ITEM_TRANSITION_REASON_SEEK, songChangeWithOverlap())
 
     @Test fun aJamHostPlaysSongsToTheirEndDespiteOverlap() {
         JamClipPolicy.jamActive = true
         try {
-            assertEquals(Player.DISCONTINUITY_REASON_AUTO_TRANSITION, songChangeWithOverlap())
+            assertEquals(Player.MEDIA_ITEM_TRANSITION_REASON_AUTO, songChangeWithOverlap())
         } finally {
             JamClipPolicy.jamActive = false
         }

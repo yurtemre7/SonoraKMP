@@ -25,8 +25,12 @@ class AudioChain(
 
     fun snapshot(): Array<AudioProcessor> = processors.toTypedArray()
 
-    /** What the audio sink runs: the chain on float samples, between two converters of its own (D-144). */
-    fun forSink(): Array<AudioProcessor> = arrayOf(Pcm16ToFloatProcessor(), *snapshot(), FloatToPcm16Processor())
+    /**
+     * What the audio sink runs: the chain on float samples, between converters of its own from and to 16 bit (D-144).
+     * A song that [hiRes] takes in arrives as floats and stays that way to the end (D-152).
+     */
+    internal fun forSink(hiRes: HiResInputProcessor = HiResInputProcessor()): Array<AudioProcessor> =
+        arrayOf(hiRes, Pcm16ToFloatProcessor(), *snapshot(), FloatToPcm16Processor(keepFloats = { hiRes.source != null }))
 
     companion object {
         /** Process-wide chain used by [PlayerFactory]. */

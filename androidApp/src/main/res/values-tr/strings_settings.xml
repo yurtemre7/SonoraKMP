@@ -147,6 +147,8 @@
     <string name="settings_replay_gain_preamp">Ön yükseltme</string>
     <string name="settings_replay_gain_preamp_subtitle">Dengeleme kapalıyken de tüm şarkıları yükseltir veya kısar. +4 dB dijital müzik servislerine yakındır; tepeleri sınırlayıcı tutar.</string>
     <string name="settings_replay_gain_preamp_value">%1$+.1f dB</string>
+    <string name="settings_hi_res_title">Hi-res çıkış (deneysel)</string>
+    <string name="settings_hi_res_subtitle">24 bit şarkıları 16 bite düşürmeden tam kalitede çalar; sıradaki şarkıdan itibaren geçerlidir. Sessizliği atla açıkken kullanılmaz. Cızırtı olursa veya ses gelmezse kapat.</string>
     <string name="settings_pause_on_duck">Bildirimde duraklat</string>
     <string name="settings_pause_on_duck_subtitle">Başka bir uygulama kısaca konuşunca sesi kısmak yerine duraklat</string>
     <string name="settings_pause_on_disconnect">Kulaklık çıkınca duraklat</string>

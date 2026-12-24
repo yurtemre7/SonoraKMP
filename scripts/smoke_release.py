@@ -52,7 +52,7 @@ def wait(what, probe, seconds=60):
             print(f"ok: {what}", flush=True)
             return found
         if time.monotonic() > end:
-            raise RuntimeError(f"timed out waiting for {what}")
+            raise TimeoutError(f"timed out waiting for {what}")
         time.sleep(1)
 
 
@@ -80,6 +80,19 @@ def find(label):
 def tap(label, seconds=60):
     x, y = wait(f"'{label}'", lambda: find(label), seconds)
     shell(f"input tap {x} {y}")
+
+
+def tap_through(label, arrived, seconds=60):
+    """Taps [label] until [arrived] is on the screen: Android drops a tap that lands while a window is being replaced."""
+    end = time.monotonic() + seconds * PATIENCE
+    while True:
+        tap(label, seconds)
+        try:
+            return wait(f"'{arrived}'", lambda: find(arrived), 10)
+        except TimeoutError:
+            if time.monotonic() > end:
+                raise
+            print(f"'{label}' had no effect, tapping it again", flush=True)
 
 
 def write_song(path):
@@ -133,8 +146,8 @@ def run(apk):
     shell("svc wifi disable; svc data disable")
     adb("install", "-r", "-g", apk)  # -g: the permission dialogs are Android's, not ours
     start()
-    tap("Next", 120)  # welcome
-    tap("Next")  # permissions
+    tap_through("Next", "A few permissions", 120)  # welcome
+    tap_through("Next", "Choose folder")  # permissions
     tap("Choose folder")
     # Android's folder picker opens on the phone's storage: into Music, then allow it.
     tap("Music")

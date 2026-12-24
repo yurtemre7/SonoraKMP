@@ -90,6 +90,7 @@ val SettingsIndex: List<SettingsEntry> = buildIndex {
     page(SettingsSound, R.string.settings_hub_sound_title, R.string.settings_hub_sound_subtitle) {
         setting(R.string.settings_replay_gain, R.string.settings_replay_gain_subtitle)
         setting(R.string.settings_replay_gain_preamp, R.string.settings_replay_gain_preamp_subtitle)
+        setting(R.string.settings_hi_res_title, R.string.settings_hi_res_subtitle)
         setting(R.string.settings_loudness_scan_title, R.string.settings_loudness_scan_subtitle)
         setting(R.string.settings_loudness_now_title, R.string.settings_loudness_now_subtitle)
     }

@@ -50,6 +50,8 @@ data class AppSettings(
     val replayGainMode: ReplayGainMode = ReplayGainMode.Off,
     /** Preamp in dB applied with ReplayGain by the gain stage; an output profile may override it (KMP-only, not in backups). */
     val replayGainPreampDb: Double = 0.0,
+    /** Play songs with more than 16 bits as floats (KMP-only key `hi_res_output`, per device, not in backups). */
+    val hiResOutput: Boolean = false,
     val pauseOnDuck: Boolean = false,
     val pauseOnDisconnect: Boolean = true,
     val resumeOnConnect: Boolean = false,
