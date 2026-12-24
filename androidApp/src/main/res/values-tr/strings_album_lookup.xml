@@ -10,6 +10,8 @@
     <string name="album_lookup_quality_strong">Güçlü eşleşme</string>
     <string name="album_lookup_quality_good">İyi eşleşme</string>
     <string name="album_lookup_quality_weak">Zayıf eşleşme</string>
+    <string name="album_lookup_quality_unchecked">Olası eşleşme, şarkılar henüz karşılaştırılmadı</string>
+    <string name="album_lookup_quality_other">Farklı şarkılar</string>
     <plurals name="album_lookup_tracks">
         <item quantity="one">%1$d parça</item>
         <item quantity="other">%1$d parça</item>
@@ -23,7 +25,10 @@
     </plurals>
     <string name="album_lookup_apply_tags">Albüm, albüm sanatçısı, yıl ve parça başlıklarını uygula</string>
     <string name="album_lookup_count_differs">Bu sürümde %2$d parça var, buradaki albümde %1$d; parçalar örtüşmediği için etiket önerilmiyor.</string>
-    <string name="album_lookup_order_differs">Parça numaraları bu sürümle örtüşmüyor, bu yüzden etiket önerilmiyor.</string>
+    <string name="album_lookup_order_differs">Bu sürümde parçaların sırası farklı, bu yüzden etiket önerilmiyor.</string>
+    <string name="album_lookup_titles_differ">Bu sürümdeki şarkılar farklı, yani büyük olasılıkla başka bir albüm.</string>
+    <string name="album_lookup_titles_unverified">Buradaki parça başlıklarından bu sürümle eşleşen: %1$d / %2$d. Uygulamadan önce değişiklikleri kontrol et.</string>
+    <string name="album_lookup_apply_anyway">Yine de albüm, albüm sanatçısı, yıl ve parça başlıklarını uygula</string>
     <string name="album_lookup_cover_title">Kapak</string>
     <string name="album_lookup_cover_check">Cover Art Archive\'da ön kapak var mı diye bak</string>
     <string name="album_lookup_cover_privacy">Sürüm kimliği coverartarchive.org\'a gönderilir ve archive.org\'dan küçük önizlemeler indirilir. Tam görsel yalnızca aşağıdaki kapak seçeneklerini incelediğinde indirilir.</string>

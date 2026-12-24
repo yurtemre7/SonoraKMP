@@ -12,10 +12,10 @@ import kotlinx.serialization.Serializable
 /** Where an album stands in the batch lookup's review list (D-118). */
 @Serializable
 enum class ReviewStatus {
-    /** A Strong or Good release was found and waits for Apply or Skip. */
+    /** A Strong or Good release with this album's songs was found and waits for Apply or Skip. */
     Pending,
 
-    /** No release, or only a Weak one: the ranked list is kept for *Search yourself*. */
+    /** No release, or only Weak ones or ones with other songs: the ranked list is kept for *Search yourself*. */
     NoMatch,
 
     /** Written after the owner confirmed the batch tag preview. */
@@ -112,7 +112,8 @@ fun AlbumGroup.localTracks(): List<LocalTrack> = AlbumGrouper.sortTracks(songs).
  * songs whose title changes. A value equal to every song's apart from letter case, diacritics or spacing
  * ([BatchTagEdit.sameText]) is already fine and is left out, as the batch preview leaves it out. Tags are offered only
  * when the track list lines up ([match] is [TrackMatch.Matched]), as in the single lookup sheet; a found cover is
- * offered either way.
+ * offered either way, except when the songs are another record's ([otherAlbum]): then nothing is. [quality] is the
+ * match label for the songs as they are now, so rows stored before titles were compared (D-135) are judged again.
  */
 data class ReviewProposal(
     val fields: List<FieldChange>,
@@ -120,7 +121,10 @@ data class ReviewProposal(
     /** Null when no track list was loaded. */
     val match: TrackMatch?,
     val coverOffered: Boolean,
+    val quality: MatchQuality,
 ) {
+    /** The release has other songs than the album: nothing of it may be applied. */
+    val otherAlbum: Boolean get() = match is TrackMatch.TitlesDiffer
     val tagsOffered: Boolean get() = match is TrackMatch.Matched
     val hasTagChanges: Boolean get() = tagsOffered && (fields.isNotEmpty() || titleChanges > 0)
 
@@ -156,5 +160,9 @@ fun AlbumReview.proposal(album: AlbumGroup): ReviewProposal? {
     val titleChanges = (match as? TrackMatch.Matched)?.let { m ->
         album.songs.count { s -> m.titles[s.id]?.let { t -> t.isNotBlank() && !BatchTagEdit.sameText(t, s.title) } == true }
     } ?: 0
-    return ReviewProposal(fields, titleChanges, match, coverOffered = coverImageUrl != null)
+    return ReviewProposal(
+        fields, titleChanges, match,
+        coverOffered = coverImageUrl != null && match !is TrackMatch.TitlesDiffer,
+        quality = AlbumLookup.quality(best.quality, match),
+    )
 }
