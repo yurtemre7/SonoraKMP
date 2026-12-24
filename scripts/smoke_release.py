@@ -93,6 +93,16 @@ def write_song(path):
         out.writeframes(struct.pack("<20h", *period) * (rate * 60 // 20))
 
 
+def copied(songs):
+    try:
+        shell("mkdir -p /sdcard/Music/Smoke")
+        adb("push", *songs, "/sdcard/Music/Smoke/")
+        return True
+    except RuntimeError as error:
+        print(str(error).strip(), flush=True)
+        return False
+
+
 def playing():
     """True once the app's media session plays; it says buffering or error while the decoder or the output fails."""
     session = shell("dumpsys media_session", check=False)
@@ -112,12 +122,10 @@ def run(apk):
     with tempfile.TemporaryDirectory() as tmp:
         song = os.path.join(tmp, f"{TITLE}.wav")
         write_song(song)
-        # Android reports a finished boot a little before the shared storage can be written.
-        wait("the storage", lambda: "ready" in shell("mkdir -p /sdcard/Music/Smoke && echo ready", check=False), 120)
-        adb("push", song, "/sdcard/Music/Smoke/")
-    for tone in sorted(os.listdir(TONES)):
-        if tone.startswith("tone."):  # one per format, so every tag reader runs once
-            adb("push", os.path.join(TONES, tone), "/sdcard/Music/Smoke/")
+        # One tone per format, so every tag reader runs once.
+        songs = [song] + [os.path.join(TONES, name) for name in sorted(os.listdir(TONES)) if name.startswith("tone.")]
+        # Android reports a finished boot a little before the shared storage takes files.
+        wait("the songs on the storage", lambda: copied(songs), 120)
     shell("content call --uri content://media --method scan_volume --arg external_primary")
 
     adb("install", "-r", "-g", apk)  # -g: the permission dialogs are Android's, not ours
@@ -163,8 +171,8 @@ def main():
             xml.write(adb("exec-out", "cat", "/sdcard/smoke.xml", check=False))
         shown = [node.get("text") or node.get("content-desc") for node in nodes()]
         print("On the screen:", " | ".join(text for text in shown if text), flush=True)
-        warnings = adb("logcat", "-d", "*:W", check=False).splitlines()
-        print(*warnings[-40:], crash() or "", sep="\n", flush=True)
+        about_app = [line for line in adb("logcat", "-d", check=False).splitlines() if APP in line]
+        print(*about_app[-40:], crash() or "", sep="\n", flush=True)
         sys.exit(f"::error::Release smoke test: {error}")
     print("The release build starts, scans, plays and reopens.")
 
