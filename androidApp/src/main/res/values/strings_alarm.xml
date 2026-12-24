@@ -3,7 +3,7 @@
     <string name="alarm_title">Wake-up alarm</string>
     <string name="alarm_hub_off">No alarm set</string>
     <string name="alarm_hub_next">Next: %1$s</string>
-    <string name="alarm_explainer">Wake up to your own music. SonoraKMP sets one exact alarm with the system clock, so nothing runs in the background and no extra permission is needed to ring. Alarms stay on this device and are not part of backups.</string>
+    <string name="alarm_explainer">Wake up to your own music. It rings at your phone\'s alarm volume. SonoraKMP sets one exact alarm with the system clock, so nothing runs in the background. Alarms stay on this device and are not part of backups.</string>
     <string name="alarm_empty_title">No alarms yet</string>
     <string name="alarm_empty_subtitle">Add an alarm to wake up to a song, a playlist or an album.</string>
     <string name="alarm_add">Add alarm</string>
@@ -65,5 +65,5 @@
     <string name="alarm_ringing_screen_label">Alarm ringing</string>
 
     <string name="settings_perm_alarm_title">Wake-up alarm</string>
-    <string name="settings_perm_alarm_body">Rings your alarm at the exact minute you set, using the system alarm clock (no extra exact-alarm permission). Running at startup re-arms it after the phone restarts, and showing on the lock screen opens the ringing alarm over the lock screen. Alarms are stored only on this device and are not part of backups.</string>
+    <string name="settings_perm_alarm_body">Rings your alarm at the exact minute you set, using the system alarm clock. Android calls this permission \"exact alarms\" and grants it by itself. Running at startup re-arms it after the phone restarts, and showing on the lock screen opens the ringing alarm over the lock screen. Alarms are stored only on this device and are not part of backups.</string>
 </resources>

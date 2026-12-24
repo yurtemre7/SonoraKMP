@@ -7,6 +7,7 @@ import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.media.RingtoneManager
+import android.net.Uri
 import android.os.IBinder
 import android.os.PowerManager
 import androidx.core.app.ServiceCompat
@@ -28,6 +29,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -46,8 +48,8 @@ object AlarmRingState {
 /**
  * Rings a due alarm. A foreground service (media playback) keeps the process alive and shows the alarm notification
  * with Snooze and Dismiss. The music goes through the existing playback service with a fade-in volume ramp; when the
- * source is missing, the library is empty or nothing plays within [START_TIMEOUT_MS], the system alarm sound rings
- * instead (also with the fade-in). Snooze and Dismiss, or [AlarmSchedule.RING_TIMEOUT_MS], end it.
+ * source is missing, the library is empty, nothing plays within [START_TIMEOUT_MS] or the music breaks off later, the
+ * system alarm sound rings instead (also with the fade-in). Snooze and Dismiss, or [AlarmSchedule.RING_TIMEOUT_MS], end it.
  */
 class AlarmService : Service(), KoinComponent {
     private val store: AlarmStore by inject()
@@ -71,6 +73,8 @@ class AlarmService : Service(), KoinComponent {
     /** The user's own volume, to put back once the fade-in (or the alarm) is over; null while no ramp is in progress. */
     private var restoreVolume: Double? = null
     private var musicIssued = false
+    /** The player plays as an alarm (phone's alarm volume) and must be set back to music. */
+    private var alarmSound = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -90,6 +94,7 @@ class AlarmService : Service(), KoinComponent {
             musicIssued = false
             runCatching { playback.pause() }
         }
+        endAlarmSound()
         restoreVolume?.let {
             restoreVolume = null
             runCatching { playback.setUserVolume(it.toFloat()) }
@@ -140,11 +145,15 @@ class AlarmService : Service(), KoinComponent {
                 AlarmSourceResolver.resolve(alarm.source, library.songs.first(), playlists.playlists.first())
             }
         }
-        if (resolved == null || !playMusic(alarm, resolved)) playDefaultSound(alarm)
+        if (resolved != null) playMusic(alarm, resolved)
+        playDefaultSound(alarm)
     }
 
-    /** Starts [resolved] through the playback service and fades it in; false when nothing was heard in time. */
-    private suspend fun playMusic(alarm: Alarm, resolved: ResolvedAlarmSource): Boolean {
+    /**
+     * Plays [resolved] through the playback service with the fade-in and stays with it; returns once it is not heard:
+     * it never started, or it broke off.
+     */
+    private suspend fun playMusic(alarm: Alarm, resolved: ResolvedAlarmSource) {
         val own = restoreVolume ?: settings.settings.first().volume.coerceIn(0.0, 1.0)
         restoreVolume = own
         // A volume turned all the way down must not silence the alarm; the user's own value is restored afterwards.
@@ -152,31 +161,63 @@ class AlarmService : Service(), KoinComponent {
         val fade = alarm.fadeInSec
         musicIssued = true
         if (fade > 0) playback.setUserVolume(0f) else if (target != own) playback.setUserVolume(target.toFloat())
+        alarmSound = true
+        playback.setAlarmSound(true) // before the first note
         withTimeoutOrNull(CONNECT_TIMEOUT_MS) { playback.player.first { it.isConnected } }
         // The queue loops, so a short source keeps ringing until it is dismissed.
         var guard = 0
         while (playback.player.value.repeat != RepeatMode.All && guard++ < 2) playback.cycleRepeat()
         playback.playSong(resolved.songs.first(), resolved.songs, resolved.playlistId)
-        if (!waitUntilHeard()) {
-            playback.pause()
-            return false
+        if (waitUntilHeard(resolved.songs.mapTo(HashSet()) { it.id })) {
+            coroutineScope {
+                val fadeIn = launch { ramp(fade, target) { playback.setUserVolume(it.toFloat()) } }
+                waitUntilSilent()
+                fadeIn.cancel()
+            }
         }
-        ramp(fade, target) { playback.setUserVolume(it.toFloat()) }
-        return true
+        playback.pause()
     }
 
-    /** True once the player has really advanced (its reported "playing" is optimistic, the position is not). */
-    private suspend fun waitUntilHeard(): Boolean {
-        val deadline = System.currentTimeMillis() + START_TIMEOUT_MS
-        while (System.currentTimeMillis() < deadline) {
-            if (playback.currentPositionMs() >= HEARD_MS) return true
+    /** What the player has reached: it is heard while this changes (its reported "playing" is optimistic). */
+    private fun progress() = currentItem()?.entryUid to playback.currentPositionMs()
+
+    /** From the queue: the player's current song already shows the one that was asked for. */
+    private fun currentItem() = playback.queue.value.let { it.items.getOrNull(it.currentIndex) }
+
+    /** True once one of [songs] really advances; a song that was loaded before, paused or playing, does not count. */
+    private suspend fun waitUntilHeard(songs: Set<Long>): Boolean {
+        var last = progress()
+        return withTimeoutOrNull(START_TIMEOUT_MS) {
+            do {
+                delay(POLL_MS)
+                val before = last
+                last = progress()
+                val advances = last.first == before.first && last.second > before.second
+            } while (!advances || currentItem()?.song?.id !in songs)
+            true
+        } ?: false
+    }
+
+    /**
+     * Returns when the music breaks off by itself: nothing left that plays, the headphones it played in are gone, or
+     * it hangs. Music that the user paused, or a call, stays paused.
+     */
+    private suspend fun waitUntilSilent() {
+        val systemPauses = playback.player.value.systemPauseId
+        var last = progress()
+        var silentMs = 0L
+        while (silentMs < START_TIMEOUT_MS) {
             delay(POLL_MS)
+            val player = playback.player.value
+            if (player.hasError || player.systemPauseId != systemPauses) return
+            val now = progress()
+            silentMs = if (now != last || !player.playWhenReady) 0 else silentMs + POLL_MS
+            last = now
         }
-        return false
     }
 
     private suspend fun playDefaultSound(alarm: Alarm) {
-        val player = runCatching { createDefaultSoundPlayer() }.getOrNull() ?: return
+        val player = systemSounds().firstNotNullOfOrNull { runCatching { createSystemSoundPlayer(it) }.getOrNull() } ?: return
         fallback = player
         runCatching {
             player.setVolume(if (alarm.fadeInSec > 0) 0f else 1f, if (alarm.fadeInSec > 0) 0f else 1f)
@@ -185,11 +226,20 @@ class AlarmService : Service(), KoinComponent {
         ramp(alarm.fadeInSec, 1.0) { v -> runCatching { player.setVolume(v.toFloat(), v.toFloat()) } }
     }
 
-    private fun createDefaultSoundPlayer(): MediaPlayer {
-        val uri = RingtoneManager.getActualDefaultRingtoneUri(this, RingtoneManager.TYPE_ALARM)
-            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
-        return MediaPlayer().apply {
+    /** The phone's alarm sound; it can be a file that is gone, then the next one. */
+    private fun systemSounds(): Sequence<Uri> = sequenceOf(
+        { RingtoneManager.getActualDefaultRingtoneUri(this, RingtoneManager.TYPE_ALARM) },
+        { RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM) },
+        { RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE) },
+    ).mapNotNull { sound -> runCatching { sound() }.getOrNull() }
+
+    private fun createSystemSoundPlayer(uri: Uri): MediaPlayer {
+        val player = MediaPlayer()
+        return runCatching { player.prepareAlarm(uri) }.onFailure { player.release() }.getOrThrow()
+    }
+
+    private fun MediaPlayer.prepareAlarm(uri: Uri): MediaPlayer =
+        apply {
             setWakeMode(this@AlarmService, PowerManager.PARTIAL_WAKE_LOCK)
             setAudioAttributes(
                 AudioAttributes.Builder()
@@ -201,7 +251,6 @@ class AlarmService : Service(), KoinComponent {
             isLooping = true
             prepare()
         }
-    }
 
     /** Steps the volume from silence up to [target] over [fadeSec]; [apply] sets one step. Ends exactly at [target]. */
     private suspend fun ramp(fadeSec: Int, target: Double, apply: (Double) -> Unit) {
@@ -243,6 +292,7 @@ class AlarmService : Service(), KoinComponent {
                 playback.pause()
                 delay(PAUSE_FADE_MS)
             }
+            endAlarmSound()
             restoreVolume?.let {
                 restoreVolume = null
                 playback.setUserVolume(it.toFloat())
@@ -252,6 +302,12 @@ class AlarmService : Service(), KoinComponent {
             releaseWakeLock()
             stopSelf()
         }
+    }
+
+    private fun endAlarmSound() {
+        if (!alarmSound) return
+        alarmSound = false
+        runCatching { playback.setAlarmSound(false) }
     }
 
     private fun acquireWakeLock() {
@@ -288,7 +344,6 @@ class AlarmService : Service(), KoinComponent {
         private const val LIBRARY_TIMEOUT_MS = 5_000L
         private const val CONNECT_TIMEOUT_MS = 5_000L
         private const val START_TIMEOUT_MS = 12_000L
-        private const val HEARD_MS = 300L
         private const val POLL_MS = 250L
         private const val PAUSE_FADE_MS = 700L
         private const val MIN_ALARM_VOLUME = 0.4

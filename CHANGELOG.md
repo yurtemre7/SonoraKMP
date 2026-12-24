@@ -24,6 +24,8 @@ All notable changes to SonoraKMP. Generated from Conventional Commits.
 
 ### Fixes
 
+- **alarm:** The wake-up alarm can be relied on: on Android 12 and later it could fail to ring at all, on Android 17 it could ring without a sound. It now plays at your phone's alarm volume (a muted media volume no longer silences it), and the phone's own alarm sound takes over whenever the music can't be heard, also when it breaks off later. SonoraKMP needs Android's permission for exact alarms for this, which is granted without asking
+- **playback:** Pressing Play on a headset or in a car no longer crashes the app when there is no last queue to go on with
 - **ui:** Turning the phone no longer jumps back to the top of a list or loses what you typed, and empty screens fit on small phones held sideways
 - **widget:** The widget's buttons no longer crash the app when SonoraKMP isn't running: Play picks up your last queue, and with nothing to resume the widget says so. One tap is enough after the queue ended (also for the Quick Settings tile), and narrow widgets no longer cut off *Next*
 - **ui:** Now Playing has its controls again on large phones held sideways, and *Driving mode* fills the whole screen there and on tablets
