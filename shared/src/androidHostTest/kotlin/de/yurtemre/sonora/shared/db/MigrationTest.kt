@@ -57,7 +57,7 @@ class MigrationTest {
         try {
             createFromSchema(file, 3)
             val db = Room.databaseBuilder<SonoraDatabase>(HostContext, file.path)
-                .addMigrations(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11)
+                .addMigrations(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12)
                 .setDriver(BundledSQLiteDriver())
                 .setQueryCoroutineContext(Dispatchers.IO)
                 .build()
@@ -85,7 +85,7 @@ class MigrationTest {
         try {
             createFromSchema(file, 4)
             val db = Room.databaseBuilder<SonoraDatabase>(HostContext, file.path)
-                .addMigrations(MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11)
+                .addMigrations(MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12)
                 .setDriver(BundledSQLiteDriver())
                 .setQueryCoroutineContext(Dispatchers.IO)
                 .build()
@@ -116,7 +116,7 @@ class MigrationTest {
         try {
             createFromSchema(file, 5)
             val db = Room.databaseBuilder<SonoraDatabase>(HostContext, file.path)
-                .addMigrations(MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11)
+                .addMigrations(MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12)
                 .setDriver(BundledSQLiteDriver())
                 .setQueryCoroutineContext(Dispatchers.IO)
                 .build()
@@ -154,7 +154,7 @@ class MigrationTest {
         try {
             createFromSchema(file, 6)
             val db = Room.databaseBuilder<SonoraDatabase>(HostContext, file.path)
-                .addMigrations(MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11)
+                .addMigrations(MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12)
                 .setDriver(BundledSQLiteDriver())
                 .setQueryCoroutineContext(Dispatchers.IO)
                 .build()
@@ -189,7 +189,7 @@ class MigrationTest {
         try {
             createFromSchema(file, 7)
             val db = Room.databaseBuilder<SonoraDatabase>(HostContext, file.path)
-                .addMigrations(MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11)
+                .addMigrations(MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12)
                 .setDriver(BundledSQLiteDriver())
                 .setQueryCoroutineContext(Dispatchers.IO)
                 .build()
@@ -229,7 +229,7 @@ class MigrationTest {
         try {
             createFromSchema(file, 8)
             val db = Room.databaseBuilder<SonoraDatabase>(HostContext, file.path)
-                .addMigrations(MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11)
+                .addMigrations(MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12)
                 .setDriver(BundledSQLiteDriver())
                 .setQueryCoroutineContext(Dispatchers.IO)
                 .build()
@@ -270,7 +270,7 @@ class MigrationTest {
         try {
             createFromSchema(file, 9)
             val db = Room.databaseBuilder<SonoraDatabase>(HostContext, file.path)
-                .addMigrations(MIGRATION_9_10, MIGRATION_10_11)
+                .addMigrations(MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12)
                 .setDriver(BundledSQLiteDriver())
                 .setQueryCoroutineContext(Dispatchers.IO)
                 .build()
@@ -309,7 +309,7 @@ class MigrationTest {
         try {
             createFromSchema(file, 10)
             val db = Room.databaseBuilder<SonoraDatabase>(HostContext, file.path)
-                .addMigrations(MIGRATION_10_11)
+                .addMigrations(MIGRATION_10_11, MIGRATION_11_12)
                 .setDriver(BundledSQLiteDriver())
                 .setQueryCoroutineContext(Dispatchers.IO)
                 .build()
@@ -331,6 +331,31 @@ class MigrationTest {
                 assertEquals(0.6, done.energy)
                 assertEquals(1, done.analysisState)
                 assertEquals(0, db.songDao().countPendingScan())
+            } finally {
+                db.close()
+            }
+        } finally {
+            file.delete()
+            File(file.path + "-wal").delete()
+            File(file.path + "-shm").delete()
+        }
+    }
+
+    /** Only the 11 to 12 step runs: user data survives and every song counts as "tags not read yet", so genres get filled in. */
+    @Test
+    fun v11SongsAreMarkedForReadingTheirTagsViaMigration11To12() = runBlocking {
+        val file = File.createTempFile("sonora-migration-v11", ".db").also { it.delete() }
+        try {
+            createFromSchema(file, 11)
+            val db = Room.databaseBuilder<SonoraDatabase>(HostContext, file.path)
+                .addMigrations(MIGRATION_11_12)
+                .setDriver(BundledSQLiteDriver())
+                .setQueryCoroutineContext(Dispatchers.IO)
+                .build()
+            try {
+                assertEquals("Road trip", db.playlistDao().getPlaylists().single().name)
+                assertEquals(12, db.statsDao().getSongStats(7)!!.plays)
+                assertEquals(listOf(7L), db.songDao().getUnreadTags().map { it.id })
             } finally {
                 db.close()
             }

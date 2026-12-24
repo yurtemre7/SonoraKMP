@@ -114,6 +114,13 @@ val MIGRATION_10_11: Migration = object : Migration(10, 11) {
     }
 }
 
+/** v12 adds `songs.tags_read`; existing rows start as "not read", so their genre, bitrate and sample rate get filled in. */
+val MIGRATION_11_12: Migration = object : Migration(11, 12) {
+    override fun migrate(connection: SQLiteConnection) {
+        connection.execSQL("ALTER TABLE songs ADD COLUMN tags_read INTEGER NOT NULL DEFAULT 0")
+    }
+}
+
 /** Every schema step since v1; playlists, favourites and stats are never dropped (D-68). */
 val SONORA_MIGRATIONS: Array<Migration> =
-    arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11)
+    arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12)

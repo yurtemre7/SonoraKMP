@@ -55,6 +55,8 @@ data class SongEntity(
     @ColumnInfo(name = "energy") val energy: Double? = null,
     /** 0 never analysed, 1 done, 2 failed (retried only after the file changes: a changed row is rebuilt without these values). */
     @ColumnInfo(name = "analysis_state", defaultValue = "0") val analysisState: Int = 0,
+    /** Genre, bitrate and sample rate were read from the file itself (Android's index does not give them); a changed row starts over. */
+    @ColumnInfo(name = "tags_read", defaultValue = "0") val tagsRead: Boolean = false,
 )
 
 /** Song favorite; [filePath] enables relink when MediaStore ids change (D-26/D-49). */

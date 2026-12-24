@@ -369,7 +369,7 @@ class AndroidLibraryScanner(
                 fileSize = r.fileSize,
                 hasLyrics = cachedByPath[r.filePath]?.hasLyrics ?: false,
                 dateAddedMs = r.dateAddedMs.takeIf { it > 0 } ?: r.lastModifiedMs,
-                // TRACK is disc×1000+track; genre/bitrate/sampleRate stay null.
+                // TRACK is disc×1000+track; genre/bitrate/sampleRate stay null: the repository reads them from the files afterwards (LIB-31).
                 trackNumber = track,
                 discNumber = disc,
                 albumArtist = r.albumArtist ?: albumArtistFromTag(r, cachedByPath),

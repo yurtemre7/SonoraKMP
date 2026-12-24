@@ -61,6 +61,21 @@ class OggOpusTagsTest {
         assertEquals("Sine", TagWriter.read(f, de.yurtemre.sonora.shared.fileops.AudioContainer.OggOpus, "x").title)
     }
 
+    @Test fun tagReaderGivesTheGenreAndABitrateWithoutTheCover() {
+        val f = fixture()
+        val plain = TagReader.read(f, withPicture = false)
+        OggOpusTags.rewrite(f) {
+            it.set("City pop", "GENRE")
+            it.set(OggOpusTags.encodePicture(OggOpusTags.pictureBlock(ByteArray(500_000), "image/jpeg")), OggOpusTags.PICTURE_KEY)
+        }
+        val tagged = TagReader.read(f, withPicture = false)
+        assertEquals("City pop", tagged.genre)
+        assertEquals(48_000, tagged.sampleRate)
+        assertTrue(plain.bitrate!! in 1..200, "bitrate ${plain.bitrate}")
+        // Page headers of the longer comment may add a little; the cover itself must not count as sound.
+        assertTrue(tagged.bitrate!! in plain.bitrate!!..plain.bitrate!! + 40, "bitrate ${plain.bitrate} became ${tagged.bitrate}")
+    }
+
     @Test fun roundTripKeepsAudioAndUnknownComments() {
         val f = fixture()
         val before = audio(f)

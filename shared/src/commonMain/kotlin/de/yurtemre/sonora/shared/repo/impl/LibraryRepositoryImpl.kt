@@ -79,6 +79,7 @@ class LibraryRepositoryImpl(
     private var enrichJob: Job? = null
     private var rgJob: Job? = null
     private var durationJob: Job? = null
+    private var tagJob: Job? = null
 
     /** D1: one hot upstream (DB join + entity mapping on [Dispatchers.Default]) shared by every collector; replay = 1. */
     override val songs: SharedFlow<List<Song>> = combine(
@@ -165,7 +166,12 @@ class LibraryRepositoryImpl(
         val index = mediaIndex ?: return null
         if (settings.lastSyncMs() == null) return null // the first scan is the user's
         val token = index.token(settings.scanFolder().first)
-        if (token == null || token == settings.syncedIndexToken()) return null
+        if (token == null) return null
+        if (token == settings.syncedIndexToken()) {
+            // Nothing to scan. Songs from before the tag pass existed, or left over when it was cut short, get their turn now.
+            if (tagJob?.isActive != true) startTagPass()
+            return null
+        }
         scanAndStore(token) { song -> !index.isGone(song.filePath) }
     }
 
@@ -227,6 +233,7 @@ class LibraryRepositoryImpl(
             rgJob = scope.launch(start = CoroutineStart.ATOMIC) { withContext(NonCancellable) { prevRg?.join() }; fillReplayGain() }
             val prevDur = durationJob?.also { it.cancel() }
             durationJob = scope.launch(start = CoroutineStart.ATOMIC) { withContext(NonCancellable) { prevDur?.join() }; fillDurations() }
+            startTagPass()
             indexCueSheets(uri, merged)
             startEnrichment(path, uri, merged)
             SyncOutcome.Success(merged.size, duration, idRemap)
@@ -272,7 +279,7 @@ class LibraryRepositoryImpl(
                 (s.artworkPath == null || s.artworkPath == old.artworkPath)
             if (unchanged) old.copy(id = s.id, albumId = s.albumId ?: old.albumId, dateAddedMs = s.dateAddedMs ?: old.dateAddedMs,
                 trackNumber = s.trackNumber, discNumber = s.discNumber, albumArtist = s.albumArtist ?: old.albumArtist, isFavorite = false, favoriteDateMs = null)
-            // The MediaStore scan doesn't read genre; keep the one already on the row (e.g. from the tag editor).
+            // The MediaStore scan doesn't read genre; keep the one already on the row until the tag pass has read the file.
             else s.copy(seedColor = s.seedColor ?: old.seedColor.takeIf { s.artworkPath == old.artworkPath }, genre = s.genre ?: old.genre)
         }
     }
@@ -399,6 +406,52 @@ class LibraryRepositoryImpl(
         }
     }
 
+    private fun startTagPass() {
+        val prev = tagJob?.also { it.cancel() }
+        val gain = rgJob
+        tagJob = scope.launch(start = CoroutineStart.ATOMIC) {
+            withContext(NonCancellable) { prev?.join() }
+            gain?.join() // both open every file: one after the other leaves the storage to the covers and the screen
+            fillTags()
+        }
+    }
+
+    /**
+     * LIB-31: genre, bitrate and sample rate from the files themselves, once per file (`tags_read`). Written in batches,
+     * so songs show up while the rest is still being read and a pass that is cut short goes on where it stopped.
+     */
+    private suspend fun fillTags() = withContext(Dispatchers.IO) {
+        val pending = songDao.getUnreadTags()
+        if (pending.isEmpty()) return@withContext
+        report(Stage.Tags, 0, pending.size)
+        try {
+            val gate = Semaphore(2)
+            for (batch in pending.chunked(TAG_BATCH)) {
+                val read = batch.map { s ->
+                    async {
+                        gate.withPermit {
+                            val details = runCatching { platform.readDetails(s.filePath) }
+                                .onFailure { if (it is CancellationException) throw it }.getOrNull()
+                            advance(Stage.Tags, pending.size)
+                            details?.let { s to it }
+                        }
+                    }
+                }.awaitAll().filterNotNull()
+                if (read.isEmpty()) continue
+                db.useWriterConnection { c ->
+                    c.immediateTransaction {
+                        read.forEach { (s, d) ->
+                            songDao.writeFileDetails(
+                                s.id, s.filePath, s.fileSize, s.lastModifiedMs, genre = if (d.known) d.genre else s.genre,
+                                bitrate = d.bitrate ?: s.bitrate, sampleRate = d.sampleRate ?: s.sampleRate,
+                            )
+                        }
+                    }
+                }
+            }
+        } finally { finish(Stage.Tags) }
+    }
+
     /** LIB-22: background seed pass, 3 s after load, 100 ms between images, one batch write. */
     fun startSeedPass() {
         seedJob?.cancel()
@@ -491,6 +544,8 @@ class LibraryRepositoryImpl(
         private const val DB_CHUNK = 500
         private const val RG_BATCH = 200
         private const val DURATION_BATCH = 50
+        /** Every write regroups the whole library for the screens, so not too small. */
+        private const val TAG_BATCH = 500
         private const val SEED_BATCH = 20
         const val REMINDER_MS = 30L * 24 * 60 * 60 * 1000
     }

@@ -29,6 +29,7 @@ import de.yurtemre.sonora.shared.repo.impl.*
 import de.yurtemre.sonora.shared.scan.AndroidLibraryScanner
 import de.yurtemre.sonora.shared.scan.FileByteSource
 import de.yurtemre.sonora.shared.scan.SeedColorExtractor
+import de.yurtemre.sonora.shared.scan.TagReader
 import de.yurtemre.sonora.shared.scan.TreeCueSheetSource
 import de.yurtemre.sonora.shared.lyrics.LrclibClient
 import de.yurtemre.sonora.shared.metadata.AlbumReviewStore
@@ -122,6 +123,7 @@ val sharedModule = module {
                 openByteSource = { path -> FileByteSource.open(File(path)) },
                 extractSeedColor = SeedColorExtractor()::extract,
                 backgroundArt = scanner.backgroundArt,
+                readDetails = { path -> TagReader.details(File(path)) },
             ),
             clock = get(),
             scope = get(),

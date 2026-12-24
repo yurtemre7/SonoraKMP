@@ -67,6 +67,7 @@ core-splashscreen = { module = "androidx.core:core-splashscreen", version.ref = 
 appcompat = { module = "androidx.appcompat:appcompat", version.ref = "appcompat" }
 palette = { module = "androidx.palette:palette-ktx", version.ref = "palette" }
 work-runtime-ktx = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }
+work-testing = { module = "androidx.work:work-testing", version.ref = "work" }
 documentfile = { module = "androidx.documentfile:documentfile", version.ref = "documentfile" }
 
 # Media3

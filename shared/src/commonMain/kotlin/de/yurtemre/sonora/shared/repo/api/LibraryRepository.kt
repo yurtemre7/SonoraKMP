@@ -70,5 +70,5 @@ data class BackgroundWork(val stage: Stage, val done: Int, val total: Int) {
     val isIndeterminate: Boolean get() = total <= 0
 
     /** Declaration order is the display priority: the first running stage is the headline. */
-    enum class Stage { Scanning, Indexing, Artwork, Lyrics, ArtistImages, ReplayGain, Durations, Colors }
+    enum class Stage { Scanning, Indexing, Artwork, Lyrics, ArtistImages, ReplayGain, Durations, Tags, Colors }
 }
