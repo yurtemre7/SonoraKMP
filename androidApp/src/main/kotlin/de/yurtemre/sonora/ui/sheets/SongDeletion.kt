@@ -16,12 +16,10 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.yurtemre.sonora.R
 import de.yurtemre.sonora.files.FileService
-import de.yurtemre.sonora.jam.JamGuardedPlayback
 import de.yurtemre.sonora.permissions.StorageAccessRationale
 import de.yurtemre.sonora.permissions.StorageAccessState
 import de.yurtemre.sonora.permissions.rememberStorageAccess
 import de.yurtemre.sonora.playback.api.PlaybackConnection
-import de.yurtemre.sonora.playback.api.QueueItemUi
 import de.yurtemre.sonora.shared.fileops.DeleteResult
 import de.yurtemre.sonora.shared.fileops.Refusal
 import de.yurtemre.sonora.shared.fileops.RestoreResult
@@ -78,20 +76,13 @@ fun rememberSongDeletion(snackbar: SnackbarHostState, onDeleted: () -> Unit = {}
         if (!granted) message(resources.getString(R.string.storage_access_denied))
     })
 
-    suspend fun undo(files: FileService, entries: List<TrashEntry>, queueBefore: List<QueueItemUi>, removed: Set<Long>) {
+    suspend fun undo(files: FileService, entries: List<TrashEntry>, fromQueue: QueueRemoval) {
         // Leaving the screen must not stop halfway: a restored file still needs its library sync.
         val failed = withContext(NonCancellable) {
             val restored = mutableMapOf<String, String>()
             val results = entries.map { files.restore(it) }
             results.filterIsInstance<RestoreResult.Done>().forEach { restored += it.oldToNew }
-            val rest = queueBefore.map { it.entryUid }.filterNot { it in removed }
-            if (removed.isNotEmpty() && playback.queue.value.items.map { it.entryUid } == rest) {
-                queueBefore.forEachIndexed { index, item ->
-                    if (item.entryUid !in removed) return@forEachIndexed
-                    val song = restored[item.song.filePath]?.let { library.getSongByPath(it) } ?: return@forEachIndexed
-                    playback.insertQueueItem(song.id, index)
-                }
-            }
+            fromQueue.undo { song -> restored[song.filePath]?.let { library.getSongByPath(it) } }
             results.any { it !is RestoreResult.Done }
         }
         message(resources.getString(if (failed) R.string.fileops_trash_restore_failed else R.string.fileops_trash_restored))
@@ -101,15 +92,11 @@ fun rememberSongDeletion(snackbar: SnackbarHostState, onDeleted: () -> Unit = {}
         scope.launch {
             // Created on first use: most screens with a song menu never delete anything.
             val files = koin.get<FileService>()
-            // A Jam guest's queue mirrors the host's, so it is left alone.
-            val ownQueue = (playback as? JamGuardedPlayback)?.holdsOwnPlayback != true
-            val queueBefore = if (ownQueue) playback.queue.value.items else emptyList()
-            val removed = mutableSetOf<Long>()
-            val result = withContext(NonCancellable) {
-                files.delete(songs).also { result ->
-                    val gone = result.entries().flatMapTo(HashSet()) { e -> e.files.map { it.originalPath } }
-                    queueBefore.filter { it.song.filePath in gone }.forEach { removed += it.entryUid; playback.removeFromQueue(it.entryUid) }
-                }
+            val queueBefore = playback.ownQueueItems()
+            val (result, fromQueue) = withContext(NonCancellable) {
+                val result = files.delete(songs)
+                val gone = result.entries().flatMapTo(HashSet()) { e -> e.files.map { it.originalPath } }
+                result to playback.takeOutOfQueue(gone, queueBefore)
             }
             val entries = result.entries()
             when {
@@ -121,7 +108,7 @@ fun rememberSongDeletion(snackbar: SnackbarHostState, onDeleted: () -> Unit = {}
                         actionLabel = resources.getString(R.string.fileops_undo),
                         duration = SnackbarDuration.Long,
                     )
-                    if (answer == SnackbarResult.ActionPerformed) undo(files, entries, queueBefore, removed)
+                    if (answer == SnackbarResult.ActionPerformed) undo(files, entries, fromQueue)
                 }
                 result is DeleteResult.Refused && result.reason == Refusal.NoAccess -> access.request()
                 else -> deleteFailureMessage(result, resources)?.let(::message)

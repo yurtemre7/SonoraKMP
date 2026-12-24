@@ -54,6 +54,8 @@ class QueueStateTest {
         assertEquals(4, cur.currentIndex); assertEquals(6L, cur.currentEntry!!.songId)
         val last = base(10).let { it.removeByUid(it.entries[9].uid) }
         assertEquals(8, last.currentIndex)
+        val round = base(10).copy(repeat = RepeatMode.All).let { it.removeByUid(it.entries[9].uid) }
+        assertEquals(0, round.currentIndex)
         val one = QueueState().load(listOf(1))
         assertEquals(-1, one.removeByUid(one.entries[0].uid).currentIndex)
     }

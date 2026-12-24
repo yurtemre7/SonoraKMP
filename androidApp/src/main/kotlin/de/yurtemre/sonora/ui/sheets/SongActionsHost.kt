@@ -147,6 +147,9 @@ fun SongActionsHost(
         icon = Icons.Rounded.VisibilityOff,
     ) {
         scope.launch(NonCancellable) {
+            // Out of the queue first: the library no longer knows a hidden song, and Now Playing would close while it plays.
+            val fromQueue = playback.takeOutOfQueue(setOf(song.filePath))
+            fromQueue.await()
             settingsRepo.hideSong(song.filePath)
             snackbarHostState.currentSnackbarData?.dismiss()
             val res = snackbarHostState.showSnackbar(
@@ -156,6 +159,7 @@ fun SongActionsHost(
             )
             if (res == androidx.compose.material3.SnackbarResult.ActionPerformed) {
                 settingsRepo.unhideSong(song.filePath)
+                fromQueue.undo { it }
             }
         }
     }
