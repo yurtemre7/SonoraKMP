@@ -3,6 +3,7 @@ package de.yurtemre.sonora.playback
 import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -13,6 +14,10 @@ import de.yurtemre.sonora.shared.audio.ClickCounter
 import de.yurtemre.sonora.shared.audio.HeadsetButtons
 import de.yurtemre.sonora.shared.audio.HeadsetOutcome
 import android.util.Log
+import androidx.core.app.NotificationChannelCompat
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.app.ServiceCompat
 import de.yurtemre.sonora.ui.format.withAppLocale
 import androidx.annotation.OptIn
 import androidx.media3.common.PlaybackException
@@ -27,6 +32,7 @@ import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionCommands
 import de.yurtemre.sonora.jam.JamController
+import de.yurtemre.sonora.jam.JamFetchedSongs
 import de.yurtemre.sonora.jam.JamGuestActions
 import de.yurtemre.sonora.jam.JamUiState
 import androidx.media3.session.SessionResult
@@ -80,6 +86,7 @@ import de.yurtemre.sonora.shared.stats.PlayEventRetention
 import de.yurtemre.sonora.shared.settings.SavedPlaybackState
 import de.yurtemre.sonora.shared.settings.SettingsRepository
 import de.yurtemre.sonora.widget.WidgetActions
+import de.yurtemre.sonora.widget.WidgetStateStore
 import de.yurtemre.sonora.widget.WidgetUpdater
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -113,6 +120,7 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
     private val positionStore: RememberedPositionStore by inject()
     private val queueBus: QueueStateBus by inject()
     private val decoderBus: DecoderInfoBus by inject()
+    private val jamFetched: JamFetchedSongs by inject()
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private lateinit var exo: ExoPlayer
@@ -205,7 +213,7 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
             val cues = if (JamClipPolicy.jamActive || mirroring) emptyMap<Long, CueRange>() else cueRepo.userCues(ids)
             buildMap {
                 ids.forEach { id ->
-                    val song = index[id] ?: return@forEach
+                    val song = index[id] ?: jamFetched[id] ?: return@forEach
                     // A CUE virtual track (negative id) already is a clip of its file; user cues do not apply to it.
                     if (song.id < 0) { put(id, song); return@forEach }
                     val clip = CuePoints.clipOf(cues[id], song.durationMs)
@@ -235,6 +243,7 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
         recorder = ListenStatsRecorder(player, stats, scope, songIdOf = { item ->
             item.mediaId.removePrefix(QueueController.ID_PREFIX).toLongOrNull()
                 ?.let { uid -> queue.state.value.entries.firstOrNull { it.uid == uid }?.songId }
+                ?.takeIf { jamFetched[it] == null } // gone after the Jam: nothing the stats could name later
         })
         // All transport routes (UI, notification, Bluetooth, widget) record skip/restart stats.
         player.navigator = object : QueueNavigator {
@@ -291,6 +300,7 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
             onPausedByDisconnect = ::onSystemPause,
         ).also { it.start() }
         widget = WidgetUpdater(this, player)
+        widget.markStopped() // nothing plays yet, whatever a killed process left behind (WID-04)
         sleepTimer = SleepTimer(scope, host, SleepTimerNotifier(this, ComponentName(this, SonoraPlaybackService::class.java)))
         // EXPERIMENTAL overlap (D-86): idle unless the setting is on; see CrossfadeController.
         crossfade = CrossfadeController(
@@ -396,23 +406,61 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
             SleepTimerNotifier.ACTION_EXTEND -> extendTimer(SLEEP_EXTEND_SEC)
             SleepTimerNotifier.ACTION_END -> sleepTimer.stop()
             in WidgetActions.ALL -> {
-                // Started via getForegroundService: must enter the foreground even if nothing ends up playing.
-                session?.let { onUpdateNotification(it, true) }
+                enterForeground()
+                session?.let(::addSession) // Media3 takes over the notification: nothing else binds on a cold start
                 scope.launch {
                     restoreJob?.join()
+                    if (queue.state.value.entries.isEmpty()) return@launch stopWithNothingToPlay(startId)
                     when (action) {
                         WidgetActions.ACTION_PLAY_PAUSE -> when {
                             mirroring -> jamGuestRequest { guest, actions -> actions.playPause(guest) } // the host decides
-                            exo.playWhenReady -> player.pause()
-                            else -> player.play()
+                            else -> player.togglePlayPauseFromButton()
                         }
                         WidgetActions.ACTION_NEXT -> player.seekToNext()
                         WidgetActions.ACTION_PREVIOUS -> player.seekToPrevious()
                     }
+                    triggerNotificationUpdate() // leaves the foreground again when nothing plays
                 }
             }
         }
         return super.onStartCommand(intent, flags, startId)
+    }
+
+    /**
+     * A widget button starts this service with `getForegroundService`: without `startForeground` within a few seconds
+     * the system crashes the app. Media3 only does that once something plays, and restoring the queue takes a while,
+     * so a plain notification comes first. It has the id and channel of Media3's, which replaces it.
+     */
+    private fun enterForeground() {
+        if (isPlaybackOngoing) return
+        val context = withAppLocale()
+        NotificationManagerCompat.from(this).createNotificationChannel(
+            NotificationChannelCompat.Builder(CHANNEL_ID, NotificationManagerCompat.IMPORTANCE_LOW)
+                .setName(context.getString(R.string.playback_channel_name))
+                .build(),
+        )
+        val state = WidgetStateStore.load(this)
+        val notification = NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_launcher_monochrome)
+            .setContentTitle(state.title ?: getString(R.string.app_name))
+            .setContentText(state.artist)
+            .setSilent(true)
+            .build()
+        try {
+            ServiceCompat.startForeground(
+                this, DefaultMediaNotificationProvider.DEFAULT_NOTIFICATION_ID, notification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK,
+            )
+        } catch (e: IllegalStateException) { // ForegroundServiceStartNotAllowedException (API 31+)
+            Log.w(TAG, "Not allowed to enter the foreground", e)
+        }
+    }
+
+    /** A widget button with no queue to go on with (restoring is off, or its songs are gone): says so and goes away. */
+    private fun stopWithNothingToPlay(startId: Int) {
+        widget.clear()
+        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        stopSelfResult(startId)
     }
 
     /** Swipe from recents: never clears the saved session; stops only when "keep playing on close" is off. */

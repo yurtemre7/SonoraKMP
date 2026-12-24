@@ -15,7 +15,7 @@ val playbackModule = module {
     single { DecoderInfoBus() }
     // Live band levels from the audio tap (D-100); the same instance the audio chain's SpectrumTapProcessor writes to.
     single { SpectrumBus.shared }
-    single<PlaybackConnection>(RAW_PLAYBACK) { PlaybackConnectionImpl(androidContext(), get(), get(), get()) }
+    single<PlaybackConnection>(RAW_PLAYBACK) { PlaybackConnectionImpl(androidContext(), get(), get(), get(), get()) }
     single<PlaybackConnection> { JamGuardedPlayback(get(RAW_PLAYBACK), get()) }
     // "Play as record": which side is playing, and the flip when Side A ends.
     single { RecordModeController(get(), get()) }

@@ -29,6 +29,7 @@ import de.yurtemre.sonora.shared.model.QueueEntry
 import de.yurtemre.sonora.shared.model.QueueState
 import de.yurtemre.sonora.shared.model.RepeatMode
 import de.yurtemre.sonora.shared.model.Song
+import de.yurtemre.sonora.jam.JamFetchedSongs
 import de.yurtemre.sonora.shared.queue.currentEntry
 import de.yurtemre.sonora.shared.repo.api.LibraryRepository
 import de.yurtemre.sonora.shared.settings.SettingsRepository
@@ -39,6 +40,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -53,6 +55,7 @@ class PlaybackConnectionImpl(
     library: LibraryRepository,
     settingsRepo: SettingsRepository,
     queueBus: QueueStateBus,
+    fetchedSongs: JamFetchedSongs,
 ) : PlaybackConnection {
     private val app = context.applicationContext
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -119,6 +122,7 @@ class PlaybackConnectionImpl(
             library.songs
                 .map { it.associateBy(Song::id) }
                 .flowOn(Dispatchers.Default)
+                .combine(fetchedSongs.songs) { index, fetched -> if (fetched.isEmpty()) index else fetched + index }
                 .collect { index -> songs = index; recompute() }
         }
         scope.launch { queueBus.state.collect { queueState = it; recompute() } }

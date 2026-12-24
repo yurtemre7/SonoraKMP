@@ -28,6 +28,7 @@ abstract class JamControllerTestBase {
     protected val playlists = mutableListOf<Pair<String, List<Long>>>()
     protected val joinedHosts = mutableListOf<Triple<String, Int, String>>()
     protected val skipSilence = MutableStateFlow(false)
+    protected val fetchedSongs = JamFetchedSongs()
     protected lateinit var playback: RecordingPlayback
 
     protected fun TestScope.controller(library: List<Song> = listOf(a, b, c)): JamController {
@@ -48,6 +49,8 @@ abstract class JamControllerTestBase {
                 skipSilence = skipSilence,
                 onJoined = { h, p, n -> joinedHosts += Triple(h, p, n) },
                 createPlaylist = { name, ids -> playlists += name to ids },
+                saveFetchedSong = { song, ext, _ -> "/cache/${song.title}.$ext" },
+                fetchedSongs = fetchedSongs,
             ),
         )
     }

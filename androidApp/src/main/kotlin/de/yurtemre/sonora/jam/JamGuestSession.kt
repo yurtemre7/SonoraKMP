@@ -78,7 +78,6 @@ internal class JamGuestSession(
     private val fetching = HashSet<JamSong>()
     private val fetchFailed = HashSet<JamSong>()
     private val fetchBuffers = HashMap<JamSong, FetchBuffer>()
-    private var nextTempSongId = -1_000_000L
 
     private class FetchBuffer(val totalChunks: Int, val extension: String) {
         val chunks: Array<ByteArray?> = arrayOfNulls(totalChunks)
@@ -128,6 +127,7 @@ internal class JamGuestSession(
         fetchFailed.clear()
         fetchBuffers.clear()
         library.clearFetched()
+        env.fetchedSongs.clear()
         env.clearFetchedCache()
     }
 
@@ -342,14 +342,16 @@ internal class JamGuestSession(
                 onFetchFailed(frame.song)
                 return@launch
             }
-            val tempSong = Song(
-                id = nextTempSongId--,
-                title = frame.song.title,
-                artist = frame.song.artist,
-                album = frame.song.album,
-                durationMs = frame.song.durationMs,
-                filePath = path,
-            )
+            val tempSong = env.fetchedSongs.add { id ->
+                Song(
+                    id = id,
+                    title = frame.song.title,
+                    artist = frame.song.artist,
+                    album = frame.song.album,
+                    durationMs = frame.song.durationMs,
+                    filePath = path,
+                )
+            }
             library.putFetched(frame.song, tempSong)
             fetching.remove(frame.song)
             fetchFailed.remove(frame.song)

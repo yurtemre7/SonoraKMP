@@ -14,6 +14,7 @@ import android.graphics.RectF
 import android.graphics.Shader
 import android.os.Bundle
 import android.util.Log
+import android.view.View
 import android.widget.RemoteViews
 import de.yurtemre.sonora.R
 import de.yurtemre.sonora.ui.format.withAppLocale
@@ -24,8 +25,15 @@ import java.util.concurrent.Executors
 object WidgetRenderer {
     private const val TAG = "WidgetRenderer"
 
-    // Height from which the large layout is used.
+    // Size from which the large layout is used: below the width its cover and buttons don't fit next to each other.
     private const val LARGE_MIN_HEIGHT_DP = 100
+    private const val LARGE_MIN_WIDTH_DP = 264
+
+    // Narrower widgets drop parts instead of cutting off "next": first Previous, then the cover (bar) or Next (square).
+    private const val BAR_PREVIOUS_MIN_DP = 256
+    private const val BAR_ART_MIN_DP = 216
+    private const val SQUARE_PREVIOUS_MIN_DP = 168
+    private const val SQUARE_NEXT_MIN_DP = 128
 
     // 96dp art at xxxhdpi; an ARGB bitmap stays well under the binder limit.
     private const val ART_MAX_PX = 384
@@ -60,16 +68,22 @@ object WidgetRenderer {
         }
     }
 
-    private fun render(context: Context, manager: AppWidgetManager, ids: IntArray) {
+    internal fun render(context: Context, manager: AppWidgetManager, ids: IntArray) {
         if (ids.isEmpty()) return
         val state = WidgetStateStore.load(context)
         val artCache = HashMap<Int, Bitmap?>()
         for (id in ids) {
+            val widthDp = widthDp(manager.getAppWidgetOptions(id))
             if (isSquare(manager, id)) {
                 val (w, h, scale) = squareArtSize(context, manager.getAppWidgetOptions(id))
                 val path = state.artPath
                 val art = if (state.hasTrack && path != null) loadCoverArt(context, path, w, h, scale) else null
-                manager.updateAppWidget(id, buildViews(context, state, R.layout.widget_now_playing_square, art, cover = true))
+                val views = buildViews(context, state, R.layout.widget_now_playing_square, art, cover = true)
+                views.showIf(R.id.widget_previous, widthDp >= SQUARE_PREVIOUS_MIN_DP)
+                views.showIf(R.id.widget_next, widthDp >= SQUARE_NEXT_MIN_DP)
+                // The smallest square has room for one line above the button.
+                views.setInt(R.id.widget_title, "setMaxLines", if (widthDp >= SQUARE_NEXT_MIN_DP) 2 else 1)
+                manager.updateAppWidget(id, views)
                 continue
             }
             val large = isLarge(manager.getAppWidgetOptions(id))
@@ -83,12 +97,23 @@ object WidgetRenderer {
                 null
             }
             val layout = if (large) R.layout.widget_now_playing_large else R.layout.widget_now_playing
-            manager.updateAppWidget(id, buildViews(context, state, layout, art, cover = false))
+            val views = buildViews(context, state, layout, art, cover = false)
+            views.showIf(R.id.widget_previous, widthDp >= BAR_PREVIOUS_MIN_DP)
+            views.showIf(R.id.widget_art, widthDp >= BAR_ART_MIN_DP)
+            manager.updateAppWidget(id, views)
         }
     }
 
     private fun isLarge(options: Bundle?): Boolean =
-        (options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0) ?: 0) >= LARGE_MIN_HEIGHT_DP
+        (options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0) ?: 0) >= LARGE_MIN_HEIGHT_DP &&
+            widthDp(options) >= LARGE_MIN_WIDTH_DP
+
+    /** The narrowest the launcher shows the widget (portrait); unknown counts as wide enough for everything. */
+    private fun widthDp(options: Bundle?): Int =
+        options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)?.takeIf { it > 0 } ?: Int.MAX_VALUE
+
+    private fun RemoteViews.showIf(id: Int, visible: Boolean) =
+        setViewVisibility(id, if (visible) View.VISIBLE else View.GONE)
 
     private fun isSquare(manager: AppWidgetManager, id: Int): Boolean =
         manager.getAppWidgetInfo(id)?.provider?.className == SquareNowPlayingWidgetProvider::class.java.name

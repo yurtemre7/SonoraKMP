@@ -373,7 +373,7 @@ class QueueController(
         val resolved = slice.map { it to songCache[it.songId] }
         return withContext(io) {
             resolved.map { (e, song) ->
-                song?.let { toMediaItem(e.uid, it, s.playlistContext) } ?: MediaItem.Builder().setMediaId("$ID_PREFIX${e.uid}").build()
+                song?.let { toMediaItem(e.uid, it, s.playlistContext) } ?: missingItem(e.uid)
             }
         }
     }
@@ -395,6 +395,13 @@ class QueueController(
     /** Cached song for a song id (loaded by the last window build). */
     fun cachedSong(songId: Long): Song? = songCache[songId]
 
+    /**
+     * Keeps the place of a song that left the library. It needs a URI (the player throws on an item without one), and
+     * this one never exists: reaching it is a "file not found" error, which the service skips.
+     */
+    private fun missingItem(uid: Long): MediaItem =
+        MediaItem.Builder().setMediaId("$ID_PREFIX$uid").setUri(Uri.fromFile(File(MISSING_SONG_PATH))).build()
+
     private fun toMediaItem(uid: Long, song: Song, playlistId: String?): MediaItem =
         mediaItemFor(uid, song, playlistId, displayTitle(song), displayArtist(song))
 
@@ -406,6 +413,7 @@ class QueueController(
 
     companion object {
         const val ID_PREFIX = "q:"
+        private const val MISSING_SONG_PATH = "/sonora/missing-song"
 
         /**
          * Whether a queue item plays from the song's file path (true) or from the MediaStore content URI of its id.
