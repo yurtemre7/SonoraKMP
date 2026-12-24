@@ -29,6 +29,9 @@ All notable changes to SonoraKMP. Generated from Conventional Commits.
 - **player:** The buttons at the bottom of *Up next* no longer cover the last songs
 - **ui:** TalkBack no longer says "Not selected" on every song, and reads the checkboxes of the album lookup
 - **l10n:** Many Turkish and Japanese texts are corrected: wrong meanings, wrong names of settings, a mix of formal and informal Turkish, and Japanese punctuation
+- **library:** The first scan of a large library no longer keeps the phone busy reloading all songs again and again: while covers, lengths and genres come in, the lists catch up every few seconds. What you change yourself still shows at once
+- **library:** Closing SonoraKMP during the first scan no longer leaves songs without covers, colors, lyrics marks, exact lengths or volume data: it goes on where it stopped the next time you open the app
+- **library:** Album covers come back by themselves after Android cleared the app's cache, the next time you open the app
 - **playback:** Other apps on your phone can no longer put their own songs or web addresses into the player. Play, pause, seek and skip still work from everywhere
 - **settings:** *Privacy and permissions* and the liner notes now say exactly what leaves your phone: notes are part of backups and Device sync, and online features send song, artist and album names once you turn them on. The camera has its own entry, and Jam explains that a host can let guests fetch missing songs
 - **ui:** Turning a tablet keeps your place: scroll position, selected songs, tags you are typing and the view open in Now playing stay as they were. Opening an album or a page beside the library no longer sends the library back to the top
