@@ -60,15 +60,22 @@ class R128JobTest {
     private fun jobs() = WorkManager.getInstance(app).getWorkInfosForUniqueWork(R128Scheduling.UNIQUE).get()
     private fun waiting() = jobs().filter { it.state == WorkInfo.State.ENQUEUED }
 
-    /** Charging, idle and the rest are given: runs the one waiting job to its end. */
-    private fun run() = runBlocking {
+    /** Charging, idle and the rest are given: runs the one waiting job to its end, and returns what waits after it. */
+    private fun run(): List<WorkInfo> = runBlocking {
         val id = waiting().single().id
         WorkManagerTestInitHelper.getTestDriver(app)!!.setAllConstraintsMet(id)
         withTimeout(10_000) {
-            while (jobs().any { it.state == WorkInfo.State.RUNNING || it.state == WorkInfo.State.BLOCKED } ||
-                jobs().none { it.id != id || it.state != WorkInfo.State.ENQUEUED || it.runAttemptCount > 0 }) delay(20)
+            // The job works on other threads, so everything is judged from one look: between two, it may start or end.
+            var now = jobs()
+            while (now.any { it.id == id && !it.state.isFinished && !it.isRetry }) {
+                delay(20)
+                now = jobs()
+            }
+            now.filter { it.state == WorkInfo.State.ENQUEUED }
         }
     }
+
+    private val WorkInfo.isRetry get() = state == WorkInfo.State.ENQUEUED && runAttemptCount > 0
 
     @Test fun theOvernightJobIsAccepted() {
         R128Scheduling.schedule(app)
@@ -85,17 +92,15 @@ class R128JobTest {
 
     @Test fun aFinishedLibraryLeavesNoJob() {
         R128Scheduling.schedule(app)
-        run()
+        assertTrue(run().isEmpty())
         assertTrue(pending.isEmpty())
-        assertTrue(waiting().isEmpty())
     }
 
     @Test fun aRunThatUsedItsTimeIsFollowedByAFreshOneInTheSameNight() {
         clockStepMs = 60 * 60 * 1000
         R128Scheduling.schedule(app)
         repeat(3) {
-            run()
-            val next = waiting().single()
+            val next = run().single()
             assertTrue(next.constraints.requiresDeviceIdle())
             // A retry would wait longer after every run, up to five hours.
             assertEquals(0, next.runAttemptCount)
@@ -105,8 +110,7 @@ class R128JobTest {
     @Test fun analyseNowGoesOnWithoutWaitingForIdle() {
         clockStepMs = 60 * 60 * 1000
         R128Scheduling.scanNow(app)
-        run()
-        val next = waiting().single()
+        val next = run().single()
         assertFalse(next.constraints.requiresDeviceIdle())
         assertTrue(next.constraints.requiresCharging())
         assertEquals(0, next.runAttemptCount)
