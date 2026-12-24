@@ -1,5 +1,6 @@
 package de.yurtemre.sonora.ui.screens.settings.playback
 
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BluetoothAudio
 import androidx.compose.material.icons.rounded.ContentCopy
@@ -12,16 +13,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import de.yurtemre.sonora.R
 import de.yurtemre.sonora.permissions.BluetoothDetailsRationale
 import de.yurtemre.sonora.permissions.detailRows
 import de.yurtemre.sonora.permissions.rememberBluetoothDetails
 import de.yurtemre.sonora.playback.BluetoothOutputInfo
-import de.yurtemre.sonora.ui.format.currentLocale
-import androidx.compose.ui.res.stringResource
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import de.yurtemre.sonora.R
 import de.yurtemre.sonora.playback.OutputProfileController
 import de.yurtemre.sonora.shared.audio.output.KnownOutput
 import de.yurtemre.sonora.shared.audio.output.OutputKind
@@ -31,14 +33,18 @@ import de.yurtemre.sonora.shared.audio.output.OutputProfiles
 import de.yurtemre.sonora.shared.audio.output.OutputProfilesState
 import de.yurtemre.sonora.shared.model.AppSettings
 import de.yurtemre.sonora.shared.model.CrossfeedStrength
+import de.yurtemre.sonora.shared.queue.isEmpty
 import de.yurtemre.sonora.shared.settings.SettingsRepository
+import de.yurtemre.sonora.ui.format.currentLocale
+import de.yurtemre.sonora.ui.screens.settings.ChipsRow
 import de.yurtemre.sonora.ui.screens.settings.ChoiceRow
-import de.yurtemre.sonora.ui.screens.settings.ConnectedChoice
+import de.yurtemre.sonora.ui.screens.settings.SegmentedRow
 import de.yurtemre.sonora.ui.screens.settings.SettingsNote
 import de.yurtemre.sonora.ui.screens.settings.SettingsRow
 import de.yurtemre.sonora.ui.screens.settings.SettingsScaffold
 import de.yurtemre.sonora.ui.screens.settings.SwitchRow
-import de.yurtemre.sonora.ui.screens.settings.settingsDivider
+import de.yurtemre.sonora.ui.screens.settings.settingsGroup
+import kotlin.math.abs
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
@@ -49,7 +55,7 @@ private val PreampOptionsDb: List<Int?> = listOf(null) + (-MaxPreampDb..MaxPream
 private val CapOptionsPercent = listOf(100, 90, 80, 70, 60, 50, 40)
 
 /**
- * Settings > Playback > Sound > Output profiles (PR 3e of docs/AUDIO_DESIGN.md): every output seen so far with a
+ * Settings › Headphones and Bluetooth › Output profiles (PR 3e of docs/AUDIO_DESIGN.md): every output seen so far with a
  * switch, the EQ / crossfeed / preamp / volume cap it applies, and a button that copies the current settings.
  */
 @Composable
@@ -71,110 +77,107 @@ fun SettingsOutputProfilesRoute(onBack: () -> Unit) {
     }
 
     SettingsScaffold(stringResource(R.string.output_profiles_title), onBack) {
-        item(key = "note") {
-            SettingsNote(stringResource(R.string.output_profiles_subtitle))
-        }
-        item(key = "note2") {
-            SettingsNote(stringResource(R.string.output_profiles_note))
-        }
-        if (state.known.isEmpty()) {
-            item(key = "empty") {
-                SettingsRow(stringResource(R.string.output_profiles_empty), icon = Icons.Rounded.Headset)
+        settingsGroup("intro", note = { stringResource(R.string.output_profiles_note) }) {
+            row("note") {
+                SettingsRow(
+                    stringResource(if (state.known.isEmpty()) R.string.output_profiles_empty else R.string.output_profiles_title),
+                    icon = Icons.Rounded.Headset, subtitle = stringResource(R.string.output_profiles_subtitle),
+                )
             }
         }
         state.known.forEach { output ->
             val profile = state.profileFor(output.key)
-            settingsDivider(output.key)
-            item(key = "use_${output.key}") {
-                SwitchRow(
-                    outputName(output), profile?.enabled == true,
-                    { on ->
-                        if (profile == null) save(OutputProfiles.fromSettings(output.key, global))
-                        else save(profile.copy(enabled = on))
-                    },
-                    icon = kindIcon(output), subtitle = kindLabel(output),
-                )
-            }
-            if (OutputProfileController.kindOf(output.type) == OutputKind.Bluetooth) {
-                if (!bluetooth.shown) {
-                    item(key = "bt_${output.key}") {
-                        SettingsRow(
-                            stringResource(R.string.bt_details_show), icon = Icons.Rounded.BluetoothAudio,
-                            subtitle = stringResource(R.string.bt_details_show_subtitle),
-                            onClick = { bluetooth.request() },
+            settingsGroup("out_${output.key}") {
+                row("use_${output.key}") {
+                    SwitchRow(
+                        outputName(output), profile?.enabled == true,
+                        { on ->
+                            if (profile == null) save(OutputProfiles.fromSettings(output.key, global))
+                            else save(profile.copy(enabled = on))
+                        },
+                        icon = kindIcon(output), subtitle = kindLabel(output),
+                    )
+                }
+                if (OutputProfileController.kindOf(output.type) == OutputKind.Bluetooth) {
+                    if (!bluetooth.shown) {
+                        row("bt_${output.key}") {
+                            SettingsRow(
+                                stringResource(R.string.bt_details_show), icon = Icons.Rounded.BluetoothAudio,
+                                subtitle = stringResource(R.string.bt_details_show_subtitle),
+                                onClick = { bluetooth.request() },
+                            )
+                        }
+                    } else {
+                        val info = connectedBluetooth.firstOrNull { it.type == output.type && it.name == output.name }
+                        if (info == null) {
+                            row("bt_${output.key}") { SettingsNote(stringResource(R.string.bt_details_not_connected), Modifier.padding(vertical = 12.dp)) }
+                        } else {
+                            info.detailRows(resources, locale).forEachIndexed { i, (label, value) ->
+                                row("bt_${output.key}_$i") { SettingsRow(label, subtitle = value) }
+                            }
+                            row("bt_${output.key}_note") { SettingsNote(stringResource(R.string.bt_details_note), Modifier.padding(vertical = 12.dp)) }
+                        }
+                    }
+                }
+                if (profile != null && profile.enabled) {
+                    row("eq_${output.key}") {
+                        SwitchRow(
+                            stringResource(R.string.output_profiles_eq_title), profile.eqEnabled,
+                            { save(profile.copy(eqEnabled = it)) },
+                            icon = Icons.Rounded.GraphicEq,
                         )
                     }
-                } else {
-                    val info = connectedBluetooth.firstOrNull { it.type == output.type && it.name == output.name }
-                    if (info == null) {
-                        item(key = "bt_${output.key}") { SettingsNote(stringResource(R.string.bt_details_not_connected)) }
-                    } else {
-                        info.detailRows(resources, locale).forEachIndexed { i, (label, value) ->
-                            item(key = "bt_${output.key}_$i") { SettingsRow(label, subtitle = value) }
-                        }
-                        item(key = "bt_${output.key}_note") { SettingsNote(stringResource(R.string.bt_details_note)) }
+                    row("xfeed_${output.key}") {
+                        SegmentedRow(
+                            title = stringResource(R.string.crossfeed_title),
+                            options = CrossfeedStrength.entries,
+                            selected = profile.crossfeed,
+                            label = { crossfeedLabel(it) },
+                            onSelect = { save(profile.copy(crossfeed = it)) },
+                            icon = Icons.Rounded.Headset,
+                        )
                     }
-                }
-            }
-            if (profile != null && profile.enabled) {
-                item(key = "eq_${output.key}") {
-                    SwitchRow(
-                        stringResource(R.string.output_profiles_eq_title), profile.eqEnabled,
-                        { save(profile.copy(eqEnabled = it)) },
-                        icon = Icons.Rounded.GraphicEq,
-                    )
-                }
-                item(key = "xfeed_title_${output.key}") {
-                    SettingsRow(stringResource(R.string.crossfeed_title), icon = Icons.Rounded.Headset)
-                }
-                item(key = "xfeed_${output.key}") {
-                    ConnectedChoice(
-                        options = CrossfeedStrength.entries,
-                        selected = profile.crossfeed,
-                        onSelect = { save(profile.copy(crossfeed = it)) },
-                        label = { crossfeedLabel(it) },
-                    )
-                }
-                item(key = "preamp_${output.key}") {
-                    ChoiceRow(
-                        title = stringResource(R.string.output_profiles_preamp_title),
-                        options = PreampOptionsDb,
-                        selected = profile.preampDb?.toInt()?.coerceIn(-MaxPreampDb, MaxPreampDb),
-                        label = {
-                            if (it == null) stringResource(R.string.output_profiles_preamp_global)
-                            else stringResource(R.string.output_profiles_preamp_value, it)
-                        },
-                        onSelect = { save(profile.copy(preampDb = it?.toDouble())) },
-                        icon = Icons.Rounded.Tune,
-                    )
-                }
-                item(key = "cap_${output.key}") {
-                    ChoiceRow(
-                        title = stringResource(R.string.output_profiles_cap_title),
-                        options = CapOptionsPercent,
-                        selected = nearestCap(profile.volumeCap),
-                        label = {
-                            if (it == 100) stringResource(R.string.output_profiles_cap_none)
-                            else stringResource(R.string.output_profiles_cap_value, it)
-                        },
-                        onSelect = { save(profile.copy(volumeCap = it / 100.0)) },
-                        icon = Icons.Rounded.VolumeDown,
-                    )
-                }
-                item(key = "copy_${output.key}") {
-                    SettingsRow(
-                        stringResource(R.string.output_profiles_use_current), icon = Icons.Rounded.ContentCopy,
-                        subtitle = stringResource(R.string.output_profiles_use_current_subtitle),
-                        onClick = {
-                            save(
-                                profile.copy(
-                                    eqEnabled = global.parametricEqEnabled,
-                                    eqProfile = global.parametricEqProfile,
-                                    crossfeed = global.crossfeedStrength,
-                                ),
-                            )
-                        },
-                    )
+                    row("preamp_${output.key}") {
+                        ChoiceRow(
+                            title = stringResource(R.string.output_profiles_preamp_title),
+                            options = PreampOptionsDb,
+                            selected = profile.preampDb?.toInt()?.coerceIn(-MaxPreampDb, MaxPreampDb),
+                            label = {
+                                if (it == null) stringResource(R.string.output_profiles_preamp_global)
+                                else stringResource(R.string.output_profiles_preamp_value, it)
+                            },
+                            onSelect = { save(profile.copy(preampDb = it?.toDouble())) },
+                            icon = Icons.Rounded.Tune,
+                        )
+                    }
+                    row("cap_${output.key}") {
+                        ChipsRow(
+                            title = stringResource(R.string.output_profiles_cap_title),
+                            options = CapOptionsPercent,
+                            selected = nearestCap(profile.volumeCap),
+                            label = {
+                                if (it == 100) stringResource(R.string.output_profiles_cap_none)
+                                else stringResource(R.string.output_profiles_cap_value, it)
+                            },
+                            onSelect = { save(profile.copy(volumeCap = it / 100.0)) },
+                            icon = Icons.Rounded.VolumeDown,
+                        )
+                    }
+                    row("copy_${output.key}") {
+                        SettingsRow(
+                            stringResource(R.string.output_profiles_use_current), icon = Icons.Rounded.ContentCopy,
+                            subtitle = stringResource(R.string.output_profiles_use_current_subtitle),
+                            onClick = {
+                                save(
+                                    profile.copy(
+                                        eqEnabled = global.parametricEqEnabled,
+                                        eqProfile = global.parametricEqProfile,
+                                        crossfeed = global.crossfeedStrength,
+                                    ),
+                                )
+                            },
+                        )
+                    }
                 }
             }
         }

@@ -4,7 +4,7 @@ import de.yurtemre.sonora.shared.model.AppSettings
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-// Pure helpers for the speaker delay row in Settings › Playback (unit-tested in JamPresentationTest).
+// Pure helpers for the speaker delay row in Settings › Connect and share (unit-tested in JamPresentationTest).
 
 /** Slider and stepper step, in ms. */
 const val SPEAKER_DELAY_STEP_MS = 10

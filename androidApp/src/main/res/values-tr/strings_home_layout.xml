@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="settings_section_home">Ana sayfa</string>
     <string name="home_layout_title">Ana sayfa düzeni</string>
     <string name="home_layout_row_subtitle">Ana sayfadaki bölümleri sırala ve gizle</string>
     <string name="home_layout_explainer">Ana sayfadaki kalem simgesiyle bölümleri tutamaçlarından sürükleyebilir ya da buradaki tutamaçları kullanabilirsin; istemediklerini kapat. Başlık ve karşılama her zaman en üstte kalır.</string>

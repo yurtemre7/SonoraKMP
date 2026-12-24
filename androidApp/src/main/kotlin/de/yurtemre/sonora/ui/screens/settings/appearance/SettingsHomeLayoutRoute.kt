@@ -33,13 +33,16 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.yurtemre.sonora.R
+import de.yurtemre.sonora.shared.jam.apply
 import de.yurtemre.sonora.shared.model.HomeLayout
 import de.yurtemre.sonora.shared.model.HomeSection
 import de.yurtemre.sonora.shared.model.HomeSectionState
+import de.yurtemre.sonora.shared.queue.add
 import de.yurtemre.sonora.shared.settings.SettingsRepository
 import de.yurtemre.sonora.ui.screens.settings.SettingsNote
 import de.yurtemre.sonora.ui.screens.settings.SettingsRow
 import de.yurtemre.sonora.ui.screens.settings.SettingsScaffold
+import io.ktor.client.request.get
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
@@ -88,9 +91,11 @@ fun SettingsHomeLayoutRoute(onBack: () -> Unit) {
                 SettingsRow(
                     title = stringResource(state.section.labelRes),
                     modifier = Modifier
+                        .padding(horizontal = 16.dp, vertical = 1.dp)
                         .background(
                             if (isDragging) MaterialTheme.colorScheme.surfaceContainerHigh
-                            else MaterialTheme.colorScheme.surface,
+                            else MaterialTheme.colorScheme.surfaceContainerLow,
+                            MaterialTheme.shapes.medium,
                         )
                         .toggleable(value = state.visible, role = Role.Switch) { on ->
                             haptics.performHapticFeedback(if (on) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)

@@ -29,13 +29,10 @@
     <string name="settings_library_exclude_remove">Stop excluding %1$s</string>
     <string name="settings_library_min_length">Minimum track length</string>
     <string name="settings_library_min_length_sub">Shorter files such as voice memos and ringtones stay out.</string>
-    <string name="settings_library_min_length_off">Off</string>
-    <string name="settings_library_min_length_seconds">%1$d seconds</string>
     <string name="settings_library_nomedia">Respect .nomedia files</string>
     <string name="settings_library_nomedia_sub">Skip folders that contain a .nomedia file.</string>
     <string name="settings_library_artists_header">Titles, artists and genres</string>
     <string name="settings_library_lyrics_header">Lyrics</string>
-    <string name="settings_library_cleanup_header">Statistics and cleanup</string>
     <string name="settings_library_files_header">Files</string>
     <string name="settings_library_sheets_header">CUE sheets and M3U</string>
     <string name="settings_library_artist_delims">Artist delimiters</string>
@@ -56,17 +53,13 @@
     <string name="settings_library_dialog_add">Add</string>
     <string name="settings_stats_title">Statistics</string>
     <string name="settings_language_title">Language</string>
-    <string name="settings_language_dialog_title">Choose a language</string>
     <string name="settings_language_english" translatable="false">English</string>
     <string name="settings_language_japanese" translatable="false">日本語</string>
     <string name="settings_language_turkish" translatable="false">Türkçe</string>
     <string name="settings_appearance_title">Appearance</string>
-    <string name="settings_appearance_subtitle">Theme, colors, now playing look</string>
     <string name="settings_formatting_title">Title formatting</string>
-    <string name="settings_playback_subtitle">Volume levelling, headphones, sleep timer</string>
     <string name="settings_privacy_title">Privacy and permissions</string>
     <string name="settings_backup_title">Backup and restore</string>
-    <string name="settings_backup_subtitle">Save or restore playlists, ratings, notes, stats and settings</string>
     <string name="settings_updates_title">Updates</string>
     <string name="settings_updates_subtitle">Check for a new version, pick a channel</string>
     <string name="settings_info_title">Info and support</string>
@@ -93,9 +86,8 @@
     <string name="settings_accent_color">Accent color</string>
     <string name="settings_swatch_description">Color %1$d of %2$d</string>
     <string name="settings_swatch_hint">More colors appear as artwork from your library is analysed.</string>
-    <string name="settings_section_display">Display</string>
     <string name="settings_amoled_title">Pitch black dark theme</string>
-    <string name="settings_amoled_subtitle">Dark mode only. Uses pure black surfaces, which can help save battery life on AMOLED and OLED displays.</string>
+    <string name="settings_amoled_subtitle">True black surfaces in dark mode; can save battery on OLED displays</string>
     <string name="settings_section_now_playing">Now playing</string>
     <string name="settings_title_style_title">Title style</string>
     <string name="settings_title_style_sample">Everything In Its Right Place (Live From The Basement)</string>
@@ -121,18 +113,16 @@
     <string name="settings_local_artist_images">Local artist images</string>
     <string name="settings_local_artist_images_subtitle">Use images like artist.jpg from your music folders</string>
     <string name="settings_visualizer">Visualizer</string>
-    <string name="settings_visualizer_subtitle">Live spectrum bars on now playing, drawn from the audio that is playing. No microphone needed; applies from the next track</string>
+    <string name="settings_visualizer_subtitle">Live spectrum bars from the music itself, no microphone. Applies from the next song.</string>
     <string name="settings_section_personal">Personal</string>
     <string name="settings_name">Your name</string>
     <string name="settings_name_dialog_title">What should we call you?</string>
 
     <!-- Formatting (SET-03) -->
-    <string name="settings_formatting_preview">Preview</string>
     <string name="settings_formatting_original">Original</string>
     <string name="settings_formatting_displayed">Displayed as</string>
     <string name="settings_formatting_sample_title" translatable="false">Awesome Artist - The Greatest Hit (feat. Someone) (Official Video)</string>
     <string name="settings_formatting_sample_artist" translatable="false">Awesome Artist</string>
-    <string name="settings_section_title_filters">Title filters</string>
     <string name="settings_filter_features">Hide featured artists</string>
     <string name="settings_filter_features_subtitle">Removes (feat. …) and [ft. …] from titles</string>
     <string name="settings_filter_artist">Hide artist name in titles</string>
@@ -141,18 +131,17 @@
     <string name="settings_filter_video_tags_subtitle">Removes (Music Video), (Official Video), and similar tags from titles</string>
 
     <!-- Playback (SET-04) -->
-    <string name="settings_section_while_playing">While playing</string>
     <string name="settings_section_headphones">Headphones and Bluetooth</string>
     <string name="settings_section_sleep_timer">Sleep timer</string>
     <string name="settings_section_startup">Start-up</string>
     <string name="settings_skip_silence">Skip silence</string>
     <string name="settings_skip_silence_subtitle">Jump over silent passages in songs</string>
     <string name="settings_smart_shuffle">Smart shuffle</string>
-    <string name="settings_smart_shuffle_subtitle">Plays songs you skip less, favourites more, avoids the same artist twice in a row, and eases tempo and energy from song to song once they are analysed</string>
+    <string name="settings_smart_shuffle_subtitle">Favors songs you skip less, spreads out artists, and eases tempo and energy between analysed songs</string>
     <string name="settings_fade_songs">Fade between songs</string>
     <string name="settings_fade_songs_subtitle">Fade the end of a song out and the next one in. Songs do not overlap.</string>
     <string name="settings_overlap_crossfade">Overlap (experimental)</string>
-    <string name="settings_overlap_crossfade_subtitle">Play the end of a song under the start of the next one, as long as &quot;Fade between songs&quot; is set. Experimental: may glitch on some devices. Songs of one album stay gapless.</string>
+    <string name="settings_overlap_crossfade_subtitle">Mixes the end of a song into the next while a fade is set. May glitch on some devices; albums stay gapless.</string>
     <string name="settings_keep_playing">Keep playing when closed</string>
     <string name="settings_keep_playing_subtitle">Music continues after you swipe the app away from recents</string>
     <string name="settings_restore_last">Remember the last song</string>
@@ -161,12 +150,12 @@
     <string name="settings_remember_position_subtitle">Long songs, like audiobooks and podcasts, pick up where you left off. Songs at least this long are remembered.</string>
     <string name="settings_remember_position_never">Never</string>
     <string name="settings_replay_gain">Volume levelling</string>
-    <string name="settings_replay_gain_subtitle">Uses ReplayGain tags, or on-device loudness analysis (-18 LUFS) for untagged songs, so tracks play at a similar loudness</string>
+    <string name="settings_replay_gain_subtitle">Plays songs at a similar loudness, from ReplayGain tags or this phone\'s own analysis (-18 LUFS)</string>
     <string name="settings_replay_gain_off">Off</string>
     <string name="settings_replay_gain_track">Track</string>
     <string name="settings_replay_gain_album">Album</string>
     <string name="settings_replay_gain_preamp">Preamp</string>
-    <string name="settings_replay_gain_preamp_subtitle">Raises or lowers every song, even when volume levelling is off. +4 dB matches typical streaming loudness; a limiter catches peaks. An output profile can override it.</string>
+    <string name="settings_replay_gain_preamp_subtitle">Raises or lowers every song, also with levelling off. +4 dB is close to streaming services; a limiter catches peaks.</string>
     <string name="settings_replay_gain_preamp_value">%1$+.1f dB</string>
     <string name="settings_pause_on_duck">Pause for notifications</string>
     <string name="settings_pause_on_duck_subtitle">Pause instead of lowering the volume when another app speaks briefly</string>

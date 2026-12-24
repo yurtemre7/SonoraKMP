@@ -18,7 +18,7 @@ import de.yurtemre.sonora.ui.navigation.SettingsDeviceSync
 import de.yurtemre.sonora.ui.screens.settings.SettingsRow
 import de.yurtemre.sonora.ui.screens.settings.SettingsScaffold
 import de.yurtemre.sonora.ui.screens.settings.SwitchRow
-import de.yurtemre.sonora.ui.screens.settings.settingsHeader
+import de.yurtemre.sonora.ui.screens.settings.settingsGroup
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
@@ -31,32 +31,38 @@ fun SettingsConnectRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {}) 
     fun save(block: suspend SettingsRepository.() -> Unit) { scope.launch { repo.block() } }
 
     SettingsScaffold(stringResource(R.string.settings_hub_connect_title), onBack) {
-        item(key = "device_sync") {
-            SettingsRow(
-                stringResource(R.string.settings_devicesync_title), icon = Icons.Rounded.Devices,
-                subtitle = stringResource(R.string.settings_devicesync_subtitle), chevron = true,
-                onClick = { onNavigate(SettingsDeviceSync) },
-            )
+        settingsGroup("sharing") {
+            row("device_sync") {
+                SettingsRow(
+                    stringResource(R.string.settings_devicesync_title), icon = Icons.Rounded.Devices,
+                    subtitle = stringResource(R.string.settings_devicesync_subtitle), chevron = true,
+                    onClick = { onNavigate(SettingsDeviceSync) },
+                )
+            }
+            row("jam") {
+                SettingsRow(
+                    stringResource(R.string.jam_title), icon = Icons.Rounded.Groups,
+                    subtitle = stringResource(R.string.settings_jam_subtitle), chevron = true,
+                    onClick = { onNavigate(Jam()) },
+                )
+            }
         }
-        item(key = "jam") {
-            SettingsRow(
-                stringResource(R.string.jam_title), icon = Icons.Rounded.Groups,
-                subtitle = stringResource(R.string.settings_jam_subtitle), chevron = true,
-                onClick = { onNavigate(Jam()) },
-            )
-        }
-
         // One switch for both Jam and Device sync (stored as jam_warm_discovery since it began with the Jam, D-99).
-        settingsHeader("nearby") { stringResource(R.string.settings_section_nearby) }
-        item(key = "jam_warm_discovery") {
-            SwitchRow(
-                stringResource(R.string.settings_jam_warm_discovery), s.jamWarmDiscovery, { save { setJamWarmDiscovery(it) } },
-                icon = Icons.Rounded.WifiFind, subtitle = stringResource(R.string.settings_jam_warm_discovery_subtitle),
-            )
+        settingsGroup(
+            "nearby", { stringResource(R.string.settings_section_nearby) },
+            note = { stringResource(R.string.settings_jam_warm_discovery_subtitle) },
+        ) {
+            row("jam_warm_discovery") {
+                SwitchRow(
+                    stringResource(R.string.settings_jam_warm_discovery), s.jamWarmDiscovery, { save { setJamWarmDiscovery(it) } },
+                    icon = Icons.Rounded.WifiFind,
+                )
+            }
         }
-        settingsHeader("jam") { stringResource(R.string.settings_section_jam) }
-        item(key = "jam_speaker_delay") {
-            SpeakerDelayRow(s.jamSpeakerDelayMs) { save { setJamSpeakerDelayMs(it) } }
+        settingsGroup("jam_options", { stringResource(R.string.settings_section_jam) }) {
+            row("jam_speaker_delay") {
+                SpeakerDelayRow(s.jamSpeakerDelayMs) { save { setJamSpeakerDelayMs(it) } }
+            }
         }
     }
 }

@@ -1,10 +1,8 @@
 package de.yurtemre.sonora.ui.screens.settings.appearance
 
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDownward
@@ -13,7 +11,7 @@ import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Speaker
-import androidx.compose.material.icons.rounded.LinearScale
+import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Switch
@@ -34,26 +32,9 @@ import de.yurtemre.sonora.R
 import de.yurtemre.sonora.shared.model.NowPlayingAction
 import de.yurtemre.sonora.shared.model.NowPlayingActions
 import de.yurtemre.sonora.shared.model.SeekbarStyle
-import de.yurtemre.sonora.ui.screens.settings.ConnectedChoice
-import de.yurtemre.sonora.ui.screens.settings.SettingsNote
+import de.yurtemre.sonora.shared.queue.move
 import de.yurtemre.sonora.ui.screens.settings.SettingsRow
-
-/** Seek bar style: wavy or flat; the live preview above shows the result. */
-@Composable
-internal fun SeekbarStylePicker(selected: SeekbarStyle, onSelect: (SeekbarStyle) -> Unit) {
-    Column {
-        SettingsRow(stringResource(R.string.np_ctrl_seekbar_title), icon = Icons.Rounded.LinearScale)
-        ConnectedChoice(
-            options = SeekbarStyle.entries,
-            selected = selected,
-            onSelect = onSelect,
-            label = { stringResource(it.labelRes) },
-        )
-        AnimatedContent(selected, label = "seekbarStyleDesc") { style ->
-            SettingsNote(stringResource(style.descRes))
-        }
-    }
-}
+import io.ktor.client.request.get
 
 /** One row per action: a switch to show it, and (while shown) move up / down buttons for the order. */
 @Composable
@@ -62,8 +43,10 @@ internal fun NowPlayingActionsEditor(shown: List<NowPlayingAction>, onChange: (L
     val upLabel = stringResource(R.string.home_layout_move_up)
     val downLabel = stringResource(R.string.home_layout_move_down)
     Column {
-        SettingsRow(stringResource(R.string.np_ctrl_actions_title))
-        SettingsNote(stringResource(R.string.np_ctrl_actions_explainer))
+        SettingsRow(
+            stringResource(R.string.np_ctrl_actions_title), icon = Icons.Rounded.TouchApp,
+            subtitle = stringResource(R.string.np_ctrl_actions_explainer),
+        )
         NowPlayingActions.withHidden(shown).forEach { action ->
             val on = action in shown
             val index = shown.indexOf(action)
@@ -91,7 +74,7 @@ internal fun NowPlayingActionsEditor(shown: List<NowPlayingAction>, onChange: (L
                 },
             )
         }
-        TextButton(onClick = { onChange(NowPlayingActions.default) }, modifier = Modifier.padding(horizontal = 8.dp)) {
+        TextButton(onClick = { onChange(NowPlayingActions.default) }, modifier = Modifier.padding(start = 8.dp, bottom = 8.dp)) {
             Text(stringResource(R.string.np_ctrl_actions_reset))
         }
     }

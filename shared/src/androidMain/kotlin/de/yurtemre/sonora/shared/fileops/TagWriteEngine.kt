@@ -141,7 +141,7 @@ object TagWriteEngine {
             overwrite(target, backup) {}
             if (digestOf(target)?.sha256 == e.originalSha256) RestoreOutcome.Restored else RestoreOutcome.Failed
         } catch (_: SecurityException) {
-            RestoreOutcome.NeedsGrant // never opened (e.g. a MediaStore file after a reboot): Settings › Library asks
+            RestoreOutcome.NeedsGrant // never opened (e.g. a MediaStore file after a reboot): Settings › Cleanup and files asks
         } catch (_: Exception) {
             RestoreOutcome.Failed
         }

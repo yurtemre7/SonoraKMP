@@ -31,7 +31,7 @@ import org.koin.core.context.stopKoin
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** Settings › Library › Suggested cue points (D-122): rows, nudge, Accept, Accept all marked and the empty state. */
+/** Settings › Cleanup and files › Suggested cue points (D-122): rows, nudge, Accept, Accept all marked and the empty state. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class)
 class CueSuggestionsRouteTest {

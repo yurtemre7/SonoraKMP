@@ -232,7 +232,7 @@ fun HomeDashboard(
                     modifier = Modifier.windowInsetsPadding(SonoraInsets.top),
                 )
             }
-            // Sections follow the order and visibility from Settings > Appearance > Home layout; a section whose data
+            // Sections follow the order and visibility from Settings › General › Home layout; a section whose data
             // is empty adds no item, so the rest closes up. Until the stored layout arrives only the header shows.
             // Whether each section currently adds an item; Move up/down hop over the ones that do not.
             fun present(section: HomeSection): Boolean = when (section) {

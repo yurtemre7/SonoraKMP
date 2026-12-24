@@ -55,7 +55,7 @@ class MainActivity : AppCompatActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         recordMode.start() // follows the queue for "Play as record" (Side A/B label, flip card)
-        // Optional (Settings › Connect › Find nearby devices in the background): look for Jams and device sync senders
+        // Optional (Settings › Connect and share › Find nearby devices in the background): look for Jams and device sync senders
         // while the app is open, so both screens are already full. One setting, one search per service type; device
         // sync starts a moment after the Jam so the Jam's NSD operations come first (D-99).
         lifecycleScope.launch {

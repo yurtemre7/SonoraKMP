@@ -57,7 +57,7 @@ import de.yurtemre.sonora.ui.components.DevBadge
 import de.yurtemre.sonora.ui.navigation.Licenses
 import de.yurtemre.sonora.ui.screens.settings.SettingsRow
 import de.yurtemre.sonora.ui.screens.settings.SettingsScaffold
-import de.yurtemre.sonora.ui.screens.settings.settingsHeader
+import de.yurtemre.sonora.ui.screens.settings.settingsGroup
 import de.yurtemre.sonora.ui.theme.LocalReduceMotion
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
@@ -84,42 +84,43 @@ fun SettingsInfoRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {}) {
     }
 
     SettingsScaffold(stringResource(R.string.settings_info_title), onBack, snackbar) {
-        item(key = "about") {
-            SettingsRow(
-                stringResource(R.string.settings_about_title), icon = Icons.Outlined.Info,
-                subtitle = stringResource(R.string.settings_about_version, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE),
-                onClick = { showAbout = true },
-                trailing = { DevBadge() },
-            )
+        settingsGroup("version") {
+            row("about") {
+                SettingsRow(
+                    stringResource(R.string.settings_about_title), icon = Icons.Outlined.Info,
+                    subtitle = stringResource(R.string.settings_about_version, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE),
+                    onClick = { showAbout = true },
+                    trailing = { DevBadge() },
+                )
+            }
+            row("licenses") {
+                SettingsRow(
+                    stringResource(R.string.settings_licenses), icon = Icons.Outlined.Description,
+                    subtitle = stringResource(R.string.settings_licenses_subtitle), chevron = true,
+                    onClick = { onNavigate(Licenses) },
+                )
+            }
         }
-        item(key = "licenses") {
-            SettingsRow(
-                stringResource(R.string.settings_licenses), icon = Icons.Outlined.Description,
-                subtitle = stringResource(R.string.settings_licenses_subtitle), chevron = true,
-                onClick = { onNavigate(Licenses) },
-            )
-        }
-
         item(key = "thanks") { ThankYouCard(settings.userName) }
-
-        settingsHeader("community") { stringResource(R.string.settings_section_community) }
-        item(key = "source") {
-            SettingsRow(
-                stringResource(R.string.settings_source), icon = Icons.Rounded.Code,
-                subtitle = stringResource(R.string.settings_source_subtitle), onClick = { open(URL_SOURCE) },
-            )
-        }
-        item(key = "developer") {
-            SettingsRow(
-                stringResource(R.string.settings_developer), icon = Icons.Rounded.Person,
-                subtitle = stringResource(R.string.settings_developer_subtitle), onClick = { open(URL_DEVELOPER) },
-            )
-        }
-        item(key = "telegram") {
-            SettingsRow(
-                stringResource(R.string.settings_telegram), icon = Icons.AutoMirrored.Rounded.Send,
-                subtitle = stringResource(R.string.settings_telegram_subtitle), onClick = { open(URL_TELEGRAM) },
-            )
+        settingsGroup("community", { stringResource(R.string.settings_section_community) }) {
+            row("source") {
+                SettingsRow(
+                    stringResource(R.string.settings_source), icon = Icons.Rounded.Code,
+                    subtitle = stringResource(R.string.settings_source_subtitle), onClick = { open(URL_SOURCE) },
+                )
+            }
+            row("developer") {
+                SettingsRow(
+                    stringResource(R.string.settings_developer), icon = Icons.Rounded.Person,
+                    subtitle = stringResource(R.string.settings_developer_subtitle), onClick = { open(URL_DEVELOPER) },
+                )
+            }
+            row("telegram") {
+                SettingsRow(
+                    stringResource(R.string.settings_telegram), icon = Icons.AutoMirrored.Rounded.Send,
+                    subtitle = stringResource(R.string.settings_telegram_subtitle), onClick = { open(URL_TELEGRAM) },
+                )
+            }
         }
     }
 

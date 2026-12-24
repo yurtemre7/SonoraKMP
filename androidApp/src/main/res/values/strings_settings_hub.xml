@@ -1,20 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Settings hub: section headers -->
-    <string name="settings_hub_section_music">Music</string>
     <string name="settings_hub_section_app">App</string>
     <!-- Settings hub: pages -->
     <string name="settings_hub_connect_title">Connect and share</string>
     <string name="settings_hub_connect_subtitle">Device sync and Jam on your Wi-Fi</string>
     <string name="settings_hub_data_title">Privacy and data</string>
-    <string name="settings_hub_data_subtitle">Permissions, backup and app reset</string>
+    <string name="settings_hub_data_subtitle">Permissions and app reset</string>
     <string name="settings_hub_about_subtitle">Version, licenses and community</string>
     <!-- Playback hub -->
     <string name="settings_hub_sound_title">Sound</string>
-    <string name="settings_hub_queue_title">Queue and resume</string>
-    <string name="settings_hub_interruptions_title">Headphones and interruptions</string>
-    <!-- Live summary under a playback hub row when nothing on that page is switched on -->
-    <string name="settings_hub_all_off">All off</string>
     <!-- Live summary part: setting name and its value, e.g. "Fade between songs: 3 s" -->
     <string name="settings_hub_value">%1$s: %2$s</string>
     <!-- Keep playback alive (battery optimisation guidance) -->
@@ -47,4 +42,37 @@
     <string name="battery_huawei_3">In the recent apps view, lock SonoraKMP so it is not cleared.</string>
     <string name="battery_other_1">Tap Allow background playback above and confirm the system dialog.</string>
     <string name="battery_other_2">If playback still stops, open app settings, then Battery, and choose Unrestricted.</string>
+    <!-- Hub: groups, topics and their one-line summaries -->
+    <string name="settings_hub_section_listening">Listening</string>
+    <string name="settings_hub_section_collection">Music collection</string>
+    <string name="settings_hub_section_connections">Connections</string>
+    <string name="settings_hub_on">On</string>
+    <string name="settings_hub_general_subtitle">Language, start page, Home and swipes</string>
+    <string name="settings_hub_playback_subtitle">Fades, queue, resume and background</string>
+    <string name="settings_hub_sound_subtitle">Volume levelling, preamp and analysis</string>
+    <string name="settings_hub_equalizer_title">Equalizer</string>
+    <string name="settings_hub_headphones_subtitle">Connecting, buttons, crossfeed and profiles</string>
+    <string name="settings_hub_timers_title">Sleep timer and alarm</string>
+    <string name="settings_hub_names_subtitle">How names are split and shown</string>
+    <string name="settings_hub_lyrics_subtitle">Download missing, restore hidden</string>
+    <string name="settings_hub_cleanup_title">Cleanup and files</string>
+    <string name="settings_hub_cleanup_subtitle">Duplicates, gaps, file access, deleted songs</string>
+    <string name="settings_hub_backup_subtitle">Playlists, stats and settings in one file</string>
+    <!-- Section headers and control titles on the topic pages -->
+    <string name="settings_section_notification">Notification</string>
+    <string name="settings_section_between_songs">Between songs</string>
+    <string name="settings_section_queue">Queue</string>
+    <string name="settings_section_resume">Pick up where you left off</string>
+    <string name="settings_section_background">Background and other apps</string>
+    <string name="settings_section_volume">Volume</string>
+    <string name="settings_section_analysis">Analysis</string>
+    <string name="settings_section_connecting">When headphones connect or disconnect</string>
+    <string name="settings_section_genres">Genres</string>
+    <string name="settings_section_cleanup">Find and fix</string>
+    <string name="settings_section_np_look">Look</string>
+    <string name="settings_section_np_controls">Controls</string>
+    <string name="settings_theme_mode">Light or dark</string>
+    <string name="settings_color_source">Color theme</string>
+    <string name="settings_preamp_less">Quieter by 0.5 dB</string>
+    <string name="settings_preamp_more">Louder by 0.5 dB</string>
 </resources>

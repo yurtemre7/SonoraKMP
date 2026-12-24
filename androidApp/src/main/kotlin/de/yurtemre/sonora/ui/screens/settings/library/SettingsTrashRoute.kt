@@ -3,7 +3,6 @@ package de.yurtemre.sonora.ui.screens.settings.library
 import android.text.format.Formatter
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.MusicNote
@@ -36,15 +35,17 @@ import de.yurtemre.sonora.shared.fileops.FileNaming
 import de.yurtemre.sonora.shared.fileops.RestoreResult
 import de.yurtemre.sonora.shared.fileops.TrashEntry
 import de.yurtemre.sonora.shared.fileops.TrashPolicy
+import de.yurtemre.sonora.shared.queue.isEmpty
 import de.yurtemre.sonora.ui.components.EmptyState
 import de.yurtemre.sonora.ui.components.ScreenExplainer
 import de.yurtemre.sonora.ui.screens.settings.SettingsRow
 import de.yurtemre.sonora.ui.screens.settings.SettingsScaffold
+import de.yurtemre.sonora.ui.screens.settings.settingsGroup
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
 /**
- * Settings > Library > Recently deleted: songs deleted from Folders wait in the app trash for 30 days. Each row can be
+ * Settings › Cleanup and files › Recently deleted: songs deleted from Folders wait in the app trash for 30 days. Each row can be
  * restored (needs file access, asked with the rationale) or deleted for good; items past 30 days are removed when the
  * list opens.
  */
@@ -134,29 +135,35 @@ fun SettingsTrashRoute(onBack: () -> Unit) {
             return@SettingsScaffold
         }
         item(key = "explainer") { ScreenExplainer(stringResource(R.string.fileops_trash_explainer)) }
-        items(list, key = { it.id }) { entry ->
-            val folder = FileNaming.fileName(FileNaming.parent(entry.audioPath))
-            val days = pluralStringResource(R.plurals.fileops_trash_days_left, TrashPolicy.daysLeft(entry, now), TrashPolicy.daysLeft(entry, now))
-            SettingsRow(
-                title = entry.title,
-                subtitle = "$folder · $days · ${Formatter.formatShortFileSize(context, entry.sizeBytes)}",
-                icon = Icons.Rounded.MusicNote,
-                trailing = {
-                    IconButton(onClick = { restore(entry) }) {
-                        Icon(Icons.Rounded.RestoreFromTrash, stringResource(R.string.fileops_trash_restore))
-                    }
-                    IconButton(onClick = { confirmDelete = entry }) {
-                        Icon(Icons.Rounded.DeleteForever, stringResource(R.string.fileops_trash_delete_now), tint = MaterialTheme.colorScheme.error)
-                    }
-                },
-            )
+        settingsGroup("trashed") {
+            list.forEach { entry ->
+                row(entry.id) {
+                    val folder = FileNaming.fileName(FileNaming.parent(entry.audioPath))
+                    val days = pluralStringResource(R.plurals.fileops_trash_days_left, TrashPolicy.daysLeft(entry, now), TrashPolicy.daysLeft(entry, now))
+                    SettingsRow(
+                        title = entry.title,
+                        subtitle = "$folder · $days · ${Formatter.formatShortFileSize(context, entry.sizeBytes)}",
+                        icon = Icons.Rounded.MusicNote,
+                        trailing = {
+                            IconButton(onClick = { restore(entry) }) {
+                                Icon(Icons.Rounded.RestoreFromTrash, stringResource(R.string.fileops_trash_restore))
+                            }
+                            IconButton(onClick = { confirmDelete = entry }) {
+                                Icon(Icons.Rounded.DeleteForever, stringResource(R.string.fileops_trash_delete_now), tint = MaterialTheme.colorScheme.error)
+                            }
+                        },
+                    )
+                }
+            }
         }
-        item(key = "delete_all") {
-            SettingsRow(
-                title = stringResource(R.string.fileops_trash_delete_all),
-                icon = Icons.Rounded.DeleteForever,
-                onClick = { confirmAll = true },
-            )
+        settingsGroup("delete_group") {
+            row("delete_all") {
+                SettingsRow(
+                    title = stringResource(R.string.fileops_trash_delete_all),
+                    icon = Icons.Rounded.DeleteForever,
+                    onClick = { confirmAll = true },
+                )
+            }
         }
     }
 }

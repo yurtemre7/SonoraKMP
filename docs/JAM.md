@@ -7,10 +7,10 @@ join as guests (8 phones in all).
 ## How to use it
 
 - **Start**: Now Playing › More options › Start a Jam, the "Start a Jam" button
-  on the weekly mix (it plays the mix first), or Settings › Jam. Choose what guests
+  on the weekly mix (it plays the mix first), or Settings › Connect and share › Jam. Choose what guests
   may do: "Guests can add songs" (on by default) and "Guests can skip and pause"
   (off by default). Both can be changed while the Jam runs.
-- **Join**: Settings › Jam › Join a Jam, or Now Playing › More options › Join a
+- **Join**: Settings › Connect and share › Jam › Join a Jam, or Now Playing › More options › Join a
   Jam. Tap **Scan QR code** and point the camera at the QR code on the host's
   screen to join at once, or pick the host from the list and type the 6-digit
   code shown on the host. The camera is asked for only when you open the scanner,
@@ -63,7 +63,7 @@ join as guests (8 phones in all).
   or jumps in the middle of a song to catch up. It may trail the host by a
   fraction of a second; a gap under about half a second is normal. If a phone
   drifts more than 2 seconds, it corrects itself at the next pause or song change.
-- A Bluetooth speaker adds its own delay. Settings › Playback › Jam › Speaker
+- A Bluetooth speaker adds its own delay. Settings › Connect and share › Speaker
   delay (−500 to +500 ms, default 0) moves this phone's start earlier or later.
   It is stored on this phone only and not included in backups.
 - If a guest's connection drops, it keeps playing the current song and reconnects
@@ -88,7 +88,7 @@ join as guests (8 phones in all).
   phone's hotspot.
 - Host and guests need the same Jam version of SonoraKMP; otherwise the guest
   sees "This Jam uses a different version of SonoraKMP".
-- **Find Jams in the background** (Settings › Playback › Jam, on by default): while
+- **Find Jams in the background** (Settings › Connect and share, on by default): while
   the app is open, SonoraKMP keeps looking for Jams on the Wi-Fi, so the join list
   is already full when you open it. It only listens, never asks for the local
   network permission (it stays idle without it), and stops a few seconds after the
@@ -97,7 +97,7 @@ join as guests (8 phones in all).
   first step of starting a Jam.
 - On Android 17 and later the Jam needs the **local network** permission (asked
   when you start or join one); without it the Jam does not start. It is listed
-  under Settings › Privacy.
+  under Settings › Privacy and data.
 - Songs a guest lacks are not streamed or copied. Device sync can copy them beforehand.
 
 ## Checks on real phones

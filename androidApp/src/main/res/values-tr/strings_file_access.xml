@@ -94,8 +94,8 @@
         <item quantity="other">%1$d CUE parçası tek başına düzenlenemiyor</item>
     </plurals>
     <plurals name="batch_tag_skip_repair">
-        <item quantity="one">%1$d şarkının tamamlanmamış bir onarımı var (Ayarlar › Kitaplık)</item>
-        <item quantity="other">%1$d şarkının tamamlanmamış bir onarımı var (Ayarlar › Kitaplık)</item>
+        <item quantity="one">%1$d şarkının tamamlanmamış bir onarımı var (Ayarlar › Düzen ve dosyalar)</item>
+        <item quantity="other">%1$d şarkının tamamlanmamış bir onarımı var (Ayarlar › Düzen ve dosyalar)</item>
     </plurals>
     <plurals name="batch_tag_needs_access">
         <item quantity="one">%1$d şarkının düzenlenebilmesi için dosya erişimi gerekiyor.</item>

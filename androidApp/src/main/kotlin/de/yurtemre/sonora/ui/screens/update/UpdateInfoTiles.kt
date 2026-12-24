@@ -3,20 +3,19 @@ package de.yurtemre.sonora.ui.screens.update
 import android.text.format.DateFormat
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AltRoute
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.NewReleases
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -25,7 +24,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.ToggleButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -42,8 +40,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.yurtemre.sonora.R
@@ -51,6 +47,7 @@ import de.yurtemre.sonora.shared.model.UpdateChannel
 import de.yurtemre.sonora.shared.update.UpdateFailure
 import de.yurtemre.sonora.ui.format.DateFormats
 import de.yurtemre.sonora.ui.format.currentLocale
+import de.yurtemre.sonora.ui.screens.settings.SegmentedRow
 import de.yurtemre.sonora.update.UpdateUiState
 import de.yurtemre.sonora.update.UpdateViewModel
 import de.yurtemre.sonora.update.rememberUpdateViewModel
@@ -59,7 +56,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 /**
- * Settings › Info "Check for updates" row (UPD-07): checking / up to date / available / failed (incl. rate-limit reset
+ * Settings › Updates "Check for updates" row (UPD-07): checking / up to date / available / failed (incl. rate-limit reset
  * time, no network). Tapping checks, or opens the sheet when an update is known; rate limits open a dialog.
  */
 @Composable
@@ -178,62 +175,36 @@ private fun formatWhen(ms: Long): String {
 @Composable
 fun UpdateChannelPicker(modifier: Modifier = Modifier, viewModel: UpdateViewModel = rememberUpdateViewModel()) {
     val channel by viewModel.channel.collectAsStateWithLifecycle()
-    val haptics = LocalHapticFeedback.current
-    val options = listOf(
-        UpdateChannel.Stable to R.string.update_channel_stable,
-        UpdateChannel.PreRelease to R.string.update_channel_prerelease,
-        UpdateChannel.Main to R.string.update_channel_main,
-    )
-    Column(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-        Text(stringResource(R.string.update_channel_title), style = MaterialTheme.typography.titleMedium)
-        Row(
-            Modifier.fillMaxWidth().padding(top = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-        ) {
-            options.forEachIndexed { i, (value, label) ->
-                ToggleButton(
-                    checked = channel == value,
-                    onCheckedChange = {
-                        haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                        viewModel.setChannel(value)
+    Column(modifier.fillMaxWidth()) {
+        SegmentedRow(
+            title = stringResource(R.string.update_channel_title),
+            options = listOf(UpdateChannel.Stable, UpdateChannel.PreRelease, UpdateChannel.Main),
+            selected = channel,
+            label = {
+                stringResource(
+                    when (it) {
+                        UpdateChannel.Stable -> R.string.update_channel_stable
+                        UpdateChannel.PreRelease -> R.string.update_channel_prerelease
+                        UpdateChannel.Main -> R.string.update_channel_main
                     },
-                    shapes = when (i) {
-                        0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                        options.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                        else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                    },
-                    modifier = Modifier.weight(1f).semantics {
-                        role = Role.RadioButton
-                        this.selected = channel == value
-                    },
-                ) {
-                    Text(
-                        stringResource(label),
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        textAlign = TextAlign.Center,
-                    )
-                }
-            }
-        }
-        Text(
-            stringResource(
+                )
+            },
+            onSelect = viewModel::setChannel,
+            icon = Icons.Rounded.AltRoute,
+            subtitle = stringResource(
                 when (channel) {
                     UpdateChannel.Stable -> R.string.update_channel_stable_desc
                     UpdateChannel.PreRelease -> R.string.update_channel_prerelease_desc
                     UpdateChannel.Main -> R.string.update_channel_main_desc
                 },
             ),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 8.dp),
         )
         AnimatedVisibility(channel == UpdateChannel.Main) {
             Surface(
                 color = MaterialTheme.colorScheme.errorContainer,
                 contentColor = MaterialTheme.colorScheme.onErrorContainer,
                 shape = MaterialTheme.shapes.medium,
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
             ) {
                 Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.WarningAmber, stringResource(R.string.update_cd_warning), Modifier.padding(end = 12.dp))

@@ -122,7 +122,7 @@ The one bold element. Everything around it stays quiet.
   Now Playing.
 * Accessibility: the rotated text is decorative for TalkBack; the same title is
   exposed once as a heading.
-* **Title style** (Settings → Appearance → Now Playing, applies to Modern, Vinyl and
+* **Title style** (Settings → Now playing, applies to Modern, Vinyl and
   Minimalist; each option has a live preview): *Marquee* (a title that is too long
   scrolls once to its end, then rests at the start; off with reduce motion or font
   scale ≥ 1.3), *Fit* (type shrinks to fit, floor 28 sp), *Two columns* (a long title
@@ -130,13 +130,13 @@ The one bold element. Everything around it stays quiet.
   title that is cut also shows in full under the cover, decided before layout so the
   cover is sized once) and *Classic* (a plain title under the artwork). Key
   `title_style`, KMP only, not in backups.
-* **Seek bar style and action buttons** (Settings → Appearance → Now Playing, both shown in the live preview): the seek bar
+* **Seek bar style and action buttons** (Settings → Now playing, both shown in the live preview): the seek bar
   is *Wavy* (default; waves while playing) or *Flat* (a straight line, nothing animated; key `seekbar_style`). The
   secondary buttons beside shuffle/repeat (Favorite, Sound effects, Audio output, Sleep timer) each have a switch and
   move up / down buttons; the shown subset in order is stored as a comma list (`np_actions`, e.g. `favorite,sleep`;
   unknown keys ignored, missing = all four in the old order, empty = none). Both keys are KMP only, per device, not in
   backups. Shuffle and repeat stay fixed.
-- Home layout (Settings > Appearance > Home): order and visibility of the Home dashboard sections, KMP-only key
+- Home layout (Settings › General › Home layout): order and visibility of the Home dashboard sections, KMP-only key
   `home_layout` (`key:1,key:0` in display order), per device, not in backups. Default: Jump back in first, then
   Shuffle and Scan, so the Shuffle tile sits lower and is within thumb reach. The pencil in the Home header turns on
   reorder mode: every section shows a drag handle (a long press on tiles keeps opening their own menus) and TalkBack
@@ -250,19 +250,51 @@ plural-aware strings in all three languages). A pick no reason applies to shows 
 
 ## 6c. Settings map
 
-The root is a hub of focused sub pages (icon + one live line each), grouped under three small headers:
+The root lists every topic in six titled cards; each topic is one tap away and opens a page that is not split further
+unless it is an editor or a list of its own. A hub row has a 40 dp tile in the flat colour of its card (App primary,
+Listening ink, Music collection tertiary, Connections secondary, Your data primary container, About neutral), the topic
+and one line that shows the current value where there is one.
 
-- **Music**: Library (folder and sync card, then every row under a heading. Exclusions: excluded folders, minimum track length, `.nomedia` switch, hidden songs; Titles, artists and genres: artist delimiters, never-split names, genre splitting, title formatting, local artist images; Lyrics: fetch missing, restore hidden; Statistics and cleanup: Statistics, Collector's ledger, duplicates, album lookup, suggested cue points; Files: unfinished repairs, All files access, diagnostics, Recently deleted; CUE sheets and M3U: CUE scan, single file, and a switch for relative paths in M3U export, default on, KMP-only key `m3u_relative_paths`, not in backups: song paths are written relative to the music folder, on the assumption that the shared `.m3u` is saved there, and stay absolute for songs outside it or when no folder is set; the importer resolves relative entries by their folder tail, then by file name); Playback hub with Sound (volume levelling,
-  skip silence, fade), Queue and resume (smart shuffle, keep playing when closed, remember last song, remember position of long songs: a connected choice row, 10 / 20 / 45 min or never), Headphones and
-  interruptions (disconnect/connect, Bluetooth patch, pause for notifications), Sleep timer and Keep playback alive
-  (battery-optimisation status with a button for the system exemption request, per-maker steps for Xiaomi, Samsung,
-  OnePlus/Oppo/Realme and Huawei/Honor as bundled text, shortcut to app settings); Connect and share
-  (Device sync, Jam, find Jams in the background, speaker delay); Online features (global switch, disclosure of what
-  is sent where, one switch per feature; all off by default; the update check keeps its own switch under Updates).
-- **App**: Appearance (theme, Now Playing with a live preview and the background picker, colours, display, Home);
-  General (language, start page); Privacy and data (permissions, Backup and restore, Danger zone).
-- **About**: Updates (check, automatic checks, channel, changelog); Info and support (version, licenses, community).
-  Developer tools appear in debug builds only.
+- **App**: Appearance (light or dark, pitch black, colour theme, accent); Now playing (live preview, player style,
+  background, title style, seek bar, visualizer, action buttons); General (language, start page, Home layout, song row
+  swipes, notification action).
+- **Listening**: Playback (between songs; queue; pick up where you left off, with remember position for long songs;
+  background and other apps, with Keep playback alive: battery-optimisation status, the system exemption request and
+  per-maker steps); Sound (volume levelling, preamp, analysis); Equalizer (parametric EQ); Headphones and Bluetooth
+  (connecting, headset buttons, crossfeed, Bluetooth patch, output profiles); Sleep timer and alarm.
+- **Music collection**: Library (folder and sync card; exclusions; CUE sheets and M3U. The M3U switch `m3u_relative_paths`
+  is KMP-only, on by default and not in backups: paths are written relative to the music folder and stay absolute for
+  songs outside it); Titles, artists and genres (title formatting with its preview, artist delimiters, never-split names,
+  local artist images, genre splitting); Lyrics (fetch missing, restore hidden); Cleanup and files (Collector's ledger,
+  duplicates, album lookup, suggested cue points; unfinished repairs, All files access, diagnostics, Recently deleted);
+  Statistics.
+- **Connections**: Connect and share (Device sync, Jam, nearby devices, speaker delay); Online features (disclosure, global
+  switch, one switch per feature; all off by default; the update check keeps its own switch under Updates).
+- **Your data**: Backup and restore; Privacy and data (permissions, app reset).
+- **About**: Updates (check, automatic checks, channel, changelog); Info and support; Diagnostics & logs. Debug caches
+  appear in debug builds only.
+
+A setting lives where its subject is, not where it was first built.
+
+**Cards.** `settingsGroup` draws a titled card of cells on `surfaceContainerLow`, 2 dp apart, 20 dp corners outside and
+4 dp between cells. Cells are at least 64 dp high with 14 dp above and below. Longer help goes under the card as a note,
+not into the row.
+
+**Which control.** One kind of value always gets the same control:
+
+| Value | Control |
+|---|---|
+| On or off | `SwitchRow`: the whole row toggles |
+| 2 to 4 short words | `SegmentedRow`: connected buttons |
+| Steps of a number, or options with their own mark | `ChipsRow`: all chips visible, wrapping |
+| A longer list of names | `ChoiceRow`: the value in a pill that opens a menu |
+| A range | `SliderRow`: slider with the live value and minus / plus buttons |
+| Something with a look | cards with a picture (player style, background, title style) |
+| Another page | `SettingsRow` with a chevron |
+
+**When there is little room.** Connected buttons become chips as soon as one label would not fit on its line. A long
+dropdown value moves below its title, and from 1.3x text size every dropdown and slider value does. From 1.5x the plain
+row icons, which are decoration only, make way for the words. Labels are never cut or shrunk.
 
 Jam recap sheet (modal bottom sheet over any screen when a Jam ends): title, one summary line (duration, song count), "Who was there" (names, with Host / You tags), "Songs played" (numbered title and artist), a note that it stays on this phone, then *Save as playlist* (hidden once saved; the result is a line of text) and *Close*. Pass the aux: on the host Jam screen each guest row has a headphones icon button (primary tint and a "Has the aux" subtitle for the holder) that passes or takes back the aux; a guest holding it sees a note replacing "only the host controls".
 
@@ -273,9 +305,6 @@ settings-style screen: first an explanation of why the camera is needed ("used o
 or save photos") with *Allow camera* and *Enter code instead*; once allowed a square camera preview, a hint and
 errors for a wrong or unknown code in the error card. Denied: an explanation with *Open settings* and *Enter code
 instead*. Buttons are at least 48 dp; the camera runs only while the scanner is open.
-
-A setting lives where its subject is, not where it was first built: start page is General, Jam options are under
-Connect and share, the reset lives with data, not with the version info.
 
 ## 6c-2. Tag editor lookup
 
@@ -292,7 +321,7 @@ Removed with the ListenBrainz integration (SPEC D-107). Settings → Online feat
 
 ## 6d. Collector's ledger
 
-A read-only library health report, opened from Settings → Library (under Statistics). Plain settings-style list, no
+A read-only library health report, opened from Settings → Cleanup and files. Plain settings-style list, no
 cards: a lyrics coverage line, then one collapsible section per finding group (duplicates, split albums, track number
 gaps, missing artwork, low bitrate, no ReplayGain tags), each a section header with its count and a one-line hint.
 Empty groups are hidden; with nothing to fix the screen says so. A finding row is a title, one subtitle line and two icon
@@ -310,7 +339,7 @@ chip ("Side A · 2 of 5", Ink text, tabular figures) under the top bar, and ever
 supporting line. Shuffling or editing the queue ends record mode.
 
 When Side A ends, a dismissible **Flip the record** card (secondary container, album icon, close button) appears under the
-chip. Settings > Playback > Queue has "Pause when the record flips" (off by default): playback then waits about eight
+chip. Settings › Playback › Queue has "Pause when the record flips" (off by default): playback then waits about eight
 seconds, the card offers "Play Side B now", and Side B starts by itself afterwards.
 
 "Albums heard start to finish" is a tile on Stats > Overview and a small badge under the album's meta line (Label fill, Ink

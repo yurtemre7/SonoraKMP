@@ -16,8 +16,8 @@ Status: **Planned** · **Done** · Idea (not requested yet) · Not planned (deci
 | "Why this?" reason on weekly mix picks ("favourite, not played for 3 months", "you often play this in the evening", ...) | Done | secondary line on weekly mix rows and a "Why this?" row in the song action sheet; computed locally from play stats (`PickReasons`), no network. Recommended row and smart shuffle do not show it yet |
 | Folder browsing (file-tree view next to Songs/Albums/Artists) | Idea | |
 | Genre and year browsing | Idea | `genre` and `year` are already on `Song` |
-| Configurable artist delimiters, never-split names and genre splitting | Done | Settings > Library > Artists and genres; applied at grouping time (no rescan, no schema change), defaults match the old built-in splitting |
-| Exclude folders and a minimum track length | Done | Settings > Library > Exclusions: excluded folders, minimum length (off/15/30/60 s), `.nomedia` switch; applied in both scanners, stats are kept |
+| Configurable artist delimiters, never-split names and genre splitting | Done | Settings › Titles, artists and genres; applied at grouping time (no rescan, no schema change), defaults match the old built-in splitting |
+| Exclude folders and a minimum track length | Done | Settings › Library › Exclusions: excluded folders, minimum length (off/15/30/60 s), `.nomedia` switch; applied in both scanners, stats are kept |
 | Per-song ignore/hide | Idea | |
 | Search history / recent searches | Idea | |
 
@@ -29,7 +29,7 @@ Status: **Planned** · **Done** · Idea (not requested yet) · Not planned (deci
 | Fade between songs (fade out and in, no overlap) | Done | settings → Playback; a true overlapping crossfade needs a second player and is still an idea |
 | Skip silence | Done | settings → Playback |
 | ListenBrainz scrobbling (opt-in) | Removed | Shipped in #99, removed again by owner decision (SPEC D-107); the token and queue are deleted on update. No Last.fm either |
-| Battery optimisation guidance (per-maker steps, optional exemption request) | Done | Settings > Playback > Keep playback alive; bundled text, optional `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`, nothing runs in the background |
+| Battery optimisation guidance (per-maker steps, optional exemption request) | Done | Settings › Playback › Keep playback alive; bundled text, optional `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`, nothing runs in the background |
 | Smart shuffle (weights skips, favourites and recency; avoids back-to-back artists) | Done | settings → Playback |
 | Jam: synchronized playback on up to 8 phones on the same Wi-Fi (6-digit code, each phone plays its own copy) | Done | settings → Jam, Now Playing menu, weekly mix; see [JAM.md](JAM.md) |
 | Jam: stream or fetch songs a guest lacks (via device sync) | Idea | today such songs show as "Not on this phone" and are skipped on that phone |
@@ -40,11 +40,11 @@ Status: **Planned** · **Done** · Idea (not requested yet) · Not planned (deci
 | Quick Settings tile for play/pause | Done | shows the song title while playing; opens the app when nothing is loaded (ROADMAP rank 26) |
 | Sleep timer by number of songs (2, 3, 5, 10) | Done | #23 |
 | Output switcher on Now Playing | Done | system picker on Android 14+, volume panel on 10 to 13, hidden below (ROADMAP rank 27) |
-| Relative paths in M3U export | Done | switch in Settings > Library, default on; import resolves relative entries (ROADMAP rank 30) |
+| Relative paths in M3U export | Done | switch in Settings › Library, default on; import resolves relative entries (ROADMAP rank 30) |
 | Configurable Now Playing action buttons and seek bar style | Done | show/hide and reorder Favorite, Sound effects, Audio output and Sleep timer; wavy or flat seek bar, with live preview (ROADMAP rank 28) |
 | Pinch to zoom the album grid | Done | two fingers set 2 to 5 columns with a tick, remembered per device; the Artists tab pinches between its list and a 2 to 5 column grid (ROADMAP rank 29) |
 | Sleep timer until the end of the album | Done | switch in the sleep sheet; counts the contiguous album run left in the queue and runs as a song-count timer |
-| Record mode: play an album as Side A / Side B | Done | "Play as record" on the album screen splits at the track boundary nearest half the duration; Side label on Now Playing and the queue, a dismissible "Flip the record" card, optional pause at the flip (Settings > Playback > Queue, off by default). Lasts while the queue is that album in order (ROADMAP rank 31) |
+| Record mode: play an album as Side A / Side B | Done | "Play as record" on the album screen splits at the track boundary nearest half the duration; Side label on Now Playing and the queue, a dismissible "Flip the record" card, optional pause at the flip (Settings › Playback › Queue, off by default). Lasts while the queue is that album in order (ROADMAP rank 31) |
 | Android Auto / media-browser service | Not planned | dropped on purpose (D-52); not wanted |
 | Chromecast / casting | Not planned | decided against: needs Google Play services and the network |
 

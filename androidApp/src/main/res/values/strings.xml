@@ -85,7 +85,6 @@
     <string name="filter_title_artist_subtitle">Hides \"artist - \" from the beginning of song titles.</string>
     <string name="filter_title_features">Remove (feat.) from titles</string>
     <string name="filter_title_features_subtitle">Hides featured artists from the song title if present.</string>
-    <string name="formatting_subtitle">Configure how song titles are displayed</string>
     <string name="get_started">Get started</string>
     <string name="good_afternoon">Afternoon, %1$s. Press play?</string>
     <string name="good_evening">Evening, %1$s. Wind down?</string>

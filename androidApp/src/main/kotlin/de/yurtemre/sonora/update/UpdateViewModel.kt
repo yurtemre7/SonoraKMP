@@ -105,7 +105,7 @@ class UpdateViewModel(
 
     private val installActive: Boolean get() = installJob?.isActive == true
 
-    /** Settings › Info › Check for updates: always runs, ignores throttle (UPD-07). */
+    /** Settings › Updates › Check for updates: always runs, ignores throttle (UPD-07). */
     fun checkManually() {
         if (installActive) return
         job?.cancel()
@@ -154,7 +154,7 @@ class UpdateViewModel(
         }
     }
 
-    /** Hides the sheet; a running download continues and stays visible in Settings › Info. */
+    /** Hides the sheet; a running download continues and stays visible in Settings › Updates. */
     fun dismissPrompt() {
         _prompt.value = null
         if (_state.value is UpdateUiState.NeedsPermission) _state.value = UpdateUiState.Available((_state.value as UpdateUiState.Install).update)

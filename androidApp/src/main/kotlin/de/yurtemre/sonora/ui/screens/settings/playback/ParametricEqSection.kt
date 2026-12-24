@@ -8,11 +8,16 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoFixHigh
@@ -52,11 +57,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.drawText
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import de.yurtemre.sonora.R
 import de.yurtemre.sonora.shared.audio.eq.AutoEqExporter
@@ -67,21 +70,24 @@ import de.yurtemre.sonora.shared.audio.eq.EqImportResult
 import de.yurtemre.sonora.shared.audio.eq.EqProfile
 import de.yurtemre.sonora.shared.audio.eq.EqResponse
 import de.yurtemre.sonora.shared.model.AppSettings
+import de.yurtemre.sonora.shared.queue.add
+import de.yurtemre.sonora.shared.queue.isEmpty
 import de.yurtemre.sonora.shared.settings.SettingsRepository
 import de.yurtemre.sonora.ui.screens.settings.ConnectedChoice
 import de.yurtemre.sonora.ui.screens.settings.SettingsNote
 import de.yurtemre.sonora.ui.screens.settings.SettingsRow
 import de.yurtemre.sonora.ui.screens.settings.SwitchRow
-import de.yurtemre.sonora.ui.screens.settings.settingsDivider
+import de.yurtemre.sonora.ui.screens.settings.settingsGroup
 import de.yurtemre.sonora.ui.screens.settings.settingsHeader
+import kotlin.math.ln
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
-import kotlin.math.ln
 
 /*
- * Parametric EQ editor (Settings > Sound). Logic lives in the shared, tested [EqEditor]; this file is layout and
+ * Parametric EQ editor (Settings > Equalizer). Logic lives in the shared, tested [EqEditor]; this file is layout and
  * the SAF import/export plumbing. Every edit is written straight to DataStore as AutoEQ text, and the playback
  * service picks it up from the settings flow, so the single source of truth is the stored text.
  */
@@ -192,19 +198,22 @@ private fun writeText(context: Context, uri: Uri, text: String): Boolean = runCa
     context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray(Charsets.UTF_8)) } != null
 }.getOrDefault(false)
 
-/** The Parametric EQ block of the Sound page: switch, response curve, preamp, filters and file actions. */
+/** The Parametric EQ page: switch, response curve, preamp, filters and file actions. */
 fun LazyListScope.parametricEqSection(eq: ParametricEqController) {
-    item(key = "eq_switch") {
-        SwitchRow(
-            stringResource(R.string.eq_switch_title), eq.enabled, eq.setEnabled,
-            icon = Icons.Rounded.Tune, subtitle = stringResource(R.string.eq_switch_subtitle),
-        )
+    settingsGroup("eq_main") {
+        row("eq_switch") {
+            SwitchRow(
+                stringResource(R.string.eq_switch_title), eq.enabled, eq.setEnabled,
+                icon = Icons.Rounded.Tune, subtitle = stringResource(R.string.eq_switch_subtitle),
+            )
+        }
+        if (eq.enabled) {
+            row("eq_curve") { ResponseCurve(eq.profile) }
+            row("eq_preamp") { PreampEditor(eq.profile, eq.setProfile) }
+        }
     }
     if (!eq.enabled) return
     val profile = eq.profile
-
-    item(key = "eq_curve") { ResponseCurve(profile) }
-    item(key = "eq_preamp") { PreampEditor(profile, eq.setProfile) }
 
     settingsHeader("eq_filters") { stringResource(R.string.eq_filters_header, profile.filters.size, EqProfile.MAX_FILTERS) }
     if (profile.filters.isEmpty()) {
@@ -222,46 +231,47 @@ fun LazyListScope.parametricEqSection(eq: ParametricEqController) {
         }
     }
 
-    settingsDivider("eq_actions")
-    item(key = "eq_import") {
-        SettingsRow(
-            stringResource(R.string.eq_import_title), icon = Icons.Rounded.FileDownload,
-            subtitle = stringResource(R.string.eq_import_subtitle), chevron = true, onClick = eq.importFile,
-        )
-    }
-    item(key = "eq_export") {
-        SettingsRow(
-            stringResource(R.string.eq_export_title), icon = Icons.Rounded.UploadFile,
-            subtitle = stringResource(R.string.eq_export_subtitle), chevron = true, onClick = eq.exportFile,
-        )
-    }
-    item(key = "eq_reset") {
-        SettingsRow(
-            stringResource(R.string.eq_reset_title), icon = Icons.Rounded.RestartAlt,
-            subtitle = stringResource(R.string.eq_reset_subtitle),
-            enabled = EqEditor.toText(profile) != null,
-            onClick = { eq.setProfile(EqEditor.reset()) },
-        )
+    settingsGroup("eq_actions") {
+        row("eq_import") {
+            SettingsRow(
+                stringResource(R.string.eq_import_title), icon = Icons.Rounded.FileDownload,
+                subtitle = stringResource(R.string.eq_import_subtitle), chevron = true, onClick = eq.importFile,
+            )
+        }
+        row("eq_export") {
+            SettingsRow(
+                stringResource(R.string.eq_export_title), icon = Icons.Rounded.UploadFile,
+                subtitle = stringResource(R.string.eq_export_subtitle), chevron = true, onClick = eq.exportFile,
+            )
+        }
+        row("eq_reset") {
+            SettingsRow(
+                stringResource(R.string.eq_reset_title), icon = Icons.Rounded.RestartAlt,
+                subtitle = stringResource(R.string.eq_reset_subtitle),
+                enabled = EqEditor.toText(profile) != null,
+                onClick = { eq.setProfile(EqEditor.reset()) },
+            )
+        }
     }
 }
 
 @Composable
 private fun PreampEditor(profile: EqProfile, onChange: (EqProfile) -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(stringResource(R.string.eq_preamp_title), style = MaterialTheme.typography.titleMedium)
         Text(
             stringResource(R.string.eq_preamp_subtitle),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        FlowRow(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             NumberField(
                 label = stringResource(R.string.eq_field_preamp),
                 field = EqEditor.Field.Preamp,
                 value = profile.preampDb,
                 signed = true,
                 onCommit = { onChange(EqEditor.setPreamp(profile, it)) },
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).widthIn(min = 120.dp),
             )
             FilledTonalButton(
                 onClick = { onChange(EqEditor.autoPreamp(profile)) },
@@ -280,7 +290,7 @@ private fun FilterCard(index: Int, profile: EqProfile, onChange: (EqProfile) -> 
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         shape = MaterialTheme.shapes.large,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
     ) {
         Column(Modifier.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(Modifier.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -405,7 +415,7 @@ private fun ResponseCurve(profile: EqProfile) {
     Canvas(
         Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .padding(16.dp)
             .height(180.dp)
             .clearAndSetSemantics { contentDescription = description },
     ) {

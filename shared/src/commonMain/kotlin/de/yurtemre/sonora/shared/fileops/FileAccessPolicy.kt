@@ -124,7 +124,7 @@ data class TagProblem(val kind: Kind, val detail: String? = null, val format: St
         /** The tag reader rejected the file (damaged or unexpected layout). */
         Unreadable,
 
-        /** The file has an interrupted write to settle first (Settings › Library). */
+        /** The file has an interrupted write to settle first (Settings › Cleanup and files). */
         NeedsRepair,
 
         /** A CUE virtual track. */

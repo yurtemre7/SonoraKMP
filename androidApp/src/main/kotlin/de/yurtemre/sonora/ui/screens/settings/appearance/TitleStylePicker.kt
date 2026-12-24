@@ -47,7 +47,7 @@ internal fun TitleStylePicker(
     art: PreviewArt,
     onSelect: (TitleStyle) -> Unit,
 ) {
-    Column(Modifier.fillMaxWidth()) {
+    Column(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
         SettingsRow(stringResource(R.string.settings_title_style_title), icon = Icons.Rounded.Title)
         val sample = stringResource(R.string.settings_title_style_sample)
         LazyRow(
