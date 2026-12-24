@@ -120,7 +120,7 @@ internal class GainAwareAudioRenderer(
         super.onStreamChanged(formats, startPositionUs, offsetUs, mediaPeriodId)
     }
 
-    /** A lossless song with more than 16 bits is decoded to floats, if they are played as such (D-150). */
+    /** A lossless song with more than 16 bits is decoded to floats, if they are played as such (D-151). */
     public override fun getMediaFormat(
         format: Format,
         codecMimeType: String,
