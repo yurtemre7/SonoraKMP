@@ -33,6 +33,10 @@
     <string name="devicesync_sender_sending">Gönderiliyor · %1$s / %2$s</string>
     <string name="devicesync_sender_code_mismatch">Kod diğer telefonda tutmadı. Tekrar deneyebilir; 3 yanlış denemeden sonra yeni kod çıkar.</string>
     <string name="devicesync_sender_address">El ile girmek için adres: %1$s</string>
+    <plurals name="devicesync_sender_unsent">
+        <item quantity="one">%1$d şarkı gönderilemiyor. Müzik klasörünün dışında ya da klasör ve dosya adları çok uzun.</item>
+        <item quantity="other">%1$d şarkı gönderilemiyor. Müzik klasörünün dışındalar ya da klasör ve dosya adları çok uzun.</item>
+    </plurals>
     <string name="devicesync_stop">Durdur</string>
     <string name="devicesync_sent_title">Gönderildi</string>
     <string name="devicesync_sent_body">Diğer telefon istediği her şeyi aldı.</string>
@@ -62,6 +66,10 @@
         <item quantity="one">Değişecek %1$d</item>
         <item quantity="other">Değişecek %1$d</item>
     </plurals>
+    <plurals name="devicesync_count_changed">
+        <item quantity="one">Güncelle %1$d</item>
+        <item quantity="other">Güncelle %1$d</item>
+    </plurals>
     <plurals name="devicesync_count_present">
         <item quantity="one">Zaten var %1$d</item>
         <item quantity="other">Zaten var %1$d</item>
@@ -75,6 +83,8 @@
     <string name="devicesync_select_all">Tümünü seç</string>
     <string name="devicesync_select_none">Hiçbirini seçme</string>
     <string name="devicesync_status_new">Yeni</string>
+    <string name="devicesync_status_changed">Daha yeni sürüm</string>
+    <string name="devicesync_status_kept">Bu telefondaki sürüm kalıyor</string>
     <string name="devicesync_status_present">Bu telefonda zaten var</string>
     <string name="devicesync_space_needed">%1$s gerekli · %2$s boş</string>
     <string name="devicesync_space_unknown">%1$s gerekli · boş alan bilinmiyor</string>
@@ -105,6 +115,10 @@
     <plurals name="devicesync_result_replaced">
         <item quantity="one">%1$d dosya değiştirildi</item>
         <item quantity="other">%1$d dosya değiştirildi</item>
+    </plurals>
+    <plurals name="devicesync_result_updated">
+        <item quantity="one">%1$d söz veya kapak dosyası güncellendi, eskisi Son silinenler\'de</item>
+        <item quantity="other">%1$d söz veya kapak dosyası güncellendi, eskileri Son silinenler\'de</item>
     </plurals>
     <plurals name="devicesync_result_kept_both">
         <item quantity="one">%1$d dosya yeni sürümünün yanında tutuldu</item>

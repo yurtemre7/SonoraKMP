@@ -148,10 +148,10 @@ class DeviceSyncController(
             }
             try {
                 // The service reads the state when it starts: it must already be Sending, never Idle.
-                set(gen, DeviceSyncState.Sending(session.code.value, session.codeExpiresAtMs.value, session.address, session.state.value))
+                set(gen, DeviceSyncState.Sending(session.code.value, session.codeExpiresAtMs.value, session.address, session.state.value, session.unsentSongs))
                 service.ensureRunning()
                 combine(session.code, session.codeExpiresAtMs, session.state) { c, exp, s ->
-                    DeviceSyncState.Sending(c, exp, session.address, s)
+                    DeviceSyncState.Sending(c, exp, session.address, s, session.unsentSongs)
                 }.takeWhile { it.server != ServerState.Done && it.server != ServerState.Stopped }
                     .collect { set(gen, it) }
                 // The receiver fetched what it wanted and sent DONE: the sending session is over.
@@ -201,7 +201,7 @@ class DeviceSyncController(
     suspend fun pickerInitialUri(): Uri = storage.pickerInitialUri()
 
     /**
-     * Starts fetching the selected New/Replace items, then applies the data bundle. Refuses (false) unless a plan
+     * Starts fetching the selected New/Replace/Changed items, then applies the data bundle. Refuses (false) unless a plan
      * for a writable destination is ready and the selection fits the free space with the 200 MB margin. An empty
      * selection fetches nothing but still applies the bundle (data-only device sync).
      */
@@ -497,7 +497,8 @@ class DeviceSyncController(
             if (gen != generation) return
             Pair(checkNotNull(manifest) { "no manifest" }, checkNotNull(client) { "no client" })
         }
-        val sink = if (items.isEmpty()) null else storageStep { storage.openSink(dest) }
+        val replacing = items.filter { it.status == Status.Changed }.mapTo(HashSet()) { it.file.id }
+        val sink = if (items.isEmpty()) null else storageStep { storage.openSink(dest, replacing) }
         try {
             val result = if (sink == null) {
                 FetchResult(emptyList(), emptyMap())
@@ -540,12 +541,15 @@ class DeviceSyncController(
         var idRemap = emptyMap<Long, Long>()
         // I3: also rescan when files already here are missing from the library (an earlier run copied them and
         // stopped before applying) or the library lists files that are gone (a cancel during deletion).
+        val updated = items.filter { it.status == Status.Changed && it.file.id in committed }
         val unindexed = if (root == null) emptyList() else presentButUnindexed(plan, index)
         if (root != null && (committed.isNotEmpty() || unindexed.isNotEmpty() || hasVanishedSongs(index))) {
             set(gen, DeviceSyncState.Applying(ApplyStep.LibrarySync))
             idRemap = storageStep {
                 val paths = (committed.values + unindexed).map(::absolute)
                 if (paths.isNotEmpty()) library.indexNewFiles(paths)
+                val covers = updated.filter { it.file.kind == FileKind.Cover }.map { absolute(committed.getValue(it.file.id)) }
+                if (covers.isNotEmpty()) library.coversChanged(covers)
                 (library.sync() as? SyncOutcome.Success)?.idRemap.orEmpty()
             }
         }
@@ -615,10 +619,11 @@ class DeviceSyncController(
         val applied = dataStep { data.applyBundle(m.bundle, m.deviceId) }
         val bytes = plan.items.filter { it.file.id in committed }.sumOf { it.file.size }
         return DeviceSyncSummary(
-            filesCopied = committed.size - replaceItems.size,
+            filesCopied = committed.size - replaceItems.size - updated.size,
             filesReplaced = replaced,
             filesKeptBoth = replaceItems.size - replaced,
             filesRemoved = removed,
+            filesUpdated = updated.size,
             failed = emptyList(),
             bytes = bytes,
             playlists = applied.playlists,

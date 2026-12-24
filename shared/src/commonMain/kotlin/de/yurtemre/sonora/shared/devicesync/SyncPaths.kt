@@ -26,6 +26,8 @@ object SyncPaths {
 
     private const val RESERVED_CHARS = "<>:\"|?*"
 
+    private fun isForbidden(c: Char) = c.code < 0x20 || c.code == 0x7F || c in RESERVED_CHARS
+
     /** Returns the normalized relative path (joined with `/`) or null when it is unsafe. */
     fun sanitize(relPath: String): String? {
         if (relPath.isEmpty() || relPath.length > MAX_TOTAL_LENGTH) return null
@@ -34,7 +36,7 @@ object SyncPaths {
         val out = ArrayList<String>(segments.size)
         for (raw in segments) {
             if (raw.isEmpty() || raw == "." || raw == "..") return null
-            if (raw.any { it.code < 0x20 || it.code == 0x7F || it in RESERVED_CHARS }) return null
+            if (raw.any(::isForbidden)) return null
             val seg = raw.trimEnd('.', ' ')
             if (seg.isEmpty()) return null
             if (seg.encodeToByteArray().size > MAX_SEGMENT_BYTES) return null
@@ -42,6 +44,19 @@ object SyncPaths {
         }
         val result = out.joinToString("/")
         return if (result.length > MAX_TOTAL_LENGTH) null else result
+    }
+
+    /**
+     * The name [relPath] is sent under: itself when it is safe, else with every reserved or control character replaced
+     * by `_` and trailing dots and spaces of a folder or file name dropped (`R.E.M./What?.mp3` -> `R.E.M/What_.mp3`).
+     * Null when it stays unsafe (too long or too deep).
+     */
+    fun sendable(relPath: String): String? {
+        if (sanitize(relPath) == relPath) return relPath
+        val safe = relPath.split('/').joinToString("/") { segment ->
+            segment.map { if (isForbidden(it) || it == '\\') '_' else it }.joinToString("").trimEnd('.', ' ').ifEmpty { "_" }
+        }
+        return safe.takeIf { sanitize(it) == it }
     }
 
     /** Classifies by extension (and cover file name); null when the type is not allowed. */

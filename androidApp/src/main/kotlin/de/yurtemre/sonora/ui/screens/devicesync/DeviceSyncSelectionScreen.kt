@@ -238,9 +238,12 @@ private fun SummaryChips(counts: PlanCounts) {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        listOf(
+        listOfNotNull(
             pluralStringResource(R.plurals.devicesync_count_new, counts.new, counts.new) to cs.primaryContainer,
             pluralStringResource(R.plurals.devicesync_count_replace, counts.replace, counts.replace) to cs.tertiaryContainer,
+            if (counts.changed > 0) {
+                pluralStringResource(R.plurals.devicesync_count_changed, counts.changed, counts.changed) to cs.tertiaryContainer
+            } else null,
             pluralStringResource(R.plurals.devicesync_count_present, counts.present, counts.present) to cs.surfaceContainerHighest,
         ).forEach { (text, color) ->
             Surface(shape = MaterialTheme.shapes.small, color = color) {
@@ -301,7 +304,8 @@ private fun FileRow(item: PlanItem, checked: Boolean, onToggle: () -> Unit) {
     val status = when (item.status) {
         Status.New -> stringResource(R.string.devicesync_status_new)
         Status.Replace -> replaceLabel(item).orEmpty()
-        Status.Present -> stringResource(R.string.devicesync_status_present)
+        Status.Changed -> stringResource(R.string.devicesync_status_changed)
+        Status.Present -> stringResource(if (item.keptOwn) R.string.devicesync_status_kept else R.string.devicesync_status_present)
     }
     Row(
         Modifier.fillMaxWidth().heightIn(min = 56.dp)
@@ -317,7 +321,7 @@ private fun FileRow(item: PlanItem, checked: Boolean, onToggle: () -> Unit) {
             Text(
                 stringResource(R.string.devicesync_join, status, formatBytes(context, item.file.size)),
                 style = MaterialTheme.typography.bodyMedium,
-                color = if (item.status == Status.Replace) cs.tertiary else cs.onSurfaceVariant,
+                color = if (item.status == Status.Replace || item.status == Status.Changed) cs.tertiary else cs.onSurfaceVariant,
             )
         }
     }

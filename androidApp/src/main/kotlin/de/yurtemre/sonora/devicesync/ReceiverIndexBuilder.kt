@@ -34,7 +34,9 @@ class ReceiverIndexBuilder(
             }
         }
         val songs = library.fileSongs().map { toReceiverSong(it.song, root, it.cueTracks) }
-        ReceiverScan(ReceiverIndex(files.mapValues { it.value.size }, songs), files)
+        // 0 = the provider does not say.
+        val modified = files.mapValues { it.value.lastModifiedMs }.filterValues { it > 0 }
+        ReceiverScan(ReceiverIndex(files.mapValues { it.value.size }, songs, modified), files)
     }
 
     companion object {

@@ -124,4 +124,13 @@ class TrashStoreTest {
         assertTrue(fs.exists("/m/a.mp3"))
         assertNull(s.copyIn("/m/missing.mp3"))
     }
+
+    @Test fun copyInCanReadTheBytesFromAnotherPlace() {
+        val fs = FakeFileOps("/tmp/copy" to "old lyrics")
+        val s = store(fs)
+        val e = assertNotNull(s.copyIn("/sd/m/a.lrc", from = "/tmp/copy"))
+        assertEquals("a.lrc", e.title)
+        assertIs<TrashStore.Restored.Ok>(s.restore(e.id))
+        assertEquals("old lyrics", fs.files["/sd/m/a.lrc"])
+    }
 }

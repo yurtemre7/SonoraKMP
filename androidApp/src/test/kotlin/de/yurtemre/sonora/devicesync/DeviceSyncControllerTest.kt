@@ -166,7 +166,8 @@ class DeviceSyncControllerTest {
         }
         override suspend fun fingerprints(scan: ReceiverScan, relPaths: List<String>) = receiverFps.filterKeys { it in relPaths }
         override suspend fun freeBytes(destination: Uri) = free
-        override fun openSink(destination: Uri) = FakeSink(log).also { sinks += it }
+        var replacing: Set<Int>? = null
+        override fun openSink(destination: Uri, replacing: Set<Int>) = FakeSink(log).also { sinks += it; this.replacing = replacing }
     }
 
     private inner class FakeLibrary(
@@ -174,7 +175,9 @@ class DeviceSyncControllerTest {
         val songsById: Map<Long, LibrarySongInfo> = emptyMap(),
     ) : ReceiverLibrary {
         val indexed = mutableListOf<String>()
+        val coversChanged = mutableListOf<String>()
         override suspend fun indexNewFiles(paths: List<String>) { indexed += paths }
+        override suspend fun coversChanged(paths: List<String>) { log += "covers"; coversChanged += paths }
         override suspend fun sync(): SyncOutcome { log += "sync"; return SyncOutcome.Success(1, 1, emptyMap()) }
         override suspend fun songIdByPath(path: String) = idsByPath[path]
         override suspend fun song(songId: Long) = songsById[songId]
@@ -1325,5 +1328,37 @@ class DeviceSyncControllerTest {
         assertIs<DeviceSyncState.Finished>(c.state.value)
         assertEquals(emptyList(), deleter.requested)
         assertEquals(emptyList(), data.relinks)
+    }
+
+    @Test fun correctedLyricsAndCoversTakeThePlaceOfTheOldOnes() = runTest {
+        val m = manifest(
+            audio(0, "A/new.mp3", 500),
+            ManifestFile(1, "A/song.lrc", 12, 5_000, FileKind.Lyrics),
+            ManifestFile(2, "A/cover.jpg", 30, 5_000, FileKind.Cover),
+        )
+        val existing = mapOf("A/song.lrc" to 10L, "A/cover.jpg" to 20L)
+        val storage = FakeStorage(index = ReceiverIndex(existing, emptyList(), existing.mapValues { 4_000L }))
+        val library = FakeLibrary()
+        val c = controller({ FakeClient(m) }, storage, library)
+        c.connect(target, "123123")
+        advanceUntilIdle()
+        val plan = assertNotNull(assertIs<DeviceSyncState.Planning>(c.state.value).plan)
+        assertTrue(c.startTransfer(plan.defaultSelection()))
+        advanceUntilIdle()
+        assertEquals(setOf(1, 2), storage.replacing)
+        val summary = finished(c)
+        assertEquals(1, summary.filesCopied)
+        assertEquals(2, summary.filesUpdated)
+        // Before the library scan, which computes the colours again.
+        assertEquals(listOf("/dest/A/cover.jpg"), library.coversChanged)
+        assertTrue(log.indexOf("covers") < log.indexOf("sync"))
+    }
+
+    @Test fun theSenderSaysHowManySongsItCannotSend() = runTest {
+        val session = object : SenderSession by FakeSession() { override val unsentSongs = 3 }
+        val c = controller({ error("unused") }, senders = { session })
+        c.startSending()
+        advanceUntilIdle()
+        assertEquals(3, assertIs<DeviceSyncState.Sending>(c.state.value).unsentSongs)
     }
 }

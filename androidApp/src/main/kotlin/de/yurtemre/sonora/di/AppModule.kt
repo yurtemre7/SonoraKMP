@@ -160,7 +160,7 @@ val appModule = module {
             discovery = HubSenderDiscovery(get<DeviceSyncDiscoveryHub>(), { get<DeviceSyncDiscovery>().advertisedServiceName }),
             storage = AndroidReceiverStorage(
                 ctx, get(), get(), ReceiverIndexBuilder(ctx.contentResolver, get()),
-                FingerprintCache(File(ctx.filesDir, "device_sync/fingerprints.json")),
+                FingerprintCache(File(ctx.filesDir, "device_sync/fingerprints.json")), get(),
             ),
             library = AndroidReceiverLibrary(ctx, get()),
             data = get(),
