@@ -52,14 +52,51 @@ class SenderManifestBuilderTest {
         assertEquals("/m/A/a.flac", plan.absPathById[1])
     }
 
-    @Test fun skipsSongsOutsideRootAndUnsafeOrUnknownFiles() {
+    @Test fun skipsSongsOutsideRootAndPathsThatCannotBeSent() {
         val plan = SenderManifestBuilder.plan(
             "/m",
-            listOf(song("/m/ok.mp3"), song("/elsewhere/x.mp3"), song("/m/a:b.mp3"), song("/mother/y.mp3")),
-            listOf(walked("/m/ok.mp3"), walked("/elsewhere/x.mp3"), walked("/m/a:b.mp3"), walked("/mother/y.mp3")),
+            listOf(song("/m/ok.mp3"), song("/elsewhere/x.mp3"), song("/m/$long.mp3"), song("/mother/y.mp3")),
+            listOf(walked("/m/ok.mp3"), walked("/elsewhere/x.mp3"), walked("/m/$long.mp3"), walked("/mother/y.mp3")),
         )
         assertEquals(listOf("ok.mp3"), plan.files.map { it.relPath })
     }
+
+    /** S-3: such a song used to be left out without a word. */
+    @Test fun songsWithNamesOtherPhonesMayRefuseAreSentUnderASafeName() {
+        val plan = plan("/m/R.E.M./What?.mp3", "/m/R.E.M./What?.lrc", "/m/R.E.M./cover.jpg", "/m/R.E.M./Other?.lrc", "/m/ok.mp3")
+        assertEquals(listOf("R.E.M/What_.lrc", "R.E.M/What_.mp3", "R.E.M/cover.jpg", "ok.mp3"), plan.files.map { it.relPath })
+        assertEquals("/m/R.E.M./What?.mp3", plan.absPathById[1])
+    }
+
+    @Test fun aSafeNameNeverTakesTheNameOfAnotherSong() {
+        val plan = plan("/m/A/What?.mp3", "/m/A/What?.lrc", "/m/A/what_.mp3", "/m/A/what_.lrc", "/m/A/What*.flac", "/m/A/What*.lrc")
+        val byPath = plan.files.associate { plan.absPathById.getValue(it.id) to it.relPath }
+        assertEquals("A/what_.mp3", byPath["/m/A/what_.mp3"])
+        assertEquals("A/what_.lrc", byPath["/m/A/what_.lrc"])
+        assertEquals(6, byPath.values.map { it.lowercase() }.distinct().size)
+        // Lyrics keep the name of their own song, also when only the extension tells two songs apart.
+        fun stem(path: String) = byPath.getValue(path).substringBeforeLast('.')
+        assertEquals(stem("/m/A/What?.mp3"), stem("/m/A/What?.lrc"))
+        assertEquals(stem("/m/A/What*.flac"), stem("/m/A/What*.lrc"))
+        assertEquals(3, listOf("/m/A/What?.mp3", "/m/A/what_.mp3", "/m/A/What*.flac").map { stem(it).lowercase() }.distinct().size)
+    }
+
+    @Test fun aCoverOfAFolderThatSharesItsSafeNameIsLeftOut() {
+        val plan = plan("/m/R.E.M/a.mp3", "/m/R.E.M/cover.jpg", "/m/R.E.M./b.mp3", "/m/R.E.M./cover.jpg")
+        assertEquals(listOf("R.E.M/a.mp3", "R.E.M/b.mp3", "R.E.M/cover.jpg"), plan.files.map { it.relPath })
+        assertEquals("/m/R.E.M/cover.jpg", plan.absPathById[2])
+    }
+
+    @Test fun songsThatStillCannotBeSentAreCounted() {
+        val songs = listOf(song("/m/ok.mp3"), song("/m/What?.mp3"), song("/m/$long.mp3"), song("/elsewhere/x.mp3"))
+        val plan = SenderManifestBuilder.plan("/m", songs, songs.map { walked(it.filePath) })
+        assertEquals(2, SenderManifestBuilder.unsentSongs(plan, songs))
+    }
+
+    private val long = "x".repeat(256)
+
+    private fun plan(vararg paths: String) =
+        SenderManifestBuilder.plan("/m", paths.filter { it.endsWith(".mp3") || it.endsWith(".flac") }.map { song(it) }, paths.map { walked(it) })
 
     @Test fun songNotWalkedUsesSongSizeOrIsSkipped() {
         val plan = SenderManifestBuilder.plan(
@@ -109,7 +146,7 @@ class SenderManifestBuilderTest {
 
     @Test fun alsoHasNamesEverythingThatIsNotOffered() {
         val ok = song("/m/ok.mp3", title = "Ok")
-        val unsafe = song("/m/R.E.M./What?.mp3", title = "Unsafe")
+        val unsafe = song("/m/${"x".repeat(256)}.mp3", title = "Unsafe")
         val outside = song("/elsewhere/x.mp3", title = "Outside")
         val album = song("/m/Album.flac", title = "Album")
         val tracks = listOf(album.copy(id = -1, title = "One"), album.copy(id = -2, title = "Two"))

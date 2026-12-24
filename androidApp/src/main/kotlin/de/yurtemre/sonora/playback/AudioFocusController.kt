@@ -39,6 +39,8 @@ class AudioFocusController(
     private val canResume: () -> Boolean = { true },
     /** Called after a pause for a permanent focus loss (custom focus mode): a Jam guest stays paused. */
     private val onPermanentLoss: () -> Unit = {},
+    /** [pausedByFocus] changed. */
+    private val onPausedByFocusChanged: () -> Unit = {},
 ) {
     private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     private val attrs get() = if (alarm) ALARM else MEDIA
@@ -48,8 +50,13 @@ class AudioFocusController(
     private var request: AudioFocusRequestCompat? = null
     internal var hasFocus = false
         private set
+    /** Paused for another app that has the audio for a moment (custom focus mode). */
     internal var pausedByFocus = false
-        private set
+        private set(value) {
+            if (field == value) return
+            field = value
+            onPausedByFocusChanged()
+        }
     private var job: Job? = null
 
     private val focusListener = AudioManager.OnAudioFocusChangeListener { change -> onFocusChange(change) }
@@ -73,10 +80,9 @@ class AudioFocusController(
             }
             AudioManager.AUDIOFOCUS_LOSS -> {
                 hasFocus = false
-                pausedByFocus = false
                 pause()
+                onPermanentLoss() // before the moment counts as over, or a Jam guest would start again
                 abandon()
-                onPermanentLoss()
             }
         }
     }

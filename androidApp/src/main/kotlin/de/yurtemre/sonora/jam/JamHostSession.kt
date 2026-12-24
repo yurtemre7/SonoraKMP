@@ -288,8 +288,8 @@ internal class JamHostSession(
                 val after = now.apply(event)
                 if (after == now) return // guests may not add, or the Jam queue is full
                 // The songs that fit the Jam queue cap; ones the host lacks are left out. One batch is one queue edit.
-                val library = env.library()
-                val songs = after.state.queue.drop(now.state.queue.size).mapNotNull { JamSongMatcher.match(it, library) }
+                val library = JamSongMatcher(env.library())
+                val songs = after.state.queue.drop(now.state.queue.size).mapNotNull(library::match)
                 if (songs.isNotEmpty()) playback.addToQueue(songs)
             }
             is JamEvent.Control -> {

@@ -282,4 +282,31 @@ class TransferPlannerTest {
         assertTrue(p.fits(setOf(2), 0), "only Present items selected: nothing to write")
         assertFalse(p.fits(setOf(1), 0))
     }
+
+    private fun lyrics(id: Int, path: String, size: Long, modified: Long) = ManifestFile(id, path, size, modified, FileKind.Lyrics)
+
+    @Test fun correctedLyricsAndCoversReplaceTheOlderOnesHere() {
+        val files = listOf(lyrics(1, "a/T.lrc", 12, 5_000), ManifestFile(2, "a/cover.jpg", 30, 5_000, FileKind.Cover))
+        val existing = mapOf("a/t.lrc" to 10L, "a/cover.jpg" to 20L)
+        val p = TransferPlanner.plan(files, ReceiverIndex(existing, emptyList(), existing.mapValues { 4_000L }), emptyList())
+        assertEquals(listOf(Status.Changed, Status.Changed), p.items.map { it.status })
+        assertEquals(setOf(1, 2), p.defaultSelection())
+        assertEquals(42L, p.bytesNeeded(setOf(1, 2)))
+    }
+
+    /** Versions before this fix left the correction next to the old file as "t (2).lrc": it must still arrive. */
+    @Test fun anUnusedCopyOfTheCorrectionDoesNotCount() {
+        val index = ReceiverIndex(mapOf("a/t.lrc" to 10L, "a/t (2).lrc" to 12L), emptyList(), mapOf("a/t.lrc" to 4_000L, "a/t (2).lrc" to 4_500L))
+        val item = TransferPlanner.plan(listOf(lyrics(1, "a/t.lrc", 12, 4_200)), index, emptyList()).items.single()
+        assertEquals(Status.Changed, item.status)
+        assertFalse(item.needsFingerprint)
+    }
+
+    @Test fun lyricsAndCoversThatAreNewerHereOrOfUnknownAgeStay() {
+        val index = ReceiverIndex(mapOf("a/t.lrc" to 10L, "a/u.lrc" to 10L, "a/v.lrc" to 10L), emptyList(), mapOf("a/t.lrc" to 6_000L, "a/v.lrc" to 6_000L))
+        val files = listOf(lyrics(1, "a/t.lrc", 12, 5_000), lyrics(2, "a/u.lrc", 12, 5_000), lyrics(3, "a/v.lrc", 10, 9_000))
+        val p = TransferPlanner.plan(files, index, emptyList())
+        assertEquals(List(3) { Status.Present }, p.items.map { it.status })
+        assertEquals(listOf(true, true, false), p.items.map { it.keptOwn })
+    }
 }

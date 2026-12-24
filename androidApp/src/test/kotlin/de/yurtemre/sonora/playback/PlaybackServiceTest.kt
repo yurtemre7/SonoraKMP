@@ -3,6 +3,8 @@ package de.yurtemre.sonora.playback
 import android.app.Application
 import android.content.ContextWrapper
 import android.content.Intent
+import android.media.AudioFocusRequest
+import android.media.AudioManager
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.os.Bundle
@@ -705,6 +707,81 @@ class PlaybackServiceTest {
         assertEquals(2L, current())
         assertFalse(controller.playWhenReady)
         assertEquals(1f, controller.playbackParameters.speed)
+    }
+
+    /** What Android tells the app that has the audio: another app takes it for a moment, or gives it back. */
+    private fun audioFocus(change: Int) {
+        val audio = shadowOf(app.getSystemService(AudioManager::class.java))
+        val request = checkNotNull(audio.lastAudioFocusRequest) { "nobody asked for the audio" }
+        val listener = request.listener ?: checkNotNull(request.audioFocusRequest).let {
+            AudioFocusRequest::class.java.getDeclaredMethod("getOnAudioFocusChangeListener").apply { isAccessible = true }.invoke(it)
+                as AudioManager.OnAudioFocusChangeListener
+        }
+        listener.onAudioFocusChange(change)
+        idle()
+    }
+
+    private fun aCallInterrupts(pauseOnDuck: Boolean) {
+        start { settings.setPauseOnDuck(pauseOnDuck) }
+        send(C.SET_MIRROR) { putLongArray(C.ARG_IDS, longArrayOf(1, 2)); putInt(C.ARG_INDEX, 0); putBoolean(C.ARG_PLAY, true) }
+        waitFor("playing") { controller.isPlaying }
+        assertFalse(extras.interrupted)
+        audioFocus(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT)
+        waitFor("the call") { extras.interrupted && !controller.isPlaying }
+        audioFocus(AudioManager.AUDIOFOCUS_GAIN)
+        waitFor("the end of the call") { !extras.interrupted }
+        assertEquals("not a pause the user has to end", 0L, extras.systemPauseId)
+    }
+
+    @Test fun aCallIsReportedToTheJam() = aCallInterrupts(pauseOnDuck = false)
+
+    @Test fun aCallIsReportedToTheJamWithPauseForNotifications() = aCallInterrupts(pauseOnDuck = true)
+
+    private fun audioLostDuringACall(pauseOnDuck: Boolean) {
+        start { settings.setPauseOnDuck(pauseOnDuck) }
+        send(C.SET_MIRROR) { putLongArray(C.ARG_IDS, longArrayOf(1, 2)); putInt(C.ARG_INDEX, 0); putBoolean(C.ARG_PLAY, true) }
+        waitFor("playing") { controller.isPlaying }
+        val seen = mutableListOf<C.Extras>()
+        audioFocus(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT)
+        waitFor("the call") { extras.interrupted }
+        audioFocus(AudioManager.AUDIOFOCUS_LOSS)
+        waitFor("the loss") { seen += extras; !extras.interrupted }
+        // Never "over" without the pause: the Jam would start the music over the other app.
+        assertTrue("$seen", seen.all { it.interrupted || it.systemPauseId == 1L })
+        assertEquals(1L, extras.systemPauseId)
+    }
+
+    @Test fun audioLostForGoodDuringACallIsAPause() = audioLostDuringACall(pauseOnDuck = false)
+
+    @Test fun audioLostForGoodDuringACallIsAPauseWithPauseForNotifications() = audioLostDuringACall(pauseOnDuck = true)
+
+    /** How the first song ends with *Overlap* on: a jump some seconds early, or by itself at its end. */
+    private fun songChangeWithOverlap(): Int {
+        start {
+            settings.setOverlapCrossfade(true)
+            settings.setFadeBetweenSongsSeconds(2)
+        }
+        play(1, 2)
+        var reason: Int? = null
+        controller.addListener(object : Player.Listener {
+            override fun onPositionDiscontinuity(old: Player.PositionInfo, new: Player.PositionInfo, r: Int) {
+                if (old.mediaItemIndex != new.mediaItemIndex) reason = r
+            }
+        })
+        seekTo(SONG_MS - 9_000L)
+        waitFor("the next song") { reason != null }
+        return checkNotNull(reason)
+    }
+
+    @Test fun overlapMovesOnEarly() = assertEquals(Player.DISCONTINUITY_REASON_SEEK, songChangeWithOverlap())
+
+    @Test fun aJamHostPlaysSongsToTheirEndDespiteOverlap() {
+        JamClipPolicy.jamActive = true
+        try {
+            assertEquals(Player.DISCONTINUITY_REASON_AUTO_TRANSITION, songChangeWithOverlap())
+        } finally {
+            JamClipPolicy.jamActive = false
+        }
     }
 
     @Test fun skippingInAJamAsksTheHost() {

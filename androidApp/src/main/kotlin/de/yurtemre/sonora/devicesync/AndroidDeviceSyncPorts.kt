@@ -11,6 +11,7 @@ import android.provider.MediaStore
 import android.provider.Settings
 import androidx.annotation.RequiresApi
 import androidx.core.net.toUri
+import coil3.SingletonImageLoader
 import de.yurtemre.sonora.permissions.StorageAccess
 import de.yurtemre.sonora.shared.fileops.TrashEntry
 import de.yurtemre.sonora.shared.fileops.TrashStore
@@ -52,8 +53,8 @@ class AndroidSenderSessionFactory(
     private val remembered: RememberedPeers? = null,
 ) : SenderSessionFactory {
     override suspend fun start(deviceName: String): SenderSession {
-        val (manifest, source) = builder.build(deviceName)
-        return startWith(manifest, source, deviceName) { hello -> builder.forReceiver(manifest, hello.deviceId) }
+        val (manifest, source, unsent) = builder.build(deviceName)
+        return startWith(manifest, source, deviceName, unsent) { hello -> builder.forReceiver(manifest, hello.deviceId) }
     }
 
     /**
@@ -64,6 +65,7 @@ class AndroidSenderSessionFactory(
         manifest: Manifest,
         source: SyncFileSource,
         deviceName: String,
+        unsent: Int = 0,
         forReceiver: suspend (Hello) -> Manifest = { manifest },
     ): SenderSession {
         val server = DeviceSyncServer(forReceiver, source, clock::nowMs)
@@ -88,6 +90,7 @@ class AndroidSenderSessionFactory(
                 override val codeExpiresAtMs: StateFlow<Long> = server.codeExpiresAtMs
                 override val state: StateFlow<ServerState> = server.state
                 override val address: String? = ip?.let { "$it:$port" }
+                override val unsentSongs: Int = unsent
                 override fun stop() = stopAll()
             }
         }
@@ -143,6 +146,7 @@ class AndroidReceiverStorage(
     private val folder: DestinationFolder,
     private val indexBuilder: ReceiverIndexBuilder,
     private val cache: FingerprintCache,
+    private val trash: TrashStore,
 ) : ReceiverStorage {
     private suspend fun scanFolderUri() = settings.settings.first().scanFolderUri
 
@@ -164,7 +168,8 @@ class AndroidReceiverStorage(
 
     override suspend fun freeBytes(destination: Uri): Long? = withContext(Dispatchers.IO) { folder.freeBytes(destination) }
 
-    override fun openSink(destination: Uri): CommittingSyncFileSink = SafSyncFileSink(context, destination)
+    override fun openSink(destination: Uri, replacing: Set<Int>): CommittingSyncFileSink =
+        SafSyncFileSink(context, destination, replacing, trash)
 }
 
 /** Library access after a transfer: media index, rescan, ids by path. */
@@ -173,6 +178,14 @@ class AndroidReceiverLibrary(
     private val library: LibraryRepository,
 ) : ReceiverLibrary {
     override suspend fun indexNewFiles(paths: List<String>) = scanMediaFiles(context, paths)
+
+    override suspend fun coversChanged(paths: List<String>) {
+        if (paths.isEmpty()) return
+        val changed = paths.mapTo(HashSet()) { it.lowercase() }
+        // The path stays the same, so neither the scan nor the image loader notices: the next scan finds the new colour.
+        library.songs.first().filter { it.artworkPath?.lowercase() in changed }.forEach { library.updateSeedColor(it.id, null) }
+        SingletonImageLoader.get(context).memoryCache?.clear()
+    }
 
     override suspend fun sync(): SyncOutcome = library.sync()
 

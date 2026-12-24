@@ -84,6 +84,20 @@ class RecordingPlayback(private val nowMs: () -> Long) : PlaybackConnection {
         position = pos
     }
 
+    /** Another app takes the audio for a moment (a call): the player is silent and its position stands still. */
+    fun interrupt() {
+        val pos = position
+        player.value = player.value.copy(isPlaying = false, interrupted = true)
+        position = pos
+    }
+
+    /** The call is over; [resumes]: the player goes on by itself from where it stopped (Media3's own focus handling). */
+    fun endInterruption(resumes: Boolean) {
+        val pos = position
+        player.value = player.value.copy(isPlaying = resumes, interrupted = false)
+        position = pos
+    }
+
     /** The player started by itself (e.g. resume when headphones come back). */
     fun resumeBySystem() { setPlaying(true) }
 

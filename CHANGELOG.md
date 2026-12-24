@@ -24,6 +24,12 @@ All notable changes to SonoraKMP. Generated from Conventional Commits.
 
 ### Fixes
 
+- **jam:** After a call or a voice message, a guest's phone rejoins the host by itself instead of playing out of step
+- **jam:** All phones change songs together again when *Overlap* is on: during a Jam every song plays to its end
+- **jam:** A long queue no longer freezes the phone of a guest who doesn't have most of its songs
+- **jam:** Going back while joining a Jam no longer leaves the screen stuck on connecting
+- **devicesync:** Songs in folders such as *R.E.M.* or with characters such as *?* in their name are now sent, under a name every phone accepts. The sending phone says how many songs it can't send
+- **devicesync:** Corrected lyrics and covers now replace the old ones on the other phone instead of arriving as an unused *(2)* copy. The old file waits 30 days in *Recently deleted*, and a file you changed later on the receiving phone stays
 - **lyrics:** A broken time stamp in downloaded lyrics no longer closes the app or holds up *Fetch missing lyrics*
 - **lyrics:** Lyrics files, playlists and CUE sheets saved in older Japanese, Turkish or Western encodings are readable instead of garbled, and playlists written on a Mac find songs with ş, ü or é in their names
 - **library:** Looking up tags, albums or covers works again as soon as you are back online; before, one failed try blocked it for an hour

@@ -46,6 +46,9 @@ internal fun DeviceSyncResultScreen(summary: DeviceSyncSummary, onDone: () -> Un
                 if (summary.filesReplaced > 0) {
                     add(pluralStringResource(R.plurals.devicesync_result_replaced, summary.filesReplaced, summary.filesReplaced))
                 }
+                if (summary.filesUpdated > 0) {
+                    add(pluralStringResource(R.plurals.devicesync_result_updated, summary.filesUpdated, summary.filesUpdated))
+                }
                 if (summary.filesKeptBoth > 0) {
                     add(pluralStringResource(R.plurals.devicesync_result_kept_both, summary.filesKeptBoth, summary.filesKeptBoth))
                 }

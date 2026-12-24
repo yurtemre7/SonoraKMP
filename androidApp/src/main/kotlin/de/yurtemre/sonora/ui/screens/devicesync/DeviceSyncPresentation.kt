@@ -94,11 +94,12 @@ fun failedFileReason(reason: String): Int = when (reason) {
 
 // ---- receiver: selection -------------------------------------------------------------------------------------
 
-data class PlanCounts(val new: Int, val replace: Int, val present: Int)
+data class PlanCounts(val new: Int, val replace: Int, val changed: Int, val present: Int)
 
 fun planCounts(plan: TransferPlan): PlanCounts = PlanCounts(
     new = plan.items.count { it.status == Status.New },
     replace = plan.items.count { it.status == Status.Replace },
+    changed = plan.items.count { it.status == Status.Changed },
     present = plan.items.count { it.status == Status.Present },
 )
 
@@ -142,7 +143,7 @@ fun deselectedAfter(plan: TransferPlan, deselected: Set<Int>, newSelected: Set<I
 /** Select none: every file of [plan], so files that turn New in a later re-plan stay unselected too. */
 fun selectNone(plan: TransferPlan, deselected: Set<Int>): Set<Int> = deselected + plan.items.map { it.file.id }
 
-/** Select all = every New and Replace item (the default selection). */
+/** Select all = every New, Replace and Changed item (the default selection). */
 fun selectAll(plan: TransferPlan): Set<Int> = plan.defaultSelection()
 
 fun toggle(selected: Set<Int>, item: PlanItem): Set<Int> = when {

@@ -1,6 +1,7 @@
 package de.yurtemre.sonora.jam
 
 import de.yurtemre.sonora.playback.api.PlaybackConnection
+import de.yurtemre.sonora.playback.api.PlayerUiState
 import de.yurtemre.sonora.shared.jam.ClockSync
 import de.yurtemre.sonora.shared.jam.GuestPlan
 import de.yurtemre.sonora.shared.jam.JamRepeat
@@ -34,6 +35,9 @@ import kotlinx.coroutines.withTimeoutOrNull
  * good) latches [pausedBySystem]: while it is set, host frames never start the player (a new song is only cued), so
  * music never comes out of the speaker by surprise. The user's play ([resumeFromSystemPause]) or the player starting
  * by itself on a safe output ([clearSystemPause]) ends it.
+ *
+ * While another app has the audio for a moment ([PlayerUiState.interrupted]: a call, a voice message), host frames do
+ * not start the player either; when it is over the guest goes straight to where the host is ([onInterruptionOver]).
  */
 internal class JamGuestPlayer(
     private val scope: CoroutineScope,
@@ -47,6 +51,8 @@ internal class JamGuestPlayer(
     private var latest: JamState? = null
     /** Drift above the threshold was seen while playing: seek at the next pause or resume. */
     private var pendingSeek = false
+    /** The player stood still while the host went on (an interruption): follow like a seek by the host, once. */
+    private var rejoin = false
     /** The host's seek count as of the last frame; null before the first one (a join is not a seek). */
     private var lastSeekCount: Int? = null
     private var startJob: Job? = null
@@ -56,6 +62,9 @@ internal class JamGuestPlayer(
     /** This phone paused itself for the audio route: host frames do not start it again (see the class doc). */
     var pausedBySystem = false
         private set
+
+    /** Host frames must not start the player now. */
+    private val held get() = pausedBySystem || playback.player.value.interrupted
 
     /** The service paused for the audio route: stay paused (a delayed start waiting to play is dropped too). */
     fun onSystemPause() {
@@ -77,6 +86,23 @@ internal class JamGuestPlayer(
         pausedBySystem = false
     }
 
+    /** Another app took the audio for a moment: nothing starts until it is over (a delayed start is dropped too). */
+    fun onInterrupted() {
+        if (!mirror.active) return
+        startJob?.cancel()
+        mirror.onSystemPause()
+    }
+
+    /**
+     * The audio is free again: go to where the host is, whether or not the player went on by itself. At once while
+     * [connected], else with the host's next state.
+     */
+    fun onInterruptionOver(connected: Boolean) {
+        if (!mirror.active) return
+        rejoin = true
+        if (connected && !pausedBySystem) latest?.let(::onState)
+    }
+
     fun cancel() {
         startJob?.cancel()
         tailJob?.cancel()
@@ -85,7 +111,8 @@ internal class JamGuestPlayer(
     fun onState(s: JamState) {
         latest = s
         cancel()
-        val seeked = lastSeekCount?.let { it != s.seekCount } ?: false
+        val seeked = rejoin || lastSeekCount?.let { it != s.seekCount } ?: false
+        rejoin = false
         lastSeekCount = s.seekCount
         mirror.setRate(s.speed, s.pitch)
         val now = env.nowMs()
@@ -94,7 +121,7 @@ internal class JamGuestPlayer(
         val sameSong = mirror.active && current != null && v.songId == current.id
         val actual = if (sameSong) v.positionMs else null
         val c = clock()
-        val plan = synchronized(c) { planPlayback(s, library.songs(), c, now, actual) }
+        val plan = synchronized(c) { planPlayback(s, library::match, c, now, actual) }
         when {
             plan is GuestPlan.Skip -> onMissing(s, v)
             sameSong -> onSameSong(s, plan as GuestPlan.Play, v, now, seeked)
@@ -125,8 +152,8 @@ internal class JamGuestPlayer(
                 }
                 return
             }
-            if (pausedBySystem) { // never started by the host: the user resumes (or the phone, on a safe output)
-                if (seeked) pendingSeek = true // the jump is made when the user resumes
+            if (held) { // never started by the host: the user resumes (or the phone, when its audio is free and safe)
+                if (seeked) pendingSeek = true // the jump is made then
                 refreshRun(s, v)
                 return
             }
@@ -161,7 +188,7 @@ internal class JamGuestPlayer(
         pendingSeek = false
         val run = runFor(s, s.index)
         val repeatOne = s.repeat == JamRepeat.One
-        if (!s.playing || pausedBySystem) { // after a system pause the new song is only cued
+        if (!s.playing || held) { // after a system pause or during a call the new song is only cued
             mirror.load(run, 0, plan.positionMs, play = false, repeatOne)
             return
         }
@@ -181,7 +208,7 @@ internal class JamGuestPlayer(
         val previous = previousSong(s)
         val finishing = mirror.active && v.playing && v.songId == previous?.id && (v.remainingMs ?: Long.MAX_VALUE) < NATURAL_END_MS
         if (finishing) return // its run ends right there: the player stops by itself
-        val next = nextPlayableIndex(s, library.songs(), s.index + 1)
+        val next = nextPlayableIndex(s, library::match, s.index + 1)
         if (next == null) {
             if (v.playing) mirror.pause()
             return

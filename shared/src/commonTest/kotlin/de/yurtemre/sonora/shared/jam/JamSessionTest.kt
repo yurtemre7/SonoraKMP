@@ -129,16 +129,19 @@ class JamSessionTest {
     private fun state(queue: List<JamSong>, index: Int = 0, playing: Boolean = true, pos: Long = 10_000, hostTime: Long = 1_000_000) =
         JamState(queue, index, playing, pos, hostTime, true, false)
 
+    /** A phone with these songs. */
+    private fun on(vararg songs: Song): (JamSong) -> Song? = JamSongMatcher(songs.toList())::match
+
     private fun clockWithOffset(offset: Long) = ClockSync().also { it.addSample(0, offset, 0) }
 
     @Test fun missingSongSkips() {
-        val plan = planPlayback(state(listOf(jam(1), jam(2)), index = 1), listOf(song(1)), ClockSync(), 0, null)
+        val plan = planPlayback(state(listOf(jam(1), jam(2)), index = 1), on(song(1)), ClockSync(), 0, null)
         assertEquals(GuestPlan.Skip(1), plan)
     }
 
     @Test fun matchedSongPlansLocalStart() {
         val clock = clockWithOffset(500)
-        val plan = planPlayback(state(listOf(jam(1)), hostTime = 1_000_000), listOf(song(1)), clock, 900_000, null) as GuestPlan.Play
+        val plan = planPlayback(state(listOf(jam(1)), hostTime = 1_000_000), on(song(1)), clock, 900_000, null) as GuestPlan.Play
         assertEquals(1L, plan.song.id)
         assertEquals(999_500L, plan.startAtLocalMs)
         assertEquals(10_000L, plan.positionMs)
@@ -146,12 +149,12 @@ class JamSessionTest {
     }
 
     @Test fun lateJoinerStartsAtExtrapolatedPosition() {
-        val plan = planPlayback(state(listOf(jam(1)), hostTime = 1_000_000), listOf(song(1)), ClockSync(), 1_004_000, null) as GuestPlan.Play
+        val plan = planPlayback(state(listOf(jam(1)), hostTime = 1_000_000), on(song(1)), ClockSync(), 1_004_000, null) as GuestPlan.Play
         assertEquals(14_000L, plan.positionMs)
     }
 
     @Test fun driftBoundary() {
-        val lib = listOf(song(1))
+        val lib = on(song(1))
         val s = state(listOf(jam(1)), pos = 10_000, hostTime = 1_000_000)
         // expected position at now = 1_000_000 + 0 is 10_000
         fun seek(actual: Long) = (planPlayback(s, lib, ClockSync(), 1_000_000, actual) as GuestPlan.Play).seekOnNextBoundary
@@ -166,19 +169,19 @@ class JamSessionTest {
 
     @Test fun pausedStateDoesNotExtrapolate() {
         val s = state(listOf(jam(1)), playing = false, pos = 10_000, hostTime = 1_000_000)
-        val plan = planPlayback(s, listOf(song(1)), ClockSync(), 1_050_000, 10_000) as GuestPlan.Play
+        val plan = planPlayback(s, on(song(1)), ClockSync(), 1_050_000, 10_000) as GuestPlan.Play
         assertEquals(10_000L, plan.positionMs)
         assertFalse(plan.seekOnNextBoundary)
     }
 
     @Test fun nextPlayableIndexOverMixedQueue() {
         val s = state(listOf(jam(1), jam(2), jam(3), jam(4)))
-        val lib = listOf(song(1), song(4))
+        val lib = on(song(1), song(4))
         assertEquals(0, nextPlayableIndex(s, lib, 0))
         assertEquals(3, nextPlayableIndex(s, lib, 1))
         assertEquals(3, nextPlayableIndex(s, lib, 3))
         assertNull(nextPlayableIndex(s, lib, 4))
-        assertNull(nextPlayableIndex(s, emptyList(), 0))
+        assertNull(nextPlayableIndex(s, on(), 0))
         assertEquals(0, nextPlayableIndex(s, lib, -2))
     }
 
@@ -201,7 +204,7 @@ class JamSessionTest {
         s = s.apply(JamEvent.HostAction(HostAction.SetRate(1.5f, 1.5f, 10_000, 0)))
         assertEquals(1.5f, s.state.speed)
         assertEquals(0, s.state.seekCount)
-        val plan = planPlayback(s.state, listOf(song(1)), ClockSync(), 4_000, null) as GuestPlan.Play
+        val plan = planPlayback(s.state, on(song(1)), ClockSync(), 4_000, null) as GuestPlan.Play
         assertEquals(16_000L, plan.positionMs, "4 s of clock are 6 s of song at 1.5x")
     }
 }

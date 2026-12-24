@@ -35,6 +35,11 @@ data class PlayerUiState(
      */
     val systemPauseId: Long = 0,
     /**
+     * Another app has the audio for a moment (a call, a voice message, an assistant): nothing is heard, and playback
+     * may go on when it ends. A Jam guest then goes back to where the host is.
+     */
+    val interrupted: Boolean = false,
+    /**
      * Start of the current item's cue clip in the file (0 = whole file). The reported position is relative to it, so
      * the position in the file is `clipStartMs + position` (cue editor, D-82).
      */
