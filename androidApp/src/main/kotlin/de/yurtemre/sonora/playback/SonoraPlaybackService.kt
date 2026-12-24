@@ -693,6 +693,7 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
                 player.volumes.userVolume = v
                 persist { setVolume(v) }
             }
+            C.SET_ALARM_SOUND -> focus.setAlarm(a.getBoolean(C.ARG_ENABLED))
             C.SET_SPEED -> persist { setSpeed(SpeedPresets.clampSpeed(a.getFloat(C.ARG_VALUE).toDouble())) }
             C.SET_PITCH -> persist { setPitch(SpeedPresets.clampPitch(a.getFloat(C.ARG_VALUE).toDouble())) }
             C.SET_MFX_PRESET -> persist {

@@ -3,7 +3,7 @@
     <string name="alarm_title">目覚ましアラーム</string>
     <string name="alarm_hub_off">アラームは未設定</string>
     <string name="alarm_hub_next">次: %1$s</string>
-    <string name="alarm_explainer">お気に入りの音楽で目を覚まします。SonoraKMP はシステムの時計に正確なアラームを1つだけ登録するので、バックグラウンドで何も動かず、鳴らすための追加の権限も必要ありません。アラームはこの端末にだけ保存され、バックアップには含まれません。</string>
+    <string name="alarm_explainer">お気に入りの音楽で目を覚まします。端末のアラーム音量で鳴ります。SonoraKMP はシステムの時計に正確なアラームを1つだけ登録するので、バックグラウンドで何も動きません。アラームはこの端末にだけ保存され、バックアップには含まれません。</string>
     <string name="alarm_empty_title">アラームはまだありません</string>
     <string name="alarm_empty_subtitle">アラームを追加して、曲、プレイリスト、アルバムで目覚めましょう。</string>
     <string name="alarm_add">アラームを追加</string>
@@ -65,5 +65,5 @@
     <string name="alarm_ringing_screen_label">アラームが鳴っています</string>
 
     <string name="settings_perm_alarm_title">目覚ましアラーム</string>
-    <string name="settings_perm_alarm_body">システムのアラーム時計を使って、設定した時刻ちょうどにアラームを鳴らします(正確なアラームの追加権限は不要です)。起動時の実行は端末の再起動後にアラームを再登録し、ロック画面への表示は鳴っているアラームをロック画面の上に表示します。アラームはこの端末にだけ保存され、バックアップには含まれません。</string>
+    <string name="settings_perm_alarm_body">システムのアラーム時計を使って、設定した時刻ちょうどにアラームを鳴らします。Android ではこれを「正確なアラーム」の権限と呼び、自動的に許可されます。起動時の実行は端末の再起動後にアラームを再登録し、ロック画面への表示は鳴っているアラームをロック画面の上に表示します。アラームはこの端末にだけ保存され、バックアップには含まれません。</string>
 </resources>
