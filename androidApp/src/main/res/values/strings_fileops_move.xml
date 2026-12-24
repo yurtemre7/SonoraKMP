@@ -19,4 +19,6 @@
     <string name="fileops_move_same_folder">The songs are already in this folder.</string>
     <string name="fileops_move_dest_missing">That folder cannot be used.</string>
     <string name="fileops_move_failed">Could not move the files. Nothing was changed.</string>
+    <string name="fileops_move_progress">Moving songs: %1$d of %2$d</string>
+    <string name="fileops_move_partial">The move was interrupted: %1$d of %2$d songs were moved. The others are still in their old folder.</string>
 </resources>

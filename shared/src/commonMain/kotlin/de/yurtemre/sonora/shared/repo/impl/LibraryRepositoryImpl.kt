@@ -7,6 +7,8 @@ import de.yurtemre.sonora.shared.audio.ReplayGainMath
 import de.yurtemre.sonora.shared.audio.replaygain.ReplayGainReader
 import kotlin.math.abs
 import de.yurtemre.sonora.shared.db.ArtistImageEntity
+import de.yurtemre.sonora.shared.db.SongPathRow
+import de.yurtemre.sonora.shared.db.SongRenumbering
 import de.yurtemre.sonora.shared.db.SonoraDatabase
 import de.yurtemre.sonora.shared.db.toEntity
 import de.yurtemre.sonora.shared.db.toModel
@@ -42,11 +44,13 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
@@ -71,6 +75,8 @@ class LibraryRepositoryImpl(
     private val cueSource: CueSheetSource? = null,
     /** Tells whether files changed since the last sync; null = [syncIfChanged] does nothing. */
     private val mediaIndex: MediaIndex? = null,
+    /** Translates song ids stored outside the database (the saved queue); same map as [renumbered], which follows. */
+    private val onRenumbered: suspend (Map<Long, Long>) -> Unit = {},
 ) : LibraryRepository {
     private val songDao = db.songDao()
     private val syncMutex = Mutex()
@@ -100,6 +106,8 @@ class LibraryRepositoryImpl(
     override val artistImages: Flow<Map<String, String>> =
         db.artistImageDao().observeAll().map { l -> l.associate { it.artistKey to it.path } }
     override val isSyncing: Flow<Boolean> = _isSyncing.asStateFlow()
+    private val _renumbered = MutableSharedFlow<Map<Long, Long>>(extraBufferCapacity = 16)
+    override val renumbered: SharedFlow<Map<Long, Long>> = _renumbered.asSharedFlow()
 
     /** Running stages → latest progress; published (lowest stage first) at most every [PROGRESS_THROTTLE_MS]. */
     private val activeWork = MutableStateFlow<Map<Stage, BackgroundWork>>(emptyMap())
@@ -203,23 +211,27 @@ class LibraryRepositoryImpl(
             // Rows gone or moved to another path go first, so a reused path can't hit the unique file_path index.
             val stale = cachedEntities.filter { nextById[it.id]?.filePath != it.filePath }.map { it.id }
             val changed = next.filter { oldById[it.id] != it }
-            val idRemap = db.useWriterConnection { c ->
-                c.immediateTransaction {
-                    stale.chunked(DB_CHUNK).forEach { songDao.deleteByIds(it) }
-                    if (changed.isNotEmpty()) songDao.upsertAll(changed)
-                    result.artistImages?.let { m -> replaceArtistImages(m) }
-                    if (stale.isNotEmpty() || changed.isNotEmpty()) db.relinkDao().relinkAll() // D-49
-                    val oldIdByPath = cached.associate { it.filePath to it.id }
-                    val remapped = merged.mapNotNull { s -> oldIdByPath[s.filePath]?.takeIf { it != s.id }?.let { it to s.id } }.toMap()
-                    if (remapped.isNotEmpty()) {
-                        val relinkDao = db.relinkDao()
-                        remapped.forEach { (oldId, newId) ->
-                            relinkDao.relinkPlayEvents(oldId, newId)
-                            relinkDao.relinkFirstPlayedSong(oldId, newId)
-                        }
+            // Once written, whoever keeps song ids must hear of it: a cancelled caller can't stop in between.
+            val idRemap = withContext(NonCancellable) {
+                var before = emptyMap<Long, String>()
+                db.useWriterConnection { c ->
+                    c.immediateTransaction {
+                        val relink = db.relinkDao()
+                        // Read here, not before the scan: a file renamed meanwhile is already known at its new path.
+                        before = relink.songPaths().associate { it.id to it.filePath }
+                        stale.chunked(DB_CHUNK).forEach { songDao.deleteByIds(it) }
+                        if (changed.isNotEmpty()) songDao.upsertAll(changed)
+                        result.artistImages?.let { m -> replaceArtistImages(m) }
+                        if (stale.isNotEmpty() || changed.isNotEmpty()) relink.relinkAll(before) // D-49, D-136
                     }
-                    remapped
                 }
+                val now = SongRenumbering(next.map { SongPathRow(it.id, it.filePath) })
+                val changes = now.changesSince(before)
+                if (changes.isNotEmpty()) {
+                    onRenumbered(changes)
+                    _renumbered.emit(changes)
+                }
+                now.moves(before.keys, before)
             }
             val duration = clock.nowMs() - start
             settings.recordSync(clock.nowMs(), duration)

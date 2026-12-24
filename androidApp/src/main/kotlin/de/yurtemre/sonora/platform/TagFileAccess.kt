@@ -196,7 +196,7 @@ object TagFileAccess {
     private val fileLock = Mutex()
 
     /** Directory sync through `fsync(2)` on the folder (a rename or new file then survives a power cut). */
-    private val OsDirSync = DirSync { dir ->
+    internal val OsDirSync = DirSync { dir ->
         runCatching {
             val fd = Os.open(dir.path, OsConstants.O_RDONLY, 0)
             try { Os.fsync(fd) } finally { Os.close(fd) }

@@ -67,7 +67,12 @@ class PlaylistRouteTest {
     private fun stored() = runBlocking { playlists.playlist(id).first()!!.songIds }
 
     private fun assertStored(vararg expected: Long) {
-        runCatching { compose.waitUntil(5_000) { stored() == expected.toList() } }
+        // Not compose.waitUntil: it moves the screen's clock on, and a slow write would outlast the message with Undo.
+        val deadline = System.nanoTime() + 10_000_000_000
+        while (stored() != expected.toList() && System.nanoTime() < deadline) {
+            compose.waitForIdle()
+            Thread.sleep(10)
+        }
         // Long enough for a second, unwanted edit to show up.
         compose.mainClock.advanceTimeBy(1_000)
         compose.waitForIdle()

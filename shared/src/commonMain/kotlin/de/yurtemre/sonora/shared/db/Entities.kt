@@ -257,8 +257,8 @@ data class SmartPlaylistEntity(
     val position: Int,
 )
 
-/** Relink projection: old id → current id for the same path. */
-data class IdRelink(
-    @ColumnInfo(name = "old_id") val oldId: Long,
-    @ColumnInfo(name = "new_id") val newId: Long,
+/** Relink projection: the id a song is stored under and the file it means. */
+data class SongPathRow(
+    val id: Long,
+    @ColumnInfo(name = "file_path") val filePath: String,
 )

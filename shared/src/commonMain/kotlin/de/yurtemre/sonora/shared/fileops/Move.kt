@@ -1,13 +1,25 @@
 package de.yurtemre.sonora.shared.fileops
 
 import de.yurtemre.sonora.shared.library.FolderBrowser
+import kotlinx.serialization.Serializable
 
+@Serializable
 data class MoveStep(val from: String, val to: String)
 
 /** A CUE sheet (at its final path) whose `FILE` line must follow an audio file that got another name on the way. */
+@Serializable
 data class CueFix(val cuePath: String, val oldAudioName: String, val newAudioName: String)
 
-data class MovePlan(val steps: List<MoveStep>, val cueFixes: List<CueFix>)
+@Serializable
+data class MovePlan(
+    val steps: List<MoveStep>,
+    val cueFixes: List<CueFix>,
+    /** The audio files among [steps], by the path they come from: what the user counts. */
+    val songs: Set<String> = emptySet(),
+    /** Songs of the same move that were settled before (see [MoveRecovery]); [steps] no longer lists them. */
+    val songsMovedBefore: Int = 0,
+    val songsLeftBefore: Int = 0,
+)
 
 enum class MoveProblem { SameFolder, DestinationMissing, SourceMissing }
 
@@ -54,7 +66,7 @@ object MovePlanner {
                 }
             }
         }
-        return MovePlanResult.Ready(MovePlan(steps, fixes))
+        return MovePlanResult.Ready(MovePlan(steps, fixes, moving))
     }
 }
 
@@ -67,14 +79,17 @@ object MoveExecutor {
     )
 
     /** Runs [plan] and returns both the path map and original CUE texts for downstream rollback; null on failure. */
-    fun runWithRollback(plan: MovePlan, fs: FileOps): Outcome? {
+    fun runWithRollback(plan: MovePlan, fs: FileOps, onSongsDone: (Int) -> Unit = {}): Outcome? {
         val done = mutableListOf<MoveStep>()
+        var songs = 0
+        onSongsDone(songs)
         for (step in plan.steps) {
             if (FileMover.move(step.from, step.to, fs) !is FileMover.Result.Moved) {
                 rollback(done, emptyMap(), fs)
                 return null
             }
             done += step
+            if (step.from in plan.songs) onSongsDone(++songs)
         }
         val originals = LinkedHashMap<String, String>()
         for (fix in plan.cueFixes) {

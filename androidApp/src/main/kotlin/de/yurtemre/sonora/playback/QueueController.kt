@@ -23,6 +23,7 @@ import de.yurtemre.sonora.shared.queue.currentEntry
 import de.yurtemre.sonora.shared.queue.next
 import de.yurtemre.sonora.shared.queue.onTrackEnded
 import de.yurtemre.sonora.shared.queue.previous
+import de.yurtemre.sonora.shared.queue.withSongIds
 import java.io.File
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -97,6 +98,9 @@ class QueueController(
     private var token = 0L
     private val songCache = HashMap<Long, Song>()
 
+    /** Every renumbering so far ([onSongIdsChanged]); a build that began before one applies it when it commits. */
+    private val renumberings = mutableListOf<Map<Long, Long>>()
+
     private val listener = object : Player.Listener {
         override fun onTimelineChanged(timeline: Timeline, reason: Int) = rebuildGainMap(timeline)
 
@@ -119,6 +123,7 @@ class QueueController(
         requested = newState
         requestedFollowsPlayer = false // an explicit queue/track choice: the player's progress must not rewrite it
         repeatOverride = null // this request carries its own repeat mode
+        val seen = renumberings.size
         return scope.launch {
             val idx = newState.currentIndex.coerceIn(0, (newState.entries.size - 1).coerceAtLeast(0))
             // Always start from the small window so playback begins at once; repeat-all gets the rest afterwards.
@@ -128,7 +133,7 @@ class QueueController(
             if (t != token) return@launch // a newer request superseded this one
             val repeat = repeatOverride ?: newState.repeat
             repeatOverride = null
-            _state.value = newState.copy(currentIndex = if (newState.entries.isEmpty()) -1 else idx, repeat = repeat)
+            _state.value = newState.renumberedSince(seen).copy(currentIndex = if (newState.entries.isEmpty()) -1 else idx, repeat = repeat)
             requested = null
             windowStart = start; windowEnd = end
             editing = true
@@ -186,6 +191,7 @@ class QueueController(
         requested = newState
         requestedFollowsPlayer = true // keeps the playing entry; see [requestedFollowsPlayer]
         repeatOverride = null // this request carries its own repeat mode: it was built from [latestState]
+        val seen = renumberings.size
         scope.launch {
             var idx = newState.currentIndex
             var start = 0
@@ -223,7 +229,7 @@ class QueueController(
             p.repeatMode = repeat.toPlayer()
             editing = false
             windowStart = start; windowEnd = end
-            _state.value = newState.copy(currentIndex = idx, repeat = repeat)
+            _state.value = newState.renumberedSince(seen).copy(currentIndex = idx, repeat = repeat)
             requested = null
             syncCurrentFromPlayer(slide = false) // a transition during the edit still updates item + gain
             // Repeat-all restored mid-build: the window built for another mode still has to grow to the whole queue.
@@ -391,6 +397,22 @@ class QueueController(
             songCache.putAll(fresh)
         }
     }
+
+    /**
+     * The library gave songs other ids ([changes], old to new; D-136): the queue keeps its songs. Nothing changes in the
+     * player, whose items name queue entries, not songs.
+     */
+    fun onSongIdsChanged(changes: Map<Long, Long>) {
+        renumberings += changes
+        val cached = songCache.values.toList()
+        songCache.clear()
+        cached.forEach { song -> (changes[song.id] ?: song.id).let { songCache[it] = song.copy(id = it) } }
+        requested = requested?.withSongIds(changes)
+        _state.value = _state.value.withSongIds(changes)
+    }
+
+    private fun QueueState.renumberedSince(seen: Int): QueueState =
+        renumberings.drop(seen).fold(this) { state, changes -> state.withSongIds(changes) }
 
     /** Cached song for a song id (loaded by the last window build). */
     fun cachedSong(songId: Long): Song? = songCache[songId]

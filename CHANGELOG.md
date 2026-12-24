@@ -24,6 +24,8 @@ All notable changes to SonoraKMP. Generated from Conventional Commits.
 
 ### Fixes
 
+- **library:** Favorites, ratings, play counts, notes, cue points, playlists and the listening diary stay with their song when Android gives songs new numbers; before, two songs could end up as one. The queue stays on its songs too
+- **library:** Moving many songs goes on when you turn the phone or leave the screen, and Folders shows how far it is. If Android closes the app midway, the songs already moved keep their favorites, playlists and play counts, and Folders tells you how many were moved
 - **devicesync:** Receiving a single song no longer replaces a whole album that is one file with a CUE sheet
 - **devicesync:** *Remove songs that aren't on the other phone* now only lists songs the other phone really doesn't have. A second copy in another format, hidden songs and songs with file names that can't be sent no longer count as missing. The other phone needs this version too; until then nothing is offered for removal
 - **devicesync:** Play counts no longer grow when phones sync both ways or in a circle, or after music was moved. Counts that are already too high stay as they are

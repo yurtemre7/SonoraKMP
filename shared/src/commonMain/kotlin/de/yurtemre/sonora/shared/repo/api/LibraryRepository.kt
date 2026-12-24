@@ -7,6 +7,7 @@ import de.yurtemre.sonora.shared.model.Song
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.emptyFlow
 
 /** Song library cache in Room `songs` (SPEC §5.2, LIB-03..07). */
 interface LibraryRepository {
@@ -28,6 +29,12 @@ interface LibraryRepository {
     val backgroundWork: StateFlow<BackgroundWork?>
     /** Every stage running right now (several run in parallel), lowest stage first; empty when idle. */
     val backgroundTasks: StateFlow<List<BackgroundWork>> get() = MutableStateFlow(emptyList())
+
+    /**
+     * Old to new song ids, each time a scan gave songs other ids (D-136): a loaded queue replaces its ids with these.
+     * An id can be both old and new, so a list is translated in one step.
+     */
+    val renumbered: Flow<Map<Long, Long>> get() = emptyFlow()
 
     suspend fun getSong(id: Long): Song?
     suspend fun getSongByPath(filePath: String): Song?
@@ -56,7 +63,10 @@ interface LibraryRepository {
 }
 
 sealed interface SyncOutcome {
-    /** [idRemap] old → new song ids applied by the D-49 relink. */
+    /**
+     * [idRemap] old → new song ids applied by the D-49 relink. A song that is gone while another song got its id maps to
+     * an id that no song has.
+     */
     data class Success(val songCount: Int, val durationMs: Long, val idRemap: Map<Long, Long>) : SyncOutcome
     data object FolderMissing : SyncOutcome
     data class Failed(val error: Throwable) : SyncOutcome

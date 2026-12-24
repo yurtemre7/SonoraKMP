@@ -16,7 +16,14 @@ class PathRemapRepository(
 ) : PathRemapper {
     override suspend fun remap(oldToNew: Map<String, String>) {
         if (oldToNew.isEmpty()) return
-        db.useWriterConnection { c -> c.immediateTransaction { db.relinkDao().remapPaths(oldToNew) } }
+        db.useWriterConnection { c ->
+            c.immediateTransaction {
+                val dao = db.relinkDao()
+                dao.remapPaths(oldToNew)
+                // A scan may have listed the file at its new path already, under another id.
+                dao.relinkAll(dao.songPaths().associate { it.id to it.filePath })
+            }
+        }
         runCatching { onRemapped(oldToNew) }
     }
 }

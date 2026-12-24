@@ -346,6 +346,14 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
         })
         player.addListener(widget)
         queue.onCurrentChanged = { effects.reapplySpeed(); persistence.onTrackChanged() }
+        // A scan gave songs other ids: the loaded queue and the track being counted stay the same songs (D-136).
+        scope.launch {
+            library.renumbered.collect { changes ->
+                recorder.onSongIdsChanged(changes)
+                queue.onSongIdsChanged(changes)
+                persistence.onTrackChanged()
+            }
+        }
 
         session = MediaLibrarySession.Builder(this, player, callback)
             .setSessionActivity(

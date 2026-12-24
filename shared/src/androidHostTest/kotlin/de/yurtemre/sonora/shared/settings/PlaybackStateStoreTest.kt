@@ -159,4 +159,12 @@ class PlaybackStateStoreTest {
         assertTrue(!file.exists())
         assertNull(store.load())
     }
+
+    @Test fun theSavedQueueStaysOnItsSongsWhenIdsShift() = runBlocking {
+        val ds = MemoryDataStore()
+        PlaybackStateStore(ds, FileQueueBlobStore(file)).save(state(n = 3, song = 2))
+        PlaybackStateStore(ds, FileQueueBlobStore(file)).remapSongIds(mapOf(1L to 2L, 2L to 3L, 3L to 9L))
+        val loaded = PlaybackStateStore(ds, FileQueueBlobStore(file)).load()
+        assertEquals(state().copy(songId = 3, queueIds = listOf(2, 3, 9), originalQueueIds = listOf(9, 3, 2)), loaded)
+    }
 }

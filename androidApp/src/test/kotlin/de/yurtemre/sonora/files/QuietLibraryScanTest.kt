@@ -56,6 +56,16 @@ class QuietLibraryScanTest {
 
     @Test fun looksWhenTheAppOpens() { open(); assertEquals(1, looked) }
     @Test fun turningThePhoneDoesNotStartASecondLook() { gate = CompletableDeferred(); open(times = 3); assertEquals(1, looked) }
+    /** Else the scan would list the moved songs as new ones, without anything the user attached to them. */
+    @Test fun aMoveThatWasCutOffIsSettledFirst() = runBlocking {
+        val scope = CoroutineScope(coroutineContext + Job())
+        var lookedBefore = -1
+        QuietLibraryScan(app, settings, library, { false }, scope, settleMoves = { lookedBefore = looked }).start(delayMs = 0)
+        scope.coroutineContext[Job]!!.children.forEach { it.join() }
+        assertEquals(0, lookedBefore)
+        assertEquals(1, looked)
+    }
+
     @Test fun notDuringADeviceSync() { open(syncing = true); assertEquals(0, looked) }
 
     @Test fun notBeforeTheSetupIsDone() {

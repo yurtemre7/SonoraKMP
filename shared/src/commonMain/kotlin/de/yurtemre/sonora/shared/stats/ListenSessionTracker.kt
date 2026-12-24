@@ -72,6 +72,9 @@ class ListenSessionTracker(
         this.positionMs = positionMs; resetSession(); rearm()
     }
 
+    /** The library gave songs other ids: the track in progress is counted for the same song as before. */
+    fun onSongIdsChanged(changes: Map<Long, Long>) { songId = songId?.let { changes[it] ?: it } }
+
     fun onPlayingChanged(playing: Boolean, positionMs: Long) { advance(positionMs); this.playing = playing; check() }
 
     fun onSpeedChanged(speed: Float, positionMs: Long) { advance(positionMs); this.speed = speed; check() }

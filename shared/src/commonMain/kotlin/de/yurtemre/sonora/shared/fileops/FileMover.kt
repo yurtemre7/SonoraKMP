@@ -2,7 +2,8 @@ package de.yurtemre.sonora.shared.fileops
 
 /**
  * Moves one file without ever losing it. Same volume: one atomic rename. Another volume (rename fails): copy, verify
- * the size and a SHA-256 hash of the copy, and only then delete the original. A destination that exists is never
+ * the size and a SHA-256 hash of the copy, and only then delete the original. The copy is made under a temporary name
+ * ([partOf]), so whatever stands at the destination is always the whole file. A destination that exists is never
  * overwritten (the caller picks a free name first, see [FileNaming.uniquePath]).
  */
 object FileMover {
@@ -19,14 +20,19 @@ object FileMover {
         fs.mkdirs(FileNaming.parent(to))
         if (fs.rename(from, to)) return Result.Moved
         // Different volume (or the rename was refused): copy, verify, delete the original last.
-        if (!fs.copy(from, to)) {
-            fs.delete(to)
+        val part = partOf(to)
+        if (fs.exists(part)) fs.delete(part) // left behind when the app was closed during a copy
+        if (!fs.copy(from, part)) {
+            fs.delete(part)
             return Result.Failed(Failure.CopyFailed)
         }
-        val sourceHash = fs.hash(from)
-        if (fs.size(to) != fs.size(from) || sourceHash == null || fs.hash(to) != sourceHash) {
-            fs.delete(to)
+        if (!sameContent(from, part, fs)) {
+            fs.delete(part)
             return Result.Failed(Failure.VerifyFailed)
+        }
+        if (!fs.rename(part, to)) {
+            fs.delete(part)
+            return Result.Failed(Failure.CopyFailed)
         }
         if (!fs.delete(from)) {
             // Keep the original where it was and drop the copy, so there is still exactly one file.
@@ -34,5 +40,15 @@ object FileMover {
             return Result.Failed(Failure.DeleteFailed)
         }
         return Result.Moved
+    }
+
+    /** Where [target] is written while it is copied: hidden, no audio file for any scanner, short whatever the name. */
+    fun partOf(target: String): String =
+        FileNaming.join(FileNaming.parent(target), ".sonora-${FileNaming.fileName(target).hashCode().toUInt().toString(16)}.part")
+
+    /** Equal size and SHA-256; false when either can't be read. */
+    fun sameContent(a: String, b: String, fs: FileOps): Boolean {
+        val hash = if (fs.size(a) == fs.size(b)) fs.hash(a) else null
+        return hash != null && fs.hash(b) == hash
     }
 }

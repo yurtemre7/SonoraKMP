@@ -1,7 +1,11 @@
 package de.yurtemre.sonora.shared.fileops
 
+import de.yurtemre.sonora.shared.fileops.MoveRecovery.songTotal
 import de.yurtemre.sonora.shared.library.cue.CueVirtualSongs
 import de.yurtemre.sonora.shared.model.Song
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
+import kotlin.random.Random
 
 /** Re-points everything the app stored for a file path (favorites, playlists, stats, ratings, cues, notes, song row). */
 fun interface PathRemapper {
@@ -21,6 +25,12 @@ sealed interface MoveResult {
     /** [oldToNew] lists every file that moved (songs, CUE sheets, covers). */
     data class Done(val oldToNew: Map<String, String>) : MoveResult
     data class Refused(val reason: Refusal) : MoveResult
+
+    /**
+     * The move ended early (the app was closed, or files could not go back after an error): [moved] of [total] songs are
+     * in the new folder with everything that belongs to them, the others where they were.
+     */
+    data class Partial(val oldToNew: Map<String, String>, val moved: Int, val total: Int) : MoveResult
     data class Problem(val problem: MoveProblem) : MoveResult
     data object Failed : MoveResult
 }
@@ -42,12 +52,14 @@ sealed interface RestoreResult {
 
 /**
  * The file actions of the folder browser: rename, delete to the app trash, restore. Each checks [FileOpGuard] first,
- * works through [FileOps] only and remaps the stored paths afterwards. The caller triggers the rescan.
+ * works through [FileOps] only and remaps the stored paths afterwards. The caller triggers the rescan. Once files change,
+ * a rename or move can't be cancelled: files and database would no longer agree.
  */
 class FileActions(
     private val fs: FileOps,
     private val trash: TrashStore,
     private val remapper: PathRemapper,
+    private val journal: MoveJournal = MoveJournal.None,
 ) {
     suspend fun rename(song: Song, newBaseName: String, context: FileOpContext): RenameResult {
         FileOpGuard.check(listOf(song.filePath), context)?.let { return RenameResult.Refused(it) }
@@ -56,35 +68,72 @@ class FileActions(
             is RenamePlanResult.Refused -> return RenameResult.Problem(r.problem)
             is RenamePlanResult.Ready -> r.plan
         }
-        val outcome = RenameExecutor.runWithRollback(plan, fs) ?: return RenameResult.Failed
-        try {
-            remapper.remap(outcome.oldToNew)
-        } catch (t: Throwable) {
-            // The database could not follow: put the CUE texts and files back so path and file agree again.
-            RenameExecutor.undo(outcome, fs)
-            if (t is kotlinx.coroutines.CancellationException) throw t
-            return RenameResult.Failed
+        return withContext(NonCancellable) {
+            val outcome = RenameExecutor.runWithRollback(plan, fs) ?: return@withContext RenameResult.Failed
+            try {
+                remapper.remap(outcome.oldToNew)
+                RenameResult.Done(outcome.oldToNew)
+            } catch (_: Exception) {
+                // The database could not follow: put the CUE texts and files back so path and file agree again.
+                RenameExecutor.undo(outcome, fs)
+                RenameResult.Failed
+            }
         }
-        return RenameResult.Done(outcome.oldToNew)
     }
 
-    /** Moves [songs] with their CUE sheets, covers and lyrics into the existing folder [destDir]; all or nothing. */
-    suspend fun move(songs: List<Song>, destDir: String, context: FileOpContext): MoveResult {
+    /**
+     * Moves [songs] with their CUE sheets, covers and lyrics into the existing folder [destDir]; all or nothing.
+     * [onProgress] gets the songs moved so far and their number.
+     */
+    suspend fun move(
+        songs: List<Song>, destDir: String, context: FileOpContext, onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
+    ): MoveResult {
         FileOpGuard.check(songs.map { it.filePath }, context)?.let { return MoveResult.Refused(it) }
         if (songs.any { CueVirtualSongs.isVirtual(it.id) }) return MoveResult.Refused(Refusal.VirtualTrack)
         val plan = when (val r = MovePlanner.plan(songs.map { it.filePath }, destDir, fs)) {
             is MovePlanResult.Refused -> return MoveResult.Problem(r.problem)
             is MovePlanResult.Ready -> r.plan
         }
-        val outcome = MoveExecutor.runWithRollback(plan, fs) ?: return MoveResult.Failed
-        try {
-            remapper.remap(outcome.oldToNew)
-        } catch (t: Throwable) {
-            MoveExecutor.undo(outcome.oldToNew, fs, outcome.originalCueTexts)
-            if (t is kotlinx.coroutines.CancellationException) throw t
-            return MoveResult.Failed
+        return withContext(NonCancellable) {
+            val id = Random.nextLong().toULong().toString(16)
+            if (!journal.save(id, plan)) return@withContext MoveResult.Failed
+            val outcome = MoveExecutor.runWithRollback(plan, fs) { onProgress(it, plan.songs.size) }
+            if (outcome != null) {
+                try {
+                    remapper.remap(outcome.oldToNew)
+                    journal.remove(id)
+                    return@withContext MoveResult.Done(outcome.oldToNew)
+                } catch (_: Exception) {
+                    MoveExecutor.undo(outcome.oldToNew, fs, outcome.originalCueTexts)
+                }
+            }
+            // Everything should be back in its place. A file that could not return takes its data along.
+            settle(id, plan)?.takeIf { it.oldToNew.isNotEmpty() } ?: MoveResult.Failed
         }
-        return MoveResult.Done(outcome.oldToNew)
+    }
+
+    /**
+     * Settles the moves that the end of the app cut off (D-136): songs already in the new folder get their favorites,
+     * playlist places, ratings and play counts back, the others stay where they are. Never call it during a [move].
+     */
+    suspend fun settleMoves(): List<MoveResult.Partial> = withContext(NonCancellable) {
+        journal.pending().mapNotNull { (id, plan) -> settle(id, plan) }
+    }
+
+    /** Null while a card is out, or when the database refused: the note stays, and the next start tries again. */
+    private suspend fun settle(id: String, plan: MovePlan): MoveResult.Partial? {
+        val settled = MoveRecovery.settle(plan, fs)
+        try {
+            if (settled.moved.isNotEmpty()) remapper.remap(settled.moved)
+        } catch (_: Exception) {
+            return null
+        }
+        if (settled.open != null) {
+            journal.save(id, settled.open)
+            return null
+        }
+        journal.remove(id)
+        return MoveResult.Partial(settled.moved, settled.songsMoved, plan.songTotal)
     }
 
     /** Moves [songs] (with their CUE sheets and lyrics sidecars) to the app trash. Virtual CUE tracks are refused. */

@@ -43,6 +43,8 @@ class ListenStatsRecorder(
         tracker.onPlayingChanged(player.isPlaying, player.currentPosition)
     }
 
+    fun onSongIdsChanged(changes: Map<Long, Long>) = tracker.onSongIdsChanged(changes)
+
     fun release() { player.removeListener(this); timerJob?.cancel() }
 
     fun pauseRecording() { tracker.pauseRecording(); repo.pauseRecording() }

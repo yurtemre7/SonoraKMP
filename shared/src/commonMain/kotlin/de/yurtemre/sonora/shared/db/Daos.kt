@@ -482,15 +482,6 @@ interface SmartPlaylistDao {
 /** D-26/D-49: re-points favorites, playlist entries and stats to new song ids by file path. */
 @Dao
 interface RelinkDao {
-    @Query("SELECT f.song_id AS old_id, s.id AS new_id FROM favorite_songs f JOIN songs s ON s.file_path = f.file_path WHERE f.song_id != s.id AND f.song_id > 0")
-    suspend fun favoriteRelinks(): List<IdRelink>
-
-    @Query("SELECT DISTINCT e.song_id AS old_id, s.id AS new_id FROM playlist_entries e JOIN songs s ON s.file_path = e.file_path WHERE e.song_id != s.id AND e.song_id > 0")
-    suspend fun playlistRelinks(): List<IdRelink>
-
-    @Query("SELECT t.song_id AS old_id, s.id AS new_id FROM song_stats t JOIN songs s ON s.file_path = t.file_path WHERE t.song_id != s.id AND t.song_id > 0")
-    suspend fun statsRelinks(): List<IdRelink>
-
     /**
      * Collision rule (both ids already have a row): the row of [newId] stays and the stale [oldId] row is dropped, so a
      * favorite is never lost (the song stays a favorite either way). Without a collision the row moves to [newId].
@@ -506,9 +497,6 @@ interface RelinkDao {
 
     @Query("DELETE FROM favorite_songs WHERE song_id = :id")
     suspend fun deleteFavorite(id: Long)
-
-    @Query("UPDATE playlist_entries SET song_id = :newId WHERE song_id = :oldId AND file_path IN (SELECT file_path FROM songs WHERE id = :newId)")
-    suspend fun relinkPlaylistEntry(oldId: Long, newId: Long)
 
     /**
      * Collision rule (both ids already have a row): the counters of both rows are added up into the [newId] row (plays
@@ -543,9 +531,6 @@ interface RelinkDao {
     @Query("DELETE FROM song_stats WHERE song_id = :id")
     suspend fun deleteStats(id: Long)
 
-    @Query("SELECT r.song_id AS old_id, s.id AS new_id FROM song_ratings r JOIN songs s ON s.file_path = r.file_path WHERE r.song_id != s.id AND r.song_id > 0")
-    suspend fun ratingRelinks(): List<IdRelink>
-
     /**
      * Collision rule (both ids already have a row): the [newId] rating stays (it was given after the rescan, so it is
      * the more recent one) and the stale [oldId] rating is dropped. A song that has a rating keeps a rating.
@@ -562,9 +547,6 @@ interface RelinkDao {
     @Query("DELETE FROM song_ratings WHERE song_id = :id")
     suspend fun deleteRating(id: Long)
 
-    @Query("SELECT c.song_id AS old_id, s.id AS new_id FROM song_cues c JOIN songs s ON s.file_path = c.file_path WHERE c.song_id != s.id AND c.song_id > 0")
-    suspend fun cueRelinks(): List<IdRelink>
-
     /** Collision rule as for ratings: the [newId] cue stays, the stale [oldId] cue is dropped. */
     @Transaction
     suspend fun relinkCue(oldId: Long, newId: Long) {
@@ -577,9 +559,6 @@ interface RelinkDao {
 
     @Query("DELETE FROM song_cues WHERE song_id = :id")
     suspend fun deleteCue(id: Long)
-
-    @Query("SELECT DISTINCT n.song_id AS old_id, s.id AS new_id FROM liner_notes n JOIN songs s ON s.file_path = n.file_path WHERE n.song_id != s.id AND n.song_id > 0")
-    suspend fun linerNoteRelinks(): List<IdRelink>
 
     /** Notes have their own primary key, so moving them to the new song id never collides. */
     @Query("UPDATE liner_notes SET song_id = :newId WHERE song_id = :oldId")
@@ -700,26 +679,160 @@ interface RelinkDao {
     @Query("UPDATE songs SET artwork_path = :newPath WHERE artwork_path = :oldPath")
     suspend fun repointArtwork(oldPath: String, newPath: String)
 
-    @Query("DELETE FROM songs WHERE file_path = :newPath AND id NOT IN (SELECT id FROM songs WHERE file_path = :oldPath)")
+    /** Only when the moved song still has its row: after an interrupted move the scan may have listed it at [newPath] already. */
+    @Query(
+        "DELETE FROM songs WHERE file_path = :newPath AND EXISTS (SELECT 1 FROM songs WHERE file_path = :oldPath) " +
+            "AND id NOT IN (SELECT id FROM songs WHERE file_path = :oldPath)",
+    )
     suspend fun deleteSongRowAt(newPath: String, oldPath: String)
 
     @Query("UPDATE songs SET file_path = :newPath WHERE file_path = :oldPath")
     suspend fun repointSong(oldPath: String, newPath: String)
 
+    @Query("SELECT id, file_path FROM songs")
+    suspend fun songPaths(): List<SongPathRow>
+
+    @Query("SELECT * FROM favorite_songs WHERE song_id > 0")
+    suspend fun favoriteRows(): List<FavoriteSongEntity>
+
+    @Query("SELECT * FROM song_stats WHERE song_id > 0")
+    suspend fun statsRows(): List<SongStatsEntity>
+
+    @Query("SELECT * FROM song_ratings WHERE song_id > 0")
+    suspend fun ratingRows(): List<SongRatingEntity>
+
+    @Query("SELECT * FROM song_cues WHERE song_id > 0")
+    suspend fun cueRows(): List<SongCueEntity>
+
+    @Query("SELECT DISTINCT song_id AS id, file_path FROM playlist_entries WHERE song_id > 0 AND file_path IS NOT NULL")
+    suspend fun playlistSongs(): List<SongPathRow>
+
+    @Query("SELECT DISTINCT song_id AS id, file_path FROM liner_notes WHERE song_id > 0")
+    suspend fun linerNoteSongs(): List<SongPathRow>
+
+    @Query("SELECT DISTINCT song_id FROM playlist_entries WHERE song_id > 0 AND file_path IS NULL")
+    suspend fun playlistSongsWithoutPath(): List<Long>
+
+    @Query("SELECT DISTINCT song_id FROM play_events WHERE song_id > 0")
+    suspend fun playEventSongs(): List<Long>
+
+    @Query("SELECT first_played_song_id FROM stats_summary WHERE id = 0")
+    suspend fun firstPlayedSong(): Long?
+
+    @Query("DELETE FROM favorite_songs WHERE song_id IN (:ids)")
+    suspend fun deleteFavorites(ids: List<Long>)
+
+    @Query("DELETE FROM song_stats WHERE song_id IN (:ids)")
+    suspend fun deleteStatsRows(ids: List<Long>)
+
+    @Query("DELETE FROM song_ratings WHERE song_id IN (:ids)")
+    suspend fun deleteRatings(ids: List<Long>)
+
+    @Query("DELETE FROM song_cues WHERE song_id IN (:ids)")
+    suspend fun deleteCues(ids: List<Long>)
+
+    @Insert suspend fun insertFavorites(rows: List<FavoriteSongEntity>)
+    @Insert suspend fun insertStatsRows(rows: List<SongStatsEntity>)
+    @Insert suspend fun insertRatings(rows: List<SongRatingEntity>)
+    @Insert suspend fun insertCues(rows: List<SongCueEntity>)
+
+    /** One file's rows only: rows of another song that share [oldId] stay where they are. */
+    @Query("UPDATE playlist_entries SET song_id = :newId WHERE song_id = :oldId AND file_path = :path")
+    suspend fun movePlaylistSong(oldId: Long, path: String, newId: Long)
+
+    @Query("UPDATE liner_notes SET song_id = :newId WHERE song_id = :oldId AND file_path = :path")
+    suspend fun moveLinerNotes(oldId: Long, path: String, newId: Long)
+
+    @Query("UPDATE playlist_entries SET file_path = :path WHERE song_id = :id AND file_path IS NULL")
+    suspend fun setPlaylistPath(id: Long, path: String)
+
+    /**
+     * D-49, D-136: puts everything stored for a song under the id its file has in the library now. Every row is placed
+     * by its own file path in one step, so ids that shifted, swapped or were given to another song never mix two songs.
+     * [before] is the library just before it changed (id to path): it says whose the rows without a path are, above all
+     * the diary's.
+     *
+     * Collision rules, for two rows of the *same* file: a favorite, rating or cue already under the current id stays (it
+     * is the newer one), counters are added up. Nothing the user set is lost.
+     */
     @Transaction
-    suspend fun relinkAll() {
-        val remapped = LinkedHashSet<IdRelink>()
-        favoriteRelinks().forEach { remapped += it; relinkFavorite(it.oldId, it.newId) }
-        playlistRelinks().forEach { remapped += it; relinkPlaylistEntry(it.oldId, it.newId) }
-        statsRelinks().forEach { remapped += it; relinkStats(it.oldId, it.newId) }
-        ratingRelinks().forEach { remapped += it; relinkRating(it.oldId, it.newId) }
-        cueRelinks().forEach { remapped += it; relinkCue(it.oldId, it.newId) }
-        linerNoteRelinks().forEach { remapped += it; relinkLinerNotes(it.oldId, it.newId) }
-        remapped.forEach {
-            relinkPlayEvents(it.oldId, it.newId)
-            relinkFirstPlayedSong(it.oldId, it.newId)
-        }
+    suspend fun relinkAll(before: Map<Long, String> = emptyMap()) {
+        val now = SongRenumbering(songPaths())
+        for (id in playlistSongsWithoutPath()) before[id]?.let { setPlaylistPath(id, it) }
+
+        val favorites = favoriteRows()
+        relinkRows(
+            favorites, { it.songId }, { it.filePath }, now, { row, id -> row.copy(songId = id) },
+            merge = { current, _ -> current }, delete = { deleteFavorites(it) }, write = { insertFavorites(it) },
+        )
+        val stats = statsRows().map { if (it.filePath == null) it.copy(filePath = before[it.songId]) else it }
+        relinkRows(
+            stats, { it.songId }, { it.filePath }, now, { row, id -> row.copy(songId = id) },
+            merge = { current, old -> current + old }, delete = { deleteStatsRows(it) }, write = { insertStatsRows(it) },
+        )
+        val ratings = ratingRows()
+        relinkRows(
+            ratings, { it.songId }, { it.filePath }, now, { row, id -> row.copy(songId = id) },
+            merge = { current, _ -> current }, delete = { deleteRatings(it) }, write = { insertRatings(it) },
+        )
+        val cues = cueRows()
+        relinkRows(
+            cues, { it.songId }, { it.filePath }, now, { row, id -> row.copy(songId = id) },
+            merge = { current, _ -> current }, delete = { deleteCues(it) }, write = { insertCues(it) },
+        )
+        val entries = playlistSongs()
+        val notes = linerNoteSongs()
+        for (e in entries) now.targetOf(e.id, e.filePath).let { if (it != e.id) movePlaylistSong(e.id, e.filePath, it) }
+        for (n in notes) now.targetOf(n.id, n.filePath).let { if (it != n.id) moveLinerNotes(n.id, n.filePath, it) }
+
+        // The diary knows only ids. Whose they were: the library before the change, else what else is stored under them.
+        val owners = HashMap<Long, String>()
+        entries.forEach { owners[it.id] = it.filePath }
+        notes.forEach { owners[it.id] = it.filePath }
+        cues.forEach { owners[it.songId] = it.filePath }
+        ratings.forEach { owners[it.songId] = it.filePath }
+        favorites.forEach { owners[it.songId] = it.filePath }
+        stats.forEach { row -> row.filePath?.let { owners[row.songId] = it } }
+        owners += before
+        val diary = (playEventSongs() + listOfNotNull(firstPlayedSong())).toSet()
+        val moves = now.moves(diary, owners)
+        SongRenumbering.inSafeOrder(moves, ::relinkPlayEvents)
+        firstPlayedSong()?.let { id -> moves[id]?.let { relinkFirstPlayedSong(id, it) } }
         backfillPlaylistPaths()
         backfillStatsPaths()
     }
 }
+
+private operator fun SongStatsEntity.plus(o: SongStatsEntity) = copy(
+    plays = plays + o.plays, skips = skips + o.skips, restarts = restarts + o.restarts,
+    lastPlayedAtMs = listOfNotNull(lastPlayedAtMs, o.lastPlayedAtMs).maxOrNull(),
+    playsMorning = playsMorning + o.playsMorning, playsAfternoon = playsAfternoon + o.playsAfternoon,
+    playsEvening = playsEvening + o.playsEvening, playsNight = playsNight + o.playsNight,
+)
+
+/**
+ * Moves the [rows] of a table keyed by song id to their current ids: all that move are taken out first, then written
+ * back, so a row is never merged into, or dropped for, another song's row that has yet to move.
+ */
+private suspend fun <T> relinkRows(
+    rows: List<T>,
+    idOf: (T) -> Long,
+    pathOf: (T) -> String?,
+    now: SongRenumbering,
+    withId: (T, Long) -> T,
+    merge: (current: T, old: T) -> T,
+    delete: suspend (List<Long>) -> Unit,
+    write: suspend (List<T>) -> Unit,
+) {
+    val target = { row: T -> pathOf(row)?.let { now.targetOf(idOf(row), it) } ?: idOf(row) }
+    val (moving, staying) = rows.partition { target(it) != idOf(it) }
+    if (moving.isEmpty()) return
+    val byId = staying.associateByTo(HashMap(), idOf)
+    for (row in moving) target(row).let { id -> byId[id] = byId[id]?.let { merge(it, row) } ?: withId(row, id) }
+    val written = moving.mapTo(LinkedHashSet(), target)
+    // The rows written may replace one that stayed (merged counters), so those leave too.
+    (moving.map(idOf) + written).distinct().chunked(RELINK_CHUNK).forEach { delete(it) }
+    written.map(byId::getValue).chunked(RELINK_CHUNK).forEach { write(it) }
+}
+
+private const val RELINK_CHUNK = 500
