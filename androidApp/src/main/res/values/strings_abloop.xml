@@ -2,7 +2,6 @@
 <resources>
     <string name="ab_loop_title">A–B loop</string>
     <string name="ab_loop_open">Open A–B loop controls</string>
-    <string name="ab_loop_subtitle">Repeat a section of this song</string>
     <string name="ab_loop_point_a">Point A</string>
     <string name="ab_loop_point_b">Point B</string>
     <string name="ab_loop_set_a">Set A</string>

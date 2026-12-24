@@ -3,7 +3,6 @@
     <string name="seek_bar_label">Playback position</string>
     <string name="seek_bar_state">%1$s of %2$s</string>
     <string name="seek_bar_remaining">%1$s remaining</string>
-    <string name="up_next_title">Up next</string>
     <string name="up_next_empty">The queue is empty</string>
     <string name="up_next_scroll_to_current">Scroll to current song</string>
     <string name="up_next_removed">Removed “%1$s”</string>

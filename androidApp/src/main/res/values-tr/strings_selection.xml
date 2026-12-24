@@ -1,7 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="fast_scroller_label">Hızlı kaydırma</string>
-    <string name="fast_scroller_state">%%%1$d</string>
     <string name="scroll_section_letter_other">#</string>
     <plurals name="scroll_section_minutes">
         <item quantity="one">%d dk</item>

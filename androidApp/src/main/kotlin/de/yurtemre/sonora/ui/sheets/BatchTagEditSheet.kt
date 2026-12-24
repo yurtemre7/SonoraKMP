@@ -1,5 +1,6 @@
 package de.yurtemre.sonora.ui.sheets
 
+import android.text.format.Formatter
 import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -269,7 +270,7 @@ fun BatchTagEditSheet(
                         }
                         if (cover != null) TextButton(onClick = { cover = null }, enabled = enabled) { Text(stringResource(R.string.batch_tag_cover_remove)) }
                     }
-                    cover?.let { Text(stringResource(R.string.batch_tag_cover_chosen, formatSize(it.size)), style = MaterialTheme.typography.bodySmall) }
+                    cover?.let { Text(stringResource(R.string.batch_tag_cover_chosen, Formatter.formatShortFileSize(LocalContext.current, it.size.toLong())), style = MaterialTheme.typography.bodySmall) }
                     coverProblem?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
                     formMessage?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
                     Row(Modifier.fillMaxWidth().padding(bottom = 16.dp).navigationBarsPadding(), horizontalArrangement = Arrangement.End) {
@@ -454,9 +455,6 @@ private fun BatchTextField(
         modifier = modifier,
     )
 }
-
-private fun formatSize(bytes: Int): String =
-    if (bytes >= 1024 * 1024) "%.1f MB".format(bytes / (1024.0 * 1024.0)) else "${maxOf(1, bytes / 1024)} KB"
 
 /** Reads at most [max] + 1 bytes (so an oversize image is detected without loading all of it), null on failure. */
 private fun readBounded(context: android.content.Context, uri: Uri, max: Int): ByteArray? = try {

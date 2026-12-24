@@ -5,7 +5,6 @@
     <string name="settings_section_general">General</string>
     <string name="settings_section_data">Your data</string>
     <string name="settings_section_about">About</string>
-    <string name="settings_section_developer">Developer tools</string>
     <string name="settings_library_no_folder">No music folder yet</string>
     <plurals name="settings_library_song_count">
         <item quantity="one">%1$d song in your library</item>
@@ -89,7 +88,7 @@
     <string name="settings_color_sakura_desc">Cherry blossom: deep cherry, young leaf and plum.</string>
     <string name="settings_color_lagoon_desc">Deep water: teal, coral and reef blue.</string>
     <string name="settings_color_ultraviolet_desc">Club light: violet, acid lime and hot pink.</string>
-    <string name="settings_color_cassette_desc">A retro tape label: orange, mustard and teal on grey.</string>
+    <string name="settings_color_cassette_desc">A retro tape label: orange, mustard and teal on gray.</string>
     <string name="settings_color_glacier_desc">Ice light: glacier blue, aurora mint and dusk.</string>
     <string name="settings_color_merlot_desc">A listening bar: wine red, brass and olive.</string>
     <string name="settings_color_mono_desc">Black and white, with one red accent.</string>
@@ -116,7 +115,6 @@
     <string name="settings_local_artist_images_subtitle">Use images like artist.jpg from your music folders</string>
     <string name="settings_visualizer">Visualizer</string>
     <string name="settings_visualizer_subtitle">Live spectrum bars from the music itself, no microphone. Applies from the next song.</string>
-    <string name="settings_section_personal">Personal</string>
     <string name="settings_name">Your name</string>
     <string name="settings_name_dialog_title">What should we call you?</string>
 
@@ -245,5 +243,5 @@
     <string name="settings_reset_failed">The reset didn\'t finish. Try again.</string>
     <string name="settings_close">Close</string>
     <string name="settings_perm_battery_title">Background playback</string>
-    <string name="settings_perm_battery_body">Optional. If you allow it, SonoraKMP is exempt from battery optimisation so playback and Jam keep running with the screen off. It does not make the app use more battery when idle.</string>
+    <string name="settings_perm_battery_body">Optional. If you allow it, SonoraKMP is exempt from battery optimization so playback and Jam keep running with the screen off. It does not make the app use more battery when idle.</string>
 </resources>

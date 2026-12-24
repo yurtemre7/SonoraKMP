@@ -39,6 +39,7 @@ import java.text.DateFormat
 import java.util.Date
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import de.yurtemre.sonora.ui.format.currentLocale
 import org.koin.compose.koinInject
 
 /** A recap's duration split for display: under a minute, minutes, or hours and minutes. */
@@ -67,7 +68,7 @@ fun JamRecapHost() {
     val recap by controller.recap.collectAsState()
     val scope = rememberCoroutineScope()
     val current = recap ?: return
-    val playlistName = stringResource(R.string.jam_recap_playlist_name, DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date()))
+    val playlistName = stringResource(R.string.jam_recap_playlist_name, DateFormat.getDateInstance(DateFormat.MEDIUM, currentLocale()).format(Date()))
     // A new recap (another Jam) starts with a fresh "saved" state.
     var saved by remember(current) { mutableStateOf<SaveResult?>(null) }
     JamRecapSheet(

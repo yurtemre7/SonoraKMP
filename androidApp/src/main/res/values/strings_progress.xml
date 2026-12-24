@@ -8,7 +8,7 @@
     <string name="progress_stage_replay_gain">Reading volume levels</string>
     <string name="progress_stage_durations">Checking track lengths</string>
     <string name="progress_stage_tags">Reading genres and bitrates</string>
-    <string name="progress_stage_colors">Picking cover colours</string>
+    <string name="progress_stage_colors">Picking cover colors</string>
     <!-- %1$s stage, %2$d done, %3$d total -->
     <string name="progress_stage_count">%1$s %2$d of %3$d</string>
     <!-- %1$s other running stages, already formatted -->

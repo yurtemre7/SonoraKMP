@@ -46,7 +46,6 @@
         <item quantity="one">%1$d gün kaldı</item>
         <item quantity="other">%1$d gün kaldı</item>
     </plurals>
-    <string name="fileops_trash_restore">Geri yükle</string>
     <string name="fileops_trash_delete_now">Şimdi sil</string>
     <string name="fileops_trash_delete_now_title">Kalıcı olarak silinsin mi?</string>
     <string name="fileops_trash_delete_now_body">%1$s bu cihazdan kaldırılır ve geri yüklenemez.</string>

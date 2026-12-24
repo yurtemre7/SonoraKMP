@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="lyrics_offset_pill">同期 %1$s秒</string>
-    <string name="lyrics_offset_toggle">歌詞の同期タイミングを調整</string>
     <string name="lyrics_offset_minus_large">−0.5秒</string>
     <string name="lyrics_offset_minus_small">−0.1秒</string>
     <string name="lyrics_offset_plus_small">+0.1秒</string>

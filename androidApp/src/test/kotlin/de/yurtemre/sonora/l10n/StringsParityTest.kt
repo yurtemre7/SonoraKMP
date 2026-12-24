@@ -23,14 +23,23 @@ class StringsParityTest {
             for (i in 0 until nodes.length) {
                 val e = nodes.item(i) as? Element ?: continue
                 if (e.tagName !in setOf("string", "plurals") || e.getAttribute("translatable") == "false") continue
-                val args = ARG.findAll(e.textContent.replace("%%", ""))
-                    .map { (it.groupValues[1].ifEmpty { "1" }) + "$" + it.groupValues[2] }
-                    .toSortedSet()
+                val args = args(e.textContent)
                 assertTrue("duplicate key ${e.getAttribute("name")} in $dir", out.put(e.getAttribute("name"), args) == null)
+                // One quantity must not lose a value that the others show; only "one" may leave out the number ("Heard once").
+                val items = e.getElementsByTagName("item")
+                for (n in 0 until items.length) {
+                    val quantity = (items.item(n) as Element).getAttribute("quantity")
+                    val lost = args - args(items.item(n).textContent)
+                    assertTrue("${e.getAttribute("name")} ($quantity) in $dir lost $lost", lost.isEmpty() || quantity == "one" && lost.all { it.endsWith("d") })
+                }
             }
         }
         return out
     }
+
+    private fun args(text: String): Set<String> = ARG.findAll(text.replace("%%", ""))
+        .map { (it.groupValues[1].ifEmpty { "1" }) + "$" + it.groupValues[2] }
+        .toSortedSet()
 
     @Test
     fun everyLanguageMatchesEnglishInKeysAndFormatArguments() {

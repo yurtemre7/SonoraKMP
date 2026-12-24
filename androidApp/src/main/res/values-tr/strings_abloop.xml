@@ -2,7 +2,6 @@
 <resources>
     <string name="ab_loop_title">A–B döngüsü</string>
     <string name="ab_loop_open">A–B döngüsü denetimlerini aç</string>
-    <string name="ab_loop_subtitle">Bu şarkının bir bölümünü tekrarla</string>
     <string name="ab_loop_point_a">A noktası</string>
     <string name="ab_loop_point_b">B noktası</string>
     <string name="ab_loop_set_a">A ayarla</string>

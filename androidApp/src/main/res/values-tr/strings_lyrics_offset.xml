@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="lyrics_offset_pill">Eşitleme %1$s sn</string>
-    <string name="lyrics_offset_toggle">Şarkı sözü zamanlamasını ayarla</string>
     <string name="lyrics_offset_minus_large">−0,5 sn</string>
     <string name="lyrics_offset_minus_small">−0,1 sn</string>
     <string name="lyrics_offset_plus_small">+0,1 sn</string>

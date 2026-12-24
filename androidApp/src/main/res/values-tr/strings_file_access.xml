@@ -73,7 +73,6 @@
     <string name="diag_grant_media">yazma onayı</string>
     <string name="diag_blocked">engellendi: %1$s</string>
     <string name="diag_format_unknown">algılanamadı</string>
-    <string name="batch_tag_access_hint">Doğrudan düzenlemek için Tüm dosyalara erişime izin ver; yoksa Android her dosya için onay ister.</string>
     <plurals name="batch_tag_skip_unsupported">
         <item quantity="one">%1$d şarkı düzenlenemiyor: biçim desteklenmiyor (%2$s)</item>
         <item quantity="other">%1$d şarkı düzenlenemiyor: biçim desteklenmiyor (%2$s)</item>

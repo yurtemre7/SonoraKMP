@@ -121,6 +121,8 @@ android {
         abortOnError = true
         warningsAsErrors = false
         checkReleaseBuilds = false
+        // Every unused text would still have to be translated.
+        error += "UnusedResources"
         disable += listOf("GradleDependency", "AndroidGradlePluginVersion", "NewerVersionAvailable")
     }
 

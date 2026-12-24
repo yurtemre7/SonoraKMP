@@ -13,7 +13,6 @@
     <string name="stats_playlists_played">Çalınan liste</string>
     <string name="stats_shuffle_sessions">Karışık çalma oturumu</string>
     <string name="stats_skips">Atlanan</string>
-    <string name="stats_restarts">Baştan çalınan</string>
     <string name="stats_most_active_day">En hareketli gün</string>
     <string name="stats_first_song">İlk şarkı</string>
     <string name="stats_first_song_since">%1$s tarihinden beri dinliyorsun</string>

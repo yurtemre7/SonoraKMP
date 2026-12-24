@@ -67,7 +67,6 @@
     <string name="sheets_dialog_cancel">Vazgeç</string>
     <string name="sheets_dialog_saved_queue">Kaydedildi: %1$s</string>
     <string name="sheets_dialog_save_queue_failed">Liste kaydedilemedi</string>
-    <string name="sheets_dialog_default_queue_name">Sıra %1$s</string>
     <string name="sheets_actions_play_next">Sıradaki yap</string>
     <string name="sheets_actions_add_to_queue">Sıraya ekle</string>
     <string name="sheets_actions_add_to_playlist">Listeye ekle</string>

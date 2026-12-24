@@ -3,11 +3,11 @@
     <string name="settings_notification_action_title">Notification action</string>
     <string name="settings_notification_action_subtitle">Extra button on the playback notification and lock screen</string>
     <string name="settings_notification_action_close">Close player</string>
-    <string name="settings_notification_action_favorite">Favourite</string>
+    <string name="settings_notification_action_favorite">Favorite</string>
     <string name="settings_notification_action_repeat">Repeat</string>
     <string name="settings_notification_action_shuffle">Shuffle</string>
     <string name="settings_notification_action_none">None</string>
-    <string name="notification_action_favorite">Toggle favourite</string>
+    <string name="notification_action_favorite">Toggle favorite</string>
     <string name="notification_action_repeat">Cycle repeat</string>
     <string name="notification_action_shuffle">Toggle shuffle</string>
 </resources>

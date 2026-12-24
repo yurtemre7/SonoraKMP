@@ -13,7 +13,6 @@
     <string name="stats_playlists_played">再生したプレイリスト</string>
     <string name="stats_shuffle_sessions">シャッフル再生</string>
     <string name="stats_skips">スキップ</string>
-    <string name="stats_restarts">最初から再生</string>
     <string name="stats_most_active_day">よく聴く曜日</string>
     <string name="stats_first_song">最初の曲</string>
     <string name="stats_first_song_since">%1$sから記録中</string>

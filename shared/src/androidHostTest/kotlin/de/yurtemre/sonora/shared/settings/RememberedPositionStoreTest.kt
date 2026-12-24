@@ -5,6 +5,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -29,8 +30,8 @@ class RememberedPositionStoreTest {
         val blob = InMemoryQueueBlobStore()
         val first = RememberedPositionStore(blob, scope, debounceMs = 1)
         first.load(); first.remember("/a", 20_000); first.remember("/b", 30_000)
-        repeat(50) { if (blob.read() == null) delay(20) }
-        delay(100)
+        // The two may be written one after the other.
+        withTimeout(10_000) { while (blob.read()?.contains("/b") != true) delay(10) }
         val second = RememberedPositionStore(blob, scope, capacity = 2, debounceMs = 60_000)
         second.remember("/c", 40_000) // before load
         second.load()

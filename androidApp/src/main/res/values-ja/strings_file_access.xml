@@ -73,7 +73,6 @@
     <string name="diag_grant_media">書き込みの確認</string>
     <string name="diag_blocked">ブロック：%1$s</string>
     <string name="diag_format_unknown">未検出</string>
-    <string name="batch_tag_access_hint">「すべてのファイルへのアクセス」を許可すると直接編集できます。許可しない場合、Android がファイルごとに承認を求めます。</string>
     <plurals name="batch_tag_skip_unsupported">
         <item quantity="other">%1$d 曲は編集できません：未対応の形式（%2$s）</item>
     </plurals>

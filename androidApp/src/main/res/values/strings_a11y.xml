@@ -13,9 +13,5 @@
     <string name="a11y_state_paused">Paused</string>
     <string name="a11y_action_play">Play</string>
     <string name="a11y_action_pause">Pause</string>
-    <string name="a11y_action_open">Open</string>
     <string name="a11y_action_next">Next track</string>
-    <string name="a11y_seek_position">%1$s of %2$s</string>
-    <string name="a11y_fast_scroller">Fast scroll</string>
-    <string name="a11y_fast_scroller_state">%1$d%%</string>
 </resources>

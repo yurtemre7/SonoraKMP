@@ -157,7 +157,7 @@ keyPassword=...
 | `androidApp/` | Compose UI, Media3 playback service, widget, updater, resources (`values/` English, `values-ja/` Japanese, `values-tr/` Turkish) |
 | `docs/` | [SPEC](docs/SPEC.md), [TASKS](docs/TASKS.md), [DESIGN](docs/DESIGN.md), and the audit of the Flutter app |
 | `site/` | Static landing page, deployed to GitHub Pages |
-| `scripts/strings/` | Generator for the string resources |
+| `scripts/strings/` | Generator of the first string resources, out of date: edit the XML instead ([docs/TRANSLATING.md](docs/TRANSLATING.md)) |
 | `images/` | README screenshots |
 
 Stack: Kotlin 2.4, Jetpack Compose, Material 3 (1.5 expressive APIs),

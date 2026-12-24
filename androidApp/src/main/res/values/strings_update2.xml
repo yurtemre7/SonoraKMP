@@ -13,7 +13,7 @@
     <string name="update2_err_http">The download failed (error %1$d).</string>
     <string name="update2_err_no_asset">This release is missing its checksum file, so it can\'t be verified.</string>
     <string name="update2_err_checksum">The download was corrupted (checksum mismatch) and has been deleted.</string>
-    <string name="update2_err_cancelled">Update cancelled</string>
+    <string name="update2_err_cancelled">Update canceled</string>
     <string name="update2_err_conflict">Couldn\'t install: the update is signed differently from the installed app.</string>
     <string name="update2_err_incompatible">Couldn\'t install: this update isn\'t compatible with your device.</string>
     <string name="update2_err_storage">Couldn\'t install: not enough free storage.</string>

@@ -43,7 +43,6 @@
     <plurals name="fileops_trash_days_left">
         <item quantity="other">残り%1$d日</item>
     </plurals>
-    <string name="fileops_trash_restore">元に戻す</string>
     <string name="fileops_trash_delete_now">今すぐ削除</string>
     <string name="fileops_trash_delete_now_title">完全に削除しますか？</string>
     <string name="fileops_trash_delete_now_body">%1$s はこの端末から削除され、元に戻せません。</string>

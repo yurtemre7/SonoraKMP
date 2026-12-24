@@ -88,7 +88,7 @@ class SidewaysPhoneTest {
 
     private fun assertPlayerControls() {
         assertUsable(R.string.np_previous)
-        assertUsable(R.string.play)
+        assertUsable(R.string.miniplayer_play)
         assertUsable(R.string.np_next)
     }
 

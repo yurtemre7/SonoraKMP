@@ -73,7 +73,6 @@
     <string name="diag_grant_media">a write prompt</string>
     <string name="diag_blocked">blocked: %1$s</string>
     <string name="diag_format_unknown">not detected</string>
-    <string name="batch_tag_access_hint">Allow All files access to edit them directly, or Android asks you to approve each file.</string>
     <plurals name="batch_tag_skip_unsupported">
         <item quantity="one">%1$d song can’t be edited: format not supported (%2$s)</item>
         <item quantity="other">%1$d songs can’t be edited: format not supported (%2$s)</item>

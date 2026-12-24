@@ -93,8 +93,8 @@
     <string name="album_batch_cancelling">Stopping after this album…</string>
     <string name="album_batch_report_summary">%1$d of %2$d albums applied</string>
     <plurals name="album_batch_report_not_started">
-        <item quantity="one">Cancelled: %1$d album was not written</item>
-        <item quantity="other">Cancelled: %1$d albums were not written</item>
+        <item quantity="one">Canceled: %1$d album was not written</item>
+        <item quantity="other">Canceled: %1$d albums were not written</item>
     </plurals>
     <string name="album_batch_report_line">%1$d written · %2$d failed · %3$d skipped</string>
     <string name="album_batch_report_cover_failed">Couldn’t download the cover, so nothing of this album was written.</string>

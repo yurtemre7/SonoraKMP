@@ -8,8 +8,6 @@
     <string name="library_unfavorite">Favorilerden çıkar</string>
     <string name="library_snack_play_next">Sıradaki olarak eklendi</string>
     <string name="library_snack_queued">Sıraya eklendi</string>
-    <string name="library_albums_header">Tüm albümler</string>
-    <string name="library_artists_header">Tüm sanatçılar</string>
     <string name="library_playlists_header">Çalma listelerin</string>
     <string name="library_albums_empty">Henüz albüm yok</string>
     <string name="library_albums_no_match">Eşleşen albüm yok</string>
@@ -29,11 +27,6 @@
     <string name="library_import_no_matches">Bu dosyadaki şarkıların hiçbiri kitaplığınla eşleşmedi</string>
     <string name="library_import_wrong_type">.m3u veya .m3u8 dosyası seç</string>
     <string name="library_imported_from_m3u">M3U\'dan içe aktarıldı</string>
-    <string name="library_playlist_name">Ad</string>
-    <string name="library_description">Açıklama</string>
-    <string name="library_create">Oluştur</string>
-    <string name="library_save">Kaydet</string>
-    <string name="library_cancel">Vazgeç</string>
     <string name="library_rename">Yeniden adlandır</string>
     <string name="library_edit_description">Açıklamayı düzenle</string>
     <string name="library_change_cover">Kapağı değiştir</string>

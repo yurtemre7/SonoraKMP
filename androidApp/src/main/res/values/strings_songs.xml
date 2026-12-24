@@ -1,7 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="songs_header">All songs</string>
-    <string name="songs_shuffle_all">Shuffle all</string>
     <string name="songs_empty_title">No songs yet</string>
     <string name="songs_empty_subtitle">Add music files to your music folder, then rescan.</string>
     <string name="songs_rescan">Rescan</string>
@@ -11,15 +9,13 @@
     <string name="songs_add_to_queue">Add to queue</string>
     <string name="songs_favorite">Add to favorites</string>
     <string name="songs_unfavorite">Remove from favorites</string>
-    <string name="songs_snack_play_next">Playing next</string>
-    <string name="songs_snack_queued">Added to queue</string>
     <plurals name="songs_listens_count">
         <item quantity="one">%1$d play</item>
         <item quantity="other">%1$d plays</item>
     </plurals>
     <plurals name="songs_sync_done">
-        <item quantity="one">Synced %1$d song in %2$d ms</item>
-        <item quantity="other">Synced %1$d songs in %2$d ms</item>
+        <item quantity="one">Synced %1$d song in %2$.1f s</item>
+        <item quantity="other">Synced %1$d songs in %2$.1f s</item>
     </plurals>
     <string name="songs_sync_folder_missing">Music folder not found. Your library was kept.</string>
     <string name="songs_sync_failed">Sync failed. Your library was kept.</string>

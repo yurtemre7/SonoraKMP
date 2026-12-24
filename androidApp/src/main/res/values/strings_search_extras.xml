@@ -3,7 +3,7 @@
     <string name="search_recent_title">Recent searches</string>
     <string name="search_recent_clear">Clear</string>
     <string name="search_recent_remove">Remove recent search</string>
-    <string name="search_filter_favorites">Favourites</string>
+    <string name="search_filter_favorites">Favorites</string>
     <string name="search_filter_lossless">Lossless</string>
     <string name="search_filter_has_lyrics">Has lyrics</string>
     <string name="search_filter_never_played">Never played</string>

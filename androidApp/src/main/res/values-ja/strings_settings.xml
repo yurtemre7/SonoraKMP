@@ -4,7 +4,6 @@
     <string name="settings_section_general">一般</string>
     <string name="settings_section_data">データ</string>
     <string name="settings_section_about">このアプリについて</string>
-    <string name="settings_section_developer">開発者向けツール</string>
     <string name="settings_library_no_folder">音楽フォルダが未設定です</string>
     <plurals name="settings_library_song_count">
         <item quantity="other">ライブラリに%1$d曲</item>
@@ -109,7 +108,6 @@
     <string name="settings_local_artist_images_subtitle">音楽フォルダ内の artist.jpg などの画像を使います</string>
     <string name="settings_visualizer">ビジュアライザー</string>
     <string name="settings_visualizer_subtitle">再生中の音楽からスペクトラムを表示します。マイクは使いません。次の曲から反映されます。</string>
-    <string name="settings_section_personal">パーソナライズ</string>
     <string name="settings_name">あなたの名前</string>
     <string name="settings_name_dialog_title">お名前を教えてください</string>
 

@@ -23,10 +23,10 @@
     <!-- "Why this?": short reasons a song was picked for the weekly mix, computed from local play stats only. -->
     <string name="why_this_title">Why this?</string>
     <plurals name="why_this_fav_not_played">
-        <item quantity="one">Favourite, not played for %1$d month</item>
-        <item quantity="other">Favourite, not played for %1$d months</item>
+        <item quantity="one">Favorite, not played for %1$d month</item>
+        <item quantity="other">Favorite, not played for %1$d months</item>
     </plurals>
-    <string name="why_this_fav_never">Favourite you haven\'t played yet</string>
+    <string name="why_this_fav_never">Favorite you haven\'t played yet</string>
     <string name="why_this_slot_morning">You often play this in the morning</string>
     <string name="why_this_slot_afternoon">You often play this in the afternoon</string>
     <string name="why_this_slot_evening">You often play this in the evening</string>
