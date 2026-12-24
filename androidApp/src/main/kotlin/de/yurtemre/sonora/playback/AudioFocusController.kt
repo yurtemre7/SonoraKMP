@@ -21,6 +21,9 @@ import kotlinx.coroutines.launch
 /**
  * PLAY-17. `pause_on_duck=false` → Media3 handles focus (system ducks). `true` → custom focus with
  * willPauseWhenDucked: pause on any transient loss/duck, resume on gain if we paused; permanent loss pauses.
+ *
+ * While the wake-up alarm rings ([setAlarm]) the player plays as an alarm, with custom focus whatever the setting: it
+ * plays without focus too (during a call the system refuses it), and what played before goes on afterwards.
  */
 @OptIn(UnstableApi::class)
 class AudioFocusController(
@@ -38,7 +41,9 @@ class AudioFocusController(
     private val onPermanentLoss: () -> Unit = {},
 ) {
     private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-    private val attrs = AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build()
+    private val attrs get() = if (alarm) ALARM else MEDIA
+    private var alarm = false
+    private var pauseOnDuck: Boolean? = null
     private var custom = false
     private var request: AudioFocusRequestCompat? = null
     internal var hasFocus = false
@@ -59,6 +64,7 @@ class AudioFocusController(
                 }
             }
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT, AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
+                if (alarm && change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK) return // the system ducks
                 hasFocus = false
                 if (player.isPlaying || player.playWhenReady) {
                     pausedByFocus = true
@@ -98,7 +104,7 @@ class AudioFocusController(
         if (job != null) return
         player.addListener(playerListener)
         job = scope.launch {
-            settings.map { it.pauseOnDuck }.distinctUntilChanged().collect(::setCustom)
+            settings.map { it.pauseOnDuck }.distinctUntilChanged().collect { pauseOnDuck = it; apply() }
         }
     }
 
@@ -108,32 +114,45 @@ class AudioFocusController(
         abandon()
     }
 
-    private fun setCustom(enabled: Boolean) {
-        custom = enabled
-        if (enabled) {
-            player.setAudioAttributes(attrs, false)
-            if (player.playWhenReady && player.playbackState != Player.STATE_IDLE && player.playbackState != Player.STATE_ENDED) {
-                requestFocus()
-            }
-        } else {
-            abandon()
-            player.setAudioAttributes(attrs, true)
+    /** The wake-up alarm starts or stops ringing through the player. */
+    fun setAlarm(enabled: Boolean) {
+        if (alarm == enabled) return
+        alarm = enabled
+        apply()
+    }
+
+    private fun apply() {
+        custom = alarm || pauseOnDuck == true
+        abandon() // a request carries its attributes
+        player.setAudioAttributes(attrs, !custom)
+        if (custom && player.playWhenReady && player.playbackState != Player.STATE_IDLE && player.playbackState != Player.STATE_ENDED) {
+            requestFocus()
         }
     }
 
     private fun requestFocus() {
         if (hasFocus) return
-        val req = request ?: AudioFocusRequestCompat.Builder(AudioManagerCompat.AUDIOFOCUS_GAIN)
+        val req = request ?: AudioFocusRequestCompat.Builder(
+            if (alarm) AudioManagerCompat.AUDIOFOCUS_GAIN_TRANSIENT else AudioManagerCompat.AUDIOFOCUS_GAIN,
+        )
             .setAudioAttributes(attrs)
-            .setWillPauseWhenDucked(true)
+            .setWillPauseWhenDucked(!alarm)
             .setOnAudioFocusChangeListener(focusListener)
             .build().also { request = it }
         hasFocus = AudioManagerCompat.requestAudioFocus(audioManager, req) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
-        if (!hasFocus) pause()
+        if (!hasFocus && !alarm) pause()
     }
 
     private fun abandon() {
         request?.let { AudioManagerCompat.abandonAudioFocusRequest(audioManager, it) }
         request = null; hasFocus = false; pausedByFocus = false
+    }
+
+    private companion object {
+        val MEDIA: AudioAttributes = attributes(C.USAGE_MEDIA)
+        val ALARM: AudioAttributes = attributes(C.USAGE_ALARM)
+
+        fun attributes(usage: Int): AudioAttributes =
+            AudioAttributes.Builder().setUsage(usage).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build()
     }
 }

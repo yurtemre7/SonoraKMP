@@ -204,6 +204,7 @@ class CrossfadeController(
         val player = PlayerFactory.create(context, handleAudioFocus = false, chain = chain)
         val session = primary.audioSessionId
         if (session != C.AUDIO_SESSION_ID_UNSET) player.setAudioSessionId(session)
+        player.setAudioAttributes(primary.audioAttributes, false) // an alarm stays an alarm to the last note
         player.playbackParameters = primary.playbackParameters
         player.addListener(tailListener)
         player.setMediaItem(tailItem)

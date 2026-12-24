@@ -99,9 +99,9 @@ songs in Folders (`MANAGE_EXTERNAL_STORAGE`, shown as **All files access**, on A
 SonoraKMP never changes a file unless you ask, and everything else works without it), notifications for playback controls,
 the internet for update checks and the optional online features (see Privacy), the camera only while the QR scanner
 for Jam and Device sync is open (never to take or save photos; you can type the code instead), Bluetooth devices (Android 12 and newer, only when you tap **Show Bluetooth details**, with an explanation first; it shows what a connected Bluetooth output reports and nothing else), an optional battery
-optimisation exemption (Settings → Playback → Keep playback alive), optional boot-complete and full-screen
-notification access for the wake-up alarm (so it survives a reboot and can show over the lock screen; no exact-alarm
-permission), and (only when you update) permission to hand the download to Android's installer. **Jam**, **Device sync** and mixtapes talk to other phones on your Wi-Fi (an optional "Find nearby devices in the background" switch, on by default, only searches while the app is open), so on Android 17 and
+optimisation exemption (Settings → Playback → Keep playback alive), exact alarms, boot-complete
+and optional full-screen notification access for the wake-up alarm (so it rings on time, survives a reboot and can show
+over the lock screen), and (only when you update) permission to hand the download to Android's installer. **Jam**, **Device sync** and mixtapes talk to other phones on your Wi-Fi (an optional "Find nearby devices in the background" switch, on by default, only searches while the app is open), so on Android 17 and
 later they ask for **local network access** before they start (Wi-Fi multicast is used for discovery on every
 version). Without it neither feature runs; music playback is unaffected. Nothing leaves your Wi-Fi. The full list is
 in *Settings → Privacy and data*.
