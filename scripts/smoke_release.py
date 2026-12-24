@@ -161,7 +161,10 @@ def main():
             png.write(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True).stdout)
         with open(os.path.join(OUT, "screen.xml"), "w") as xml:
             xml.write(adb("exec-out", "cat", "/sdcard/smoke.xml", check=False))
-        print(crash() or "", file=sys.stderr)
+        shown = [node.get("text") or node.get("content-desc") for node in nodes()]
+        print("On the screen:", " | ".join(text for text in shown if text), flush=True)
+        warnings = adb("logcat", "-d", "*:W", check=False).splitlines()
+        print(*warnings[-40:], crash() or "", sep="\n", flush=True)
         sys.exit(f"::error::Release smoke test: {error}")
     print("The release build starts, scans, plays and reopens.")
 
