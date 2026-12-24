@@ -15,4 +15,6 @@
     <string name="qrjoin_wrong_jam">このQRコードはJam用で、デバイス同期用ではありません。</string>
     <string name="qrjoin_wrong_sync">このQRコードはデバイス同期用で、Jam用ではありません。</string>
     <string name="qrjoin_preview_desc">QRコードをスキャンするカメラ画面</string>
+    <string name="settings_perm_camera_title">カメラ</string>
+    <string name="settings_perm_camera_body">任意です。Jamとデバイス同期のQRコードスキャナーを開いている間だけ、参加コードの読み取りに使います。写真を撮影したり保存したりすることはありません。代わりに6桁のコードを入力することもできます。</string>
 </resources>

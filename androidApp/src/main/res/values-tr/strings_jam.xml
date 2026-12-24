@@ -26,7 +26,7 @@
     <string name="jam_join">Jam\'e katıl</string>
     <string name="jam_join_body">Aynı Wi-Fi\'daki bir Jam\'e eşlik et</string>
     <string name="jam_open">Jam\'i aç</string>
-    <string name="jam_how_it_works">Şarkılar her telefonun kendi kitaplığından çalar; yani akış yok, internet gerekmez. 8 telefona kadar katılabilir.</string>
+    <string name="jam_how_it_works">Her telefon şarkıları kendi kitaplığından çalar, bu yüzden internet gerekmez. Ev sahibi, misafirlerin eksik şarkıları Wi-Fi üzerinden almasına da izin verebilir. 8 telefona kadar katılabilir.</string>
     <string name="settings_jam_warm_discovery">Yakındaki cihazları arka planda ara</string>
     <string name="settings_jam_warm_discovery_subtitle">SonoraKMP açıkken Wi-Fi\'ındaki Jam\'leri ve Cihaz eşitleme gönderenlerini arar; böylece Jam\'i ya da Cihaz eşitleme\'yi açtığın anda liste hazır olur. Yalnızca arar ve daha önce eşitlediğin cihazların yanıt verip vermediğine bakar; hiçbir şey göndermez, hiçbir şeyi kendiliğinden kabul etmez. Biraz pil harcar. Yerel ağ erişimi gerekir; bu ayar bunu asla istemez.</string>
     <string name="settings_perm_jam_title">Jam ve yerel ağ</string>

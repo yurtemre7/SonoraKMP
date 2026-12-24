@@ -57,6 +57,7 @@ jobs:
       - uses: actions/checkout@v7
       - run: ./scripts/check_product_name.sh
       - run: ./scripts/check_hardcoded_strings.sh
+      - run: ./scripts/check_release_workflows.sh
 
   # Lint and assemble are separate jobs so they run in parallel: stacked in one job they were
   # the critical path of every run. All Gradle jobs restore one shared cache (the dependency

@@ -1,11 +1,15 @@
 package de.yurtemre.sonora.playback
 
 import android.app.Application
+import android.content.ContextWrapper
 import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageInfo
 import android.os.Bundle
 import android.os.Looper
 import android.view.KeyEvent
 import androidx.media3.common.C as Media3
+import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.MediaLibraryService.MediaLibrarySession
@@ -50,6 +54,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ServiceController
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowBinder
 import de.yurtemre.sonora.playback.SessionCommands as C
 
 /** The real service with the real player and real (silent) files, driven the way the app drives it: through a controller. */
@@ -64,7 +69,10 @@ class PlaybackServiceTest {
     private val saved get() = runBlocking { get<PlaybackStateStore>(PlaybackStateStore::class.java).load() }
     private val extras get() = C.fromBundle(controller.sessionExtras)
 
+    private val others = mutableListOf<MediaController>()
+
     @After fun tearDown() {
+        others.forEach { it.release() }
         if (::controller.isInitialized) controller.release()
         if (::service.isInitialized) runCatching { service.destroy() }
         stopKoin()
@@ -423,6 +431,105 @@ class PlaybackServiceTest {
         assertTrue(controller.playWhenReady)
     }
 
+    // ---- other apps ----
+
+    /** A controller of another installed app that holds no permission. */
+    private fun otherApp(): MediaController {
+        val name = "com.example.other"
+        shadowOf(app.packageManager).installPackage(
+            PackageInfo().apply { packageName = name; applicationInfo = ApplicationInfo().apply { packageName = name; uid = OTHER_UID } },
+        )
+        val context = object : ContextWrapper(app) {
+            override fun getPackageName() = name
+            override fun getApplicationContext() = this
+        }
+        ShadowBinder.setCallingUid(OTHER_UID)
+        try {
+            val future = MediaController.Builder(context, checkNotNull(session()).token).buildAsync()
+            waitFor("the other app") { future.isDone }
+            return future.get().also { others += it }
+        } finally {
+            ShadowBinder.reset()
+        }
+    }
+
+    private fun loaded() = List(controller.mediaItemCount) { controller.getMediaItemAt(it).mediaId }
+
+    @Test fun anotherAppCanPlayPauseSeekAndSkip() {
+        start()
+        play(1, 2)
+        val other = otherApp()
+        other.pause()
+        waitFor("paused") { !controller.playWhenReady }
+        other.seekTo(30_000)
+        waitFor("the seek") { controller.currentPosition >= 30_000 }
+        other.play()
+        waitFor("playing") { controller.isPlaying }
+        other.seekToNext()
+        waitFor("the next song") { current() == 2L }
+    }
+
+    @Test fun anotherAppCannotChangeWhatPlays() {
+        start()
+        play(1, 2)
+        val before = loaded()
+        val other = otherApp()
+        assertFalse(other.isCommandAvailable(Player.COMMAND_SET_MEDIA_ITEM))
+        assertFalse(other.isCommandAvailable(Player.COMMAND_CHANGE_MEDIA_ITEMS))
+        assertFalse(other.isCommandAvailable(Player.COMMAND_SET_VOLUME))
+        assertFalse(other.isSessionCommandAvailable(C.command(C.SET_QUEUE)))
+        other.setMediaItem(MediaItem.fromUri("https://other.invalid/a.mp3"))
+        other.clearMediaItems()
+        settle()
+        assertEquals(before, loaded())
+    }
+
+    @Test fun anotherAppGetsNoMoreAfterAJam() {
+        start()
+        play(1, 2)
+        val other = otherApp()
+        val own = C.encodeQueue(queue)
+        send(C.SET_MIRROR) { putLongArray(C.ARG_IDS, longArrayOf(3, 4)); putBoolean(C.ARG_PLAY, true) }
+        waitFor("no seeking in a Jam") { !other.isCommandAvailable(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM) }
+        assertTrue(other.isCommandAvailable(Player.COMMAND_PLAY_PAUSE))
+        send(C.END_MIRROR) { putString(C.ARG_QUEUE_JSON, own) }
+        waitFor("seeking again") { other.isCommandAvailable(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM) }
+        assertFalse(other.isCommandAvailable(Player.COMMAND_SET_MEDIA_ITEM))
+        assertFalse(other.isCommandAvailable(Player.COMMAND_CHANGE_MEDIA_ITEMS))
+    }
+
+    /** Apps with notification access count as trusted and have every player command. */
+    @Test fun noControllerCanLoadItsOwnAddress() {
+        start()
+        play(1, 2)
+        val before = loaded()
+        controller.setMediaItem(MediaItem.fromUri("https://other.invalid/a.mp3"))
+        controller.addMediaItem(MediaItem.fromUri("file:///sdcard/DCIM/a.jpg"))
+        settle()
+        val inPlayer = checkNotNull(session()).player.let { p -> List(p.mediaItemCount) { p.getMediaItemAt(it).mediaId } }
+        assertEquals(before, inPlayer)
+    }
+
+    /** Any app can start the service with the intent of a notification button. */
+    private fun notificationButton(command: String, extras: Bundle = Bundle()) {
+        val intent = Intent("androidx.media3.session.CUSTOM_NOTIFICATION_ACTION")
+            .setClass(app, SonoraPlaybackService::class.java)
+            .putExtra("androidx.media3.session.EXTRAS_KEY_CUSTOM_NOTIFICATION_ACTION", command)
+            .putExtra("androidx.media3.session.EXTRAS_KEY_CUSTOM_NOTIFICATION_ACTION_EXTRAS", extras)
+        service.get().onStartCommand(intent, 0, 1)
+        settle()
+    }
+
+    @Test fun aNotificationButtonIntentOnlyDoesWhatTheButtonsDo() {
+        start()
+        play(1, 2)
+        notificationButton(C.SET_QUEUE, Bundle().apply { putLongArray(C.ARG_IDS, longArrayOf(3)) })
+        assertEquals(listOf(1L, 2L), ids())
+        notificationButton(C.TOGGLE_FAVORITE)
+        val favorites = get<FavoritesRepository>(FavoritesRepository::class.java)
+        waitFor("the favorite") { runBlocking { favorites.favoriteSongs.first() }.keys == setOf(1L) }
+    }
+
     // ---- Jam guest ----
 
     @Test fun aJamNeverTouchesTheGuestsOwnSession() {
@@ -481,5 +588,8 @@ class PlaybackServiceTest {
         assertEquals(Player.REPEAT_MODE_OFF, controller.repeatMode)
     }
 
-    private companion object { const val SONG_MS = 2 * 60 * 60 * 1000 }
+    private companion object {
+        const val SONG_MS = 2 * 60 * 60 * 1000
+        const val OTHER_UID = 12_345
+    }
 }

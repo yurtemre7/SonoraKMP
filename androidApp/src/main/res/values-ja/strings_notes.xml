@@ -3,8 +3,8 @@
     <string name="notes_group">ライナーノーツ</string>
     <string name="notes_add_here">ここにメモを追加</string>
     <string name="notes_add_at">時刻を指定して追加</string>
-    <string name="notes_hint_empty">この曲の特定の瞬間に付ける非公開メモです。再生して現在位置に追加するか、時刻を入力してください。メモはこの端末にだけ保存されます。</string>
-    <string name="notes_hint_private">メモは非公開で、この端末にだけ保存されます。バックアップには含まれません。</string>
+    <string name="notes_hint_empty">この曲の特定の瞬間に付ける非公開メモです。再生して現在位置に追加するか、時刻を入力してください。端末の外に出るのは、自分で書き出したバックアップとデバイス同期のときだけです。</string>
+    <string name="notes_hint_private">メモは非公開です。端末の外に出るのは、自分で書き出したバックアップとデバイス同期のときだけです。</string>
     <string name="notes_dialog_new">新しいライナーノーツ</string>
     <string name="notes_dialog_edit">ライナーノーツを編集</string>
     <string name="notes_field_time">時刻（m:ss）</string>

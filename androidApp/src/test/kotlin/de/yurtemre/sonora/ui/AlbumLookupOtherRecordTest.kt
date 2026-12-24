@@ -70,17 +70,17 @@ class AlbumLookupOtherRecordTest {
 
     private fun text(id: Int, vararg args: Any) = app.getString(id, *args)
 
-    private fun showReview(row: AlbumReview) {
+    /** The row shows before its songs are compared (in the background); [quality] is what the comparison says. */
+    private fun showReview(row: AlbumReview, quality: Int) {
         if (!WorkManager.isInitialized()) WorkManager.initialize(app, Configuration.Builder().build())
         startTestKoin(app, songs = songs)
         GlobalContext.get().get<AlbumReviewStore>().apply { clear(); put(row) }
         compose.setContent { SonoraTheme { AlbumLookupReviewRoute(onBack = {}) } }
-        compose.waitUntilAtLeastOneExists(hasTestTag("album_batch_row"), 5_000)
+        compose.waitUntilAtLeastOneExists(hasText(text(quality)), 5_000)
     }
 
     @Test fun aSavedWrongMatchCanOnlyBeSkippedOrLookedUpAgain() {
-        showReview(row("Don't Let Go", "Photograph"))
-        compose.onNodeWithText(text(R.string.album_lookup_quality_other)).assertExists()
+        showReview(row("Don't Let Go", "Photograph"), R.string.album_lookup_quality_other)
         compose.onNodeWithText(text(R.string.album_lookup_titles_differ)).assertExists()
         compose.onNodeWithText(text(R.string.album_lookup_quality_strong)).assertDoesNotExist()
         compose.onNodeWithTag("album_batch_apply").assertDoesNotExist()
@@ -91,8 +91,7 @@ class AlbumLookupOtherRecordTest {
     }
 
     @Test fun aSavedRightMatchStaysOneTapAway() {
-        showReview(row("My name is Jonas", "No One Else"))
-        compose.onNodeWithText(text(R.string.album_lookup_quality_strong)).assertExists()
+        showReview(row("My name is Jonas", "No One Else"), R.string.album_lookup_quality_strong)
         compose.onNodeWithTag("album_batch_apply").assertIsEnabled()
         compose.onNodeWithTag("album_batch_select").performClick()
         compose.onNodeWithTag("album_batch_select_strong").assertIsEnabled()

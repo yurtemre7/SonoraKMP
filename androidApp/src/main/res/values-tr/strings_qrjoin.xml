@@ -15,4 +15,6 @@
     <string name="qrjoin_wrong_jam">Bu QR kodu bir Jam içindir, cihaz eşitleme için değil.</string>
     <string name="qrjoin_wrong_sync">Bu QR kodu cihaz eşitleme içindir, Jam için değil.</string>
     <string name="qrjoin_preview_desc">QR kodu taramak için kamera görüntüsü</string>
+    <string name="settings_perm_camera_title">Kamera</string>
+    <string name="settings_perm_camera_body">İsteğe bağlı. Yalnızca Jam ve Cihaz eşitleme için QR tarayıcısı açıkken, katılma kodunu okumak için kullanılır. SonoraKMP asla fotoğraf çekmez veya kaydetmez. Bunun yerine 6 haneli kodu yazabilirsin.</string>
 </resources>
