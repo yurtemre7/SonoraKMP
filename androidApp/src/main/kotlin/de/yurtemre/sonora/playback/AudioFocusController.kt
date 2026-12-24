@@ -96,6 +96,8 @@ class AudioFocusController(
             if (!custom) return
             if (playbackState == Player.STATE_ENDED || playbackState == Player.STATE_IDLE) {
                 abandon()
+            } else if (player.playWhenReady) {
+                requestFocus() // "play" stays on when a queue ends: the next song starts without a change of it
             }
         }
     }

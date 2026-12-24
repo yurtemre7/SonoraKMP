@@ -16,6 +16,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import de.yurtemre.sonora.alarm.AlarmRingActivity
+import de.yurtemre.sonora.alarm.AlarmRingState
 import de.yurtemre.sonora.devicesync.DEVICE_SYNC_WARMUP_DELAY_MS
 import de.yurtemre.sonora.devicesync.DeviceSyncDiscoveryHub
 import de.yurtemre.sonora.devicesync.runDiscoveryWarmup
@@ -46,6 +48,7 @@ import de.yurtemre.sonora.ui.theme.SonoraTheme
 import de.yurtemre.sonora.ui.theme.ThemeColorSourceUi
 import de.yurtemre.sonora.ui.theme.ThemeModeUi
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import org.koin.android.ext.android.get
 import org.koin.android.ext.android.inject
@@ -87,6 +90,12 @@ class MainActivity : AppCompatActivity() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 quietScan.start()
+                // Without the notification permission, a ringing alarm has no other Snooze and Dismiss.
+                launch {
+                    AlarmRingState.ringing.map { it?.alarmId }.distinctUntilChanged().filterNotNull().collect {
+                        startActivity(Intent(this@MainActivity, AlarmRingActivity::class.java))
+                    }
+                }
                 launch {
                     runJamWarmup(
                         enabled = settingsRepository.settings.map { it.jamWarmDiscovery },

@@ -6,6 +6,8 @@ import android.media.AudioManager
 import android.os.Looper
 import androidx.annotation.OptIn as AndroidOptIn
 import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.test.core.app.ApplicationProvider
@@ -108,6 +110,22 @@ class AudioFocusControllerTest {
         assertFalse(controller.hasFocus)
         assertEquals(1, permanentLosses)
 
+        controller.stop()
+    }
+
+    /** P-12: the queue ended with "play" still on, then the next song was tapped. */
+    @Test fun musicAfterTheEndOfAQueueAsksForFocusAgain() {
+        val controller = alarmController(pauseOnDuck = true)
+        exo.play()
+        idle()
+        assertTrue(controller.hasFocus)
+        exo.prepare() // nothing left to play
+        idle()
+        assertEquals(Player.STATE_ENDED, exo.playbackState)
+        assertFalse(controller.hasFocus)
+        exo.setMediaItem(MediaItem.fromUri("file:///sdcard/next.mp3"))
+        idle()
+        assertTrue(controller.hasFocus)
         controller.stop()
     }
 

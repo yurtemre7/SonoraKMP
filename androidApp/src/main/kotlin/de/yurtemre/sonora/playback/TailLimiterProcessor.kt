@@ -7,12 +7,14 @@ import androidx.media3.common.audio.AudioProcessor.UnhandledAudioFormatException
 import androidx.media3.common.audio.BaseAudioProcessor
 import androidx.media3.common.util.UnstableApi
 import de.yurtemre.sonora.shared.audio.GainMath
+import de.yurtemre.sonora.shared.model.CrossfeedStrength
 import java.nio.ByteBuffer
 
 /**
  * Tail soft-knee peak limiter registered after [CrossfeedProcessor] and before [SpectrumTapProcessor].
  *
- * Accepts `PCM_FLOAT` only; `PCM_16BIT` cannot carry > 0 dBFS headroom between stages (upstream processors already
+ * Accepts `PCM_FLOAT` only, which is what the chain runs on ([AudioChain.forSink]);
+ * `PCM_16BIT` cannot carry > 0 dBFS headroom between stages (upstream processors already
  * protect their own 16-bit quantization), so returning [AudioFormat.NOT_SET] for `PCM_16BIT` avoids waveshaping
  * neutral 16-bit audio or double-limiting already-limited samples.
  *
@@ -51,5 +53,15 @@ class TailLimiterProcessor(
         // A trailing partial sample cannot occur for whole-frame sink input; pass any remainder through unchanged.
         if (inputBuffer.hasRemaining()) out.put(inputBuffer)
         out.flip()
+    }
+
+    companion object {
+        /** Limits only while one of the stages before it can push a song above full scale; a cut needs no limiter. */
+        fun after(gains: GainSchedule, eq: ParametricEqProcessor?, crossfeed: CrossfeedProcessor?) = TailLimiterProcessor(
+            shouldLimit = {
+                gains.processor.gain > 1f || eq?.canBoost == true ||
+                    (crossfeed != null && crossfeed.strength != CrossfeedStrength.Off)
+            },
+        )
     }
 }

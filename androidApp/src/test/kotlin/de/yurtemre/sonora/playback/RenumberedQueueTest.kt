@@ -4,6 +4,9 @@ import android.app.Application
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import de.yurtemre.sonora.shared.model.QueueState
+import de.yurtemre.sonora.shared.model.ReplayGainInfo
+import de.yurtemre.sonora.shared.model.ReplayGainMode
+import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.shared.queue.currentEntry
 import de.yurtemre.sonora.shared.queue.load
 import de.yurtemre.sonora.testing.testSong
@@ -11,6 +14,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -24,10 +28,11 @@ import java.time.Duration
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class)
 class RenumberedQueueTest {
+    private val library = HashMap<Long, Song>()
     private val exo = PlayerFactory.create(ApplicationProvider.getApplicationContext<Application>(), chain = AudioChain())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val queue = QueueController(
-        SonoraForwardingPlayer(exo, scope), scope, songs = { ids -> ids.associateWith { testSong(it, "s$it") } },
+        SonoraForwardingPlayer(exo, scope), scope, songs = { ids -> ids.associateWith { library[it] ?: testSong(it, "s$it") } },
     )
     private val shifted = mapOf(1L to 2L, 2L to 3L, 3L to 1L)
 
@@ -60,5 +65,33 @@ class RenumberedQueueTest {
         assertEquals(listOf(2L, 3L, 1L), queue.latestState.entries.map { it.songId })
         runUntil { exo.mediaItemCount == 3 }
         assertEquals(listOf(2L, 3L, 1L), queue.state.value.entries.map { it.songId })
+    }
+
+    private fun changeLibrary(vararg songs: Song) {
+        songs.forEach { library[it.id] = it }
+        scope.launch { queue.onLibraryChanged((1L..3L).associateWith { library[it] ?: testSong(it, "s$it") }) }
+    }
+
+    @Test fun aNewLoudnessIsHeardInTheSongThatPlays() {
+        queue.gains = GainSchedule()
+        queue.replayGainMode = ReplayGainMode.Track
+        queue.setQueue(QueueState().load(listOf(1L, 2L, 3L), 1L), playWhenReady = false)
+        runUntil { exo.mediaItemCount == 3 }
+        val quieter = ReplayGainInfo(trackGain = -6.0)
+        changeLibrary(testSong(1, "s1").copy(replayGain = quieter), testSong(3, "s3").copy(replayGain = quieter))
+        runUntil { queue.gainFor(exo.getMediaItemAt(2)).linear < 1f }
+        assertEquals(0.501f, queue.gains!!.processor.gain, 0.001f)
+        assertEquals(listOf(0.501f, 1f, 0.501f), List(3) { queue.gainFor(exo.getMediaItemAt(it)).linear }.map { Math.round(it * 1000) / 1000f })
+    }
+
+    /** The new list can arrive before the news that ids changed: song 1 must not become the song that has its id now. */
+    @Test fun anIdThatWentToAnotherSongIsNotTakenForAnEdit() {
+        queue.setQueue(QueueState().load(listOf(1L), 1L), playWhenReady = false)
+        runUntil { exo.mediaItemCount == 1 }
+        changeLibrary(testSong(1, "s3").copy(filePath = "/music/3.mp3"), testSong(2, "s1").copy(filePath = "/music/1.mp3"))
+        repeat(20) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(20)); Thread.sleep(5) }
+        assertEquals("s1", exo.currentMediaItem?.mediaMetadata?.title)
+        queue.onSongIdsChanged(shifted)
+        assertEquals("s1", queue.cachedSong(2)?.title)
     }
 }

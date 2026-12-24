@@ -12,6 +12,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import kotlin.math.PI
+import kotlin.math.sin
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = android.app.Application::class)
@@ -72,6 +74,40 @@ class CrossfeedProcessorTest {
         while (out.remaining() >= 8) { lastL = out.float; lastR = out.float }
         assertTrue("right=$lastR", lastR > 0.2f)
         assertTrue("left=$lastL", lastL in 0.5f..1f)
+    }
+
+    /** Bass on one side only, cut in the middle of a wave. */
+    private val bass = FloatArray(4800) { if (it % 2 == 0) (0.5 * sin(2 * PI * 55 * (it / 2) / 48_000)).toFloat() else 0f }
+
+    private fun CrossfeedProcessor.play(input: FloatArray): List<Float> {
+        queueInput(floats(*input))
+        val out = output.order(ByteOrder.nativeOrder())
+        return List(out.remaining() / 4) { out.float }
+    }
+
+    @Test
+    fun aGaplessTrackChangeIsNotHeard() {
+        val whole = configured(CrossfeedStrength.Medium, 2, C.ENCODING_PCM_FLOAT).play(bass)
+        val p = configured(CrossfeedStrength.Medium, 2, C.ENCODING_PCM_FLOAT)
+        val first = p.play(bass.copyOfRange(0, 2000))
+        p.configure(AudioFormat(48_000, 2, C.ENCODING_PCM_FLOAT)) // the sink's order for the next song
+        p.queueEndOfStream()
+        p.flush()
+        assertEquals(whole, first + p.play(bass.copyOfRange(2000, bass.size)))
+    }
+
+    @Test
+    fun aSeekOrAnotherSampleRateStartsClean() {
+        val seek = configured(CrossfeedStrength.Medium, 2, C.ENCODING_PCM_FLOAT)
+        seek.play(bass.copyOfRange(0, 2000))
+        seek.flush()
+        assertTrue(seek.play(FloatArray(200)).all { it == 0f })
+        val other = configured(CrossfeedStrength.Medium, 2, C.ENCODING_PCM_FLOAT)
+        other.play(bass.copyOfRange(0, 2000))
+        other.configure(AudioFormat(44_100, 2, C.ENCODING_PCM_FLOAT))
+        other.queueEndOfStream()
+        other.flush()
+        assertTrue(other.play(FloatArray(200)).all { it == 0f })
     }
 
     @Test

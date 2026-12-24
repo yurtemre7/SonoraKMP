@@ -148,6 +148,7 @@ object SettingsKeys {
     val LAST_PLAYED_ORIGINAL_QUEUE_IDS = stringPreferencesKey("last_played_original_queue_ids")
     val LAST_PLAYED_POSITION_MS = longPreferencesKey("last_played_position_ms")
     val LAST_PLAYED_IS_SHUFFLED = booleanPreferencesKey("last_played_is_shuffled")
+    val LAST_PLAYED_INDEX = intPreferencesKey("last_played_index")
 
     /** JSON `{weekStartMs, songPaths[]}` — accessed via WeeklyMixStore. */
     val WEEKLY_MIX = stringPreferencesKey("weekly_mix")

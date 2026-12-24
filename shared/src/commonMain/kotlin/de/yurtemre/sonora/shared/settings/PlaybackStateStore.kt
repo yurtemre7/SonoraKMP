@@ -22,6 +22,9 @@ data class SavedPlaybackState(
     val originalQueueIds: List<Long>,
     val positionMs: Long,
     val isShuffled: Boolean,
+    /** Place of [songId] in [queueIds]; null when an older version saved it. */
+    val currentIndex: Int? = null,
+    val playlistContext: String? = null,
 )
 
 class PlaybackStateStore(
@@ -29,13 +32,18 @@ class PlaybackStateStore(
     private val queueFile: QueueBlobStore = InMemoryQueueBlobStore(),
 ) {
     @Serializable
-    private class QueueFile(val version: Int = 1, val queue: List<Long> = emptyList(), val original: List<Long> = emptyList())
+    private data class QueueFile(
+        val version: Int = 1,
+        val queue: List<Long> = emptyList(),
+        val original: List<Long> = emptyList(),
+        val playlist: String? = null,
+    )
 
     private val lock = Mutex()
     private var migrated = false
 
     /** What is on disk right now (null: unknown / not written), so unchanged saves cost nothing. */
-    private var lastQueue: Pair<List<Long>, List<Long>>? = null
+    private var lastQueue: QueueFile? = null
     private var lastSaved: SavedPlaybackState? = null
 
     /** Returns null when no song id was saved. A missing or corrupt queue file yields empty queue lists. */
@@ -45,13 +53,15 @@ class PlaybackStateStore(
         migrateLocked()
         val p = dataStore.data.first()
         val songId = p[SettingsKeys.LAST_PLAYED_SONG_ID] ?: return null
-        val (queue, original) = readQueueLocked()
+        val file = readQueueLocked()
         return SavedPlaybackState(
             songId = songId,
-            queueIds = queue,
-            originalQueueIds = original,
+            queueIds = file.queue,
+            originalQueueIds = file.original,
             positionMs = p[SettingsKeys.LAST_PLAYED_POSITION_MS] ?: 0L,
             isShuffled = p[SettingsKeys.LAST_PLAYED_IS_SHUFFLED] ?: false,
+            currentIndex = p[SettingsKeys.LAST_PLAYED_INDEX],
+            playlistContext = file.playlist,
         ).also { lastSaved = it }
     }
 
@@ -70,18 +80,17 @@ class PlaybackStateStore(
     private suspend fun saveLocked(state: SavedPlaybackState) {
         migrateLocked()
         if (state == lastSaved) return
-        val queues = state.queueIds to state.originalQueueIds
-        if (queues != lastQueue) {
-            lastQueue = if (tryWrite(QueueFile(queue = state.queueIds, original = state.originalQueueIds))) queues else null
-        }
+        val queues = QueueFile(queue = state.queueIds, original = state.originalQueueIds, playlist = state.playlistContext)
+        if (queues != lastQueue) lastQueue = if (tryWrite(queues)) queues else null
         val prev = lastSaved
         val scalarsChanged = prev == null || prev.songId != state.songId ||
-            prev.positionMs != state.positionMs || prev.isShuffled != state.isShuffled
+            prev.positionMs != state.positionMs || prev.isShuffled != state.isShuffled || prev.currentIndex != state.currentIndex
         if (scalarsChanged) {
             dataStore.edit {
                 it[SettingsKeys.LAST_PLAYED_SONG_ID] = state.songId
                 it[SettingsKeys.LAST_PLAYED_POSITION_MS] = state.positionMs
                 it[SettingsKeys.LAST_PLAYED_IS_SHUFFLED] = state.isShuffled
+                state.currentIndex?.let { i -> it[SettingsKeys.LAST_PLAYED_INDEX] = i } ?: it.remove(SettingsKeys.LAST_PLAYED_INDEX)
             }
         }
         // A failed queue write leaves lastSaved unset so the next save retries it.
@@ -112,6 +121,7 @@ class PlaybackStateStore(
                 it.remove(SettingsKeys.LAST_PLAYED_ORIGINAL_QUEUE_IDS)
                 it.remove(SettingsKeys.LAST_PLAYED_POSITION_MS)
                 it.remove(SettingsKeys.LAST_PLAYED_IS_SHUFFLED)
+                it.remove(SettingsKeys.LAST_PLAYED_INDEX)
             }
             lastQueue = null
             lastSaved = null
@@ -135,10 +145,9 @@ class PlaybackStateStore(
         null // corrupt or unreadable: treated as no queue; the next save rewrites the file
     }
 
-    private suspend fun readQueueLocked(): Pair<List<Long>, List<Long>> {
-        val parsed = tryRead()
-        lastQueue = parsed?.let { it.queue to it.original }
-        return (parsed?.queue ?: emptyList()) to (parsed?.original ?: emptyList())
+    private suspend fun readQueueLocked(): QueueFile {
+        lastQueue = tryRead()
+        return lastQueue ?: QueueFile()
     }
 
     /** One-time move of the queue keys out of the settings DataStore; the old keys go only once the file is safe. */
