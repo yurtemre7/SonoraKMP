@@ -68,6 +68,8 @@ class SidewaysPhoneTest {
         }
         compose.mainClock.autoAdvance = false
         compose.runOnUiThread { change() }
+        // Hands the change to Compose. Without it, the frames below may pass before the screen knows of it.
+        compose.waitForIdle()
         compose.mainClock.advanceTimeBy(3_000)
     }
 
