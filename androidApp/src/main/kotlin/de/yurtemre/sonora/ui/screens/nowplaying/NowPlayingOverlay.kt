@@ -38,6 +38,7 @@ import de.yurtemre.sonora.R
 import de.yurtemre.sonora.playback.api.SleepTimerUiState
 import de.yurtemre.sonora.shared.model.MfxPreset
 import de.yurtemre.sonora.shared.model.Song
+import de.yurtemre.sonora.ui.navigation.SamePlace
 import de.yurtemre.sonora.ui.components.MfxBadge
 import de.yurtemre.sonora.ui.components.SleepTimerBadge
 import de.yurtemre.sonora.ui.components.Visualizer
@@ -89,7 +90,7 @@ fun NowPlayingOverlay(
     onJam: (NavKey) -> Unit = {},
     /** False when Now Playing is one pane of a wider window: the system bar icons then follow the theme, not the cover. */
     fillsWindow: Boolean = true,
-) {
+) = SamePlace { // full screen or a pane: an open view, menu or tag editor stays open
     val playback = koinInject<de.yurtemre.sonora.playback.api.PlaybackConnection>()
     val favorites = koinInject<de.yurtemre.sonora.shared.repo.api.FavoritesRepository>()
     val settings = koinInject<de.yurtemre.sonora.shared.settings.SettingsRepository>()
