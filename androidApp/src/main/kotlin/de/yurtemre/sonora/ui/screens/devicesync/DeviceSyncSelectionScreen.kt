@@ -95,6 +95,7 @@ internal fun DeviceSyncSelectionScreen(
     ) {
         item(key = "from") { SettingsNote(stringResource(R.string.devicesync_from, planning.senderName)) }
         item(key = "destination") { DestinationCard(planning.destination, folderError, onPickFolder) }
+        if (planning.outsideLibrary) item(key = "outside") { SettingsNote(stringResource(R.string.devicesync_outside_library)) }
         if (plan == null || planning.computing) {
             if (!planning.needsDestination) {
                 item(key = "planning") { StatusProgress(stringResource(R.string.devicesync_planning), null) }

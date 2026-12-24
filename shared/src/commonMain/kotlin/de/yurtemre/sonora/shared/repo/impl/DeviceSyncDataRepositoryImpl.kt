@@ -27,9 +27,11 @@ import de.yurtemre.sonora.shared.repo.api.FileStore
 import de.yurtemre.sonora.shared.repo.api.StatsRepository
 import de.yurtemre.sonora.shared.settings.SettingsRepository
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlin.uuid.Uuid
 
@@ -117,11 +119,11 @@ class DeviceSyncDataRepositoryImpl(
         val libraryEmpty = state.library.isEmpty()
         // Empty library: settings only; stats and the ledger wait for a sync that can map songs.
         val source = if (libraryEmpty) BackupDocument(doc.createdAtMs, doc.appVersion, emptyMap(), doc.settings, doc.hasSettings) else doc
-        val idByPath = SongMatcher.match(source.songs.values, state.library).entries
+        val idByPath = SongMatcher.match(source.songs.values, state.library, samePhone = false).entries
             .associate { (ref, id) -> source.songs.getValue(ref).path to id }
         val raw = RestorePlanner.plan(
             source, state, clock.nowMs(), requireMatches = false,
-            lastReceived = readReceived(receivedPath, idByPath, state.library),
+            lastReceived = readReceived(receivedPath, idByPath, state.library), samePhone = false,
         )
         val plan = raw.copy(
             settingWrites = raw.settingWrites.filterKeys { !DeviceSyncSettings.isExcluded(it) },
@@ -150,14 +152,17 @@ class DeviceSyncDataRepositoryImpl(
                 val origins = listOf(senderId) + bundle.origins?.relayed.orEmpty().keys
                 val baselines = origins.filter(::isValidId).distinct().associateWith { readBaseline(it) }
                 val own = deviceId()
-                ledger.update { old ->
-                    val received = old.locatedIn(state.library)
-                        .receive(bundle, senderId, own, localPath, state.library, baselines::get)
-                    val delta = StatsDelta.toSnapshotDelta(received.delta, state.library.associate { it.filePath to it.id })
-                    stats.mergeDelta(delta)
-                    statsSongs = delta.songs.values.count { it.plays > 0 || it.skips > 0 || it.restarts > 0 }
-                    listens = delta.completeListens
-                    received.ledger
+                // Cut off between the two, the next sync would add the same plays again.
+                withContext(NonCancellable) {
+                    ledger.update { old ->
+                        val received = old.locatedIn(state.library)
+                            .receive(bundle, senderId, own, localPath, state.library, baselines::get)
+                        val delta = StatsDelta.toSnapshotDelta(received.delta, state.library.associate { it.filePath to it.id })
+                        stats.mergeDelta(delta)
+                        statsSongs = delta.songs.values.count { it.plays > 0 || it.skips > 0 || it.restarts > 0 }
+                        listens = delta.completeListens
+                        received.ledger
+                    }
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -193,7 +198,7 @@ class DeviceSyncDataRepositoryImpl(
         val doc = runCatching { BackupCodec.parse(files.readText(path)) }.getOrNull() ?: return BackupUserData()
         val known = doc.songs.mapNotNull { (ref, song) -> idByPath[song.path]?.let { ref to it } }.toMap()
         val taken = known.values.toSet()
-        val moved = SongMatcher.match(doc.songs.values.filter { it.id !in known }, library.filter { it.id !in taken })
+        val moved = SongMatcher.match(doc.songs.values.filter { it.id !in known }, library.filter { it.id !in taken }, samePhone = false)
         return doc.userData.remap { ref -> known[ref] ?: moved[ref] }
     }
 

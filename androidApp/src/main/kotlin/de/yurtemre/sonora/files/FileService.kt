@@ -4,7 +4,7 @@ import android.content.Context
 import android.media.MediaScannerConnection
 import android.util.Log
 import de.yurtemre.sonora.devicesync.DeviceSyncController
-import de.yurtemre.sonora.devicesync.DeviceSyncState
+import de.yurtemre.sonora.devicesync.isWorking
 import de.yurtemre.sonora.permissions.StorageAccess
 import de.yurtemre.sonora.platform.TagFileAccess
 import de.yurtemre.sonora.playback.api.PlaybackConnection
@@ -89,7 +89,7 @@ class FileService(
     fun guardState(): FileOpContext = FileOpContext(
         hasAccess = StorageAccess.hasAccess(context),
         currentPath = playback.player.value.currentSong?.filePath,
-        transferRunning = deviceSync.state.value !is DeviceSyncState.Idle,
+        transferRunning = deviceSync.state.value.isWorking,
     )
 
     suspend fun rename(song: Song, newBaseName: String): RenameResult = toTheEnd {

@@ -11,14 +11,17 @@ import kotlin.math.abs
 object SongMatcher {
     const val DURATION_TOLERANCE_MS = 2000L
 
-    /** Returns backup id → library id. */
-    fun match(refs: Collection<BackupSongRef>, library: List<Song>): Map<Long, Long> {
+    /**
+     * Returns backup id → library id. [samePhone] false = [refs] come from another phone, where the same path can be
+     * another song.
+     */
+    fun match(refs: Collection<BackupSongRef>, library: List<Song>, samePhone: Boolean = true): Map<Long, Long> {
         val (cueRefs, fileRefs) = refs.partition { CueVirtualSongs.isVirtual(it.id) }
         val (cueSongs, fileSongs) = library.partition { CueVirtualSongs.isVirtual(it.id) }
-        return matchKind(fileRefs, fileSongs) + matchKind(cueRefs, cueSongs)
+        return matchKind(fileRefs, fileSongs, samePhone) + matchKind(cueRefs, cueSongs, samePhone)
     }
 
-    private fun matchKind(refs: List<BackupSongRef>, library: List<Song>): Map<Long, Long> {
+    private fun matchKind(refs: List<BackupSongRef>, library: List<Song>, samePhone: Boolean): Map<Long, Long> {
         val sortedRefs = refs.sortedBy { it.id }
         val sortedLib = library.sortedBy { it.id }
         val byPath = HashMap<String, Song>()
@@ -38,7 +41,12 @@ object SongMatcher {
                 if (claimed.add(song.id)) result[ref.id] = song.id
             }
         }
-        pass { byPath[it.path] }
+        pass { ref ->
+            byPath[ref.path]?.takeIf {
+                samePhone || norm(it.title) == norm(ref.title) || norm(it.artist) == norm(ref.artist) ||
+                    abs(it.durationMs - ref.durationMs) <= DURATION_TOLERANCE_MS // the same file, retagged on one phone
+            }
+        }
         pass { closest(byTags[tagKey(it.title, it.artist, it.album)], it.durationMs, claimed) }
         pass { ref ->
             closest(

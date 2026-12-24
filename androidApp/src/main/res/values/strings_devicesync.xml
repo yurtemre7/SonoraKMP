@@ -197,6 +197,12 @@
     <string name="devicesync_failure_data">The files arrived, but playlists, favorites, settings or stats couldn\'t be applied.</string>
     <string name="devicesync_failure_sender">Couldn\'t start sending. Check that a music folder is set and try again.</string>
     <string name="devicesync_failure_unknown">Something went wrong. Try again.</string>
+    <string name="devicesync_failure_time_limit">Android stopped the transfer because the app was syncing in the background for too long. Open the app and try again, and keep this screen open for large libraries.</string>
+    <string name="devicesync_outside_library">This folder is outside your music folder. The songs will be saved there, but they won\'t show up in your library.</string>
+    <plurals name="devicesync_result_outside">
+        <item quantity="one">%1$d song isn\'t in your library. Check that it is in your music folder, then run a library sync in Settings.</item>
+        <item quantity="other">%1$d songs aren\'t in your library. Check that they are in your music folder, then run a library sync in Settings.</item>
+    </plurals>
     <plurals name="devicesync_failure_kept">
         <item quantity="one">%1$d file already copied stays on this phone.</item>
         <item quantity="other">%1$d files already copied stay on this phone.</item>

@@ -22,10 +22,13 @@ import de.yurtemre.sonora.shared.repo.impl.PlayLedgerStore
 import de.yurtemre.sonora.shared.repo.impl.PlaylistRepositoryImpl
 import de.yurtemre.sonora.shared.repo.impl.StatsRepositoryImpl
 import de.yurtemre.sonora.shared.settings.SettingsRepository
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import okio.Path.Companion.toOkioPath
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -42,7 +45,9 @@ class DeviceSyncDataTest {
         override fun cachePath(relative: String) = "/cache/$relative"
         override suspend fun exists(path: String) = path in store
         override suspend fun readText(path: String) = store.getValue(path) as String
-        override suspend fun writeText(path: String, text: String) { store[path] = text }
+        /** Runs before each write, e.g. to cancel at that moment. */
+        var beforeWrite: suspend (path: String) -> Unit = {}
+        override suspend fun writeText(path: String, text: String) { beforeWrite(path); store[path] = text }
         override suspend fun writeBytes(path: String, bytes: ByteArray) { store[path] = bytes }
         override suspend fun delete(path: String) = store.remove(path) != null
         override suspend fun readUriBytes(uri: String) = (store.getValue(uri) as String).encodeToByteArray()
@@ -292,6 +297,41 @@ class DeviceSyncDataTest {
         assertEquals(1, notes.size)
         assertEquals("/m/Song.flac", notes.single().filePath)
         assertEquals(listOf(2L), db.playEventDao().getAll().map { it.songId })
+    }
+
+    @Test fun theSamePathWithAnotherSongIsNotTheSameSong() = runBlocking {
+        val path = "/storage/emulated/0/Music/Track 01.mp3"
+        sender.db.songDao().upsertAll(listOf(SongEntity(1, "Sunrise", "Ann", "Dawn", 200_000, path)))
+        sender.favorites.toggleSong(1, path)
+        receiver.db.songDao().upsertAll(listOf(
+            SongEntity(11, "Midnight", "Bob", "Dusk", 320_000, path),
+            SongEntity(12, "Sunrise", "Ann", "Dawn", 200_000, "/storage/emulated/0/Music/Track 01 (2).mp3"),
+        ))
+        receiver.repo.applyBundle(sender.repo.exportBundle(), "sender")
+        assertEquals(listOf(12L), receiver.db.favoritesDao().getSongs().map { it.songId })
+    }
+
+    @Test fun aSongRetaggedOnOnePhoneIsStillFoundByItsPath() = runBlocking {
+        val path = "/storage/emulated/0/Music/Track 01.mp3"
+        sender.db.songDao().upsertAll(listOf(SongEntity(1, "Sunrise", "Ann", "Dawn", 200_000, path)))
+        sender.favorites.toggleSong(1, path)
+        receiver.db.songDao().upsertAll(listOf(SongEntity(11, "Track 01", "Unknown", "Music", 200_300, path)))
+        receiver.repo.applyBundle(sender.repo.exportBundle(), "sender")
+        assertEquals(listOf(11L), receiver.db.favoritesDao().getSongs().map { it.songId })
+    }
+
+    @Test fun aSyncCancelledWhileItSavesThePlaysNeverCountsThemTwice() = runBlocking {
+        seedSender(); seedReceiver()
+        val bundle = sender.repo.exportBundle()
+        val before = receiver.stats.snapshot.first().songs.getValue(13).plays
+        val job = launch(start = CoroutineStart.LAZY) { receiver.repo.applyBundle(bundle, "sender") }
+        // The plays are in the database now; what was counted is about to be written down.
+        receiver.files.beforeWrite = { if ("_plays" in it && receiver.stats.snapshot.first().songs.getValue(13).plays > before) { job.cancel(); yield() } }
+        job.join()
+        assertTrue(job.isCancelled)
+        receiver.files.beforeWrite = {}
+        receiver.repo.applyBundle(bundle, "sender")
+        assertEquals(before + 2, receiver.stats.snapshot.first().songs.getValue(13).plays)
     }
 }
 

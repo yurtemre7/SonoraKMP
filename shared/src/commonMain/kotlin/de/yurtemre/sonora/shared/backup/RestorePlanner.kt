@@ -63,11 +63,12 @@ object RestorePlanner {
      *   match is planned like any partial match instead of throwing [BackupError.LibraryEmpty] /
      *   [BackupError.NoMatchingSongs].
      * @param lastReceived for device sync, see [BackupUserData.changesFor]; keyed by library song ids. Null = a restore.
+     * @param samePhone see [SongMatcher.match].
      */
-    fun plan(doc: BackupDocument, state: RestoreState, nowMs: Long, requireMatches: Boolean = true, lastReceived: BackupUserData? = null): RestorePlan {
+    fun plan(doc: BackupDocument, state: RestoreState, nowMs: Long, requireMatches: Boolean = true, lastReceived: BackupUserData? = null, samePhone: Boolean = true): RestorePlan {
         val library = state.library
         if (requireMatches && library.isEmpty()) throw BackupError.LibraryEmpty()
-        val idMap = SongMatcher.match(doc.songs.values, library)
+        val idMap = SongMatcher.match(doc.songs.values, library, samePhone)
         val referenced = doc.referencedSongIds
         if (requireMatches && referenced.isNotEmpty() && referenced.none { it in idMap }) throw BackupError.NoMatchingSongs()
         val unmatched = referenced.count { it !in idMap }

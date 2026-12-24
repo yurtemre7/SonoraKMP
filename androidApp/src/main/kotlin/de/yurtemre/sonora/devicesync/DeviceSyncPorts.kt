@@ -88,6 +88,9 @@ interface ReceiverStorage {
     /** Filesystem path of [destination] (null when it has none, e.g. a non-external-storage tree). */
     fun rootPath(destination: Uri): String?
 
+    /** Whether the library lists what is saved in [destination]: false for a folder outside the library folder. */
+    suspend fun isInLibrary(destination: Uri): Boolean
+
     suspend fun scan(destination: Uri): ReceiverScan
 
     /** Fingerprints of [relPaths] (files of [scan]); unreadable files are left out. */
