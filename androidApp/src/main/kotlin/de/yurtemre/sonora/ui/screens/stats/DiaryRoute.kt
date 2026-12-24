@@ -327,7 +327,8 @@ fun DiaryRoute(onBack: () -> Unit) {
     pendingRetention?.let { months ->
         ConfirmDialog(
             title = stringResource(R.string.diary_retention_confirm_title),
-            message = stringResource(R.string.diary_retention_confirm_message, retentionLabel(months)),
+            message = if (months == 12) stringResource(R.string.diary_retention_confirm_message_year)
+                else stringResource(R.string.diary_retention_confirm_message, retentionLabel(months)),
             confirmLabel = stringResource(R.string.diary_retention_confirm),
             destructive = true,
             onConfirm = { vm.setRetention(months) },

@@ -37,13 +37,14 @@
     <string name="diary_on_this_day_empty">Önceki yıllarda bu günde çalınan bir şey yok.</string>
     <string name="diary_on_this_day_top">%1$s (%2$s)</string>
     <string name="diary_retention_title">Geçmişi şu kadar sakla</string>
-    <string name="diary_retention_summary">Eski çalmalar otomatik silinir. Günlük bu cihazdan yalnızca kendi yedeklerinle ve Cihaz eşitleme ile çıkar.</string>
+    <string name="diary_retention_summary">Eski çalmalar otomatik silinir. “1 yıl” seçiliyken geçen yılın tamamı her zaman saklanır. Günlük bu cihazdan yalnızca kendi yedeklerinle ve Cihaz eşitleme ile çıkar.</string>
     <string name="diary_retention_3">3 ay</string>
     <string name="diary_retention_12">1 yıl</string>
     <string name="diary_retention_36">3 yıl</string>
     <string name="diary_retention_forever">Süresiz</string>
     <string name="diary_retention_confirm_title">Eski çalmalar silinsin mi?</string>
     <string name="diary_retention_confirm_message">%1$s süresinden eski çalmalar şimdi silinir. Bu geri alınamaz.</string>
+    <string name="diary_retention_confirm_message_year">Geçen yıldan önceki çalmalar şimdi silinir. Bu geri alınamaz.</string>
     <string name="diary_retention_confirm">Sil</string>
     <string name="diary_export_title">Dışa aktar</string>
     <string name="diary_export_summary">Çalma geçmişini seçtiğin bir dosyaya kaydeder. Dosyayı kendin paylaşmadıkça bu cihazdan çıkmaz.</string>

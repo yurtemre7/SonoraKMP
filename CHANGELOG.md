@@ -24,6 +24,8 @@ All notable changes to SonoraKMP. Generated from Conventional Commits.
 
 ### Fixes
 
+- **stats:** Last year's *Year in review* stays complete: with *Keep history for* on *1 year* (the default), the listening diary now keeps all of last year instead of deleting it day by day
+- **alarm:** The alarm page now says that after a restart the phone must be unlocked once before an alarm can ring
 - **library:** Favorites, ratings, play counts, notes, cue points, playlists and the listening diary stay with their song when Android gives songs new numbers; before, two songs could end up as one. The queue stays on its songs too
 - **library:** Moving many songs goes on when you turn the phone or leave the screen, and Folders shows how far it is. If Android closes the app midway, the songs already moved keep their favorites, playlists and play counts, and Folders tells you how many were moved
 - **devicesync:** Receiving a single song no longer replaces a whole album that is one file with a CUE sheet
