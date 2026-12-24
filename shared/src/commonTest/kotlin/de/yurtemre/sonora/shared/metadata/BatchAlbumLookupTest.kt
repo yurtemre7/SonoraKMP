@@ -223,6 +223,45 @@ class BatchAlbumLookupTest {
         assertEquals(1, seen.size) // no track list, no cover
     }
 
+    private val otherMbid = "22222222-2222-2222-2222-222222222222"
+
+    /** The search finds [mbid] first, whose songs are another album's, and then [otherMbid] with [otherTitles]. */
+    private fun answerWithAWrongFirstRelease(otherTitles: List<String>) {
+        fun release(id: String) = """{"id":"$id","score":100,"title":"Kind of Blue","date":"1959","track-count":2,"artist-credit":[{"name":"Miles Davis"}]}"""
+        fun tracks(id: String, t: List<String>) = """{"id":"$id","title":"Kind of Blue","artist-credit":[{"name":"Miles Davis"}],
+            "media":[{"position":1,"tracks":[${t.mapIndexed { i, n -> """{"position":${i + 1},"title":"$n"}""" }.joinToString(",")}]}]}"""
+        answers = { path ->
+            when (path) {
+                "/ws/2/release" -> HttpStatusCode.OK to """{"releases":[${release(mbid)},${release(otherMbid)}]}"""
+                "/ws/2/release/$mbid" -> HttpStatusCode.OK to tracks(mbid, listOf("Milestones", "Sid's Ahead"))
+                "/ws/2/release/$otherMbid" -> HttpStatusCode.OK to tracks(otherMbid, otherTitles)
+                else -> answer(path)
+            }
+        }
+    }
+
+    @Test fun aReleaseWithOtherSongsIsPassedOverForTheNextOne() = runTest {
+        answerWithAWrongFirstRelease(listOf("So What", "Freddie Freeloader"))
+        val review = assertIs<BatchAlbumLookup.Step.Stored>(lookup().lookUp(kindOfBlue())).review
+        assertEquals(ReviewStatus.Pending, review.status)
+        assertEquals(listOf(otherMbid, mbid), review.choices.map { it.mbid })
+        assertEquals(listOf(MatchQuality.Strong, MatchQuality.Weak), review.choices.map { it.quality })
+        assertEquals("So What", review.tracks!!.first().title)
+        assertTrue(seen.none { it.path == "/release/$mbid" }) // no cover of the wrong album either
+        assertTrue(seen.any { it.path == "/release/$otherMbid" })
+    }
+
+    @Test fun onlyReleasesWithOtherSongsAreNoMatch() = runTest {
+        answerWithAWrongFirstRelease(listOf("Blue Train", "Moment's Notice"))
+        val review = assertIs<BatchAlbumLookup.Step.Stored>(lookup().lookUp(kindOfBlue())).review
+        assertEquals(ReviewStatus.NoMatch, review.status)
+        assertEquals(listOf(mbid, otherMbid), review.choices.map { it.mbid }) // kept for Search yourself
+        assertTrue(review.choices.all { it.quality == MatchQuality.Weak })
+        assertNull(review.tracks)
+        assertNull(review.coverImageUrl)
+        assertEquals(3, seen.size)
+    }
+
     @Test fun noResultIsStoredAsNoMatch() = runTest {
         answers = { path -> if (path == "/ws/2/release") HttpStatusCode.OK to """{"releases":[]}""" else answer(path) }
         val step = assertIs<BatchAlbumLookup.Step.Stored>(lookup().lookUp(kindOfBlue()))

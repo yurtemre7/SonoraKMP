@@ -24,6 +24,7 @@ All notable changes to SonoraKMP. Generated from Conventional Commits.
 
 ### Fixes
 
+- **library:** The album lookup no longer takes another album of the same name for yours (such as Weezer's blue album for the green one): it now compares the song titles, *Strong match* needs them to agree, and matches already waiting in *Review matches* are checked again. Missing titles, *Track 01*, other spellings and titles in another script don't count against a match
 - **ui:** Turning the phone no longer jumps back to the top of a list or loses what you typed, and empty screens fit on small phones held sideways
 - **widget:** The widget's buttons no longer crash the app when SonoraKMP isn't running: Play picks up your last queue, and with nothing to resume the widget says so. One tap is enough after the queue ended (also for the Quick Settings tile), and narrow widgets no longer cut off *Next*
 - **ui:** Now Playing has its controls again on large phones held sideways, and *Driving mode* fills the whole screen there and on tablets

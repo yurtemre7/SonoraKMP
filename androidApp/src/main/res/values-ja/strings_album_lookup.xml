@@ -10,6 +10,8 @@
     <string name="album_lookup_quality_strong">高い一致度</string>
     <string name="album_lookup_quality_good">まずまずの一致度</string>
     <string name="album_lookup_quality_weak">低い一致度</string>
+    <string name="album_lookup_quality_unchecked">一致の可能性あり(曲は未比較)</string>
+    <string name="album_lookup_quality_other">別の曲</string>
     <plurals name="album_lookup_tracks">
         <item quantity="other">%1$d曲</item>
     </plurals>
@@ -21,7 +23,10 @@
     </plurals>
     <string name="album_lookup_apply_tags">アルバム、アルバムアーティスト、年、曲のタイトルを適用</string>
     <string name="album_lookup_count_differs">このリリースは%2$d曲、ここのアルバムは%1$d曲で、トラックが対応しないためタグは提案されません。</string>
-    <string name="album_lookup_order_differs">トラック番号がこのリリースと対応しないため、タグは提案されません。</string>
+    <string name="album_lookup_order_differs">このリリースとは曲順が違うため、タグは提案されません。</string>
+    <string name="album_lookup_titles_differ">このリリースは収録曲が違うため、別のアルバムの可能性があります。</string>
+    <string name="album_lookup_titles_unverified">曲のタイトルは%2$d曲中%1$d曲がこのリリースと一致しています。適用する前に変更内容を確認してください。</string>
+    <string name="album_lookup_apply_anyway">それでもアルバム、アルバムアーティスト、年、曲のタイトルを適用</string>
     <string name="album_lookup_cover_title">カバー</string>
     <string name="album_lookup_cover_check">Cover Art Archiveにフロントカバーがあるか確認</string>
     <string name="album_lookup_cover_privacy">リリース ID を coverartarchive.org に送信し、小さなプレビューを archive.org からダウンロードします。元の画像は、下のカバー設定を確認するときにだけダウンロードされます。</string>

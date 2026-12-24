@@ -82,7 +82,7 @@ class AlbumLookupApply(
 /**
  * What the batch album lookup (D-118) already found for this album, so the sheet opens on it without a new search:
  * [open] (with its [tracklist] and cover) opens that release's detail, as *Apply* does; otherwise the stored [choices]
- * are listed, as *Other release* and *Search yourself* do.
+ * are listed, as *Other release* and *Search yourself* do. A [tracklist] without [open] only labels its release in the list.
  */
 class StoredLookup(
     val choices: List<ScoredRelease>,
@@ -117,7 +117,7 @@ private sealed interface CoverStage {
 /**
  * "Look up album online" (ROADMAP §3.1, D-109). Every network step is an explicit tap: the release search, the
  * cover check (with a small preview of each front cover, to choose from) and the 500 px download when reviewing. Choosing a release only offers things: album, album artist,
- * year and per-track titles when the track count and order match, a cover to embed and a `folder.jpg` to save. The
+ * year and per-track titles when the track count and order match and the songs' own titles do not speak against it, a cover to embed and a `folder.jpg` to save. The
  * result goes to [onApply], which opens the batch tag editor's preview; nothing is written before its confirm.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -170,6 +170,13 @@ fun AlbumLookupSheet(
         )
     }
     var applyTags by remember { mutableStateOf(true) }
+    var applyAnyway by remember { mutableStateOf(false) }
+    // What the track lists loaded so far say about their releases, so the list shows it after *Back to results*.
+    var checked by remember {
+        mutableStateOf(
+            stored?.tracklist?.let { mapOf(it.release.mbid to AlbumLookup.matchTracks(local, it.tracks)) }.orEmpty(),
+        )
+    }
     var cover by remember { mutableStateOf<CoverStage>(storedCover ?: CoverStage.Idle) }
     // A stored row has only its chosen cover's preview: the others are downloaded on *Show all covers*.
     var showCovers by remember { mutableStateOf(false) }
@@ -205,8 +212,10 @@ fun AlbumLookupSheet(
         replaceConfirmed = false
         imageError = false
         applyTags = true
+        applyAnyway = false
         scope.launch {
             val tl = (client.loadTracklist(item.release.mbid) as? MbTracklistResult.Found)?.tracklist
+            if (tl != null) checked = checked + (item.release.mbid to AlbumLookup.matchTracks(local, tl.tracks))
             stage = Stage.Detail(item, tl)
         }
     }
@@ -264,7 +273,7 @@ fun AlbumLookupSheet(
                     }
                     is Stage.Choices -> {
                         Note(stringResource(R.string.album_lookup_pick))
-                        s.items.forEach { item -> ReleaseRow(item) { choose(item) } }
+                        s.items.forEach { item -> ReleaseRow(item, checked[item.release.mbid]) { choose(item) } }
                     }
                     is Stage.LoadingTracks -> Note(stringResource(R.string.album_lookup_loading_tracks))
                     is Stage.Detail -> {
@@ -276,13 +285,28 @@ fun AlbumLookupSheet(
                         Text(release.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                         Text(releaseMeta(s.release), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
-                        val match = s.tracklist?.let { AlbumLookup.matchTracks(local, it.tracks) }
+                        val match = remember(s.tracklist, local) { s.tracklist?.let { AlbumLookup.matchTracks(local, it.tracks) } }
                         val matched = match as? TrackMatch.Matched
                         when {
                             s.tracklist == null -> Note(stringResource(R.string.album_lookup_tracks_failed))
                             matched != null -> {
                                 Note(pluralStringResource(R.plurals.album_lookup_match_ok, matched.titles.size, matched.titles.size))
+                                if (!matched.verified) {
+                                    Note(stringResource(R.string.album_lookup_titles_unverified, matched.agreeing, matched.titles.size))
+                                }
                                 CheckRow(applyTags, stringResource(R.string.album_lookup_apply_tags), "album_lookup_apply_tags") { applyTags = it }
+                            }
+                            match is TrackMatch.TitlesDiffer -> {
+                                Text(
+                                    stringResource(R.string.album_lookup_titles_differ),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.testTag("album_lookup_titles_differ"),
+                                )
+                                // Only on an explicit tick: the titles may be translations the comparison can't know.
+                                if (match.titles.isNotEmpty()) {
+                                    CheckRow(applyAnyway, stringResource(R.string.album_lookup_apply_anyway), "album_lookup_apply_anyway") { applyAnyway = it }
+                                }
                             }
                             match is TrackMatch.CountDiffers ->
                                 Note(stringResource(R.string.album_lookup_count_differs, match.local, match.remote))
@@ -363,7 +387,12 @@ fun AlbumLookupSheet(
                         val coverReady = cover as? CoverStage.Found
                         val wantFolder = saveFolder && folderDir != null && storage.granted
                         val folderOk = !wantFolder || existingFolder == null || replaceConfirmed
-                        val anything = (matched != null && applyTags) || (coverReady != null && (embed || wantFolder))
+                        val titles = when (match) {
+                            is TrackMatch.Matched -> match.titles.takeIf { applyTags }
+                            is TrackMatch.TitlesDiffer -> match.titles.takeIf { applyAnyway && it.isNotEmpty() }
+                            else -> null
+                        }
+                        val anything = titles != null || (coverReady != null && (embed || wantFolder))
                         if (imageError) Text(stringResource(R.string.album_lookup_image_failed), color = MaterialTheme.colorScheme.error)
                         Button(
                             enabled = anything && folderOk && !reviewing,
@@ -387,8 +416,8 @@ fun AlbumLookupSheet(
                                     reviewing = false
                                     onApply(
                                         AlbumLookupApply(
-                                            fields = if (matched != null && applyTags) AlbumLookup.fieldsFor(release) else BatchTagFields(),
-                                            titles = if (matched != null && applyTags) matched.titles else emptyMap(),
+                                            fields = if (titles != null) AlbumLookup.fieldsFor(release) else BatchTagFields(),
+                                            titles = titles.orEmpty(),
                                             embedCover = if (embed) jpeg else null,
                                             folder = folder,
                                         ),
@@ -439,11 +468,14 @@ private fun releaseMeta(item: ScoredRelease): String {
     ).joinToString(" · ")
 }
 
+/** [match] is null until the release's track list was loaded: names and a track count alone are never a strong match. */
 @Composable
-private fun ReleaseRow(item: ScoredRelease, onClick: () -> Unit) {
+private fun ReleaseRow(item: ScoredRelease, match: TrackMatch?, onClick: () -> Unit) {
+    val checked = if (match != null) AlbumLookup.quality(item.quality, match) else item.quality
     val quality = stringResource(
-        when (item.quality) {
-            MatchQuality.Strong -> R.string.album_lookup_quality_strong
+        if (match is TrackMatch.TitlesDiffer) R.string.album_lookup_quality_other
+        else when (checked) {
+            MatchQuality.Strong -> if (match == null) R.string.album_lookup_quality_unchecked else R.string.album_lookup_quality_strong
             MatchQuality.Good -> R.string.album_lookup_quality_good
             MatchQuality.Weak -> R.string.album_lookup_quality_weak
         },
@@ -457,7 +489,7 @@ private fun ReleaseRow(item: ScoredRelease, onClick: () -> Unit) {
         Text(
             quality,
             style = MaterialTheme.typography.labelMedium,
-            color = if (item.quality == MatchQuality.Weak) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
+            color = if (checked == MatchQuality.Weak) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
         )
     }
 }
