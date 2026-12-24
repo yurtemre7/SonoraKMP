@@ -158,6 +158,7 @@ val appModule = module {
         })
     }
 
+    single { de.yurtemre.sonora.jam.JamFetchedSongs() }
     // Jam: synchronized playback over the LAN. A guest's own playback waits for a choice (JamPlaybackGuard).
     single { JamPlaybackGuard(get<JamController>(), CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)) }
     single {
@@ -207,6 +208,7 @@ val appModule = module {
                         file.absolutePath
                     }
                 },
+                fetchedSongs = get(),
                 clearFetchedCache = {
                     scope.launch(Dispatchers.IO) {
                         runCatching { java.io.File(ctx.cacheDir, "jam-cache").deleteRecursively() }

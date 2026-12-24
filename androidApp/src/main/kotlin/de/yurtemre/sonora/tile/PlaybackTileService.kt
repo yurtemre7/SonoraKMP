@@ -15,6 +15,7 @@ import com.google.common.util.concurrent.ListenableFuture
 import de.yurtemre.sonora.MainActivity
 import de.yurtemre.sonora.R
 import de.yurtemre.sonora.playback.SonoraPlaybackService
+import de.yurtemre.sonora.playback.togglePlayPauseFromButton
 import de.yurtemre.sonora.widget.WidgetStateStore
 
 /**
@@ -83,8 +84,7 @@ class PlaybackTileService : TileService() {
             when {
                 // The session has nothing loaded yet (cold start still restoring): let the app take over.
                 controller.mediaItemCount == 0 -> openApp()
-                controller.playWhenReady -> controller.pause()
-                else -> controller.play()
+                else -> controller.togglePlayPauseFromButton()
             }
         }, ContextCompat.getMainExecutor(this))
     }

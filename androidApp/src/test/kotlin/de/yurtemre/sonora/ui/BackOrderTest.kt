@@ -2,7 +2,10 @@ package de.yurtemre.sonora.ui
 
 import android.app.Application
 import androidx.activity.ComponentActivity
-import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
+import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
+import androidx.compose.material3.windowsizeclass.WindowSizeClass
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
@@ -30,6 +33,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /** Maintainer report (P5-31): with Settings open and the player expanded, back collapses the player first. */
+@OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], application = Application::class)
 class BackOrderTest {
@@ -46,7 +50,7 @@ class BackOrderTest {
             SonoraTheme {
                 stack = rememberNavBackStack(Library)
                 slot = rememberNowPlayingSlotState()
-                SonoraAppShell(WindowWidthSizeClass.Compact, LibraryTab.entries.first(), backStack = stack, nowPlaying = slot)
+                SonoraAppShell(WindowSizeClass.calculateFromSize(DpSize(411.dp, 891.dp)), LibraryTab.entries.first(), backStack = stack, nowPlaying = slot)
             }
         }
         compose.runOnIdle { stack.add(Settings) }

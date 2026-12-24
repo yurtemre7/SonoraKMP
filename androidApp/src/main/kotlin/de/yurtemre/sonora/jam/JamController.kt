@@ -54,6 +54,8 @@ class JamEnvironment(
     val saveFetchedSong: suspend (song: de.yurtemre.sonora.shared.jam.JamSong, extension: String, bytes: ByteArray) -> String? = { _, _, _ -> null },
     /** Deletes all ephemeral fetched Jam cache files when leaving or ending a Jam. */
     val clearFetchedCache: () -> Unit = {},
+    /** Where the player and the queue find fetched songs (they are not in the library). */
+    val fetchedSongs: JamFetchedSongs = JamFetchedSongs(),
 )
 
 internal fun randomSalt(): String {

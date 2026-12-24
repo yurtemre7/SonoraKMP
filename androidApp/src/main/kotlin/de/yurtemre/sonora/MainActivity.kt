@@ -111,7 +111,7 @@ class MainActivity : AppCompatActivity() {
                 CompositionLocalProvider(LocalDisplayPrefs provides prefs, LocalAudioPlaying provides audioPlaying) {
                     GateHost {
                         if (loadedSettings != null) SonoraAppShell(
-                            widthSizeClass = windowSize.widthSizeClass,
+                            windowSize = windowSize,
                             defaultTab = LibraryTab.fromStartPage(settings.defaultStartPage),
                             startOnHome = settings.startOnHome,
                         )

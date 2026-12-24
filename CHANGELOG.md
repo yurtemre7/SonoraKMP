@@ -18,6 +18,10 @@ All notable changes to SonoraKMP. Generated from Conventional Commits.
 
 ### Fixes
 
+- **widget:** The widget's buttons no longer crash the app when SonoraKMP isn't running: Play picks up your last queue, and with nothing to resume the widget says so. One tap is enough after the queue ended (also for the Quick Settings tile), and narrow widgets no longer cut off *Next*
+- **ui:** Now Playing has its controls again on large phones held sideways, and *Driving mode* fills the whole screen there and on tablets
+- **playback:** A queue with a song that is no longer in the library no longer crashes: the song is skipped. Songs you get from the host in a Jam now really play, and show up in the queue
+- **playlist:** Playlists open again when *Swipe right* is set to *Off*
 - **player:** Songs without a cover no longer show their title a second time behind the controls in the full-screen player styles
 - **playlist:** Playlists no longer lose songs: reordering a playlist keeps its hidden songs in place, removing one copy of a repeated song (swipe, song menu or multi-select) leaves the other copies, Undo puts songs back where they were without undoing later changes, and editing a playlist while an SD card is out no longer stops its songs from coming back
 - **backup:** Backups and Device sync now include everything you create: star ratings, smart playlists, cue points, liner notes, the listening diary, lyrics timing and hidden songs were left out without a word, and so were CUE tracks in playlists and favorites; older backups still restore, older app versions can still read new ones, and nothing you already have is removed. A playlist that holds a song twice keeps both after a restore

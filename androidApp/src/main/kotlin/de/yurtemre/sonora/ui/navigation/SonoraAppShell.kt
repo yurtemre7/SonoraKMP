@@ -49,6 +49,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.WideNavigationRail
 import androidx.compose.material3.WideNavigationRailItem
 import androidx.compose.material3.WideNavigationRailItemDefaults
+import androidx.compose.material3.windowsizeclass.WindowHeightSizeClass
+import androidx.compose.material3.windowsizeclass.WindowSizeClass
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -134,19 +136,31 @@ private fun NavBackStack<NavKey>.popToLibrary() {
 }
 
 /**
+ * The layout width of the shell. A large phone held sideways is as wide as a tablet (840 dp and up) but too low for the
+ * two-pane layout: Now Playing had no room for its controls there, so it gets the phone layout with the slim rail.
+ */
+internal fun shellWidthClass(size: WindowSizeClass): WindowWidthSizeClass =
+    if (size.widthSizeClass == WindowWidthSizeClass.Expanded && size.heightSizeClass == WindowHeightSizeClass.Compact) {
+        WindowWidthSizeClass.Medium
+    } else {
+        size.widthSizeClass
+    }
+
+/**
  * App shell: adaptive navigation (DESIGN §6), Navigation 3 display (SPEC §6) and the Now Playing overlay slot.
  * Gate is hosted outside (MainActivity) and is not part of the back stack.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SonoraAppShell(
-    widthSizeClass: WindowWidthSizeClass,
+    windowSize: WindowSizeClass,
     defaultTab: LibraryTab,
     startOnHome: Boolean = false,
     onOpenNowPlaying: (() -> Unit)? = null,
     backStack: NavBackStack<NavKey> = rememberNavBackStack(Library),
     nowPlaying: NowPlayingSlotState = rememberNowPlayingSlotState(),
 ) {
+    val widthSizeClass = shellWidthClass(windowSize)
     val controller = rememberNowPlayingController(nowPlaying)
     val openNowPlaying: () -> Unit = onOpenNowPlaying ?: controller::expand
     val playback: PlaybackConnection = koinInject()
@@ -324,6 +338,10 @@ fun SonoraAppShell(
     }
 
     val overlayMode = widthSizeClass != WindowWidthSizeClass.Expanded
+    // Next to a rail Driving mode would only get part of the window, so there it covers everything. The panes keep
+    // showing (and keep the state of) what was open before.
+    val drivingOnTop = widthSizeClass != WindowWidthSizeClass.Compact && backStack.lastOrNull() == DrivingMode
+    val paneStack: List<NavKey> = if (drivingOnTop) backStack.dropLast(1) else backStack
     // Expanded widths: the detail pane shows only backStack.drop(1); with a single detail entry NavDisplay has nothing
     // to pop, so the shell closes the detail pane (detail first, then the list). Registered before the panes so any
     // screen handler inside the detail (selection, search) still wins.
@@ -339,7 +357,7 @@ fun SonoraAppShell(
         LocalOpenOnlineSettings provides openOnlineSettings,
     ) { Box(Modifier.fillMaxSize()) {
         // While the overlay covers the shell, TalkBack must not reach the content behind it (P6-03).
-        Box(Modifier.fillMaxSize().then(if (overlayMode && nowPlaying.expanded) Modifier.clearAndSetSemantics {} else Modifier)) {
+        Box(Modifier.fillMaxSize().then(if (drivingOnTop || overlayMode && nowPlaying.expanded) Modifier.clearAndSetSemantics {} else Modifier)) {
         when (widthSizeClass) {
             WindowWidthSizeClass.Compact -> Scaffold(
                 snackbarHost = { if (!nowPlaying.expanded) SnackbarHost(snackbar) },
@@ -380,7 +398,7 @@ fun SonoraAppShell(
                         )
                     }
                 }
-                RailContent(hasMini = player.currentSong != null, display = { display(it, backStack) }, mini = mini)
+                RailContent(hasMini = player.currentSong != null, display = { display(it, paneStack) }, mini = mini)
             }
 
             else -> Row(Modifier.fillMaxSize()) {
@@ -401,7 +419,7 @@ fun SonoraAppShell(
                     }
                 }
                 val showNowPlayingPane = nowPlaying.expanded && player.currentSong != null
-                val hasDetail = backStack.size > 1
+                val hasDetail = paneStack.size > 1
                 ListDetail(
                     list = { m -> RailContent(hasMini = player.currentSong != null && !nowPlaying.expanded, display = { Box(it) { HomeRoute(rootTab, rootView, { v -> rootView = v }, { t -> rootTab = t }, navigate) } }, mini = mini, modifier = m) },
                     detail = if (showNowPlayingPane || hasDetail) {
@@ -412,7 +430,7 @@ fun SonoraAppShell(
                                 if (hasDetail) {
                                     display(
                                         Modifier.fillMaxSize().then(if (showNowPlayingPane) Modifier.clearAndSetSemantics {} else Modifier),
-                                        backStack.drop(1),
+                                        paneStack.drop(1),
                                     )
                                 }
                                 if (showNowPlayingPane) {
@@ -444,6 +462,10 @@ fun SonoraAppShell(
                 )
             }
         }
+        }
+        if (drivingOnTop) {
+            BackHandler { goBack() }
+            de.yurtemre.sonora.ui.screens.driving.DrivingModeRoute(onExit = goBack)
         }
         if (overlayMode) NowPlayingSlot(nowPlaying, snackbarHostState = snackbar, onNavigate = navigate)
         if (widthSizeClass != WindowWidthSizeClass.Compact || nowPlaying.expanded) {

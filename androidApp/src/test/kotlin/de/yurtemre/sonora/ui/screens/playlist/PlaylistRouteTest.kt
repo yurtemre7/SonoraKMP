@@ -2,8 +2,10 @@ package de.yurtemre.sonora.ui.screens.playlist
 
 import android.app.Application
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -14,11 +16,15 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import androidx.test.core.app.ApplicationProvider
 import de.yurtemre.sonora.R
+import de.yurtemre.sonora.shared.model.SongSwipeAction
 import de.yurtemre.sonora.shared.repo.api.PlaylistRepository
 import de.yurtemre.sonora.testing.startTestKoin
 import de.yurtemre.sonora.testing.testSong
+import de.yurtemre.sonora.ui.components.DisplayPrefs
+import de.yurtemre.sonora.ui.components.LocalDisplayPrefs
 import de.yurtemre.sonora.ui.theme.SonoraTheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -46,9 +52,9 @@ class PlaylistRouteTest {
     @Before fun setUp() = startTestKoin(app, songs = listOf(testSong(1, "One"), testSong(2, "Two"), testSong(5, "Twice")))
     @After fun tearDown() = stopKoin()
 
-    private fun open(vararg songIds: Long) {
+    private fun open(vararg songIds: Long, prefs: DisplayPrefs = DisplayPrefs()) {
         id = runBlocking { playlists.createFromQueue("Mix", songIds.toList()).id }
-        compose.setContent { SonoraTheme { PlaylistRoute(id, onBack = {}) } }
+        compose.setContent { SonoraTheme { CompositionLocalProvider(LocalDisplayPrefs provides prefs) { PlaylistRoute(id, onBack = {}) } } }
         compose.waitUntil(10_000) { compose.onAllRows().isNotEmpty() }
     }
 
@@ -114,6 +120,16 @@ class PlaylistRouteTest {
         compose.scrollMenuTo(label)
         compose.onNodeWithText(label).performClick()
         assertStored(5, 1, 2)
+    }
+
+    /** Swipe right = Off (Settings): there is no action to show, and swiping right does nothing. */
+    @Test fun worksWithSwipeRightTurnedOff() {
+        open(1, 2, prefs = DisplayPrefs(swipeRightAction = SongSwipeAction.Off))
+        row("One").performTouchInput { swipeRight() }
+        assertStored(1, 2)
+        row("One").assertIsDisplayed()
+        rowAction(row("One"), R.string.playlist_detail_remove)
+        assertStored(2)
     }
 
     /** Picks "Select" in the open song menu. */

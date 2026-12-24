@@ -356,19 +356,20 @@ private fun PlaylistDetailScreen(
                     }
                     SwipeToDismissBox(
                         state = dismiss,
+                        enableDismissFromStartToEnd = swipes.right != null, // Swipe right = Off
                         gesturesEnabled = !selection.active,
                         onDismiss = {
                             if (it == SwipeToDismissBoxValue.EndToStart) removeRows(setOf(entry.key), removedMsg(song))
                             else { swipes.right?.onSwipe?.invoke(); swipeScope.launch { dismiss.reset() } }
                         },
                         backgroundContent = {
-                            val right = dismiss.dismissDirection == SwipeToDismissBoxValue.StartToEnd
-                            val bg = if (right) swipes.right!!.container else MaterialTheme.colorScheme.errorContainer
-                            val fg = if (right) swipes.right!!.content else MaterialTheme.colorScheme.onErrorContainer
+                            val right = swipes.right.takeIf { dismiss.dismissDirection == SwipeToDismissBoxValue.StartToEnd }
+                            val bg = right?.container ?: MaterialTheme.colorScheme.errorContainer
+                            val fg = right?.content ?: MaterialTheme.colorScheme.onErrorContainer
                             Box(
                                 Modifier.fillMaxSize().background(bg).padding(horizontal = 24.dp),
-                                contentAlignment = if (right) Alignment.CenterStart else Alignment.CenterEnd,
-                            ) { Icon(if (right) swipes.right!!.icon else Icons.Rounded.DeleteOutline, null, tint = fg) }
+                                contentAlignment = if (right != null) Alignment.CenterStart else Alignment.CenterEnd,
+                            ) { Icon(right?.icon ?: Icons.Rounded.DeleteOutline, null, tint = fg) }
                         },
                     ) {
                         Row(
@@ -392,7 +393,7 @@ private fun PlaylistDetailScreen(
                                 },
                                 onMoreClick = if (selection.active) null else ({ showMenu() }),
                                 accessibilityActions = buildList {
-                                    add(SongRowAction(swipes.right!!.label, swipes.right!!.onSwipe))
+                                    swipes.right?.let { add(SongRowAction(it.label, it.onSwipe)) }
                                     add(SongRowAction(removeLabel) { removeRows(setOf(entry.key), removedMsg(song)) })
                                     if (index > 0) add(SongRowAction(upLabel) { moveTo(index, index - 1) })
                                     if (index < entries.lastIndex) add(SongRowAction(downLabel) { moveTo(index, index + 1) })
