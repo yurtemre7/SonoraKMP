@@ -35,13 +35,14 @@
     <string name="diary_on_this_day_empty">過去の年のこの日に再生した曲はありません。</string>
     <string name="diary_on_this_day_top">%1$s（%2$s）</string>
     <string name="diary_retention_title">履歴の保存期間</string>
-    <string name="diary_retention_summary">古い再生記録は自動的に削除されます。日記が端末の外に出るのは、自分で作成したバックアップとデバイス同期のときだけです。</string>
+    <string name="diary_retention_summary">古い再生記録は自動的に削除されます。「1年」でも、昨年の記録は常にすべて残ります。日記が端末の外に出るのは、自分で作成したバックアップとデバイス同期のときだけです。</string>
     <string name="diary_retention_3">3か月</string>
     <string name="diary_retention_12">1年</string>
     <string name="diary_retention_36">3年</string>
     <string name="diary_retention_forever">無期限</string>
     <string name="diary_retention_confirm_title">古い再生記録を削除しますか？</string>
     <string name="diary_retention_confirm_message">%1$sより古い再生記録を今すぐ削除します。元に戻せません。</string>
+    <string name="diary_retention_confirm_message_year">昨年より前の再生記録を今すぐ削除します。元に戻せません。</string>
     <string name="diary_retention_confirm">削除</string>
     <string name="diary_export_title">エクスポート</string>
     <string name="diary_export_summary">再生履歴を選んだファイルに保存します。ご自身で共有しない限り、端末の外には出ません。</string>
