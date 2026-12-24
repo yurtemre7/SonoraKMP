@@ -30,7 +30,11 @@ import kotlin.concurrent.atomics.ExperimentalAtomicApi
  * `stats_summary.first_played_date` is a Long column; the `yyyy-MM-dd` date is stored as `yyyyMMdd`.
  */
 @OptIn(ExperimentalAtomicApi::class)
-class StatsRepositoryImpl(private val db: SonoraDatabase) : StatsRepository {
+class StatsRepositoryImpl(
+    private val db: SonoraDatabase,
+    /** Runs after [reset]: device sync then counts this phone's plays from zero as well. */
+    private val onReset: suspend () -> Unit = {},
+) : StatsRepository {
     private val dao = db.statsDao()
     private val songs = db.songDao()
     private val playEvents = db.playEventDao()
@@ -144,7 +148,7 @@ class StatsRepositoryImpl(private val db: SonoraDatabase) : StatsRepository {
         }
     }
 
-    override suspend fun reset() { dao.clearAll(); playEvents.clearAll() }
+    override suspend fun reset() { dao.clearAll(); playEvents.clearAll(); onReset() }
 
     override suspend fun replaceAll(snapshot: StatsSnapshot) {
         db.useWriterConnection { c ->

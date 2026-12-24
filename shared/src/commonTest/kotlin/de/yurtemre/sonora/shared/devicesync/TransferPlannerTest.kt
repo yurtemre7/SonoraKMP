@@ -13,8 +13,64 @@ class TransferPlannerTest {
     private fun song(id: Long, path: String?, title: String = "T", dur: Long = 180_000, size: Long? = 500, ext: String = path?.substringAfterLast('.') ?: "mp3") =
         ReceiverSong(id, path, title, "A", "B", dur, size, ext)
 
-    private fun plan(files: List<ManifestFile>, existing: Map<String, Long> = emptyMap(), lib: List<ReceiverSong> = emptyList()) =
-        TransferPlanner.plan(files, ReceiverIndex(existing, lib))
+    private fun plan(files: List<ManifestFile>, existing: Map<String, Long> = emptyMap(), lib: List<ReceiverSong> = emptyList(), alsoHas: List<AudioMeta>? = emptyList()) =
+        TransferPlanner.plan(files, ReceiverIndex(existing, lib), alsoHas)
+
+    private fun meta(title: String, dur: Long = 180_000) = AudioMeta(title, "A", "B", dur)
+
+    @Test fun anotherCopyOfASongTheSenderHasIsNotAnExtra() {
+        // A FLAC next to an MP3 of the same song: the sender has that song, only not this file.
+        val mp3 = song(1, "x/t.mp3", size = 1000)
+        val flac = song(2, "x/t.flac")
+        val p = plan(listOf(audio(1, "x/t.mp3")), existing = mapOf("x/t.mp3" to 1000L, "x/t.flac" to 500L), lib = listOf(mp3, flac))
+        assertTrue(p.extras.isEmpty())
+    }
+
+    @Test fun songTheSenderHasButCannotSendIsNotAnExtra() {
+        val keep = song(1, "x/keep.mp3", title = "Keep")
+        val hidden = song(2, "REM/a.mp3", title = "Hidden")
+        val gone = song(3, "x/gone.mp3", title = "Gone")
+        val p = plan(listOf(audio(1, "x/keep.mp3", title = "Keep")), lib = listOf(keep, hidden, gone), alsoHas = listOf(meta("Hidden")))
+        assertEquals(listOf(gone), p.extras)
+    }
+
+    @Test fun songOfferedUnderAnUnsafePathIsNotAnExtra() {
+        val p = plan(
+            listOf(audio(1, "ok.mp3", title = "Ok"), audio(2, "../t.mp3", title = "Unsafe")),
+            lib = listOf(song(1, "ok.mp3", title = "Ok"), song(2, "x/u.mp3", title = "Unsafe")),
+        )
+        assertTrue(p.extras.isEmpty())
+    }
+
+    @Test fun olderSenderThatDoesNotSayWhatItLeftOutOffersNoRemoval() {
+        val lib = listOf(song(1, "x/keep.mp3", title = "Keep"), song(2, "x/extra.mp3", title = "Extra"))
+        val p = plan(listOf(audio(1, "x/keep.mp3", title = "Keep")), lib = lib, alsoHas = null)
+        assertTrue(p.extras.isEmpty())
+        assertTrue(p.extrasUnknown)
+        // Nothing would have been offered anyway: nothing to explain.
+        assertFalse(plan(listOf(audio(1, "x/keep.mp3", title = "Keep")), lib = lib.take(1), alsoHas = null).extrasUnknown)
+    }
+
+    @Test fun cueAlbumIsAnExtraOnlyWhenTheSenderHasNoneOfItsTracks() {
+        val album = song(1, "A/Album.flac", title = "Album", dur = 3_000_000).copy(cueTracks = listOf(meta("One"), meta("Two")))
+        assertTrue(plan(listOf(audio(1, "B/02.mp3", title = "Two")), lib = listOf(album)).extras.isEmpty())
+        assertEquals(listOf(album), plan(listOf(audio(1, "B/09.mp3", title = "Nine")), lib = listOf(album)).extras)
+    }
+
+    @Test fun oneTrackOfACueAlbumNeverReplacesTheAlbumFile() {
+        val album = song(1, "A/Album.flac", title = "Album", dur = 3_000_000).copy(cueTracks = listOf(meta("One"), meta("Two")))
+        assertEquals(Status.New, plan(listOf(audio(1, "A/02.mp3", title = "Two")), lib = listOf(album)).items.single().status)
+    }
+
+    @Test fun aCopyInTheSameFormatIsPreferredOverReplacingAnother() {
+        val flac = song(1, "x/t.flac")
+        val mp3 = song(2, "y/t.mp3")
+        val item = plan(listOf(audio(1, "z/t.mp3")), lib = listOf(flac, mp3)).items.single()
+        assertEquals(Status.Present, item.status)
+        // Also when another file of the sender comes first and could take the MP3 for itself.
+        val both = plan(listOf(audio(1, "z/t.flac"), audio(2, "z/t.mp3")), lib = listOf(mp3)).items
+        assertEquals(listOf(Status.New, Status.Present), both.map { it.status })
+    }
 
     @Test fun songsTheSenderLacksAreExtras() {
         val keep = song(1, "x/keep.mp3", title = "Keep")

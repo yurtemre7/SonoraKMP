@@ -160,6 +160,14 @@ class DeviceSyncSessionTest {
     }
 
     @Test
+    fun manifestIsMadeForTheReceiverThatPaired() = test {
+        val server = DeviceSyncServer({ manifest().copy(deviceName = "for ${it.deviceId}") }, MemorySource(data), FakeClock())
+        servers += server
+        val received = DeviceSyncClient().connect(loopback, server.start(), server.code.value, hello)
+        assertEquals("for receiver-id", received.deviceName)
+    }
+
+    @Test
     fun fullSessionTransfersEveryFileAndEndsWithDone() = test {
         val (server, port) = server()
         val firstCode = server.code.value

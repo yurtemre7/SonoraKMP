@@ -76,6 +76,8 @@ class AppWiper(
             lyricsDownload.clear() // before the lyrics below, so the job cannot add new ones
             // What Device sync remembers of each sender holds notes and diary rows, and would keep wiped data from coming back.
             File(app.filesDir, "device_sync/peers").deleteRecursively()
+            // A new identity too: other phones have counted this one's plays so far and would take new ones for old.
+            File(app.filesDir, "device_sync/device_id").delete()
             // Lyrics kept in the app: fetched LRCLIB copies, hidden-lyrics marks and the has_lyrics facts cache.
             File(app.filesDir, LyricsFiles.FETCHED_DIR).deleteRecursively()
             File(app.filesDir, LyricsFiles.HIDDEN).delete()

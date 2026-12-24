@@ -128,6 +128,8 @@ internal fun DeviceSyncSelectionScreen(
             item(key = "extras", contentType = "extras") {
                 ExtrasCard(plan, removeExtras) { removeExtras = it }
             }
+        } else if (plan.extrasUnknown) {
+            item(key = "extras_unknown") { SettingsNote(stringResource(R.string.devicesync_extras_unknown)) }
         }
         sections.forEach { section ->
             sectionItems(section, plan, selected) { deselected = deselectedAfter(plan, deselected, it) }

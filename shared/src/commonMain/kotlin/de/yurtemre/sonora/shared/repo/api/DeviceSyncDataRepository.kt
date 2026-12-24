@@ -11,6 +11,12 @@ interface DeviceSyncDataRepository {
     suspend fun exportBundle(): SyncBundle
 
     /**
+     * [bundle] (from [exportBundle]) for one receiver: without the plays that came from that phone, so it never gets its
+     * own listening back, whatever its version (DSYNC-18).
+     */
+    suspend fun bundleFor(bundle: SyncBundle, receiverDeviceId: String): SyncBundle
+
+    /**
      * Applies a received bundle: playlists, favorites and settings by the backup rules (BAK-03/04), stats as the
      * difference since the last bundle from [senderDeviceId] (D-71). Idempotent.
      *

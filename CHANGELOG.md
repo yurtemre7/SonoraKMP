@@ -24,6 +24,9 @@ All notable changes to SonoraKMP. Generated from Conventional Commits.
 
 ### Fixes
 
+- **devicesync:** Receiving a single song no longer replaces a whole album that is one file with a CUE sheet
+- **devicesync:** *Remove songs that aren't on the other phone* now only lists songs the other phone really doesn't have. A second copy in another format, hidden songs and songs with file names that can't be sent no longer count as missing. The other phone needs this version too; until then nothing is offered for removal
+- **devicesync:** Play counts no longer grow when phones sync both ways or in a circle, or after music was moved. Counts that are already too high stay as they are
 - **ui:** Turning the phone no longer jumps back to the top of a list or loses what you typed, and empty screens fit on small phones held sideways
 - **widget:** The widget's buttons no longer crash the app when SonoraKMP isn't running: Play picks up your last queue, and with nothing to resume the widget says so. One tap is enough after the queue ended (also for the Quick Settings tile), and narrow widgets no longer cut off *Next*
 - **ui:** Now Playing has its controls again on large phones held sideways, and *Driving mode* fills the whole screen there and on tablets

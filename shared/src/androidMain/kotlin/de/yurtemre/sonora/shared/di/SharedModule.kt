@@ -131,7 +131,11 @@ val sharedModule = module {
     }
     single<PlaylistRepository> { PlaylistRepositoryImpl(get(), get(), get()) }
     single<FavoritesRepository> { FavoritesRepositoryImpl(get(), get()) }
-    single<StatsRepository> { StatsRepositoryImpl(get()) }
+    single { PlayLedgerStore(get()) }
+    single<StatsRepository> {
+        val ledger = get<PlayLedgerStore>()
+        StatsRepositoryImpl(get()) { ledger.statsReset() }
+    }
     single<PathRemapper> {
         val lyrics = get<FetchedLyricsStore>()
         val hiddenLyrics = get<HiddenLyricsStore>()
@@ -156,6 +160,6 @@ val sharedModule = module {
         BackupRepositoryImpl(get(), get(), get(), get(), get(), appVersion = get<AppInfo>().versionName)
     }
     single<DeviceSyncDataRepository> {
-        DeviceSyncDataRepositoryImpl(get(), get(), get(), get(), get(), appVersion = get<AppInfo>().versionName)
+        DeviceSyncDataRepositoryImpl(get(), get(), get(), get(), get(), get(), appVersion = get<AppInfo>().versionName)
     }
 }

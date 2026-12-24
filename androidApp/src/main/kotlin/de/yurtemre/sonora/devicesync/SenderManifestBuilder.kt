@@ -65,7 +65,8 @@ class SenderManifestBuilder(
     }
 
     suspend fun build(deviceName: String): Pair<Manifest, AndroidSyncFileSource> = withContext(Dispatchers.IO) {
-        val songs = library.songs.first()
+        val fileSongs = library.fileSongs()
+        val songs = fileSongs.map { it.song }
         val s = settings.settings.first()
         val folderPath = s.scanFolderPath?.takeIf { it.isNotBlank() }
         val treeUri = if (folderPath != null) s.scanFolderUri?.takeIf { it.isNotBlank() }?.let { runCatching { Uri.parse(it) }.getOrNull() } else null
@@ -111,11 +112,23 @@ class SenderManifestBuilder(
             deviceName = deviceName,
             bundle = repo.exportBundle(),
             files = plan.files,
+            alsoHas = alsoHas(plan, fileSongs, settings.hiddenSongPaths.first().mapNotNull { library.getSongByPath(it) }),
         )
         manifest to AndroidSyncFileSource(resolver, entries)
     }
 
+    /** [manifest] for the phone that paired: it does not get its own plays back (DSYNC-18). Mixtapes carry none. */
+    suspend fun forReceiver(manifest: Manifest, receiverDeviceId: String): Manifest =
+        manifest.copy(bundle = repo.bundleFor(manifest.bundle, receiverDeviceId))
+
     companion object {
+        /** [Manifest.alsoHas]: what is in the library but not in [plan], so the receiver does not take it for missing. */
+        fun alsoHas(plan: SenderPlan, songs: List<FileSong>, hidden: List<Song>): List<AudioMeta> {
+            val offered = plan.absPathById.values.toSet()
+            return (songs.map { it.song }.filter { it.filePath !in offered } + songs.flatMap { it.cueTracks } + hidden)
+                .map { it.audioMeta() }.distinct()
+        }
+
         /** Longest common parent directory of [paths] ("/" when they share nothing); null for an empty list. */
         fun commonRoot(paths: List<String>): String? {
             if (paths.isEmpty()) return null
@@ -157,7 +170,7 @@ class SenderManifestBuilder(
                 val mod = w?.modifiedMs ?: song.lastModifiedMs ?: 0L
                 items[song.filePath] = Item(
                     song.filePath, r, size, mod, FileKind.Audio,
-                    AudioMeta(song.title, song.artist, song.album, song.durationMs),
+                    song.audioMeta(),
                 )
                 audioDirs += SyncPaths.parent(r)
                 audioBases += SyncPaths.parent(r) + "\u0000" + SyncPaths.baseName(r).substringBeforeLast('.')

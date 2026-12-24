@@ -42,8 +42,28 @@ data class SyncStats(
     val recentlyPlayed: Map<String, Long> = emptyMap(),
 )
 
+/**
+ * Where the plays in [SyncBundle.stats] were listened to (DSYNC-18). Every phone counts its own plays under its *origin
+ * id* (`<deviceId>`, then `<deviceId>#1`, `#2`... after each statistics reset), and passes on what it took from others
+ * under theirs. The counters of one origin only ever grow, so a receiver adds just what it has not seen from that origin,
+ * whichever way it came. All maps are keyed like [SyncStats.songs]; [SyncBundle.stats] stays the total for older versions.
+ */
 @Serializable
-data class SyncBundle(val backupJson: String, val stats: SyncStats)
+data class SyncOrigins(
+    /** The sender's origin id: [SyncBundle.stats] minus all of [relayed] was counted there. */
+    val self: String,
+    /** Origin id -> its plays that are part of [SyncBundle.stats]. */
+    val relayed: Map<String, SyncStats> = emptyMap(),
+    /**
+     * What the sender took from *this receiver* before it kept origins, with the receiver's own song paths. It is part of
+     * the sender's own plays for good, so the receiver counts it as seen on the first sync. Null = nothing.
+     */
+    val legacy: SyncStats? = null,
+)
+
+/** [origins] is null when the sender's version predates it. */
+@Serializable
+data class SyncBundle(val backupJson: String, val stats: SyncStats, val origins: SyncOrigins? = null)
 
 @Serializable
 data class Hello(
@@ -66,6 +86,12 @@ data class Manifest(
      * [bundle] is empty and ignored. A sender sets it only for a receiver whose HELLO said `mixtape = true`.
      */
     val mixtape: MixtapeManifest? = null,
+    /**
+     * Songs the sender has but does not offer in [files]: hidden ones, files outside its music folder or with a name that
+     * cannot be sent, and the tracks of CUE albums (offered as one file). The receiver must not take them for missing.
+     * Null = the sender's version does not say, so the receiver cannot know which of its songs the sender lacks.
+     */
+    val alsoHas: List<AudioMeta>? = null,
 )
 
 @Serializable
