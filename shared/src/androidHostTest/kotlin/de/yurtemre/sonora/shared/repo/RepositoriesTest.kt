@@ -62,6 +62,23 @@ class RepositoriesTest {
 
     private fun song(id: Long, path: String) = SongEntity(id, "t$id", "a", "al", 60_000, path)
 
+    /** L-8: with full storage the playlist keeps the cover it had. */
+    @Test fun aCoverThatCannotBeSavedLeavesTheOldOne() = runBlocking {
+        db.songDao().upsertAll(listOf(song(1, "/m/a.mp3")))
+        val p = playlists.create("Mix", listOf(1))
+        playlists.setCover(p.id, byteArrayOf(1))
+        val old = assertNotNull(assertNotNull(db.playlistDao().getPlaylist(p.id)).coverPath)
+        val full = object : FileStore by files {
+            override suspend fun writeBytes(path: String, bytes: ByteArray) = throw okio.IOException("no space left")
+        }
+        now++
+        runCatching { PlaylistRepositoryImpl(db, full, clock).setCover(p.id, byteArrayOf(2)) }
+        assertEquals(old, assertNotNull(db.playlistDao().getPlaylist(p.id)).coverPath)
+        assertEquals(true, files.exists(old))
+        playlists.setCover(p.id, byteArrayOf(3))
+        assertEquals(false, files.exists(old))
+    }
+
     /** LIB-19: the import says how many of the file's songs are in the library. */
     @Test fun importingAnM3uCountsWhatWasFound() = runBlocking {
         db.songDao().upsertAll(listOf(song(1, "/m/a.mp3"), song(2, "/m/b.mp3")))

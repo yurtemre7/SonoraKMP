@@ -5,6 +5,8 @@ import android.content.Context
 import android.content.Intent
 import coil3.SingletonImageLoader
 import de.yurtemre.sonora.alarm.AlarmScheduler
+import de.yurtemre.sonora.devicesync.FingerprintCache
+import de.yurtemre.sonora.diagnostics.DiagnosticsLog
 import de.yurtemre.sonora.locale.AppLocales
 import de.yurtemre.sonora.lookup.AlbumLookupNotifier
 import de.yurtemre.sonora.lookup.AlbumLookupScheduling
@@ -23,6 +25,7 @@ import de.yurtemre.sonora.shared.repo.api.SmartPlaylistRepository
 import de.yurtemre.sonora.shared.repo.api.StatsRepository
 import de.yurtemre.sonora.shared.scan.LyricsFiles
 import de.yurtemre.sonora.shared.settings.PlaybackStateStore
+import de.yurtemre.sonora.shared.settings.RememberedPositionStore
 import de.yurtemre.sonora.shared.settings.SettingsRepository
 import de.yurtemre.sonora.widget.JumpBackWidget
 import de.yurtemre.sonora.widget.WidgetRenderer
@@ -53,6 +56,8 @@ class AppWiper(
     private val cues: CueRepository,
     private val linerNotes: LinerNoteRepository,
     private val lyricsDownload: BatchLyricsController,
+    private val positions: RememberedPositionStore,
+    private val fingerprints: FingerprintCache,
 ) {
     suspend fun wipe() {
         withContext(Dispatchers.Main) { playback.closePlayer() }
@@ -76,6 +81,11 @@ class AppWiper(
             lyricsDownload.clear() // before the lyrics below, so the job cannot add new ones
             // What Device sync remembers of each sender holds notes and diary rows, and would keep wiped data from coming back.
             File(app.filesDir, "device_sync/peers").deleteRecursively()
+            fingerprints.clear() // file paths
+            // Names and addresses of phones this one was connected to, for Device sync and Jam.
+            File(app.filesDir, REMEMBERED_SYNC).delete()
+            File(app.filesDir, REMEMBERED_JAM).delete()
+            File(app.filesDir, "artist_images").deleteRecursively()
             // A new identity too: other phones have counted this one's plays so far and would take new ones for old.
             File(app.filesDir, "device_sync/device_id").delete()
             // Lyrics kept in the app: fetched LRCLIB copies, hidden-lyrics marks and the has_lyrics facts cache.
@@ -86,9 +96,10 @@ class AppWiper(
             AlbumLookupScheduling.cancel(app)
             AlbumLookupNotifier.cancel(app)
             File(app.filesDir, FileAlbumReviewStore.DIR).deleteRecursively()
-            // Kept on purpose: `tag_journal` (D-118) holds backups of the owner's music files from tag writes that were
+            // Kept on purpose: `trash` (Recently deleted, music of the owner; the confirmation says so), and `tag_journal` (D-118) holds backups of the owner's music files from tag writes that were
             // cut off. Recovery settles them at the next start (restore, drop, or ask in Settings › Cleanup and files); wiping
             // them here could leave a half-written file with no way back. Settled backups go aside and expire in 30 days.
+            // `move_journal` likewise: it brings songs of an interrupted move back together.
             app.cacheDir.listFiles()?.forEach { it.deleteRecursively() }
             SingletonImageLoader.get(app).let { loader ->
                 loader.memoryCache?.clear()
@@ -107,10 +118,17 @@ class AppWiper(
             WidgetRenderer.renderAsync(app)
             JumpBackWidget.refresh(app, library, stats)
         }
+        // Last: closing the player may still have noted a position or a log line.
+        withContext(Dispatchers.Main) { positions.clear() }
+        DiagnosticsLog.clearAll()
         withContext(Dispatchers.Main) { AppLocales.apply(AppLocale.System) }
     }
 
     companion object {
+        /** Under `filesDir`: the devices of `RememberedPeers`. */
+        const val REMEMBERED_SYNC = "remembered_sync.txt"
+        const val REMEMBERED_JAM = "remembered_jam.txt"
+
         /** Relaunches the task from the launcher activity so the gate re-reads the (now empty) settings. */
         fun restart(activity: Activity) {
             val intent = activity.packageManager.getLaunchIntentForPackage(activity.packageName) ?: return

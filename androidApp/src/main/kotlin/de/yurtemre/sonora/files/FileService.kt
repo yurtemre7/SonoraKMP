@@ -6,6 +6,7 @@ import android.util.Log
 import de.yurtemre.sonora.devicesync.DeviceSyncController
 import de.yurtemre.sonora.devicesync.DeviceSyncState
 import de.yurtemre.sonora.permissions.StorageAccess
+import de.yurtemre.sonora.platform.TagFileAccess
 import de.yurtemre.sonora.playback.api.PlaybackConnection
 import de.yurtemre.sonora.shared.fileops.DeleteResult
 import de.yurtemre.sonora.shared.fileops.FileActions
@@ -92,10 +93,14 @@ class FileService(
     )
 
     suspend fun rename(song: Song, newBaseName: String): RenameResult = toTheEnd {
-        val result = withContext(Dispatchers.IO) { actions.rename(song, newBaseName, guardState()) }
+        val result = onFiles({ (it as? RenameResult.Done)?.oldToNew }) { actions.rename(song, newBaseName, guardState()) }
         if (result is RenameResult.Done) rescan(result.oldToNew.keys + result.oldToNew.values)
         result
     }
+
+    /** Changes files off the main thread while no tag write is going on; [movedTo] = old to new paths. */
+    private suspend fun <T> onFiles(movedTo: (T) -> Map<String, String>? = { null }, change: suspend () -> T): T =
+        withContext(Dispatchers.IO) { TagFileAccess.whileNoWrites(context, { movedTo(it).orEmpty() }, change) }
 
     /** One file action at a time, and with its rescan: leaving the screen that started it does not cut it off. */
     private suspend fun <T> toTheEnd(action: suspend () -> T): T = withContext(NonCancellable) { opLock.withLock { action() } }
@@ -107,7 +112,7 @@ class FileService(
     fun startMove(songs: List<Song>, destDir: String): Job = scope.launch {
         toTheEnd {
             val result = try {
-                withContext(Dispatchers.IO) {
+                onFiles({ (it as? MoveResult.Done)?.oldToNew ?: (it as? MoveResult.Partial)?.oldToNew }) {
                     actions.move(songs, destDir, guardState()) { done, total -> _moving.value = MoveProgress(done, total) }
                 }
             } finally {
@@ -147,7 +152,7 @@ class FileService(
      * places, ratings, notes and plays (D-140).
      */
     suspend fun deleteDuplicates(songs: List<Song>, keptCopies: Map<Song, Song>): DeletedDuplicates = toTheEnd {
-        val result = withContext(Dispatchers.IO) {
+        val result = onFiles {
             trash.purgeExpired()
             actions.delete(songs, guardState())
         }

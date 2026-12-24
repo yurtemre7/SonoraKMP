@@ -197,6 +197,16 @@ object TagFileAccess {
     /** Serializes every tag write, restore and recovery pass of the process (writes are one file at a time anyway). */
     private val fileLock = Mutex()
 
+    /**
+     * Runs [action], which renames, moves or deletes music files, while no tag write is going on, so it never takes a
+     * half-written file away. It returns where files went (old path to new one): interrupted writes stay repairable there.
+     */
+    suspend fun <T> whileNoWrites(context: Context, movedBy: (T) -> Map<String, String>, action: suspend () -> T): T = fileLock.withLock {
+        action().also { result ->
+            runCatching { journal(context).follow(movedBy(result)) { Uri.fromFile(File(it)).toString() } }.onFailure { Log.w(WriteAccess.LOG_TAG, "interrupted writes can't follow", it) }
+        }
+    }
+
     /** Directory sync through `fsync(2)` on the folder (a rename or new file then survives a power cut). */
     internal val OsDirSync = DirSync { dir ->
         runCatching {

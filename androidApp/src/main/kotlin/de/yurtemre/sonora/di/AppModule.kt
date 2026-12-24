@@ -89,6 +89,8 @@ val appModule = module {
     single { AlarmStore(AlarmStore.fileIn(androidContext())) }
     single { AlarmScheduler(androidContext(), get()) }
 
+    single { FingerprintCache(File(androidContext().filesDir, "device_sync/fingerprints.json")) }
+
     // Folder file actions (rename, delete to the app trash); rules in commonMain `FileActions`.
     single { TrashStore(File(androidContext().filesDir, "trash").path, AndroidFileOps(), System::currentTimeMillis) }
     single { MoveJournalStore(File(androidContext().filesDir, "move_journal"), TagFileAccess.OsDirSync) }
@@ -106,7 +108,7 @@ val appModule = module {
             backup = get(), settings = get(), scope = get(),
             wipeAll = {
                 AppWiper(
-                    androidContext(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(),
+                    androidContext(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(),
                 ).wipe()
             },
         )
@@ -134,8 +136,8 @@ val appModule = module {
 
     // Device sync (DSYNC-01..13)
     single { DeviceSyncDiscovery(androidContext()) }
-    single(named("sync_peers")) { RememberedPeers(FilePeerStore(File(androidContext().filesDir, "remembered_sync.txt"))) }
-    single(named("jam_peers")) { RememberedPeers(FilePeerStore(File(androidContext().filesDir, "remembered_jam.txt"))) }
+    single(named("sync_peers")) { RememberedPeers(FilePeerStore(File(androidContext().filesDir, AppWiper.REMEMBERED_SYNC))) }
+    single(named("jam_peers")) { RememberedPeers(FilePeerStore(File(androidContext().filesDir, AppWiper.REMEMBERED_JAM))) }
     // One shared search for senders (D-99): the receiver screen and the optional background warm-up. Remembered
     // senders that still answer a TCP connect are listed at once; nothing is sent to them.
     single {
@@ -160,7 +162,7 @@ val appModule = module {
             discovery = HubSenderDiscovery(get<DeviceSyncDiscoveryHub>(), { get<DeviceSyncDiscovery>().advertisedServiceName }),
             storage = AndroidReceiverStorage(
                 ctx, get(), get(), ReceiverIndexBuilder(ctx.contentResolver, get()),
-                FingerprintCache(File(ctx.filesDir, "device_sync/fingerprints.json")), get(),
+                get(), get(),
             ),
             library = AndroidReceiverLibrary(ctx, get()),
             data = get(),

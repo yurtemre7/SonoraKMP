@@ -19,6 +19,9 @@ interface FileOps {
     fun copy(from: String, to: String): Boolean
     fun delete(path: String): Boolean
     fun mkdirs(dir: String): Boolean
+
+    /** Writes what changed in [dir] itself (new names) to the storage now, so that it survives a power cut. Best effort. */
+    fun syncDir(dir: String) = Unit
     fun readText(path: String): String?
     fun writeText(path: String, text: String): Boolean
 

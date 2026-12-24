@@ -53,6 +53,15 @@ class RememberedPositionStore(
         schedule(0)
     }
 
+    /** Forgets every position, on disk too. */
+    suspend fun clear() {
+        loaded = true
+        writeJob?.cancel()
+        writeJob = null
+        positions.clear()
+        blob.delete()
+    }
+
     private fun schedule(afterMs: Long) {
         val json = positions.toJson()
         writeJob?.cancel()
