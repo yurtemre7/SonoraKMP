@@ -25,12 +25,17 @@ permissions:
   contents: read
 
 jobs:
-  main-release:
-    name: Build main release
+  prepare:
+    name: Version and release notes
     runs-on: ubuntu-latest
-    timeout-minutes: 60
-    permissions:
-      contents: write
+    timeout-minutes: 10
+    outputs:
+      skip: ${{ steps.version.outputs.skip }}
+      version: ${{ steps.version.outputs.version }}
+      file_version: ${{ steps.version.outputs.file_version }}
+      short: ${{ steps.version.outputs.short }}
+      sha: ${{ steps.version.outputs.sha }}
+      date: ${{ steps.version.outputs.date }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -67,54 +72,11 @@ jobs:
             echo "version=$version"
             echo "file_version=$major.$minor.$((patch + 1))-main.$stamp"
             echo "short=$short"
+            echo "sha=$head"
             echo "date=$(date -u +%Y-%m-%d)"
             echo "prev=$latest"
           } >> "$GITHUB_OUTPUT"
           echo "Main build $version (after ${latest:-no release yet})"
-
-      - uses: ./.github/actions/gradle-setup
-        if: steps.version.outputs.skip != 'true'
-
-      - name: Set up signing
-        if: steps.version.outputs.skip != 'true'
-        env:
-          KEYSTORE_BASE64: ${{ secrets.SONORA_KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.SONORA_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.SONORA_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.SONORA_KEY_PASSWORD }}
-        run: |
-          set -euo pipefail
-          if [[ -z "$KEYSTORE_BASE64" || -z "$KEYSTORE_PASSWORD" || -z "$KEY_ALIAS" || -z "$KEY_PASSWORD" ]]; then
-            echo "::error::Missing signing secrets. Main builds are signed with the release key so they install over releases."
-            exit 1
-          fi
-          keystore="$RUNNER_TEMP/sonora-release.jks"
-          echo "$KEYSTORE_BASE64" | base64 --decode > "$keystore"
-          {
-            echo "SONORA_KEYSTORE_PATH=$keystore"
-            echo "SONORA_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
-            echo "SONORA_KEY_ALIAS=$KEY_ALIAS"
-            echo "SONORA_KEY_PASSWORD=$KEY_PASSWORD"
-          } >> "$GITHUB_ENV"
-
-      - name: Test and build
-        if: steps.version.outputs.skip != 'true'
-        env:
-          VERSION: ${{ steps.version.outputs.version }}
-        run: ./gradlew testDebugUnitTest assembleRelease -Psonora.versionName="$VERSION" --stacktrace
-
-      - name: Collect artifacts
-        if: steps.version.outputs.skip != 'true'
-        env:
-          FILE_VERSION: ${{ steps.version.outputs.file_version }}
-        run: |
-          set -euo pipefail
-          mkdir -p dist
-          apk=$(find androidApp/build/outputs/apk/release -name '*.apk' | head -n1)
-          [[ -n "$apk" ]] || { echo "::error::Release APK not found."; exit 1; }
-          cp "$apk" "dist/sonora-$FILE_VERSION.apk"
-          (cd dist && sha256sum "sonora-$FILE_VERSION.apk" > "sonora-$FILE_VERSION.apk.sha256")
-          cat dist/*.sha256
 
       - name: Prepare git-cliff arguments
         if: steps.version.outputs.skip != 'true'
@@ -141,11 +103,12 @@ jobs:
         env:
           VERSION: ${{ steps.version.outputs.version }}
           SHORT: ${{ steps.version.outputs.short }}
+          SHA: ${{ steps.version.outputs.sha }}
           PREV: ${{ steps.version.outputs.prev }}
         run: |
           set -euo pipefail
           {
-            echo "Development build of \`main\` at [\`$SHORT\`](https://github.com/$GITHUB_REPOSITORY/commit/$GITHUB_SHA), version \`$VERSION\`."
+            echo "Development build of \`main\` at [\`$SHORT\`](https://github.com/$GITHUB_REPOSITORY/commit/$SHA), version \`$VERSION\`."
             echo
             echo "**Warning:** Built automatically on every change to \`main\` and **highly unstable for daily use**. Untested development build that may crash, break, or lose data — keep a backup. Installs over a regular release; offered in-app only on the Main update channel."
             echo
@@ -155,23 +118,108 @@ jobs:
           } > dist/NOTES.md
           cat dist/NOTES.md >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Replace the main-build release
+      - name: Upload release notes
         if: steps.version.outputs.skip != 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-notes
+          retention-days: 1
+          path: dist/NOTES.md
+          if-no-files-found: error
+
+  build:
+    name: Build main release
+    needs: prepare
+    if: needs.prepare.outputs.skip != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+
+      - uses: ./.github/actions/gradle-setup
+        with:
+          gradle-action: "false"
+
+      - name: Test
+        run: ./gradlew testDebugUnitTest -Psonora.versionName="$VERSION" --stacktrace
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+
+      # The signing key is only here for this one step, and no third-party action runs in this job.
+      - name: Build and sign
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+          KEYSTORE_BASE64: ${{ secrets.SONORA_KEYSTORE_BASE64 }}
+          SONORA_KEYSTORE_PASSWORD: ${{ secrets.SONORA_KEYSTORE_PASSWORD }}
+          SONORA_KEY_ALIAS: ${{ secrets.SONORA_KEY_ALIAS }}
+          SONORA_KEY_PASSWORD: ${{ secrets.SONORA_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$KEYSTORE_BASE64" || -z "$SONORA_KEYSTORE_PASSWORD" || -z "$SONORA_KEY_ALIAS" || -z "$SONORA_KEY_PASSWORD" ]]; then
+            echo "::error::Missing signing secrets. Main builds are signed with the release key so they install over releases."
+            exit 1
+          fi
+          export SONORA_KEYSTORE_PATH="$RUNNER_TEMP/sonora-release.jks"
+          trap 'rm -f "$SONORA_KEYSTORE_PATH"' EXIT
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$SONORA_KEYSTORE_PATH"
+          # No configuration cache: it would keep the passwords on disk.
+          ./gradlew assembleRelease -Psonora.versionName="$VERSION" --no-configuration-cache --stacktrace
+
+      - name: Collect artifacts
+        if: needs.prepare.outputs.skip != 'true'
+        env:
+          FILE_VERSION: ${{ needs.prepare.outputs.file_version }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          apk=$(find androidApp/build/outputs/apk/release -name '*.apk' | head -n1)
+          [[ -n "$apk" ]] || { echo "::error::Release APK not found."; exit 1; }
+          cp "$apk" "dist/sonora-$FILE_VERSION.apk"
+          (cd dist && sha256sum "sonora-$FILE_VERSION.apk" > "sonora-$FILE_VERSION.apk.sha256")
+          cat dist/*.sha256
+
+      - name: Upload main build
+        uses: actions/upload-artifact@v7
+        with:
+          name: main-build
+          retention-days: 1
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    name: Replace the main-build release
+    needs: [prepare, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: main-build
+          path: dist
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-notes
+          path: notes
+
+      - name: Replace the main-build release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          DATE: ${{ steps.version.outputs.date }}
-          SHORT: ${{ steps.version.outputs.short }}
+          GH_REPO: ${{ github.repository }}
+          DATE: ${{ needs.prepare.outputs.date }}
+          SHORT: ${{ needs.prepare.outputs.short }}
+          SHA: ${{ needs.prepare.outputs.sha }}
         run: |
           set -euo pipefail
           gh release delete main-build --cleanup-tag --yes 2>/dev/null || true
-          git push origin :refs/tags/main-build 2>/dev/null || true
+          gh api -X DELETE "repos/$GH_REPO/git/refs/tags/main-build" >/dev/null 2>&1 || true
           gh release create main-build dist/*.apk dist/*.apk.sha256 \
-            --target "$GITHUB_SHA" \
+            --target "$SHA" \
             --title "SonoraKMP main $DATE ($SHORT)" \
-            --notes-file dist/NOTES.md \
+            --notes-file notes/NOTES.md \
             --prerelease \
             --latest=false
-
-      - name: Remove keystore
-        if: always()
-        run: rm -f "$RUNNER_TEMP/sonora-release.jks"

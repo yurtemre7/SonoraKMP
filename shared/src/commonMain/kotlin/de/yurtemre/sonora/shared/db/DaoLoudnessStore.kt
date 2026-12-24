@@ -12,21 +12,6 @@ import de.yurtemre.sonora.shared.model.Song
 class DaoLoudnessStore(private val dao: SongDao) : LoudnessStore {
     override suspend fun pending(limit: Int): List<Song> = dao.getPendingScan(limit).map { it.toModel() }
 
-    override suspend fun write(song: Song, loudness: R128Info?, analysis: AnalysisInfo?): Boolean {
-        var ok = true
-        if (loudness != null) {
-            ok = dao.writeR128Result(
-                id = song.id, filePath = song.filePath, fileSize = song.fileSize, modifiedMs = song.lastModifiedMs,
-                lufs = loudness.trackLufs, peak = loudness.peak, blocks = loudness.blocks, state = loudness.state,
-                sig = loudness.fileSig,
-            ) > 0
-        }
-        if (analysis != null) {
-            ok = dao.writeAnalysisResult(
-                id = song.id, filePath = song.filePath, fileSize = song.fileSize, modifiedMs = song.lastModifiedMs,
-                bpm = analysis.bpm, confidence = analysis.bpmConfidence, energy = analysis.energy, state = analysis.state,
-            ) > 0 && ok
-        }
-        return ok
-    }
+    override suspend fun write(song: Song, loudness: R128Info?, analysis: AnalysisInfo?): Boolean =
+        dao.writeScanResult(song.toEntity(), loudness, analysis)
 }

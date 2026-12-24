@@ -61,7 +61,7 @@ components. See [docs/DESIGN.md](docs/DESIGN.md).
 - Tempo (BPM) and energy estimated on the device while charging and idle, for BPM and energy smart-playlist rules and
   a "similar-energy queue" from any song (estimates, never written to your files)
 - Smart shuffle (optional): plays songs you skip less and favourites more, avoids the same artist twice in a row, and eases tempo and energy from song to song
-- Jam: play the same queue on up to 8 phones on the same Wi-Fi at once, each from its own library; guests join with
+- Jam: play the same queue on up to 8 phones on the same Wi-Fi at once, each from its own library (the host can let guests fetch missing songs); guests join with
   a 6-digit code or a QR code, no internet or account needed ([how it works](docs/JAM.md)); a session recap,
   "pass the aux" and an opt-in "Songs we all have" list (salted hashes only, off in every new Jam) are included
 - Wake-up alarm: wake to a song, playlist or album from your library, with fade-in and snooze
@@ -94,9 +94,9 @@ components. See [docs/DESIGN.md](docs/DESIGN.md).
 ## Permissions
 
 SonoraKMP asks only for what it uses: audio files (the folder you pick), optional file access to rename, move or delete
-songs in Folders (`MANAGE_EXTERNAL_STORAGE`, shown as **All files access**, on Android 11 and newer, and
-`WRITE_EXTERNAL_STORAGE` on Android 10 and older; asked only when you tap Rename, Move or Delete, with an explanation first; deleted songs wait 30 days in Settings → Cleanup and files → Recently deleted;
-SonoraKMP never changes a file unless you ask, and everything else works without it), notifications for playback controls,
+songs in Folders, edit tags and save lyrics or covers (`MANAGE_EXTERNAL_STORAGE`, shown as **All files access**, on Android 11 and newer, and
+`WRITE_EXTERNAL_STORAGE` on Android 10 and older; asked when one of these needs it, and as an optional step in the setup, with an explanation first; deleted songs wait 30 days in Settings → Cleanup and files → Recently deleted;
+SonoraKMP never changes a file unless you ask), notifications for playback controls,
 the internet for update checks and the optional online features (see Privacy), the camera only while the QR scanner
 for Jam and Device sync is open (never to take or save photos; you can type the code instead), Bluetooth devices (Android 12 and newer, only when you tap **Show Bluetooth details**, with an explanation first; it shows what a connected Bluetooth output reports and nothing else), an optional battery
 optimisation exemption (Settings → Playback → Keep playback alive), exact alarms, boot-complete

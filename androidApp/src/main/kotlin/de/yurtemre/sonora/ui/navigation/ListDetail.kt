@@ -17,7 +17,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -34,6 +36,17 @@ fun TextWidth(content: @Composable () -> Unit) {
 }
 
 /**
+ * Keeps what [content] remembers when it moves to another place in the layout, also while the activity is recreated:
+ * saved state is found again by its place, and movable content counts that place from itself instead of from the root.
+ * Only one copy of the same [content] may be shown at a time.
+ */
+@Composable
+internal fun SamePlace(content: @Composable () -> Unit) {
+    val place = remember { movableContentOf { inner: @Composable () -> Unit -> inner() } }
+    place(content)
+}
+
+/**
  * Expanded-width list-detail (UI-34): the library list on the left and, when present, a detail (pushed destination
  * or Now Playing) on the right. A draggable handle splits the panes; with Now Playing the Spine is the divider, so no
  * handle is drawn. Without a detail the list takes the whole width.
@@ -47,9 +60,10 @@ internal fun ListDetail(
     var split by rememberSaveable { mutableFloatStateOf(0.42f) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val totalPx = with(LocalDensity.current) { maxWidth.toPx() }.coerceAtLeast(1f)
-        if (detail == null) { list(Modifier.fillMaxSize()); return@BoxWithConstraints }
         Row(Modifier.fillMaxSize()) {
-            list(Modifier.weight(split).fillMaxHeight())
+            // One call for both cases: the list keeps its scroll position when a detail opens or closes.
+            list(Modifier.weight(if (detail == null) 1f else split).fillMaxHeight())
+            if (detail == null) return@Row
             if (!spineDivider) {
                 Box(
                     Modifier.width(16.dp).fillMaxHeight().draggable(

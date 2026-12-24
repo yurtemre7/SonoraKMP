@@ -31,6 +31,12 @@ All notable changes to SonoraKMP. Generated from Conventional Commits.
 - **alarm:** You can always stop a ringing alarm: its notification comes back when it is swiped away, and opening SonoraKMP shows *Snooze* and *Dismiss*, also without the notification permission
 - **audio:** No more clicks between the songs of a gapless album when the parametric equalizer or crossfeed is on
 - **audio:** Songs made louder by ReplayGain or the preamp no longer distort when the equalizer turns them down again
+- **library:** The first scan of a large library no longer keeps the phone busy reloading all songs again and again: while covers, lengths and genres come in, the lists catch up every few seconds. What you change yourself still shows at once
+- **library:** Closing SonoraKMP during the first scan no longer leaves songs without covers, colors, lyrics marks, exact lengths or volume data: it goes on where it stopped the next time you open the app
+- **library:** Album covers come back by themselves after Android cleared the app's cache, the next time you open the app
+- **playback:** Other apps on your phone can no longer put their own songs or web addresses into the player. Play, pause, seek and skip still work from everywhere
+- **settings:** *Privacy and permissions* and the liner notes now say exactly what leaves your phone: notes are part of backups and Device sync, and online features send song, artist and album names once you turn them on. The camera has its own entry, and Jam explains that a host can let guests fetch missing songs
+- **ui:** Turning a tablet keeps your place: scroll position, selected songs, tags you are typing and the view open in Now playing stay as they were. Opening an album or a page beside the library no longer sends the library back to the top
 - **library:** Deleting a duplicate no longer loses what belonged to it: the copy you keep takes over its favorite, rating, notes, cue points, playlist places and play counts, and Undo gives them back
 - **library:** Some M4A files played noise after a tag edit. SonoraKMP now recognizes them, says so and leaves them as they are
 - **backup:** Songs that are missing during a restore, such as those on an SD card that is out, stay in their playlists and are back when the files are

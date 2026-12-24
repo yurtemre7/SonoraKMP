@@ -57,6 +57,9 @@ class AndroidLibraryScanner(
     /** LIB-05 warm mode (FIX D-20): albumId → art path found after [scan] returned; repository patches rows. */
     val backgroundArt: SharedFlow<Map<Long, String>> = _backgroundArt.asSharedFlow()
 
+    /** See [ArtworkCache.isLost]. */
+    fun isLostCover(path: String): Boolean = artworkCache.isLost(path)
+
     override suspend fun scan(folderPath: String?, folderUri: String?, cached: List<Song>): ScanResult? =
         scan(folderPath, folderUri, cached, LibraryFilter.None)
 
@@ -255,17 +258,19 @@ class AndroidLibraryScanner(
             }
             // After the commit (enrichment only starts then): the referenced paths come from the committed rows.
             runCatching { directoryScanner.artStore.prune(songs.mapNotNullTo(HashSet()) { it.artworkPath }) }
+            var inTime = true
             val albumSongs = songs.filter { (it.albumId ?: 0) > 0 }.groupBy { it.albumId!! }
             if (albumSongs.isNotEmpty()) {
-                val sources = albumSongs.mapValues { (_, s) -> s.first().let { ArtworkCache.Source(it.filePath, it.id) } }
+                val sources = albumSongs.mapValues { (_, s) -> (s.firstOrNull { File(it.filePath).exists() } ?: s.first()).let { ArtworkCache.Source(it.filePath, it.id) } }
                 // Albums with a cached cover already carry it from the scan; only the rest need an extraction.
-                val todo = albumSongs.keys.filter { artworkCache.needsExtraction(it) }
+                // An album whose storage is not there (SD card out) waits: looked at now, it would be marked as having no cover.
+                val todo = albumSongs.keys.filter { artworkCache.needsExtraction(it) && File(sources.getValue(it).filePath).exists() }
                 var done = 0
                 // One budget for the whole pass (as before), checked between batches: a running batch is never
                 // cancelled, so every cover it finished is still persisted before the pass moves on.
                 val deadline = System.nanoTime() + ArtworkCache.COLD_TIMEOUT_MS * 1_000_000L
                 for (chunk in todo.chunked(ART_BATCH)) {
-                    if (System.nanoTime() > deadline) break
+                    if (System.nanoTime() > deadline) { inTime = false; break }
                     val base = done
                     val found = artworkCache.extractAll(chunk, sources) { d, _ -> onProgress(BackgroundWork.Stage.Artwork, base + d, todo.size) }
                     done += chunk.size
@@ -273,7 +278,7 @@ class AndroidLibraryScanner(
                 }
                 runCatching { artworkCache.prune(albumSongs.keys) }
             }
-            onPart(EnrichmentPart.ArtworkFinished) // ends the Artwork stage whether the loop completed or ran out of time
+            onPart(EnrichmentPart.ArtworkFinished(complete = inTime)) // ends the Artwork stage whether the loop completed or ran out of time
             val index = indexJob.await()
             onPart(EnrichmentPart.Lyrics(lyricsFlags(songs, index) { d, t -> onProgress(BackgroundWork.Stage.Lyrics, d, t) }))
             val covers = folderCovers(albumSongs, songs, root, index)
