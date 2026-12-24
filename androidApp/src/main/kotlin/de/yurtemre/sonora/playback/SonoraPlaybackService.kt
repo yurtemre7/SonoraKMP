@@ -109,6 +109,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.datetime.TimeZone
 import kotlinx.coroutines.withContext
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
@@ -386,7 +387,7 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
         scope.launch {
             settingsRepo.settings.first().let {
                 // Bounded delete of play history past the retention window (once per start).
-                PlayEventRetention.cutoffMs(System.currentTimeMillis(), it.playEventRetentionMonths)
+                PlayEventRetention.cutoffMs(System.currentTimeMillis(), it.playEventRetentionMonths, TimeZone.currentSystemDefault())
                     ?.let { cutoff -> runCatching { stats.prunePlayEvents(cutoff) } }
                 player.volumes.userVolume = it.volume
                 queue.restoreRepeat(it.repeatMode)

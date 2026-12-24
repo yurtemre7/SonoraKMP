@@ -391,7 +391,7 @@ queue undo for clear, the notification action, the backup reminder and Jam fetch
 - Lyrics: personal display only, credit LRCLIB, never share whole lyrics.
 - Cover Art Archive images: personal use, saved/embedded only on explicit request.
 - User-Agent: `SonoraKMP/<version> ( https://github.com/yurtemre7/SonoraKMP )`.
-- Play events: 1-year retention by default; in backups and Device sync since D-126.
+- Play events: 1-year retention by default, which keeps all of last calendar year (D-138); in backups and Device sync since D-126.
 - AutoEQ: only use it if its licence is verified to permit it; otherwise skip bundling and download only the one profile the user picks. Outcome: nothing is bundled; `ParametricEQ.txt` import and export exists (#117); the one-profile download is not built (row 60).
 - MANAGE_EXTERNAL_STORAGE approved for folder browsing and file operations (shipped with rename and delete in #148, move in #149; D-103, D-104).
 - Wake-up alarm: uses `setAlarmClock` with the exact-alarm permission, and plays at the alarm volume (D-133).
