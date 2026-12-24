@@ -6,12 +6,19 @@ package de.yurtemre.sonora.shared.jam
  * The very first window publishes its best-so-far offset after every valid sample so a Jam can start quickly.
  * After [reset] samples go to a pending window; the committed offset is replaced only when that window completes
  * ([WINDOW] valid samples) or when the caller calls [commit] (e.g. after a timeout) with at least one pending sample.
+ *
+ * An offset can be wrong by half its round trip. A window that travelled much slower than the one in use (song data in the
+ * way, a busy network) therefore changes nothing; each such window makes the next one a little easier to believe, because
+ * the clocks of two phones slowly drift apart.
  */
 class ClockSync {
     private var count = 0
     private var pendingRtt = Long.MAX_VALUE
     private var pendingOffset: Long? = null
     private var committed: Long? = null
+    private var committedRtt = 0L
+    /** Refused windows since the last commit. */
+    private var refused = 0
     private var live = true
 
     fun addSample(sentMs: Long, hostMs: Long, receivedMs: Long) {
@@ -29,7 +36,15 @@ class ClockSync {
 
     /** Applies the best pending sample to the committed offset; a no-op when none is pending. */
     fun commit() {
-        pendingOffset?.let { committed = it }
+        val offset = pendingOffset ?: return
+        if (!live && pendingRtt > committedRtt + RTT_SLACK_MS * (refused + 1)) {
+            if (count > 0) refused++
+            pendingOffset = null // judged once: a late commit of the same window must not count again
+            return
+        }
+        committed = offset
+        committedRtt = pendingRtt
+        refused = 0
     }
 
     /** Starts a fresh sample window; the committed offset stays until that window completes or [commit] is called. */
@@ -47,5 +62,7 @@ class ClockSync {
 
     companion object {
         const val WINDOW = 8
+        /** How much slower than the window in use a new one may be (grows with every refused one). */
+        const val RTT_SLACK_MS = 60L
     }
 }

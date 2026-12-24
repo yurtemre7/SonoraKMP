@@ -19,7 +19,7 @@ import de.yurtemre.sonora.shared.jam.JamSong
 import de.yurtemre.sonora.shared.jam.JamSongMatcher
 import de.yurtemre.sonora.shared.jam.JamStateFrame
 import de.yurtemre.sonora.shared.jam.apply
-import java.util.Base64
+import java.io.IOException
 import de.yurtemre.sonora.shared.model.RepeatMode
 import de.yurtemre.sonora.shared.model.Song
 import kotlinx.coroutines.CoroutineScope
@@ -30,6 +30,8 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlin.math.abs
 
 /**
@@ -59,7 +61,12 @@ internal class JamHostSession(
     private var commonRoom: CommonGroundRoom? = null
     private var commonLocal: Map<String, Song> = emptyMap()
     private val jobs = mutableListOf<Job>()
+    /** Per guest: the songs it asked for, the one on its way first, and the coroutine that sends them. */
+    private val fetchQueues = HashMap<String, ArrayDeque<JamSong>>()
     private val fetchJobs = HashMap<String, Job>()
+    private val fetchSlots = Semaphore(PARALLEL_FETCHES)
+    /** Silence the player skipped since the last broadcast (it moves the position like a seek would). */
+    private var skippedSilenceMs = 0L
     private var advertisement: AutoCloseable? = null
     private var lastBroadcastAtMs = 0L
     private var lastBroadcastUid: Long? = null
@@ -107,8 +114,7 @@ internal class JamHostSession(
     fun setSettings(settings: JamSettings) {
         hostState = hostState.apply(JamEvent.HostAction(HostAction.SetSettings(settings)))
         if (!settings.allowGuestFetch) {
-            fetchJobs.values.forEach { it.cancel() }
-            fetchJobs.clear()
+            fetchQueues.keys.toList().forEach { cancelFetches(it, "disabled") }
         }
         broadcastState()
         publishUi()
@@ -116,11 +122,12 @@ internal class JamHostSession(
 
     val settings: JamSettings get() = hostState.settings
 
-    /** A guest that is removed takes its aux with it (its ticket is revoked: it cannot come back as the same guest). */
+    /** A guest that is removed takes its aux with it, and the Jam gets a new code: the old one would let it straight back in. */
     fun kick(guestId: String) {
-        fetchJobs.remove(guestId)?.cancel()
+        cancelFetches(guestId)
         if (hostState.state.auxGuestId == guestId) takeAux()
         transport.kick(guestId)
+        newCode() // the guest knows the old one
     }
 
     /** Hands queue control to [guestId] (a guest in the Jam); the guests learn it with the next state frame. */
@@ -195,8 +202,7 @@ internal class JamHostSession(
     }
 
     fun end() {
-        fetchJobs.values.forEach { it.cancel() }
-        fetchJobs.clear()
+        fetchQueues.keys.toList().forEach(::cancelFetches)
         jobs.forEach { it.cancel() }
         runCatching { advertisement?.close() }
         transport.stop()
@@ -243,7 +249,12 @@ internal class JamHostSession(
             if (s.playing != p.isPlaying || p.currentEntryUid != lastBroadcastUid) continue
             val position = playback.currentPositionMs()
             val expected = if (s.playing) s.positionMs + ((env.nowMs() - s.hostTimeMs) * s.speed).toLong() else s.positionMs
-            if (abs(position - expected) > SEEK_TOLERANCE_MS) {
+            val jump = position - expected - skippedSilenceMs
+            if (s.playing && timeEffectActive && jump in 0..MAX_SKIPPED_SILENCE_MS) {
+                skippedSilenceMs += jump // guests cannot skip along; a seek would cut into their song
+                continue
+            }
+            if (abs(jump) > SEEK_TOLERANCE_MS) {
                 hostState = hostState.apply(JamEvent.HostAction(HostAction.Seek(position, env.nowMs())))
                 broadcastState()
             }
@@ -253,6 +264,7 @@ internal class JamHostSession(
     private fun broadcastState() {
         hostState = synced()
         lastBroadcastAtMs = env.nowMs()
+        skippedSilenceMs = 0
         lastBroadcastUid = playback.player.value.currentEntryUid
         recap.observe(hostState.state)
         transport.broadcast(JamStateFrame(hostState.state))
@@ -268,7 +280,7 @@ internal class JamHostSession(
                 publishUi()
             }
             is JamEvent.GuestLeft -> {
-                fetchJobs.remove(event.id)?.cancel()
+                cancelFetches(event.id)
                 hostState = hostState.apply(event)
                 if (commonRoom?.guestIds?.contains(event.id) == true) {
                     commonRoom?.remove(event.id)
@@ -309,7 +321,7 @@ internal class JamHostSession(
     }
 
     /**
-     * Streams a missing queue song to an authenticated guest in bounded chunks over the encrypted Jam channel.
+     * Queues a missing song for an authenticated guest; it goes out in bounded chunks over the encrypted Jam channel.
      * Only served when [JamSettings.allowGuestFetch] is enabled and [song] is currently in the host's Jam queue.
      */
     private fun onFetchRequest(guestId: String, song: JamSong) {
@@ -318,34 +330,61 @@ internal class JamHostSession(
             transport.sendTo(guestId, JamFetchError(song, "disabled"))
             return
         }
-        val localSong = playback.queue.value.items.firstOrNull { it.song.toJamSong() == song }?.song
-        if (localSong == null) {
+        if (playback.queue.value.items.none { it.song.toJamSong() == song }) {
             transport.sendTo(guestId, JamFetchError(song, "not_found"))
             return
         }
-        fetchJobs.remove(guestId)?.cancel()
-        fetchJobs[guestId] = scope.launch {
-            val loaded = runCatching { env.readSongBytes(localSong) }.getOrNull()
-            if (loaded == null) {
-                transport.sendTo(guestId, JamFetchError(song, "too_large"))
-                return@launch
-            }
-            val (ext, bytes) = loaded
-            if (bytes.isEmpty()) {
-                transport.sendTo(guestId, JamFetchError(song, "error"))
-                return@launch
-            }
-            val encoder = Base64.getEncoder()
-            val totalChunks = ((bytes.size + FETCH_CHUNK_BYTES - 1) / FETCH_CHUNK_BYTES).coerceAtLeast(1)
-            for (i in 0 until totalChunks) {
-                if (!hostState.settings.allowGuestFetch || guestId !in hostState.guests) return@launch
-                val start = i * FETCH_CHUNK_BYTES
-                val end = minOf(start + FETCH_CHUNK_BYTES, bytes.size)
-                val encoded = encoder.encodeToString(bytes.copyOfRange(start, end))
-                transport.sendTo(guestId, JamFetchChunk(song, i, totalChunks, ext, encoded))
-                if (i + 1 < totalChunks) delay(FETCH_CHUNK_PACE_MS)
-            }
+        val waiting = fetchQueues.getOrPut(guestId) { ArrayDeque() }
+        if (song in waiting) return
+        if (waiting.size >= MAX_WAITING_FETCHES) {
+            transport.sendTo(guestId, JamFetchError(song, "busy"))
+            return
         }
+        waiting += song
+        if (guestId !in fetchJobs) fetchJobs[guestId] = scope.launch { serveFetches(guestId, waiting) }
+    }
+
+    /** One guest's songs, one after the other. */
+    private suspend fun serveFetches(guestId: String, waiting: ArrayDeque<JamSong>) {
+        while (true) {
+            val song = waiting.firstOrNull() ?: break
+            val failure = fetchSlots.withPermit { sendSong(guestId, song) }
+            waiting.removeFirst()
+            if (failure != null) transport.sendTo(guestId, JamFetchError(song, failure))
+        }
+        fetchJobs.remove(guestId)
+    }
+
+    /** Reads and sends [song] piece by piece, as fast as this guest takes it; returns why it did not arrive, or null. */
+    private suspend fun sendSong(guestId: String, song: JamSong): String? {
+        val local = playback.queue.value.items.firstOrNull { it.song.toJamSong() == song }?.song ?: return "not_found"
+        val source = openOrNull(local) ?: return "too_large"
+        return source.use {
+            val total = ((it.size + FETCH_CHUNK_BYTES - 1) / FETCH_CHUNK_BYTES).toInt()
+            for (i in 0 until total) {
+                val data = try {
+                    it.nextBase64(FETCH_CHUNK_BYTES)
+                } catch (e: IOException) {
+                    ""
+                }
+                if (data.isEmpty()) return "error" // the file changed or broke off
+                if (!transport.sendBulk(guestId, JamFetchChunk(song, i, total, it.extension, data))) return null // it left
+            }
+            null
+        }
+    }
+
+    private suspend fun openOrNull(song: Song): JamSongSource? = try {
+        env.openSong(song)
+    } catch (e: IOException) {
+        null
+    }
+
+    /** Stops what [guestId] still waits for; [reason] tells it that nothing more comes. */
+    private fun cancelFetches(guestId: String, reason: String? = null) {
+        fetchJobs.remove(guestId)?.cancel()
+        val waiting = fetchQueues.remove(guestId) ?: return
+        if (reason != null) waiting.forEach { transport.sendTo(guestId, JamFetchError(it, reason)) }
     }
 
     private fun publishUi() = publish(
@@ -381,7 +420,10 @@ internal class JamHostSession(
         const val KEEPALIVE_MS = 30_000L
         /** A position this far from the extrapolated one is a seek (well above player jitter). */
         const val SEEK_TOLERANCE_MS = 600L
-        /** Brief pacing between 512 KB fetch chunks so the 64-frame outbox never saturates and pings stay responsive. */
-        const val FETCH_CHUNK_PACE_MS = 20L
+        /** Silence skipped between two checks; a larger jump is the user's. */
+        const val MAX_SKIPPED_SILENCE_MS = 5_000L
+        /** Songs on their way at once, over all guests, and songs one guest may wait for. */
+        const val PARALLEL_FETCHES = 2
+        const val MAX_WAITING_FETCHES = 50
     }
 }

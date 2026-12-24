@@ -40,7 +40,7 @@ join as guests (8 phones in all).
   disconnected, or another app took the audio for good), it stays paused: the host's next update does not
   start it again, so music never comes out of the phone's speaker by surprise. The Jam line says "Paused. Tap
   play to rejoin"; play (shown even when the host does not let guests pause) rejoins the host where it is now.
-  If the phone resumes by itself when the headphones come back ("Resume on connect"), it simply plays on.
+  "Resume on connect" does not start a guest again either.
 - **Calls and voice messages**: while a call, a voice message or a navigation prompt interrupts a guest's phone, that
   phone stays silent and the Jam goes on. When it is over, the guest rejoins the host where it is now. If the phone
   paused for good meanwhile (headphones pulled), it stays paused as above.
@@ -76,9 +76,8 @@ join as guests (8 phones in all).
   (the code is needed again). If the host disappears, guests finish the current
   song and then show "Jam ended".
 - A Jam keeps running with the screen off (a notification shows while it runs).
-- A speed effect on the host (Slowed, Nightcore, custom speed) or skip silence is
-  not copied to guests: they play at normal speed without skipping and fall behind;
-  the host screen says so.
+- Guests follow the host's speed and pitch (Slowed, Nightcore, custom speed) for as long as the Jam lasts. Skip silence
+  is not copied: guests play the silence and fall behind until the next song; the host screen says so.
 - The host's repeat mode is followed. On **Repeat One** each guest loops the song
   in its own player (no reload, no cut at each loop); on Repeat All the last song
   finishes before the first one starts again.
@@ -105,7 +104,8 @@ join as guests (8 phones in all).
   under Settings › Privacy and data.
 - Songs a guest lacks are skipped on that phone, unless the host turns on *Stream missing songs to guests* (off by
   default): the guest can then fetch them from the host over the encrypted Jam connection, only for this Jam.
-  Device sync can copy them for good beforehand.
+  Songs up to 32 MB, one after the other for each guest. Device sync can copy them for good beforehand.
+- An alarm with music on a guest's phone ends the Jam there, so the host cannot silence it.
 
 ## Checks on real phones
 
@@ -114,8 +114,7 @@ Unit tests cannot cover audio routes or speakers; before a release, try on two o
 - Pass the aux to a guest (add, skip, pause work; take it back; they stop); recap sheet on host and guest.
 - Start, join, play, pause and skip; songs a guest lacks stay silent; End Jam.
 - **Unplug headphones while a guest**: the guest stays paused (nothing from the
-  phone's speaker) through the host's next song; play rejoins; "Resume on connect"
-  plays on when they come back.
+  phone's speaker) through the host's next song, also with "Resume on connect" when they come back; play rejoins.
 - **Call or voice message on a guest**: it stays silent meanwhile, then plays at the host's place.
 - **Host with Overlap on**: songs end and start together on all phones.
 - **Host on Repeat One**: guests loop the song with it, without a few seconds of
@@ -138,6 +137,6 @@ Unit tests cannot cover audio routes or speakers; before a release, try on two o
 - Three wrong codes lock joining for a short time (the guest sees a countdown);
   too many wrong codes in total block the code until the host makes a new one.
 - A guest that drops can reconnect for 30 seconds with a one-time session key;
-  after that, or once removed, it needs the code again.
+  after that it needs the code again. Removing a guest gives the Jam a new code, so the old one no longer lets it in.
 - The LAN advertisement (mDNS `_sonora-jam._tcp`) carries only the protocol
   version and the host's display name, never the code.

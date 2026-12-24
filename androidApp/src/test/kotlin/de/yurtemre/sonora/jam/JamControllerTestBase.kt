@@ -29,6 +29,11 @@ abstract class JamControllerTestBase {
     protected val joinedHosts = mutableListOf<Triple<String, Int, String>>()
     protected val skipSilence = MutableStateFlow(false)
     protected val fetchedSongs = JamFetchedSongs()
+    protected val songSizes = HashMap<Long, Long>()
+    protected val closedSongs = mutableListOf<Long>()
+    private var newFiles = 0
+    /** What was appended to fetched files: path to Base64. */
+    protected val written = mutableListOf<Pair<String, String>>()
     protected lateinit var playback: RecordingPlayback
 
     protected fun TestScope.controller(library: List<Song> = listOf(a, b, c)): JamController {
@@ -49,7 +54,20 @@ abstract class JamControllerTestBase {
                 skipSilence = skipSilence,
                 onJoined = { h, p, n -> joinedHosts += Triple(h, p, n) },
                 createPlaylist = { name, ids -> playlists += name to ids },
-                saveFetchedSong = { song, ext, _ -> "/cache/${song.title}.$ext" },
+                openSong = { song ->
+                    object : JamSongSource {
+                        override val extension = "flac"
+                        override val size = songSizes[song.id] ?: 3L
+                        private var read = 0L
+                        override suspend fun nextBase64(maxBytes: Int): String {
+                            val n = minOf(maxBytes.toLong(), size - read)
+                            read += n
+                            return if (n == 0L) "" else "$n@${song.title}"
+                        }
+                        override fun close() { closedSongs += song.id }
+                    }
+                },
+                appendFetched = { path, ext, data -> (path ?: "/cache/${newFiles++}.$ext").also { written += it to data } },
                 fetchedSongs = fetchedSongs,
             ),
         )

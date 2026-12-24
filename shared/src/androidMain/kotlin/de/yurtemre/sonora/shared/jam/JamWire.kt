@@ -10,6 +10,7 @@ import java.io.DataOutputStream
 import java.net.Socket
 import java.security.SecureRandom
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -17,6 +18,7 @@ import kotlinx.coroutines.launch
 import org.bouncycastle.crypto.digests.SHA256Digest
 import org.bouncycastle.crypto.macs.HMac
 import org.bouncycastle.crypto.params.KeyParameter
+import kotlinx.coroutines.selects.select
 
 /**
  * How Jam frames travel, shared by [JamServer] and [JamClient].
@@ -105,17 +107,28 @@ internal object JamWire {
     }
 
     /**
-     * The single writer of one connection: sends [outbox] frames in order; a write that takes longer than
+     * The single writer of one connection: sends [outbox] frames in order, a [bulk] frame only while [outbox] is empty; a write that takes longer than
      * [sendTimeoutMs] closes [socket] (a peer that stopped reading cannot hold the writer). When [outbox] is closed
      * and drained it half-closes ([Socket.shutdownOutput]) so the peer reads everything up to the last frame, and
      * gives the peer [sendTimeoutMs] to close its end; closing at once with unread peer data (pings) in the
      * receive buffer would send a reset that can destroy the last frame. The caller's reader ends the linger by
      * cancelling this coroutine when it sees the peer close. Always closes [socket] at the end.
      */
-    suspend fun drain(outbox: ReceiveChannel<JamFrame>, channel: SecureChannel, socket: Socket, sendTimeoutMs: Long) =
+    suspend fun drain(
+        outbox: ReceiveChannel<JamFrame>,
+        channel: SecureChannel,
+        socket: Socket,
+        sendTimeoutMs: Long,
+        bulk: ReceiveChannel<JamFrame> = Channel(),
+    ) =
         coroutineScope {
             try {
-                for (frame in outbox) {
+                while (true) {
+                    // Biased: whatever waits in the outbox goes before the next large frame.
+                    val frame = select<JamFrame?> {
+                        outbox.onReceiveCatching { it.getOrNull() }
+                        bulk.onReceiveCatching { it.getOrNull() }
+                    } ?: if (outbox.isClosedForReceive) break else outbox.receiveCatching().getOrNull() ?: break
                     val watchdog = launch {
                         delay(sendTimeoutMs)
                         runCatching { socket.close() }

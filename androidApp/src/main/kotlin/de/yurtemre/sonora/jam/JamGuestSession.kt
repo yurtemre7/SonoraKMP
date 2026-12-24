@@ -4,6 +4,7 @@ import de.yurtemre.sonora.playback.api.PlaybackConnection
 import de.yurtemre.sonora.playback.api.PlayerUiState
 import de.yurtemre.sonora.shared.jam.ClockSync
 import de.yurtemre.sonora.shared.jam.CommonGround
+import de.yurtemre.sonora.shared.jam.FETCH_CHUNK_BYTES
 import de.yurtemre.sonora.shared.jam.JamAction
 import de.yurtemre.sonora.shared.jam.JamCommonHashes
 import de.yurtemre.sonora.shared.jam.JamCommonResult
@@ -25,8 +26,6 @@ import de.yurtemre.sonora.shared.jam.MAX_ADD_BATCH
 import de.yurtemre.sonora.shared.jam.MAX_JAM_QUEUE
 import de.yurtemre.sonora.shared.jam.jamAddRequests
 import de.yurtemre.sonora.shared.model.Song
-import java.io.ByteArrayOutputStream
-import java.util.Base64
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -77,12 +76,11 @@ internal class JamGuestSession(
     /** Ephemeral missing-song fetches for this Jam only (cleared on leave/end). */
     private val fetching = HashSet<JamSong>()
     private val fetchFailed = HashSet<JamSong>()
-    private val fetchBuffers = HashMap<JamSong, FetchBuffer>()
+    private val parts = HashMap<JamSong, Part>()
 
-    private class FetchBuffer(val totalChunks: Int, val extension: String) {
-        val chunks: Array<ByteArray?> = arrayOfNulls(totalChunks)
-        var receivedCount = 0
-    }
+    /** A song that has arrived in part: its file and how many of its [total] pieces are in it. */
+    private class Part(val path: String, val received: Int, val total: Int)
+
     /** Who was there and what played, kept in memory for the recap (never sent anywhere). */
     private val recap = JamRecapTracker(env.nowMs()).also {
         it.person("host", target.hostName, isHost = true)
@@ -123,9 +121,8 @@ internal class JamGuestSession(
     }
 
     private fun clearFetched() {
-        fetching.clear()
+        forgetFetches()
         fetchFailed.clear()
-        fetchBuffers.clear()
         library.clearFetched()
         env.fetchedSongs.clear()
         env.clearFetchedCache()
@@ -236,6 +233,7 @@ internal class JamGuestSession(
                 return
             }
             sync = JamSyncState.Reconnecting
+            forgetFetches()
             publishJoined()
             player.keepCurrentSongOnly()
             link = reconnect() ?: run {
@@ -307,69 +305,58 @@ internal class JamGuestSession(
         return true
     }
 
-    private fun onFetchChunk(frame: JamFetchChunk) {
-        if (left) return
-        val bytes = runCatching { Base64.getDecoder().decode(frame.dataBase64) }.getOrNull() ?: run {
-            onFetchFailed(frame.song)
+    /** Pieces come in order and go straight to the file; what nobody asked for, or does not fit, is refused. */
+    private suspend fun onFetchChunk(frame: JamFetchChunk) {
+        val song = frame.song
+        if (left || song !in fetching) return
+        val part = parts[song]
+        val path = if (
+            frame.chunkIndex == (part?.received ?: 0) && frame.totalChunks == (part?.total ?: frame.totalChunks) &&
+            frame.dataBase64.length <= MAX_CHUNK_BASE64
+        ) {
+            env.appendFetched(part?.path, frame.extension, frame.dataBase64)
+        } else {
+            null
+        }
+        if (left) {
+            env.clearFetchedCache()
             return
         }
-        val buf = fetchBuffers.getOrPut(frame.song) { FetchBuffer(frame.totalChunks, frame.extension) }
-        if (buf.totalChunks != frame.totalChunks || frame.chunkIndex !in buf.chunks.indices) {
-            onFetchFailed(frame.song)
+        if (path == null) {
+            onFetchFailed(song)
             return
         }
-        if (buf.chunks[frame.chunkIndex] == null) buf.receivedCount++
-        buf.chunks[frame.chunkIndex] = bytes
-        if (buf.receivedCount < buf.totalChunks) return
+        if (frame.chunkIndex + 1 < frame.totalChunks) {
+            parts[song] = Part(path, frame.chunkIndex + 1, frame.totalChunks)
+            return
+        }
+        val tempSong = env.fetchedSongs.add { id ->
+            Song(id = id, title = song.title, artist = song.artist, album = song.album, durationMs = song.durationMs, filePath = path)
+        }
+        library.putFetched(song, tempSong)
+        parts.remove(song)
+        fetching.remove(song)
+        fetchFailed.remove(song)
+        publishJoined()
+        state?.let { latest -> if (sync != JamSyncState.Syncing) player.onState(latest) }
+    }
 
-        fetchBuffers.remove(frame.song)
-        val out = ByteArrayOutputStream()
-        for (chunk in buf.chunks) {
-            if (chunk == null) {
-                onFetchFailed(frame.song)
-                return
-            }
-            out.write(chunk)
-        }
-        val assembled = out.toByteArray()
-        scope.launch {
-            val path = runCatching { env.saveFetchedSong(frame.song, buf.extension, assembled) }.getOrNull()
-            if (left) {
-                env.clearFetchedCache()
-                return@launch
-            }
-            if (path == null) {
-                onFetchFailed(frame.song)
-                return@launch
-            }
-            val tempSong = env.fetchedSongs.add { id ->
-                Song(
-                    id = id,
-                    title = frame.song.title,
-                    artist = frame.song.artist,
-                    album = frame.song.album,
-                    durationMs = frame.song.durationMs,
-                    filePath = path,
-                )
-            }
-            library.putFetched(frame.song, tempSong)
-            fetching.remove(frame.song)
-            fetchFailed.remove(frame.song)
-            publishJoined()
-            state?.let { latest -> if (sync != JamSyncState.Syncing) player.onState(latest) }
-        }
+    /** Nothing that was asked for comes any more: the songs can be asked for again. */
+    private fun forgetFetches() {
+        fetching.clear()
+        parts.clear()
     }
 
     private fun onFetchFailed(song: JamSong) {
         fetching.remove(song)
-        fetchBuffers.remove(song)
+        parts.remove(song)
         fetchFailed.add(song)
         publishJoined()
     }
 
     // ---- mirroring -------------------------------------------------------------------------------------------------
 
-    private fun onFrame(frame: JamFrame) {
+    private suspend fun onFrame(frame: JamFrame) {
         when (frame) {
             is JamStateFrame -> onState(frame.state)
             is JamCommonResult -> onCommonResult(frame)
@@ -381,6 +368,7 @@ internal class JamGuestSession(
 
     private fun onState(s: JamState) {
         state = s
+        if (!s.allowGuestFetch) forgetFetches()
         recap.observe(s)
         syncCommonGround()
         sync = clockState()
@@ -498,5 +486,6 @@ internal class JamGuestSession(
         const val RECONNECT_RETRY_MS = 2_000L
         /** How often a state that arrived before the first clock sample is re-checked. */
         const val CLOCK_POLL_MS = 50L
+        private const val MAX_CHUNK_BASE64 = (FETCH_CHUNK_BYTES + 2) / 3 * 4
     }
 }

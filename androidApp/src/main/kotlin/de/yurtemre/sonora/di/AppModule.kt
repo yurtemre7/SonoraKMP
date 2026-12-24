@@ -24,6 +24,7 @@ import de.yurtemre.sonora.devicesync.AndroidSenderSessionFactory
 import de.yurtemre.sonora.devicesync.DestinationFolder
 import de.yurtemre.sonora.devicesync.DeviceSyncClientAdapter
 import de.yurtemre.sonora.devicesync.DeviceSyncController
+import de.yurtemre.sonora.devicesync.LanSockets
 import de.yurtemre.sonora.devicesync.DeviceSyncDiscovery
 import de.yurtemre.sonora.devicesync.DeviceSyncService
 import de.yurtemre.sonora.devicesync.FilePeerStore
@@ -43,6 +44,7 @@ import de.yurtemre.sonora.jam.JamController
 import de.yurtemre.sonora.jam.JamDiscovery
 import de.yurtemre.sonora.jam.JamDiscoveryHub
 import de.yurtemre.sonora.jam.JamEnvironment
+import de.yurtemre.sonora.jam.JamFiles
 import de.yurtemre.sonora.jam.JamService
 import de.yurtemre.sonora.jam.JamPlaybackGuard
 import de.yurtemre.sonora.platform.AppWiper
@@ -52,6 +54,7 @@ import de.yurtemre.sonora.playback.RAW_PLAYBACK
 import de.yurtemre.sonora.jam.jamSpeakerDelay
 import de.yurtemre.sonora.jam.ServerHostTransport
 import de.yurtemre.sonora.shared.db.SongDao
+import de.yurtemre.sonora.shared.devicesync.DeviceSyncClient
 import de.yurtemre.sonora.shared.devicesync.PairingCode
 import de.yurtemre.sonora.shared.di.AppInfo
 import de.yurtemre.sonora.shared.jam.JAM_PROTOCOL_VERSION
@@ -157,7 +160,7 @@ val appModule = module {
             senders = senderSessions,
             mixtapeSenders = AndroidMixtapeSenderFactory(manifestBuilder, senderSessions),
             mixtapePlaylists = AndroidMixtapePlaylists(get<de.yurtemre.sonora.shared.repo.api.PlaylistRepository>()),
-            clients = { DeviceSyncClientAdapter() },
+            clients = { DeviceSyncClientAdapter(DeviceSyncClient(newSocket = LanSockets(androidContext())::newSocket)) },
             // Through the shared search (DeviceSyncDiscoveryHub): already running and listed when the optional warm-up is on.
             discovery = HubSenderDiscovery(get<DeviceSyncDiscoveryHub>(), { get<DeviceSyncDiscovery>().advertisedServiceName }),
             storage = AndroidReceiverStorage(
@@ -202,11 +205,12 @@ val appModule = module {
         val playlists = get<PlaylistRepository>()
         val discovery = get<JamDiscovery>()
         val jamPeers = get<RememberedPeers>(named("jam_peers"))
+        val jamFiles = JamFiles(File(ctx.cacheDir, "jam-cache"))
         JamController(
             scope, get(RAW_PLAYBACK),
             JamEnvironment(
-                hostTransport = { ServerHostTransport(JamServer(clock), jamPeers::listenPort, jamPeers::rememberListenPort) },
-                connector = ClientGuestConnector(JamClient(clock)),
+                hostTransport = { ServerHostTransport(JamServer(clock, hostName = AndroidDeviceName(ctx).deviceName()), jamPeers::listenPort, jamPeers::rememberListenPort) },
+                connector = ClientGuestConnector(JamClient(clock, newSocket = LanSockets(ctx)::newSocket)),
                 library = { library.value },
                 nowMs = clock,
                 speakerDelayMs = speakerDelay,
@@ -219,31 +223,10 @@ val appModule = module {
                 onJoined = { h, p, n -> jamPeers.remember(RememberedPeer(n, h, p)) },
                 createPlaylist = { name, ids -> playlists.create(name, ids) },
                 debugLog = if (BuildConfig.DEBUG) { msg -> android.util.Log.d("SonoraJam", msg) } else null,
-                readSongBytes = { song ->
-                    kotlinx.coroutines.withContext(Dispatchers.IO) {
-                        val file = java.io.File(song.filePath)
-                        if (!file.isFile || !file.canRead()) return@withContext null
-                        val size = file.length()
-                        if (size <= 0L || size > de.yurtemre.sonora.shared.jam.MAX_FETCH_BYTES) return@withContext null
-                        val ext = file.extension.lowercase().filter { it.isLetterOrDigit() }.take(8).ifEmpty { "audio" }
-                        ext to file.readBytes()
-                    }
-                },
-                saveFetchedSong = { _, ext, bytes ->
-                    kotlinx.coroutines.withContext(Dispatchers.IO) {
-                        val dir = java.io.File(ctx.cacheDir, "jam-cache").apply { mkdirs() }
-                        val safeExt = ext.lowercase().filter { it.isLetterOrDigit() }.take(8).ifEmpty { "audio" }
-                        val file = java.io.File(dir, "jam_${System.nanoTime()}.$safeExt")
-                        file.writeBytes(bytes)
-                        file.absolutePath
-                    }
-                },
+                openSong = { jamFiles.open(it.filePath) },
+                appendFetched = jamFiles::append,
                 fetchedSongs = get(),
-                clearFetchedCache = {
-                    scope.launch(Dispatchers.IO) {
-                        runCatching { java.io.File(ctx.cacheDir, "jam-cache").deleteRecursively() }
-                    }
-                },
+                clearFetchedCache = { scope.launch(Dispatchers.IO) { jamFiles.clear() } },
             ),
         )
     }

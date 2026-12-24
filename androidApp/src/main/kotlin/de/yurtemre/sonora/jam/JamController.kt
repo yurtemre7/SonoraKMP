@@ -48,10 +48,13 @@ class JamEnvironment(
     val createPlaylist: suspend (name: String, songIds: List<Long>) -> Unit = { _, _ -> },
     /** A fresh random session salt for Common ground (memory only, never stored or sent beyond the Jam). */
     val newSalt: () -> String = { randomSalt() },
-    /** Reads a local song's audio bytes for a guest fetch (extension to bytes, or null if unreadable / too large). */
-    val readSongBytes: suspend (Song) -> Pair<String, ByteArray>? = { null },
-    /** Saves a fetched Jam song to an ephemeral cache file and returns its local file path (null on failure). */
-    val saveFetchedSong: suspend (song: de.yurtemre.sonora.shared.jam.JamSong, extension: String, bytes: ByteArray) -> String? = { _, _, _ -> null },
+    /** Opens a local song's file for a guest fetch; null when it is unreadable or too large. */
+    val openSong: suspend (Song) -> JamSongSource? = { null },
+    /**
+     * Appends a piece (Base64) of a fetched song to its cache file and returns the file's path, null on failure. A null
+     * path starts a new file.
+     */
+    val appendFetched: suspend (path: String?, extension: String, dataBase64: String) -> String? = { _, _, _ -> null },
     /** Deletes all ephemeral fetched Jam cache files when leaving or ending a Jam. */
     val clearFetchedCache: () -> Unit = {},
     /** Where the player and the queue find fetched songs (they are not in the library). */
@@ -61,6 +64,15 @@ class JamEnvironment(
 internal fun randomSalt(): String {
     val bytes = ByteArray(16).also(java.security.SecureRandom()::nextBytes)
     return bytes.joinToString("") { (it.toInt() and 0xFF).toString(16).padStart(2, '0') }
+}
+
+/** A song file on its way to a guest, read piece by piece so it is never in memory as a whole. */
+interface JamSongSource : AutoCloseable {
+    val extension: String
+    val size: Long
+
+    /** The next [maxBytes] bytes (fewer at the end) as Base64; empty at the end of the file. */
+    suspend fun nextBase64(maxBytes: Int): String
 }
 
 /** A hosted Jam: guests join at [port] with [code]. */
@@ -143,9 +155,10 @@ class JamController(
             link.close()
             return
         }
+        val knownAs = link.hostName.ifBlank { hostName }
         lateinit var session: JamGuestSession
         session = JamGuestSession(
-            scope, playback, env, JamRejoin(host, port, hostName), env.deviceName(), link,
+            scope, playback, env, JamRejoin(host, port, knownAs), env.deviceName(), link,
             publish = { ui ->
                 if (guestSession === session) {
                     // The host ended it (or it is gone): the recap shows now, once; leaving later adds nothing.
@@ -160,7 +173,7 @@ class JamController(
         )
         guestSession = session
         session.start()
-        runCatching { env.onJoined(host, port, hostName) }
+        runCatching { env.onJoined(host, port, knownAs) }
         env.startService()
         de.yurtemre.sonora.diagnostics.DiagnosticsLog.info("Jam", "Joined a Jam")
     }
@@ -197,6 +210,11 @@ class JamController(
         if (ids.isEmpty()) return 0
         env.createPlaylist(name, ids)
         return ids.size
+    }
+
+    /** An alarm is about to play on this phone: the host's next state must not silence it. */
+    fun leaveForAlarm() {
+        if (guestSession != null) leave()
     }
 
     /** Back to [JamUiState.Idle] after [JamUiState.Ended], [JamUiState.Error] or [JamUiState.HostFailed]. */

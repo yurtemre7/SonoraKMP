@@ -583,4 +583,58 @@ class JamServerTest {
             synchronized(sockets) { sockets.forEach { runCatching { it.close() } } }
         }
     }
+
+    @Test
+    fun silentConnectionsNeverKeepAKnownGuestOut() = test {
+        val server = server()
+        val port = server.start(code)
+        val dropped = join(port, "Ana")
+        dropped.abort()
+        server.await<JamEvent.GuestLeft>()
+        val silent = (1..JamServer.MAX_HANDSHAKES + 5).map { Socket(loopback, port) }
+        try {
+            client().reconnect(loopback, port, dropped.reconnectTicket, "Ana").also { connections += it }
+            join(port, "Ben")
+        } finally {
+            silent.forEach { it.close() }
+        }
+    }
+
+    @Test
+    fun aGuestLearnsTheHostsName() = test {
+        val server = JamServer(hostClock, hostName = "Mia's phone\n").also { servers += it }
+        assertEquals("Mia's phone", join(server.start(code), "Ana").hostName)
+    }
+
+    /** Takes one large frame after the other for a guest that never reads, and one that does. */
+    @Test
+    fun aSongOnItsWayDoesNotHoldUpAnythingElse() = test {
+        val server = server(sendQueueCapacity = 10)
+        val port = server.start(code)
+        val guest = join(port, "Ana")
+        val pieces = 40
+        val piece = JamFetchChunk(song, 0, 1, "flac", "A".repeat(300_000))
+        val sending = async(Dispatchers.IO) { repeat(pieces) { assertTrue(server.sendBulk(guest.guestId, piece)) } }
+        var received = 0
+        var stateAt = -1
+        guest.frames.first { frame ->
+            if (frame is JamFetchChunk && ++received == 3) server.broadcast(state(7))
+            if (frame is JamStateFrame) stateAt = received
+            received == pieces
+        }
+        sending.await()
+        assertTrue(stateAt in 3..30, "the state came after $stateAt of $pieces pieces")
+        assertEquals(setOf(guest.guestId), server.registeredGuests())
+    }
+
+    @Test
+    fun sendingToAGuestThatLeftEnds() = test {
+        val server = server(sendTimeoutMs = 500)
+        val port = server.start(code)
+        val (socket, id) = rawJoin(port, "Stalled")
+        val piece = JamFetchChunk(song, 0, 1, "flac", "A".repeat(700_000))
+        while (server.sendBulk(id, piece)) Unit // it stops reading: the write times out and the guest is dropped
+        socket.close()
+        assertFalse(server.sendBulk("nobody", piece))
+    }
 }

@@ -128,10 +128,10 @@ class JamControllerHostTest : JamControllerTestBase() {
         jam.host(JamSettings())
         transport.eventChannel.trySend(JamEvent.GuestJoined("g1", "Ann"))
         runCurrent()
-        jam.kick("g1")
         jam.newCode()
+        jam.kick("g1")
         assertEquals(listOf("g1"), transport.kicked)
-        assertEquals(2, transport.codes.size)
+        assertEquals(3, transport.codes.size) // the first one, the asked one, the one after the kick
         jam.endJam()
         runCurrent()
         assertTrue(transport.stopped)
@@ -242,5 +242,36 @@ class JamControllerHostTest : JamControllerTestBase() {
         transport.broadcasts.clear()
         advanceTimeBy(JamHostSession.KEEPALIVE_MS + JamHostSession.SEEK_CHECK_MS)
         assertEquals(1, transport.broadcasts.size)
+    }
+
+    @Test fun skippedSilenceIsNotASeek() = runTest {
+        val jam = controller()
+        skipSilence.value = true
+        jam.host(JamSettings())
+        playback.hostQueue(listOf(a, b), index = 0, playing = true)
+        advanceTimeBy(2_000)
+        val seeks = transport.broadcasts.filterIsInstance<JamStateFrame>().last().state.seekCount
+        repeat(8) { // 700 ms of silence again and again: more than 5 s in all
+            playback.position += 700
+            advanceTimeBy(1_000)
+        }
+        assertEquals(seeks, transport.broadcasts.filterIsInstance<JamStateFrame>().last().state.seekCount)
+        playback.position += 30_000 // the user did this
+        advanceTimeBy(1_000)
+        assertEquals(seeks + 1, transport.broadcasts.filterIsInstance<JamStateFrame>().last().state.seekCount)
+        playback.position -= 3_000
+        advanceTimeBy(1_000)
+        assertEquals(seeks + 2, transport.broadcasts.filterIsInstance<JamStateFrame>().last().state.seekCount)
+    }
+
+    @Test fun removingAGuestMakesANewCode() = runTest {
+        val jam = controller()
+        val first = jam.host(JamSettings()).code
+        transport.eventChannel.send(JamEvent.GuestJoined("g1", "Ana"))
+        runCurrent()
+        jam.kick("g1")
+        assertEquals("the guest knows the old one", 2, transport.codes.distinct().size)
+        assertEquals(transport.codes.last(), (jam.state.value as JamUiState.Hosting).code)
+        assertTrue(first != transport.codes.last())
     }
 }

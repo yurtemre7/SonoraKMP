@@ -407,4 +407,24 @@ class JamControllerTest : JamControllerTestBase() {
         assertEquals(JamUiState.Error(JamError.WrongCode), jam.state.value)
         assertTrue("nothing touched", playback.calls.isEmpty())
     }
+
+    @Test fun theHostSaysItsNameToAGuestThatOnlyKnowsTheAddress() = runTest {
+        val jam = controller()
+        connector.links.addLast(FakeLink(offsetMs = 0).apply { hostName = "Mia's phone" })
+        jam.join("10.0.0.2", 41_234, "123456", "10.0.0.2")
+        runCurrent()
+        assertEquals("Mia's phone", (jam.state.value as JamUiState.Joined).hostName)
+        assertEquals("Mia's phone", joinedHosts.single().third)
+    }
+
+    @Test fun anAlarmTakesAGuestOutOfTheJam() = runTest {
+        val jam = controller()
+        val link = joined(jam)
+        jam.leaveForAlarm()
+        assertEquals(JamUiState.Idle, jam.state.value)
+        assertTrue(link.closed)
+        jam.host(de.yurtemre.sonora.shared.jam.JamSettings())
+        jam.leaveForAlarm()
+        assertTrue("a host's alarm plays for everyone", jam.state.value is JamUiState.Hosting)
+    }
 }
