@@ -19,11 +19,13 @@ class PlayerBackdropTest {
     @Test fun unknownNameUsesLegacyBlurFlag() {
         assertEquals(PlayerBackdrop.Blur, PlayerBackdrop.fromStorage("nope", legacyBlur = true))
         assertEquals(PlayerBackdrop.Tint, PlayerBackdrop.fromStorage("", legacyBlur = false))
+        // The removed Poster backdrop keeps the cover behind the player.
+        assertEquals(PlayerBackdrop.Blur, PlayerBackdrop.fromStorage("poster", legacyBlur = false))
     }
 
     @Test fun storageNamesAreUniqueAndStable() {
         assertEquals(
-            listOf("tint", "blur", "poster", "mesh", "aurora", "duotone"),
+            listOf("tint", "blur", "mesh", "aurora", "duotone"),
             PlayerBackdrop.entries.map { it.storageName },
         )
     }

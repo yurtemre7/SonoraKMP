@@ -105,7 +105,6 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         it[K.BLURRED_BACKGROUNDS] = v != PlayerBackdrop.Tint
     }
     suspend fun setNowPlayingStyle(v: NowPlayingStyle) = put { it[K.NOW_PLAYING_STYLE] = v.storageName }
-    suspend fun setTitleStyle(v: TitleStyle) = put { it[K.TITLE_STYLE] = v.storageName }
     suspend fun setSeekbarStyle(v: SeekbarStyle) = put { it[K.SEEKBAR_STYLE] = v.storageName }
     suspend fun setNowPlayingActions(v: List<NowPlayingAction>) = put { it[K.NP_ACTIONS] = NowPlayingActions.serialize(v) }
     suspend fun setSwipeRightAction(v: SongSwipeAction) = put { it[K.SWIPE_RIGHT_ACTION] = v.storageName }
@@ -267,7 +266,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         fun legacyMirror(source: ThemeColorSource): Pair<Boolean, Boolean> = when (source) {
             ThemeColorSource.System -> true to false
             ThemeColorSource.AlbumArt -> false to true
-            ThemeColorSource.Custom, ThemeColorSource.Afterglow, ThemeColorSource.Greenery -> false to false
+            else -> false to false
         }
 
         /** Flutter derivation (audit/settings §9): materialYou → System, else dynamic → AlbumArt, else Custom. */
@@ -293,7 +292,6 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
                 blurredBackgrounds = p[K.BLURRED_BACKGROUNDS] ?: d.blurredBackgrounds,
                 playerBackdrop = PlayerBackdrop.fromStorage(p[K.PLAYER_BACKDROP], p[K.BLURRED_BACKGROUNDS] ?: d.blurredBackgrounds),
                 nowPlayingStyle = NowPlayingStyle.fromStorage(p[K.NOW_PLAYING_STYLE]),
-                titleStyle = TitleStyle.fromStorage(p[K.TITLE_STYLE]),
                 seekbarStyle = SeekbarStyle.fromStorage(p[K.SEEKBAR_STYLE]),
                 nowPlayingActions = NowPlayingActions.parse(p[K.NP_ACTIONS]),
                 swipeRightAction = SongSwipeAction.fromStorage(p[K.SWIPE_RIGHT_ACTION], d.swipeRightAction),

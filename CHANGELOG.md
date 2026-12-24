@@ -6,6 +6,8 @@ All notable changes to SonoraKMP. Generated from Conventional Commits.
 
 ### Features
 
+- **settings:** Seven new color themes: Sakura, Lagoon, Ultraviolet, Cassette, Glacier, Merlot and Mono, each with its own light, dark and pitch black look; *Settings › Appearance* now shows every theme as a card in its own colors
+- **settings:** *Settings › Now playing* is simpler: the preview is the real player and opens the full preview with a tap, *Background* only shows for styles that use it, and two options are gone: *Title style* (a title that doesn't fit always shows in full as well) and the *Poster* background, a copy of the Poster style (now shown as Blur)
 - **settings:** Settings is rebuilt from the ground up: 20 topics in six cards (App, Listening, Music collection, Connections, Your data, About), each one tap away, with roomier rows and one kind of control per kind of value (switches, connected buttons, chips, dropdowns, sliders with − and +). New pages of their own for Now playing, Sound, Equalizer, Headphones and Bluetooth, Lyrics, and Cleanup and files; every setting is still there and keeps its value
 - **ui:** The same song menu everywhere: long-press a song in Home search, Genres & decades, Related or Up next (which adds *Remove from queue*); *Delete* is in every song menu, with a confirmation, Undo and 30 days in *Recently deleted*; *Select* works in Recommended, smart lists, the weekly mix and Genres & decades
 - **lyrics:** Save lyrics fetched from LRCLIB as a `.lrc` (or `.txt`) file next to the song: ⋮ › *Save next to song* in the lyrics view; an existing lyrics file is only replaced after you confirm it
@@ -16,6 +18,7 @@ All notable changes to SonoraKMP. Generated from Conventional Commits.
 
 ### Fixes
 
+- **player:** Songs without a cover no longer show their title a second time behind the controls in the full-screen player styles
 - **playlist:** Playlists no longer lose songs: reordering a playlist keeps its hidden songs in place, removing one copy of a repeated song (swipe, song menu or multi-select) leaves the other copies, Undo puts songs back where they were without undoing later changes, and editing a playlist while an SD card is out no longer stops its songs from coming back
 - **backup:** Backups and Device sync now include everything you create: star ratings, smart playlists, cue points, liner notes, the listening diary, lyrics timing and hidden songs were left out without a word, and so were CUE tracks in playlists and favorites; older backups still restore, older app versions can still read new ones, and nothing you already have is removed. A playlist that holds a song twice keeps both after a restore
 - **library:** The tag editors no longer lose your edits when you swipe them away, tap outside, go back or press Cancel: they ask *Discard changes?* first, and still close at once when nothing changed

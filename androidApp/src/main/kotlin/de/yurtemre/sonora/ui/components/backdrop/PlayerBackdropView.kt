@@ -13,9 +13,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -25,26 +23,21 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
@@ -79,12 +72,6 @@ private const val BACKDROP_TINT = 0.12f
 
 /** Opacity of the flat tint laid over the blurred sleeve (DESIGN §6.3). */
 private const val BLUR_OVERLAY_ALPHA = 0.88f
-
-/** Opacity of the Poster top scrim where the status bar and top-bar icons sit (DESIGN: overlays are surface at 88%). */
-private const val POSTER_TOP_SCRIM_ALPHA = 0.88f
-
-/** Height of the Poster top scrim: status bar plus the top-bar icon row, then a soft fade into the cover. */
-private val POSTER_TOP_SCRIM_HEIGHT = 168.dp
 
 /** Decode size of the cover for the fake blur below API 31; Coil's bilinear upscale does the blurring. */
 private const val FAKE_BLUR_PX = 32
@@ -142,7 +129,6 @@ fun PlayerBackdropView(
                 } else when (f.backdrop) {
                     PlayerBackdrop.Tint -> TintLayer(seed)
                     PlayerBackdrop.Blur -> BlurLayer(path, palette, seed)
-                    PlayerBackdrop.Poster -> PosterLayer(path, palette)
                     PlayerBackdrop.Mesh -> MeshLayer(palette)
                     PlayerBackdrop.Aurora -> AuroraLayer(path, palette, animate)
                     PlayerBackdrop.Duotone -> DuotoneLayer(path, palette)
@@ -183,62 +169,6 @@ private fun BlurLayer(path: String, palette: CornerPalette, seed: Color?) {
     val alpha = max(BLUR_OVERLAY_ALPHA, rememberScrimAlpha(palette))
     Cover(path, Modifier.fillMaxSize(), blur = 60.dp)
     Spacer(Modifier.fillMaxSize().background(tint.copy(alpha = alpha)))
-}
-
-/**
- * Hero: four-corner gradient, the sharp cover as a full-width square at the top fading out over its bottom 35%,
- * a blurred copy behind it bleeding into the corners (API 31+), and a scrim ramping from 0.25 to the contrast alpha.
- */
-@Composable
-private fun BoxScope.PosterLayer(path: String, palette: CornerPalette) {
-    val image = remember(palette) { cornerBitmap(palette) }
-    Spacer(Modifier.fillMaxSize().drawBehind { drawCorners(image) })
-    Box(Modifier.fillMaxWidth().aspectRatio(1f).align(Alignment.TopCenter)) {
-        if (BlurSupported) {
-            Cover(path, Modifier.matchParentSize(), blur = 40.dp, alpha = 0.6f, unboundedBlur = true)
-        }
-        Cover(
-            path,
-            Modifier
-                .matchParentSize()
-                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                .drawWithContent {
-                    drawContent()
-                    drawRect(
-                        Brush.verticalGradient(0f to Color.Black, 0.65f to Color.Black, 1f to Color.Transparent),
-                        blendMode = BlendMode.DstIn,
-                    )
-                },
-        )
-    }
-    val surface = MaterialTheme.colorScheme.surface
-    val scrim = rememberScrimAlpha(palette)
-    Spacer(
-        Modifier.fillMaxSize().background(
-            Brush.verticalGradient(
-                0f to surface.copy(alpha = 0.25f),
-                0.45f to surface.copy(alpha = scrim),
-                1f to surface.copy(alpha = scrim),
-            ),
-        ),
-    )
-    // Scrim behind the top-bar icons that fades out instead of ending in a hard edge: strong where the icons sit,
-    // then dissolving into the cover so no flat bar shows (DESIGN §3: icons never sit on bare artwork).
-    val top = max(POSTER_TOP_SCRIM_ALPHA, scrim)
-    Spacer(
-        Modifier
-            .fillMaxWidth()
-            .height(POSTER_TOP_SCRIM_HEIGHT)
-            .align(Alignment.TopCenter)
-            .background(
-                Brush.verticalGradient(
-                    0f to surface.copy(alpha = top),
-                    0.6f to surface.copy(alpha = top * 0.8f),
-                    0.8f to surface.copy(alpha = top * 0.35f),
-                    1f to Color.Transparent,
-                ),
-            ),
-    )
 }
 
 /** The four corner colours blended bilinearly over the whole screen, plus the contrast scrim. */

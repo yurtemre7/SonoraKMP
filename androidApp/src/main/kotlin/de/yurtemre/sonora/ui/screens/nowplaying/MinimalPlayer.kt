@@ -4,7 +4,9 @@ import de.yurtemre.sonora.ui.components.displayArtist
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import de.yurtemre.sonora.ui.components.displayTitle
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -20,17 +22,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import de.yurtemre.sonora.shared.model.Song
-import de.yurtemre.sonora.shared.model.TitleStyle
 import de.yurtemre.sonora.ui.format.DurationFormat
 import de.yurtemre.sonora.ui.theme.tabular
 
@@ -48,11 +47,7 @@ internal fun MinimalPlayer(
     compact: Boolean,
     controls: ControlsSlot,
     modifier: Modifier = Modifier,
-    titleStyle: TitleStyle = TitleStyle.Hybrid,
 ) {
-    val ts = titleStyle.resolved()
-    // Classic has no Spine to anchor a left-aligned block, so title, time and artist are centred as one block.
-    val centered = !ts.usesSpine
     val haptics = LocalHapticFeedback.current
     val threshold = with(LocalDensity.current) { 72.dp.toPx() }
     val latest by rememberUpdatedState(actions)
@@ -75,20 +70,15 @@ internal fun MinimalPlayer(
     if (compact) {
         Column(
             modifier.fillMaxSize().padding(horizontal = 16.dp).then(swipe)
-                // fillMaxSize() gives the column a minimum height of the viewport and verticalScroll only lifts the
-                // maximum, so a centre arrangement centres short content and tall content still scrolls.
                 .verticalScroll(androidx.compose.foundation.rememberScrollState()),
-            verticalArrangement = if (centered) Arrangement.Center else Arrangement.Top,
-            horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start,
         ) {
-            Column(Modifier.paneFade(fade), horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start) {
-            Spine(song.displayTitle(), Modifier.fillMaxWidth(), horizontal = true, style = ts, centered = centered)
+            Column(Modifier.paneFade(fade)) {
+            Spine(song.displayTitle(), Modifier.fillMaxWidth(), horizontal = true)
             elapsed()
             Text(
                 displayArtist(song.artist),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = if (centered) TextAlign.Center else TextAlign.Unspecified,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.fillMaxWidth(),
@@ -100,32 +90,44 @@ internal fun MinimalPlayer(
         }
         return
     }
-    // The plain title style has no Spine, so it takes the horizontal path like large fonts do.
-    val horizontalSpine = spineIsHorizontal(LocalDensity.current.fontScale) || !ts.usesSpine
+    val spineFits = rememberSpineFits(song.displayTitle())
+    val horizontalSpine = spineIsHorizontal(LocalDensity.current.fontScale)
     Column(modifier.fillMaxSize().padding(horizontal = 16.dp).then(swipe)) {
-        Row(Modifier.weight(1f).fillMaxWidth().paneFade(fade)) {
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().paneFade(fade)) {
+        // As on Modern: a title the Spine cuts also shows in full, here above the time.
+        val caption = !horizontalSpine && !spineFits(maxHeight - 16.dp)
+        Row(Modifier.fillMaxSize()) {
             if (!horizontalSpine) {
-                Spine(song.displayTitle(), Modifier.fillMaxHeight().widthIn(max = 96.dp).padding(bottom = 16.dp), style = ts)
+                Spine(song.displayTitle(), Modifier.fillMaxHeight().widthIn(max = 96.dp).padding(bottom = 16.dp))
                 Spacer(Modifier.width(16.dp))
             }
             Column(
                 Modifier.weight(1f).fillMaxHeight(),
-                verticalArrangement = if (centered) Arrangement.Center else Arrangement.Bottom,
-                horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start,
+                verticalArrangement = Arrangement.Bottom,
             ) {
-                if (horizontalSpine) Spine(song.displayTitle(), Modifier.fillMaxWidth(), horizontal = true, style = ts, centered = centered)
+                if (horizontalSpine) Spine(song.displayTitle(), Modifier.fillMaxWidth(), horizontal = true)
+                if (caption) {
+                    Text(
+                        song.displayTitle(),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.clearAndSetSemantics { },
+                    )
+                }
                 elapsed()
                 Text(
                     displayArtist(song.artist),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = if (centered) TextAlign.Center else TextAlign.Unspecified,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(16.dp))
             }
+        }
         }
         // Full width below the Spine: the seek bar gets the whole screen width and labels are never cut off.
         controls(!immersive, false)

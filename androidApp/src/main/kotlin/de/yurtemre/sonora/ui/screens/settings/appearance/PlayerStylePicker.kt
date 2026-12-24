@@ -1,11 +1,10 @@
 package de.yurtemre.sonora.ui.screens.settings.appearance
 
-import androidx.compose.animation.AnimatedContent
+import de.yurtemre.sonora.ui.screens.nowplaying.SpineWidth
+import de.yurtemre.sonora.ui.screens.nowplaying.isCoverLed
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import de.yurtemre.sonora.ui.theme.SleeveShape
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,16 +45,13 @@ import androidx.compose.ui.unit.dp
 import de.yurtemre.sonora.R
 import de.yurtemre.sonora.shared.model.NowPlayingStyle
 import de.yurtemre.sonora.shared.model.PlayerBackdrop
-import de.yurtemre.sonora.shared.model.TitleStyle
 import de.yurtemre.sonora.ui.screens.nowplaying.Record
 import de.yurtemre.sonora.ui.screens.nowplaying.Spine
-import de.yurtemre.sonora.ui.screens.nowplaying.spineWidth
-import de.yurtemre.sonora.ui.screens.settings.SettingsNote
 import de.yurtemre.sonora.ui.screens.settings.SettingsRow
 
 /**
- * Player style setting: a preview card per style (a miniature of the real layout, the Vinyl record really turns),
- * and a line saying what the selected one is.
+ * Player style setting: a preview card per style, a miniature of the real layout (the Vinyl record really turns). The
+ * live preview above says what the selected one is.
  */
 @Composable
 internal fun PlayerStylePicker(
@@ -69,6 +65,7 @@ internal fun PlayerStylePicker(
         val sample = art.title ?: stringResource(R.string.settings_player_style_sample)
         val artist = art.artist ?: stringResource(R.string.settings_player_style_artist)
         LazyRow(
+            state = rememberPickerRowState(NowPlayingStyle.entries.indexOf(selected)),
             modifier = Modifier.selectableGroup(),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -83,15 +80,26 @@ internal fun PlayerStylePicker(
                 }
             }
         }
-        AnimatedContent(selected, label = "playerStyleDesc") { style ->
-            SettingsNote(stringResource(style.descRes))
-        }
     }
 }
 
 @Composable
 private fun PlayerStyleMock(style: NowPlayingStyle, title: String, artist: String, backdrop: PlayerBackdrop, art: PreviewArt) {
-    if (style.hasScreenMock) {
+    // Gallery floats on the chosen background; the other cover-led styles paint the whole screen.
+    if (style == NowPlayingStyle.Gallery) {
+        PreviewBackdrop(backdrop, art) {
+            Column(
+                Modifier.fillMaxSize().padding(PREVIEW_PAD).clearAndSetSemantics { },
+                verticalArrangement = Arrangement.SpaceBetween, horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                PreviewCover(Modifier.size(PREVIEW_COVER * 0.86f).shadow(12.dp, SleeveShape), art.artworkPath)
+                Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                PreviewControls()
+            }
+        }
+        return
+    }
+    if (style.isCoverLed) {
         CoverStyleMock(style, art.artworkPath, art.seed, title, artist, Modifier.size(PREVIEW_WIDTH, PREVIEW_HEIGHT).clearAndSetSemantics { })
         return
     }
@@ -101,7 +109,7 @@ private fun PlayerStyleMock(style: NowPlayingStyle, title: String, artist: Strin
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
             Row(Modifier.height(PREVIEW_COVER)) {
-                Spine(title, Modifier.height(PREVIEW_COVER).widthIn(max = TitleStyle.Hybrid.spineWidth), style = TitleStyle.Hybrid)
+                Spine(title, Modifier.height(PREVIEW_COVER).widthIn(max = SpineWidth))
                 Spacer(Modifier.width(8.dp))
                 StyleArtwork(style, PREVIEW_COVER, art.artworkPath, "2:41", artist, MaterialTheme.typography.displayMedium)
             }
@@ -112,10 +120,10 @@ private fun PlayerStyleMock(style: NowPlayingStyle, title: String, artist: Strin
 
 /**
  * The artwork slot of a Now Playing style at [size]: the sleeve (Modern), a sleeve sliding out of a turning record
- * (Vinyl), or no artwork but the time and artist (Minimalist). Shared by the picker cards and the live preview.
+ * (Vinyl), or no artwork but the time and artist (Minimalist).
  */
 @Composable
-internal fun StyleArtwork(
+private fun StyleArtwork(
     style: NowPlayingStyle,
     size: Dp,
     artworkPath: String?,
@@ -134,23 +142,7 @@ internal fun StyleArtwork(
                 PreviewCover(Modifier.align(Alignment.CenterStart).size(side), artworkPath)
             }
         }
-        NowPlayingStyle.Poster, NowPlayingStyle.Cinema, NowPlayingStyle.Gallery -> {
-            // A miniature of the cover-led layouts: full-bleed (Poster), top-fading (Cinema) or a shadowed card (Gallery).
-            val shape = if (style == NowPlayingStyle.Gallery) SleeveShape else androidx.compose.ui.graphics.RectangleShape
-            Box(Modifier.size(size).shadow(if (style == NowPlayingStyle.Gallery) 8.dp else 0.dp, shape)) {
-                PreviewCover(Modifier.fillMaxSize(), artworkPath)
-                if (style != NowPlayingStyle.Gallery) {
-                    Box(
-                        Modifier.fillMaxSize().background(
-                            Brush.verticalGradient(listOf(Color.Transparent, cs.surface.copy(alpha = if (style == NowPlayingStyle.Poster) 0.8f else 0.95f))),
-                        ),
-                    )
-                }
-            }
-        }
-        NowPlayingStyle.Magazine, NowPlayingStyle.Spotlight, NowPlayingStyle.SplitTone, NowPlayingStyle.Polaroid ->
-            CoverStyleMock(style, artworkPath, null, null, null, Modifier.size(size))
-        NowPlayingStyle.Minimalist -> Column(Modifier.height(size), verticalArrangement = Arrangement.Bottom) {
+        else -> Column(Modifier.height(size), verticalArrangement = Arrangement.Bottom) {
             Text(time, style = timeStyle, color = cs.onSurface)
             Text(artist, style = MaterialTheme.typography.titleMedium, color = cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }

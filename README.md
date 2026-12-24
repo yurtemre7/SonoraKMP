@@ -84,8 +84,9 @@ components. See [docs/DESIGN.md](docs/DESIGN.md).
   encrypted, one-way pairing as Device sync, but only that playlist's song files are served, with a sleeve card
   (title, note, from). The receiver sees a confirm screen first and nothing is written until they tap Receive; the
   songs land in `Mixtapes/<playlist>/` and one new playlist is added
-- Light, dark and true-black AMOLED themes (to help save battery on OLED displays); Sleeve, **Greenery** botanical
-  green, Material You, album-art or custom colours
+- Light, dark and true-black AMOLED themes (to help save battery on OLED displays); nine hand-tuned
+  palettes (Sleeve, Greenery, Sakura, Lagoon, Ultraviolet, Cassette, Glacier, Merlot, Mono), Material You, album-art or
+  custom colours
 - English, Japanese and Turkish, with a per-app language setting
 - Updates itself from GitHub releases, with checksum verification and a
   choice of channel: Stable, Pre-release or Main

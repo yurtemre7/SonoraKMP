@@ -101,7 +101,6 @@ fun NowPlayingOverlay(
     val isFavorite by vm.isFavorite.collectAsStateWithLifecycle()
     val immersive by vm.immersive.collectAsStateWithLifecycle()
     val style by vm.style.collectAsStateWithLifecycle()
-    val titleStyle by vm.titleStyle.collectAsStateWithLifecycle()
     val backdrop by vm.backdrop.collectAsStateWithLifecycle()
     val showVisualizer by vm.showVisualizer.collectAsStateWithLifecycle()
     var view by rememberSaveable { mutableStateOf(NowPlayingView.Player) }
@@ -274,7 +273,6 @@ fun NowPlayingOverlay(
                 queue = if (guest != null) null else queue,
                 onSkipTo = { if (guest == null) vm.skipTo(it) },
                 style = style,
-                titleStyle = titleStyle,
                 visualizer = if (showVisualizer) {
                     { Visualizer(state.isPlaying, Modifier.padding(bottom = 8.dp), live = true) }
                 } else null,

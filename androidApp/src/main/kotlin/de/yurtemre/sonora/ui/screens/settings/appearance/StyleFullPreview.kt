@@ -96,7 +96,6 @@ import de.yurtemre.sonora.shared.model.NowPlayingStyle
 import de.yurtemre.sonora.shared.model.PlayerBackdrop
 import de.yurtemre.sonora.shared.model.SeekbarStyle
 import de.yurtemre.sonora.shared.model.Song
-import de.yurtemre.sonora.shared.model.TitleStyle
 import de.yurtemre.sonora.ui.components.Visualizer
 import de.yurtemre.sonora.ui.components.WavySeekBar
 import de.yurtemre.sonora.ui.components.backdrop.DEMO_COVER
@@ -122,7 +121,17 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 private const val SAMPLE_DURATION_MS = 241_000L
-private const val SAMPLE_POSITION_MS = 96_000L
+internal const val SAMPLE_POSITION_MS = 96_000L
+
+/** What the previews show while nothing is loaded. */
+@Composable
+internal fun rememberSampleSong(): Song {
+    val title = stringResource(R.string.settings_player_style_sample)
+    val artist = stringResource(R.string.settings_player_style_artist)
+    return remember(title, artist) { Song(id = -1L, title = title, artist = artist, album = title, durationMs = SAMPLE_DURATION_MS, filePath = "") }
+}
+
+internal fun samplePlayerState(sample: Song) = PlayerUiState(currentSong = sample, isPlaying = true, durationMs = SAMPLE_DURATION_MS)
 
 /** Controls in the preview never act: every callback is empty. */
 private val NoActions = PlayerActions(
@@ -146,7 +155,6 @@ internal fun StyleFullPreview(
     origin: Offset,
     saved: NowPlayingStyle,
     savedBackdrop: PlayerBackdrop,
-    titleStyle: TitleStyle,
     seekbarStyle: SeekbarStyle,
     showVisualizer: Boolean,
     onDismiss: () -> Unit,
@@ -178,7 +186,7 @@ internal fun StyleFullPreview(
         DialogSystemBarIcons()
         AnimatedVisibility(visibleState = visible, enter = enter, exit = exit) {
             PreviewContent(
-                initial, saved, savedBackdrop, titleStyle, seekbarStyle, showVisualizer, reduce,
+                initial, saved, savedBackdrop, seekbarStyle, showVisualizer, reduce,
                 onClose = { visible.targetState = false },
                 onUse = { style, backdrop ->
                     onUse(style, backdrop)
@@ -194,7 +202,6 @@ private fun PreviewContent(
     initial: NowPlayingStyle,
     saved: NowPlayingStyle,
     savedBackdrop: PlayerBackdrop,
-    titleStyle: TitleStyle,
     seekbarStyle: SeekbarStyle,
     showVisualizer: Boolean,
     reduce: Boolean,
@@ -214,15 +221,9 @@ private fun PreviewContent(
     // The bottom bar floats over the pager; the pages get the room above it.
     var barHeight by remember { mutableIntStateOf(0) }
 
-    // The real song while one is loaded (it follows track changes), else a sample.
-    val sampleTitle = stringResource(R.string.settings_player_style_sample)
-    val sampleArtist = stringResource(R.string.settings_player_style_artist)
-    val sample = remember(sampleTitle, sampleArtist) {
-        Song(id = -1L, title = sampleTitle, artist = sampleArtist, album = sampleTitle, durationMs = SAMPLE_DURATION_MS, filePath = "")
-    }
     val live = player.currentSong
-    val song = live ?: sample
-    val state = if (live != null) player else PlayerUiState(currentSong = sample, isPlaying = true, durationMs = SAMPLE_DURATION_MS)
+    val song = live ?: rememberSampleSong()
+    val state = if (live != null) player else samplePlayerState(song)
     val shownPosition = if (live != null) position else SAMPLE_POSITION_MS
 
     Box(Modifier.fillMaxSize().background(cs.surfaceContainerLowest)) {
@@ -286,9 +287,17 @@ private fun PreviewContent(
                                 },
                         ) {
                             StylePage(
-                                style, song, state, shownPosition, backdrop, titleStyle, seekbarStyle,
+                                style, song, state, shownPosition, backdrop, seekbarStyle,
                                 showVisualizer, lyricsOnArt, live != null, reduce, isSaved,
                                 coverShift = { StylePreviewDepth.coverShift(offset(), designW.toFloat(), reduce) },
+                            )
+                            // Absorbs every tap so the controls under it cannot act; drags still reach the pager.
+                            Box(
+                                Modifier.fillMaxSize().clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    onClick = {},
+                                ),
                             )
                         }
                     }
@@ -312,22 +321,24 @@ private fun PreviewContent(
     }
 }
 
-/** One style at full-screen size: backdrop and cover layer (shifted for parallax), then the real player layout. */
+/**
+ * One style at full-screen size: backdrop and cover layer (shifted for parallax), then the real player layout. Its
+ * controls do nothing, but the caller has to cover them so they do not take taps or haptics.
+ */
 @Composable
-private fun StylePage(
+internal fun StylePage(
     style: NowPlayingStyle,
     song: Song,
     state: PlayerUiState,
     positionMs: Long,
     backdrop: PlayerBackdrop,
-    titleStyle: TitleStyle,
     seekbarStyle: SeekbarStyle,
     showVisualizer: Boolean,
     lyricsOnArt: Boolean,
     isLive: Boolean,
     reduce: Boolean,
     isSaved: Boolean,
-    coverShift: () -> Float,
+    coverShift: () -> Float = { 0f },
 ) {
     val cs = MaterialTheme.colorScheme
     val mode = coverMode(style, landscape = false)
@@ -369,7 +380,6 @@ private fun StylePage(
                         },
                         upNext = {},
                         style = style,
-                        titleStyle = titleStyle,
                         visualizer = if (showVisualizer) {
                             { Visualizer(state.isPlaying, Modifier.padding(bottom = 8.dp), live = isLive) }
                         } else null,
@@ -394,14 +404,6 @@ private fun StylePage(
                 }
             }
         }
-        // Absorbs every tap so the controls under it cannot act; drags still reach the pager.
-        Box(
-            Modifier.fillMaxSize().clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = {},
-            ),
-        )
       }
     }
 }
@@ -464,22 +466,14 @@ private fun BottomBar(
                         enabled = style != NowPlayingStyle.Minimalist,
                     )
                 }
-                items(PlayerBackdrop.entries, key = { it.storageName }) { b ->
+                // Only the styles that leave room for a background offer one.
+                if (!ignores) items(PlayerBackdrop.entries, key = { it.storageName }) { b ->
                     FilterChip(
                         selected = b == backdrop,
                         onClick = { onBackdrop(b) },
                         label = { Text(stringResource(b.labelRes)) },
-                        enabled = !ignores,
                     )
                 }
-            }
-            AnimatedVisibility(ignores) {
-                Text(
-                    stringResource(R.string.style_preview_backdrop_off),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = cs.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp),
-                )
             }
             Button(
                 onClick = onUse,

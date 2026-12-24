@@ -1,25 +1,16 @@
 package de.yurtemre.sonora.ui.screens.settings.appearance
 
 import android.os.Build
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DarkMode
-import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.BrightnessAuto
 import androidx.compose.material.icons.rounded.BrightnessMedium
 import androidx.compose.material.icons.rounded.Colorize
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.LightMode
-import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.Wallpaper
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -36,16 +27,16 @@ import de.yurtemre.sonora.shared.model.ThemeColorSource
 import de.yurtemre.sonora.shared.model.ThemeModeSetting
 import de.yurtemre.sonora.shared.repo.api.LibraryRepository
 import de.yurtemre.sonora.shared.settings.SettingsRepository
-import de.yurtemre.sonora.ui.screens.settings.ChipsRow
 import de.yurtemre.sonora.ui.screens.settings.SegmentedRow
 import de.yurtemre.sonora.ui.screens.settings.SettingsRow
 import de.yurtemre.sonora.ui.screens.settings.SettingsScaffold
 import de.yurtemre.sonora.ui.screens.settings.SwitchRow
 import de.yurtemre.sonora.ui.screens.settings.settingsGroup
-import de.yurtemre.sonora.ui.theme.GreeneryColors
-import de.yurtemre.sonora.ui.theme.SleeveColors
 import io.ktor.client.request.get
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import androidx.compose.ui.graphics.Color
+import de.yurtemre.sonora.playback.api.PlaybackConnection
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
@@ -60,6 +51,9 @@ fun SettingsAppearanceRoute(onBack: () -> Unit) {
     val settings by repo.settings.collectAsStateWithLifecycle(AppSettings())
     val seeds by remember(library) { library.songs.map { songs -> songs.mapNotNull { it.seedColor } } }
         .collectAsStateWithLifecycle(emptyList())
+    val playback: PlaybackConnection = koinInject()
+    val songSeed by remember(playback) { playback.player.map { it.currentSong?.seedColor }.distinctUntilChanged() }
+        .collectAsStateWithLifecycle(null)
     val scope = rememberCoroutineScope()
     fun save(block: suspend SettingsRepository.() -> Unit) { scope.launch { repo.block() } }
 
@@ -94,16 +88,11 @@ fun SettingsAppearanceRoute(onBack: () -> Unit) {
         settingsGroup("colors", { stringResource(R.string.settings_section_colors) }) {
             val source = settings.themeColorSource
             row("color_source") {
-                ChipsRow(
-                    title = stringResource(R.string.settings_color_source),
-                    options = ThemeColorSource.entries,
+                ThemePicker(
                     selected = source,
-                    label = { stringResource(it.labelRes) },
-                    onSelect = { save { setThemeColorSource(it) } },
-                    icon = Icons.Rounded.Palette,
-                    subtitle = stringResource(source.descRes),
+                    seedFor = { if (it == ThemeColorSource.AlbumArt) Color(songSeed ?: selectedSeed) else Color(selectedSeed) },
                     enabled = { it != ThemeColorSource.System || DynamicColorSupported },
-                    leading = { ColorSourceMark(it) },
+                    onSelect = { save { setThemeColorSource(it) } },
                 )
             }
             if (source == ThemeColorSource.AlbumArt || source == ThemeColorSource.Custom) row("swatches") {
@@ -122,26 +111,6 @@ fun SettingsAppearanceRoute(onBack: () -> Unit) {
     }
 }
 
-/** What a colour source chip shows before its name: the palette's own colour, or where the colour comes from. */
-@Composable
-private fun ColorSourceMark(source: ThemeColorSource) {
-    val dot = when (source) {
-        ThemeColorSource.Afterglow -> SleeveColors.Cobalt
-        ThemeColorSource.Greenery -> GreeneryColors.Turf
-        else -> null
-    }
-    if (dot != null) {
-        Box(Modifier.size(18.dp).background(dot, CircleShape).border(2.dp, MaterialTheme.colorScheme.surfaceContainerLow, CircleShape))
-        return
-    }
-    val icon = when (source) {
-        ThemeColorSource.System -> Icons.Rounded.Wallpaper
-        ThemeColorSource.AlbumArt -> Icons.Rounded.Album
-        else -> Icons.Rounded.Colorize
-    }
-    Icon(icon, null, Modifier.size(18.dp))
-}
-
 internal val ThemeModeSetting.labelRes: Int get() = when (this) {
     ThemeModeSetting.System -> R.string.settings_theme_system
     ThemeModeSetting.Light -> R.string.settings_theme_light
@@ -157,14 +126,28 @@ private val ThemeModeSetting.icon: ImageVector get() = when (this) {
 internal val ThemeColorSource.labelRes: Int get() = when (this) {
     ThemeColorSource.Afterglow -> R.string.settings_color_sleeve
     ThemeColorSource.Greenery -> R.string.settings_color_greenery
+    ThemeColorSource.Sakura -> R.string.settings_color_sakura
+    ThemeColorSource.Lagoon -> R.string.settings_color_lagoon
+    ThemeColorSource.Ultraviolet -> R.string.settings_color_ultraviolet
+    ThemeColorSource.Cassette -> R.string.settings_color_cassette
+    ThemeColorSource.Glacier -> R.string.settings_color_glacier
+    ThemeColorSource.Merlot -> R.string.settings_color_merlot
+    ThemeColorSource.Mono -> R.string.settings_color_mono
     ThemeColorSource.System -> R.string.settings_color_system
     ThemeColorSource.AlbumArt -> R.string.settings_color_album
     ThemeColorSource.Custom -> R.string.settings_color_custom
 }
 
-private val ThemeColorSource.descRes: Int get() = when (this) {
+internal val ThemeColorSource.descRes: Int get() = when (this) {
     ThemeColorSource.Afterglow -> R.string.settings_color_sleeve_desc
     ThemeColorSource.Greenery -> R.string.settings_color_greenery_desc
+    ThemeColorSource.Sakura -> R.string.settings_color_sakura_desc
+    ThemeColorSource.Lagoon -> R.string.settings_color_lagoon_desc
+    ThemeColorSource.Ultraviolet -> R.string.settings_color_ultraviolet_desc
+    ThemeColorSource.Cassette -> R.string.settings_color_cassette_desc
+    ThemeColorSource.Glacier -> R.string.settings_color_glacier_desc
+    ThemeColorSource.Merlot -> R.string.settings_color_merlot_desc
+    ThemeColorSource.Mono -> R.string.settings_color_mono_desc
     ThemeColorSource.System -> R.string.settings_color_system_desc
     ThemeColorSource.AlbumArt -> R.string.settings_color_album_desc
     ThemeColorSource.Custom -> R.string.settings_color_custom_desc

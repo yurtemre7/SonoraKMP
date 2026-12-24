@@ -83,7 +83,6 @@ import de.yurtemre.sonora.playback.api.QueueUiState
 import de.yurtemre.sonora.shared.model.NowPlayingStyle
 import de.yurtemre.sonora.shared.model.RepeatMode
 import de.yurtemre.sonora.shared.model.Song
-import de.yurtemre.sonora.shared.model.TitleStyle
 import de.yurtemre.sonora.shared.model.NowPlayingAction
 import de.yurtemre.sonora.ui.components.LocalDisplayPrefs
 import de.yurtemre.sonora.ui.components.OutputSwitcher
@@ -126,7 +125,6 @@ fun PlayerView(
     queue: QueueUiState? = null,
     onSkipTo: (Long) -> Unit = {},
     style: NowPlayingStyle = NowPlayingStyle.Modern,
-    titleStyle: TitleStyle = TitleStyle.Hybrid,
     visualizer: (@Composable () -> Unit)? = null,
     elapsed: @Composable () -> Unit = {},
     sleepTimerActive: Boolean = false,
@@ -174,7 +172,7 @@ fun PlayerView(
             style.hasOwnPanelLayout && view != NowPlayingView.Player -> {
                 if (style == NowPlayingStyle.Spotlight) SideEffect { spotlightExtras.value = true }
                 StylePanelView(
-                    style, song, immersive, view, titleStyle, landscape, controls,
+                    style, song, immersive, view, landscape, controls,
                     panel = {
                         when (view) {
                             NowPlayingView.UpNext -> upNext()
@@ -190,9 +188,9 @@ fun PlayerView(
                 lyricsOnArt, artLyrics, queue, onSkipTo, spotlightExtras,
             )
             style == NowPlayingStyle.Minimalist ->
-                MinimalPlayer(song, immersive, actions, elapsed, compact = maxHeight < MinimalCompactHeight, controls = controls, titleStyle = titleStyle)
+                MinimalPlayer(song, immersive, actions, elapsed, compact = maxHeight < MinimalCompactHeight, controls = controls)
             else -> ModernPlayer(
-                song, immersive, view, actions, titleStyle, landscape, art, controls,
+                song, immersive, view, actions, landscape, art, controls,
                 upNext, lyrics, related,
             )
         }
@@ -275,7 +273,6 @@ private fun ModernPlayer(
     immersive: Boolean,
     view: NowPlayingView,
     actions: PlayerActions,
-    titleStyle: TitleStyle,
     landscape: Boolean,
     art: @Composable (Modifier) -> Unit,
     controls: ControlsSlot,
@@ -283,7 +280,6 @@ private fun ModernPlayer(
     lyrics: @Composable () -> Unit,
     related: @Composable () -> Unit,
 ) {
-    val ts = titleStyle.resolved()
     val spineFits = rememberSpineFits(song.displayTitle())
     val horizontalSpine = spineIsHorizontal(LocalDensity.current.fontScale)
     val fade = LocalPaneContentAlpha.current
@@ -292,10 +288,8 @@ private fun ModernPlayer(
         // the safe area (the portrait column would push the square sleeve past the bottom edge).
         Row(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.fillMaxHeight().paneFade(fade)) {
-                if (ts.usesSpine) {
-                    Spine(song.displayTitle(), Modifier.fillMaxHeight().widthIn(max = ts.spineWidth), style = ts)
-                    Spacer(Modifier.width(8.dp))
-                }
+                Spine(song.displayTitle(), Modifier.fillMaxHeight().widthIn(max = SpineWidth))
+                Spacer(Modifier.width(8.dp))
                 art(Modifier.fillMaxHeight().padding(bottom = 16.dp).aspectRatio(1f, matchHeightConstraintsFirst = true))
             }
             Spacer(Modifier.width(24.dp))
@@ -304,8 +298,6 @@ private fun ModernPlayer(
                 verticalArrangement = Arrangement.Center,
             ) {
                 Column(Modifier.paneFade(fade)) {
-                    // The plain title style has no Spine: the title leads the controls instead.
-                    if (!ts.usesSpine) Spine(song.displayTitle(), Modifier.padding(bottom = 8.dp), horizontal = true, style = ts)
                     if (!immersive) MetaChips(song, actions, horizontal = true)
                 }
                 controls(!immersive, false)
@@ -324,20 +316,12 @@ private fun ModernPlayer(
                     NowPlayingView.Player -> Unit
                 }
             }
-        } else if (horizontalSpine || !ts.usesSpine) {
-            // Large fonts put the title above the sleeve; the plain title style puts it under it, like a classic player.
-            val titleBelow = !ts.usesSpine && !horizontalSpine
-            // Classic: cover, title and chips are one centred block, in the middle of the space between the top and
-            // the controls (it used to hug the left edge and the top when the cover was narrower than the screen).
-            Column(
-                Modifier.weight(1f).fillMaxWidth().paneFade(fade),
-                verticalArrangement = if (titleBelow) Arrangement.spacedBy(12.dp, Alignment.CenterVertically) else Arrangement.spacedBy(12.dp),
-                horizontalAlignment = if (titleBelow) Alignment.CenterHorizontally else Alignment.Start,
-            ) {
-                if (!titleBelow) Spine(song.displayTitle(), horizontal = true, style = ts)
+        } else if (horizontalSpine) {
+            // Large fonts put the title above the sleeve.
+            Column(Modifier.weight(1f).fillMaxWidth().paneFade(fade), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Spine(song.displayTitle(), horizontal = true)
                 // Square, but never taller than the slot left after Spine + chips, so it can't overlap them.
                 art(Modifier.weight(1f, fill = false).aspectRatio(1f, matchHeightConstraintsFirst = true))
-                if (titleBelow) Spine(song.displayTitle(), Modifier.fillMaxWidth(), horizontal = true, style = ts, centered = true)
                 if (!immersive) MetaChips(song, actions)
             }
         } else {
@@ -345,17 +329,17 @@ private fun ModernPlayer(
             // (capped by the slot height minus the chips). Spare height goes mostly above the block so the cover and chips
             // sit near the controls on tall panes instead of floating mid-pane.
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().paneFade(fade)) {
-                val spineSlot = ts.spineWidth + 8.dp
+                val spineSlot = SpineWidth + 8.dp
                 val chips = if (immersive) 0.dp else 124.dp
                 val plainSide = minOf(maxWidth - spineSlot, maxHeight - chips).coerceAtLeast(0.dp)
-                // Hybrid: a title that does not fit the Spine also shows in full under the cover. Decided here, before
+                // A title that does not fit the Spine also shows in full under the cover. Decided here, before
                 // layout, so the cover is sized once and nothing jumps when the caption appears.
-                val caption = ts == TitleStyle.Hybrid && !immersive && !spineFits(plainSide)
+                val caption = !immersive && !spineFits(plainSide)
                 val artSide = if (caption) minOf(maxWidth - spineSlot, maxHeight - chips - CAPTION_HEIGHT).coerceAtLeast(0.dp) else plainSide
                 Column(Modifier.fillMaxSize()) {
                     Spacer(Modifier.weight(1f))
                     Row(Modifier.fillMaxWidth().height(artSide)) {
-                        Spine(song.displayTitle(), Modifier.fillMaxHeight().widthIn(max = ts.spineWidth), style = ts)
+                        Spine(song.displayTitle(), Modifier.fillMaxHeight().widthIn(max = SpineWidth))
                         Spacer(Modifier.width(8.dp))
                         art(Modifier.size(artSide))
                     }
@@ -388,7 +372,7 @@ private fun ModernPlayer(
     }
 }
 
-/** Room the Hybrid caption (two lines of titleMedium plus spacing) takes under the cover. */
+/** Room the title caption (two lines of titleMedium plus spacing) takes under the cover. */
 private val CAPTION_HEIGHT = 56.dp
 
 @Composable
