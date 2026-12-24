@@ -22,6 +22,8 @@ class LibraryPlatform(
     val backgroundArt: Flow<Map<Long, String>> = emptyFlow(),
     /** Reads what the media index does not tell about a file; null = not readable right now (tried again later). */
     val readDetails: suspend (filePath: String) -> FileDetails? = { null },
+    /** True for a stored cover path that points into the cover cache but is no longer there (Android may empty caches). */
+    val isLostCover: (artworkPath: String) -> Boolean = { false },
 )
 
 /** From the file's own tags and header. [known] is false when it has none that can be read. [bitrate] in kbps. */
@@ -49,6 +51,10 @@ interface LibrarySettings {
     suspend fun syncedIndexToken(): String? = null
     suspend fun recordIndexToken(token: String) {}
 
+    /** False from a scan until its covers, lyrics marks and artist images are through (LIB-32). */
+    suspend fun enrichmentDone(): Boolean = true
+    suspend fun setEnrichmentDone(done: Boolean) {}
+
     /** Exclusion rules applied by the scanners (default: none). */
     suspend fun libraryFilter(): LibraryFilter = LibraryFilter.None
 
@@ -71,6 +77,8 @@ fun SettingsRepository.asLibrarySettings(): LibrarySettings = object : LibrarySe
     override suspend fun recordSync(timestampMs: Long, durationMs: Long) = this@asLibrarySettings.recordSync(timestampMs, durationMs)
     override suspend fun syncedIndexToken() = this@asLibrarySettings.syncedIndexToken()
     override suspend fun recordIndexToken(token: String) = setSyncedIndexToken(token)
+    override suspend fun enrichmentDone() = libraryEnriched()
+    override suspend fun setEnrichmentDone(done: Boolean) = setLibraryEnriched(done)
     override suspend fun libraryFilter() = s().let {
         LibraryFilter(it.excludedFolders.toList(), it.minTrackLengthSeconds * 1000L, it.honourNomedia)
     }

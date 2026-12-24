@@ -50,6 +50,7 @@ Wikipedia artist info (row 64).
 | Turning a tablet keeps your place, also in the library beside an open page (D-139) | #261 | Not confirmed |
 | Tag edits never break M4A audio, a deleted duplicate hands over its data, restores keep missing songs, backup and reset survive leaving the screen (D-140) | #264 | Not confirmed |
 | Device sync keeps CUE albums and songs the other phone has, and counts every play once (D-137) | #259 | Not confirmed |
+| Calmer first scan of a large library, unfinished scans go on at the next start, covers return after the cache was cleared (D-145) | #266 | Not confirmed |
 | Genres, bitrates and sample rates for every song, the song analysis while charging really runs (D-134) | #257 | Not confirmed |
 
 #237 to #239 (CI and tests) and #241 (dependency updates) add no features.
@@ -333,6 +334,7 @@ Apart from single-song Opus tag editing (#222), everything merged so far was ver
 - Sharper artwork: rebuild time and cache size on a large library, and memory use while swiping Now Playing
 - App theme: the splash on Android 12 and newer after changing Appearance, and system bar icons on Android 7 to 10
 - Search speed on a large library
+- Large library: warmth and smooth scrolling during the first scan, closing the app halfway through it, and *Clear cache* in Android's settings (covers return after opening the app)
 - Folder scan: speed on a large library, songs staying after an incomplete scan, and playback of DSF, OGA, M4B and MKA files
 - The duplicate finder: A/B preview, bulk selection, delete and Undo
 - A-B loop, Driving mode, the notification action, and Jam guests fetching missing songs

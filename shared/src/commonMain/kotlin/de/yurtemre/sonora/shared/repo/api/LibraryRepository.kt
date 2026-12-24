@@ -52,6 +52,12 @@ interface LibraryRepository {
      */
     suspend fun syncIfChanged(): SyncOutcome? = null
 
+    /**
+     * [songs] of a large library follows quick successions of changes only every few seconds (LIB-33). Call this after
+     * a change made elsewhere that has to show at once.
+     */
+    fun showChangesNow() {}
+
     /** LIB-05: patch art paths of rows after background extraction (D-20). */
     suspend fun updateArtwork(artworkBySongId: Map<Long, String?>)
     suspend fun updateSeedColor(songId: Long, seedColor: Int?)
