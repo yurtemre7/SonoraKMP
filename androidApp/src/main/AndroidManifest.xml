@@ -45,9 +45,15 @@
     <!-- Optional battery-optimisation exemption, asked only from Settings > Playback > Keep playback alive -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
-    <!-- Wake-up alarm (roadmap 50): one AlarmManager.setAlarmClock alarm needs no exact-alarm permission. The boot
+    <!-- Wake-up alarm (roadmap 50): one AlarmManager.setAlarmClock alarm. From Android 12 that needs an exact-alarm
+         permission, and Android 17 mutes an alarm that starts in the background without one (D-133). Both are granted
+         without asking; on Android 12 the user can switch it off. The boot
          receiver re-arms it after a restart; the full-screen intent opens the ringing alarm over the lock screen
          (API 34+: asked with an in-app rationale, the alarm still rings as a heads-up without it). -->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission
+        android:name="android.permission.SCHEDULE_EXACT_ALARM"
+        android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
 
@@ -127,6 +133,7 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
                 <action android:name="android.intent.action.TIME_SET" />
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
             </intent-filter>
         </receiver>
 
@@ -147,7 +154,7 @@
 
         <!-- Media buttons (PLAY-23) -->
         <receiver
-            android:name="androidx.media3.session.MediaButtonReceiver"
+            android:name=".playback.PlaybackButtonReceiver"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MEDIA_BUTTON" />

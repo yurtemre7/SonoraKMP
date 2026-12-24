@@ -61,6 +61,7 @@ import de.yurtemre.sonora.R
 import de.yurtemre.sonora.lookup.AlbumLookupController
 import de.yurtemre.sonora.shared.library.AlbumGrouper
 import de.yurtemre.sonora.shared.library.Placeholders
+import de.yurtemre.sonora.shared.metadata.AlbumLookup
 import de.yurtemre.sonora.shared.metadata.AlbumReview
 import de.yurtemre.sonora.shared.metadata.BatchAlbumLookup
 import de.yurtemre.sonora.shared.metadata.MatchQuality
@@ -93,7 +94,7 @@ private class Target(val review: AlbumReview, val album: AlbumGroup)
  * sheet on the stored release and then the batch tag preview; the row is marked applied only after that write
  * succeeded. *Choose cover* (only when the release has several front covers) picks the one Apply uses. *Skip* dismisses it. *Other release* and *Search yourself* open the single sheet on the stored results.
  *
- * *Select* ticks several rows (only rows Apply can write; *Select all strong matches* ticks every Strong one): *Apply N
+ * *Select* ticks several rows (only rows Apply can write; *Select all strong matches* ticks every one whose song titles confirm a Strong match): *Apply N
  * selected* opens one combined preview and writes after its single confirm ([AlbumBatchApplySheet]); *Skip N selected*
  * dismisses them together.
  */
@@ -225,7 +226,7 @@ fun AlbumLookupReviewRoute(onBack: () -> Unit) {
                     },
                     onChooseCover = { coverKey = review.key },
                     onOther = {
-                        if (album != null) lookup = Target(review, album) to StoredLookup(review.choices.map(StoredRelease::toScored))
+                        if (album != null) lookup = Target(review, album) to StoredLookup(review.choices.map(StoredRelease::toScored), tracklist = review.tracklist())
                     },
                     onSkip = { scope.launch { controller.skip(review.key) } },
                     onLookUpAgain = { scope.launch { controller.lookUpAgain(review.key) } },
@@ -316,6 +317,9 @@ private fun ReviewRow(
     val best = review.best
     val proposal = remember(review, album) { if (!changed && album != null) review.proposal(album) else null }
     val pending = review.status == ReviewStatus.Pending
+    // Judged by the songs' own titles, also for rows stored before those were compared (D-135).
+    val otherAlbum = proposal?.otherAlbum == true
+    val quality = proposal?.quality ?: best?.let { AlbumLookup.quality(it.quality, null) }
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).testTag("album_batch_row"),
@@ -355,12 +359,13 @@ private fun ReviewRow(
             stringResource(
                 when {
                     review.status == ReviewStatus.NoMatch -> R.string.album_batch_no_match
-                    best?.quality == MatchQuality.Strong -> R.string.album_lookup_quality_strong
+                    otherAlbum -> R.string.album_lookup_quality_other
+                    quality == MatchQuality.Strong -> R.string.album_lookup_quality_strong
                     else -> R.string.album_lookup_quality_good
                 },
             ),
             style = MaterialTheme.typography.labelMedium,
-            color = if (pending) MaterialTheme.colorScheme.primary else muted,
+            color = if (pending && !otherAlbum) MaterialTheme.colorScheme.primary else muted,
         )
         if (changed) {
             Text(stringResource(R.string.album_batch_changed), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
@@ -380,7 +385,12 @@ private fun ReviewRow(
                                 Text(stringResource(R.string.album_batch_apply))
                             }
                         }
-                        if (review.hasCoverChoice) {
+                        if (otherAlbum) {
+                            OutlinedButton(onClick = onLookUpAgain, enabled = lookUpAgainEnabled, modifier = Modifier.testTag("album_batch_look_up_again")) {
+                                Text(stringResource(R.string.album_batch_look_up_again))
+                            }
+                        }
+                        if (review.hasCoverChoice && !otherAlbum) {
                             TextButton(onClick = onChooseCover, enabled = actionsEnabled, modifier = Modifier.testTag("album_batch_choose_cover")) {
                                 Text(stringResource(R.string.album_batch_choose_cover))
                             }
@@ -416,11 +426,15 @@ private fun Diff(p: ReviewProposal, covers: Int) {
     }
     val note = when (val m = p.match) {
         null -> stringResource(R.string.album_lookup_tracks_failed)
+        is TrackMatch.TitlesDiffer -> stringResource(R.string.album_lookup_titles_differ)
         is TrackMatch.Matched -> if (p.titleChanges > 0) pluralStringResource(R.plurals.album_batch_titles_change, p.titleChanges, p.titleChanges) else null
         is TrackMatch.CountDiffers -> stringResource(R.string.album_lookup_count_differs, m.local, m.remote)
         TrackMatch.OrderDiffers -> stringResource(R.string.album_lookup_order_differs)
     }
     note?.let { Text(it, style = style) }
+    (p.match as? TrackMatch.Matched)?.takeIf { !it.verified }?.let {
+        Text(stringResource(R.string.album_lookup_titles_unverified, it.agreeing, it.titles.size), style = style, color = muted)
+    }
     if (p.coverOffered) {
         Text(
             if (covers > 1) pluralStringResource(R.plurals.album_batch_covers_found, covers, covers) else stringResource(R.string.album_batch_cover_found),

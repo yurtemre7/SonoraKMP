@@ -108,11 +108,13 @@ class BatchAlbumLookup(
     }
 
     /**
-     * Looks one album up: search and rank (1 request); the best release's track list when it is Strong or Good (1);
+     * Looks one album up: search and rank (1 request); the best release's track list when it is Strong or Good (1), and
+     * the next one's while the songs turn out to be another record's (1 each, D-135), so Weezer's blue album is not
+     * taken for the green one; passed over releases move to the end of the list as Weak;
      * when the album has no art, the cover index and a 250 px preview of the first front cover (2, `CoverArt` switch); the
-     * other front covers are only listed, their previews wait until the owner opens the choice. A Weak best match or no
-     * result is stored as No match with the ranked list kept. A failed search, track list or cover index stores nothing
-     * (the album is looked up again later); so does a paused or unreachable host ([Step.Unavailable]).
+     * other front covers are only listed, their previews wait until the owner opens the choice. A Weak best match, no
+     * result or only other records are stored as No match with the ranked list kept. A failed search, track list or
+     * cover index stores nothing (the album is looked up again later); so does a paused or unreachable host ([Step.Unavailable]).
      */
     suspend fun lookUp(album: AlbumGroup, runId: String? = null): Step {
         val name = album.name.takeUnless { Placeholders.isUnknownAlbum(it) }.orEmpty()
@@ -130,15 +132,32 @@ class BatchAlbumLookup(
             songIds = AlbumReview.sortedIds(album), status = ReviewStatus.NoMatch,
             choices = ranked.map(StoredRelease::of), lookedUpAtMs = clock.nowMs(), runId = runId,
         )
-        val best = ranked.firstOrNull()
-        if (best == null || best.quality == MatchQuality.Weak) return Step.Stored(base).also { store.put(base) }
-
-        val tracks = when (val t = client.loadTracklist(best.release.mbid)) {
-            is MbTracklistResult.Found -> t.tracklist.tracks.map { StoredTrack(it.disc, it.position, it.title) }
-            MbTracklistResult.NotFound -> null
-            MbTracklistResult.Failed -> return Step.Failed
-            MbTracklistResult.Unavailable -> return Step.Unavailable
-            MbTracklistResult.Disabled -> return Step.Disabled
+        val otherRecords = ArrayList<ScoredRelease>()
+        var best: ScoredRelease? = null
+        var tracks: List<StoredTrack>? = null
+        for (candidate in ranked.filter { it.quality != MatchQuality.Weak }) {
+            val list = when (val t = client.loadTracklist(candidate.release.mbid)) {
+                is MbTracklistResult.Found -> t.tracklist.tracks
+                MbTracklistResult.NotFound -> null
+                MbTracklistResult.Failed -> return Step.Failed
+                MbTracklistResult.Unavailable -> return Step.Unavailable
+                MbTracklistResult.Disabled -> return Step.Disabled
+            }
+            val match = list?.let { AlbumLookup.matchTracks(local, it) }
+            if (match is TrackMatch.TitlesDiffer) {
+                otherRecords += candidate.copy(quality = MatchQuality.Weak)
+                continue
+            }
+            best = candidate
+            tracks = list?.map { StoredTrack(it.disc, it.position, it.title) }
+            break
+        }
+        val passed = otherRecords.mapTo(HashSet()) { it.release.mbid }
+        val choices = (listOfNotNull(best) + ranked.filter { it != best && it.release.mbid !in passed } + otherRecords).map(StoredRelease::of)
+        if (best == null) {
+            val none = base.copy(choices = if (passed.isEmpty()) base.choices else choices)
+            store.put(none)
+            return Step.Stored(none)
         }
         var covers = emptyList<CoverImage>()
         var thumb: ByteArray? = null
@@ -154,7 +173,7 @@ class BatchAlbumLookup(
                 CoverArtResult.NotFound, CoverArtResult.Disabled -> Unit
             }
         }
-        val review = base.copy(status = ReviewStatus.Pending, tracks = tracks, coverImageUrl = covers.firstOrNull()?.imageUrl, covers = covers)
+        val review = base.copy(status = ReviewStatus.Pending, choices = choices, tracks = tracks, coverImageUrl = covers.firstOrNull()?.imageUrl, covers = covers)
         store.put(review, thumb)
         return Step.Stored(review)
     }

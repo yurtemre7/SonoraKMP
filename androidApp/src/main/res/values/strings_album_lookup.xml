@@ -10,6 +10,8 @@
     <string name="album_lookup_quality_strong">Strong match</string>
     <string name="album_lookup_quality_good">Good match</string>
     <string name="album_lookup_quality_weak">Weak match</string>
+    <string name="album_lookup_quality_unchecked">Likely match, songs not compared yet</string>
+    <string name="album_lookup_quality_other">Different songs</string>
     <plurals name="album_lookup_tracks">
         <item quantity="one">%1$d track</item>
         <item quantity="other">%1$d tracks</item>
@@ -23,7 +25,10 @@
     </plurals>
     <string name="album_lookup_apply_tags">Apply album, album artist, year and track titles</string>
     <string name="album_lookup_count_differs">This release has %2$d tracks and the album here has %1$d, so the tracks do not line up and no tags are offered.</string>
-    <string name="album_lookup_order_differs">The track numbers do not line up with this release, so no tags are offered.</string>
+    <string name="album_lookup_order_differs">The tracks are in a different order on this release, so no tags are offered.</string>
+    <string name="album_lookup_titles_differ">This release has different songs, so it is probably another album.</string>
+    <string name="album_lookup_titles_unverified">%1$d of %2$d track titles here match this release. Check the changes before you apply them.</string>
+    <string name="album_lookup_apply_anyway">Apply its album, album artist, year and track titles anyway</string>
     <string name="album_lookup_cover_title">Cover</string>
     <string name="album_lookup_cover_check">Check Cover Art Archive for a front cover</string>
     <string name="album_lookup_cover_privacy">Sends the release ID to coverartarchive.org and downloads small previews from archive.org. The full image is only downloaded when you review a cover option below.</string>

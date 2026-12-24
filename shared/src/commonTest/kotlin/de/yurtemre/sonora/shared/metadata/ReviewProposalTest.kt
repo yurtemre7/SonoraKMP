@@ -70,7 +70,7 @@ class ReviewProposalTest {
 
     @Test fun trackMismatchOffersNoTagsAndNoApplyWithoutCover() {
         val album = AlbumGroup("(II)", "Crystal Castles", listOf(song(1, "Plague", 1)))
-        val p = assertNotNull(review(titles = (1..15).map { "T$it" }).proposal(album))
+        val p = assertNotNull(review(titles = listOf("Plague") + (2..15).map { "T$it" }).proposal(album))
         assertTrue(p.match is TrackMatch.CountDiffers)
         assertTrue(p.fields.isEmpty())
         assertFalse(p.canApply)
@@ -104,5 +104,27 @@ class ReviewProposalTest {
             setOf(BatchField.Title, BatchField.Album, BatchField.AlbumArtist, BatchField.Year),
             typed.items.single().changes.map { it.field }.toSet(),
         )
+    }
+
+    @Test fun anotherAlbumsSongsOfferNothingNotEvenTheCover() {
+        val album = AlbumGroup("#miles", "Skaiwater", listOf(song(1, "Plague", 1)))
+        val row = review(titles = listOf("Photograph"), cover = "https://coverartarchive.org/x.jpg")
+        val p = assertNotNull(row.proposal(album))
+        assertTrue(p.match is TrackMatch.TitlesDiffer)
+        assertTrue(p.otherAlbum)
+        assertTrue(p.fields.isEmpty())
+        assertEquals(0, p.titleChanges)
+        assertFalse(p.coverOffered)
+        assertFalse(p.canApply)
+        assertFalse(p.alreadyMatches)
+        assertEquals(MatchQuality.Weak, p.quality) // stored as Strong before D-135
+    }
+
+    @Test fun aRowWhoseTitlesCannotBeComparedIsOfferedButNotAsStrong() {
+        val album = AlbumGroup("#miles", "Skaiwater", listOf(song(1, "Track 01", 1)))
+        val p = assertNotNull(review().proposal(album))
+        assertTrue(p.canApply)
+        assertEquals(1, p.titleChanges)
+        assertEquals(MatchQuality.Good, p.quality)
     }
 }

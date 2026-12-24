@@ -9,7 +9,8 @@ import org.koin.core.component.inject
 
 /**
  * Entry point of the wake-up alarm: the system's alarm-clock broadcast ([ACTION_FIRE]), and the events after which the
- * one armed alarm must be computed again (boot, app update, clock or time zone change).
+ * one armed alarm must be computed again (boot, app update, clock or time zone change,
+ * exact alarms allowed again).
  */
 class AlarmReceiver : BroadcastReceiver(), KoinComponent {
     private val store: AlarmStore by inject()
@@ -56,6 +57,7 @@ class AlarmReceiver : BroadcastReceiver(), KoinComponent {
             Intent.ACTION_MY_PACKAGE_REPLACED,
             Intent.ACTION_TIME_CHANGED,
             Intent.ACTION_TIMEZONE_CHANGED,
+            ACTION_EXACT_ALARMS_ALLOWED,
             -> scheduler.reschedule()
         }
     }
@@ -63,5 +65,8 @@ class AlarmReceiver : BroadcastReceiver(), KoinComponent {
     companion object {
         const val ACTION_FIRE = "de.yurtemre.sonora.action.ALARM_FIRE"
         const val EXTRA_ALARM_ID = "alarm_id"
+
+        /** AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED (API 31): sent when the user allows them again. */
+        private const val ACTION_EXACT_ALARMS_ALLOWED = "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED"
     }
 }
