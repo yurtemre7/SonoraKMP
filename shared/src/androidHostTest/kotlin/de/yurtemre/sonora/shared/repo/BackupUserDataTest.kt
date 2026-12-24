@@ -229,6 +229,43 @@ class BackupUserDataTest {
         assertEquals(listOf(11L, 12L, 11L), new.playlists.playlists.first().single().songIds, "playlists still follow the sender")
     }
 
+    /** Two is deleted here and its playlists stay as they are; it comes back later under another id, as Android gives it. */
+    private suspend fun awayDuring(restore: suspend () -> Unit) {
+        old.db.songDao().deleteByIds(listOf(2))
+        restore()
+        old.db.songDao().upsertAll(listOf(song(7, twoPath, "Two")))
+        old.db.relinkDao().relinkAll()
+    }
+
+    @Test fun aSongAwayDuringARestoreComesBackToPlaylistsTheBackupDoesNotHave() = runBlocking {
+        seedLibraries()
+        val backedUp = old.playlists.create("Backed up", listOf(1))
+        val json = old.export()
+        old.playlists.rename(backedUp.id, "Renamed since")
+        now += 1_000
+        val mine = old.playlists.create("Mine", listOf(1, 2))
+        awayDuring { old.restore(json) }
+        assertEquals(listOf(1L, 7L), old.playlists.playlist(mine.id).first()!!.songIds)
+    }
+
+    @Test fun aSongAwayDuringARestoreComesBackToRestoredPlaylists() = runBlocking {
+        seedLibraries()
+        val list = old.playlists.create("Backed up", listOf(2, 1))
+        val json = old.export()
+        old.playlists.rename(list.id, "Renamed since")
+        awayDuring { old.restore(json) }
+        assertEquals("Backed up" to listOf(7L, 1L), old.playlists.playlist(list.id).first()!!.let { it.name to it.songIds })
+    }
+
+    @Test fun aSongThisPhoneNeverHadLeavesNoGapInARestoredPlaylist() = runBlocking {
+        seedLibraries()
+        old.playlists.create("P", listOf(2, 1))
+        val json = old.export()
+        new.db.songDao().deleteByIds(listOf(12))
+        new.restore(json)
+        assertEquals(listOf(11L), new.playlists.playlists.first().single().songIds)
+    }
+
     /** One file with two CUE tracks on each phone; returns the two virtual ids. */
     private suspend fun seedCueTracks(d: Device, songId: Long, path: String): List<Long> {
         d.db.songDao().upsertAll(listOf(song(songId, path, "Full album", 400_000)))

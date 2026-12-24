@@ -56,13 +56,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.NavKey
 import de.yurtemre.sonora.R
+import de.yurtemre.sonora.files.DeletedDuplicates
 import de.yurtemre.sonora.files.FileService
 import de.yurtemre.sonora.permissions.StorageAccessRationale
 import de.yurtemre.sonora.permissions.rememberStorageAccess
 import de.yurtemre.sonora.shared.fileops.DeleteResult
 import de.yurtemre.sonora.shared.fileops.Refusal
-import de.yurtemre.sonora.shared.fileops.RestoreResult
-import de.yurtemre.sonora.shared.fileops.TrashEntry
 import de.yurtemre.sonora.shared.library.DuplicatePicker
 import de.yurtemre.sonora.shared.library.LedgerFinding
 import de.yurtemre.sonora.shared.library.LedgerKind
@@ -82,9 +81,7 @@ import de.yurtemre.sonora.ui.screens.folders.deleteFailureMessage
 import de.yurtemre.sonora.ui.screens.settings.SettingsRow
 import de.yurtemre.sonora.ui.screens.settings.SettingsScaffold
 import java.util.Locale
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
 
 private val LedgerKind.title: Int get() = when (this) {
@@ -158,34 +155,30 @@ fun LedgerRoute(
         }
     }
 
-    fun undoDelete(entries: List<TrashEntry>) {
+    fun undoDelete(deleted: DeletedDuplicates) {
         scope.launch {
             snackbar.currentSnackbarData?.dismiss()
+            val count = deleted.entries.size
             val result = snackbar.showSnackbar(
-                message = resources.getQuantityString(R.plurals.fileops_deleted, entries.size, entries.size),
+                message = resources.getQuantityString(R.plurals.fileops_deleted, count, count),
                 actionLabel = resources.getString(R.string.fileops_undo),
                 duration = SnackbarDuration.Long,
             )
             if (result == SnackbarResult.ActionPerformed) {
-                var failed = false
-                // Leaving the screen must not stop halfway through the songs.
-                withContext(NonCancellable) { entries.forEach { if (files.restore(it) !is RestoreResult.Done) failed = true } }
-                showMessage(resources.getString(if (failed) R.string.fileops_trash_restore_failed else R.string.fileops_trash_restored))
+                val restored = files.undoDuplicates(deleted)
+                showMessage(resources.getString(if (restored) R.string.fileops_trash_restored else R.string.fileops_trash_restore_failed))
             }
         }
     }
 
     fun runDelete(list: List<Song>) {
         if (list.isEmpty()) return
+        val kept = DuplicatePicker.keptCopies(dupeGroups, list.mapTo(HashSet()) { it.id })
         scope.launch {
-            val result = files.delete(list)
-            val entries = when (result) {
-                is DeleteResult.Done -> result.entries
-                is DeleteResult.Partial -> result.entries
-                is DeleteResult.Refused -> emptyList()
-            }
+            val deleted = files.deleteDuplicates(list, kept)
+            val result = deleted.result
             when {
-                entries.isNotEmpty() -> undoDelete(entries)
+                deleted.entries.isNotEmpty() -> undoDelete(deleted)
                 result is DeleteResult.Refused && result.reason == Refusal.NoAccess -> access.request()
                 else -> deleteFailureMessage(result, resources)?.let(::showMessage)
             }

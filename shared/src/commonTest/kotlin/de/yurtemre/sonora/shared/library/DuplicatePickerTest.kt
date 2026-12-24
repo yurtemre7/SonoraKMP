@@ -137,4 +137,16 @@ class DuplicatePickerTest {
         assertEquals(selected, DuplicatePicker.toggleBulkSelection(groups, selected, 99L))
         assertFalse(DuplicatePicker.isLastKeptCopy(groupA, setOf(1L), 1L))
     }
+
+    @Test fun eachDeletedCopyIsPairedWithTheBestOneThatStays() {
+        val low = copy(1, bitrate = 128)
+        val mid = copy(2, bitrate = 256)
+        val best = copy(3, bitrate = 320)
+        val alone = copy(4)
+        val alsoAlone = copy(5)
+        val groups = listOf(listOf(low, mid, best), listOf(alone, alsoAlone))
+        assertEquals(mapOf(1L to best, 2L to best), DuplicatePicker.keptCopies(groups, setOf(1L, 2L)).mapKeys { it.key.id })
+        // The user kept the middle one, and in the second group nothing.
+        assertEquals(mapOf(1L to mid, 3L to mid), DuplicatePicker.keptCopies(groups, setOf(1L, 3L, 4L, 5L)).mapKeys { it.key.id })
+    }
 }

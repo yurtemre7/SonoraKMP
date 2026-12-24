@@ -13,6 +13,7 @@
     <string name="tag_problem_io">Couldn’t access the file: %1$s</string>
     <string name="tag_problem_unreadable">Couldn’t read this file’s tags, so it can’t be edited safely: %1$s</string>
     <string name="tag_problem_damaged">This file is damaged (a part of it fails its checksum), so SonoraKMP won’t change it.</string>
+    <string name="tag_problem_audio_at_risk">Changing the tags of this M4A file would break its sound, so SonoraKMP leaves it as it is.</string>
     <string name="tag_problem_changed">The file changed while you were editing it, so nothing was written. Try again.</string>
     <string name="tag_problem_virtual">This track comes from a CUE sheet and lives inside another file, so its tags can’t be edited here.</string>
     <string name="file_access_allow_all">Allow All files access</string>
@@ -92,6 +93,10 @@
     <plurals name="batch_tag_skip_virtual">
         <item quantity="one">%1$d CUE track can’t be edited on its own</item>
         <item quantity="other">%1$d CUE tracks can’t be edited on their own</item>
+    </plurals>
+    <plurals name="batch_tag_skip_audio_at_risk">
+        <item quantity="one">%1$d song can’t be edited: changing its tags would break its sound</item>
+        <item quantity="other">%1$d songs can’t be edited: changing their tags would break their sound</item>
     </plurals>
     <plurals name="batch_tag_skip_repair">
         <item quantity="one">%1$d song has an unfinished repair (Settings › Cleanup and files)</item>

@@ -150,14 +150,14 @@ class DiaryViewModel(
 
     /** True when picking [months] would delete stored events right now. */
     fun wouldPrune(months: Int): Boolean {
-        val cutoff = PlayEventRetention.cutoffMs(nowMs(), months) ?: return false
+        val cutoff = PlayEventRetention.cutoffMs(nowMs(), months, zone()) ?: return false
         return ui.value.earliestMs?.let { it < cutoff } == true
     }
 
     fun setRetention(months: Int) {
         viewModelScope.launch {
             settings.setPlayEventRetentionMonths(months)
-            PlayEventRetention.cutoffMs(nowMs(), months)?.let { stats.prunePlayEvents(it) }
+            PlayEventRetention.cutoffMs(nowMs(), months, zone())?.let { stats.prunePlayEvents(it) }
         }
     }
 

@@ -24,6 +24,7 @@ import de.yurtemre.sonora.shared.fileops.TagWriteJournalStore
 import de.yurtemre.sonora.shared.library.TagEdit
 import de.yurtemre.sonora.shared.library.cue.CueVirtualSongs
 import de.yurtemre.sonora.shared.model.Song
+import de.yurtemre.sonora.shared.scan.Mp4LongOffsetsException
 import de.yurtemre.sonora.shared.scan.OggOpusDamagedException
 import de.yurtemre.sonora.shared.scan.OggOpusException
 import de.yurtemre.sonora.shared.fileops.TagFileChangedException
@@ -180,6 +181,7 @@ object TagFileAccess {
         return when (t) {
             is TagFileBusyException -> TagProblem(TagProblem.Kind.NeedsRepair)
             is OggOpusDamagedException -> TagProblem(TagProblem.Kind.Damaged, detail)
+            is Mp4LongOffsetsException -> TagProblem(TagProblem.Kind.AudioAtRisk)
             is TagFileChangedException -> TagProblem(TagProblem.Kind.ChangedWhileEditing, detail)
             is TagFormatException, is OggOpusException -> TagProblem(TagProblem.Kind.Unreadable, detail)
             is SecurityException -> TagProblem(TagProblem.Kind.NoAccess, detail)

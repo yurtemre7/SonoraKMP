@@ -26,6 +26,13 @@ All notable changes to SonoraKMP. Generated from Conventional Commits.
 
 - **playback:** Other apps on your phone can no longer put their own songs or web addresses into the player. Play, pause, seek and skip still work from everywhere
 - **settings:** *Privacy and permissions* and the liner notes now say exactly what leaves your phone: notes are part of backups and Device sync, and online features send song, artist and album names once you turn them on. The camera has its own entry, and Jam explains that a host can let guests fetch missing songs
+- **ui:** Turning a tablet keeps your place: scroll position, selected songs, tags you are typing and the view open in Now playing stay as they were. Opening an album or a page beside the library no longer sends the library back to the top
+- **library:** Deleting a duplicate no longer loses what belonged to it: the copy you keep takes over its favorite, rating, notes, cue points, playlist places and play counts, and Undo gives them back
+- **library:** Some M4A files played noise after a tag edit. SonoraKMP now recognizes them, says so and leaves them as they are
+- **backup:** Songs that are missing during a restore, such as those on an SD card that is out, stay in their playlists and are back when the files are
+- **backup:** Export, restore and *Reset the app* go on when you leave the screen or turn the phone, and tell you how they ended
+- **stats:** Last year's *Year in review* stays complete: with *Keep history for* on *1 year* (the default), the listening diary now keeps all of last year instead of deleting it day by day
+- **alarm:** The alarm page now says that after a restart the phone must be unlocked once before an alarm can ring
 - **library:** Favorites, ratings, play counts, notes, cue points, playlists and the listening diary stay with their song when Android gives songs new numbers; before, two songs could end up as one. The queue stays on its songs too
 - **library:** Moving many songs goes on when you turn the phone or leave the screen, and Folders shows how far it is. If Android closes the app midway, the songs already moved keep their favorites, playlists and play counts, and Folders tells you how many were moved
 - **devicesync:** Receiving a single song no longer replaces a whole album that is one file with a CUE sheet

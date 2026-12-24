@@ -13,6 +13,7 @@
     <string name="tag_problem_io">Dosyaya erişilemedi: %1$s</string>
     <string name="tag_problem_unreadable">Bu dosyanın etiketleri okunamadı, bu yüzden güvenle düzenlenemiyor: %1$s</string>
     <string name="tag_problem_damaged">Bu dosya hasarlı (bir kısmı sağlama toplamını tutmuyor), bu yüzden SonoraKMP onu değiştirmeyecek.</string>
+    <string name="tag_problem_audio_at_risk">Bu M4A dosyasının etiketlerini değiştirmek sesini bozar, bu yüzden SonoraKMP dosyaya dokunmaz.</string>
     <string name="tag_problem_changed">Sen düzenlerken dosya değişti, bu yüzden hiçbir şey yazılmadı. Tekrar dene.</string>
     <string name="tag_problem_virtual">Bu parça bir CUE dosyasından geliyor ve başka bir dosyanın içinde, bu yüzden etiketleri burada düzenlenemiyor.</string>
     <string name="file_access_allow_all">Tüm dosyalara erişime izin ver</string>
@@ -92,6 +93,10 @@
     <plurals name="batch_tag_skip_virtual">
         <item quantity="one">%1$d CUE parçası tek başına düzenlenemiyor</item>
         <item quantity="other">%1$d CUE parçası tek başına düzenlenemiyor</item>
+    </plurals>
+    <plurals name="batch_tag_skip_audio_at_risk">
+        <item quantity="one">%1$d şarkı düzenlenemiyor: etiketlerini değiştirmek sesini bozar</item>
+        <item quantity="other">%1$d şarkı düzenlenemiyor: etiketlerini değiştirmek seslerini bozar</item>
     </plurals>
     <plurals name="batch_tag_skip_repair">
         <item quantity="one">%1$d şarkının tamamlanmamış bir onarımı var (Ayarlar › Düzen ve dosyalar)</item>

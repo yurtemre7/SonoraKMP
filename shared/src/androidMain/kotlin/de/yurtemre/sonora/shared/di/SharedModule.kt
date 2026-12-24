@@ -135,6 +135,7 @@ val sharedModule = module {
     single<PlaylistRepository> { PlaylistRepositoryImpl(get(), get(), get()) }
     single<FavoritesRepository> { FavoritesRepositoryImpl(get(), get()) }
     single { PlayLedgerStore(get()) }
+    single { KeptCopyData(get(), get()) }
     single<StatsRepository> {
         val ledger = get<PlayLedgerStore>()
         StatsRepositoryImpl(get()) { ledger.statsReset() }

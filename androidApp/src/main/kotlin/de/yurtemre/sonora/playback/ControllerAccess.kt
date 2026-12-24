@@ -22,7 +22,7 @@ private val TRANSPORT = intArrayOf(
 )
 
 /**
- * The player commands of a controller (D-138). [trusted] ([MediaSession.ControllerInfo.isTrusted]) is the app itself,
+ * The player commands of a controller (D-141). [trusted] ([MediaSession.ControllerInfo.isTrusted]) is the app itself,
  * the system (Bluetooth, lock screen, assistant) and apps with notification access, such as those of a watch. Every
  * installed app can connect; the others only get to read the state and the [TRANSPORT] commands. Before Android 9
  * the system does not say who calls, so the lock screen and Bluetooth get those too.

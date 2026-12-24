@@ -3,7 +3,7 @@
     <string name="alarm_title">Uyandırma alarmı</string>
     <string name="alarm_hub_off">Alarm kurulmadı</string>
     <string name="alarm_hub_next">Sonraki: %1$s</string>
-    <string name="alarm_explainer">Kendi müziğinle uyan. Telefonunun alarm ses düzeyinde çalar. SonoraKMP sistem saatine tek bir tam zamanlı alarm kurar; bu yüzden arka planda hiçbir şey çalışmaz. Alarmlar yalnızca bu cihazda durur ve yedeklere dahil edilmez.</string>
+    <string name="alarm_explainer">Kendi müziğinle uyan. Telefonunun alarm ses düzeyinde çalar. SonoraKMP sistem saatine tek bir tam zamanlı alarm kurar; bu yüzden arka planda hiçbir şey çalışmaz. Telefonun yeniden başladıktan sonra kilidini bir kez aç, yoksa alarm çalamaz. Alarmlar yalnızca bu cihazda durur ve yedeklere dahil edilmez.</string>
     <string name="alarm_empty_title">Henüz alarm yok</string>
     <string name="alarm_empty_subtitle">Bir şarkıyla, çalma listesiyle ya da albümle uyanmak için alarm ekle.</string>
     <string name="alarm_add">Alarm ekle</string>
@@ -65,5 +65,5 @@
     <string name="alarm_ringing_screen_label">Alarm çalıyor</string>
 
     <string name="settings_perm_alarm_title">Uyandırma alarmı</string>
-    <string name="settings_perm_alarm_body">Alarmını, sistemin alarm saatini kullanarak ayarladığın dakikada tam zamanında çaldırır. Android bu izne \"tam zamanlı alarmlar\" der ve kendiliğinden verir. Açılışta çalışma telefon yeniden başladıktan sonra alarmı tekrar kurar, kilit ekranında gösterme çalan alarmı kilit ekranının üzerinde açar. Alarmlar yalnızca bu cihazda saklanır ve yedeklere dahil edilmez.</string>
+    <string name="settings_perm_alarm_body">Alarmını, sistemin alarm saatini kullanarak ayarladığın dakikada tam zamanında çaldırır. Android bu izne \"tam zamanlı alarmlar\" der ve kendiliğinden verir. Açılışta çalışma, telefon yeniden başladıktan sonra kilidini açtığında alarmı tekrar kurar, kilit ekranında gösterme çalan alarmı kilit ekranının üzerinde açar. Alarmlar yalnızca bu cihazda saklanır ve yedeklere dahil edilmez.</string>
 </resources>
