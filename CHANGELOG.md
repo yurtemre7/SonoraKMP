@@ -24,6 +24,12 @@ All notable changes to SonoraKMP. Generated from Conventional Commits.
 
 ### Fixes
 
+- **jam:** After a call or a voice message, a guest's phone rejoins the host by itself instead of playing out of step
+- **jam:** All phones change songs together again when *Overlap* is on: during a Jam every song plays to its end
+- **jam:** A long queue no longer freezes the phone of a guest who doesn't have most of its songs
+- **jam:** Going back while joining a Jam no longer leaves the screen stuck on connecting
+- **devicesync:** Songs in folders such as *R.E.M.* or with characters such as *?* in their name are now sent, under a name every phone accepts. The sending phone says how many songs it can't send
+- **devicesync:** Corrected lyrics and covers now replace the old ones on the other phone instead of arriving as an unused *(2)* copy. The old file waits 30 days in *Recently deleted*, and a file you changed later on the receiving phone stays
 - **library:** Deleting a duplicate no longer loses what belonged to it: the copy you keep takes over its favorite, rating, notes, cue points, playlist places and play counts, and Undo gives them back
 - **library:** Some M4A files played noise after a tag edit. SonoraKMP now recognizes them, says so and leaves them as they are
 - **backup:** Songs that are missing during a restore, such as those on an SD card that is out, stay in their playlists and are back when the files are

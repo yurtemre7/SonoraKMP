@@ -41,6 +41,11 @@ join as guests (8 phones in all).
   start it again, so music never comes out of the phone's speaker by surprise. The Jam line says "Paused. Tap
   play to rejoin"; play (shown even when the host does not let guests pause) rejoins the host where it is now.
   If the phone resumes by itself when the headphones come back ("Resume on connect"), it simply plays on.
+- **Calls and voice messages**: while a call, a voice message or a navigation prompt interrupts a guest's phone, that
+  phone stays silent and the Jam goes on. When it is over, the guest rejoins the host where it is now. If the phone
+  paused for good meanwhile (headphones pulled), it stays paused as above.
+- **Overlap** (Settings › Playback) is off during a Jam, on the host and on guests: every song plays to its end, so all
+  phones change songs together. Your setting comes back after the Jam.
 - **Pass the aux**: on the host's Jam screen, the headphones button next to a guest hands that guest
   the aux: they can add songs and play, pause and skip whatever the two guest options say. One guest holds it at a
   time (passing it to another takes it from the first); tap the button again to take it back. Removing the guest
@@ -109,6 +114,8 @@ Unit tests cannot cover audio routes or speakers; before a release, try on two o
 - **Unplug headphones while a guest**: the guest stays paused (nothing from the
   phone's speaker) through the host's next song; play rejoins; "Resume on connect"
   plays on when they come back.
+- **Call or voice message on a guest**: it stays silent meanwhile, then plays at the host's place.
+- **Host with Overlap on**: songs end and start together on all phones.
 - **Host on Repeat One**: guests loop the song with it, without a few seconds of
   the next song or a cut at each loop; turning repeat off brings the next songs back.
 - Add 200 songs as a guest: all arrive in the host's queue, the guest stays connected.
