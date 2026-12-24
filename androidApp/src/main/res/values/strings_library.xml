@@ -23,7 +23,10 @@
     <string name="library_playlists_no_match">No matching playlists</string>
     <string name="library_new_playlist">New playlist</string>
     <string name="library_import_m3u">Import M3U</string>
-    <string name="library_imported">Playlist imported</string>
+    <plurals name="library_imported_found">
+        <item quantity="one">Playlist imported: %1$d of %2$d song found</item>
+        <item quantity="other">Playlist imported: %1$d of %2$d songs found</item>
+    </plurals>
     <string name="library_import_no_matches">No songs in that file matched your library</string>
     <string name="library_import_wrong_type">Choose an .m3u or .m3u8 file</string>
     <string name="library_imported_from_m3u">Imported from M3U</string>

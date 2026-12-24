@@ -23,6 +23,7 @@ import kotlinx.coroutines.runBlocking
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertIs
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
@@ -60,6 +61,23 @@ class RepositoriesTest {
     @AfterTest fun close() = db.close()
 
     private fun song(id: Long, path: String) = SongEntity(id, "t$id", "a", "al", 60_000, path)
+
+    /** LIB-19: the import says how many of the file's songs are in the library. */
+    @Test fun importingAnM3uCountsWhatWasFound() = runBlocking {
+        db.songDao().upsertAll(listOf(song(1, "/m/a.mp3"), song(2, "/m/b.mp3")))
+        files.store["uri"] = "#EXTM3U\n#EXTINF:1,x\n/m/a.mp3\n\n/m/gone.mp3\n/m/b.mp3\n"
+        val some = assertNotNull(playlists.importM3u("uri", "Road trip.m3u8", ""))
+        assertEquals(2 to 3, some.found to some.total)
+        assertEquals("Road trip" to listOf(1L, 2L), assertNotNull(some.playlist).let { it.name to it.songIds })
+
+        files.store["uri"] = "/m/gone.mp3\n/m/away.mp3\n"
+        val none = assertNotNull(playlists.importM3u("uri", "Gone.m3u", ""))
+        assertEquals(0 to 2, none.found to none.total)
+        assertNull(none.playlist, "no empty playlist")
+        assertEquals(1, playlists.playlists.first().size)
+
+        assertNull(playlists.importM3u("uri", "notes.txt", ""))
+    }
 
     @Test fun completeListenRecordsTimeOfDaySlot() = runBlocking {
         db.songDao().upsertAll(listOf(song(1, "/m/1.mp3")))

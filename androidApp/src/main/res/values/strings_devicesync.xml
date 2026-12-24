@@ -127,7 +127,7 @@
         <item quantity="one">Remove %1$d song that isn\'t on the other phone</item>
         <item quantity="other">Remove %1$d songs that aren\'t on the other phone</item>
     </plurals>
-    <string name="devicesync_extras_body">Deletes them from this phone after the transfer. Android may ask you to confirm. This can\'t be undone.</string>
+    <string name="devicesync_extras_body">Moves them to Recently deleted after the transfer, where they stay for 30 days. Android may ask you to confirm.</string>
     <plurals name="devicesync_extras_more">
         <item quantity="one">…and %1$d more</item>
         <item quantity="other">…and %1$d more</item>

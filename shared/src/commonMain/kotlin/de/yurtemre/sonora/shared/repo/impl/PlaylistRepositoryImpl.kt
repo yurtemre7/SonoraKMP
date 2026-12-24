@@ -15,6 +15,7 @@ import de.yurtemre.sonora.shared.playlist.PlaylistCopy
 import de.yurtemre.sonora.shared.playlist.PlaylistEdits
 import de.yurtemre.sonora.shared.repo.api.Clock
 import de.yurtemre.sonora.shared.repo.api.FileStore
+import de.yurtemre.sonora.shared.repo.api.M3uImport
 import de.yurtemre.sonora.shared.repo.api.PlaylistRepository
 import de.yurtemre.sonora.shared.repo.api.RemovedPlaylistEntry
 import kotlinx.coroutines.flow.Flow
@@ -136,12 +137,14 @@ class PlaylistRepositoryImpl(
         return path
     }
 
-    override suspend fun importM3u(uri: String, fileName: String, description: String): Playlist? {
+    override suspend fun importM3u(uri: String, fileName: String, description: String): M3uImport? {
         if (!M3uCodec.isM3uFile(fileName)) return null
         val text = files.readUriBytes(uri).decodeToString()
-        val matched = M3uCodec.match(M3uCodec.decodePaths(text), songs.getAll().map { it.toModel() })
-        if (matched.isEmpty()) return null
-        return insertNew(M3uCodec.playlistNameFromFile(fileName), matched.map { it.id }, description)
+        val paths = M3uCodec.decodePaths(text)
+        val matched = M3uCodec.match(paths, songs.getAll().map { it.toModel() })
+        val playlist = if (matched.isEmpty()) null
+        else insertNew(M3uCodec.playlistNameFromFile(fileName), matched.map { it.id }, description)
+        return M3uImport(playlist, matched.size, paths.size)
     }
 
     override suspend fun relinkSongIds(idRemap: Map<Long, Long>) {

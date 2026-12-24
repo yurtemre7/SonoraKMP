@@ -4,7 +4,10 @@ import de.yurtemre.sonora.BuildConfig
 import de.yurtemre.sonora.alarm.AlarmScheduler
 import de.yurtemre.sonora.alarm.AlarmStore
 import de.yurtemre.sonora.devicesync.AndroidDeviceName
+import de.yurtemre.sonora.files.AndroidFileOps
 import de.yurtemre.sonora.files.FileService
+import de.yurtemre.sonora.files.QuietLibraryScan
+import de.yurtemre.sonora.shared.fileops.TrashStore
 import de.yurtemre.sonora.lookup.AlbumBatchApplier
 import de.yurtemre.sonora.lookup.AlbumLookupController
 import de.yurtemre.sonora.lyrics.BatchLyricsController
@@ -21,6 +24,7 @@ import de.yurtemre.sonora.devicesync.AndroidSenderSessionFactory
 import de.yurtemre.sonora.devicesync.DestinationFolder
 import de.yurtemre.sonora.devicesync.DeviceSyncClientAdapter
 import de.yurtemre.sonora.devicesync.DeviceSyncController
+import de.yurtemre.sonora.devicesync.DeviceSyncState
 import de.yurtemre.sonora.devicesync.DeviceSyncDiscovery
 import de.yurtemre.sonora.devicesync.DeviceSyncService
 import de.yurtemre.sonora.devicesync.FilePeerStore
@@ -82,7 +86,9 @@ val appModule = module {
     single { AlarmScheduler(androidContext(), get()) }
 
     // Folder file actions (rename, delete to the app trash); rules in commonMain `FileActions`.
-    single { FileService(androidContext(), get(), get(), get(), get()) }
+    single { TrashStore(File(androidContext().filesDir, "trash").path, AndroidFileOps(), System::currentTimeMillis) }
+    single { FileService(androidContext(), get(), get(), get(), get(), get()) }
+    single { QuietLibraryScan(androidContext(), get(), get(), { get<DeviceSyncController>().state.value !is DeviceSyncState.Idle }, get()) }
 
     // Lyrics download for the whole library (LRCLIB, D-128): the stored run goes on in BatchLyricsWorker.
     single { LyricsRunStore(File(androidContext().filesDir, LyricsRunStore.DIR)) }
@@ -136,7 +142,7 @@ val appModule = module {
             ),
             library = AndroidReceiverLibrary(ctx, get()),
             data = get(),
-            deleter = AndroidReplacedFileDeleter(ctx, get()),
+            deleter = AndroidReplacedFileDeleter(ctx, get(), get()),
             deviceName = AndroidDeviceName(ctx),
             clock = get(),
             service = { DeviceSyncService.start(ctx) },

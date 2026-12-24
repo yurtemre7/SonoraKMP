@@ -29,6 +29,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -88,7 +91,16 @@ fun SettingsRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {}) {
     val nextAlarm = nextAlarmTime(alarms)
     val cs = MaterialTheme.colorScheme
 
+    // Kept while a result's page is open, so going back returns to the results.
+    var searching by rememberSaveable { mutableStateOf(false) }
+    var query by rememberSaveable { mutableStateOf("") }
+    if (searching) {
+        SettingsSearch(query, { query = it }, onClose = { searching = false; query = "" }, onNavigate = onNavigate)
+        return
+    }
+
     SettingsScaffold(stringResource(R.string.nav_title_settings), onBack) {
+        item(key = "search") { SettingsSearchButton { searching = true } }
         settingsGroup("app", { stringResource(R.string.settings_hub_section_app) }) {
             val tone = Tone(cs.primary, cs.onPrimary)
             row("appearance") {

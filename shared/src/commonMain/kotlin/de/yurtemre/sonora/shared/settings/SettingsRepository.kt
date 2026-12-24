@@ -242,6 +242,8 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         it[K.LAST_SYNC_DURATION_MS] = durationMs
         it[K.POSTPONE_SYNC_UNTIL] = 0L
     }
+    suspend fun syncedIndexToken(): String? = dataStore.data.first()[K.SYNCED_INDEX_TOKEN]
+    suspend fun setSyncedIndexToken(v: String) = put { it[K.SYNCED_INDEX_TOKEN] = v }
     suspend fun setPostponeSyncUntil(ms: Long) = put { it[K.POSTPONE_SYNC_UNTIL] = ms }
     suspend fun setOnboardingCompleted(v: Boolean) = put { it[K.ONBOARDING_COMPLETED] = v }
     suspend fun setAutoCheckUpdates(v: Boolean) = put { it[K.AUTO_CHECK_UPDATES] = v }

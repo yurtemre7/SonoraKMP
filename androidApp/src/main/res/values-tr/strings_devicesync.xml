@@ -118,7 +118,7 @@
         <item quantity="one">Diğer telefonda olmayan %1$d şarkı silinsin</item>
         <item quantity="other">Diğer telefonda olmayan %1$d şarkı silinsin</item>
     </plurals>
-    <string name="devicesync_extras_body">Aktarımdan sonra bu telefondan silinir. Android onay isteyebilir. Geri alınamaz.</string>
+    <string name="devicesync_extras_body">Aktarımdan sonra Son silinenler\'e taşınır ve 30 gün orada kalır. Android onay isteyebilir.</string>
     <plurals name="devicesync_extras_more">
         <item quantity="one">…ve %1$d tane daha</item>
         <item quantity="other">…ve %1$d tane daha</item>

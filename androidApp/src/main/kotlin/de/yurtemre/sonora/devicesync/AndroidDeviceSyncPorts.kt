@@ -11,6 +11,9 @@ import android.provider.MediaStore
 import android.provider.Settings
 import androidx.annotation.RequiresApi
 import androidx.core.net.toUri
+import de.yurtemre.sonora.permissions.StorageAccess
+import de.yurtemre.sonora.shared.fileops.TrashEntry
+import de.yurtemre.sonora.shared.fileops.TrashStore
 import de.yurtemre.sonora.shared.devicesync.DeviceSyncClient
 import de.yurtemre.sonora.shared.devicesync.DeviceSyncServer
 import de.yurtemre.sonora.shared.devicesync.FetchResult
@@ -31,6 +34,9 @@ import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.coroutines.resume
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
@@ -172,11 +178,15 @@ class AndroidReceiverLibrary(
  * DSYNC-12 deletion of replaced files. Folder mode: `DocumentsContract.deleteDocument` through the destination or
  * scan tree that contains the file (files outside both are kept). MediaStore mode: one batched
  * `MediaStore.createDeleteRequest` on API 30+, else `File.delete` when the file is writable. Only [delete]'s
- * paths are ever touched.
+ * paths are ever touched. Every deleted file goes to Recently deleted (D-132): moved there with file access, copied first
+ * otherwise.
  */
 class AndroidReplacedFileDeleter(
     private val context: Context,
     private val settings: SettingsRepository,
+    private val trash: TrashStore,
+    /** Tells MediaStore about files that are gone, before the library rescans. */
+    private val forget: suspend (List<String>) -> Unit = { scanMediaFiles(context, it) },
 ) : ReplacedFileDeleter {
     private val resolver: ContentResolver get() = context.contentResolver
 
@@ -185,6 +195,29 @@ class AndroidReplacedFileDeleter(
         destination: Uri,
         confirm: suspend (IntentSender) -> Boolean,
     ): Set<String> {
+        if (paths.isEmpty()) return emptySet()
+        val moved = withContext(Dispatchers.IO) {
+            trash.purgeExpired()
+            if (StorageAccess.hasAccess(context)) paths.filterTo(HashSet()) { trash.trash(listOf(it)) != null } else HashSet()
+        }
+        forget(moved.toList())
+        // The other routes can only delete, so a copy goes to the trash first. No copy (storage full): the file stays.
+        val copies = LinkedHashMap<String, TrashEntry>()
+        try {
+            withContext(Dispatchers.IO) {
+                for (p in paths) if (p !in moved) {
+                    currentCoroutineContext().ensureActive()
+                    trash.copyIn(p)?.let { copies[p] = it }
+                }
+            }
+            return moved + deleteForGood(copies.keys.toList(), destination, confirm)
+        } finally {
+            // Declined, refused or cancelled: the file is still in its place and needs no copy.
+            withContext(NonCancellable + Dispatchers.IO) { copies.forEach { (p, e) -> if (File(p).exists()) trash.delete(e.id) } }
+        }
+    }
+
+    private suspend fun deleteForGood(paths: List<String>, destination: Uri, confirm: suspend (IntentSender) -> Boolean): Set<String> {
         if (paths.isEmpty()) return emptySet()
         val s = settings.settings.first()
         val deleted = if (!s.scanFolderPath.isNullOrBlank()) {
@@ -195,8 +228,7 @@ class AndroidReplacedFileDeleter(
         } else {
             withContext(Dispatchers.IO) { paths.filterTo(HashSet()) { p -> File(p).let { it.canWrite() && it.delete() } } }
         }
-        // Let MediaStore forget the deleted files before the library rescans.
-        scanMediaFiles(context, deleted.toList())
+        forget(deleted.toList())
         return deleted
     }
 

@@ -9,6 +9,9 @@ import kotlinx.coroutines.flow.Flow
 data class RemovedPlaylistEntry(val position: Int, val songId: Long, val filePath: String?)
 
 /** Playlists (LIB-16..19). Song ids not in the library are kept in storage (LIB-16). */
+/** Result of an M3U import: [found] of the file's [total] songs are in the library; no [playlist] when none is. */
+data class M3uImport(val playlist: Playlist?, val found: Int, val total: Int)
+
 interface PlaylistRepository {
     val playlists: Flow<List<Playlist>>
     fun playlist(id: String): Flow<Playlist?>
@@ -42,7 +45,7 @@ interface PlaylistRepository {
      */
     suspend fun exportM3u(id: String, relativeTo: String? = null): String
     /** LIB-19: null when nothing matched. */
-    suspend fun importM3u(uri: String, fileName: String, description: String): Playlist?
+    suspend fun importM3u(uri: String, fileName: String, description: String): M3uImport?
     /** D-49: rewrite entries whose song id changed on re-index (old → new, matched by file path). */
     suspend fun relinkSongIds(idRemap: Map<Long, Long>)
     /** BAK-04 merge (backup wins by id). */

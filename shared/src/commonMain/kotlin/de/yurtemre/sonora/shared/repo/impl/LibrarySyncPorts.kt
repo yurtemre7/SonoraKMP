@@ -22,6 +22,14 @@ class LibraryPlatform(
     val backgroundArt: Flow<Map<Long, String>> = emptyFlow(),
 )
 
+/** What the system's media index tells about the music files, without scanning them (LIB-30). */
+interface MediaIndex {
+    /** Changes whenever audio files under [folderPath] (null = anywhere) are added, changed or removed; null = unknown. */
+    suspend fun token(folderPath: String?): String?
+    /** True when the file is deleted; false when it exists or its storage (SD card) is not there. */
+    fun isGone(filePath: String): Boolean
+}
+
 /** The settings slice the library needs (LIB-04, LIB-21, LIB-22). */
 interface LibrarySettings {
     suspend fun scanFolder(): Pair<String?, String?>
@@ -31,6 +39,10 @@ interface LibrarySettings {
     suspend fun recordSync(timestampMs: Long, durationMs: Long)
     suspend fun setPostponeUntil(ms: Long)
     suspend fun addColorless(paths: Set<String>)
+
+    /** [MediaIndex.token] read before the last successful sync. */
+    suspend fun syncedIndexToken(): String? = null
+    suspend fun recordIndexToken(token: String) {}
 
     /** Exclusion rules applied by the scanners (default: none). */
     suspend fun libraryFilter(): LibraryFilter = LibraryFilter.None
@@ -52,6 +64,8 @@ fun SettingsRepository.asLibrarySettings(): LibrarySettings = object : LibrarySe
     override suspend fun postponeUntilMs() = s().postponeSyncUntilMs
     override suspend fun colorlessPaths() = s().colorlessArtworkPaths
     override suspend fun recordSync(timestampMs: Long, durationMs: Long) = this@asLibrarySettings.recordSync(timestampMs, durationMs)
+    override suspend fun syncedIndexToken() = this@asLibrarySettings.syncedIndexToken()
+    override suspend fun recordIndexToken(token: String) = setSyncedIndexToken(token)
     override suspend fun libraryFilter() = s().let {
         LibraryFilter(it.excludedFolders.toList(), it.minTrackLengthSeconds * 1000L, it.honourNomedia)
     }

@@ -47,6 +47,26 @@ class TrashStore(private val root: String, private val fs: FileOps, private val 
         return entry
     }
 
+    /**
+     * Copies [path] into a new trash item and leaves the original, for callers that can only delete it by other means
+     * (SAF, the system's delete request). They remove the original next, or [delete] the item when that fails.
+     */
+    fun copyIn(path: String): TrashEntry? {
+        if (!fs.exists(path)) return null
+        val now = nowMs()
+        var id = now.toString()
+        var n = 1
+        while (fs.exists(dir(id))) id = "$now-${n++}"
+        if (!fs.mkdirs(dir(id))) return null
+        val file = TrashedFile(path, "0-${FileNaming.fileName(path)}", fs.size(path))
+        val target = FileNaming.join(dir(id), file.storedName)
+        val hash = fs.hash(path)
+        val entry = TrashEntry(id, FileNaming.fileName(path), now, listOf(file))
+        val ok = hash != null && fs.copy(path, target) && fs.hash(target) == hash && fs.writeText(meta(id), TrashPolicy.encode(entry))
+        if (!ok) removeDir(id, entry.files)
+        return entry.takeIf { ok }
+    }
+
     /** All items, newest first; folders without a readable meta file are skipped. */
     fun list(): List<TrashEntry> = TrashPolicy.sorted(
         fs.listNames(root).mapNotNull { id -> fs.readText(meta(id))?.let(TrashPolicy::decode)?.takeIf { it.id == id } },

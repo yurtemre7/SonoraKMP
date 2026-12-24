@@ -89,7 +89,7 @@ import de.yurtemre.sonora.ui.components.SectionHeader
 import de.yurtemre.sonora.ui.theme.tabular
 
 /** Max content width for settings on wide windows (UI-34). */
-private val SettingsMaxWidth = 840.dp
+internal val SettingsMaxWidth = 840.dp
 
 /** Shared settings scaffold: large flexible app bar that collapses on scroll, flat list body. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)

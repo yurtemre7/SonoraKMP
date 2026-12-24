@@ -40,6 +40,7 @@ fun SearchField(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
     onSearchSubmit: () -> Unit = {},
+    hint: String = stringResource(R.string.home_search_hint),
 ) {
     val focus = LocalFocusManager.current
     val requester = remember { FocusRequester() }
@@ -53,7 +54,7 @@ fun SearchField(
             value = query,
             onValueChange = onQueryChange,
             modifier = Modifier.weight(1f).heightIn(min = 52.dp).focusRequester(requester),
-            placeholder = { Text(stringResource(R.string.home_search_hint)) },
+            placeholder = { Text(hint) },
             leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
             singleLine = true,
             shape = PillShape,

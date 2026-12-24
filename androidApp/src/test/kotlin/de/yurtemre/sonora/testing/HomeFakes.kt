@@ -61,7 +61,7 @@ class FakePlaylists(initial: List<Playlist> = emptyList()) : PlaylistRepository 
     override suspend fun reorder(id: String, songIds: List<Long>) {}
     override suspend fun createFromQueue(name: String, songIds: List<Long>): Playlist = error("unused")
     override suspend fun exportM3u(id: String, relativeTo: String?): String = ""
-    override suspend fun importM3u(uri: String, fileName: String, description: String): Playlist? = null
+    override suspend fun importM3u(uri: String, fileName: String, description: String): de.yurtemre.sonora.shared.repo.api.M3uImport? = null
     override suspend fun relinkSongIds(idRemap: Map<Long, Long>) {}
     override suspend fun upsertAll(playlists: List<Playlist>) {}
     override suspend fun clearAll() {}
