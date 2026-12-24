@@ -5,6 +5,7 @@ import de.yurtemre.sonora.ui.components.displayTitle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -46,6 +47,8 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.yurtemre.sonora.R
@@ -188,8 +191,14 @@ fun UpNextView(
     val downLabel = stringResource(R.string.up_next_move_down)
     val handleLabel = stringResource(R.string.up_next_drag_handle)
 
+    // The list ends above the floating buttons, so the last rows can be scrolled clear of them.
+    var buttonsHeight by remember { mutableIntStateOf(0) }
     Box(modifier.fillMaxSize()) {
-        LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = with(LocalDensity.current) { buttonsHeight.toDp() }),
+        ) {
             itemsIndexed(shown, key = { _, it -> it.entryUid }) { row, item ->
                 val index = row + offset
                 ReorderableItem(reorderState, key = item.entryUid) { dragging ->
@@ -272,7 +281,7 @@ fun UpNextView(
         val clearedText = stringResource(R.string.up_next_cleared_upcoming)
         val restoredText = stringResource(R.string.up_next_restored_previous)
         Column(
-            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
+            modifier = Modifier.align(Alignment.BottomEnd).onSizeChanged { buttonsHeight = it.height }.padding(16.dp),
             horizontalAlignment = Alignment.End,
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {

@@ -24,7 +24,7 @@
     <string name="batch_lyrics_confirm_title">不足している歌詞を取得しますか？</string>
     <string name="batch_lyrics_confirm_action">取得</string>
     <plurals name="batch_lyrics_missing_count">
-        <item quantity="other">歌詞のない曲: %1$d曲 (LRCLIB)</item>
+        <item quantity="other">歌詞のない曲：%1$d曲（LRCLIB）</item>
     </plurals>
     <plurals name="batch_lyrics_confirm_message">
         <item quantity="other">%1$d曲のタイトル、アーティスト、アルバム、長さをlrclib.netに送信します（最大で約1曲/秒）。見つかった歌詞はアプリ専用ストレージに保存されます。Wi-Fiで取得し、アプリを離れても続きます。</item>

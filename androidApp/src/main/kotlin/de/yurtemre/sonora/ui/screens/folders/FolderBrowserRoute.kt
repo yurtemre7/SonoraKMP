@@ -42,6 +42,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -140,6 +141,12 @@ fun FolderBrowserRoute(startPath: String, onBack: () -> Unit, onNavigate: (NavKe
             )
         }
     }
+    // Each folder has a list position of its own: opening one starts at its top, going up returns to where you were.
+    val positions = rememberSaveableStateHolder()
+    fun open(folder: String) {
+        positions.removeState(folder)
+        path = folder
+    }
     val v = view
     val atRoot = v == null || v.current == v.root
     BackHandler(enabled = !atRoot && !selection.active) { v?.let { path = FolderBrowser.parentOf(it.current) } }
@@ -237,14 +244,14 @@ fun FolderBrowserRoute(startPath: String, onBack: () -> Unit, onNavigate: (NavKe
                     subtitle = stringResource(R.string.folders_empty_subtitle),
                 )
             }
-            else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
+            else -> positions.SaveableStateProvider(v.current) { LazyColumn(Modifier.fillMaxSize(), contentPadding = padding) {
                 item(key = "explainer") { ScreenExplainer(stringResource(R.string.folders_explainer)) }
                 item(key = "crumbs") { Breadcrumbs(v.crumbs) { path = it } }
                 items(v.listing.folders, key = { "d:" + it.path }) { folder ->
                     val inside = remember(folder.path, songs) { FolderBrowser.songsUnder(songs.orEmpty(), folder.path) }
                     FolderRow(
                         folder = folder,
-                        onOpen = { path = folder.path },
+                        onOpen = { open(folder.path) },
                         onPlay = { inside.firstOrNull()?.let { playback.playSong(it, inside) } },
                         onShuffle = { playback.playShuffled(inside) },
                         onPlayNext = { queued(inside, next = true) },
@@ -264,12 +271,12 @@ fun FolderBrowserRoute(startPath: String, onBack: () -> Unit, onNavigate: (NavKe
                         onClick = { if (!selection.onTap(song.id)) playback.playSong(song, v.listing.songs) },
                         onLongClick = { selection.onLongPress(song.id) },
                         onMoreClick = { actions.show(song) },
-                        swipeEnabled = !selection.active,
+                        selectionActive = selection.active,
                         swipeActions = de.yurtemre.sonora.ui.components.rememberQueueSwipeActions(song, snackbar),
                         modifier = Modifier.animateItem(),
                     )
                 }
-            }
+            } }
         }
     }
     val renameLabel = stringResource(R.string.fileops_action_rename)

@@ -23,16 +23,16 @@
     <plurals name="ledger_dup_sub">
         <item quantity="other">%1$s、%2$d個のコピー</item>
     </plurals>
-    <string name="ledger_split_sub_artists">アルバムアーティスト: %1$s</string>
-    <string name="ledger_split_sub_folders">フォルダ: %1$s</string>
-    <string name="ledger_gap_sub">%1$s、欠番: %2$s</string>
+    <string name="ledger_split_sub_artists">アルバムアーティスト：%1$s</string>
+    <string name="ledger_split_sub_folders">フォルダ：%1$s</string>
+    <string name="ledger_gap_sub">%1$s、欠番：%2$s</string>
     <string name="ledger_bitrate_sub">%1$s、%2$s kbps</string>
     <string name="ledger_show_desc">%1$sを表示</string>
     <string name="ledger_ignore_desc">%1$sを無視</string>
     <string name="ledger_ignored_done">無視しました</string>
     <string name="ledger_restore">元に戻す</string>
     <plurals name="ledger_ignored_count">
-        <item quantity="other">無視した項目: %d件</item>
+        <item quantity="other">無視した項目：%d件</item>
     </plurals>
     <string name="ledger_computed_title">計算されたラウドネス</string>
     <plurals name="ledger_computed_value">

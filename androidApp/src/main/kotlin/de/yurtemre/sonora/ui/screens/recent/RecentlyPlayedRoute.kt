@@ -189,7 +189,7 @@ fun RecentlyPlayedRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {}) {
                             },
                             onMoreClick = { actions.show(song) },
                             swipeActions = de.yurtemre.sonora.ui.components.rememberQueueSwipeActions(song, snackbar),
-                            swipeEnabled = !selection.active,
+                            selectionActive = selection.active,
                             modifier = Modifier.animateItem(),
                         )
                     }

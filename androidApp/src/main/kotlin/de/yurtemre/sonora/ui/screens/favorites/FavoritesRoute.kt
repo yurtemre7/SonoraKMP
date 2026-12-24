@@ -326,6 +326,7 @@ private fun SwipeSongRow(
             showArtwork = true,
             isPlaying = isPlaying,
             selected = selected,
+            selectionActive = selectionActive,
             onMoreClick = onMore,
             accessibilityActions = listOf(SongRowAction(removeLabel, onRemove)),
             modifier = Modifier.background(MaterialTheme.colorScheme.surface),

@@ -6,6 +6,8 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -122,7 +124,7 @@ class AlbumLookupOtherRecordTest {
         compose.waitUntilAtLeastOneExists(hasTestTag("album_lookup_titles_differ"), 5_000)
         compose.onNodeWithTag("album_lookup_apply_tags").assertDoesNotExist()
         compose.onNodeWithTag("album_lookup_review").performScrollTo().assertIsNotEnabled()
-        compose.onNodeWithTag("album_lookup_apply_anyway").performScrollTo().performClick()
+        compose.onNodeWithTag("album_lookup_apply_anyway").performScrollTo().assertIsOff().performClick().assertIsOn()
         compose.onNodeWithTag("album_lookup_review").performScrollTo().assertIsEnabled().performClick()
         compose.waitUntil(5_000) { applied.isNotEmpty() }
         assertEquals("Don't Let Go", applied.single().titles[1L])

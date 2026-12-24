@@ -9,7 +9,7 @@
     <string name="settings_np_style_magazine">Dergi</string>
     <string name="settings_np_style_magazine_desc">Kapak tüm ekranı kaplar; üstte dev, kalın bir başlık, altta buzlu bir panelde tüm kontroller yer alır.</string>
     <string name="settings_np_style_spotlight">Spot ışığı</string>
-    <string name="settings_np_style_spotlight_desc">Müzik çalarken kapak yumuşak bir vinyet içinde yavaşça kayar. Yalnızca arama çubuğu ve oynatma düğmeleri görünür; gerisi için kapağa dokunun, kontrolleri gizlemek için basılı tutun.</string>
+    <string name="settings_np_style_spotlight_desc">Müzik çalarken kapak yumuşak bir vinyet içinde yavaşça kayar. Yalnızca arama çubuğu ve oynatma düğmeleri görünür; gerisi için kapağa dokun, kontrolleri gizlemek için basılı tut.</string>
     <string name="settings_np_style_split_tone">İki tonlu</string>
     <string name="settings_np_style_split_tone_desc">Kapak, albüm kapağından alınan düz bir renge karışır; yazılar okunaklı kalması için açık veya koyu renge döner.</string>
     <string name="settings_np_style_polaroid">Polaroid</string>

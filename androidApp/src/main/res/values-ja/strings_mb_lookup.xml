@@ -2,7 +2,7 @@
 <resources>
     <string name="mb_lookup_button">MusicBrainzで検索</string>
     <string name="mb_lookup_busy">検索中…</string>
-    <string name="mb_lookup_online_off">オンライン検索はオフです。設定でオンライン機能とメタデータ検索をオンにすると、MusicBrainzを検索できます。</string>
+    <string name="mb_lookup_online_off">オンライン検索はオフです。設定でオンライン機能とメタデータの検索をオンにすると、MusicBrainzを検索できます。</string>
     <string name="mb_lookup_open_settings">オンライン機能を開く</string>
     <string name="mb_lookup_privacy_note">この曲のタイトル、アーティスト、アルバムをmusicbrainz.orgに送信します。保存するまで何も書き込まれません。</string>
     <string name="mb_lookup_pick">一致する候補を選ぶと上の項目に入力されます</string>
@@ -19,5 +19,5 @@
     <string name="mb_cover_chosen">保存すると、このカバーがファイルに埋め込まれます。</string>
     <string name="mb_cover_remove">使用しない</string>
     <string name="mb_cover_thumb_description">フロントカバーの候補</string>
-    <string name="mb_credit">データ提供: MusicBrainz / Cover Art Archive</string>
+    <string name="mb_credit">データ提供：MusicBrainz / Cover Art Archive</string>
 </resources>

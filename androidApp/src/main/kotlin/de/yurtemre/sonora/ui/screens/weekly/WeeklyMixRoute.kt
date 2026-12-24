@@ -212,7 +212,7 @@ fun WeeklyMixRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {}) {
                         showArtwork = true,
                         isPlaying = player.currentSong?.id == song.id,
                         selected = selection.isSelected(song.id),
-                        swipeEnabled = !selection.active,
+                        selectionActive = selection.active,
                         onClick = { if (!selection.onTap(song.id)) playback.playSong(song, ui.songs) },
                         onLongClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)

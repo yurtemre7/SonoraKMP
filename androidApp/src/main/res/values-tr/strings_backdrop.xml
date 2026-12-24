@@ -7,7 +7,7 @@
     <string name="backdrop_mesh">Ağ</string>
     <string name="backdrop_aurora">Aurora</string>
     <string name="backdrop_duotone">İki ton</string>
-    <string name="backdrop_tint_desc">Kapak renginde sakin bir yıkama.</string>
+    <string name="backdrop_tint_desc">Her yere yayılan, kapak renginde sakin bir ton.</string>
     <string name="backdrop_blur_desc">Her şeyin arkasında bulanık kapak.</string>
     <string name="backdrop_mesh_desc">Kapaktan seçilen yumuşak renk lekeleri.</string>
     <string name="backdrop_aurora_desc">Kapağın renklerinde yavaşça süzülen ışık.</string>

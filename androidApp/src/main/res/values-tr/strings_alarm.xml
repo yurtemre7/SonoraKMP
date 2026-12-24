@@ -54,7 +54,7 @@
     <string name="alarm_perm_fullscreen_missing">Kilit ekranında gösterime izin verilmedi</string>
     <string name="alarm_perm_allow">Devam</string>
     <string name="alarm_perm_not_now">Şimdi değil</string>
-    <string name="alarm_battery_note">Bazı telefon üreticileri arka plandaki uygulamaları durdurur ve alarmı susturabilir. Seninki de yapıyorsa Ayarlar, Oynatma, Oynatmayı canlı tut bölümünden SonoraKMP\'nin arka planda çalışmasına izin ver.</string>
+    <string name="alarm_battery_note">Bazı telefon üreticileri arka plandaki uygulamaları durdurur ve alarmı susturabilir. Seninki de yapıyorsa Ayarlar › Çalma › Çalmayı sürdür bölümünden SonoraKMP\'nin arka planda çalışmasına izin ver.</string>
 
     <string name="alarm_channel_name">Uyandırma alarmı</string>
     <string name="alarm_channel_description">Alarm çalarken Ertele ve Kapat düğmeleriyle birlikte gösterilir.</string>

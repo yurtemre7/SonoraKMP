@@ -3,7 +3,7 @@
     <string name="qrjoin_scan_title">QRコードをスキャン</string>
     <string name="qrjoin_scan_button">QRコードをスキャン</string>
     <string name="qrjoin_show_hint">相手の端末でこのQRコードをスキャンすることもできます。この端末のアドレスと同じ6桁のコードが含まれています。</string>
-    <string name="qrjoin_jam_desc">このジャムに参加するためのQRコード</string>
+    <string name="qrjoin_jam_desc">このJamに参加するためのQRコード</string>
     <string name="qrjoin_sync_desc">この端末から受信するためのQRコード</string>
     <string name="qrjoin_rationale">相手の端末のQRコードを読み取るためにカメラが必要です。カメラは参加コードの読み取りにのみ使用し、写真の撮影や保存は行いません。</string>
     <string name="qrjoin_allow_camera">カメラを許可</string>
@@ -12,7 +12,7 @@
     <string name="qrjoin_enter_code">コードを入力する</string>
     <string name="qrjoin_scan_hint">相手の端末に表示されているQRコードにカメラを向けてください。</string>
     <string name="qrjoin_invalid">SonoraKMPの参加コードではありません。</string>
-    <string name="qrjoin_wrong_jam">このQRコードはジャム用で、端末間同期用ではありません。</string>
-    <string name="qrjoin_wrong_sync">このQRコードは端末間同期用で、ジャム用ではありません。</string>
+    <string name="qrjoin_wrong_jam">このQRコードはJam用で、デバイス同期用ではありません。</string>
+    <string name="qrjoin_wrong_sync">このQRコードはデバイス同期用で、Jam用ではありません。</string>
     <string name="qrjoin_preview_desc">QRコードをスキャンするカメラ画面</string>
 </resources>

@@ -15,13 +15,13 @@
     <string name="update_state_available">%1$s sürümü hazır</string>
     <string name="update_state_last_checked">Son denetim: %1$s</string>
     <string name="update_error_no_network">Ağ bağlantısı yok</string>
-    <string name="update_error_rate_limited">GitHub istek sınırına ulaşıldı. %1$s sonra tekrar dene.</string>
+    <string name="update_error_rate_limited">GitHub istek sınırına ulaşıldı. Tekrar deneyebileceğin saat: %1$s.</string>
     <string name="update_error_server">GitHub hata döndürdü (%1$d)</string>
     <string name="update_error_no_asset">Bu sürümde henüz kurulabilir APK yok</string>
     <string name="update_error_malformed">Sürüm bilgisi okunamadı</string>
     <string name="update_error_unknown">Güncelleme denetimi başarısız</string>
     <string name="update_rate_limit_title">İstek sınırına ulaşıldı</string>
-    <string name="update_rate_limit_message">GitHub saatte sınırlı sayıda anonim isteğe izin verir. %1$s sonra tekrar denetleyebilir ya da sürümler sayfasını hemen açabilirsin.</string>
+    <string name="update_rate_limit_message">GitHub saatte sınırlı sayıda anonim isteğe izin verir. Yeniden denetleyebileceğin saat: %1$s. Sürümler sayfasını hemen açabilirsin.</string>
     <string name="update_channel_title">Güncelleme kanalı</string>
     <string name="update_channel_stable">Kararlı</string>
     <string name="update_channel_stable_desc">Yalnızca denenmiş sürümler</string>

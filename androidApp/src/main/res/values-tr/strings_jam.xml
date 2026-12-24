@@ -2,7 +2,7 @@
 <resources>
     <string name="jam_channel_name">Jam</string>
     <string name="jam_channel_description">Ekran kapalıyken SonoraKMP Jam\'i çalışır tutar</string>
-    <string name="jam_notif_hosting_title">Jam kuruyorsun</string>
+    <string name="jam_notif_hosting_title">Jam\'in ev sahibi sensin</string>
     <plurals name="jam_notif_hosting_text">
         <item quantity="one">Kod %1$s · %2$d misafir</item>
         <item quantity="other">Kod %1$s · %2$d misafir</item>
@@ -30,7 +30,7 @@
     <string name="settings_jam_warm_discovery">Yakındaki cihazları arka planda ara</string>
     <string name="settings_jam_warm_discovery_subtitle">SonoraKMP açıkken Wi-Fi\'ındaki Jam\'leri ve Cihaz eşitleme gönderenlerini arar; böylece Jam\'i ya da Cihaz eşitleme\'yi açtığın anda liste hazır olur. Yalnızca arar ve daha önce eşitlediğin cihazların yanıt verip vermediğine bakar; hiçbir şey göndermez, hiçbir şeyi kendiliğinden kabul etmez. Biraz pil harcar. Yerel ağ erişimi gerekir; bu ayar bunu asla istemez.</string>
     <string name="settings_perm_jam_title">Jam ve yerel ağ</string>
-    <string name="settings_perm_jam_body">Jam, aynı Wi-Fi\'daki diğer telefonları bulur ve onlara katılır (mDNS ve Wi-Fi çoklu yayını; Android 17 ve sonrasında yerel ağ erişimi ister, Cihaz eşitleme de buna ihtiyaç duyar). Uygulama açıkken Jam, arka planda Jam aramayı sürdürebilir (Ayarlar › Bağlan ve paylaş › Jam). Misafirler 6 haneli kodla doğrudan ana cihaza, şifreli olarak bağlanır; hiçbir şey internetten geçmez. Bir Jam sürerken medya ön plan hizmeti arka planda çalmayı sürdürür. Yönlendiricin keşfi engelliyorsa ana cihazın IP adresi ve portuyla da katılabilirsin.</string>
+    <string name="settings_perm_jam_body">Jam, aynı Wi-Fi\'daki diğer telefonları bulur ve onlara katılır (mDNS ve Wi-Fi çoklu yayını; Android 17 ve sonrasında yerel ağ erişimi ister, Cihaz eşitleme de buna ihtiyaç duyar). Uygulama açıkken Jam, arka planda Jam aramayı sürdürebilir (Ayarlar › Bağlan ve paylaş › Jam). Misafirler 6 haneli kodla doğrudan ev sahibine, şifreli olarak bağlanır; hiçbir şey internetten geçmez. Bir Jam sürerken medya ön plan hizmeti arka planda çalmayı sürdürür. Yönlendiricin keşfi engelliyorsa ev sahibinin IP adresi ve portuyla da katılabilirsin.</string>
     <string name="jam_local_network_denied">Jam başlatmak ya da katılmak için SonoraKMP\'nin yerel ağa erişmesi gerekir</string>
     <string name="jam_start_sheet_body">Aynı Wi-Fi\'daki misafirler 6 haneli kodla katılır. Bunları sonra değiştirebilirsin.</string>
     <string name="jam_perm_add">Misafirler şarkı ekleyebilir</string>
@@ -46,7 +46,7 @@
     <string name="jam_host_code_blocked">Biri çok fazla yanlış kod girdi, bu yüzden bu kod artık çalışmıyor. Daha fazla misafir için yeni kod üret.</string>
     <string name="jam_new_code">Yeni kod</string>
     <string name="jam_no_guests">Henüz misafir yok</string>
-    <string name="jam_remove_guest">%1$s çıkar</string>
+    <string name="jam_remove_guest">Çıkar: %1$s</string>
     <string name="jam_remove_title">%1$s çıkarılsın mı?</string>
     <string name="jam_remove_body">Telefonu eşlik etmeyi bırakır, kendi müziğine döner.</string>
     <string name="jam_remove_confirm">Çıkar</string>
@@ -55,7 +55,7 @@
     <string name="jam_end">Jam\'i bitir</string>
     <string name="jam_end_title">Jam bitsin mi?</string>
     <string name="jam_end_body">Misafirler çalan şarkıyı bitirir, sonra kendi müziklerine döner.</string>
-    <string name="jam_hosting">Jam kuruyorsun</string>
+    <string name="jam_hosting">Jam\'in ev sahibi sensin</string>
     <plurals name="jam_hosting_with">
         <item quantity="one">Jam kurdun, %1$d misafir var</item>
         <item quantity="other">Jam kurdun, %1$d misafir var</item>
@@ -75,8 +75,8 @@
     <string name="jam_code_field">6 haneli kod</string>
     <string name="jam_choose">Önce bir Jam seç</string>
     <string name="jam_join_button">Katıl</string>
-    <string name="jam_joining">%1$s katılınıyor…</string>
-    <string name="jam_rejoin_target">%1$s yeniden katılınıyor. Kodu tekrar yaz.</string>
+    <string name="jam_joining">Katılınıyor: %1$s…</string>
+    <string name="jam_rejoin_target">Yeniden katılınıyor: %1$s. Kodu tekrar yaz.</string>
     <string name="jam_error_wrong_code">Bu kod tutmuyor. Kontrol edip tekrar dene.</string>
     <string name="jam_error_locked">Çok fazla deneme. %1$s sonra tekrar dene.</string>
     <string name="jam_error_busy">Bu Jam şu an meşgul. Birazdan tekrar dene.</string>
@@ -110,7 +110,7 @@
     <string name="jam_ended_network">Wi-Fi değişti, bu yüzden telefon Jam\'den ayrıldı.</string>
     <string name="jam_rejoin">Yeniden katıl</string>
     <string name="jam_done">Tamam</string>
-    <string name="jam_own_title">Kendi müziğini çalmak için Jam\'den ayrılayım mı?</string>
+    <string name="jam_own_title">Kendi müziğini çalmak için Jam\'den ayrılmak ister misin?</string>
     <string name="jam_own_body">%1$s ile birlikte çalıyorsun. Ayrılınca kendi sıran geri gelir, sonra seçtiğin şarkı çalar.</string>
     <string name="jam_own_body_add">Ev sahibi misafirlerin şarkı eklemesine izin veriyor. Seçtiğini Jam sırasına ekle ya da Jam\'den ayrılıp kendi başına çal.</string>
     <string name="jam_own_add">Jam sırasına ekle</string>
@@ -125,7 +125,7 @@
     <string name="jam_ended_with_queue">%1$s Kendi sıran geri geldi.</string>
 
     <!-- Pass the aux -->
-    <string name="jam_aux_hint">Aux\'u bir konuğa devrederek, aşağıdaki seçeneklerden bağımsız olarak şarkı eklemesine ve çalmayı yönetmesine izin ver. İstediğin zaman geri alabilirsin.</string>
+    <string name="jam_aux_hint">Aux\'u bir misafire devrederek, aşağıdaki seçeneklerden bağımsız olarak şarkı eklemesine ve çalmayı yönetmesine izin ver. İstediğin zaman geri alabilirsin.</string>
     <string name="jam_aux_holder">Aux onda</string>
     <string name="jam_aux_pass">Aux\'u %1$s kişisine devret</string>
     <string name="jam_aux_take_back">Aux\'u %1$s kişisinden geri al</string>
@@ -158,10 +158,10 @@
     <string name="jam_recap_save_failed">Çalma listesi kaydedilemedi.</string>
     <string name="jam_common_title">Ortak müzikler</string>
     <string name="jam_common_switch">Hepimizde olan şarkılar</string>
-    <string name="jam_common_switch_host">Varsayılan olarak kapalı. Açınca konuklar da katılmayı seçebilir. Telefonlar yalnızca şarkı adı ve sanatçının tuzlu özetlerini bu ağ üzerinde karşılaştırır, hiçbir şey kaydedilmez.</string>
+    <string name="jam_common_switch_host">Varsayılan olarak kapalı. Açınca misafirler da katılmayı seçebilir. Telefonlar yalnızca şarkı adı ve sanatçının tuzlu özetlerini bu ağ üzerinde karşılaştırır, hiçbir şey kaydedilmez.</string>
     <string name="jam_common_switch_guest">Varsayılan olarak kapalı. Telefonun bu Jam\'e yalnızca şarkı adı ve sanatçının tuzlu özetlerini bu ağ üzerinden gönderir, hiçbir şey kaydedilmez.</string>
     <string name="jam_common_not_offered">Ev sahibi bu Jam için ortak müzikleri açmadı.</string>
-    <string name="jam_common_waiting_host">Bir konuğun katılması bekleniyor.</string>
+    <string name="jam_common_waiting_host">Bir misafirin katılması bekleniyor.</string>
     <string name="jam_common_waiting_guest">Diğer telefonların katılması bekleniyor.</string>
     <plurals name="jam_common_count">
         <item quantity="one">%2$d telefon karşılaştırıldı, herkeste olan %1$d şarkı</item>

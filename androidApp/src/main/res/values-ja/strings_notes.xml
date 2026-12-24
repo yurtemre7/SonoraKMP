@@ -7,7 +7,7 @@
     <string name="notes_hint_private">メモは非公開で、この端末にだけ保存されます。バックアップには含まれません。</string>
     <string name="notes_dialog_new">新しいライナーノーツ</string>
     <string name="notes_dialog_edit">ライナーノーツを編集</string>
-    <string name="notes_field_time">時刻 (m:ss)</string>
+    <string name="notes_field_time">時刻（m:ss）</string>
     <string name="notes_field_text">メモ</string>
     <string name="notes_counter">%1$d / %2$d</string>
     <string name="notes_time_invalid">1:23 のように入力してください</string>

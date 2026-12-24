@@ -30,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -80,11 +81,12 @@ fun MoveDestinationDialog(
 ) {
     var current by remember { mutableStateOf(if (FolderBrowser.isInside(start, root)) FolderBrowser.normalize(start) else root) }
     val folders = remember(songs, current) { FolderBrowser.listing(songs, current).folders }
+    val positions = rememberSaveableStateHolder() // one list position per folder, as in the browser
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.fileops_move_title)) },
         text = {
-            LazyColumn {
+            positions.SaveableStateProvider(current) { LazyColumn {
                 item(key = "here") {
                     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (current != root) {
@@ -102,10 +104,10 @@ fun MoveDestinationDialog(
                     ListItem(
                         headlineContent = { Text(folder.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         leadingContent = { Icon(Icons.Rounded.Folder, null, tint = MaterialTheme.colorScheme.primary) },
-                        modifier = Modifier.clickable { current = folder.path },
+                        modifier = Modifier.clickable { positions.removeState(folder.path); current = folder.path },
                     )
                 }
-            }
+            } }
         },
         confirmButton = { TextButton(onClick = { onChoose(current) }) { Text(stringResource(R.string.fileops_move_here)) } },
         dismissButton = {

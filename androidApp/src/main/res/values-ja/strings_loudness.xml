@@ -3,7 +3,7 @@
     <string name="settings_loudness_scan_title">充電中に曲を分析</string>
     <string name="settings_loudness_scan_subtitle">充電中かつ待機中に、この端末上で1曲につき一度だけ実行します。ReplayGainタグのない曲のラウドネスを測定し、スマートプレイリストや似たエネルギーのキューのためにテンポ（BPM）とエネルギーを推定します。ファイルには何も書き込みません。</string>
     <string name="settings_loudness_now_title">今すぐ分析</string>
-    <string name="settings_loudness_now_subtitle">充電を始めるとすぐに開始します（端末を使用中でも実行されます）。待機中の曲: %1$d</string>
+    <string name="settings_loudness_now_subtitle">充電を始めるとすぐに開始します（端末を使用中でも実行されます）。待機中の曲：%1$d</string>
     <string name="settings_loudness_now_none">分析を待っている曲はありません。</string>
     <string name="settings_loudness_now_queued">分析を予約しました。充電中に実行されます。</string>
 </resources>

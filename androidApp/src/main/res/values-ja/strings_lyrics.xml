@@ -11,6 +11,6 @@
     <string name="lyric_line_options">行のオプション</string>
     <string name="lyric_line_replay">ここから再生</string>
     <string name="lyric_line_share_card">この行をカードとして共有</string>
-    <string name="lyric_card_credit">歌詞: LRCLIB</string>
+    <string name="lyric_card_credit">歌詞：LRCLIB</string>
     <string name="lyric_card_failed">カードを作成できませんでした</string>
 </resources>

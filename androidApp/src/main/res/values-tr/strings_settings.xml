@@ -183,7 +183,7 @@
     <string name="settings_perm_install_title">Güncellemeleri kur</string>
     <string name="settings_perm_install_body">SonoraKMP\'nin indirilen güncellemeyi Android yükleyicisine vermesini sağlar. Onayın olmadan hiçbir şey kurulmaz.</string>
     <string name="settings_privacy_delete_title">Her şeyi sil</string>
-    <string name="settings_privacy_delete_body">Tüm ayarları, listeleri, favorileri, istatistikleri ve önbelleği Gizlilik ve veri\'deki tehlikeli bölgeden istediğin an silebilirsin.</string>
+    <string name="settings_privacy_delete_body">Tüm ayarları, listeleri, favorileri, istatistikleri ve önbelleği Gizlilik ve veriler bölümündeki tehlikeli bölgeden istediğin an silebilirsin.</string>
     <string name="settings_backup_export_title">Yedek al</string>
     <string name="settings_backup_export_body">Yedek dosyasını istediğin yere kaydet</string>
     <string name="settings_backup_import_title">Yedeği geri yükle</string>
@@ -195,7 +195,7 @@
     <string name="settings_backup_restoring">Yedek geri yükleniyor…</string>
     <string name="settings_about_title">SonoraKMP hakkında</string>
     <string name="settings_about_version">Sürüm %1$s (%2$d)</string>
-    <string name="settings_about_description">Android için yerel bir müzik çalar. Kotlin ve Material 3 Expressive ile yerel olarak yapıldı.</string>
+    <string name="settings_about_description">Android için yerel bir müzik çalar. Kotlin ve Material 3 Expressive ile Android\'e özel geliştirildi.</string>
     <string name="settings_about_made_with">yurtemre\'den sevgiyle</string>
     <string name="settings_auto_updates">Otomatik denetle</string>
     <string name="settings_auto_updates_subtitle">Uygulama açılınca GitHub\'da yeni sürüm ara</string>
@@ -224,5 +224,5 @@
     <string name="settings_reset_failed">Sıfırlama bitmedi. Tekrar dene.</string>
     <string name="settings_close">Kapat</string>
     <string name="settings_perm_battery_title">Arka planda çalma</string>
-    <string name="settings_perm_battery_body">İsteğe bağlı. İzin verirseniz SonoraKMP pil optimizasyonundan muaf olur; ekran kapalıyken çalma ve Jam sürer. Boştayken uygulamanın daha fazla pil kullanmasına yol açmaz.</string>
+    <string name="settings_perm_battery_body">İsteğe bağlı. İzin verirsen SonoraKMP pil optimizasyonundan muaf olur; ekran kapalıyken çalma ve Jam sürer. Boştayken uygulamanın daha fazla pil kullanmasına yol açmaz.</string>
 </resources>

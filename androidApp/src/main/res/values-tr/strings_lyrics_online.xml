@@ -2,7 +2,7 @@
 <resources>
     <string name="lyrics_get_button">Sözleri al</string>
     <string name="lyrics_get_busy">Sözler alınıyor…</string>
-    <string name="lyrics_get_online_off">Çevrimiçi sözler kapalı. LRCLIB’den söz almak için Ayarlar’da Çevrimiçi özellikleri ve Sözler’i açın.</string>
+    <string name="lyrics_get_online_off">Çevrimiçi sözler kapalı. LRCLIB’den söz almak için Ayarlar’da Çevrimiçi özellikleri ve Şarkı sözleri seçeneğini aç.</string>
     <string name="lyrics_get_open_settings">Çevrimiçi özellikleri aç</string>
     <string name="lyrics_get_not_found">LRCLIB’de bu şarkı için söz yok.</string>
     <string name="lyrics_get_failed">LRCLIB’den geçerli bir yanıt gelmedi. Daha sonra tekrar dene.</string>

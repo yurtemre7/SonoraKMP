@@ -358,7 +358,7 @@
     <string name="removed_from_queue">\"%1$s\" sıradan çıkarıldı</string>
     <string name="now_playing">Şimdi çalıyor</string>
     <string name="from_this_album">Bu albümden</string>
-    <string name="more_by_artist">%1$s\'den daha fazlası</string>
+    <string name="more_by_artist">Daha fazlası: %1$s</string>
     <string name="saved_playlist">Kaydedildi: %1$s</string>
     <string name="collapse">Daralt</string>
     <string name="debug_cache_info">Önbellek hata ayıklama bilgisi</string>

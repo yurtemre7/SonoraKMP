@@ -4,7 +4,6 @@ import android.os.Build
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
@@ -51,6 +49,7 @@ import de.yurtemre.sonora.permissions.TagAccessDialogs
 import de.yurtemre.sonora.permissions.rememberAskedUpFront
 import de.yurtemre.sonora.permissions.rememberTagAccessFixer
 import de.yurtemre.sonora.platform.TagFileAccess
+import de.yurtemre.sonora.ui.components.CheckRow
 import de.yurtemre.sonora.ui.sheets.SkippedSummary
 import de.yurtemre.sonora.ui.sheets.batchGrant
 import de.yurtemre.sonora.ui.sheets.fixFor
@@ -379,15 +378,4 @@ private fun ReportBody(report: CombinedApplyReport) {
         }
     }
     report.notStarted.forEach { name -> Text(name, style = small, color = muted, maxLines = 1) }
-}
-
-@Composable
-private fun CheckRow(checked: Boolean, label: String, tag: String, onChange: (Boolean) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clickable { onChange(!checked) }.testTag(tag),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Checkbox(checked = checked, onCheckedChange = null)
-        Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 8.dp))
-    }
 }
