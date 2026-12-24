@@ -87,12 +87,10 @@ class PlaylistRepositoryImpl(
 
     override suspend fun setCover(id: String, jpegBytes: ByteArray?) {
         val playlist = dao.getPlaylist(id) ?: return
-        playlist.coverPath?.let { files.delete(it) }
-        if (jpegBytes == null) { dao.updateCover(id, null); return }
-        // New name per write so image caches keyed by path invalidate (LIB-17).
-        val path = files.filesPath("playlist_covers/${id}_${clock.nowMs()}.jpg")
-        files.writeBytes(path, jpegBytes)
+        // New name per write so image caches keyed by path invalidate (LIB-17). The old cover goes last: saving can fail.
+        val path = jpegBytes?.let { files.filesPath("playlist_covers/${id}_${clock.nowMs()}.jpg").also { p -> files.writeBytes(p, it) } }
         dao.updateCover(id, path)
+        playlist.coverPath?.takeIf { it != path }?.let { files.delete(it) }
     }
 
     override suspend fun addSongs(id: String, songIds: List<Long>) = tx {

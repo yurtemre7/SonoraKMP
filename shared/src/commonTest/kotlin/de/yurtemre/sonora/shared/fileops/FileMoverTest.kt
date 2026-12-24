@@ -50,4 +50,15 @@ class FileMoverTest {
         assertFalse(fs.exists("/sd/b.mp3"))
         assertTrue(fs.files.isEmpty())
     }
+
+    /** L-3: a power cut after the delete must not find the copy still in memory only. */
+    @Test fun acrossVolumesTheNewFolderIsOnDiskBeforeTheOriginalGoes() {
+        val log = mutableListOf<String>()
+        val backing = FakeFileOps("/sd/a.mp3" to "data").apply { beforeChange = { log += it } }
+        val fs = object : FileOps by backing {
+            override fun syncDir(dir: String) { log += "sync $dir" }
+        }
+        assertEquals(FileMover.Result.Moved, FileMover.move("/sd/a.mp3", "/data/t/a.mp3", fs))
+        assertEquals(listOf("sync /data/t", "delete /sd/a.mp3"), log.takeLast(2))
+    }
 }

@@ -2,7 +2,8 @@ package de.yurtemre.sonora.shared.fileops
 
 /**
  * Moves one file without ever losing it. Same volume: one atomic rename. Another volume (rename fails): copy, verify
- * the size and a SHA-256 hash of the copy, and only then delete the original. The copy is made under a temporary name
+ * the size and a SHA-256 hash of the copy, and only then delete the original, once the copy
+ * and its name are on the storage and not only in memory. The copy is made under a temporary name
  * ([partOf]), so whatever stands at the destination is always the whole file. A destination that exists is never
  * overwritten (the caller picks a free name first, see [FileNaming.uniquePath]).
  */
@@ -34,6 +35,7 @@ object FileMover {
             fs.delete(part)
             return Result.Failed(Failure.CopyFailed)
         }
+        fs.syncDir(FileNaming.parent(to))
         if (!fs.delete(from)) {
             // Keep the original where it was and drop the copy, so there is still exactly one file.
             fs.delete(to)

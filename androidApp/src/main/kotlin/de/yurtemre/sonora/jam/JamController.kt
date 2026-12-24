@@ -162,7 +162,7 @@ class JamController(
         session.start()
         runCatching { env.onJoined(host, port, hostName) }
         env.startService()
-        de.yurtemre.sonora.diagnostics.DiagnosticsLog.info("Jam", "Joined Jam hosted by $hostName")
+        de.yurtemre.sonora.diagnostics.DiagnosticsLog.info("Jam", "Joined a Jam")
     }
 
     /** Ends hosting (for everyone) or leaves as a guest (own queue back). Idempotent. */

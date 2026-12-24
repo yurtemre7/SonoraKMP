@@ -243,4 +243,18 @@ class TagWriteJournalTest {
         store.pending()
         assertFalse(File(journalDir, "aside/expiring/orphan.bak").exists()) // orphans and damaged entries expire
     }
+
+    /** L-12: a file that is renamed or moved keeps the backup of its interrupted write. */
+    @Test fun anInterruptedWriteFollowsItsFile() {
+        val old = file("a.flac", orig)
+        val new = File(root, "b.flac")
+        val e = store.markWriting(store.begin("file://${old.path}", old.path, old, file("edit", edit)))
+        store.release(e)
+        old.writeBytes(ByteArray(0))
+        old.renameTo(new)
+        store.follow(mapOf(old.path to new.path)) { "file://$it" }
+        val report = store.recover(inspect = { state(File(it.path), it) }, restore = ::restoreByCopy)
+        assertEquals(listOf("file://${new.path}" to new.path), report.restored.map { it.uri to it.path })
+        assertTrue(new.readBytes().contentEquals(orig))
+    }
 }

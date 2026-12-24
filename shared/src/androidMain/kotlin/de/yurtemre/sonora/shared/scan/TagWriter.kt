@@ -147,8 +147,8 @@ object TagWriter {
         if (e.albumArtist != b.albumArtist) set(tag, FieldKey.ALBUM_ARTIST, e.albumArtist)
         if (e.genre != b.genre) set(tag, FieldKey.GENRE, e.genre)
         if (e.year != b.year) set(tag, FieldKey.YEAR, e.yearOrNull()?.toString().orEmpty())
-        if (e.track != b.track) set(tag, FieldKey.TRACK, e.trackOrNull()?.toString().orEmpty())
-        if (e.disc != b.disc) set(tag, FieldKey.DISC_NO, e.discOrNull()?.toString().orEmpty())
+        if (e.track != b.track) setNumber(tag, FieldKey.TRACK, FieldKey.TRACK_TOTAL, e.trackOrNull())
+        if (e.disc != b.disc) setNumber(tag, FieldKey.DISC_NO, FieldKey.DISC_TOTAL, e.discOrNull())
         if (e.lyrics != b.lyrics) set(tag, FieldKey.LYRICS, e.lyrics)
         if (cover != null && mime != null) setCover(tag, cover, mime)
         if (fileTag is WavTag) {
@@ -185,10 +185,25 @@ object TagWriter {
 
     private fun set(tag: Tag, key: FieldKey, value: String) {
         if (value.isEmpty()) {
-            try { tag.deleteField(key) } catch (_: Throwable) {}
+            tag.deleteField(key)
         } else {
             tag.setField(key, value)
         }
+    }
+
+    /** A new number keeps the total, whether the format stores it with the number ("3/12") or beside it. */
+    private fun setNumber(tag: Tag, number: FieldKey, total: FieldKey, value: Int?) {
+        if (value == null) return set(tag, number, "")
+        val of = tag.getFirst(total)
+        set(tag, number, withTotal(value, tag.getFirst(number)))
+        if ((TagReader.leadingInt(of) ?: 0) > 0 && tag.getFirst(total) != of) set(tag, total, of)
+    }
+
+    private val TOTAL = Regex("""^\s*\d*\s*/\s*(\d+)\s*$""")
+
+    private fun withTotal(value: Int?, before: String?): String {
+        val total = TOTAL.find(before.orEmpty())?.groupValues?.get(1)
+        return if (value == null) "" else if (total == null) "$value" else "$value/$total"
     }
 
     // ---- Ogg Opus (Vorbis comments in OpusTags) ----
@@ -224,8 +239,8 @@ object TagWriter {
         if (e.albumArtist != b.albumArtist) c.set(e.albumArtist, *ALBUM_ARTIST_KEYS)
         if (e.genre != b.genre) c.set(e.genre, "GENRE")
         if (e.year != b.year) c.set(e.yearOrNull()?.toString().orEmpty(), *YEAR_KEYS)
-        if (e.track != b.track) c.set(e.trackOrNull()?.toString().orEmpty(), *TRACK_KEYS)
-        if (e.disc != b.disc) c.set(e.discOrNull()?.toString().orEmpty(), *DISC_KEYS)
+        if (e.track != b.track) c.set(withTotal(e.trackOrNull(), c.first(*TRACK_KEYS)), *TRACK_KEYS)
+        if (e.disc != b.disc) c.set(withTotal(e.discOrNull(), c.first(*DISC_KEYS)), *DISC_KEYS)
         if (e.lyrics != b.lyrics) c.set(e.lyrics, *LYRICS_KEYS)
         if (cover != null && mime != null) {
             c.remove(OggOpusTags.PICTURE_KEY, "COVERART", "COVERARTMIME")
