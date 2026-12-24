@@ -83,6 +83,8 @@ class SettingsTest {
             check("sleepTimerFadeOutSeconds", 60, ::setSleepTimerFadeOutSeconds) { it.sleepTimerFadeOutSeconds }
             setSleepTimerFadeOutSeconds(5); assertEquals(0, settings.first().sleepTimerFadeOutSeconds, "fade snaps")
             check("sleepTimerFinishSong", true, ::setSleepTimerFinishSong) { it.sleepTimerFinishSong }
+            assertEquals(false, settings.first().hiResOutput, "hi-res output is off until switched on")
+            check("hiResOutput", true, ::setHiResOutput) { it.hiResOutput }
             check("skipSilence", true, ::setSkipSilence) { it.skipSilence }
             check("recordFlipPause", true, ::setRecordFlipPause) { it.recordFlipPause }
             check("smartShuffle", true, ::setSmartShuffle) { it.smartShuffle }

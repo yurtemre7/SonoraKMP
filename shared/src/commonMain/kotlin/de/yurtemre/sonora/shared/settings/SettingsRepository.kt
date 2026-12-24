@@ -146,6 +146,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
     suspend fun setSleepTimerDefaultMinutes(v: Int) = put { it[K.SLEEP_TIMER_DEFAULT_MINUTES] = v }
     suspend fun setSleepTimerFadeOutSeconds(v: Int) = put { it[K.SLEEP_TIMER_FADE_OUT_SECONDS] = v }
     suspend fun setSleepTimerFinishSong(v: Boolean) = put { it[K.SLEEP_TIMER_FINISH_SONG] = v }
+    suspend fun setHiResOutput(v: Boolean) = put { it[K.HI_RES_OUTPUT] = v }
     suspend fun setSkipSilence(v: Boolean) = put { it[K.SKIP_SILENCE] = v }
     suspend fun setRecordFlipPause(v: Boolean) = put { it[K.RECORD_FLIP_PAUSE] = v }
     suspend fun setSmartShuffle(v: Boolean) = put { it[K.SMART_SHUFFLE] = v }
@@ -327,6 +328,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
                 sleepTimerFadeOutSeconds = p[K.SLEEP_TIMER_FADE_OUT_SECONDS]
                     ?.let { AppSettings.nearestOption(AppSettings.SLEEP_TIMER_FADE_OPTIONS, it) } ?: d.sleepTimerFadeOutSeconds,
                 sleepTimerFinishSong = p[K.SLEEP_TIMER_FINISH_SONG] ?: d.sleepTimerFinishSong,
+                hiResOutput = p[K.HI_RES_OUTPUT] ?: d.hiResOutput,
                 skipSilence = p[K.SKIP_SILENCE] ?: d.skipSilence,
                 recordFlipPause = p[K.RECORD_FLIP_PAUSE] ?: d.recordFlipPause,
                 smartShuffle = p[K.SMART_SHUFFLE] ?: d.smartShuffle,

@@ -140,6 +140,8 @@
     <string name="settings_replay_gain_preamp">プリアンプ</string>
     <string name="settings_replay_gain_preamp_subtitle">均一化がオフでも、すべての曲の音量を上げ下げします。+4 dBでストリーミングサービス並みになり、ピークはリミッターで抑えます。</string>
     <string name="settings_replay_gain_preamp_value">%1$+.1f dB</string>
+    <string name="settings_hi_res_title">ハイレゾ出力（試験的）</string>
+    <string name="settings_hi_res_subtitle">24ビットの曲を16ビットに落とさず、本来の音質で再生します。次の曲から反映されます。「無音をスキップ」がオンの間は使われません。雑音が入るときや音が出ないときは、オフにしてください。</string>
     <string name="settings_pause_on_duck">通知の音で一時停止</string>
     <string name="settings_pause_on_duck_subtitle">他のアプリが短く音を鳴らすとき、音量を下げずに一時停止します</string>
     <string name="settings_pause_on_disconnect">ヘッドホンが外れたら一時停止</string>

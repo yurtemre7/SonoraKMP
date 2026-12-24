@@ -18,7 +18,8 @@ in the PR description and CHANGELOG ("needs device check"). Never claim on-devic
   `SonoraAudioRenderer : MediaCodecAudioRenderer`. Wire with `.setRenderersFactory(...)` in `PlayerFactory`.
 - Every processor supports PCM_16BIT and PCM_FLOAT, outputs the encoding it receives, `isActive=false` when neutral
   (a neutral processor is skipped entirely). JVM tests per processor with ByteBuffers.
-- Unverified: gapless album playback unchanged with a custom chain; 24-bit FLAC float path.
+- 24-bit songs: `HiResAudioSink` behind the *Hi-res output* setting (D-150).
+- Unverified: gapless album playback unchanged with a custom chain; 24-bit FLAC float path on real decoders.
 
 ## 1) FFmpeg decoder extension (rank 47)
 - Prebuilt `org.jellyfin.media3:media3-ffmpeg-decoder`, version must match Media3 minor exactly (`1.11.x+N`). If no 1.11 build

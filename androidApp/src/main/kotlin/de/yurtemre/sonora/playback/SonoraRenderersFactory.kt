@@ -1,10 +1,14 @@
 package de.yurtemre.sonora.playback
 
 import android.content.Context
+import android.media.AudioFormat
+import android.media.MediaFormat
 import android.os.Handler
 import androidx.annotation.OptIn
 import androidx.media3.common.Format
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.common.util.Util
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.Renderer
 import androidx.media3.exoplayer.audio.AudioRendererEventListener
@@ -12,6 +16,7 @@ import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.audio.MediaCodecAudioRenderer
 import androidx.media3.exoplayer.mediacodec.DefaultMediaCodecAdapterFactory
+import androidx.media3.exoplayer.mediacodec.MediaCodecAdapter
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.source.MediaSource
 
@@ -38,11 +43,13 @@ class SonoraRenderersFactory(
         context: Context,
         enableFloatOutput: Boolean,
         enableAudioTrackPlaybackParams: Boolean,
-    ): AudioSink = DefaultAudioSink.Builder(context)
-        .setEnableFloatOutput(enableFloatOutput)
-        .setEnableAudioOutputPlaybackParameters(enableAudioTrackPlaybackParams)
-        .setAudioProcessorChain(DefaultAudioSink.DefaultAudioProcessorChain(*chain.forSink()))
-        .build()
+    ): AudioSink = HiResAudioSink.create(
+        // ExoPlayer's own float output stays off (enableFloatOutput is its default): it would skip the whole chain.
+        DefaultAudioSink.Builder(context)
+            .setEnableFloatOutput(enableFloatOutput)
+            .setEnableAudioOutputPlaybackParameters(enableAudioTrackPlaybackParams),
+        chain,
+    )
 
     override fun buildAudioRenderers(
         context: Context,
@@ -56,14 +63,14 @@ class SonoraRenderersFactory(
     ) {
         super.buildAudioRenderers(
             context, extensionRendererMode, mediaCodecSelector, enableDecoderFallback,
-            audioSink, eventHandler, eventListener, renderers,
+            if (audioSink is HiResAudioSink) FloatFriendlySink(audioSink) else audioSink, eventHandler, eventListener, renderers,
         )
         // The stock platform-codec renderer was never enabled yet; swap it for the gain-aware subclass in place so the
         // extension renderers keep their fallback order.
         val index = renderers.indexOfFirst { it.javaClass == MediaCodecAudioRenderer::class.java }
         if (index >= 0) {
             renderers[index] = GainAwareAudioRenderer(
-                context, DefaultMediaCodecAdapterFactory(context), mediaCodecSelector, enableDecoderFallback,
+                context, FloatOptionalCodecFactory(DefaultMediaCodecAdapterFactory(context)), mediaCodecSelector, enableDecoderFallback,
                 eventHandler, eventListener, audioSink, chain.gains,
             )
         }
@@ -82,12 +89,12 @@ class SonoraRenderersFactory(
 @OptIn(UnstableApi::class)
 internal class GainAwareAudioRenderer(
     context: Context,
-    codecAdapterFactory: DefaultMediaCodecAdapterFactory,
+    codecAdapterFactory: MediaCodecAdapter.Factory,
     mediaCodecSelector: MediaCodecSelector,
     enableDecoderFallback: Boolean,
     eventHandler: Handler,
     eventListener: AudioRendererEventListener,
-    audioSink: AudioSink,
+    private val audioSink: AudioSink,
     private val gains: GainSchedule,
 ) : MediaCodecAudioRenderer(
     context, codecAdapterFactory, mediaCodecSelector, enableDecoderFallback, eventHandler, eventListener, audioSink,
@@ -111,6 +118,20 @@ internal class GainAwareAudioRenderer(
             pending.addLast(uid)
         }
         super.onStreamChanged(formats, startPositionUs, offsetUs, mediaPeriodId)
+    }
+
+    /** A lossless song with more than 16 bits is decoded to floats, if they are played as such (D-150). */
+    public override fun getMediaFormat(
+        format: Format,
+        codecMimeType: String,
+        codecMaxInputSize: Int,
+        codecOperatingRate: Float,
+    ): MediaFormat = super.getMediaFormat(format, codecMimeType, codecMaxInputSize, codecOperatingRate).also {
+        if (format.sampleMimeType != MimeTypes.AUDIO_RAW && Util.isEncodingHighResolutionPcm(format.pcmEncoding) &&
+            (audioSink as? HiResAudioSink)?.playsFloats(format.sampleRate, format.channelCount) == true
+        ) {
+            it.setInteger(MediaFormat.KEY_PCM_ENCODING, AudioFormat.ENCODING_PCM_FLOAT)
+        }
     }
 
     override fun onProcessedStreamChange() {

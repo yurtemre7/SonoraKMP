@@ -29,13 +29,13 @@ class Pcm16ToFloatProcessor : BaseAudioProcessor() {
 }
 
 /**
- * Last in the sink: ExoPlayer's silence skipping and speed stages take 16-bit samples only. The exact inverse of
- * [Pcm16ToFloatProcessor], so a song that no stage changed comes out bit for bit.
+ * Last in the sink: back to the 16 bits of the song. The exact inverse of [Pcm16ToFloatProcessor], so a song that no
+ * stage changed comes out bit for bit. Skipped when [keepFloats] says so while a stream is configured (D-150).
  */
 @OptIn(UnstableApi::class)
-class FloatToPcm16Processor : BaseAudioProcessor() {
+class FloatToPcm16Processor(private val keepFloats: () -> Boolean = { false }) : BaseAudioProcessor() {
     override fun onConfigure(inputAudioFormat: AudioFormat): AudioFormat =
-        if (inputAudioFormat.encoding != C.ENCODING_PCM_FLOAT) AudioFormat.NOT_SET
+        if (inputAudioFormat.encoding != C.ENCODING_PCM_FLOAT || keepFloats()) AudioFormat.NOT_SET
         else AudioFormat(inputAudioFormat.sampleRate, inputAudioFormat.channelCount, C.ENCODING_PCM_16BIT)
 
     override fun queueInput(inputBuffer: ByteBuffer) {

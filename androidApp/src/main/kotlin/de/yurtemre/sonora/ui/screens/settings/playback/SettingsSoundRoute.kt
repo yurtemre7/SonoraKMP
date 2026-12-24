@@ -3,6 +3,7 @@ package de.yurtemre.sonora.ui.screens.settings.playback
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material3.SnackbarHostState
@@ -68,6 +69,14 @@ fun SettingsSoundRoute(onBack: () -> Unit) {
                     moreLabel = stringResource(R.string.settings_preamp_more),
                     icon = Icons.AutoMirrored.Rounded.VolumeUp,
                     subtitle = stringResource(R.string.settings_replay_gain_preamp_subtitle),
+                )
+            }
+        }
+        settingsGroup("quality") {
+            row("hi_res_output") {
+                SwitchRow(
+                    stringResource(R.string.settings_hi_res_title), s.hiResOutput, { save { setHiResOutput(it) } },
+                    icon = Icons.Rounded.HighQuality, subtitle = stringResource(R.string.settings_hi_res_subtitle),
                 )
             }
         }

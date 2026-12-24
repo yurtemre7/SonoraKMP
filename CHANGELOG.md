@@ -6,6 +6,7 @@ All notable changes to SonoraKMP. Generated from Conventional Commits.
 
 ### Features
 
+- **playback:** *Settings › Sound › Hi-res output (experimental)*: plays 24-bit FLAC, ALAC, WAV and AIFF songs in full quality instead of 16 bit, with levelling, equalizer, crossfeed and speed still working. Off by default; if your phone refuses it, songs play as before
 - **library:** New music shows up by itself: when you open the app and Android reports new, changed or deleted songs, SonoraKMP updates the library quietly. Songs on an SD card that is out are kept
 - **settings:** Search in Settings: finds every setting by its name, page or description and takes you there
 - **devicesync:** Songs that Device sync deletes now wait 30 days in *Recently deleted*

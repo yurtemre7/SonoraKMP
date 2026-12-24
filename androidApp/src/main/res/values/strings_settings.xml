@@ -159,6 +159,8 @@
     <string name="settings_replay_gain_preamp">Preamp</string>
     <string name="settings_replay_gain_preamp_subtitle">Raises or lowers every song, also with levelling off. +4 dB is close to streaming services; a limiter catches peaks.</string>
     <string name="settings_replay_gain_preamp_value">%1$+.1f dB</string>
+    <string name="settings_hi_res_title">Hi-res output (experimental)</string>
+    <string name="settings_hi_res_subtitle">Plays 24-bit songs in full quality instead of 16 bit, from the next song on. Not used while Skip silence is on. Turn it off if songs crackle or stay silent.</string>
     <string name="settings_pause_on_duck">Pause for notifications</string>
     <string name="settings_pause_on_duck_subtitle">Pause instead of lowering the volume when another app speaks briefly</string>
     <string name="settings_pause_on_disconnect">Pause when headphones disconnect</string>
