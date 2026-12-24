@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="backup_reminder_title">バックアップのリマインダー</string>
-    <string name="backup_reminder_subtitle">ローカルバックアップの書き出しをお知らせします</string>
     <string name="backup_reminder_off">オフ</string>
     <string name="backup_reminder_30d">30日ごと</string>
     <string name="backup_reminder_60d">60日ごと</string>

@@ -60,7 +60,7 @@ Use one word per concept everywhere. Add new entries here when you decide one.
 Keep as-is in every language: the app name **SonoraKMP**, **Jam**, **Material You**, **MFX**,
 **Nightcore**, **Lo-Fi**, **ReplayGain**, **M3U**, **Bluetooth**, **Wi-Fi**, **GitHub**,
 **Telegram**, file names and extensions (`artist.jpg`, `.lrc`), and keyboard-style tokens.
-English is sentence case ("Recently played", not "Recently Played"); do the same elsewhere.
+English is sentence case ("Recently played", not "Recently Played"); do the same elsewhere. English uses American spelling ("favorite", "color", "canceled").
 
 ## Mechanics
 

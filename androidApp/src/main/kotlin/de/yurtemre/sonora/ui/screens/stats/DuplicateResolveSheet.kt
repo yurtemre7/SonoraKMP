@@ -64,6 +64,7 @@ import de.yurtemre.sonora.shared.library.LedgerFinding
 import de.yurtemre.sonora.shared.library.Placeholders
 import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.ui.format.DurationFormat
+import de.yurtemre.sonora.ui.format.currentLocale
 import de.yurtemre.sonora.ui.format.fileSizeText
 import java.io.File
 import java.util.Locale
@@ -362,8 +363,9 @@ private fun DuplicateCopyRow(
     val format = song.format?.takeIf { it.isNotBlank() }
         ?: filename.substringAfterLast('.', "").takeIf { it.isNotBlank() }
     val kbps = song.bitrate?.takeIf { it > 0 }?.let { if (it >= 10_000) it / 1000 else it }
+    val locale = currentLocale()
     val sampleRateText = song.sampleRate?.takeIf { it > 0 }?.let { hz ->
-        val khz = if (hz % 1000 == 0) (hz / 1000).toString() else String.format(Locale.US, "%.1f", hz / 1000.0)
+        val khz = if (hz % 1000 == 0) (hz / 1000).toString() else String.format(locale, "%.1f", hz / 1000.0)
         stringResource(R.string.duplicates_sample_rate_khz, khz)
     }
     val size = song.fileSize?.takeIf { it > 0L }?.let { fileSizeText(it) }

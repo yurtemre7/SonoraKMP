@@ -19,7 +19,6 @@
     <string name="fav_undo">Undo</string>
     <string name="fav_empty_title">No favorites yet</string>
     <string name="fav_empty_subtitle">Tap the heart on a song, album or artist and it lands here.</string>
-    <string name="fav_swipe_hint">Swipe a song away to remove it</string>
     <plurals name="fav_song_count">
         <item quantity="one">%d song</item>
         <item quantity="other">%d songs</item>

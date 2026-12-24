@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="backup_reminder_title">Yedekleme hatırlatıcısı</string>
-    <string name="backup_reminder_subtitle">Yerel bir yedek dışa aktarmanı hatırlat</string>
     <string name="backup_reminder_off">Kapalı</string>
     <string name="backup_reminder_30d">Her 30 günde bir</string>
     <string name="backup_reminder_60d">Her 60 günde bir</string>

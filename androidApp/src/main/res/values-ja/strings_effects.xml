@@ -6,7 +6,6 @@
     <string name="sleep_custom_label">カスタム：%1$d分</string>
     <string name="sleep_custom_start">%1$d分のタイマーを開始</string>
     <string name="sleep_finish_song">再生中の曲の終わりまで</string>
-    <string name="sleep_finish_song_desc">今の曲が終わったら停止します</string>
     <string name="sleep_fade_label">フェードアウト：%1$d秒</string>
     <string name="sleep_fade_off">フェードアウト：なし</string>
     <string name="sleep_fade_option">%1$d秒</string>
@@ -18,8 +17,6 @@
     <string name="sleep_badge_finish">曲の終わりまで</string>
     <string name="effects_sheet_title">エフェクト</string>
     <string name="effects_speed_presets">速度とピッチ</string>
-    <string name="effects_custom_speed">カスタム速度：%1$s×</string>
-    <string name="effects_custom_speed_disabled">プリセット使用中はカスタム速度を変更できません</string>
     <string name="effects_speed_pitch_section">速度とピッチ</string>
     <string name="effects_custom_speed_label">速度</string>
     <string name="effects_custom_pitch_label">ピッチ</string>
@@ -61,6 +58,5 @@
     <string name="effects_eq_jazz">ジャズ</string>
     <string name="effects_eq_classical">クラシック</string>
     <string name="effects_parametric_eq_override">パラメトリックEQが有効なため、こちらのイコライザー設定は無効です。設定 › イコライザーから調整できます。</string>
-    <string name="effects_reset">すべてのエフェクトをリセット</string>
     <string name="sleep_custom_slider">スリープタイマーの長さ</string>
 </resources>

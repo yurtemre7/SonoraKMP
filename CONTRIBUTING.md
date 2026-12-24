@@ -60,7 +60,8 @@ Requires JDK 17+ and the Android SDK (the Gradle wrapper handles the rest).
 ./gradlew lintDebug              # Android lint (fails on errors)
 ./gradlew testDebugUnitTest      # unit tests
 ./gradlew assembleDebug          # debug APK -> androidApp/build/outputs/apk/debug/
-./gradlew lintDebug testDebugUnitTest assembleDebug   # everything CI runs without a device
+./gradlew lintDebug testDebugUnitTest assembleDebug   # all of the above in one go
+bash scripts/check_product_name.sh && bash scripts/check_hardcoded_strings.sh && bash scripts/check_release_workflows.sh
 ```
 
 CI also starts the minified release build. With an English emulator running and `adb` on the `PATH`:
@@ -79,11 +80,12 @@ every label, message, content description and notification text goes through str
 
 To add a string:
 
-1. Add it to `androidApp/src/main/res/values/strings.xml` (English, the default):
+1. Add it to the file of its feature, `androidApp/src/main/res/values/strings_<feature>.xml` (English, the default;
+   American spelling: "favorite", "color"):
    ```xml
    <string name="settings_sleep_timer">Sleep timer</string>
    ```
-2. Add the same key to every language folder (`values-ja/`, `values-tr/`):
+2. Add the same key to the file of the same name in every language folder (`values-ja/`, `values-tr/`):
    ```xml
    <string name="settings_sleep_timer">スリープタイマー</string>
    ```

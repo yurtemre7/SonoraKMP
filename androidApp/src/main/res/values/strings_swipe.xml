@@ -5,8 +5,8 @@
     <string name="settings_swipe_left">Swipe left</string>
     <string name="settings_swipe_action_play_next">Play next</string>
     <string name="settings_swipe_action_add_to_queue">Add to queue</string>
-    <string name="settings_swipe_action_favorite">Toggle favourite</string>
+    <string name="settings_swipe_action_favorite">Toggle favorite</string>
     <string name="settings_swipe_action_off">Off</string>
-    <string name="swipe_favorited">Added %1$s to favourites</string>
-    <string name="swipe_unfavorited">Removed %1$s from favourites</string>
+    <string name="swipe_favorited">Added %1$s to favorites</string>
+    <string name="swipe_unfavorited">Removed %1$s from favorites</string>
 </resources>

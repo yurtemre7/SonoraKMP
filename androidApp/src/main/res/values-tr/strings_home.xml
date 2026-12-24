@@ -3,7 +3,6 @@
     <string name="home_search_hint">Kitaplığında ara</string>
     <string name="home_search_clear">Aramayı temizle</string>
     <string name="home_sort_button">Sırala: %1$s</string>
-    <string name="home_count_with_duration">%1$s, %2$s</string>
     <string name="home_sort_sheet_title">Sırala: %1$s</string>
     <string name="home_sort_ascending">Artan</string>
     <string name="home_sort_descending">Azalan</string>

@@ -19,7 +19,6 @@
     <string name="fav_undo">元に戻す</string>
     <string name="fav_empty_title">お気に入りはまだありません</string>
     <string name="fav_empty_subtitle">曲・アルバム・アーティストのハートをタップすると、ここに集まります。</string>
-    <string name="fav_swipe_hint">曲をスワイプするとお気に入りから外せます</string>
     <plurals name="fav_song_count">
         <item quantity="other">%d曲</item>
     </plurals>

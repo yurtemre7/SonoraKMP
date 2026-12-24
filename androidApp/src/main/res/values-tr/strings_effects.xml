@@ -6,7 +6,6 @@
     <string name="sleep_custom_label">Özel: %1$d dk</string>
     <string name="sleep_custom_start">%1$d dk\'lık sayacı başlat</string>
     <string name="sleep_finish_song">Çalan şarkıyı bitir</string>
-    <string name="sleep_finish_song_desc">Şarkı bitince dur</string>
     <string name="sleep_fade_label">Ses kısma: %1$d sn</string>
     <string name="sleep_fade_off">Ses kısma: kapalı</string>
     <string name="sleep_fade_option">%1$d sn</string>
@@ -18,8 +17,6 @@
     <string name="sleep_badge_finish">Şarkı sonu</string>
     <string name="effects_sheet_title">Efektler</string>
     <string name="effects_speed_presets">Hız ve perde</string>
-    <string name="effects_custom_speed">Özel hız: %1$s×</string>
-    <string name="effects_custom_speed_disabled">Hazır ayar açıkken özel hız kapalı</string>
     <string name="effects_speed_pitch_section">Hız ve perde</string>
     <string name="effects_custom_speed_label">Hız</string>
     <string name="effects_custom_pitch_label">Perde</string>
@@ -61,6 +58,5 @@
     <string name="effects_eq_jazz">Caz</string>
     <string name="effects_eq_classical">Klasik</string>
     <string name="effects_parametric_eq_override">Parametrik EQ açık olduğu için bu ekolayzır kontrollerinin yerini alır. Ayarlar › Ekolayzır bölümünden düzenleyebilirsin.</string>
-    <string name="effects_reset">Tüm efektleri sıfırla</string>
     <string name="sleep_custom_slider">Uyku sayacının süresi</string>
 </resources>

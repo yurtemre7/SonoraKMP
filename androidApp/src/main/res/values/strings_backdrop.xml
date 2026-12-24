@@ -7,11 +7,11 @@
     <string name="backdrop_mesh">Mesh</string>
     <string name="backdrop_aurora">Aurora</string>
     <string name="backdrop_duotone">Duotone</string>
-    <string name="backdrop_tint_desc">A calm wash of the artwork colour.</string>
+    <string name="backdrop_tint_desc">A calm wash of the artwork color.</string>
     <string name="backdrop_blur_desc">The cover, blurred behind everything.</string>
-    <string name="backdrop_mesh_desc">Soft colour blobs picked from the cover.</string>
-    <string name="backdrop_aurora_desc">Slowly drifting light in the cover\'s colours.</string>
-    <string name="backdrop_duotone_desc">The cover in two bold colours.</string>
+    <string name="backdrop_mesh_desc">Soft color blobs picked from the cover.</string>
+    <string name="backdrop_aurora_desc">Slowly drifting light in the cover\'s colors.</string>
+    <string name="backdrop_duotone_desc">The cover in two bold colors.</string>
     <string name="settings_backdrop_simplified">Simplified on Android 11 and below</string>
     <string name="settings_backdrop_hint">Applies to now playing and lyrics. Shown with your current song.</string>
     <string name="np_preview_cd">Preview: %1$s. Tap to see it full screen.</string>

@@ -13,7 +13,6 @@
     <string name="stats_playlists_played">Playlists played</string>
     <string name="stats_shuffle_sessions">Shuffle sessions</string>
     <string name="stats_skips">Skips</string>
-    <string name="stats_restarts">Restarts</string>
     <string name="stats_most_active_day">Most active day</string>
     <string name="stats_first_song">First song</string>
     <string name="stats_first_song_since">Listening since %1$s</string>

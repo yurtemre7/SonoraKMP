@@ -8,7 +8,6 @@
     <string name="update_action_install">インストール</string>
     <string name="update_action_browser">ブラウザで開く</string>
     <string name="update_action_retry">再試行</string>
-    <string name="update_action_check">今すぐ確認</string>
     <string name="update_state_idle">GitHubで新しいリリースを確認します</string>
     <string name="update_state_checking">アップデートを確認しています…</string>
     <string name="update_state_up_to_date">最新バージョンを使用しています</string>

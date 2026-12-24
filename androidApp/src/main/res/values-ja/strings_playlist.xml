@@ -13,7 +13,6 @@
     <string name="playlist_detail_delete_title">このプレイリストを削除しますか？</string>
     <string name="playlist_detail_delete_message">「%1$s」を削除します。曲はライブラリに残ります。</string>
     <string name="playlist_detail_delete_confirm">削除</string>
-    <string name="playlist_detail_deleted">「%1$s」を削除しました</string>
     <string name="playlist_detail_export_failed">プレイリストを書き出せませんでした</string>
     <string name="playlist_detail_cover_failed">この画像は使用できません</string>
     <string name="playlist_detail_add_songs">曲を追加</string>

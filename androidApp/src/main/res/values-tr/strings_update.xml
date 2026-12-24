@@ -8,7 +8,6 @@
     <string name="update_action_install">Kur</string>
     <string name="update_action_browser">Tarayıcıda aç</string>
     <string name="update_action_retry">Tekrar dene</string>
-    <string name="update_action_check">Şimdi denetle</string>
     <string name="update_state_idle">GitHub\'da yeni sürüm ara</string>
     <string name="update_state_checking">Güncellemeler denetleniyor…</string>
     <string name="update_state_up_to_date">En son sürümdesin</string>

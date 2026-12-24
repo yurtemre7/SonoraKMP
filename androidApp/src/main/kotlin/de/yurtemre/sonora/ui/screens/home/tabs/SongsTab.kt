@@ -107,7 +107,7 @@ fun SongsTab(
     val sync: () -> Unit = {
         scope.launch {
             val text = when (val r = vm.sync()) {
-                is SyncOutcome.Success -> res.getQuantityString(R.plurals.songs_sync_done, r.songCount, r.songCount, r.durationMs.toInt())
+                is SyncOutcome.Success -> res.getQuantityString(R.plurals.songs_sync_done, r.songCount, r.songCount, (r.durationMs / 100) / 10.0)
                 SyncOutcome.FolderMissing -> res.getString(R.string.songs_sync_folder_missing)
                 is SyncOutcome.Failed -> res.getString(R.string.songs_sync_failed)
             }

@@ -68,6 +68,8 @@ class SidewaysPhoneTest {
         }
         compose.mainClock.autoAdvance = false
         compose.runOnUiThread { change() }
+        // Hands the change to Compose. Without it, the frames below may pass before the screen knows of it.
+        compose.waitForIdle()
         compose.mainClock.advanceTimeBy(3_000)
     }
 
@@ -88,7 +90,7 @@ class SidewaysPhoneTest {
 
     private fun assertPlayerControls() {
         assertUsable(R.string.np_previous)
-        assertUsable(R.string.play)
+        assertUsable(R.string.miniplayer_play)
         assertUsable(R.string.np_next)
     }
 

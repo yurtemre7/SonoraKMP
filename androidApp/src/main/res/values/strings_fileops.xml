@@ -51,7 +51,6 @@
         <item quantity="one">%1$d day left</item>
         <item quantity="other">%1$d days left</item>
     </plurals>
-    <string name="fileops_trash_restore">Restore</string>
     <string name="fileops_trash_delete_now">Delete now</string>
     <string name="fileops_trash_delete_now_title">Delete for good?</string>
     <string name="fileops_trash_delete_now_body">%1$s is removed from this device and cannot be restored.</string>

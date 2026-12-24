@@ -19,7 +19,6 @@
     <string name="fav_undo">Geri al</string>
     <string name="fav_empty_title">Henüz favorin yok</string>
     <string name="fav_empty_subtitle">Bir şarkıda, albümde ya da sanatçıda kalbe dokun, buraya düşsün.</string>
-    <string name="fav_swipe_hint">Çıkarmak için şarkıyı kaydır</string>
     <plurals name="fav_song_count">
         <item quantity="one">%d şarkı</item>
         <item quantity="other">%d şarkı</item>

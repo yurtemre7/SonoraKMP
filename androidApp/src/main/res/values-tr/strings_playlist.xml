@@ -13,7 +13,6 @@
     <string name="playlist_detail_delete_title">Bu liste silinsin mi?</string>
     <string name="playlist_detail_delete_message">“%1$s” silinecek. Şarkıların kitaplıkta kalır.</string>
     <string name="playlist_detail_delete_confirm">Sil</string>
-    <string name="playlist_detail_deleted">%1$s silindi</string>
     <string name="playlist_detail_export_failed">Liste dışa aktarılamadı</string>
     <string name="playlist_detail_cover_failed">Bu görsel kullanılamadı</string>
     <string name="playlist_detail_add_songs">Şarkı ekle</string>

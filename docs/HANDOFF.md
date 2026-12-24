@@ -1,6 +1,7 @@
 # SonoraKMP — handoff
 
-Everything still to do, so you can continue on your own. Written 2026-11-12.
+**Historical.** Written 2026-11-12 and kept as it was, except where it would lead you wrong. For the current state see
+[SPEC.md](SPEC.md) and [ROADMAP.md](ROADMAP.md).
 
 ## Plans and references
 
@@ -90,8 +91,7 @@ Definition of done for a release build: `./gradlew testDebugUnitTest assembleRel
   (`StringsParityTest` fails if the languages differ; style rules in `docs/TRANSLATING.md`). The product name is "SonoraKMP".
 - In composables read strings with `LocalResources.current`, not `LocalContext.current` (lint error), and
   locale with `currentLocale()`, not `Locale.getDefault()`.
-- English strings are sentence case; generated ones are overridden in `scripts/strings/en_overrides.tsv`
-  (`python3 -I scripts/strings/gen_strings.py`).
+- English strings are sentence case. Edit the XML; do not run `scripts/strings/gen_strings.py`, it is out of date.
 - Database changes need a new Room version, a migration in `shared/.../db/Migrations.kt` and the
   `MigrationTest` (D-68).
 - Tests stay lean (~30): add one only when it guards real behaviour or a fixed bug.

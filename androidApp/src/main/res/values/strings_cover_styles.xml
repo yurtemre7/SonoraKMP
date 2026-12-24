@@ -5,13 +5,13 @@
     <string name="settings_np_style_cinema">Cinema</string>
     <string name="settings_np_style_cinema_desc">The cover on top fades into a black stage with the controls below, like a film poster.</string>
     <string name="settings_np_style_gallery">Gallery</string>
-    <string name="settings_np_style_gallery_desc">A big floating cover card with a deep shadow, the title centred under it.</string>
+    <string name="settings_np_style_gallery_desc">A big floating cover card with a deep shadow, the title centered under it.</string>
     <string name="settings_np_style_magazine">Magazine</string>
     <string name="settings_np_style_magazine_desc">A full-screen cover with a huge bold title at the top and all controls in a frosted panel at the bottom.</string>
     <string name="settings_np_style_spotlight">Spotlight</string>
     <string name="settings_np_style_spotlight_desc">The cover drifts slowly while music plays, in a soft vignette. Only the seek bar and playback buttons show; tap the cover for the rest, press and hold it to hide the controls.</string>
     <string name="settings_np_style_split_tone">Split tone</string>
-    <string name="settings_np_style_split_tone_desc">The cover fades into a solid colour taken from the artwork, and the text turns light or dark to stay easy to read.</string>
+    <string name="settings_np_style_split_tone_desc">The cover fades into a solid color taken from the artwork, and the text turns light or dark to stay easy to read.</string>
     <string name="settings_np_style_polaroid">Polaroid</string>
     <string name="settings_np_style_polaroid_desc">A blurred cover fills the screen, with a sharp, slightly tilted instant-photo print and the title written under it.</string>
     <string name="np_spotlight_extras_show">Show more controls</string>

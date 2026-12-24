@@ -8,7 +8,6 @@
     <string name="update_action_install">Install</string>
     <string name="update_action_browser">Open in browser</string>
     <string name="update_action_retry">Try again</string>
-    <string name="update_action_check">Check now</string>
     <string name="update_state_idle">Check GitHub for a new release</string>
     <string name="update_state_checking">Checking for updates…</string>
     <string name="update_state_up_to_date">You\'re on the latest version</string>

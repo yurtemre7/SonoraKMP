@@ -5,7 +5,6 @@
     <string name="output_profiles_note">Profil, cihazı etkin çıkış olduğu sürece uygulanır. Profil yoksa normal ayarların kullanılır.</string>
     <string name="output_profiles_empty">Henüz çıkış görülmedi. SonoraKMP çalarken bir kulaklık veya hoparlör bağla, burada görünür.</string>
     <string name="output_profiles_unnamed">Adsız çıkış</string>
-    <string name="output_profiles_use_title">Bu çıkış için profil kullan</string>
     <string name="output_profiles_eq_title">Parametrik EQ</string>
     <string name="output_profiles_preamp_title">Ön yükseltme</string>
     <string name="output_profiles_preamp_value">%1$+d dB</string>

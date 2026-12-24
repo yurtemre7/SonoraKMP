@@ -9,7 +9,6 @@
     <string name="mixtape_receive_accept">Receive</string>
     <string name="mixtape_receive_decline">Decline</string>
     <string name="mixtape_sleeve_from">From %1$s</string>
-    <string name="mixtape_error_invalid">This mixtape can\'t be received because its list of songs is not valid.</string>
     <string name="mixtape_send_menu">Send as mixtape</string>
     <string name="mixtape_dialog_title">Send as mixtape</string>
     <string name="mixtape_dialog_hint">Gift this playlist and its song files to a nearby phone running SonoraKMP. Only these songs are sent, and nothing on the other phone is changed or deleted.</string>

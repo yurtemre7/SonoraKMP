@@ -4,7 +4,6 @@
     <string name="settings_section_general">Genel</string>
     <string name="settings_section_data">Verilerin</string>
     <string name="settings_section_about">Hakkında</string>
-    <string name="settings_section_developer">Geliştirici araçları</string>
     <string name="settings_library_no_folder">Henüz müzik klasörü yok</string>
     <plurals name="settings_library_song_count">
         <item quantity="one">Kitaplığında %1$d şarkı var</item>
@@ -110,7 +109,6 @@
     <string name="settings_local_artist_images_subtitle">Müzik klasörlerindeki artist.jpg gibi görselleri kullan</string>
     <string name="settings_visualizer">Görselleştirici</string>
     <string name="settings_visualizer_subtitle">Müziğin kendisinden canlı spektrum çubukları, mikrofon yok. Sonraki şarkıdan itibaren geçerli.</string>
-    <string name="settings_section_personal">Kişisel</string>
     <string name="settings_name">Adın</string>
     <string name="settings_name_dialog_title">Sana ne diyelim?</string>
     <string name="settings_formatting_original">Özgün</string>

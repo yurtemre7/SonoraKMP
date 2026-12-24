@@ -8,7 +8,6 @@
     <string name="mixtape_receive_accept">受け取る</string>
     <string name="mixtape_receive_decline">断る</string>
     <string name="mixtape_sleeve_from">%1$s より</string>
-    <string name="mixtape_error_invalid">曲のリストが正しくないため、このミックステープは受け取れません。</string>
     <string name="mixtape_send_menu">ミックステープとして送る</string>
     <string name="mixtape_dialog_title">ミックステープとして送る</string>
     <string name="mixtape_dialog_hint">このプレイリストと曲のファイルを、近くにあるSonoraKMPの入った端末へ贈ります。送られるのはこれらの曲だけで、相手の端末では何も変更・削除されません。</string>
