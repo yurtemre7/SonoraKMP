@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="duplicates_resolve_desc">Compare and manage duplicates for %1$s</string>
-    <string name="duplicates_sheet_note">Listen to each copy and choose which ones to delete. Deleted files stay in Recently deleted for 30 days.</string>
+    <string name="duplicates_sheet_note">Listen to each copy and choose which ones to delete. Deleted files stay in Recently deleted for 30 days. The copy you keep takes over favorites, playlists and play counts.</string>
     <string name="duplicates_best_quality">Best quality</string>
     <string name="duplicates_select_lower_quality">Select lower quality</string>
     <string name="duplicates_not_duplicate">Not a duplicate</string>
@@ -18,7 +18,7 @@
     <string name="duplicates_cancel">Cancel</string>
     <string name="duplicates_delete_action">Delete (%1$d)</string>
     <string name="duplicates_select_candidates">Select candidates</string>
-    <string name="duplicates_bulk_note">Lower-quality copies are pre-selected. At least one copy of each song is kept.</string>
+    <string name="duplicates_bulk_note">Lower-quality copies are pre-selected. At least one copy of each song is kept. The copy you keep takes over favorites, playlists and play counts.</string>
     <string name="duplicates_clear_selection">Clear</string>
     <string name="duplicates_kept_badge">Kept</string>
     <string name="settings_duplicates_title">Find duplicate songs</string>

@@ -47,7 +47,8 @@ Wikipedia artist info (row 64).
 | App shortcuts, *Quick start* and *Jump back in* widgets (D-131) | #254 | Not confirmed |
 | Quiet library scan on opening, Settings search, Device sync deletions in *Recently deleted*, turning the phone keeps your place (D-132) | #255 | Not confirmed |
 | Favorites, play counts and the queue stay with their songs when Android renumbers them; long moves survive turning, leaving and closing the app (D-136) | #260 | Not confirmed |
-| Turning a tablet keeps your place, also in the library beside an open page (D-138) | #261 | Not confirmed |
+| Turning a tablet keeps your place, also in the library beside an open page (D-139) | #261 | Not confirmed |
+| Tag edits never break M4A audio, a deleted duplicate hands over its data, restores keep missing songs, backup and reset survive leaving the screen (D-140) | #264 | Not confirmed |
 | Device sync keeps CUE albums and songs the other phone has, and counts every play once (D-137) | #259 | Not confirmed |
 | Genres, bitrates and sample rates for every song, the song analysis while charging really runs (D-134) | #257 | Not confirmed |
 
@@ -392,7 +393,7 @@ queue undo for clear, the notification action, the backup reminder and Jam fetch
 - Lyrics: personal display only, credit LRCLIB, never share whole lyrics.
 - Cover Art Archive images: personal use, saved/embedded only on explicit request.
 - User-Agent: `SonoraKMP/<version> ( https://github.com/yurtemre7/SonoraKMP )`.
-- Play events: 1-year retention by default; in backups and Device sync since D-126.
+- Play events: 1-year retention by default, which keeps all of last calendar year (D-138); in backups and Device sync since D-126.
 - AutoEQ: only use it if its licence is verified to permit it; otherwise skip bundling and download only the one profile the user picks. Outcome: nothing is bundled; `ParametricEQ.txt` import and export exists (#117); the one-profile download is not built (row 60).
 - MANAGE_EXTERNAL_STORAGE approved for folder browsing and file operations (shipped with rename and delete in #148, move in #149; D-103, D-104).
 - Wake-up alarm: uses `setAlarmClock` with the exact-alarm permission, and plays at the alarm volume (D-133).

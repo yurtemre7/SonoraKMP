@@ -1,7 +1,10 @@
 package de.yurtemre.sonora.shared.stats
 
 import de.yurtemre.sonora.shared.repo.api.Clock
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import kotlin.math.roundToLong
+import kotlin.time.Instant
 
 /** Stats events emitted by [ListenSessionTracker] (STAT-01, STAT-02). */
 sealed interface StatsEvent {
@@ -175,6 +178,15 @@ class ListenSessionTracker(
 object PlayEventRetention {
     private const val MONTH_MS = 2_629_800_000L // 30.4375 days
 
-    /** Events that started before the returned instant may be pruned; null = keep forever. */
-    fun cutoffMs(nowMs: Long, months: Int): Long? = if (months <= 0) null else nowMs - months * MONTH_MS
+    /**
+     * Events that started before the returned instant may be pruned; null = keep forever. From one year on, all of last
+     * calendar year in [zone] is kept, so its Year in review stays complete until the next New Year.
+     */
+    fun cutoffMs(nowMs: Long, months: Int, zone: TimeZone): Long? {
+        if (months <= 0) return null
+        val rolling = nowMs - months * MONTH_MS
+        if (months < 12) return rolling
+        val lastYear = Instant.fromEpochMilliseconds(nowMs).toLocalDateTime(zone).year - 1
+        return minOf(rolling, YearInReview.yearBoundsMs(lastYear, zone).first)
+    }
 }

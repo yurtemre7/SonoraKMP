@@ -31,6 +31,7 @@ fun tagProblemMessage(problem: TagProblem, grant: AccessGrant? = null): String =
     TagProblem.Kind.NeedsRepair -> stringResource(R.string.tag_edit_needs_repair)
     TagProblem.Kind.VirtualTrack -> stringResource(R.string.tag_problem_virtual)
     TagProblem.Kind.Damaged -> stringResource(R.string.tag_problem_damaged)
+    TagProblem.Kind.AudioAtRisk -> stringResource(R.string.tag_problem_audio_at_risk)
     TagProblem.Kind.ChangedWhileEditing -> stringResource(R.string.tag_problem_changed)
 }
 
@@ -70,6 +71,7 @@ fun SkippedSummary(skipped: List<TagFileAccess.Loaded>, style: TextStyle = Mater
             TagProblem.Kind.IoError, TagProblem.Kind.ChangedWhileEditing ->
                 pluralStringResource(R.plurals.batch_tag_skip_io, n, n, first?.detail.orEmpty())
             TagProblem.Kind.Damaged -> pluralStringResource(R.plurals.batch_tag_skip_unreadable, n, n, first?.detail.orEmpty())
+            TagProblem.Kind.AudioAtRisk -> pluralStringResource(R.plurals.batch_tag_skip_audio_at_risk, n, n)
             TagProblem.Kind.NoAccess, TagProblem.Kind.RestartToApply ->
                 pluralStringResource(R.plurals.batch_tag_needs_access, n, n)
         }

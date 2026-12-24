@@ -108,8 +108,16 @@ internal class BackupDataAccess(
 
     suspend fun favoriteArtists(): Map<String, Long> = favDao.observeArtists().first().associate { it.key to it.favoritedAtMs }
 
-    suspend fun restoreState(prefs: Preferences): RestoreState = RestoreState(
-        library = library(), playlists = playlists(),
+    /** Songs that are in a playlist but not in the library now: path to the id the playlist knows them by. */
+    private suspend fun awaySongs(library: List<Song>): Map<String, Long> {
+        val here = library.mapTo(HashSet()) { it.filePath }
+        return playlistDao.storedPaths().filter { it.filePath !in here }.associate { it.filePath to it.id }
+    }
+
+    suspend fun restoreState(prefs: Preferences): RestoreState = restoreState(prefs, library())
+
+    private suspend fun restoreState(prefs: Preferences, library: List<Song>) = RestoreState(
+        library = library, playlists = playlists(), awaySongs = awaySongs(library),
         favoriteAlbums = favoriteAlbums(), favoriteArtists = favoriteArtists(),
         settings = storedSettings(prefs), userData = userData(prefs),
     )
@@ -191,11 +199,13 @@ internal class BackupDataAccess(
                 })
             }
             plan.playlists?.let { list ->
+                // A song that is away keeps the path it had: that links it again when it returns (D-49).
+                val entryPath = playlistDao.storedPaths().associate { it.id to it.filePath } + pathById
                 var pos = playlistDao.maxPosition()
                 for (p in list) {
                     val existing = playlistDao.getPlaylist(p.id)
                     val entity = p.toEntity(existing?.createdAtMs ?: (p.id.toLongOrNull() ?: clock.nowMs()), existing?.position ?: ++pos)
-                    playlistDao.upsertWithEntries(entity, p.toEntryEntities { pathById[it] })
+                    playlistDao.upsertWithEntries(entity, p.toEntryEntities { entryPath[it] })
                 }
             }
             plan.stats?.let { s ->

@@ -45,6 +45,8 @@ import de.yurtemre.sonora.jam.JamDiscoveryHub
 import de.yurtemre.sonora.jam.JamEnvironment
 import de.yurtemre.sonora.jam.JamService
 import de.yurtemre.sonora.jam.JamPlaybackGuard
+import de.yurtemre.sonora.platform.AppWiper
+import de.yurtemre.sonora.platform.DataJobs
 import de.yurtemre.sonora.platform.TagFileAccess
 import de.yurtemre.sonora.playback.RAW_PLAYBACK
 import de.yurtemre.sonora.jam.jamSpeakerDelay
@@ -90,11 +92,23 @@ val appModule = module {
     // Folder file actions (rename, delete to the app trash); rules in commonMain `FileActions`.
     single { TrashStore(File(androidContext().filesDir, "trash").path, AndroidFileOps(), System::currentTimeMillis) }
     single { MoveJournalStore(File(androidContext().filesDir, "move_journal"), TagFileAccess.OsDirSync) }
-    single { FileService(androidContext(), get(), get(), get(), get(), get(), get<MoveJournalStore>(), get()) }
+    single { FileService(androidContext(), get(), get(), get(), get(), get(), get<MoveJournalStore>(), get(), get()) }
     single {
         QuietLibraryScan(
             androidContext(), get(), get(), { get<DeviceSyncController>().state.value !is DeviceSyncState.Idle }, get(),
             settleMoves = { if (get<MoveJournalStore>().hasPending()) get<FileService>().settleMoves() },
+        )
+    }
+
+    // Backup, restore and Delete all data outlive the screen that starts them (D-140).
+    single {
+        DataJobs(
+            backup = get(), settings = get(), scope = get(),
+            wipeAll = {
+                AppWiper(
+                    androidContext(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(),
+                ).wipe()
+            },
         )
     }
 

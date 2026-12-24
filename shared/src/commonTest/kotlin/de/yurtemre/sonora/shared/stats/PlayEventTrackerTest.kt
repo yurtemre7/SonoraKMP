@@ -1,9 +1,11 @@
 package de.yurtemre.sonora.shared.stats
 
 import de.yurtemre.sonora.shared.repo.api.Clock
+import kotlinx.datetime.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.time.Instant
 
 class PlayEventTrackerTest {
     private var now = 1_000L
@@ -104,7 +106,17 @@ class PlayEventTrackerTest {
     }
 
     @Test fun retentionCutoff() {
-        assertNull(PlayEventRetention.cutoffMs(10_000_000_000L, 0))
-        assertEquals(10_000_000_000L - 12 * 2_629_800_000L, PlayEventRetention.cutoffMs(10_000_000_000L, 12))
+        assertNull(PlayEventRetention.cutoffMs(10_000_000_000L, 0, TimeZone.UTC))
+        val now = Instant.parse("2027-01-20T12:00:00Z").toEpochMilliseconds()
+        assertEquals(now - 3 * 2_629_800_000L, PlayEventRetention.cutoffMs(now, 3, TimeZone.UTC))
+        assertEquals(now - 36 * 2_629_800_000L, PlayEventRetention.cutoffMs(now, 36, TimeZone.UTC))
+    }
+
+    @Test fun oneYearRetentionKeepsAllOfLastCalendarYear() {
+        val tokyo = TimeZone.of("Asia/Tokyo")
+        val startOf2026 = Instant.parse("2025-12-31T15:00:00Z").toEpochMilliseconds()
+        for (day in listOf("2027-01-01T12:00:00Z", "2027-01-20T12:00:00Z", "2027-12-31T14:59:59Z")) {
+            assertEquals(startOf2026, PlayEventRetention.cutoffMs(Instant.parse(day).toEpochMilliseconds(), 12, tokyo), day)
+        }
     }
 }

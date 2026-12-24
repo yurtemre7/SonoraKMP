@@ -1,25 +1,22 @@
 package de.yurtemre.sonora.ui.screens.settings.data
 
-import android.app.Activity
-import android.content.Context
-import android.content.ContextWrapper
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.PrivacyTip
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import de.yurtemre.sonora.R
-import de.yurtemre.sonora.platform.AppWiper
-import de.yurtemre.sonora.shared.settings.SettingsRepository
+import de.yurtemre.sonora.platform.DataJobs
 import de.yurtemre.sonora.ui.components.ConfirmDialog
 import de.yurtemre.sonora.ui.navigation.SettingsPrivacy
 import de.yurtemre.sonora.ui.screens.settings.SettingsRow
@@ -32,16 +29,19 @@ import org.koin.compose.koinInject
 /** Privacy and data: permissions explained (SET-05) and the danger zone (SET-08). */
 @Composable
 fun SettingsDataRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {}) {
-    val repo: SettingsRepository = koinInject()
-    val context = LocalContext.current
+    val jobs: DataJobs = koinInject()
     val contextRes = LocalResources.current
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     var confirmReset by rememberSaveable { mutableStateOf(false) }
-    var wiping by remember { mutableStateOf(false) }
-    val wiper = AppWiper(
-        context, koinInject(), repo, koinInject(), koinInject(), koinInject(), koinInject(), koinInject(), koinInject(), koinInject(), koinInject(), koinInject(), koinInject(), koinInject(),
-    )
+    val running by jobs.running.collectAsStateWithLifecycle()
+    val wipeEnd by jobs.wipeEnd.collectAsStateWithLifecycle()
+    // After a finished wipe the gate starts the app over, from whatever screen (GateHost).
+    LaunchedEffect(wipeEnd) {
+        if (wipeEnd != DataJobs.WipeEnd.Failed) return@LaunchedEffect
+        scope.launch { snackbar.showSnackbar(contextRes.getString(R.string.settings_reset_failed)) }
+        jobs.wipeEndShown(DataJobs.WipeEnd.Failed)
+    }
 
     SettingsScaffold(stringResource(R.string.settings_hub_data_title), onBack, snackbar) {
         settingsGroup("privacy_group") {
@@ -56,7 +56,7 @@ fun SettingsDataRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {}) {
 
         settingsHeader("danger") { stringResource(R.string.settings_section_danger) }
         item(key = "danger_card") {
-            DangerZoneCard(busy = wiping, onHoldComplete = { confirmReset = true })
+            DangerZoneCard(busy = running == DataJobs.Job.Wiping, onHoldComplete = { confirmReset = true })
         }
     }
 
@@ -69,21 +69,8 @@ fun SettingsDataRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {}) {
             onDismiss = { confirmReset = false },
             onConfirm = {
                 confirmReset = false
-                wiping = true
-                scope.launch {
-                    val ok = runCatching { wiper.wipe() }.isSuccess
-                    wiping = false
-                    val activity = context.findActivity()
-                    if (ok && activity != null) AppWiper.restart(activity)
-                    else snackbar.showSnackbar(contextRes.getString(R.string.settings_reset_failed))
-                }
+                jobs.wipe()
             },
         )
     }
-}
-
-private tailrec fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
 }
