@@ -52,7 +52,8 @@ class DeviceSyncService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         lastStartId = startId
-        if (intent?.action == ACTION_CANCEL) controller.cancel()
+        // Applying must not be cut off (its notification has no Cancel; this one may be a moment old).
+        if (intent?.action == ACTION_CANCEL && controller.state.value !is DeviceSyncState.Applying) controller.cancel()
         val state = controller.state.value
         // Always enter the foreground first: after startForegroundService, stopping without it crashes the app.
         try {
@@ -72,9 +73,9 @@ class DeviceSyncService : Service() {
         return START_NOT_STICKY
     }
 
-    /** API 35+: the daily dataSync time limit is used up; stop as the system requires. */
+    /** API 35+: the daily dataSync time limit is used up; stop as the system requires, and say so on the screen. */
     override fun onTimeout(startId: Int, fgsType: Int) {
-        controller.cancel()
+        controller.onTimeLimit()
         stop()
     }
 
@@ -108,7 +109,7 @@ class DeviceSyncService : Service() {
         stopSelfResult(lastStartId)
     }
 
-    @Suppress("DEPRECATION") // WIFI_MODE_FULL_HIGH_PERF: still the documented high-throughput mode for LAN transfers
+    @Suppress("DEPRECATION") // From Android 14 on this mode only helps with the screen on, which the sync screen keeps on
     private fun holdLocks(wifi: Boolean) {
         if (wakeLock == null) {
             val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
@@ -146,7 +147,7 @@ class DeviceSyncService : Service() {
             .setSilent(true)
             .setCategory(NotificationCompat.CATEGORY_PROGRESS)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-            .addAction(0, ctx.getString(R.string.devicesync_notif_cancel), cancelIntent())
+        if (state !is DeviceSyncState.Applying) b.addAction(0, ctx.getString(R.string.devicesync_notif_cancel), cancelIntent())
         packageManager.getLaunchIntentForPackage(packageName)?.let { launch ->
             b.setContentIntent(
                 PendingIntent.getActivity(this, 0, launch, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE),

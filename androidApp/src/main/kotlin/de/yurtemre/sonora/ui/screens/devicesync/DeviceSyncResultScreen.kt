@@ -98,6 +98,14 @@ internal fun DeviceSyncResultScreen(summary: DeviceSyncSummary, onDone: () -> Un
                 SettingsRow(stringResource(R.string.devicesync_result_rescan_skipped), icon = Icons.Outlined.Info)
             }
         }
+        if (summary.songsNotInLibrary > 0) {
+            item(key = "outside") {
+                SettingsRow(
+                    pluralStringResource(R.plurals.devicesync_result_outside, summary.songsNotInLibrary, summary.songsNotInLibrary),
+                    icon = Icons.Outlined.Info,
+                )
+            }
+        }
         item(key = "done") {
             ActionsRow {
                 Button(onClick = onDone, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.devicesync_done)) }

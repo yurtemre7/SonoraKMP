@@ -23,6 +23,7 @@ import de.yurtemre.sonora.shared.devicesync.ServerState
 import de.yurtemre.sonora.shared.devicesync.Status
 import de.yurtemre.sonora.shared.devicesync.SyncBundle
 import de.yurtemre.sonora.shared.devicesync.SyncStats
+import de.yurtemre.sonora.shared.devicesync.SyncStorageException
 import de.yurtemre.sonora.shared.devicesync.TransferProgress
 import de.yurtemre.sonora.shared.repo.api.DeviceSyncApplyResult
 import de.yurtemre.sonora.shared.repo.api.DeviceSyncDataException
@@ -91,6 +92,7 @@ class DeviceSyncControllerTest {
         private val fetchGate: CompletableDeferred<Unit>? = null,
         private val fetchError: Exception? = null,
         private val failIds: Set<Int> = emptySet(),
+        private val failure: String = "checksum_mismatch",
     ) : SyncClient {
         var connectedCode: String? = null
         var hello: Hello? = null
@@ -129,7 +131,7 @@ class DeviceSyncControllerTest {
             for (id in ids) {
                 val f = files.getValue(id)
                 sink.begin(f).close()
-                if (id in failIds) { sink.abort(f); failed[id] = "checksum_mismatch"; continue }
+                if (id in failIds) { sink.abort(f); failed[id] = failure; continue }
                 sink.commit(f, "00")
                 committed += id
                 onProgress(TransferProgress(id, f.size, f.size, 0, 0, committed.size, ids.size, 1000))
@@ -155,6 +157,8 @@ class DeviceSyncControllerTest {
         override suspend fun pickerInitialUri(): Uri = dest
         var root: String? = "/dest"
         override fun rootPath(destination: Uri) = root
+        var inLibrary = true
+        override suspend fun isInLibrary(destination: Uri) = inLibrary
         /** When set, the first scan waits here. */
         var scanGate: CompletableDeferred<Unit>? = null
         var scanError: Exception? = null
@@ -1360,5 +1364,99 @@ class DeviceSyncControllerTest {
         c.startSending()
         advanceUntilIdle()
         assertEquals(3, assertIs<DeviceSyncState.Sending>(c.state.value).unsentSongs)
+    }
+
+    // ---- a folder outside the library, storage that gives up, the time limit ---------------------------------------
+
+    @Test fun songsSavedOutsideTheLibraryFolderAreReported() = runTest {
+        val m = manifest(audio(0, "A/x.mp3", 10), audio(1, "A/y.mp3", 10))
+        val storage = FakeStorage().apply { inLibrary = false }
+        val c = controller({ FakeClient(m) }, storage, FakeLibrary(idsByPath = mapOf("/dest/A/x.mp3" to 1L)))
+        c.startReceiving()
+        c.connect(target, "123123")
+        advanceUntilIdle()
+        val planning = assertIs<DeviceSyncState.Planning>(c.state.value)
+        assertTrue(planning.outsideLibrary, "the user learns it before copying")
+        assertTrue(c.startTransfer(setOf(0, 1)))
+        advanceUntilIdle()
+        assertEquals(1, finished(c).songsNotInLibrary)
+    }
+
+    @Test fun mixtapeSavedOutsideTheLibraryFolderIsReported() = runTest {
+        val storage = FakeStorage().apply { inLibrary = false }
+        val c = controller({ FakeClient(mixtapeOffer) }, storage, mixtapePlaylists = FakePlaylists())
+        c.connect(target, "123456")
+        advanceUntilIdle()
+        assertTrue(assertIs<DeviceSyncState.MixtapeOffered>(c.state.value).outsideLibrary)
+        assertTrue(c.acceptMixtape())
+        advanceUntilIdle()
+        assertEquals(2, assertIs<DeviceSyncState.MixtapeReceived>(c.state.value).songsNotInLibrary)
+    }
+
+    @Test fun nothingIsRemovedWhenAFileCouldNotBeSaved() = runTest {
+        for ((failure, removed) in listOf("write_failed" to 0, "checksum_mismatch" to 1)) {
+            val (m, storage, library) = mirrorSetup()
+            val more = m.copy(files = m.files + audio(1, "A/new.mp3", 10))
+            val c = controller({ FakeClient(more, failIds = setOf(1), failure = failure) }, storage, library)
+            c.startReceiving()
+            c.connect(target, "123123")
+            advanceUntilIdle()
+            assertTrue(c.startTransfer(setOf(1), removeExtras = true))
+            advanceUntilIdle()
+            assertEquals(removed, finished(c).filesRemoved, failure)
+        }
+    }
+
+    @Test fun storageThatGivesUpIsAStorageFailure() {
+        assertEquals(DeviceSyncFailure.Storage, DeviceSyncController.failureOf(SyncStorageException("full")))
+    }
+
+    @Test fun theTimeLimitSaysSoAndCanBeRetried() = runTest {
+        val m = manifest(audio(0, "A/x.mp3", 10))
+        val c = controller({ FakeClient(m, fetchGate = CompletableDeferred()) })
+        c.startReceiving()
+        c.connect(target, "123123")
+        advanceUntilIdle()
+        assertTrue(c.startTransfer(setOf(0)))
+        advanceUntilIdle()
+        c.onTimeLimit()
+        advanceUntilIdle()
+        assertEquals(DeviceSyncState.Failed(DeviceSyncFailure.TimeLimit), c.state.value)
+        assertTrue((createdClients.single() as FakeClient).aborted)
+        c.retry()
+        advanceUntilIdle()
+        assertIs<DeviceSyncState.Planning>(c.state.value)
+
+        val session = FakeSession()
+        val sender = controller({ error("unused") }, session = session)
+        sender.startSending()
+        advanceUntilIdle()
+        sender.onTimeLimit()
+        advanceUntilIdle()
+        assertEquals(DeviceSyncFailure.TimeLimit, assertIs<DeviceSyncState.Failed>(sender.state.value).reason)
+        assertTrue(session.stopped)
+    }
+
+    @Test fun theTimeLimitLeavesAFinishedSyncAlone() = runTest {
+        val c = controller({ FakeClient(manifest(audio(0, "A/x.mp3", 10))) })
+        c.startReceiving()
+        c.connect(target, "123123")
+        advanceUntilIdle()
+        assertTrue(c.startTransfer(setOf(0)))
+        advanceUntilIdle()
+        c.onTimeLimit()
+        finished(c)
+    }
+
+    @Test fun onlyRealWorkBlocksFileActions() {
+        assertFalse(DeviceSyncState.Idle.isWorking)
+        assertFalse(DeviceSyncState.Finished(null).isWorking)
+        assertFalse(DeviceSyncState.Failed(DeviceSyncFailure.Network).isWorking)
+        assertFalse(DeviceSyncState.MixtapeReceived("M", 1, 0).isWorking)
+        assertFalse(DeviceSyncState.Discovering().isWorking)
+        assertTrue(DeviceSyncState.Preparing.isWorking)
+        assertTrue(DeviceSyncState.Connecting(target).isWorking)
+        assertTrue(DeviceSyncState.Planning("p", dest, null, null).isWorking)
+        assertTrue(DeviceSyncState.Applying(ApplyStep.Data).isWorking)
     }
 }

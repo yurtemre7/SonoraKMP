@@ -24,7 +24,6 @@ import de.yurtemre.sonora.devicesync.AndroidSenderSessionFactory
 import de.yurtemre.sonora.devicesync.DestinationFolder
 import de.yurtemre.sonora.devicesync.DeviceSyncClientAdapter
 import de.yurtemre.sonora.devicesync.DeviceSyncController
-import de.yurtemre.sonora.devicesync.DeviceSyncState
 import de.yurtemre.sonora.devicesync.DeviceSyncDiscovery
 import de.yurtemre.sonora.devicesync.DeviceSyncService
 import de.yurtemre.sonora.devicesync.FilePeerStore
@@ -37,6 +36,7 @@ import de.yurtemre.sonora.devicesync.DeviceSyncDiscoveryHub
 import de.yurtemre.sonora.devicesync.HubSenderDiscovery
 import de.yurtemre.sonora.devicesync.mergeRemembered
 import de.yurtemre.sonora.devicesync.tcpProbe
+import de.yurtemre.sonora.devicesync.isWorking
 import de.yurtemre.sonora.jam.ClientGuestConnector
 import de.yurtemre.sonora.jam.DiscoveredJam
 import de.yurtemre.sonora.jam.JamController
@@ -97,7 +97,7 @@ val appModule = module {
     single { FileService(androidContext(), get(), get(), get(), get(), get(), get<MoveJournalStore>(), get(), get()) }
     single {
         QuietLibraryScan(
-            androidContext(), get(), get(), { get<DeviceSyncController>().state.value !is DeviceSyncState.Idle }, get(),
+            androidContext(), get(), get(), { get<DeviceSyncController>().state.value.isWorking }, get(),
             settleMoves = { if (get<MoveJournalStore>().hasPending()) get<FileService>().settleMoves() },
         )
     }

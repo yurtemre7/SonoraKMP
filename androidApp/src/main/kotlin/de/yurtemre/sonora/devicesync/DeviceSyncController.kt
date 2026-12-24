@@ -3,6 +3,7 @@ package de.yurtemre.sonora.devicesync
 import android.content.IntentSender
 import android.net.Uri
 import de.yurtemre.sonora.shared.devicesync.DeviceSyncAuthException
+import de.yurtemre.sonora.shared.devicesync.DeviceSyncClient
 import de.yurtemre.sonora.shared.devicesync.DeviceSyncProtocolException
 import de.yurtemre.sonora.shared.devicesync.DeviceSyncServer
 import de.yurtemre.sonora.shared.devicesync.FetchResult
@@ -22,6 +23,7 @@ import de.yurtemre.sonora.shared.devicesync.ReceiverSong
 import de.yurtemre.sonora.shared.devicesync.ServerState
 import de.yurtemre.sonora.shared.devicesync.Status
 import de.yurtemre.sonora.shared.devicesync.SyncPaths
+import de.yurtemre.sonora.shared.devicesync.SyncStorageException
 import de.yurtemre.sonora.shared.devicesync.TransferPlan
 import de.yurtemre.sonora.shared.devicesync.TransferPlanner
 import de.yurtemre.sonora.shared.devicesync.TransferProgress
@@ -109,6 +111,8 @@ class DeviceSyncController(
     private var codeEnteredAtMs = 0L
     /** False once the sender has seen DONE (it then shows a new code) or the code was rejected. */
     private var codeUsable = false
+    /** The sink of the running transfer. */
+    private var sink: CommittingSyncFileSink? = null
     private var deleteAnswer: CompletableDeferred<Boolean>? = null
     /** A [plan] loop is running; it re-reads [destination] before it publishes (cleared atomically with that). */
     private var planInFlight = false
@@ -180,11 +184,14 @@ class DeviceSyncController(
         destination = uri
         val offered = _state.value as? DeviceSyncState.MixtapeOffered
         if (offered != null) {
-            _state.value = offered.copy(destination = uri, freeBytes = null)
+            _state.value = offered.copy(destination = uri, freeBytes = null, outsideLibrary = false)
             val gen = generation
             launchWorkLocked(gen) {
                 val free = storageStep { storage.freeBytes(uri) }
-                update(gen) { s -> (s as? DeviceSyncState.MixtapeOffered)?.takeIf { it.destination == uri }?.copy(freeBytes = free) }
+                val outside = !storage.isInLibrary(uri)
+                update(gen) { s ->
+                    (s as? DeviceSyncState.MixtapeOffered)?.takeIf { it.destination == uri }?.copy(freeBytes = free, outsideLibrary = outside)
+                }
             }
             return@synchronized
         }
@@ -193,7 +200,7 @@ class DeviceSyncController(
         // cancelling a client call ends the session.
         if (planInFlight) return@synchronized
         planInFlight = true
-        _state.value = planning.copy(destination = uri, plan = null, freeBytes = null, computing = true)
+        _state.value = planning.copy(destination = uri, plan = null, freeBytes = null, computing = true, outsideLibrary = false)
         val gen = generation
         launchWorkLocked(gen) { plan(gen) }
     }
@@ -271,6 +278,15 @@ class DeviceSyncController(
     /** Stops whatever runs (sender, discovery, transfer, apply) and returns to [DeviceSyncState.Idle]. */
     fun cancel() = synchronized(lock) { resetLocked() }
 
+    /** Android's background time limit is used up: the work stops and the screen says why. */
+    fun onTimeLimit(): Unit = synchronized(lock) {
+        if (!_state.value.isWorking) return@synchronized
+        generation++
+        cancelJobsLocked()
+        closeClientLocked()
+        _state.value = DeviceSyncState.Failed(DeviceSyncFailure.TimeLimit, sink?.committed?.size ?: 0)
+    }
+
     /**
      * After [DeviceSyncState.Failed]: the sender restarts; the receiver reconnects with the same code when it is
      * likely still valid (not rejected, not used up by a finished session, younger than the code lifetime),
@@ -320,6 +336,7 @@ class DeviceSyncController(
         this.target = target
         manifest = null
         plannedIndex = null
+        sink = null
         _state.value = DeviceSyncState.Connecting(target)
         val gen = generation
         val c = clients.create()
@@ -367,7 +384,7 @@ class DeviceSyncController(
         }
         val dest = synchronized(lock) { destination }
         val free = if (dest == null) null else storageStep { storage.freeBytes(dest) }
-        set(gen, DeviceSyncState.MixtapeOffered(m.deviceName, offer, dest, free))
+        set(gen, DeviceSyncState.MixtapeOffered(m.deviceName, offer, dest, free, outsideLibrary = dest != null && !storage.isInLibrary(dest)))
     }
 
     /**
@@ -381,6 +398,7 @@ class DeviceSyncController(
         }
         val playlists = checkNotNull(mixtapePlaylists) { "no playlists" }
         val sink = storageStep { storage.openSink(dest) }
+        synchronized(lock) { if (gen == generation) this.sink = sink }
         try {
             val scan = storageStep { storage.scan(dest) }
             val names = storageStep { playlists.existingNames() }
@@ -417,6 +435,7 @@ class DeviceSyncController(
                     songs = songIds.size,
                     failed = ids.size - committed.size,
                     playlistSkipped = root == null && committed.isNotEmpty(),
+                    songsNotInLibrary = if (root == null) 0 else committed.size - songIds.size,
                 ),
             )
         } catch (e: CancellationException) {
@@ -436,6 +455,7 @@ class DeviceSyncController(
         override fun begin(file: ManifestFile) = inner.begin(mapped(file))
         override fun commit(file: ManifestFile, sha256Hex: String) = inner.commit(mapped(file), sha256Hex)
         override fun abort(file: ManifestFile) = inner.abort(mapped(file))
+        override fun canWrite() = inner.canWrite()
     }
 
     /** Plans against the current destination, again if it changed meanwhile, and publishes [DeviceSyncState.Planning]. */
@@ -478,12 +498,13 @@ class DeviceSyncController(
                 )
             }
             val free = storageStep { storage.freeBytes(dest) }
+            val outside = !storage.isInLibrary(dest)
             synchronized(lock) {
                 if (gen != generation) return
                 if (destination == dest) {
                     planInFlight = false
                     plannedIndex = scan.index
-                    _state.value = DeviceSyncState.Planning(m.deviceName, dest, plan, free)
+                    _state.value = DeviceSyncState.Planning(m.deviceName, dest, plan, free, outsideLibrary = outside)
                     return
                 }
             }
@@ -499,6 +520,7 @@ class DeviceSyncController(
         }
         val replacing = items.filter { it.status == Status.Changed }.mapTo(HashSet()) { it.file.id }
         val sink = if (items.isEmpty()) null else storageStep { storage.openSink(dest, replacing) }
+        synchronized(lock) { if (gen == generation) this.sink = sink }
         try {
             val result = if (sink == null) {
                 FetchResult(emptyList(), emptyMap())
@@ -506,7 +528,9 @@ class DeviceSyncController(
                 c.fetch(items.map { it.file.id }, sink) { set(gen, DeviceSyncState.Transferring(it)) }
             }
             val committed = sink?.committed.orEmpty()
-            val summary = afterTransfer(gen, m, plan, index, items, dest, committed, removeExtras)
+            // Storage that did not take everything is no moment to delete songs from it.
+            val allSaved = DeviceSyncClient.FAILURE_WRITE !in result.failed.values
+            val summary = afterTransfer(gen, m, plan, index, items, dest, committed, removeExtras && allSaved)
             // DONE only now, after a successful transfer and apply: the sender then reports "sent" and shows a
             // new code. Any failure before this leaves without DONE (onFailure → abort).
             c.close()
@@ -615,6 +639,9 @@ class DeviceSyncController(
             }
         }
 
+        val audio = items.filter { it.file.kind == FileKind.Audio }.mapNotNull { committed[it.file.id] }
+        val notInLibrary = if (root == null) 0 else storageStep { audio.count { library.songIdByPath(absolute(it)) == null } }
+
         set(gen, DeviceSyncState.Applying(ApplyStep.Data))
         val applied = dataStep { data.applyBundle(m.bundle, m.deviceId) }
         val bytes = plan.items.filter { it.file.id in committed }.sumOf { it.file.size }
@@ -633,6 +660,7 @@ class DeviceSyncController(
             completeListensAdded = applied.completeListensAdded,
             localeChanged = applied.localeChanged,
             rescanSkipped = root == null && committed.isNotEmpty(),
+            songsNotInLibrary = notInLibrary,
         )
     }
 
@@ -692,6 +720,7 @@ class DeviceSyncController(
         code = null
         codeUsable = false
         plannedIndex = null
+        sink = null
         _state.value = DeviceSyncState.Idle
     }
 
@@ -813,7 +842,7 @@ class DeviceSyncController(
          * steps are wrapped ([StorageFailure], [DataFailure]) before they reach this.
          */
         fun failureOf(e: Throwable): DeviceSyncFailure = when (e) {
-            is StorageFailure, is SecurityException -> DeviceSyncFailure.Storage
+            is StorageFailure, is SyncStorageException, is SecurityException -> DeviceSyncFailure.Storage
             is DataFailure -> DeviceSyncFailure.DataApply
             // Only the handshake's mismatch is a wrong code; a record that fails its tag after pairing is data.
             is DeviceSyncAuthException ->

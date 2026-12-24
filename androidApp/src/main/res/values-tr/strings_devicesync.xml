@@ -186,6 +186,12 @@
     <string name="devicesync_failure_data">Dosyalar geldi ama listeler, favoriler, ayarlar veya istatistikler uygulanamadı.</string>
     <string name="devicesync_failure_sender">Gönderim başlatılamadı. Bir müzik klasörünün ayarlı olduğunu kontrol edip tekrar dene.</string>
     <string name="devicesync_failure_unknown">Bir şeyler ters gitti. Tekrar dene.</string>
+    <string name="devicesync_failure_time_limit">Uygulama arka planda çok uzun süre eşitleme yaptığı için Android aktarımı durdurdu. Uygulamayı açıp tekrar dene; büyük kitaplıklarda bu ekranı açık tut.</string>
+    <string name="devicesync_outside_library">Bu klasör müzik klasörünün dışında. Şarkılar oraya kaydedilir ama kitaplığında görünmez.</string>
+    <plurals name="devicesync_result_outside">
+        <item quantity="one">%1$d şarkı kitaplığında yok. Müzik klasöründe olduğunu kontrol et, sonra Ayarlar\'dan kitaplığı eşitle.</item>
+        <item quantity="other">%1$d şarkı kitaplığında yok. Müzik klasöründe olduklarını kontrol et, sonra Ayarlar\'dan kitaplığı eşitle.</item>
+    </plurals>
     <plurals name="devicesync_failure_kept">
         <item quantity="one">Önceden kopyalanan %1$d dosya bu telefonda kalır.</item>
         <item quantity="other">Önceden kopyalanan %1$d dosya bu telefonda kalır.</item>

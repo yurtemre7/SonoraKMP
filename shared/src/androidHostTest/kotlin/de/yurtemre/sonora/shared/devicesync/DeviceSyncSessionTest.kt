@@ -22,6 +22,7 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CoroutineScope
@@ -29,7 +30,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 
 class DeviceSyncSessionTest {
@@ -98,8 +102,9 @@ class DeviceSyncSessionTest {
         pairingTimeoutMs: Int = 10_000,
         idleTimeoutMs: Int = 15 * 60_000,
         requestTimeoutMs: Int = 30_000,
+        pairingDeadlineMs: Long = 30_000,
     ): Pair<DeviceSyncServer, Int> {
-        val server = DeviceSyncServer({ manifest }, source, clock, pairingTimeoutMs, idleTimeoutMs, requestTimeoutMs)
+        val server = DeviceSyncServer({ manifest }, source, clock, pairingTimeoutMs, idleTimeoutMs, requestTimeoutMs, pairingDeadlineMs)
         servers += server
         return server to server.start()
     }
@@ -148,6 +153,7 @@ class DeviceSyncSessionTest {
         while (true) {
             val socket = Socket(loopback, port)
             try {
+                socket.getOutputStream().write(0) // a receiver speaks first: the start of its round 1
                 JpakeHandshake.readRound(DataInputStream(socket.getInputStream()), 6)
             } catch (e: IOException) {
                 socket.close() // still busy with the previous connection: closed before pairing
@@ -360,7 +366,7 @@ class DeviceSyncSessionTest {
         val original = server.code.value
         repeat(2) { rawPairingConnection(port) {} } // disconnect mid-handshake
         rawPairingConnection(port) { // malformed round
-            DataOutputStream(it.getOutputStream()).apply { writeInt(1); flush() }
+            DataOutputStream(it.getOutputStream()).apply { write(byteArrayOf(0, 0, 1)); flush() }
         }
         repeat(2) { attemptWrongCode(server, port) }
         assertEquals(original, server.code.value, "disconnects and malformed data must not burn attempts")
@@ -526,6 +532,7 @@ class DeviceSyncSessionTest {
         val (server, port) = server(pairingTimeoutMs = 2_000)
         Socket(loopback, port).use { socket ->
             socket.soTimeout = 20_000
+            socket.getOutputStream().write(0)
             val input = DataInputStream(socket.getInputStream())
             JpakeHandshake.readRound(input, 6) // the server is pairing; we stay silent
             val start = System.nanoTime()
@@ -638,5 +645,80 @@ class DeviceSyncSessionTest {
 
     private companion object {
         const val FAKE_CODE = "246810"
+    }
+
+    /** Sender with [count] small files, all of which fail to be written unless [write] says otherwise. */
+    private fun failingWrites(count: Int, canWrite: Boolean, write: () -> OutputStream) = object : SyncFileSink {
+        val begun = mutableListOf<Int>()
+        override fun begin(file: ManifestFile): OutputStream { begun += file.id; return write() }
+        override fun canWrite() = canWrite
+        override fun commit(file: ManifestFile, sha256Hex: String) = Unit
+        override fun abort(file: ManifestFile) = Unit
+    } to Manifest(
+        1, "sender-id", "Sender phone", SyncBundle("{}", SyncStats()),
+        (1..count).map { ManifestFile(it, "A/$it.mp3", 1000L, 0L, FileKind.Audio) },
+    )
+
+    private suspend fun fetchInto(sink: SyncFileSink, manifest: Manifest): FetchResult {
+        val (server, port) = server(manifest, MemorySource(manifest.files.associate { it.id to small }))
+        val client = DeviceSyncClient()
+        client.connect(loopback, port, server.code.value, hello)
+        return client.fetch(manifest.files.map { it.id }, sink) {}
+    }
+
+    @Test
+    fun aDestinationThatTakesNothingMoreEndsTheTransfer() = test {
+        val (sink, manifest) = failingWrites(10, canWrite = false) { throw IOException("card removed") }
+        assertFailsWith<SyncStorageException> { fetchInto(sink, manifest) }
+        assertEquals(3, sink.begun.size)
+    }
+
+    @Test
+    fun severalBadFilesInAWorkingDestinationDoNotEndTheTransfer() = test {
+        val (sink, manifest) = failingWrites(10, canWrite = true) { throw IOException("odd name") }
+        assertEquals(10, fetchInto(sink, manifest).failed.size)
+    }
+
+    @Test
+    fun fullStorageEndsTheTransferAtOnce() = test {
+        val (sink, manifest) = failingWrites(10, canWrite = true) {
+            object : OutputStream() {
+                override fun write(b: Int) = throw IOException("write failed: ENOSPC (No space left on device)")
+            }
+        }
+        assertFailsWith<SyncStorageException> { fetchInto(sink, manifest) }
+        assertEquals(1, sink.begun.size)
+    }
+
+    @Test
+    fun aConnectionThatSaysNothingDoesNotTakeThePlaceOfAReceiver() = test {
+        val (server, port) = server()
+        Socket(loopback, port).use {
+            delay(200) // accepted by now
+            val client = DeviceSyncClient()
+            client.connect(loopback, port, server.code.value, hello)
+            client.close()
+        }
+    }
+
+    @Test
+    fun aPeerThatDribblesBytesIsDroppedAtTheDeadline() = test {
+        val (server, port) = server(pairingDeadlineMs = 2_000)
+        Socket(loopback, port).use { socket ->
+            val out = socket.getOutputStream()
+            out.write(byteArrayOf(0, 0, 9, 0)) // a plausible round 1 length; its bytes never all arrive
+            out.flush()
+            val dribble = launch(Dispatchers.IO) {
+                runCatching { while (isActive) { out.write(1); out.flush(); delay(300) } }
+            }
+            val end = withContext(Dispatchers.IO) {
+                socket.soTimeout = 15_000
+                val input = socket.getInputStream()
+                runCatching { while (input.read() >= 0) Unit }.exceptionOrNull()
+            }
+            dribble.cancel()
+            assertFalse(end is java.net.SocketTimeoutException, "the server ended it although bytes kept coming")
+        }
+        connectWith(port, server.code.value).close()
     }
 }
