@@ -186,11 +186,59 @@ jobs:
           echo "### Unit tests on ${{ runner.os }}" >> "$GITHUB_STEP_SUMMARY"
           echo "Gradle cache: \`${{ steps.gradle.outputs.cache-hit == 'true' && 'exact hit' || (steps.gradle.outputs.cache-matched-key != '' && 'prefix hit' || 'miss (cold)') }}\`" >> "$GITHUB_STEP_SUMMARY"
 
+  # The only build users get is minified, and shrinking can break code that fails at run time only. So every change is
+  # started once as a release build on an emulator before it reaches main (debug-signed: PRs hold no signing key).
+  release:
+    name: Release build starts
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/gradle-setup
+
+      - name: Assemble the release build
+        run: ./gradlew assembleRelease --stacktrace
+
+      # API 34 Google APIs images run the arm64 libraries of the release APK on an x86_64 machine.
+      - name: Start an emulator
+        env:
+          IMAGE: system-images;android-34;google_apis;x86_64
+        run: |
+          set -euo pipefail
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          (yes || true) | "$tools/sdkmanager" --install emulator platform-tools "$IMAGE" > /dev/null
+          echo no | "$tools/avdmanager" create avd --name smoke --package "$IMAGE" --device pixel_6
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          nohup "$ANDROID_HOME/emulator/emulator" -avd smoke -no-window -no-audio -no-boot-anim -no-snapshot \
+            -gpu swiftshader_indirect > emulator.log 2>&1 &
+          timeout 300 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell \
+            'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 1; done' || { cat emulator.log; exit 1; }
+
+      - name: Use the release build once
+        run: python3 scripts/smoke_release.py "$(ls androidApp/build/outputs/apk/release/*.apk | head -n1)"
+
+      - name: Upload what the emulator showed
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: smoke-test
+          retention-days: 3
+          path: |
+            build/smoke/
+            emulator.log
+          if-no-files-found: ignore
+
   # Single stable check name for branch protection, independent of the matrix.
   ci-ok:
     name: CI passed
     if: ${{ !cancelled() }}
-    needs: [changes, checks, lint, build, test]
+    needs: [changes, checks, lint, build, release, test]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
