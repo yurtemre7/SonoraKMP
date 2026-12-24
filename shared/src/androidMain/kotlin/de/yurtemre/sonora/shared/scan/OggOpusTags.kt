@@ -154,6 +154,12 @@ class VorbisComments internal constructor(
 
     val size: Int get() = entries.size
 
+    /** What the comments take up in the file, page headers included (a cover can outweigh the sound). */
+    internal val bytesInFile: Long get() {
+        val packet = 16L + vendor.size + entries.sumOf { it.size + 4L } + trailing.size
+        return packet + packet / 255 + 1 + 27 * (packet / (255 * 255) + 1)
+    }
+
     /** The packet: [magic], vendor, comment count, comments, then the preserved trailing bytes. */
     fun encode(magic: ByteArray): ByteArray {
         val out = ByteArrayOutputStream()

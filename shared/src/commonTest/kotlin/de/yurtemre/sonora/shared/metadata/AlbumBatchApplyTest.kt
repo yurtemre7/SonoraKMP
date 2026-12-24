@@ -48,8 +48,9 @@ class AlbumBatchApplyTest {
         assertFalse(AlbumBatchApply.eligible(review(a), null)) // album left the library
         val changed = album("A", song(1, "One", 1), song(2, "Two", 2))
         assertFalse(AlbumBatchApply.eligible(review(a), changed)) // songs changed since the lookup
-        assertFalse(AlbumBatchApply.eligible(review(a, trackTitles = listOf("x", "y", "z")), a)) // mismatch, no cover
-        assertTrue(AlbumBatchApply.eligible(review(a, trackTitles = listOf("x", "y", "z"), cover = "u"), a)) // cover only
+        assertFalse(AlbumBatchApply.eligible(review(a, trackTitles = listOf("One", "y", "z")), a)) // mismatch, no cover
+        assertTrue(AlbumBatchApply.eligible(review(a, trackTitles = listOf("One", "y", "z"), cover = "u"), a)) // cover only
+        assertFalse(AlbumBatchApply.eligible(review(a, trackTitles = listOf("Other"), cover = "u"), a)) // another album
         val done = album("A", song(1, "one", 1, year = 2020))
         assertFalse(AlbumBatchApply.eligible(review(done), done)) // already matches
     }
@@ -61,6 +62,21 @@ class AlbumBatchApplyTest {
         val reviews = listOf(review(a), review(b, quality = MatchQuality.Good), review(c))
         val keys = AlbumBatchApply.strongKeys(reviews, listOf(a, b, c).associateBy { it.key() })
         assertEquals(setOf(a.key()), keys)
+    }
+
+    /** Rows stored before D-135 keep their *Strong* quality; the songs decide again when the row is shown or applied. */
+    @Test fun aStoredStrongRowOfAnotherAlbumIsNeverSelectedOrApplied() {
+        val a = album("Weezer", song(1, "My Name Is Jonas", 1, album = "Weezer"), song(2, "No One Else", 2, album = "Weezer"))
+        val row = review(a, trackTitles = listOf("Don't Let Go", "Photograph"), cover = "u")
+        assertEquals(emptySet(), AlbumBatchApply.strongKeys(listOf(row), mapOf(a.key() to a)))
+        assertNull(AlbumBatchApply.request(row, a))
+    }
+
+    @Test fun selectAllStrongLeavesOutUncheckedTitlesButTheyCanBeTicked() {
+        val a = album("A", song(1, "Track 01", 1), song(2, "Track 02", 2))
+        val row = review(a, trackTitles = listOf("One", "Two"))
+        assertEquals(emptySet(), AlbumBatchApply.strongKeys(listOf(row), mapOf(a.key() to a)))
+        assertEquals(mapOf(1L to "One", 2L to "Two"), assertNotNull(AlbumBatchApply.request(row, a)).titles)
     }
 
     @Test fun combinedPlanBuildsEachAlbumWithTheBatchPlanner() {

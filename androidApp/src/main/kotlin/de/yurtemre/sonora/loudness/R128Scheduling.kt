@@ -1,12 +1,13 @@
 package de.yurtemre.sonora.loudness
 
 import android.content.Context
-import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.Operation
 import androidx.work.WorkManager
-import java.util.concurrent.TimeUnit
+import androidx.work.await
+import androidx.work.workDataOf
 
 /** What the background analysis (loudness, tempo, energy) needs from the device before it may run. */
 data class ScanRequirements(
@@ -19,6 +20,9 @@ data class ScanRequirements(
 /** Scheduling of [R128ScanWorker]; the policy is in [requirements], the rest is WorkManager plumbing. */
 object R128Scheduling {
     const val UNIQUE = "r128_scan"
+
+    /** Input of [R128ScanWorker]: started by "Analyse now". */
+    const val KEY_MANUAL = "manual"
 
     /**
      * The analysis decodes whole files, so it waits for charging + idle + battery/storage not low. A manual
@@ -35,12 +39,13 @@ object R128Scheduling {
         .setRequiresStorageNotLow(storageNotLow)
         .build()
 
-    private fun enqueue(context: Context, manual: Boolean, policy: ExistingWorkPolicy) {
+    /** No backoff criteria here: WorkManager refuses to build a job that has them and waits for idle. */
+    private fun enqueue(context: Context, manual: Boolean, policy: ExistingWorkPolicy): Operation {
         val request = OneTimeWorkRequestBuilder<R128ScanWorker>()
             .setConstraints(requirements(manual).toConstraints())
-            .setBackoffCriteria(BackoffPolicy.LINEAR, 30, TimeUnit.SECONDS)
+            .setInputData(workDataOf(KEY_MANUAL to manual))
             .build()
-        WorkManager.getInstance(context).enqueueUniqueWork(UNIQUE, policy, request)
+        return WorkManager.getInstance(context).enqueueUniqueWork(UNIQUE, policy, request)
     }
 
     /** Queues the background scan; one already queued or running is kept. */
@@ -48,6 +53,14 @@ object R128Scheduling {
 
     /** "Analyse now": replaces the waiting job (the scan is checkpointed per song, so nothing is lost). */
     fun scanNow(context: Context) = enqueue(context, manual = true, policy = ExistingWorkPolicy.REPLACE)
+
+    /**
+     * The next run for a library that one run could not finish, under the same conditions as the one just ending. A fresh
+     * job and not a retry: retries wait longer each time (up to five hours), which would end the night after a few runs.
+     */
+    suspend fun continueAfter(context: Context, manual: Boolean) {
+        enqueue(context, manual, ExistingWorkPolicy.APPEND_OR_REPLACE).await()
+    }
 
     fun cancel(context: Context) {
         WorkManager.getInstance(context).cancelUniqueWork(UNIQUE)

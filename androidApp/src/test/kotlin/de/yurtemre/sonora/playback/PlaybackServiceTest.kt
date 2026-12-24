@@ -5,6 +5,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.os.Looper
 import android.view.KeyEvent
+import androidx.media3.common.C as Media3
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.MediaLibraryService.MediaLibrarySession
@@ -406,6 +407,19 @@ class PlaybackServiceTest {
         settle()
         repeat(3) { pressHeadsetButton() }
         waitFor("the next song") { current() == 3L }
+        assertTrue(controller.playWhenReady)
+    }
+
+    // ---- the wake-up alarm ----
+
+    @Test fun anAlarmPlaysAtTheAlarmVolumeAndMusicAtItsOwnAgain() {
+        start()
+        waitFor("music") { controller.audioAttributes.usage == Media3.USAGE_MEDIA }
+        send(C.SET_ALARM_SOUND) { putBoolean(C.ARG_ENABLED, true) }
+        play(1, 2)
+        waitFor("the alarm") { controller.audioAttributes.usage == Media3.USAGE_ALARM }
+        send(C.SET_ALARM_SOUND) { putBoolean(C.ARG_ENABLED, false) }
+        waitFor("music again") { controller.audioAttributes.usage == Media3.USAGE_MEDIA }
         assertTrue(controller.playWhenReady)
     }
 

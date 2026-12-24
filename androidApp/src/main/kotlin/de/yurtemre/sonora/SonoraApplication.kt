@@ -120,6 +120,7 @@ class SonoraApplication : Application(), SingletonImageLoader.Factory {
                 .distinctUntilChanged()
                 .collect { wanted ->
                     runCatching { if (wanted) R128Scheduling.schedule(this@SonoraApplication) else R128Scheduling.cancel(this@SonoraApplication) }
+                        .onFailure { android.util.Log.w("SonoraAnalysis", "Song analysis not scheduled", it) }
                 }
         }
     }

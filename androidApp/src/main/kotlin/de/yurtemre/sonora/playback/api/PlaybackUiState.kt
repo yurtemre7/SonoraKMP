@@ -18,6 +18,8 @@ data class PlayerUiState(
     val playWhenReady: Boolean = false,
     /** Queue ended with repeat off (mini player shows replay icon). */
     val isCompleted: Boolean = false,
+    /** Playback stopped because nothing in the queue could be played. */
+    val hasError: Boolean = false,
     /** Effective duration = round(rawMs / speed) (PLAY-13). */
     val durationMs: Long = 0,
     val repeat: RepeatMode = RepeatMode.Off,

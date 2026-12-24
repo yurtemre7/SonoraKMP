@@ -276,6 +276,7 @@ dependencies {
     testImplementation(libs.ktor.client.mock)
     testImplementation(libs.sqlite.framework)
     testImplementation(libs.room.testing)
+    testImplementation(libs.work.testing)
     testImplementation(platform(libs.koin.bom))
     testImplementation(libs.koin.test)
 

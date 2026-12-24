@@ -1,9 +1,11 @@
 package de.yurtemre.sonora.playback
 
 import android.app.Application
+import android.media.AudioAttributes
 import android.media.AudioManager
 import android.os.Looper
 import androidx.annotation.OptIn as AndroidOptIn
+import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.test.core.app.ApplicationProvider
@@ -106,6 +108,65 @@ class AudioFocusControllerTest {
         assertFalse(controller.hasFocus)
         assertEquals(1, permanentLosses)
 
+        controller.stop()
+    }
+
+    private var pauses = 0
+    private var permanentLosses = 0
+
+    private fun alarmController(pauseOnDuck: Boolean) = AudioFocusController(
+        ApplicationProvider.getApplicationContext(), exo, MutableStateFlow(AppSettings(pauseOnDuck = pauseOnDuck)), scope,
+        pause = { pauses++; exo.pause() },
+        onPermanentLoss = { permanentLosses++ },
+    ).also { it.start(); scope.runCurrent() }
+
+    private val audio get() =
+        shadowOf(ApplicationProvider.getApplicationContext<Application>().getSystemService(AudioManager::class.java))
+
+    @Test fun anAlarmAsksForFocusAsAnAlarmWhateverTheSetting() {
+        for (pauseOnDuck in listOf(true, false)) {
+            val controller = alarmController(pauseOnDuck)
+            controller.setAlarm(true)
+            exo.play()
+            idle()
+            assertTrue(controller.hasFocus)
+            val request = audio.lastAudioFocusRequest.audioFocusRequest
+            assertEquals(AudioAttributes.USAGE_ALARM, request.audioAttributes.usage)
+            // Whatever played before goes on after the alarm.
+            assertEquals(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT, request.focusGain)
+            controller.setAlarm(false)
+            assertEquals(C.USAGE_MEDIA, exo.audioAttributes.usage)
+            exo.pause()
+            idle()
+            controller.stop()
+        }
+    }
+
+    /** During a call the system says no. An alarm rings all the same. */
+    @Test fun anAlarmPlaysWithoutFocusToo() {
+        val controller = alarmController(pauseOnDuck = true)
+        audio.setNextFocusRequestResponse(AudioManager.AUDIOFOCUS_REQUEST_FAILED)
+        controller.setAlarm(true)
+        exo.play()
+        idle()
+        assertEquals(0, pauses)
+        assertTrue(exo.playWhenReady)
+        controller.stop()
+    }
+
+    @Test fun aNotificationDoesNotPauseAnAlarmButACallDoes() {
+        val controller = alarmController(pauseOnDuck = true)
+        controller.setAlarm(true)
+        exo.play()
+        idle()
+        controller.onFocusChange(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK)
+        assertEquals(0, pauses)
+        controller.onFocusChange(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT)
+        idle()
+        assertEquals(1, pauses)
+        controller.onFocusChange(AudioManager.AUDIOFOCUS_GAIN)
+        idle()
+        assertTrue(exo.playWhenReady)
         controller.stop()
     }
 }
