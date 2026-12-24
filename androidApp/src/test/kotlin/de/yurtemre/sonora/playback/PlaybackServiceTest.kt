@@ -308,6 +308,78 @@ class PlaybackServiceTest {
         assertEquals(listOf(1L, 2L), ids())
     }
 
+    // ---- songs that leave the queue ----
+
+    private fun hide(id: Long) {
+        val library = get<LibraryRepository>(LibraryRepository::class.java) as FakeLibrary
+        runBlocking { settings.hideSong(library.getSong(id)!!.filePath) }
+        library.hide(id)
+    }
+
+    @Test fun removingTheSongThatPlaysGoesOnWithTheNext() {
+        start()
+        play(1, 2, 3, startAt = 2)
+        send(C.REMOVE) { putLong(C.ARG_UID, uid(2)) }
+        waitFor("the next song") { ids() == listOf(1L, 3L) && current() == 3L && controller.mediaMetadata.title == "Song 3" }
+        waitFor("playing") { controller.isPlaying }
+    }
+
+    @Test fun removingTheLastSongWhileItPlaysStops() {
+        start()
+        play(1, 2, startAt = 2)
+        send(C.REMOVE) { putLong(C.ARG_UID, uid(2)) }
+        waitFor("removed") { ids() == listOf(1L) }
+        settle()
+        assertFalse(controller.playWhenReady)
+    }
+
+    @Test fun removingTheLastSongGoesRoundWithRepeatAll() {
+        start()
+        play(1, 2, 3, startAt = 3)
+        send(C.SET_REPEAT) { putString(C.ARG_NAME, RepeatMode.All.name) }
+        waitFor("repeat all") { queue.repeat == RepeatMode.All }
+        send(C.REMOVE) { putLong(C.ARG_UID, uid(3)) }
+        waitFor("the first song") { ids() == listOf(1L, 2L) && current() == 1L }
+        waitFor("playing") { controller.isPlaying }
+    }
+
+    @Test fun removingTheSongOnRepeatOneGoesOnWithTheNext() {
+        start()
+        play(1, 2)
+        send(C.SET_REPEAT) { putString(C.ARG_NAME, RepeatMode.One.name) }
+        waitFor("repeat one") { queue.repeat == RepeatMode.One }
+        send(C.REMOVE) { putLong(C.ARG_UID, uid(1)) }
+        waitFor("the next song") { current() == 2L && controller.isPlaying }
+        assertEquals(RepeatMode.One, queue.repeat)
+    }
+
+    @Test fun removingTheOnlySongEmptiesThePlayer() {
+        start()
+        play(1)
+        send(C.REMOVE) { putLong(C.ARG_UID, uid(1)) }
+        waitFor("empty") { ids().isEmpty() && controller.mediaItemCount == 0 }
+        assertFalse(controller.playWhenReady)
+    }
+
+    @Test fun hidingTheSongThatPlaysGoesOnWithTheNext() {
+        start()
+        play(1, 2, 3)
+        hide(1)
+        waitFor("the next song") { ids() == listOf(2L, 3L) && current() == 2L && controller.isPlaying }
+        assertNull(extras.playbackError)
+    }
+
+    @Test fun aSongHiddenEarlierIsSkippedWhenTheQueueGetsThere() {
+        start()
+        play(1, 2, 3)
+        hide(2)
+        waitFor("out of the queue") { ids() == listOf(1L, 3L) && controller.mediaItemCount == 2 }
+        assertEquals(1L, current())
+        send(C.SKIP_NEXT)
+        waitFor("the song after it") { current() == 3L && controller.isPlaying }
+        assertNull(extras.playbackError)
+    }
+
     // ---- the session of last time ----
 
     private suspend fun save(song: Long, queue: List<Long>, original: List<Long> = queue, positionMs: Long = 0) =

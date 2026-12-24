@@ -33,6 +33,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import org.koin.android.ext.koin.androidContext
@@ -86,7 +87,8 @@ fun startTestKoin(context: Context, songs: List<Song> = emptyList(), playback: P
 
 class FakeLibrary(songs: List<Song>) : LibraryRepository {
     private val all = MutableStateFlow(songs)
-    override val songs: Flow<List<Song>> = all
+    private val hidden = MutableStateFlow(emptySet<Long>())
+    override val songs: Flow<List<Song>> = combine(all, hidden) { list, ids -> list.filterNot { it.id in ids } }
     override val artistImages: Flow<Map<String, String>> = flowOf(emptyMap())
     override val isSyncing: Flow<Boolean> = flowOf(false)
     override val backgroundWork: StateFlow<BackgroundWork?> = MutableStateFlow(null)
@@ -98,6 +100,9 @@ class FakeLibrary(songs: List<Song>) : LibraryRepository {
     override suspend fun updateReplayGain(songs: List<Song>) {}
     override suspend fun updateTags(songId: Long, edit: de.yurtemre.sonora.shared.library.TagEdit) {}
     override suspend fun clearAll() { all.value = emptyList() }
+
+    /** Like the real library, [songs] leaves hidden songs out while [getSong] still finds them. */
+    fun hide(vararg ids: Long) { hidden.value = ids.toSet() }
 
     /** A scan or an edit changed one song. */
     fun change(id: Long, edit: (Song) -> Song) { all.value = all.value.map { if (it.id == id) edit(it) else it } }

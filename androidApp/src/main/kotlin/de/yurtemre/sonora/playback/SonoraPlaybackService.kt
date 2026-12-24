@@ -105,6 +105,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -259,6 +260,15 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
                 delay(LIBRARY_SETTLE_MS)
                 withContext(NonCancellable) { queue.onLibraryChanged(index) } // half an update would never be completed
             }
+        }
+        // Hidden songs are skipped, however they got into the queue: Undo of a queue change, a restored backup.
+        scope.launch {
+            combine(
+                songIndex.filterNotNull(), settingsRepo.hiddenSongPaths.distinctUntilChanged(),
+                queue.state.map { it.entries }.distinctUntilChanged(),
+            ) { index, hidden, entries ->
+                if (hidden.isEmpty()) emptyList() else entries.filter { it.songId !in index }
+            }.collectLatest(::dropHidden)
         }
         queue.gains = AudioChain.shared.gains
         recorder = ListenStatsRecorder(player, stats, scope, persistScope, songIdOf = { item ->
@@ -723,7 +733,7 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
             }
             C.PLAY_NEXT -> queue.applyEdit(s.playNext(a.getLongArray(C.ARG_IDS)?.toList().orEmpty()))
             C.ADD_TO_QUEUE -> queue.applyEdit(s.add(a.getLongArray(C.ARG_IDS)?.toList().orEmpty()))
-            C.REMOVE -> queue.applyEdit(s.removeByUid(a.getLong(C.ARG_UID)))
+            C.REMOVE -> removeFromQueue(setOf(a.getLong(C.ARG_UID)))
             C.MOVE -> queue.applyEdit(s.move(a.getInt(C.ARG_FROM), a.getInt(C.ARG_TO)))
             C.INSERT_AT -> queue.applyEdit(s.insertAt(a.getLong(C.ARG_SONG), a.getInt(C.ARG_TO)))
             C.CLEAR_UPCOMING -> queue.applyEdit(s.clearUpcoming())
@@ -814,6 +824,27 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
         val ns = s.toggleShuffle(reorder = smartReorder(s.currentEntry?.songId))
         if (ns.isShuffled) recorder.onShuffleSessionStarted()
         queue.applyEdit(ns)
+    }
+
+    /**
+     * Without the entries [uids]. If the current song goes, the next one plays; if none follows (and the queue does not
+     * repeat), playback stops there, like at the end of the queue, instead of going back to the song before.
+     */
+    private fun removeFromQueue(uids: Set<Long>) {
+        val s = queue.latestState
+        val isEnd = s.currentEntry?.uid in uids && s.repeat != RepeatMode.All &&
+            s.entries.drop(s.currentIndex + 1).all { it.uid in uids }
+        if (isEnd) player.pauseImmediately()
+        queue.applyEdit(uids.fold(s) { state, uid -> state.removeByUid(uid) })
+    }
+
+    /** Removes those of [unknown] (entries the library does not list) that are hidden; a missing file keeps its place. */
+    private suspend fun dropHidden(unknown: List<QueueEntry>) {
+        if (unknown.isEmpty() || mirroring) return // a Jam guest's queue is the host's
+        val paths = unknown.mapNotNull { e -> library.getSong(e.songId)?.let { e.uid to it.filePath } }
+        val hidden = settingsRepo.hiddenSongPaths.first() // read last: the song may just have been unhidden
+        val uids = paths.filter { it.second in hidden }.mapTo(LinkedHashSet()) { it.first }
+        if (uids.isNotEmpty() && !mirroring) removeFromQueue(uids)
     }
 
     /** [remember]: the user's choice, for the next start too. */

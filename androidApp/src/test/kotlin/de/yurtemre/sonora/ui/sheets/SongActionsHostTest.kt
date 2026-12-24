@@ -21,11 +21,14 @@ import de.yurtemre.sonora.playback.api.PlaybackConnection
 import de.yurtemre.sonora.playback.api.QueueItemUi
 import de.yurtemre.sonora.playback.api.QueueUiState
 import de.yurtemre.sonora.shared.model.Song
+import de.yurtemre.sonora.shared.settings.SettingsRepository
 import de.yurtemre.sonora.testing.FakePlayback
 import de.yurtemre.sonora.testing.startTestKoin
 import de.yurtemre.sonora.testing.testSong
 import de.yurtemre.sonora.ui.theme.SonoraTheme
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -34,6 +37,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.koin.core.context.stopKoin
+import org.koin.java.KoinJavaComponent.get
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
@@ -51,9 +55,11 @@ class SongActionsHostTest {
     private val song = testSong(1, "Tune").copy(filePath = file.path)
 
     /** A queue that really changes, so the entries of a deleted song can be followed. */
-    private class QueuePlayback(private val base: FakePlayback) : PlaybackConnection by base {
-        override fun removeFromQueue(entryUid: Long) =
+    private class QueuePlayback(private val base: FakePlayback, private val onRemove: () -> Unit = {}) : PlaybackConnection by base {
+        override fun removeFromQueue(entryUid: Long) {
+            onRemove()
             base.queue.update { q -> q.copy(items = q.items.filterNot { it.entryUid == entryUid }) }
+        }
         override fun insertQueueItem(songId: Long, logicalIndex: Int) { inserted += songId to logicalIndex }
         val inserted = mutableListOf<Pair<Long, Int>>()
         val uids get() = base.queue.value.items.map { it.entryUid }
@@ -136,6 +142,26 @@ class SongActionsHostTest {
         compose.onNodeWithText(app.getString(R.string.fileops_undo)).performClick()
         waitFor(app.getString(R.string.fileops_trash_restored))
         assertEquals(listOf(1L to 0, 1L to 2), playback.inserted)
+    }
+
+    /** The song leaves the queue before the library forgets it, or Now Playing would close while it plays on. */
+    @Test fun hidingTakesTheSongOutOfTheQueueAndUndoPutsItBack() {
+        val other = testSong(2, "Other")
+        val base = FakePlayback(current = song)
+        base.queue.value = QueueUiState(listOf(QueueItemUi(10, song), QueueItemUi(11, other), QueueItemUi(12, song)), 0)
+        val hidden = { runBlocking { get<SettingsRepository>(SettingsRepository::class.java).hiddenSongPaths.first() } }
+        val hiddenAtRemoval = mutableListOf<Set<String>>()
+        val playback = QueuePlayback(base) { hiddenAtRemoval += hidden() }
+        show(access = false, playback = playback, songs = listOf(song, other))
+        compose.onNodeWithText(app.getString(R.string.hide_song_action)).performScrollTo().performClick()
+        waitFor(app.getString(R.string.hide_song_undo))
+        assertEquals(listOf(11L), playback.uids)
+        assertEquals(listOf(emptySet<String>(), emptySet()), hiddenAtRemoval)
+        assertEquals(setOf(song.filePath), hidden())
+        compose.onNodeWithText(app.getString(R.string.hide_song_undo)).performClick()
+        compose.waitUntil(5_000) { playback.inserted.size == 2 }
+        assertEquals(listOf(1L to 0, 1L to 2), playback.inserted)
+        assertEquals(emptySet<String>(), hidden())
     }
 
     @Test fun withoutFileAccessDeleteExplainsAndChangesNothing() {

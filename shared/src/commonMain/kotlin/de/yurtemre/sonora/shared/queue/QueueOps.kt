@@ -2,6 +2,7 @@ package de.yurtemre.sonora.shared.queue
 
 import de.yurtemre.sonora.shared.model.QueueEntry
 import de.yurtemre.sonora.shared.model.QueueState
+import de.yurtemre.sonora.shared.model.RepeatMode
 
 /**
  * PLAY-02: replace the queue with [songIds], starting at the first occurrence of [startSongId] (else 0).
@@ -51,7 +52,8 @@ fun QueueState.add(songIds: List<Long>): QueueState {
 
 /**
  * PLAY-06 / FIX D-03: remove exactly the entry with [uid] (duplicates of the same song stay).
- * Removing the current entry keeps the index (the following item becomes current), clamped to the end.
+ * Removing the current entry keeps the index (the following item becomes current). After the last one that is the first
+ * with repeat all, else the one before.
  */
 fun QueueState.removeByUid(uid: Long): QueueState {
     val idx = entries.indexOfFirst { it.uid == uid }
@@ -60,7 +62,8 @@ fun QueueState.removeByUid(uid: Long): QueueState {
     val newIndex = when {
         newEntries.isEmpty() -> -1
         idx < currentIndex -> currentIndex - 1
-        else -> currentIndex.coerceAtMost(newEntries.lastIndex)
+        currentIndex > newEntries.lastIndex -> if (repeat == RepeatMode.All) 0 else newEntries.lastIndex
+        else -> currentIndex
     }
     return copy(entries = newEntries, original = original.filterNot { it.uid == uid }, currentIndex = newIndex)
 }
