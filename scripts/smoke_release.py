@@ -128,6 +128,9 @@ def run(apk):
         wait("the songs on the storage", lambda: copied(songs), 120)
     shell("content call --uri content://media --method scan_volume --arg external_primary")
 
+    # Offline: the result must not hang on other servers, and the offer to update would cover the library.
+    shell("cmd connectivity airplane-mode enable")
+    shell("svc wifi disable; svc data disable")
     adb("install", "-r", "-g", apk)  # -g: the permission dialogs are Android's, not ours
     start()
     tap("Next", 120)  # welcome
