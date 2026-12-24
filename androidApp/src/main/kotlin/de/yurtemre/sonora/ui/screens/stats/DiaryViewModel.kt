@@ -124,8 +124,9 @@ class DiaryViewModel(
                 loaded = true, today = b.today, year = b.year, firstYear = b.firstYear, grid = b.grid, streaks = b.streaks,
                 selected = b.selected,
                 dayPlays = b.dayEvents.map { DiaryPlayUi(it.id, it.startedAtMs, it.playedMs, PlayEndReason.fromCode(it.reason), byId[it.songId]) },
-                onThisDay = b.onThisDay.map { (d, events) ->
-                    OnThisDayUi(d, events.size, ListeningDiary.topSongs(events, 3).map { DiaryTopSong(byId[it.songId], it.plays) })
+                onThisDay = b.onThisDay.mapNotNull { (d, events) ->
+                    val plays = ListeningDiary.plays(events) { byId[it]?.durationMs }.ifEmpty { return@mapNotNull null }
+                    OnThisDayUi(d, plays.size, ListeningDiary.topSongs(plays, 3).map { DiaryTopSong(byId[it.songId], it.plays) })
                 },
                 retentionMonths = b.retentionMonths, earliestMs = b.earliestMs, hasAnyPlays = b.hasAny,
             )

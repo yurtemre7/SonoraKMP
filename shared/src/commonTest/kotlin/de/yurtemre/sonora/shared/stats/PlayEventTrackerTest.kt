@@ -77,7 +77,7 @@ class PlayEventTrackerTest {
         play(1, 10_000)
         tracker.onSeek(10_000, 120_000)
         assertEquals(0, ends().size)
-        tracker.onItemStarted(2, 180_000, null, 0, previousEndedNaturally = true)
+        play(2, 5_000, previousEndedNaturally = true)
         tracker.onItemStarted(3, 180_000, null, 0)
         assertEquals(listOf(1L, 2L), ends().map { it.songId })
     }
@@ -118,5 +118,83 @@ class PlayEventTrackerTest {
         for (day in listOf("2027-01-01T12:00:00Z", "2027-01-20T12:00:00Z", "2027-12-31T14:59:59Z")) {
             assertEquals(startOf2026, PlayEventRetention.cutoffMs(Instant.parse(day).toEpochMilliseconds(), 12, tokyo), day)
         }
+    }
+
+    private fun soFar() = events.filterIsInstance<StatsEvent.RecordPlaySoFar>()
+
+    @Test fun pausingKeepsWhatWasHeardSoFar() {
+        play(1, 160_000)
+        now += 2_000
+        tracker.onPlayingChanged(false, 162_000)
+        val e = soFar().last()
+        assertEquals(listOf(1L, 1_000L, 163_000L, 162_000L, 162_000L), listOf(e.songId, e.startedAtMs, e.endedAtMs, e.playedMs, e.endPositionMs))
+        assertEquals(0, ends().size)
+    }
+
+    @Test fun milestonesKeepThePlayWithoutAPause() {
+        play(1, 30_000)
+        assertEquals(listOf(30_000L), soFar().map { it.playedMs })
+        tracker.onTimerFired(144_000)
+        assertEquals(listOf(30_000L, 144_000L), soFar().map { it.playedMs })
+    }
+
+    @Test fun closingThePlayerEndsThePlay() {
+        play(1, 100_000)
+        tracker.onReleased(101_000)
+        tracker.onReleased(101_000)
+        val e = ends().single()
+        assertEquals(PlayEndReason.Seeked, e.reason)
+        assertEquals(101_000L, e.playedMs)
+        assertEquals(1_000L, e.startedAtMs, "the same play as the one kept so far")
+    }
+
+    @Test fun aRestoredSongNeverPlayedLeavesNoTrace() {
+        tracker.pauseRecording()
+        tracker.onItemStarted(1, 180_000, null, 90_000)
+        tracker.resumeRecording()
+        tracker.onItemStarted(2, 180_000, null, 0)
+        tracker.onReleased(0)
+        assertEquals(emptyList(), events)
+    }
+
+    @Test fun aRestoredSongStartsWhenItIsPlayed() {
+        tracker.onItemStarted(1, 180_000, null, 90_000)
+        now = 500_000
+        tracker.onPlayingChanged(true, 90_000)
+        tracker.onReleased(120_000)
+        assertEquals(500_000L, ends().single().startedAtMs)
+    }
+
+    @Test fun replayingAfterTheQueueEndedIsAPlayOfItsOwn() {
+        play(1, 180_000)
+        tracker.onPlaybackEnded()
+        tracker.onPlayingChanged(false, 180_000)
+        now = 900_000
+        tracker.onSeek(180_000, 0)
+        tracker.onPlayingChanged(true, 0)
+        now += 180_000
+        tracker.onTimerFired(180_000)
+        tracker.onPlaybackEnded()
+        assertEquals(listOf(1_000L to 180_000L, 900_000L to 180_000L), ends().map { it.startedAtMs to it.playedMs })
+        assertEquals(2, events.count { it is StatsEvent.RecordComplete })
+    }
+
+    @Test fun seekingBackFromTheEndCountsOnlyWhatIsHeardAgain() {
+        play(1, 180_000)
+        tracker.onPlaybackEnded()
+        tracker.onSeek(180_000, 170_000)
+        tracker.onPlayingChanged(true, 170_000)
+        tracker.onTimerFired(180_000)
+        tracker.onPlaybackEnded()
+        assertEquals(listOf(180_000L, 10_000L), ends().map { it.playedMs })
+        assertEquals(1, events.count { it is StatsEvent.RecordComplete })
+    }
+
+    @Test fun goingBackToTheStartKeepsTheTimeHeardBefore() {
+        play(1, 100_000)
+        tracker.onSeek(100_000, 0)
+        tracker.onTimerFired(20_000)
+        tracker.onReleased(20_000)
+        assertEquals(120_000L, ends().single().playedMs)
     }
 }

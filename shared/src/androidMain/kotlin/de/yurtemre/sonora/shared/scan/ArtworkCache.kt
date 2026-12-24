@@ -36,6 +36,9 @@ class ArtworkCache(private val context: Context) {
     /** Cached path (possibly of an older generation, still served), or null (unknown or known to have no art). */
     fun cachedPath(albumId: Long): String? = store.cachedPath(albumId)
 
+    /** True for a stored thumbnail path that is no longer there: Android empties caches when space runs out. */
+    fun isLost(path: String): Boolean = File(path).let { it.parentFile == dir && !it.isFile }
+
     /** A song of the album whose own file serves as source. */
     data class Source(val filePath: String, val songId: Long)
 

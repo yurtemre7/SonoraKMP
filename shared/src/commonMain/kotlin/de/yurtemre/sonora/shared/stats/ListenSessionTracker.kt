@@ -13,10 +13,14 @@ sealed interface StatsEvent {
     data class RecordComplete(val songId: Long, val atMs: Long, val playlistId: String?) : StatsEvent
     /** [positionMs] is where the track was left. */
     data class RecordSkip(val songId: Long, val positionMs: Long = 0) : StatsEvent
-    /** One per track end (play_events row). [playedMs] = listened media time, [endPositionMs] = where it ended. */
+    /** One per track end (play_events row), if any of it was heard. [playedMs] = listened media time, [endPositionMs] = where it ended. */
     data class RecordPlayEnd(
         val songId: Long, val startedAtMs: Long, val endedAtMs: Long,
         val playedMs: Long, val endPositionMs: Long, val reason: PlayEndReason,
+    ) : StatsEvent
+    /** What the track in progress has come to; the same play as the [RecordPlayEnd] with this [startedAtMs]. */
+    data class RecordPlaySoFar(
+        val songId: Long, val startedAtMs: Long, val endedAtMs: Long, val playedMs: Long, val endPositionMs: Long,
     ) : StatsEvent
     data class RecordRestart(val songId: Long) : StatsEvent
     data object RecordShuffleSession : StatsEvent
@@ -60,6 +64,10 @@ class ListenSessionTracker(
     private var skipPending = false
     /** True from [onItemStarted] until the track's end event was emitted. */
     private var open = false
+    /** Media time listened since [onItemStarted]; unlike [listened] it goes on when the track is started over. */
+    private var heard = 0L
+    /** The track was not played yet: it starts when playback does, which can be days after it was restored. */
+    private var startPending = false
 
     /** Nesting counter: while > 0 nothing is emitted (restore). */
     fun pauseRecording() { pauseDepth++ }
@@ -71,14 +79,22 @@ class ListenSessionTracker(
         songId: Long?, durationMs: Long, playlistId: String?, positionMs: Long = 0, previousEndedNaturally: Boolean = false,
     ) {
         endTrack(if (previousEndedNaturally) PlayEndReason.Completed else null)
-        this.songId = songId; open = songId != null; startedAtMs = clock.nowMs(); this.durationMs = durationMs; this.playlistId = playlistId
-        this.positionMs = positionMs; resetSession(); rearm()
+        this.songId = songId; this.durationMs = durationMs; this.playlistId = playlistId
+        this.positionMs = positionMs; resetSession(); openTrack(); rearm()
     }
+
+    private fun openTrack() { open = songId != null; heard = 0; startPending = true; startedAtMs = clock.nowMs() }
 
     /** The library gave songs other ids: the track in progress is counted for the same song as before. */
     fun onSongIdsChanged(changes: Map<Long, Long>) { songId = songId?.let { changes[it] ?: it } }
 
-    fun onPlayingChanged(playing: Boolean, positionMs: Long) { advance(positionMs); this.playing = playing; check() }
+    fun onPlayingChanged(playing: Boolean, positionMs: Long) {
+        advance(positionMs)
+        if (playing && startPending) { startPending = false; startedAtMs = clock.nowMs() }
+        this.playing = playing
+        if (!playing) recordSoFar()
+        check()
+    }
 
     fun onSpeedChanged(speed: Float, positionMs: Long) { advance(positionMs); this.speed = speed; check() }
 
@@ -86,6 +102,7 @@ class ListenSessionTracker(
     fun onSeek(fromMs: Long, toMs: Long) {
         if (toMs < RESTART_MS && fromMs > RESTART_MS) record { StatsEvent.RecordRestart(it) }
         advance(fromMs)
+        if (!open) { resetSession(); openTrack() } // played again after the queue ended
         positionMs = toMs // the jump itself is not listened time
         if (toMs < RESTART_MS) resetSession()
         check()
@@ -96,6 +113,9 @@ class ListenSessionTracker(
 
     /** The queue ran out: the current track completed and nothing follows. */
     fun onPlaybackEnded() = endTrack(PlayEndReason.Completed)
+
+    /** The player goes away at [positionMs]: the track in progress ends here. */
+    fun onReleased(positionMs: Long) { advance(positionMs); endTrack(null) }
 
     /** UI "next": skip unless on the last queue item. [positionMs] is where the track is left. */
     fun onSkipNext(isLastItem: Boolean, positionMs: Long = this.positionMs) {
@@ -116,21 +136,26 @@ class ListenSessionTracker(
     val listenedMs: Long get() = listened
 
     private fun advance(toMs: Long) {
-        if (playing && toMs > positionMs) listened += toMs - positionMs
+        if (playing && toMs > positionMs) { listened += toMs - positionMs; heard += toMs - positionMs }
         positionMs = toMs
     }
 
-    /** Emits the play_events row for the open track. [forced] null = the skip flag decides, else seeked. */
+    /** Emits the play_events row for the open track, none if it was never heard. [forced] null = the skip flag decides, else seeked. */
     private fun endTrack(forced: PlayEndReason?) {
         val id = songId
         if (open && id != null) {
             val reason = forced ?: if (skipPending) PlayEndReason.Skipped else PlayEndReason.Seeked
             val end = if (reason == PlayEndReason.Completed && durationMs > 0) durationMs else positionMs
-            if (pauseDepth == 0) {
-                emit(StatsEvent.RecordPlayEnd(id, startedAtMs, clock.nowMs(), listened, end, reason))
+            if (pauseDepth == 0 && heard > 0) {
+                emit(StatsEvent.RecordPlayEnd(id, startedAtMs, clock.nowMs(), heard, end, reason))
             }
         }
         open = false; skipPending = false
+    }
+
+    /** The app can be closed for good while paused or in the middle of a song: keeps the play before it has ended. */
+    private fun recordSoFar() {
+        if (open && heard > 0) record { StatsEvent.RecordPlaySoFar(it, startedAtMs, clock.nowMs(), heard, positionMs) }
     }
 
     private fun resetSession() { recentDone = false; completeDone = false; listened = 0 }
@@ -146,10 +171,10 @@ class ListenSessionTracker(
             val reached = listened + TOLERANCE_MS
             val now = clock.nowMs()
             if (!recentDone && reached >= recentMilestone(durationMs)) {
-                recentDone = true; record { StatsEvent.RecordRecent(it, now) }
+                recentDone = true; record { StatsEvent.RecordRecent(it, now) }; recordSoFar()
             }
             if (!completeDone && reached >= completeMilestone(durationMs)) {
-                completeDone = true; record { StatsEvent.RecordComplete(it, now, playlistId) }
+                completeDone = true; record { StatsEvent.RecordComplete(it, now, playlistId) }; recordSoFar()
             }
         }
         rearm()

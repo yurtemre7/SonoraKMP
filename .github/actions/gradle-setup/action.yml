@@ -9,6 +9,9 @@ inputs:
   name:
     description: "Cache name. Jobs that save on main need distinct names so they never race for one key."
     default: build
+  gradle-action:
+    description: "Run gradle/actions/setup-gradle. Jobs that hold the signing key pass \"false\": no third-party action there."
+    default: "true"
 
 outputs:
   cache-hit:
@@ -31,6 +34,7 @@ runs:
 
     # Only wires up Gradle and the job summary; caching is done below.
     - uses: gradle/actions/setup-gradle@v6
+      if: inputs.gradle-action == 'true'
       with:
         cache-disabled: true
 

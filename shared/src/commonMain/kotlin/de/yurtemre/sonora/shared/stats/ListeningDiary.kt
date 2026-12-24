@@ -97,6 +97,16 @@ object ListeningDiary {
             runCatching { LocalDate(y, date.month, date.day) }.getOrNull()
         }
 
+    /**
+     * The [events] that count as a play, by the rule Statistics counts with: 80 % of the song heard. The rest are songs
+     * skipped or left early. A track that ran to its end says itself how long it was; for the others [durationMsOf] is
+     * asked (null, a song no longer in the library, is not counted).
+     */
+    fun plays(events: List<PlayEventRecord>, durationMsOf: (songId: Long) -> Long?): List<PlayEventRecord> = events.filter { e ->
+        val full = if (e.reason == PlayEndReason.Completed.code) e.endPositionMs else durationMsOf(e.songId) ?: 0
+        full > 0 && e.playedMs + ListenSessionTracker.TOLERANCE_MS >= ListenSessionTracker.completeMilestone(full)
+    }
+
     data class SongPlays(val songId: Long, val plays: Int)
 
     /** Songs by play count in [events] (ties: played earlier first), at most [n]. */

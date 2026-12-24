@@ -7,6 +7,7 @@ import de.yurtemre.sonora.shared.audio.ReplayGainMath
 import de.yurtemre.sonora.shared.audio.replaygain.ReplayGainReader
 import kotlin.math.abs
 import de.yurtemre.sonora.shared.db.ArtistImageEntity
+import de.yurtemre.sonora.shared.db.SongEntity
 import de.yurtemre.sonora.shared.db.SongPathRow
 import de.yurtemre.sonora.shared.db.SongRenumbering
 import de.yurtemre.sonora.shared.db.SonoraDatabase
@@ -48,6 +49,8 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.asSharedFlow
@@ -60,6 +63,7 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** LIB-04/08/21/22/23 library cache + sync orchestration (D-19, D-20, D-49). */
 class LibraryRepositoryImpl(
@@ -87,9 +91,28 @@ class LibraryRepositoryImpl(
     private var durationJob: Job? = null
     private var tagJob: Job? = null
 
+    /** Counts the changes that have to show at once (see [pacedRows]). */
+    private val urgentChanges = MutableStateFlow(0)
+    override fun showChangesNow() = urgentChanges.update { it + 1 }
+
+    /**
+     * LIB-33: every reload reads and regroups the whole library, and the background passes write hundreds of small
+     * batches. So after each reload the next one waits, longer the larger the library is, unless [showChangesNow] says
+     * that somebody is looking for a change. Room keeps one pending change meanwhile and reads the rows only when asked
+     * for the next list, so the last change always arrives.
+     */
+    private fun pacedRows(): Flow<List<SongEntity>> = flow {
+        var seen = urgentChanges.value
+        songDao.observeAll().collect { rows ->
+            emit(rows)
+            withTimeoutOrNull(reloadPauseMs(rows.size)) { urgentChanges.first { it != seen } }
+            seen = urgentChanges.value
+        }
+    }
+
     /** D1: one hot upstream (DB join + entity mapping on [Dispatchers.Default]) shared by every collector; replay = 1. */
     override val songs: SharedFlow<List<Song>> = combine(
-        songDao.observeAll(), db.favoritesDao().observeSongs(),
+        pacedRows(), db.favoritesDao().observeSongs(),
         db.cueTrackDao().observeAll(), settings.cueTracksVisible(),
         settings.hiddenSongPaths(),
     ) { rows, favs, cueRows, cueVisible, hiddenPaths ->
@@ -175,13 +198,29 @@ class LibraryRepositoryImpl(
         if (settings.lastSyncMs() == null) return null // the first scan is the user's
         val token = index.token(settings.scanFolder().first)
         if (token == null) return null
-        if (token == settings.syncedIndexToken()) {
-            // Nothing to scan. Songs from before the tag pass existed, or left over when it was cut short, get their turn now.
-            if (tagJob?.isActive != true) startTagPass()
+        if (token == settings.syncedIndexToken() && (enrichJob?.isActive == true || (settings.enrichmentDone() && !coversLost()))) {
+            resumePasses()
             return null
         }
+        // Also when the covers of the last scan were cut short or Android removed them: the scan checks that the folder is there first.
         scanAndStore(token) { song -> !index.isGone(song.filePath) }
     }
+
+    /**
+     * LIB-32: nothing to scan, but the app may have been closed before the passes of the last scan were through. Each
+     * takes up the songs it has not done yet. Once per start, because a file it can't read would come up every time;
+     * the tag pass tries those again.
+     */
+    private fun resumePasses() {
+        if (rgJob == null) startGainPass()
+        if (durationJob == null) startDurationPass()
+        if (tagJob?.isActive != true) startTagPass()
+        if (seedJob == null && enrichJob?.isActive != true) startSeedPass()
+    }
+
+    private suspend fun lostCovers(): List<String> =
+        withContext(Dispatchers.IO) { songDao.getArtworkPaths().filter(platform.isLostCover) }
+    private suspend fun coversLost() = lostCovers().isNotEmpty()
 
     /** [keep]: cached songs the scan did not see that stay anyway; null = a complete scan is authoritative. */
     private suspend fun scanAndStore(indexToken: String?, keep: ((Song) -> Boolean)?): SyncOutcome {
@@ -233,7 +272,9 @@ class LibraryRepositoryImpl(
                 }
                 now.moves(before.keys, before)
             }
+            showChangesNow()
             val duration = clock.nowMs() - start
+            settings.setEnrichmentDone(false) // before the token: closed from here on, the next start goes on with the covers
             settings.recordSync(clock.nowMs(), duration)
             indexToken?.let { settings.recordIndexToken(it) }
             finish(Stage.Scanning)
@@ -241,10 +282,8 @@ class LibraryRepositoryImpl(
             // A replacement joins the cancelled pass first, so that pass's cleanup can't clear the new pass's progress.
             // The wait is non-cancellable, so a pass cancelled before it started still holds the chain until its
             // predecessor has cleaned up.
-            val prevRg = rgJob?.also { it.cancel() }
-            rgJob = scope.launch(start = CoroutineStart.ATOMIC) { withContext(NonCancellable) { prevRg?.join() }; fillReplayGain() }
-            val prevDur = durationJob?.also { it.cancel() }
-            durationJob = scope.launch(start = CoroutineStart.ATOMIC) { withContext(NonCancellable) { prevDur?.join() }; fillDurations() }
+            startGainPass()
+            startDurationPass()
             startTagPass()
             indexCueSheets(uri, merged)
             startEnrichment(path, uri, merged)
@@ -252,6 +291,16 @@ class LibraryRepositoryImpl(
         } catch (c: CancellationException) { throw c } catch (t: Throwable) {
             SyncOutcome.Failed(t)
         }
+    }
+
+    private fun startGainPass() {
+        val prev = rgJob?.also { it.cancel() }
+        rgJob = scope.launch(start = CoroutineStart.ATOMIC) { withContext(NonCancellable) { prev?.join() }; fillReplayGain() }
+    }
+
+    private fun startDurationPass() {
+        val prev = durationJob?.also { it.cancel() }
+        durationJob = scope.launch(start = CoroutineStart.ATOMIC) { withContext(NonCancellable) { prev?.join() }; fillDurations() }
     }
 
     /**
@@ -306,15 +355,22 @@ class LibraryRepositoryImpl(
             withContext(NonCancellable) { prev?.join() }
             ensureActive() // a run cancelled while waiting never starts the scanner
             try {
+                settings.setEnrichmentDone(false) // the run before may have finished after this scan had said so
+                var coversThrough = true
                 // Each part is written (and so shown) the moment it is ready, not after the slowest one.
                 scanner.enrichIncremental(path, uri, songs, { stage, done, total -> report(stage, done, total) }) { part ->
                     applyPart(songs, part)
                     when (part) {
                         is EnrichmentPart.Artwork -> Unit // more batches may follow
-                        is EnrichmentPart.ArtworkFinished -> finish(Stage.Artwork)
+                        is EnrichmentPart.ArtworkFinished -> { coversThrough = part.complete; finish(Stage.Artwork) }
                         is EnrichmentPart.Lyrics -> finish(Stage.Lyrics)
                         is EnrichmentPart.ArtistImages -> finish(Stage.ArtistImages)
                     }
+                }
+                if (coversThrough) {
+                    // Still gone after a full pass: the song has no cover any more. Forget the path, or every start would look again.
+                    lostCovers().chunked(DB_CHUNK).forEach { songDao.clearArtwork(it) }
+                    settings.setEnrichmentDone(true)
                 }
             } catch (c: CancellationException) { throw c } catch (_: Throwable) {
             } finally {
@@ -358,7 +414,7 @@ class LibraryRepositoryImpl(
 
     /** LIB-08: fan-out 4; IO failure stays unscanned. Written in batches so progress survives cancellation. */
     suspend fun fillReplayGain() = withContext(Dispatchers.IO) {
-        val pending = songDao.getAll().filter { !it.rgScanned }.map { it.toModel() }
+        val pending = songDao.getUnscannedGain().map { it.toModel() }
         if (pending.isEmpty()) return@withContext
         report(Stage.ReplayGain, 0, pending.size)
         try {
@@ -384,13 +440,13 @@ class LibraryRepositoryImpl(
      * the verified flag while path, size and mtime are unchanged. Only differences over 1 s are written.
      */
     suspend fun fillDurations() = withContext(Dispatchers.IO) {
-        val pending = songDao.getAll().filter { !it.durationVerified && it.filePath.endsWith(".mp3", ignoreCase = true) }
+        val pending = songDao.getUnverifiedMp3s()
         if (pending.isEmpty()) return@withContext
         report(Stage.Durations, 0, pending.size)
         try { fillDurations(pending) } finally { finish(Stage.Durations) }
     }
 
-    private suspend fun fillDurations(pending: List<de.yurtemre.sonora.shared.db.SongEntity>) = coroutineScope {
+    private suspend fun fillDurations(pending: List<SongEntity>) = coroutineScope {
         val gate = Semaphore(2)
         // Batched writes: corrected lengths show up while the rest is still being measured.
         for (batch in pending.chunked(DURATION_BATCH)) {
@@ -470,7 +526,7 @@ class LibraryRepositoryImpl(
         seedJob = scope.launch {
             delay(seedStartDelayMs)
             val colorless = settings.colorlessPaths()
-            val todo = songDao.getAll().filter { it.seedColor == null && it.artworkPath != null && it.artworkPath !in colorless }
+            val todo = songDao.getWithoutSeedColor().filter { it.artworkPath !in colorless }
             val byArt = todo.groupBy { it.artworkPath!! }
             // song id → (colour, artwork it was computed from)
             val found = mutableMapOf<Long, Pair<Int, String>>(); val failed = mutableSetOf<String>()
@@ -519,6 +575,7 @@ class LibraryRepositoryImpl(
                 songDao.upsertAll(rows.map { it.copy(artworkPath = artworkBySongId[it.id]) })
             }
         }
+        showChangesNow()
     }
 
     override suspend fun updateTags(songId: Long, edit: TagEdit) {
@@ -530,9 +587,13 @@ class LibraryRepositoryImpl(
             album = e.album, albumArtist = e.albumArtist.ifEmpty { null },
             genre = e.genre.ifEmpty { null }, year = e.yearOrNull(), track = e.trackOrNull(), disc = e.discOrNull(),
         ) }
+        showChangesNow()
     }
 
-    override suspend fun updateSeedColor(songId: Long, seedColor: Int?) = songDao.updateSeedColor(songId, seedColor)
+    override suspend fun updateSeedColor(songId: Long, seedColor: Int?) {
+        songDao.updateSeedColor(songId, seedColor)
+        showChangesNow()
+    }
 
     override suspend fun updateReplayGain(songs: List<Song>) {
         if (songs.isEmpty()) return
@@ -549,6 +610,7 @@ class LibraryRepositoryImpl(
 
     override suspend fun clearAll() {
         songDao.clearAll(); db.artistImageDao().clearAll(); db.cueTrackDao().clearAll()
+        showChangesNow()
     }
 
     companion object {
@@ -556,8 +618,10 @@ class LibraryRepositoryImpl(
         private const val DB_CHUNK = 500
         private const val RG_BATCH = 200
         private const val DURATION_BATCH = 50
-        /** Every write regroups the whole library for the screens, so not too small. */
         private const val TAG_BATCH = 500
+        /** Half a second per 1,000 songs, at most 10 s: nothing to notice in a small library, a fraction of the work in a large one. */
+        private const val MAX_RELOAD_PAUSE_MS = 10_000L
+        private fun reloadPauseMs(songs: Int) = (songs / 2L).coerceAtMost(MAX_RELOAD_PAUSE_MS)
         private const val SEED_BATCH = 20
         const val REMINDER_MS = 30L * 24 * 60 * 60 * 1000
     }

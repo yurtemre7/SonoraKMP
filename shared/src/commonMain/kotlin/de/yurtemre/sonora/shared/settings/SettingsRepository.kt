@@ -244,6 +244,9 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
     }
     suspend fun syncedIndexToken(): String? = dataStore.data.first()[K.SYNCED_INDEX_TOKEN]
     suspend fun setSyncedIndexToken(v: String) = put { it[K.SYNCED_INDEX_TOKEN] = v }
+    /** LIB-32: the covers, lyrics marks and artist images of the last scan are through. */
+    suspend fun libraryEnriched(): Boolean = dataStore.data.first()[K.LIBRARY_ENRICHED] ?: false
+    suspend fun setLibraryEnriched(v: Boolean) = put { it[K.LIBRARY_ENRICHED] = v }
     suspend fun setPostponeSyncUntil(ms: Long) = put { it[K.POSTPONE_SYNC_UNTIL] = ms }
     suspend fun setOnboardingCompleted(v: Boolean) = put { it[K.ONBOARDING_COMPLETED] = v }
     suspend fun setAutoCheckUpdates(v: Boolean) = put { it[K.AUTO_CHECK_UPDATES] = v }

@@ -124,6 +124,7 @@ val sharedModule = module {
                 extractSeedColor = SeedColorExtractor()::extract,
                 backgroundArt = scanner.backgroundArt,
                 readDetails = { path -> TagReader.details(File(path)) },
+                isLostCover = scanner::isLostCover,
             ),
             clock = get(),
             scope = get(),
@@ -150,6 +151,7 @@ val sharedModule = module {
                 lyrics.remap(old, new)
                 hiddenLyrics.remap(old, new)
             }
+            get<LibraryRepository>().showChangesNow() // a tap on a moved song must find it at its new path
         }
     }
     single<RatingsRepository> { RatingsRepositoryImpl(get()) }

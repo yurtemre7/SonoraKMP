@@ -3,8 +3,8 @@
     <string name="notes_group">Liner notes</string>
     <string name="notes_add_here">Add note here</string>
     <string name="notes_add_at">Add at a time</string>
-    <string name="notes_hint_empty">Private notes pinned to a moment in this song. Play it to add one at the current position, or type a time. They stay on this device.</string>
-    <string name="notes_hint_private">Notes are private and stay on this device. They are not part of backups.</string>
+    <string name="notes_hint_empty">Private notes pinned to a moment in this song. Play it to add one at the current position, or type a time. They leave this device only in backups you export and with Device sync.</string>
+    <string name="notes_hint_private">Notes are private. They leave this device only in backups you export and with Device sync.</string>
     <string name="notes_dialog_new">New liner note</string>
     <string name="notes_dialog_edit">Edit liner note</string>
     <string name="notes_field_time">Time (m:ss)</string>

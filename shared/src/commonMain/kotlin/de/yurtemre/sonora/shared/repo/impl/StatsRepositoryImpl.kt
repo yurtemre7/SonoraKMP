@@ -97,8 +97,8 @@ class StatsRepositoryImpl(
 
     override suspend fun recordPlayEvent(
         songId: Long, startedAtMs: Long, endedAtMs: Long, playedMs: Long, endPositionMs: Long, reason: PlayEndReason,
-    ) {
-        if (paused) return
+    ) = tx {
+        if (playEvents.update(startedAtMs, endedAtMs, playedMs, endPositionMs, reason.code) > 0) return@tx
         playEvents.insert(PlayEventEntity(
             songId = songId, startedAtMs = startedAtMs, endedAtMs = endedAtMs,
             playedMs = playedMs, endPositionMs = endPositionMs, reason = reason.code,

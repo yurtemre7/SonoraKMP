@@ -15,6 +15,12 @@ import de.yurtemre.sonora.ui.format.withAppLocale
  */
 @OptIn(UnstableApi::class)
 object NotificationButtons {
+    /** Every command a button can have; the service runs no other one for a notification ([isAllowedStart]). */
+    val COMMANDS = setOf(
+        SessionCommands.SLEEP_EXTEND, SessionCommands.SLEEP_STOP, SessionCommands.CLOSE_PLAYER,
+        SessionCommands.TOGGLE_FAVORITE, SessionCommands.CYCLE_REPEAT, SessionCommands.TOGGLE_SHUFFLE,
+    )
+
     fun build(
         baseContext: Context,
         timerActive: Boolean,

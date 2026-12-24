@@ -21,6 +21,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
 import de.yurtemre.sonora.ui.format.withAppLocale
 import androidx.annotation.OptIn
+import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
@@ -74,6 +75,7 @@ import de.yurtemre.sonora.shared.queue.move
 import de.yurtemre.sonora.shared.queue.playNext
 import de.yurtemre.sonora.shared.queue.quickShuffle
 import de.yurtemre.sonora.shared.queue.removeByUid
+import de.yurtemre.sonora.shared.queue.restored
 import de.yurtemre.sonora.shared.queue.SmartShuffle
 import de.yurtemre.sonora.shared.queue.skipTo
 import de.yurtemre.sonora.shared.queue.toggleShuffle
@@ -97,8 +99,11 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
@@ -247,8 +252,16 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
                 before = now
             }
         }
+        // LIB-23: edited tags, moved files and new loudness values reach the loaded queue. The short wait lets a scan
+        // that gave songs other ids say so first (`renumbered` below), and joins the changes of a longer pass.
+        scope.launch {
+            songIndex.filterNotNull().collectLatest { index ->
+                delay(LIBRARY_SETTLE_MS)
+                withContext(NonCancellable) { queue.onLibraryChanged(index) } // half an update would never be completed
+            }
+        }
         queue.gains = AudioChain.shared.gains
-        recorder = ListenStatsRecorder(player, stats, scope, songIdOf = { item ->
+        recorder = ListenStatsRecorder(player, stats, scope, persistScope, songIdOf = { item ->
             item.mediaId.removePrefix(QueueController.ID_PREFIX).toLongOrNull()
                 ?.let { uid -> queue.state.value.entries.firstOrNull { it.uid == uid }?.songId }
                 ?.takeIf { jamFetched[it] == null } // gone after the Jam: nothing the stats could name later
@@ -446,7 +459,7 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
             session?.let(::addSession)
             scope.launch { quickStart(start, intent, startId) }
         }
-        return super.onStartCommand(intent, flags, startId)
+        return super.onStartCommand(if (isAllowedStart(intent)) intent else Intent(), flags, startId)
     }
 
     /**
@@ -565,15 +578,13 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
     private fun refreshExternalCommands() {
         val s = session ?: return
         s.connectedControllers.filter(::isExternal).forEach { c ->
-            s.setAvailableCommands(c, sessionCommandsFor(c), externalPlayerCommands(MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS, mirroring))
+            s.setAvailableCommands(c, sessionCommandsFor(c), externalPlayerCommands(controllerPlayerCommands(c.isTrusted), mirroring))
         }
     }
 
     private fun sessionCommandsFor(controller: MediaSession.ControllerInfo): SessionCommands {
-        // Own app, system UI (notification and lock screen buttons) and Auto; other apps get playback commands only.
-        val trusted = controller.packageName == packageName || controller.isTrusted
         val cmds = MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon()
-        if (trusted) C.ALL.forEach { cmds.add(C.command(it)) } // untrusted apps keep the default playback commands only
+        if (controller.isTrusted) C.ALL.forEach { cmds.add(C.command(it)) } // see controllerPlayerCommands for who that is
         return cmds.build()
     }
 
@@ -581,13 +592,22 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
 
     private val callback = object : MediaLibrarySession.Callback {
         override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
-            val builder = MediaSession.ConnectionResult.AcceptedResultBuilder(session)
+            val commands = controllerPlayerCommands(controller.isTrusted)
+            return MediaSession.ConnectionResult.AcceptedResultBuilder(session, controller)
                 .setAvailableSessionCommands(sessionCommandsFor(controller))
-            if (mirroring && isExternal(controller)) {
-                builder.setAvailablePlayerCommands(externalPlayerCommands(MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS, true))
-            }
-            return builder.build()
+                .setAvailablePlayerCommands(externalPlayerCommands(commands, mirroring && isExternal(controller)))
+                .build()
         }
+
+        /**
+         * No controller brings its own songs, trusted or not: the app sends library ids ([C.SET_QUEUE]), and Media3
+         * would load any address it is given, from the internet or from storage (D-141).
+         */
+        override fun onAddMediaItems(
+            mediaSession: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            mediaItems: List<MediaItem>,
+        ): ListenableFuture<List<MediaItem>> = Futures.immediateFailedFuture(UnsupportedOperationException("library songs only"))
 
         override fun onPlayerCommandRequest(session: MediaSession, controller: MediaSession.ControllerInfo, playerCommand: Int): Int =
             when (jamExternalCommand(playerCommand, mirroring, isExternal(controller))) {
@@ -674,7 +694,7 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
             C.SET_QUEUE -> {
                 val ids = a.getLongArray(C.ARG_IDS)?.toList().orEmpty()
                 val playlist = a.getString(C.ARG_PLAYLIST)
-                playNewQueue(ids, a.getLong(C.ARG_START_SONG, -1L).takeIf { it >= 0 }, playlist, a.getBoolean(C.ARG_SHUFFLE))
+                playNewQueue(ids, if (a.containsKey(C.ARG_START_SONG)) a.getLong(C.ARG_START_SONG) else null, playlist, a.getBoolean(C.ARG_SHUFFLE))
             }
             C.RESTORE_QUEUE -> C.decodeQueue(a.getString(C.ARG_QUEUE_JSON))?.let {
                 userLoaded = true
@@ -970,6 +990,8 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
             originalQueueIds = s.original.map { it.songId },
             positionMs = exo.currentPosition,
             isShuffled = s.isShuffled,
+            currentIndex = s.currentIndex,
+            playlistContext = s.playlistContext,
         )
     }
 
@@ -981,19 +1003,7 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
             val saved = persistence.loadForRestore() ?: return
             val known = library.songs.first().mapTo(HashSet()) { it.id }
             if (saved.songId !in known || userLoaded) return
-            val ids = saved.queueIds.filter { it in known }.ifEmpty { listOf(saved.songId) }
-            val orig = saved.originalQueueIds.filter { it in known }.ifEmpty { ids }
-            val base = QueueState(repeat = settingsRepo.settings.first().repeatMode).load(orig, saved.songId)
-            var next = base.nextUid
-            val state = if (saved.isShuffled) {
-                val pool = HashMap<Long, ArrayDeque<QueueEntry>>()
-                base.original.forEach { pool.getOrPut(it.songId) { ArrayDeque() }.addLast(it) }
-                val entries = ids.map { id -> pool[id]?.removeFirstOrNull() ?: QueueEntry(next++, id) }
-                base.copy(
-                    entries = entries, isShuffled = true, nextUid = next,
-                    currentIndex = entries.indexOfFirst { it.songId == saved.songId }.coerceAtLeast(0),
-                )
-            } else base
+            val state = QueueState(repeat = settingsRepo.settings.first().repeatMode).restored(saved, known)
             queue.setQueue(state, saved.positionMs, playWhenReady = false).join()
         } finally {
             recorder.resumeRecording()
@@ -1003,6 +1013,7 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
     companion object {
         const val CHANNEL_ID = "playback"
         const val SLEEP_EXTEND_SEC = 60L
+        private const val LIBRARY_SETTLE_MS = 500L
         private const val TAG = "SonoraPlayback"
         /** Single-threaded process-lifetime I/O scope so final writes outlive service teardown and stay FIFO-ordered. */
         private val persistScope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))

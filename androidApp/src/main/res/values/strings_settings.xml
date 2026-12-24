@@ -184,7 +184,7 @@
 
     <!-- Privacy (SET-05) -->
     <string name="settings_privacy_data_title">Your data stays on your phone</string>
-    <string name="settings_privacy_data_body">SonoraKMP has no account, no analytics and no ads. Your library, playlists, favorites and listening stats never leave your device, unless you copy them to another phone with Device sync. The only internet request checks GitHub for new versions.</string>
+    <string name="settings_privacy_data_body">SonoraKMP has no account, no analytics and no ads. Your library, playlists, favorites and listening stats stay on this device unless you export a backup, copy them with Device sync or share music in a Jam. The only internet request that is on by default checks GitHub for new versions. Online features are off until you turn them on, and each one says what it sends.</string>
     <string name="settings_section_permissions">Permissions, explained</string>
     <string name="settings_perm_audio_title">Music and audio</string>
     <string name="settings_perm_audio_body">Reads the audio files in the folder you chose, plus cover images such as cover.jpg stored next to them. SonoraKMP does not ask for access to your photos or videos.</string>
@@ -193,7 +193,7 @@
     <string name="settings_perm_wake_title">Keep awake</string>
     <string name="settings_perm_wake_body">Stops the device from sleeping in the middle of a song.</string>
     <string name="settings_perm_internet_title">Internet</string>
-    <string name="settings_perm_internet_body">Used to fetch release information and the changelog from GitHub, by Device sync and Jam to connect directly to your other phone on the same Wi-Fi. Your music and data are never uploaded to the internet.</string>
+    <string name="settings_perm_internet_body">Used to fetch release information and the changelog from GitHub, and by Device sync and Jam to connect directly to other phones on the same Wi-Fi. If you turn on Online features, song, artist and album names are sent to the services listed there. Your music files are never uploaded to the internet.</string>
     <string name="settings_perm_install_title">Install updates</string>
     <string name="settings_perm_install_body">Lets SonoraKMP hand a downloaded update to the Android installer. Nothing is installed without your confirmation.</string>
     <string name="settings_privacy_delete_title">Delete everything</string>

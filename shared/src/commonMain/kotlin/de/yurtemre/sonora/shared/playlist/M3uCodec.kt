@@ -1,6 +1,7 @@
 package de.yurtemre.sonora.shared.playlist
 
 import de.yurtemre.sonora.shared.model.Song
+import de.yurtemre.sonora.shared.text.composed
 
 /** M3U export/import helpers (LIB-18, LIB-19, audit/data §4.3–4.4). */
 object M3uCodec {
@@ -66,28 +67,30 @@ object M3uCodec {
      * Exact path → else the song whose path ends with the longest matching folder tail of the entry (folders
      * disambiguate equal file names, including for absolute paths written on another device or OS) → else
      * case-insensitive equal (URL-decoded) file name, first in library order. Duplicates kept.
+     * Letters written with separate marks (macOS) equal the composed ones.
      */
     fun match(paths: List<String>, library: List<Song>): List<Song> {
         val byPath = HashMap<String, Song>()
         val byName = HashMap<String, Song>()
         val allByName = HashMap<String, MutableList<Song>>()
         for (s in library) {
-            byPath.getOrPut(s.filePath) { s }
-            val name = fileName(s.filePath).lowercase()
+            byPath.getOrPut(composed(s.filePath)) { s }
+            val name = composed(fileName(s.filePath)).lowercase()
             byName.getOrPut(name) { s }
             allByName.getOrPut(name) { ArrayList() } += s
         }
-        return paths.mapNotNull { p ->
+        return paths.mapNotNull { entry ->
+            val p = composed(entry)
             byPath[p] ?: byFolderTail(p, allByName)
-                ?: byName[percentDecode(fileName(p)).lowercase()] ?: byName[fileName(p).lowercase()]
+                ?: byName[composed(percentDecode(fileName(p))).lowercase()] ?: byName[fileName(p).lowercase()]
         }
     }
 
     private fun byFolderTail(entry: String, allByName: Map<String, List<Song>>): Song? {
-        val tail = relativeTail(percentDecode(entry)).map { it.lowercase() }
+        val tail = relativeTail(composed(percentDecode(entry))).map { it.lowercase() }
         if (tail.size < 2) return null
         val candidates = allByName[tail.last()] ?: return null
-        val normalizedPaths = candidates.map { it.filePath.replace('\\', '/').lowercase() }
+        val normalizedPaths = candidates.map { composed(it.filePath).replace('\\', '/').lowercase() }
         // Longest tail first, so a foreign absolute path (another device or OS) still matches on as many
         // trailing folders as the local library shares with it; at least folder + file name must match.
         for (start in 0..tail.size - 2) {
