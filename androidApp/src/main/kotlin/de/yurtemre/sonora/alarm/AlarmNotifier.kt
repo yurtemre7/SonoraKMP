@@ -37,6 +37,8 @@ class AlarmNotifier(private val context: Context) {
             .setAutoCancel(false)
             .setOnlyAlertOnce(true)
             .setContentIntent(screen)
+            // From Android 14 on it can be swiped away while the alarm rings on: then it comes back.
+            .setDeleteIntent(receiverPi(AlarmReceiver.ACTION_SWIPED_AWAY, REQUEST_SWIPED_AWAY, alarm.id))
             .addAction(0, localized.getString(R.string.alarm_action_snooze), receiverPi(AlarmService.ACTION_SNOOZE, REQUEST_SNOOZE, alarm.id))
             .addAction(0, localized.getString(R.string.alarm_action_dismiss), receiverPi(AlarmService.ACTION_DISMISS, REQUEST_DISMISS, alarm.id))
         if (AlarmPermissions.fullScreenAllowed(context)) builder.setFullScreenIntent(screen, true)
@@ -89,5 +91,6 @@ class AlarmNotifier(private val context: Context) {
         private const val REQUEST_SCREEN = 7201
         private const val REQUEST_SNOOZE = 7202
         private const val REQUEST_DISMISS = 7203
+        private const val REQUEST_SWIPED_AWAY = 7204
     }
 }

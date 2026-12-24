@@ -24,6 +24,13 @@ All notable changes to SonoraKMP. Generated from Conventional Commits.
 
 ### Fixes
 
+- **playback:** Tapping a track of an album that is one file with a CUE sheet plays that track, not the first one
+- **playback:** A queue you sorted by hand keeps its order when you open the app again
+- **playback:** After you edit a title, artist or cover, the notification, lock screen and widget show it at once, and songs you moved still play when their turn comes in the queue
+- **playback:** With *Pause for notifications* on, music pauses for calls again when you started it after a queue had ended
+- **alarm:** You can always stop a ringing alarm: its notification comes back when it is swiped away, and opening SonoraKMP shows *Snooze* and *Dismiss*, also without the notification permission
+- **audio:** No more clicks between the songs of a gapless album when the parametric equalizer or crossfeed is on
+- **audio:** Songs made louder by ReplayGain or the preamp no longer distort when the equalizer turns them down again
 - **library:** The first scan of a large library no longer keeps the phone busy reloading all songs again and again: while covers, lengths and genres come in, the lists catch up every few seconds. What you change yourself still shows at once
 - **library:** Closing SonoraKMP during the first scan no longer leaves songs without covers, colors, lyrics marks, exact lengths or volume data: it goes on where it stopped the next time you open the app
 - **library:** Album covers come back by themselves after Android cleared the app's cache, the next time you open the app

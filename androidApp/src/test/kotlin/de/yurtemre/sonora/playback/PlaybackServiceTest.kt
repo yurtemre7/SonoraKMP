@@ -21,10 +21,12 @@ import de.yurtemre.sonora.shared.model.QueueState
 import de.yurtemre.sonora.shared.model.RepeatMode
 import de.yurtemre.sonora.shared.queue.currentEntry
 import de.yurtemre.sonora.shared.repo.api.FavoritesRepository
+import de.yurtemre.sonora.shared.repo.api.LibraryRepository
 import de.yurtemre.sonora.shared.settings.PlaybackStateStore
 import de.yurtemre.sonora.shared.settings.SavedPlaybackState
 import de.yurtemre.sonora.shared.settings.SettingsRepository
 import de.yurtemre.sonora.testing.ClockedAudioTrack
+import de.yurtemre.sonora.testing.FakeLibrary
 import de.yurtemre.sonora.testing.startTestKoin
 import de.yurtemre.sonora.testing.testSong
 import de.yurtemre.sonora.ui.screens.jam.FakeJamControls
@@ -79,13 +81,14 @@ class PlaybackServiceTest {
     }
 
     /** [broken]: songs whose file is missing. [before] runs before the service exists. */
-    private fun start(songs: Int = 4, broken: Set<Long> = emptySet(), before: suspend () -> Unit = {}) {
+    private fun start(songs: Int = 4, broken: Set<Long> = emptySet(), cueTracks: Int = 0, before: suspend () -> Unit = {}) {
         val list = (1L..songs).map { id ->
             val file = File(app.cacheDir, "$id.wav")
             if (id in broken) file.delete() else writeSilence(file)
             testSong(id, "Song $id").copy(filePath = file.path, durationMs = SONG_MS.toLong())
         }
-        startTestKoin(app, list)
+        // The tracks of a CUE album have negative ids and share one file.
+        startTestKoin(app, list + (1L..cueTracks).map { list.first().copy(id = -it, title = "Track $it") })
         loadKoinModules(
             module { single { QueueStateBus() }; single { DecoderInfoBus() }; single { JamPlaybackGuard(FakeJamControls()) } },
         )
@@ -101,6 +104,16 @@ class PlaybackServiceTest {
         waitFor("the controller") { future.isDone }
         controller = future.get()
         idle()
+    }
+
+    /** The app was closed and is opened again. */
+    private fun restart() {
+        val last = queue.entries.map { it.songId } to current()
+        controller.release()
+        service.destroy()
+        waitFor("saved") { saved?.let { it.queueIds to it.songId } == last }
+        get<QueueStateBus>(QueueStateBus::class.java).state.value = QueueState()
+        startService()
     }
 
     private fun session(): MediaLibrarySession? {
@@ -172,6 +185,13 @@ class PlaybackServiceTest {
         assertEquals(listOf(1L, 2L, 3L), ids())
         assertEquals(2L, current())
         assertEquals("Song 2", controller.mediaMetadata.title)
+    }
+
+    @Test fun aCueAlbumStartsAtTheTappedTrack() {
+        start(cueTracks = 3)
+        play(-1, -2, -3, startAt = -2)
+        assertEquals(-2L, current())
+        assertEquals("Track 2", controller.mediaMetadata.title)
     }
 
     @Test fun queueEditsKeepTheSongPlaying() {
@@ -269,6 +289,41 @@ class PlaybackServiceTest {
         waitFor("the order from before the shuffle") { ids() == listOf(1L, 2L, 3L) }
     }
 
+    @Test fun aQueueSortedByHandComesBackInThatOrder() {
+        start()
+        play(1, 2, 3)
+        send(C.MOVE) { putInt(C.ARG_FROM, 2); putInt(C.ARG_TO, 0) }
+        waitFor("moved") { ids() == listOf(3L, 1L, 2L) }
+        send(C.SKIP_NEXT)
+        waitFor("the last song") { current() == 2L }
+        restart()
+        waitFor("the queue") { ids().isNotEmpty() }
+        assertEquals(listOf(3L, 1L, 2L), ids())
+        assertEquals(2L, current())
+        assertFalse(queue.isShuffled)
+    }
+
+    @Test fun aSongThatIsQueuedTwiceComesBackAtTheSamePlace() {
+        start()
+        send(C.SET_QUEUE) { putLongArray(C.ARG_IDS, longArrayOf(1, 2, 1, 3)); putLong(C.ARG_START_SONG, 2) }
+        waitFor("the queue") { ids() == listOf(1L, 2L, 1L, 3L) && controller.isPlaying }
+        send(C.SKIP_NEXT)
+        waitFor("the second one") { queue.currentIndex == 2 }
+        restart()
+        waitFor("the queue") { ids() == listOf(1L, 2L, 1L, 3L) }
+        assertEquals(2, queue.currentIndex)
+    }
+
+    /** Plays from a playlist count for it, after a restart too. */
+    @Test fun theQueueStillBelongsToItsPlaylist() {
+        start()
+        send(C.SET_QUEUE) { putLongArray(C.ARG_IDS, longArrayOf(1, 2)); putString(C.ARG_PLAYLIST, "p1") }
+        waitFor("playing") { controller.isPlaying }
+        restart()
+        waitFor("the queue") { ids() == listOf(1L, 2L) }
+        assertEquals("p1", queue.playlistContext)
+    }
+
     @Test fun songsThatAreGoneAreLeftOutOfTheOldQueue() {
         start(songs = 3) { save(2, listOf(1, 9, 2)) }
         waitFor("the queue") { ids() == listOf(1L, 2L) }
@@ -339,6 +394,43 @@ class PlaybackServiceTest {
         waitFor("stopped") { shadowOf(service.get()).isStoppedBySelf && !controller.playWhenReady }
         waitFor("the session stays") { saved?.queueIds == listOf(1L, 2L) }
     }
+
+    // ---- edits in the library ----
+
+    private val library get() = get<LibraryRepository>(LibraryRepository::class.java) as FakeLibrary
+
+    @Test fun anEditedTitleShowsEverywhereWithoutAnInterruption() {
+        start()
+        play(1, 2)
+        seekTo(20_000)
+        waitFor("there") { controller.currentPosition >= 20_000 }
+        waitFor("on the widget") { WidgetStateStore.load(app).title == "Song 1" }
+        library.change(1) { it.copy(title = "New title", artist = "New artist") }
+        library.change(2) { it.copy(title = "Next title") }
+        waitFor("the new title") { controller.mediaMetadata.title == "New title" }
+        assertEquals("New artist", controller.mediaMetadata.artist)
+        waitFor("on the widget") { WidgetStateStore.load(app).title == "New title" }
+        assertTrue(controller.isPlaying)
+        assertTrue(controller.currentPosition >= 20_000)
+        send(C.SKIP_NEXT)
+        waitFor("the next song") { controller.mediaMetadata.title == "Next title" }
+    }
+
+    @Test fun aSongThatWasMovedStillPlaysWhenItsTurnComes() {
+        start()
+        play(1, 2, 3)
+        val moved = File(app.cacheDir, "moved.wav")
+        File(app.cacheDir, "2.wav").renameTo(moved)
+        library.change(2) { it.copy(filePath = moved.path) }
+        waitFor("the new place") { loadedUri(1) == moved.path }
+        assertEquals(1L, current())
+        assertTrue(controller.isPlaying)
+        send(C.SKIP_NEXT)
+        waitFor("the moved song") { current() == 2L && controller.isPlaying }
+        assertNull(extras.playbackError)
+    }
+
+    private fun loadedUri(index: Int) = session()!!.player.getMediaItemAt(index).localConfiguration?.uri?.path
 
     // ---- files that do not play ----
 
@@ -578,11 +670,8 @@ class PlaybackServiceTest {
         play(1, 2, 3)
         seekTo(20_000)
         waitFor("there") { controller.currentPosition >= 20_000 }
-        controller.release()
-        service.destroy()
-        waitFor("saved") { (saved?.positionMs ?: 0) >= 20_000 }
-        get<QueueStateBus>(QueueStateBus::class.java).state.value = QueueState()
-        startService()
+        restart()
+        assertTrue(saved!!.positionMs >= 20_000)
         waitFor("the queue") { ids() == listOf(1L, 2L, 3L) && controller.currentPosition >= 20_000 }
         assertFalse(controller.playWhenReady)
         assertEquals(Player.REPEAT_MODE_OFF, controller.repeatMode)

@@ -24,7 +24,6 @@ import de.yurtemre.sonora.shared.db.SongDao
 import de.yurtemre.sonora.playback.playbackModule
 import de.yurtemre.sonora.shared.di.sharedModule
 import de.yurtemre.sonora.shared.library.SplitRules
-import de.yurtemre.sonora.shared.model.CrossfeedStrength
 import de.yurtemre.sonora.shared.settings.SettingsRepository
 import de.yurtemre.sonora.theme.NightModeSync
 import kotlinx.coroutines.CoroutineScope
@@ -68,14 +67,8 @@ class SonoraApplication : Application(), SingletonImageLoader.Factory {
         AudioChain.shared.register(ParametricEqProcessor.shared)
         AudioChain.shared.register(CrossfeedProcessor.shared) // after the EQ: gain, parametric EQ, crossfeed
         AudioChain.shared.register(
-            TailLimiterProcessor(
-                shouldLimit = {
-                    AudioChain.shared.gains.processor.gain > 1f ||
-                        !ParametricEqProcessor.shared.profile.isFlat ||
-                        CrossfeedProcessor.shared.strength != CrossfeedStrength.Off
-                },
-            ),
-        ) // tail soft-limiter (float only): catches peaks from gain, EQ and crossfeed
+            TailLimiterProcessor.after(AudioChain.shared.gains, ParametricEqProcessor.shared, CrossfeedProcessor.shared),
+        ) // tail soft-limiter: catches peaks from gain, EQ and crossfeed
         AudioChain.shared.register(SpectrumTapProcessor.shared) // last: the visualizer sees what is heard (D-100)
         startKoin {
             androidContext(this@SonoraApplication)

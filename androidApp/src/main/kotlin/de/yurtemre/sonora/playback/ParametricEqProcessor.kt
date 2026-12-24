@@ -36,9 +36,16 @@ class ParametricEqProcessor : BaseAudioProcessor() {
     /** Snapshot the processing thread last applied (processing-thread only). */
     private var applied: EqProfile? = null
     private var preampGain = 1f
-    private var canBoost = false
+
+    /** Whether the applied profile lifts some frequency above its input level (processing thread only). */
+    internal var canBoost = false
+        private set
     private var states: Array<Array<BiquadState>> = emptyArray() // [channel][filter]
     private var channel = 0
+
+    /** Format [states] belong to, and whether the stream before a flush was played to its end. */
+    private var stateFormat = AudioFormat.NOT_SET
+    private var endedNormally = false
 
     @Throws(UnhandledAudioFormatException::class)
     override fun onConfigure(inputAudioFormat: AudioFormat): AudioFormat {
@@ -46,17 +53,28 @@ class ParametricEqProcessor : BaseAudioProcessor() {
             // NOT_SET makes the processor inactive (skipped); throwing would fail the whole sink configuration.
             return AudioFormat.NOT_SET
         }
-        applied = null // coefficients depend on the stream sample rate
-        return inputAudioFormat
+        return inputAudioFormat // the end of the previous stream may still pass through: nothing changes before the flush
     }
 
+    override fun onQueueEndOfStream() { endedNormally = true }
+
+    /**
+     * The sink also flushes between two songs that play without a gap. The filters then keep their memory: clearing it
+     * in the middle of a wave is a click. After a seek (no end of stream) or in another format they start clean.
+     */
     override fun onFlush(streamMetadata: StreamMetadata) {
-        applied = null
-        states = emptyArray()
+        if (!endedNormally || inputAudioFormat != stateFormat) {
+            applied = null // coefficients depend on the stream sample rate
+            states = emptyArray()
+        }
+        endedNormally = false
+        stateFormat = inputAudioFormat
         channel = 0
     }
 
     override fun onReset() {
+        endedNormally = false
+        stateFormat = AudioFormat.NOT_SET
         applied = null
         states = emptyArray()
         channel = 0

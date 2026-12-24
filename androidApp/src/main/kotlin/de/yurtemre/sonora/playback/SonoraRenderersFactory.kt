@@ -41,7 +41,7 @@ class SonoraRenderersFactory(
     ): AudioSink = DefaultAudioSink.Builder(context)
         .setEnableFloatOutput(enableFloatOutput)
         .setEnableAudioOutputPlaybackParameters(enableAudioTrackPlaybackParams)
-        .setAudioProcessorChain(DefaultAudioSink.DefaultAudioProcessorChain(*chain.snapshot()))
+        .setAudioProcessorChain(DefaultAudioSink.DefaultAudioProcessorChain(*chain.forSink()))
         .build()
 
     override fun buildAudioRenderers(

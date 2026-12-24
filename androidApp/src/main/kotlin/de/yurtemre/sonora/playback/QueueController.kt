@@ -334,9 +334,10 @@ class QueueController(
      * the boundary hook. It must not run on timeline changes: the renderer may already be feeding the next track.
      */
     private fun applyReplayGain() {
-        val song = _state.value.currentEntry?.let { songCache[it.songId] }
-        gains?.setCurrent(GainMath.compose(song?.replayGain, replayGainMode, preampDb))
+        gains?.setCurrent(GainMath.compose(currentSong()?.replayGain, replayGainMode, preampDb))
     }
+
+    private fun currentSong(): Song? = _state.value.currentEntry?.let { songCache[it.songId] }
 
     /** Gain the gain stage would apply to [item] right now (ReplayGain mode and preamp); used by the crossfade tail player. */
     fun gainFor(item: MediaItem): Gain = GainMath.compose(replayGainOf(item), replayGainMode, preampDb)
@@ -396,6 +397,64 @@ class QueueController(
             known.forEach { songCache.remove(it) } // no suspension between remove and put: nothing sees the gap
             songCache.putAll(fresh)
         }
+    }
+
+    /**
+     * LIB-23: the library changed ([index]: id to song). Songs of the queue whose tags, file or loudness are different
+     * now are read again, and so are their items in the player. The song that plays is not interrupted.
+     */
+    suspend fun onLibraryChanged(index: Map<Long, Song>) {
+        val paths by lazy(LazyThreadSafetyMode.NONE) { index.values.mapTo(HashSet()) { it.filePath } }
+        val stale = songCache.values.filter { old ->
+            val now = index[old.id] ?: return@filter false // hidden or gone: the queue keeps what it knows
+            // Another path is a moved file, unless the old one lives on under a new id: that is [onSongIdsChanged]'s.
+            old.copy(clipStartMs = null, clipEndMs = null) != now.copy(clipStartMs = null, clipEndMs = null) &&
+                (old.filePath == now.filePath || old.filePath !in paths)
+        }.map { it.id }.toSet()
+        if (stale.isEmpty()) return
+        val seen = renumberings.size
+        val fresh = songs(stale.toList())
+        if (renumberings.size != seen) return // the ids mean other songs by now
+        val gainBefore = currentSong()?.replayGain
+        songCache.putAll(fresh)
+        // Only then: the renderer may already be feeding the next song (see [applyReplayGain]).
+        if (currentSong()?.replayGain != gainBefore) applyReplayGain()
+        val s = _state.value
+        val affected = s.entries.filter { it.songId in stale }.mapNotNull { e -> songCache[e.songId]?.let { e.uid to it } }
+        val items = withContext(io) { affected.associate { (uid, song) -> uid to toMediaItem(uid, song, s.playlistContext) } }
+        updateLoadedItems(items)
+    }
+
+    /** Swaps loaded items for [fresh] ones (by entry uid) without touching what plays. */
+    private fun updateLoadedItems(fresh: Map<Long, MediaItem>) {
+        val p = player.wrappedPlayer
+        val current = p.currentMediaItemIndex
+        val loaded = List(p.mediaItemCount) { p.getMediaItemAt(it) }
+        val changes = loaded.mapIndexedNotNull { i, old ->
+            val new = fresh[old.mediaId.removePrefix(ID_PREFIX).toLongOrNull()] ?: return@mapIndexedNotNull null
+            if (new == old && replayGainOf(new) == replayGainOf(old)) null else i to new
+        }.toMap()
+        val (sameSound, otherSound) = changes.keys.partition { i ->
+            val old = loaded[i]
+            val new = changes.getValue(i)
+            old.localConfiguration?.uri == new.localConfiguration?.uri && old.clippingConfiguration == new.clippingConfiguration
+        }
+        editing = true
+        // ExoPlayer updates items in place while only their description differs. One call for all of them: each call
+        // builds the whole timeline again, and with repeat-all that can be thousands of songs.
+        if (sameSound.isNotEmpty()) {
+            val same = sameSound.toSet()
+            val from = same.min()
+            val to = same.max() + 1
+            p.replaceMediaItems(from, to, (from until to).map { if (it in same) changes.getValue(it) else loaded[it] })
+        }
+        // A moved file has to be loaded anew. Not the one that plays: it is open and plays on from the old place.
+        val runs = mutableListOf<IntRange>()
+        otherSound.filter { it != current }.sorted().forEach { i ->
+            if (runs.lastOrNull()?.last == i - 1) runs[runs.lastIndex] = runs.last().first..i else runs += i..i
+        }
+        runs.forEach { run -> p.replaceMediaItems(run.first, run.last + 1, run.map(changes::getValue)) }
+        editing = false
     }
 
     /**
