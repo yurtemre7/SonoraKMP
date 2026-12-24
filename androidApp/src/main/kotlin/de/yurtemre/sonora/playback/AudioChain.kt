@@ -3,13 +3,12 @@ package de.yurtemre.sonora.playback
 import androidx.annotation.OptIn
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.util.UnstableApi
-import de.yurtemre.sonora.shared.model.CrossfeedStrength
 import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * Holder for the app's custom [AudioProcessor]s, in processing order (Sonic stays at the tail, added by ExoPlayer).
  * Later audio PRs register their processors here before the player is built; the list is thread-safe and
- * [SonoraRenderersFactory] reads a [snapshot] when it creates the audio sink. The gain stage ([gains]) comes first;
+ * [SonoraRenderersFactory] takes them ([forSink]) when it creates the audio sink. The gain stage ([gains]) comes first;
  * every other processor must be inactive when neutral so it is skipped entirely.
  */
 @OptIn(UnstableApi::class)
@@ -25,6 +24,9 @@ class AudioChain(
     fun unregister(processor: AudioProcessor) { processors.remove(processor) }
 
     fun snapshot(): Array<AudioProcessor> = processors.toTypedArray()
+
+    /** What the audio sink runs: the chain on float samples, between two converters of its own (D-144). */
+    fun forSink(): Array<AudioProcessor> = arrayOf(Pcm16ToFloatProcessor(), *snapshot(), FloatToPcm16Processor())
 
     companion object {
         /** Process-wide chain used by [PlayerFactory]. */
@@ -53,13 +55,7 @@ class AudioChain(
                         it.strength = p.strength
                         tailCrossfeed = it
                     }
-                    is TailLimiterProcessor -> TailLimiterProcessor(
-                        shouldLimit = {
-                            gains.processor.gain > 1f ||
-                                tailEq?.let { !it.profile.isFlat } == true ||
-                                tailCrossfeed?.let { it.strength != CrossfeedStrength.Off } == true
-                        },
-                    )
+                    is TailLimiterProcessor -> TailLimiterProcessor.after(gains, tailEq, tailCrossfeed)
                     else -> null
                 }
             }

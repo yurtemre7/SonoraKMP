@@ -53,6 +53,10 @@ class AlarmReceiver : BroadcastReceiver(), KoinComponent {
                     scheduler.reschedule()
                 }
             }
+            ACTION_SWIPED_AWAY -> {
+                val ringing = AlarmRingState.ringing.value ?: return
+                store.snapshot().alarm(ringing.alarmId)?.let { AlarmNotifier(app).notifyOnly(it) }
+            }
             Intent.ACTION_BOOT_COMPLETED,
             Intent.ACTION_MY_PACKAGE_REPLACED,
             Intent.ACTION_TIME_CHANGED,
@@ -64,6 +68,8 @@ class AlarmReceiver : BroadcastReceiver(), KoinComponent {
 
     companion object {
         const val ACTION_FIRE = "de.yurtemre.sonora.action.ALARM_FIRE"
+        /** The notification of a ringing alarm was swiped away. */
+        const val ACTION_SWIPED_AWAY = "de.yurtemre.sonora.action.ALARM_SWIPED_AWAY"
         const val EXTRA_ALARM_ID = "alarm_id"
 
         /** AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED (API 31): sent when the user allows them again. */

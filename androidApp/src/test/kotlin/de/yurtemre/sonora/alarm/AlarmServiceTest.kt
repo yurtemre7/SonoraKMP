@@ -1,13 +1,17 @@
 package de.yurtemre.sonora.alarm
 
+import android.Manifest
 import android.app.Application
+import android.app.NotificationManager
 import android.content.Intent
 import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Looper
 import android.provider.Settings
+import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import de.yurtemre.sonora.MainActivity
 import de.yurtemre.sonora.playback.api.PlaybackConnection
 import de.yurtemre.sonora.playback.api.PlayerUiState
 import de.yurtemre.sonora.playback.api.QueueItemUi
@@ -26,6 +30,7 @@ import kotlinx.coroutines.flow.update
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Before
@@ -175,6 +180,56 @@ class AlarmServiceTest {
         service.withIntent(intent(AlarmService.ACTION_DISMISS)).startCommand(0, 2)
         pass(seconds = 2)
         assertEquals(listOf("alarm on", "play", "pause", "alarm off"), playback.calls)
+    }
+
+    private val shown get() = shadowOf(app.getSystemService(NotificationManager::class.java)).getNotification(AlarmNotifier.NOTIFICATION_ID)
+
+    /** P-13: since Android 14 even an ongoing notification can be swiped away, and with it Dismiss. */
+    @Test fun aNotificationThatIsSwipedAwayComesBackWhileItRings() {
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        playback.canPlay = true
+        ring()
+        waitFor("the music") { playback.asked }
+        val swiped = checkNotNull(shadowOf(service.get()).lastForegroundNotification.deleteIntent)
+        app.getSystemService(NotificationManager::class.java).cancel(AlarmNotifier.NOTIFICATION_ID)
+        swiped.send()
+        waitFor("the notification") { shown != null }
+        assertEquals(2, shown.actions.size)
+        pass(seconds = 5)
+        assertTrue(playback.isPlaying)
+        // Too late: nothing rings any more.
+        service.withIntent(intent(AlarmService.ACTION_DISMISS)).startCommand(0, 2)
+        pass(seconds = 2)
+        app.getSystemService(NotificationManager::class.java).cancel(AlarmNotifier.NOTIFICATION_ID)
+        swiped.send()
+        pass(seconds = 1)
+        assertNull(shown)
+    }
+
+    private fun ringScreens() = generateSequence { shadowOf(app).nextStartedActivity }
+        .count { it.component?.className == AlarmRingActivity::class.java.name }
+
+    /** P-13: without the notification permission this is the only way to Snooze and Dismiss. */
+    @Test fun openingTheAppWhileItRingsShowsTheAlarm() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            pass(seconds = 1)
+            assertEquals(0, ringScreens())
+        }
+        ring(AlarmSource.DefaultSound)
+        waitFor("the sound") { systemSoundRings }
+        ActivityScenario.launch(MainActivity::class.java).use {
+            pass(seconds = 1)
+            assertEquals(1, ringScreens())
+        }
+    }
+
+    @Test fun anAlarmThatStartsWhileTheAppIsOpenShowsToo() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            pass(seconds = 1)
+            ring(AlarmSource.DefaultSound)
+            pass(seconds = 1)
+            assertEquals(1, ringScreens())
+        }
     }
 
     @Test fun aServiceThatIsStoppedLeavesNoAlarmBehind() {

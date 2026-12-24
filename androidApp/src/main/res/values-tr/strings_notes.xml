@@ -3,8 +3,8 @@
     <string name="notes_group">Kapak notları</string>
     <string name="notes_add_here">Buraya not ekle</string>
     <string name="notes_add_at">Zaman yazarak ekle</string>
-    <string name="notes_hint_empty">Bu şarkının belirli bir anına iliştirilen özel notlar. Şarkıyı çalıp mevcut konuma not ekleyin ya da bir zaman yazın. Notlar yalnızca bu cihazda kalır.</string>
-    <string name="notes_hint_private">Notlar özeldir ve yalnızca bu cihazda kalır. Yedeklere dahil edilmez.</string>
+    <string name="notes_hint_empty">Bu şarkının belirli bir anına iliştirilen özel notlar. Şarkıyı çalıp mevcut konuma not ekle ya da bir zaman yaz. Bu cihazdan yalnızca dışa aktardığın yedeklerle ve Cihaz eşitleme ile çıkarlar.</string>
+    <string name="notes_hint_private">Notlar sana özel. Bu cihazdan yalnızca dışa aktardığın yedeklerle ve Cihaz eşitleme ile çıkarlar.</string>
     <string name="notes_dialog_new">Yeni kapak notu</string>
     <string name="notes_dialog_edit">Kapak notunu düzenle</string>
     <string name="notes_field_time">Zaman (dk:sn)</string>

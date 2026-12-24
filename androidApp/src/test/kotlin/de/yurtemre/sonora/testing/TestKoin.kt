@@ -88,6 +88,9 @@ class FakeLibrary(songs: List<Song>) : LibraryRepository {
     override suspend fun updateReplayGain(songs: List<Song>) {}
     override suspend fun updateTags(songId: Long, edit: de.yurtemre.sonora.shared.library.TagEdit) {}
     override suspend fun clearAll() { all.value = emptyList() }
+
+    /** A scan or an edit changed one song. */
+    fun change(id: Long, edit: (Song) -> Song) { all.value = all.value.map { if (it.id == id) edit(it) else it } }
 }
 
 class FakePlayback(current: Song? = null) : PlaybackConnection {

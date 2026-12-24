@@ -29,6 +29,19 @@ All notable changes to SonoraKMP. Generated from Conventional Commits.
 - **library:** Looking up tags, albums or covers works again as soon as you are back online; before, one failed try blocked it for an hour
 - **stats:** *Year in review* and *On this day* count a song as played only when you heard at least 80 % of it, as Statistics does; skipped songs no longer end up among your top songs
 - **stats:** The listening diary keeps the last song when you close the app, counts the full time you listened, and no longer lists songs that never played
+- **playback:** Tapping a track of an album that is one file with a CUE sheet plays that track, not the first one
+- **playback:** A queue you sorted by hand keeps its order when you open the app again
+- **playback:** After you edit a title, artist or cover, the notification, lock screen and widget show it at once, and songs you moved still play when their turn comes in the queue
+- **playback:** With *Pause for notifications* on, music pauses for calls again when you started it after a queue had ended
+- **alarm:** You can always stop a ringing alarm: its notification comes back when it is swiped away, and opening SonoraKMP shows *Snooze* and *Dismiss*, also without the notification permission
+- **audio:** No more clicks between the songs of a gapless album when the parametric equalizer or crossfeed is on
+- **audio:** Songs made louder by ReplayGain or the preamp no longer distort when the equalizer turns them down again
+- **library:** The first scan of a large library no longer keeps the phone busy reloading all songs again and again: while covers, lengths and genres come in, the lists catch up every few seconds. What you change yourself still shows at once
+- **library:** Closing SonoraKMP during the first scan no longer leaves songs without covers, colors, lyrics marks, exact lengths or volume data: it goes on where it stopped the next time you open the app
+- **library:** Album covers come back by themselves after Android cleared the app's cache, the next time you open the app
+- **playback:** Other apps on your phone can no longer put their own songs or web addresses into the player. Play, pause, seek and skip still work from everywhere
+- **settings:** *Privacy and permissions* and the liner notes now say exactly what leaves your phone: notes are part of backups and Device sync, and online features send song, artist and album names once you turn them on. The camera has its own entry, and Jam explains that a host can let guests fetch missing songs
+- **ui:** Turning a tablet keeps your place: scroll position, selected songs, tags you are typing and the view open in Now playing stay as they were. Opening an album or a page beside the library no longer sends the library back to the top
 - **library:** Deleting a duplicate no longer loses what belonged to it: the copy you keep takes over its favorite, rating, notes, cue points, playlist places and play counts, and Undo gives them back
 - **library:** Some M4A files played noise after a tag edit. SonoraKMP now recognizes them, says so and leaves them as they are
 - **backup:** Songs that are missing during a restore, such as those on an SD card that is out, stay in their playlists and are back when the files are

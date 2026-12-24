@@ -1,6 +1,8 @@
 package de.yurtemre.sonora.ui
 
+import android.app.Activity
 import android.app.Application
+import android.os.Bundle
 import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -10,6 +12,17 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
+import androidx.compose.ui.test.isOn
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.isRoot
@@ -24,7 +37,10 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.work.Configuration
 import androidx.work.WorkManager
 import de.yurtemre.sonora.R
+import de.yurtemre.sonora.playback.api.QueueItemUi
+import de.yurtemre.sonora.playback.api.QueueUiState
 import de.yurtemre.sonora.shared.library.SmartListKind
+import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.shared.library.SmartPlaylist
 import de.yurtemre.sonora.shared.repo.api.PlaylistRepository
 import de.yurtemre.sonora.shared.repo.api.SmartPlaylistRepository
@@ -99,18 +115,20 @@ class EveryScreenSidewaysTest {
     private fun windowSize() = app.resources.configuration.run { DpSize(screenWidthDp.dp, screenHeightDp.dp) }
 
     private fun show(startOnHome: Boolean = false) {
-        val size = WindowSizeClass.calculateFromSize(windowSize())
         compose.mainClock.autoAdvance = false
-        compose.activityRule.scenario.onActivity { activity ->
-            activity.setContent {
-                SonoraTheme {
-                    stack = rememberNavBackStack(Library)
-                    slot = rememberNowPlayingSlotState()
-                    SonoraAppShell(size, LibraryTab.entries.first(), startOnHome = startOnHome, backStack = stack, nowPlaying = slot)
-                }
+        compose.activityRule.scenario.onActivity { it.setShell(startOnHome) }
+        settle()
+    }
+
+    private fun ComponentActivity.setShell(startOnHome: Boolean = false) {
+        val size = WindowSizeClass.calculateFromSize(windowSize())
+        setContent {
+            SonoraTheme {
+                stack = rememberNavBackStack(Library)
+                slot = rememberNowPlayingSlotState()
+                SonoraAppShell(size, LibraryTab.entries.first(), startOnHome = startOnHome, backStack = stack, nowPlaying = slot)
             }
         }
-        settle()
     }
 
     private fun settle() = repeat(5) {
@@ -177,8 +195,19 @@ class EveryScreenSidewaysTest {
     /** Android closes the screen and opens it again in the other direction. */
     private fun turn(to: String) {
         RuntimeEnvironment.setQualifiers(to)
-        compose.activityRule.scenario.recreate()
-        show()
+        // Like the app, the new activity shows its content while it is created: `retain` gives up what is not asked for then.
+        val showOnCreate = object : Application.ActivityLifecycleCallbacks {
+            override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = (activity as ComponentActivity).setShell()
+            override fun onActivityStarted(activity: Activity) = Unit
+            override fun onActivityResumed(activity: Activity) = Unit
+            override fun onActivityPaused(activity: Activity) = Unit
+            override fun onActivityStopped(activity: Activity) = Unit
+            override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
+            override fun onActivityDestroyed(activity: Activity) = Unit
+        }
+        app.registerActivityLifecycleCallbacks(showOnCreate)
+        try { compose.activityRule.scenario.recreate() } finally { app.unregisterActivityLifecycleCallbacks(showOnCreate) }
+        settle()
     }
 
     @Test @Config(qualifiers = "w411dp-h891dp-port-mdpi") fun everyScreenStaysOpen() {
@@ -219,5 +248,170 @@ class EveryScreenSidewaysTest {
         assertTrue("$before", before.size > 3)
         turn("w891dp-h411dp-land-mdpi")
         assertTrue("$before, then ${onScreen()}", onScreen().any { it in before })
+    }
+
+    // ---- turning a tablet: one pane upright, two panes sideways ----
+
+    private val tabletUpright = "w800dp-h1280dp-port-mdpi"
+    private val tabletSideways = "w1280dp-h800dp-land-mdpi"
+
+    private fun open(key: NavKey) {
+        compose.runOnUiThread { stack.add(key) }
+        repeat(5) { settle() }
+    }
+
+    /** The song rows on the screen, inside the part of the window from [from] dp on. */
+    private fun songRows(from: Int = 0) = nodes()
+        .filter { it.boundsInRoot.height > 0 && it.boundsInRoot.left >= from }.map { it.name() }.filter { it.startsWith("Song ") }
+
+    private fun row(title: String) = hasContentDescription("$title by", substring = true) and hasClickAction()
+
+    private fun assertSamePlace(before: List<String>, now: List<String>) {
+        assertTrue("$before", before.size > 3)
+        assertTrue("$before, then $now", before.first() in now)
+    }
+
+    @Test @Config(qualifiers = "w800dp-h1280dp-port-mdpi") fun aTabletKeepsThePlaceInAnOpenList() {
+        show()
+        open(Playlist(playlistId))
+        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(20)
+        settle()
+        val before = songRows()
+        turn(tabletSideways)
+        // The library is on the left, the playlist on the right.
+        assertSamePlace(before, songRows(from = 400))
+        turn(tabletUpright)
+        assertSamePlace(before, songRows())
+    }
+
+    @Test @Config(qualifiers = "w800dp-h1280dp-port-mdpi") fun aTabletKeepsThePlaceInTheLibrary() {
+        show()
+        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(20)
+        settle()
+        val before = songRows()
+        turn(tabletSideways)
+        assertSamePlace(before, songRows())
+        turn(tabletUpright)
+        assertSamePlace(before, songRows())
+    }
+
+    @Test @Config(qualifiers = "w800dp-h1280dp-port-mdpi") fun aTabletKeepsThePlaceInTheLibraryBehindAnOpenScreen() {
+        show()
+        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(20)
+        settle()
+        val before = songRows()
+        open(Settings)
+        turn(tabletSideways)
+        assertSamePlace(before, songRows())
+        turn(tabletUpright)
+        compose.runOnUiThread { stack.removeAt(stack.lastIndex) }
+        repeat(3) { settle() }
+        assertSamePlace(before, songRows())
+    }
+
+    @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi") fun openingASecondPaneKeepsThePlaceInTheLibrary() {
+        show()
+        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(20)
+        settle()
+        val before = songRows()
+        open(Settings)
+        assertSamePlace(before, songRows())
+        compose.runOnUiThread { stack.removeAt(stack.lastIndex) }
+        repeat(3) { settle() }
+        assertSamePlace(before, songRows())
+    }
+
+    @Test @Config(qualifiers = "w800dp-h1280dp-port-mdpi") fun aTabletKeepsTheSelection() {
+        show()
+        open(Playlist(playlistId))
+        compose.onNode(row("Song 3")).performSemanticsAction(SemanticsActions.OnLongClick)
+        settle()
+        compose.onNodeWithText(app.getString(R.string.home2_select)).performScrollTo().performClick()
+        repeat(3) { settle() }
+        compose.onNode(row("Song 5")).performClick()
+        settle()
+        val two = app.getString(R.string.selected_count, 2)
+        compose.onNodeWithText(two).assertExists()
+        for (to in listOf(tabletSideways, tabletUpright)) {
+            turn(to)
+            assertEquals(to, 1, compose.onAllNodes(hasText(two)).fetchSemanticsNodes().size)
+        }
+    }
+
+    /** Opens the tag editor from the menu that is open, types a title and turns the tablet there and back. */
+    private fun assertTypedTagsSurvive() {
+        compose.onNodeWithText(app.getString(R.string.tag_edit_action)).performScrollTo().performClick()
+        fun waitFor(what: SemanticsMatcher) {
+            repeat(40) { if (compose.onAllNodes(what).fetchSemanticsNodes().isEmpty()) settle() }
+            compose.onNode(what).assertExists()
+        }
+        val notNow = hasText(app.getString(R.string.storage_access_not_now))
+        waitFor(notNow)
+        compose.onNode(notNow).performClick()
+        val title = hasSetTextAction() and hasText(app.getString(R.string.sheets_info_title_label))
+        waitFor(title and isEnabled())
+        compose.onNode(title).performTextReplacement("Typed title")
+        settle()
+        for (to in listOf(tabletSideways, tabletUpright)) {
+            turn(to)
+            waitFor(title and hasText("Typed title"))
+        }
+    }
+
+    private fun realFile(): Song {
+        val file = File(app.filesDir, "music/tone.mp3").apply { parentFile!!.mkdirs() }
+        File("../shared/src/androidHostTest/resources/tags/tone.mp3").copyTo(file, overwrite = true)
+        return songs.first().copy(filePath = file.path)
+    }
+
+    private fun openMenu(title: String) {
+        compose.onNode(row(title)).performSemanticsAction(SemanticsActions.OnLongClick)
+        repeat(3) { settle() }
+    }
+
+    @Test @Config(qualifiers = "w800dp-h1280dp-port-mdpi") fun aTabletKeepsTagsTypedInTheLibrary() {
+        startTestKoin(app, songs = listOf(realFile()))
+        show()
+        openMenu("Song 1")
+        assertTypedTagsSurvive()
+    }
+
+    @Test @Config(qualifiers = "w800dp-h1280dp-port-mdpi") fun aTabletKeepsTagsTypedInAnOpenScreen() {
+        startTestKoin(app, songs = listOf(realFile()))
+        show()
+        open(Album("Album 1", "Artist 1"))
+        openMenu("Song 1")
+        assertTypedTagsSurvive()
+    }
+
+    @Test @Config(qualifiers = "w800dp-h1280dp-port-mdpi") fun aTabletKeepsTagsTypedInUpNext() {
+        val song = realFile()
+        startTestKoin(app, songs = listOf(song), playback = FakePlayback(current = song).apply {
+            queue.value = QueueUiState(listOf(QueueItemUi(1, song)), currentIndex = 0)
+        })
+        show()
+        openUpNext()
+        openMenu("Song 1")
+        assertTypedTagsSurvive()
+    }
+
+    private val upNext = (hasText(app.getString(R.string.np_view_up_next)) or hasContentDescription(app.getString(R.string.np_view_up_next))) and hasClickAction()
+
+    private fun openUpNext() {
+        compose.runOnUiThread { slot.expanded = true }
+        repeat(3) { settle() }
+        compose.onNode(upNext).performClick()
+        repeat(3) { settle() }
+    }
+
+    @Test @Config(qualifiers = "w800dp-h1280dp-port-mdpi") fun aTabletKeepsTheOpenPlayerView() {
+        show()
+        openUpNext()
+        fun selected() = compose.onAllNodes(upNext and isOn()).fetchSemanticsNodes().size
+        assertEquals(1, selected())
+        for (to in listOf(tabletSideways, tabletUpright)) {
+            turn(to)
+            assertEquals(to, 1, selected())
+        }
     }
 }

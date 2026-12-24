@@ -7,6 +7,8 @@ import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Upsert
 import de.yurtemre.sonora.shared.library.cue.CueVirtualSongs
+import de.yurtemre.sonora.shared.model.AnalysisInfo
+import de.yurtemre.sonora.shared.model.R128Info
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -93,12 +95,50 @@ interface SongDao {
         lufs: Double?, peak: Double?, blocks: Int, state: Int, sig: String?,
     ): Int
 
+    /** Both results of one decode in one transaction, so an analysed song reloads the library once. False when the file changed meanwhile. */
+    @Transaction
+    suspend fun writeScanResult(song: SongEntity, loudness: R128Info?, analysis: AnalysisInfo?): Boolean {
+        var ok = true
+        if (loudness != null) {
+            ok = writeR128Result(
+                id = song.id, filePath = song.filePath, fileSize = song.fileSize, modifiedMs = song.lastModifiedMs,
+                lufs = loudness.trackLufs, peak = loudness.peak, blocks = loudness.blocks, state = loudness.state,
+                sig = loudness.fileSig,
+            ) > 0
+        }
+        if (analysis != null) {
+            ok = writeAnalysisResult(
+                id = song.id, filePath = song.filePath, fileSize = song.fileSize, modifiedMs = song.lastModifiedMs,
+                bpm = analysis.bpm, confidence = analysis.bpmConfidence, energy = analysis.energy, state = analysis.state,
+            ) > 0 && ok
+        }
+        return ok
+    }
+
     /** Drops a stored result whose signature no longer matches the file (size or mtime changed). */
     @Query(
         "UPDATE songs SET r128_track_lufs = NULL, r128_peak = NULL, r128_blocks = 0, r128_state = 0, r128_file_sig = NULL " +
             "WHERE id = :id AND r128_state != 0 AND r128_file_sig IS NOT :sig",
     )
     suspend fun resetR128IfFileChanged(id: Long, sig: String?): Int
+
+    /** Songs whose file was not searched for ReplayGain tags yet. */
+    @Query("SELECT * FROM songs WHERE rg_scanned = 0 ORDER BY id")
+    suspend fun getUnscannedGain(): List<SongEntity>
+
+    /** MP3s whose exact length was not measured yet (LIKE ignores letter case). */
+    @Query("SELECT * FROM songs WHERE duration_verified = 0 AND file_path LIKE '%.mp3' ORDER BY id")
+    suspend fun getUnverifiedMp3s(): List<SongEntity>
+
+    /** Songs with a cover but no colour from it. */
+    @Query("SELECT * FROM songs WHERE seed_color IS NULL AND artwork_path IS NOT NULL ORDER BY id")
+    suspend fun getWithoutSeedColor(): List<SongEntity>
+
+    @Query("SELECT DISTINCT artwork_path FROM songs WHERE artwork_path IS NOT NULL")
+    suspend fun getArtworkPaths(): List<String>
+
+    @Query("UPDATE songs SET artwork_path = NULL WHERE artwork_path IN (:paths)")
+    suspend fun clearArtwork(paths: List<String>)
 
     /** Songs whose genre, bitrate and sample rate were not read from the file yet. */
     @Query("SELECT * FROM songs WHERE tags_read = 0 ORDER BY id")

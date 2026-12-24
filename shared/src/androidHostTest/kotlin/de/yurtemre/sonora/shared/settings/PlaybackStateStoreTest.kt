@@ -54,6 +54,21 @@ class PlaybackStateStoreTest {
         assertNull(ds.data.first()[SettingsKeys.LAST_PLAYED_ORIGINAL_QUEUE_IDS])
     }
 
+    @Test fun thePlaceInTheQueueAndThePlaylistAreKeptUntilTheyChange() = runBlocking {
+        val ds = MemoryDataStore()
+        val store = PlaybackStateStore(ds, FileQueueBlobStore(file))
+        suspend fun reloaded() = PlaybackStateStore(ds, FileQueueBlobStore(file)).load()
+        val first = state().copy(currentIndex = 1, playlistContext = "p1")
+        store.save(first)
+        assertEquals(first, reloaded())
+        store.save(first.copy(currentIndex = 2)) // the same song queued twice: only the place changed
+        assertEquals(2, reloaded()?.currentIndex)
+        store.save(first.copy(playlistContext = null))
+        assertNull(reloaded()?.playlistContext)
+        store.clear()
+        assertNull(ds.data.first()[SettingsKeys.LAST_PLAYED_INDEX])
+    }
+
     @Test fun migratesTheOldPrefsKeysOnceAndClearsThem() = runBlocking {
         val ds = MemoryDataStore()
         ds.edit {

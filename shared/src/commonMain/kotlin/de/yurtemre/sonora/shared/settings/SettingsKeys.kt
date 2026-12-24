@@ -148,6 +148,7 @@ object SettingsKeys {
     val LAST_PLAYED_ORIGINAL_QUEUE_IDS = stringPreferencesKey("last_played_original_queue_ids")
     val LAST_PLAYED_POSITION_MS = longPreferencesKey("last_played_position_ms")
     val LAST_PLAYED_IS_SHUFFLED = booleanPreferencesKey("last_played_is_shuffled")
+    val LAST_PLAYED_INDEX = intPreferencesKey("last_played_index")
 
     /** JSON `{weekStartMs, songPaths[]}` — accessed via WeeklyMixStore. */
     val WEEKLY_MIX = stringPreferencesKey("weekly_mix")
@@ -156,6 +157,7 @@ object SettingsKeys {
     val SCAN_FOLDER_URI = stringPreferencesKey("scan_folder_uri")
     val LAST_SYNC_TIMESTAMP = longPreferencesKey("last_sync_timestamp")
     val SYNCED_INDEX_TOKEN = stringPreferencesKey("synced_index_token")
+    val LIBRARY_ENRICHED = booleanPreferencesKey("library_enriched")
     val LAST_SYNC_DURATION_MS = longPreferencesKey("last_sync_duration_ms")
     val POSTPONE_SYNC_UNTIL = longPreferencesKey("postpone_sync_until")
     val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
