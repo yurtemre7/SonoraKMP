@@ -37,7 +37,7 @@ data class RetryPolicy(
     val maxDelayMs: Long = 5 * 60_000,
     /** Jitter adds up to this fraction of the computed delay. */
     val jitterFraction: Double = 0.25,
-    /** After a call exhausts its attempts the host group is refused for this long. */
+    /** After a call exhausts its attempts the host is refused for this long. */
     val pauseAfterFailureMs: Long = 60 * 60_000,
 )
 
@@ -81,7 +81,14 @@ class OnlineClient(
         val semaphore = Semaphore(maxConcurrency.coerceAtLeast(1))
         val lock = Mutex()
         var nextAllowedMs = 0L
-        var pausedUntilMs = 0L
+        private val pauses = HashMap<String, Pause>()
+
+        /** Hosts of a group share the budget, not the pause: one of them being down says nothing about the others. */
+        fun pauseOf(host: String) = pauses.getOrPut(host) { Pause() }
+    }
+
+    private class Pause {
+        var untilMs = 0L
 
         /** The part of the pause the server asked for (`Retry-After`); [resume] never cuts it short. */
         var serverWaitUntilMs = 0L
@@ -121,16 +128,16 @@ class OnlineClient(
     /** When requests to [host] go out again, or null when it is not paused. */
     suspend fun pausedUntilMs(host: String): Long? {
         val state = existingState(host) ?: return null
-        return state.lock.withLock { state.pausedUntilMs.takeIf { it > clock.nowMs() } }
+        return state.lock.withLock { state.pauseOf(host).untilMs.takeIf { it > clock.nowMs() } }
     }
 
     /**
-     * Lifts the pause of [host] (and its group) that repeated failures caused, because the user asked to go on. A wait
+     * Lifts the pause of [host] that repeated failures caused, because the user asked to go on. A wait
      * the server itself asked for with `Retry-After` stays.
      */
     suspend fun resume(host: String) {
         val state = existingState(host) ?: return
-        state.lock.withLock { state.pausedUntilMs = minOf(state.pausedUntilMs, state.serverWaitUntilMs) }
+        state.lock.withLock { state.pauseOf(host).run { untilMs = minOf(untilMs, serverWaitUntilMs) } }
     }
 
     private suspend fun existingState(host: String): HostState? =
@@ -165,7 +172,7 @@ class OnlineClient(
         val response = state.semaphore.withPermit {
             state.lock.withLock {
                 if (!gate.isAllowed(feature)) throw OnlineDisabledException(feature)
-                if (clock.nowMs() < state.pausedUntilMs) throw OnlineHostPausedException(host, state.pausedUntilMs)
+                state.pauseOf(host).untilMs.let { if (clock.nowMs() < it) throw OnlineHostPausedException(host, it) }
             }
             attempt(feature, host, state, policy, method, url, headers, body, binary)
         }
@@ -201,7 +208,7 @@ class OnlineClient(
             n++
             val wait = state.lock.withLock {
                 if (!gate.isAllowed(feature)) throw OnlineDisabledException(feature)
-                if (clock.nowMs() < state.pausedUntilMs) throw OnlineHostPausedException(host, state.pausedUntilMs)
+                state.pauseOf(host).untilMs.let { if (clock.nowMs() < it) throw OnlineHostPausedException(host, it) }
                 val scheduledAt = maxOf(clock.nowMs(), state.nextAllowedMs)
                 state.nextAllowedMs = scheduledAt + policy.minIntervalMs
                 scheduledAt - clock.nowMs()
@@ -210,7 +217,7 @@ class OnlineClient(
             // Re-check after waiting for the rate-limit window or retry backoff.
             if (!gate.isAllowed(feature)) throw OnlineDisabledException(feature)
             state.lock.withLock {
-                if (clock.nowMs() < state.pausedUntilMs) throw OnlineHostPausedException(host, state.pausedUntilMs)
+                state.pauseOf(host).untilMs.let { if (clock.nowMs() < it) throw OnlineHostPausedException(host, it) }
             }
 
             var throttled: OnlineResponse? = null
@@ -236,14 +243,14 @@ class OnlineClient(
                 throw e
             } catch (e: IOException) {
                 if (n >= retry.maxAttempts) {
-                    state.lock.withLock { pause(state) }
+                    state.lock.withLock { pause(state.pauseOf(host)) }
                     throw e
                 }
             }
 
             val retryAfterMs = throttled?.let { retryAfterMs(it.headers) }
             if (n >= retry.maxAttempts || (retryAfterMs != null && retryAfterMs > retry.maxDelayMs)) {
-                state.lock.withLock { pause(state, retryAfterMs ?: 0) }
+                state.lock.withLock { pause(state.pauseOf(host), retryAfterMs ?: 0) }
                 return throttled ?: error("unreachable: I/O failures rethrow on the last attempt")
             }
             val backoff = retryAfterMs ?: backoffMs(n)
@@ -253,10 +260,10 @@ class OnlineClient(
         }
     }
 
-    private fun pause(state: HostState, serverWaitMs: Long = 0) {
+    private fun pause(pause: Pause, serverWaitMs: Long = 0) {
         val now = clock.nowMs()
-        state.serverWaitUntilMs = now + serverWaitMs
-        state.pausedUntilMs = now + maxOf(retry.pauseAfterFailureMs, serverWaitMs)
+        pause.serverWaitUntilMs = now + serverWaitMs
+        pause.untilMs = now + maxOf(retry.pauseAfterFailureMs, serverWaitMs)
     }
 
     /** 2 s, 4 s, 8 s ... capped at [RetryPolicy.maxDelayMs], plus up to [RetryPolicy.jitterFraction] jitter. */

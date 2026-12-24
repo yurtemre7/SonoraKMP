@@ -3,6 +3,7 @@ package de.yurtemre.sonora.shared.lyrics
 import de.yurtemre.sonora.shared.model.LyricLine
 import de.yurtemre.sonora.shared.model.LyricWord
 import de.yurtemre.sonora.shared.model.Lyrics
+import kotlin.math.abs
 
 /** LRC / plain lyrics parser (LIB-24, audit/data §8, FIX D-27 decimal fraction, FIX offset). */
 object LyricsParser {
@@ -25,7 +26,7 @@ object LyricsParser {
     fun parse(content: String): Lyrics? {
         val lines = content.removePrefix("\uFEFF").lines().map { it.trim() }.filter { it.isNotEmpty() }
         var offsetMs = 0L
-        lines.firstNotNullOfOrNull { offsetTag.find(it) }?.let { offsetMs = it.groupValues[1].toLong() }
+        lines.firstNotNullOfOrNull { offsetTag.find(it) }?.let { offsetMs = it.groupValues[1].toLongOrNull()?.takeIf { o -> abs(o) <= MAX_MS } ?: 0 }
         val timed = ArrayList<LyricLine>()
         var anyStamp = false
         for (line in lines) {
@@ -37,11 +38,8 @@ object LyricsParser {
             val text = wordStamp.replace(body, "").trim()
             if (text.isEmpty()) continue
             for (m in matches) {
-                val min = m.groupValues[1].toLong()
-                val sec = m.groupValues[2].toLong()
-                val frac = m.groupValues[3]
-                val t = (stampMs(min, sec, frac) - offsetMs).coerceAtLeast(0)
-                timed += LyricLine(t, text, words)
+                val at = stampMs(m) ?: continue
+                timed += LyricLine((at - offsetMs).coerceAtLeast(0), text, words)
             }
         }
         if (anyStamp) {
@@ -70,10 +68,17 @@ object LyricsParser {
         return merged
     }
 
-    private fun stampMs(min: Long, sec: Long, frac: String): Long {
+    /** The time of a [stamp] or [wordStamp]; null when it is no time a song can have (a broken or hostile file). */
+    private fun stampMs(m: MatchResult): Long? {
+        val (min, sec, frac) = m.destructured
+        val minutes = min.toLongOrNull()?.takeIf { it <= MAX_MS / 60_000 } ?: return null
+        val seconds = sec.toLongOrNull()?.takeIf { it <= MAX_MS / 1000 } ?: return null
         val fracMs = if (frac.isEmpty()) 0L else frac.take(3).padEnd(3, '0').toLong()
-        return min * 60_000 + sec * 1000 + fracMs
+        return minutes * 60_000 + seconds * 1000 + fracMs
     }
+
+    /** Far beyond any song, far below an overflow. */
+    private const val MAX_MS = 1_000L * 3_600_000
 
     /**
      * Splits [body] (line text still holding `<mm:ss.xx>` stamps) into timed words; empty when the line has no
@@ -82,15 +87,16 @@ object LyricsParser {
      */
     private fun parseWords(body: String, offsetMs: Long): List<LyricWord> {
         val ms = wordStamp.findAll(body).toList()
+        val at = ms.map { stampMs(it) ?: return emptyList() } // the line keeps its own time
         if (ms.isEmpty()) return emptyList()
         val raw = ArrayList<Pair<Long, String>>()
-        fun t(m: MatchResult) = (stampMs(m.groupValues[1].toLong(), m.groupValues[2].toLong(), m.groupValues[3]) - offsetMs).coerceAtLeast(0)
+        fun t(i: Int) = (at[i] - offsetMs).coerceAtLeast(0)
         val lead = body.substring(0, ms[0].range.first)
-        if (lead.isNotBlank()) raw += t(ms[0]) to lead
+        if (lead.isNotBlank()) raw += t(0) to lead
         for ((i, m) in ms.withIndex()) {
             val end = if (i + 1 < ms.size) ms[i + 1].range.first else body.length
             val seg = body.substring(m.range.last + 1, end)
-            if (seg.isNotBlank()) raw += t(m) to seg
+            if (seg.isNotBlank()) raw += t(i) to seg
             else if (raw.isNotEmpty() && seg.isNotEmpty()) raw[raw.lastIndex] = raw.last().let { it.first to it.second + seg }
         }
         if (raw.isEmpty()) return emptyList()

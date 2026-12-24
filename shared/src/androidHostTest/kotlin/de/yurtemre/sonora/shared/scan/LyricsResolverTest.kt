@@ -171,4 +171,11 @@ class LyricsResolverTest {
         assertFalse(resolver.adoptSidecar(song))
         assertTrue(fetched.has(song))
     }
+
+    @Test fun lyricsFilesInOlderEncodingsAreReadable() {
+        File(dir, "a.lrc").writeBytes("[00:01.00]夜に駆ける".toByteArray(charset("Shift_JIS")))
+        assertEquals("夜に駆ける", resolver.load(song)!!.lyrics.lines.single().text)
+        File(dir, "a.lrc").writeBytes("[00:01.00]Şarkı söylüyorum".toByteArray(charset("windows-1254")))
+        assertEquals("Şarkı söylüyorum", resolver.load(song)!!.lyrics.lines.single().text)
+    }
 }

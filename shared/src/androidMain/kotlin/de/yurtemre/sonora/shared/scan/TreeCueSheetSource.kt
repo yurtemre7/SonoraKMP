@@ -3,15 +3,15 @@ package de.yurtemre.sonora.shared.scan
 import android.content.Context
 import android.net.Uri
 import de.yurtemre.sonora.shared.library.cue.CueSheetSource
-import de.yurtemre.sonora.shared.library.cue.CueText
 import de.yurtemre.sonora.shared.library.cue.FoundCue
+import de.yurtemre.sonora.shared.text.decodeText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
 
 /**
  * Finds `.cue` files in a SAF tree picked with the folder picker (one `DocumentsContract` walk) and decodes them
- * with [CueText]. Real sheets are a few KB; anything above [MAX_BYTES] is skipped.
+ * with [decodeText]. Real sheets are a few KB; anything above [MAX_BYTES] is skipped.
  */
 class TreeCueSheetSource(private val context: Context) : CueSheetSource {
     override suspend fun read(treeUri: String): List<FoundCue> = withContext(Dispatchers.IO) {
@@ -27,7 +27,7 @@ class TreeCueSheetSource(private val context: Context) : CueSheetSource {
         cues.mapNotNull { f ->
             try {
                 val bytes = f.uri?.let { context.contentResolver.openInputStream(it) }?.use { it.readBytes() } ?: return@mapNotNull null
-                FoundCue(f.path, CueText.decode(bytes))
+                FoundCue(f.path, decodeText(bytes))
             } catch (_: Exception) {
                 null
             }

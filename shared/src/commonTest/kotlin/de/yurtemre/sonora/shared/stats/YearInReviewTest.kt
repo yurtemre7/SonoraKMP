@@ -87,4 +87,23 @@ class YearInReviewTest {
         val summary = YearInReview.compute(2026, emptyList(), emptyMap(), utc)
         assertTrue(summary.isEmpty)
     }
+
+    /** Statistics counts a song once 80 % were heard; the review counts the same way. */
+    @Test
+    fun compute_countsOnlyPlaysHeardLongEnough() {
+        val songs = mapOf(1L to song(1L, "Artist A", "Album One"), 2L to song(2L, "Artist B", "Album Two"))
+        val skips = (1L..5L).map { event(it, 1L, 5, it.toInt(), 8, playedMs = 1_000L).copy(reason = PlayEndReason.Skipped.code) }
+        val events = skips + event(6, 2L, 6, 1, 21) +
+            event(7, 2L, 6, 1, 22, playedMs = 165_000L).copy(reason = PlayEndReason.Skipped.code) + // skipped in the outro
+            event(8, 1L, 6, 2, 9, playedMs = 20_000L).copy(endPositionMs = 200_000L) // the end of a song resumed near its end
+        val s = YearInReview.compute(2026, events, songs, utc)
+        assertEquals(2, s.totalPlays)
+        assertEquals(listOf(2L to 2), s.topSongs.map { it.first.id to it.second })
+        assertEquals(listOf("Artist B" to 2), s.topArtists)
+        assertEquals("Album Two" to 2, s.topAlbum)
+        assertEquals(1, s.uniqueSongs)
+        assertEquals(1, s.uniqueArtists)
+        assertEquals(events.sumOf { it.playedMs }, s.totalListenMs, "all listening time counts")
+        assertEquals(7, s.activeDays, "days with listening, as in the diary")
+    }
 }

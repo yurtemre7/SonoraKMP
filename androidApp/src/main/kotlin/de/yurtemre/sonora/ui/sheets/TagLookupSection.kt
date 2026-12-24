@@ -104,6 +104,7 @@ internal fun TagLookupSection(
                 if (lookupAllowed) {
                     lookup = LookupState.Busy
                     scope.launch {
+                        client.resume() // the user asked: a failure before (such as no connection) must not stand in the way
                         val result = client.searchRecordings(edit.title, edit.artist, edit.album, song.durationMs)
                         lookup = when (result) {
                             is MbSearchResult.Found -> LookupState.Results(result.candidates)
@@ -153,6 +154,7 @@ internal fun TagLookupSection(
                     coverBusy = true
                     cover = CoverState.Busy
                     scope.launch {
+                        client.resume()
                         cover = loadThumbs(client, release)
                         coverBusy = false
                     }
@@ -181,6 +183,7 @@ internal fun TagLookupSection(
                                         modifier = Modifier.size(88.dp).clip(RoundedCornerShape(8.dp))
                                             .clickable(enabled = enabled) {
                                                 scope.launch {
+                                                    client.resume()
                                                     when (val img = client.fetchImage(t.image.imageUrl)) {
                                                         is ImageResult.Ok ->
                                                             if (TagWriter.imageMime(img.bytes) != null) onCoverChosen(img.bytes)

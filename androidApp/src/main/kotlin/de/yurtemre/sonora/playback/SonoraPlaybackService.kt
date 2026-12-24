@@ -247,7 +247,7 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
             }
         }
         queue.gains = AudioChain.shared.gains
-        recorder = ListenStatsRecorder(player, stats, scope, songIdOf = { item ->
+        recorder = ListenStatsRecorder(player, stats, scope, persistScope, songIdOf = { item ->
             item.mediaId.removePrefix(QueueController.ID_PREFIX).toLongOrNull()
                 ?.let { uid -> queue.state.value.entries.firstOrNull { it.uid == uid }?.songId }
                 ?.takeIf { jamFetched[it] == null } // gone after the Jam: nothing the stats could name later

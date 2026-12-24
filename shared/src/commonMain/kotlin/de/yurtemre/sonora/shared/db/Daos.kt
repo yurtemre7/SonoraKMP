@@ -364,6 +364,13 @@ interface PlayEventDao {
     @Insert suspend fun insert(event: PlayEventEntity)
     @Insert suspend fun insertAll(events: List<PlayEventEntity>)
 
+    /** Brings the play that started at [startedAtMs] up to date; 0 when there is none. Its song id is never touched. */
+    @Query(
+        "UPDATE play_events SET ended_at_ms = :endedAtMs, played_ms = :playedMs, end_position_ms = :endPositionMs, reason = :reason " +
+            "WHERE started_at_ms = :startedAtMs",
+    )
+    suspend fun update(startedAtMs: Long, endedAtMs: Long, playedMs: Long, endPositionMs: Long, reason: Int): Int
+
     @Query("SELECT * FROM play_events ORDER BY id") suspend fun getAll(): List<PlayEventEntity>
     @Query("SELECT COUNT(*) FROM play_events") suspend fun count(): Int
 
