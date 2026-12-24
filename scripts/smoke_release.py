@@ -144,7 +144,7 @@ def run(apk):
     tap("Use this folder")
     tap("Allow")
     tap("Get started")
-    song_row = rf"{TITLE}, .*"
+    song_row = rf"{TITLE} by .*"
     wait("the library", lambda: find("Songs"), 120)
     tap("Songs")
     tap(song_row)
@@ -174,7 +174,7 @@ def main():
             xml.write(adb("exec-out", "cat", "/sdcard/smoke.xml", check=False))
         shown = [node.get("text") or node.get("content-desc") for node in nodes()]
         print("On the screen:", " | ".join(text for text in shown if text), flush=True)
-        about_app = [line for line in adb("logcat", "-d", check=False).splitlines() if APP in line]
+        about_app = [line for line in adb("logcat", "-d", check=False).splitlines() if APP in line and "NodeInfoDumper" not in line]
         print(*about_app[-40:], crash() or "", sep="\n", flush=True)
         sys.exit(f"::error::Release smoke test: {error}")
     print("The release build starts, scans, plays and reopens.")
