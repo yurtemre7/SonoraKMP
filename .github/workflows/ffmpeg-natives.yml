@@ -10,7 +10,7 @@ on:
       media3_tag:
         description: "androidx/media tag to build (must equal the media3 version in libs.versions.toml)."
         required: true
-        default: "1.11.1"
+        default: "1.11.2"
       ffmpeg_branch:
         description: "FFmpeg release branch (Media3 documents release/6.0)."
         required: true

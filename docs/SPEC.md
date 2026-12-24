@@ -77,15 +77,15 @@ Rules:
 
 ### 2.2 Libraries (from `gradle/libs.versions.toml`)
 
-Media3 1.11.1 (exoplayer, session, common) · Room 2.8.5 KMP + `sqlite-bundled` 2.7.1 · DataStore 1.3.0 · Koin 4.2.2
-(BOM) · Ktor 3.6.1 (OkHttp engine on Android, MockEngine in tests) · Coil 3.6.3 · kotlinx.serialization 1.12.0 ·
+Media3 1.11.2 (exoplayer, session, common) · Room 2.8.5 KMP + `sqlite-bundled` 2.7.1 · DataStore 1.3.0 · Koin 4.2.2
+(BOM) · Ktor 3.6.3 (OkHttp engine on Android, MockEngine in tests) · Coil 3.7.0 · kotlinx.serialization 1.13.0 ·
 coroutines 1.11.0 · jaudiotagger 3.0.1 · MaterialKolor 5.0.1 (`com.materialkolor:material-kolor`, already in the
-catalog and `androidApp` deps) · Navigation 3 1.2.1 + `lifecycle-viewmodel-navigation3` · Material3 **1.5.0-rc01**
+catalog and `androidApp` deps) · Navigation 3 1.2.2 + `lifecycle-viewmodel-navigation3` · Material3 **1.5.0**
 (expressive APIs; 1.4.0 stable keeps them internal) · material3-adaptive 1.3.0 · Palette 1.1.0 · DocumentFile 1.1.0 ·
 reorderable 3.1.0 · AppCompat 1.8.0 (per-app locales) · core-splashscreen.
 To add (pin an exact version ≥ 2 weeks old): a Compose Markdown renderer
 (`com.mikepenz:multiplatform-markdown-renderer-m3`) and AboutLibraries (`com.mikepenz.aboutlibraries` plugin + compose
-UI) for the licenses screen. Tests: JUnit4, kotlin-test, Turbine, Robolectric 4.17, Compose ui-test, ktor-client-mock.
+UI) for the licenses screen. Tests: JUnit4, kotlin-test, Turbine, Robolectric 4.18.1, Compose ui-test, ktor-client-mock.
 
 ---
 
