@@ -1,8 +1,11 @@
 package de.yurtemre.sonora.ui.theme
 
+import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.toArgb
 import de.yurtemre.sonora.ui.screens.nowplaying.CoverScrimMath
+import de.yurtemre.sonora.ui.screens.nowplaying.lyricSubColor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -37,9 +40,8 @@ class ThemeContrastTest {
         slices.forEach { assertTrue(ContrastMath.ratio(on, it) >= ThemeContrast.MIN_ICON) }
     }
 
-    @Test
-    fun lyricsVeilKeepsThemeTextReadableOverAnyCover() {
-        val schemes = mapOf(
+    private val schemes: Map<String, ColorScheme> =
+        mapOf(
             "SleeveLight" to SleeveLightScheme,
             "SleeveDark" to SleeveDarkScheme,
             "SleeveAmoled" to SleeveDarkScheme.withSleeveAmoledSurfaces(),
@@ -49,6 +51,20 @@ class ThemeContrastTest {
         ) + ThemeColorSourceUi.entries.mapNotNull { s -> s.named?.let { s.name to it } }.flatMap { (name, t) ->
             listOf("${name}Light" to t.light, "${name}Dark" to t.dark, "${name}Amoled" to t.dark.withAmoledSurfaces())
         }
+
+    /** App review U-26. */
+    @Test
+    fun aTranslationUnderALyricsLineStaysReadableInEveryTheme() {
+        for ((name, cs) in schemes) for (active in listOf(true, false)) {
+            val line = if (active) cs.primary else cs.onSurfaceVariant
+            val shown = lyricSubColor(onCover = false, line, cs.onSurfaceVariant, active).compositeOver(cs.background)
+            val ratio = ContrastMath.ratio(shown, cs.background)
+            assertTrue("$name active=$active: $ratio", ratio >= ThemeContrast.MIN_TEXT)
+        }
+    }
+
+    @Test
+    fun lyricsVeilKeepsThemeTextReadableOverAnyCover() {
         val worst = listOf(0xFF000000.toInt(), 0xFFFFFFFF.toInt())
         for ((name, cs) in schemes) {
             val scrim = cs.surface.toArgb() or 0xFF000000.toInt()

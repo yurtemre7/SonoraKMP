@@ -28,9 +28,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -110,7 +107,7 @@ fun ArtLyricsOverlay(song: Song, positionMs: () -> Long, modifier: Modifier = Mo
 }
 
 @Composable
-private fun LiveLines(lyrics: Lyrics, positionMs: () -> Long) {
+internal fun LiveLines(lyrics: Lyrics, positionMs: () -> Long) {
     val lines = lyrics.lines
     val reduceMotion = LocalReduceMotion.current
     val currentPositionMs by rememberUpdatedState(positionMs)
@@ -128,7 +125,7 @@ private fun LiveLines(lyrics: Lyrics, positionMs: () -> Long) {
             label = "artLyricScale",
         )
         Column(
-            Modifier.fillMaxWidth().padding(horizontal = 20.dp).semantics { liveRegion = LiveRegionMode.Polite },
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp), // no live region: TalkBack would talk over the song with every line
             verticalArrangement = Arrangement.spacedBy(10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {

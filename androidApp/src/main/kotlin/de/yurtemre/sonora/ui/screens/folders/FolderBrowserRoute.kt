@@ -112,8 +112,9 @@ fun FolderBrowserRoute(startPath: String, onBack: () -> Unit, onNavigate: (NavKe
     val files: FileService = koinInject()
     var renameTarget by remember { mutableStateOf<Song?>(null) }
     var moveTargets by remember { mutableStateOf<List<Song>?>(null) }
-    var moveDest by remember { mutableStateOf<String?>(null) }
-    var pendingMove by remember { mutableStateOf<List<Song>?>(null) }
+    // Kept while Android's folder picker is open, which may cost the app its activity.
+    var moveDest by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingMove by rememberSaveable { mutableStateOf<LongArray?>(null) }
     val selection = rememberSelectionState()
     val deletion = rememberSongDeletion(snackbar, onDeleted = selection::clear)
     val folderLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
@@ -293,12 +294,12 @@ fun FolderBrowserRoute(startPath: String, onBack: () -> Unit, onNavigate: (NavKe
             songs = songs.orEmpty(),
             root = v?.root ?: "",
             start = v?.current ?: "",
-            onChoose = { dest -> moveTargets = null; moveDest = dest; pendingMove = list },
-            onOther = { moveTargets = null; pendingMove = list; folderLauncher.launch(null) },
+            onChoose = { dest -> moveTargets = null; moveDest = dest; pendingMove = list.idArray() },
+            onOther = { moveTargets = null; pendingMove = list.idArray(); folderLauncher.launch(null) },
             onDismiss = { moveTargets = null },
         )
     }
-    val pending = pendingMove
+    val pending = remember(pendingMove, songs) { pendingMove?.toHashSet()?.let { ids -> songs?.filter { it.id in ids } } }
     moveDest?.let { dest ->
         if (pending != null) {
             ConfirmMoveDialog(
@@ -390,3 +391,5 @@ private fun FolderRow(
         modifier = modifier.clickable(onClick = onOpen),
     )
 }
+
+private fun List<Song>.idArray(): LongArray = LongArray(size) { this[it].id }

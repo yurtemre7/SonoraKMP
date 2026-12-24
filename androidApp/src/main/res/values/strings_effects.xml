@@ -62,4 +62,5 @@
     <string name="effects_eq_classical">Classical</string>
     <string name="effects_parametric_eq_override">Parametric EQ is active and replaces these equalizer controls. Adjust it in Settings › Equalizer.</string>
     <string name="effects_reset">Reset all effects</string>
+    <string name="sleep_custom_slider">Sleep timer length</string>
 </resources>

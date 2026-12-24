@@ -62,4 +62,5 @@
     <string name="effects_eq_classical">Klasik</string>
     <string name="effects_parametric_eq_override">Parametrik EQ açık olduğu için bu ekolayzır kontrollerinin yerini alır. Ayarlar › Ekolayzır bölümünden düzenleyebilirsin.</string>
     <string name="effects_reset">Tüm efektleri sıfırla</string>
+    <string name="sleep_custom_slider">Uyku sayacının süresi</string>
 </resources>

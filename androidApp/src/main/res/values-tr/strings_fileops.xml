@@ -59,4 +59,6 @@
 
     <string name="settings_perm_files_title">Müzik dosyalarını değiştir</string>
     <string name="settings_perm_files_body">Android 11 ve üstünde tüm dosyalara erişim, daha eski sürümlerde depolamaya yazma izni. Yalnızca bir şarkıyı yeniden adlandırdığında, taşıdığında veya sildiğinde, etiketlerini düzenlediğinde, şarkı sözü veya kapak kaydettiğinde ve Cihaz eşitleme onayladığın şarkıları değiştirirken ya da kaldırırken kullanılır. Silinen şarkı 30 gün Son silinenler\'de bekler. Dosyaları kendiliğinden asla değiştirmez.</string>
+    <string name="fileops_trash_restore_song">%1$s şarkısını geri yükle</string>
+    <string name="fileops_trash_delete_song">%1$s şarkısını şimdi sil</string>
 </resources>

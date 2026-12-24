@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.FileDownload
@@ -41,6 +43,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -89,6 +92,7 @@ import de.yurtemre.sonora.ui.components.countBand
 import de.yurtemre.sonora.ui.components.letterBin
 import de.yurtemre.sonora.shared.model.PlaylistSort
 import de.yurtemre.sonora.ui.components.SectionHeader
+import de.yurtemre.sonora.ui.components.jsonSaver
 import de.yurtemre.sonora.ui.navigation.LibraryTab
 import de.yurtemre.sonora.ui.screens.home.HomeTabReselect
 import de.yurtemre.sonora.ui.screens.home.HomeTabState
@@ -96,10 +100,14 @@ import de.yurtemre.sonora.ui.theme.SleeveRowShape
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
 
+@Serializable
 private sealed interface SmartEditorTarget {
-    data object New : SmartEditorTarget
-    data class Edit(val list: SmartPlaylist) : SmartEditorTarget
+    @Serializable data object New : SmartEditorTarget
+    @Serializable data class Edit(val list: SmartPlaylist) : SmartEditorTarget
 }
 
 private sealed interface PlaylistDialog {
@@ -132,7 +140,7 @@ fun PlaylistsTab(
     val evaluator = rememberSmartRuleEvaluator()
     val smartVm = viewModel { SmartRuleListsViewModel(evaluator) }
     val smartRules by smartVm.items.collectAsStateWithLifecycle()
-    var smartEditor by remember { mutableStateOf<SmartEditorTarget?>(null) }
+    var smartEditor by rememberSaveable(stateSaver = jsonSaver<SmartEditorTarget?>()) { mutableStateOf<SmartEditorTarget?>(null) }
     var smartDelete by remember { mutableStateOf<SmartPlaylist?>(null) }
     val top: @Composable () -> Unit = {
         WeeklyMixCard(weekly, onOpenWeeklyMix)
@@ -145,7 +153,9 @@ fun PlaylistsTab(
             onDelete = { smartDelete = it },
         )
     }
-    val artById = remember(songs) { songs.associate { it.id to it.artworkPath } }
+    val artById by produceState(emptyMap<Long, String?>(), songs) {
+        value = withContext(Dispatchers.Default) { songs.associate { it.id to it.artworkPath } }
+    }
     val context = LocalContext.current
     val res = LocalResources.current
     val scope = rememberCoroutineScope()
@@ -203,13 +213,12 @@ fun PlaylistsTab(
 
     when {
         !state.loaded -> Unit
-        state.totalCount == 0 -> Column(Modifier.fillMaxSize()) {
+        state.totalCount == 0 -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             top()
             EmptyState(
                 icon = Icons.Rounded.QueueMusic,
                 title = stringResource(R.string.library_playlists_empty),
                 subtitle = stringResource(R.string.library_playlists_empty_subtitle),
-                modifier = Modifier.weight(1f),
                 action = {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = { dialog = PlaylistDialog.Create }) { Text(stringResource(R.string.library_new_playlist)) }
@@ -218,13 +227,12 @@ fun PlaylistsTab(
                 },
             )
         }
-        playlists.isEmpty() -> Column(Modifier.fillMaxSize()) {
+        playlists.isEmpty() -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             top()
             EmptyState(
                 icon = Icons.Rounded.SearchOff,
                 title = stringResource(R.string.library_playlists_no_match),
                 subtitle = stringResource(R.string.library_no_match_subtitle, state.query.trim()),
-                modifier = Modifier.weight(1f),
             )
         }
         else -> Box(Modifier.fillMaxSize()) {

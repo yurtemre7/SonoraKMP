@@ -257,12 +257,12 @@ fun SonoraAppShell(
         when (launchAction) {
             LaunchAction.ShuffleAll -> Unit
             LaunchAction.Search -> { rootView = RootView.Home; HomeSearchRequest.send() }
-            LaunchAction.Favorites -> backStack.add(Favorites)
-            LaunchAction.DrivingMode -> backStack.add(DrivingMode)
+            LaunchAction.Favorites -> backStack.open(Favorites)
+            LaunchAction.DrivingMode -> backStack.open(DrivingMode)
         }
         onLaunchActionDone()
     }
-    val navigate: (NavKey) -> Unit = { backStack.add(it) }
+    val navigate: (NavKey) -> Unit = { backStack.open(it) }
     val goBack: () -> Unit = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) }
 
     // Back rule 6: root tab ≠ default → switch to default; otherwise the activity finishes.
@@ -383,7 +383,7 @@ fun SonoraAppShell(
     val openOnlineSettings: () -> Unit = remember(nowPlaying, backStack) {
         {
             nowPlaying.expanded = false
-            backStack.add(SettingsOnline)
+            backStack.open(SettingsOnline)
         }
     }
     CompositionLocalProvider(

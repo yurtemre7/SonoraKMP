@@ -20,4 +20,6 @@
     <string name="mb_cover_remove">Kullanma</string>
     <string name="mb_cover_thumb_description">Ön kapak seçeneği</string>
     <string name="mb_credit">Veriler: MusicBrainz / Cover Art Archive</string>
+    <string name="mb_cover_loading">Bu kapak yükleniyor…</string>
+    <string name="mb_cover_image_failed">Bu kapak yüklenemedi. Tekrar dene.</string>
 </resources>

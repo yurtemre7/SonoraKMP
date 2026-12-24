@@ -36,6 +36,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,6 +50,8 @@ import de.yurtemre.sonora.shared.library.RuleOp
 import de.yurtemre.sonora.shared.library.SmartPlaylist
 import de.yurtemre.sonora.shared.library.SmartRule
 import de.yurtemre.sonora.shared.library.SmartRules
+import de.yurtemre.sonora.ui.components.jsonSaver
+import de.yurtemre.sonora.ui.sheets.EditorBottomSheet
 
 fun RuleField.labelRes(): Int = when (this) {
     RuleField.Artist -> R.string.rule_field_artist
@@ -88,14 +91,15 @@ private fun newRule(field: RuleField) =
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SmartPlaylistEditorSheet(initial: SmartPlaylist?, onDismiss: () -> Unit, onSave: (SmartPlaylist) -> Unit) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var name by remember { mutableStateOf(initial?.name.orEmpty()) }
-    var matchAll by remember { mutableStateOf(initial?.matchAll ?: true) }
-    val rules = remember { mutableStateListOf<SmartRule>().apply { addAll(initial?.rules ?: listOf(newRule(RuleField.Artist))) } }
+    val start = remember { initial ?: SmartPlaylist(id = "", name = "", rules = listOf(newRule(RuleField.Artist))) }
+    var name by rememberSaveable { mutableStateOf(start.name) }
+    var matchAll by rememberSaveable { mutableStateOf(start.matchAll) }
+    var rules by rememberSaveable(stateSaver = jsonSaver<List<SmartRule>>()) { mutableStateOf(start.rules) }
+    val dirty = name != start.name || matchAll != start.matchAll || rules != start.rules
     val rulesValid = rules.isNotEmpty() && rules.all { SmartRules.isValid(it) }
     val canSave = name.isNotBlank() && rulesValid
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    EditorBottomSheet(dirty = dirty, busy = false, onDismiss = onDismiss) { leave ->
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp)) {
             Text(
                 stringResource(if (initial == null) R.string.rules_editor_title_new else R.string.rules_editor_title_edit),
@@ -117,11 +121,11 @@ fun SmartPlaylistEditorSheet(initial: SmartPlaylist?, onDismiss: () -> Unit, onS
                 HorizontalDivider()
                 RuleRow(
                     rule = rule,
-                    onChange = { rules[i] = it },
-                    onRemove = if (rules.size > 1) ({ rules.removeAt(i) }) else null,
+                    onChange = { changed -> rules = rules.mapIndexed { n, r -> if (n == i) changed else r } },
+                    onRemove = if (rules.size > 1) ({ rules = rules.filterIndexed { n, _ -> n != i } }) else null,
                 )
             }
-            TextButton(onClick = { rules.add(newRule(RuleField.Artist)) }) {
+            TextButton(onClick = { rules = rules + newRule(RuleField.Artist) }) {
                 Icon(Icons.Rounded.Add, contentDescription = null)
                 Spacer(Modifier.padding(horizontal = 4.dp))
                 Text(stringResource(R.string.rules_add_rule))
@@ -134,12 +138,12 @@ fun SmartPlaylistEditorSheet(initial: SmartPlaylist?, onDismiss: () -> Unit, onS
                 )
             }
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+                TextButton(onClick = { leave(onDismiss) }) { Text(stringResource(R.string.cancel)) }
                 Spacer(Modifier.padding(horizontal = 4.dp))
                 Button(
                     enabled = canSave,
                     onClick = {
-                        onSave(SmartPlaylist(initial?.id.orEmpty(), name.trim(), matchAll, rules.toList(), initial?.createdAtMs ?: 0L))
+                        onSave(SmartPlaylist(initial?.id.orEmpty(), name.trim(), matchAll, rules, initial?.createdAtMs ?: 0L))
                         onDismiss()
                     },
                 ) { Text(stringResource(R.string.sheets_dialog_save)) }

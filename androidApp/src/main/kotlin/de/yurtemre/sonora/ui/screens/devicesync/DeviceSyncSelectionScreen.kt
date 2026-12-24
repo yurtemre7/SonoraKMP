@@ -46,6 +46,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import de.yurtemre.sonora.R
 import de.yurtemre.sonora.devicesync.DeviceSyncState
@@ -322,7 +323,8 @@ private fun FileRow(item: PlanItem, checked: Boolean, onToggle: () -> Unit) {
             Text(
                 stringResource(R.string.devicesync_join, status, formatBytes(context, item.file.size)),
                 style = MaterialTheme.typography.bodyMedium,
-                color = if (item.status == Status.Replace || item.status == Status.Changed) cs.tertiary else cs.onSurfaceVariant,
+                fontWeight = if (item.status == Status.Replace || item.status == Status.Changed) FontWeight.Medium else null,
+                color = cs.onSurfaceVariant,
             )
         }
     }

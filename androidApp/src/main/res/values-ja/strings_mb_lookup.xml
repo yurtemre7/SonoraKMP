@@ -20,4 +20,6 @@
     <string name="mb_cover_remove">使用しない</string>
     <string name="mb_cover_thumb_description">フロントカバーの候補</string>
     <string name="mb_credit">データ提供：MusicBrainz / Cover Art Archive</string>
+    <string name="mb_cover_loading">このカバーを読み込んでいます…</string>
+    <string name="mb_cover_image_failed">このカバーを読み込めませんでした。もう一度お試しください。</string>
 </resources>

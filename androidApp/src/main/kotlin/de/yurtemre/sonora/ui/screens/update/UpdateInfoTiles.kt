@@ -34,7 +34,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -43,6 +42,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.yurtemre.sonora.R
+import de.yurtemre.sonora.platform.UrlOpener
 import de.yurtemre.sonora.shared.model.UpdateChannel
 import de.yurtemre.sonora.shared.update.UpdateFailure
 import de.yurtemre.sonora.ui.format.DateFormats
@@ -131,14 +131,14 @@ fun UpdateCheckTile(modifier: Modifier = Modifier, viewModel: UpdateViewModel = 
 /** Rate-limit dialog with the localized reset time and a link to the releases page (§7). */
 @Composable
 fun RateLimitDialog(resetAtMs: Long, onDismiss: () -> Unit) {
-    val uri = LocalUriHandler.current
+    val context = LocalContext.current
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Rounded.WarningAmber, null) },
         title = { Text(stringResource(R.string.update_rate_limit_title)) },
         text = { Text(stringResource(R.string.update_rate_limit_message, formatWhen(resetAtMs))) },
         confirmButton = {
-            TextButton(onClick = { onDismiss(); uri.openUri(UpdateViewModel.releasesUrl) }) {
+            TextButton(onClick = { onDismiss(); UrlOpener.openOrSay(context, UpdateViewModel.releasesUrl) }) {
                 Text(stringResource(R.string.update_action_browser))
             }
         },

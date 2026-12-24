@@ -64,10 +64,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import de.yurtemre.sonora.R
 import de.yurtemre.sonora.playback.api.QueueUiState
 import de.yurtemre.sonora.shared.model.NowPlayingStyle
 import de.yurtemre.sonora.shared.model.Song
@@ -508,7 +511,7 @@ internal fun CoverPlayer(
     val fade = LocalPaneContentAlpha.current
     if (landscape) {
         Row(modifier.fillMaxSize().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            CoverTapArea(actions, immersive, lyricsOnArt, artLyrics, Modifier.weight(1f).fillMaxHeight().paneFade(fade))
+            CoverTapArea(song, actions, immersive, lyricsOnArt, artLyrics, Modifier.weight(1f).fillMaxHeight().paneFade(fade))
             Spacer(Modifier.width(16.dp))
             Column(
                 Modifier.weight(1f).fillMaxHeight().reportCoverText(LocalCoverTextMetrics.current, CoverTextAnchor.TextColumn)
@@ -545,7 +548,7 @@ internal fun CoverPlayer(
             Spacer(Modifier.height(8.dp))
         } else {
             Box(Modifier.weight(1f).fillMaxWidth().paneFade(fade)) {
-                CoverTapArea(actions, immersive, lyricsOnArt, artLyrics, Modifier.fillMaxSize())
+                CoverTapArea(song, actions, immersive, lyricsOnArt, artLyrics, Modifier.fillMaxSize())
                 if (!lyricsOnArt) CoverTitle(song, actions, centered = false, modifier = Modifier.align(Alignment.BottomStart).padding(bottom = 8.dp))
             }
         }
@@ -557,6 +560,7 @@ internal fun CoverPlayer(
 /** The part of a full-bleed cover that is not a control: tap toggles immersive, a horizontal swipe skips. */
 @Composable
 internal fun CoverTapArea(
+    song: Song,
     actions: PlayerActions,
     immersive: Boolean,
     lyricsOnArt: Boolean,
@@ -571,6 +575,8 @@ internal fun CoverTapArea(
     var drag by remember { mutableFloatStateOf(0f) }
     val latestTap by rememberUpdatedState(onTap ?: actions.onToggleImmersive)
     val latestLong by rememberUpdatedState(onLongPress)
+    val description = stringResource(R.string.cd_album_art, song.album)
+    val label = tapLabel ?: stringResource(if (immersive) R.string.np_immersive_exit else R.string.np_immersive_enter)
     Box(
         modifier
             .pointerInput(jam.showSkip) {
@@ -586,14 +592,15 @@ internal fun CoverTapArea(
                 )
             }
             .then(
-                if (onLongPress == null) Modifier.clickable(onClickLabel = tapLabel) { latestTap() }
+                if (onLongPress == null) Modifier.clickable(onClickLabel = label) { latestTap() }
                 else Modifier
                     .pointerInput(Unit) { detectTapGestures(onTap = { latestTap() }, onLongPress = { latestLong?.invoke() }) }
                     .semantics {
-                        onClick(label = tapLabel) { latestTap(); true }
+                        onClick(label = label) { latestTap(); true }
                         onLongClick(label = longPressLabel) { latestLong?.invoke(); true }
                     },
-            ),
+            )
+            .semantics { contentDescription = description },
     ) {
         if (lyricsOnArt) Box(Modifier.matchParentSize()) { artLyrics() }
     }

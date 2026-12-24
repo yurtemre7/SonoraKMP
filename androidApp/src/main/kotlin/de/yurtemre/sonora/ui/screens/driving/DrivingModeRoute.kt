@@ -382,7 +382,7 @@ private fun TransportRow(
 }
 
 @Composable
-private fun FavoriteButton(isFav: Boolean, onClick: () -> Unit, sizeDp: Int, iconDp: Int) {
+internal fun FavoriteButton(isFav: Boolean, onClick: () -> Unit, sizeDp: Int, iconDp: Int) {
     FilledTonalIconButton(
         onClick = onClick,
         modifier = Modifier.size(sizeDp.dp),
@@ -398,7 +398,7 @@ private fun FavoriteButton(isFav: Boolean, onClick: () -> Unit, sizeDp: Int, ico
     ) {
         Icon(
             if (isFav) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-            stringResource(R.string.favorites),
+            stringResource(if (isFav) R.string.remove_from_favorites else R.string.add_to_favorites),
             Modifier.size(iconDp.dp),
         )
     }

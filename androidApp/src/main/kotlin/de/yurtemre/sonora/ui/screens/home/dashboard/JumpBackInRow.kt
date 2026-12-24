@@ -1,6 +1,7 @@
 package de.yurtemre.sonora.ui.screens.home.dashboard
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,6 +18,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -24,6 +26,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import de.yurtemre.sonora.R
@@ -79,14 +82,21 @@ private fun JumpBackTile(item: JumpBackItem, onOpen: (JumpBackItem) -> Unit, onP
                 decorative = true,
                 artist = item.albumArtist,
             )
-            Surface(
-                onClick = play,
-                modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp).size(32.dp),
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.primaryContainer,
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            // The circle stays small; what takes the tap is 48 dp.
+            Box(
+                Modifier.align(Alignment.BottomEnd).size(48.dp).clickable(
+                    interactionSource = null, indication = ripple(bounded = false, radius = 20.dp), role = Role.Button, onClick = play,
+                ),
+                contentAlignment = Alignment.BottomEnd,
             ) {
-                Box(contentAlignment = Alignment.Center) { Icon(Icons.Rounded.PlayArrow, playLabel, Modifier.size(20.dp)) }
+                Surface(
+                    modifier = Modifier.padding(6.dp).size(32.dp),
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                ) {
+                    Box(contentAlignment = Alignment.Center) { Icon(Icons.Rounded.PlayArrow, playLabel, Modifier.size(20.dp)) }
+                }
             }
         }
         Text(item.albumName, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)

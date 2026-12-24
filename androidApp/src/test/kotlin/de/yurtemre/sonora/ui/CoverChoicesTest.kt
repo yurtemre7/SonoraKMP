@@ -13,6 +13,10 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.graphics.ImageBitmap
+import de.yurtemre.sonora.ui.sheets.CoverThumbs
+import kotlinx.coroutines.CompletableDeferred
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import de.yurtemre.sonora.R
@@ -92,6 +96,30 @@ class CoverChoicesTest {
         option(1).assertIsNotSelected()
         assertArrayEquals(second, bytes)
         compose.onNodeWithTag("cover_choice_retry").assertDoesNotExist()
+    }
+
+    // App review U-21: the tag editor's covers.
+    @Test fun theTagEditorSaysWhichCoverIsTakenAndWhenItCannotBeLoaded() {
+        val gates = List(2) { CompletableDeferred<ByteArray?>() }
+        val thumbs = List(2) { ImageBitmap(4, 4) }
+        var taken by mutableStateOf<ByteArray?>(null)
+        compose.setContent {
+            Column { CoverThumbs(thumbs, enabled = true, chosen = taken != null, fetch = { gates[it].await() }, onChosen = { taken = it }) }
+        }
+        fun option(n: Int) = compose.onNodeWithContentDescription(res.getString(R.string.album_lookup_cover_option, n, 2))
+        fun note(id: Int) = compose.onNodeWithText(res.getString(id))
+        option(1).assertIsNotSelected().performClick()
+        note(R.string.mb_cover_loading).assertExists()
+        compose.runOnIdle { gates[0].complete(null) }
+        note(R.string.mb_cover_image_failed).assertExists()
+        option(1).assertIsNotSelected()
+        option(2).performClick()
+        note(R.string.mb_cover_image_failed).assertDoesNotExist()
+        compose.runOnIdle { gates[1].complete(image(1)) }
+        option(2).assertIsSelected()
+        note(R.string.mb_cover_loading).assertDoesNotExist()
+        taken = null
+        option(2).assertIsNotSelected()
     }
 
     @Test fun failedPreviewsOfferARetry() {

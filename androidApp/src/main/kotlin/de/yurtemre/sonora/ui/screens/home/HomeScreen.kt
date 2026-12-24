@@ -103,7 +103,7 @@ fun HomeScreen(
                 onCloseSearch = { onQueryChange(""); searchOpen = false },
                 onSortClick = { sortOpen = true },
                 onShuffle = onShuffle,
-                onRecentlyPlayed = onRecentlyPlayed, onFavorites = onFavorites, onFolders = onFolders, onGenresAndDecades = onGenresAndDecades, onSettings = onSettings,
+                onRecentlyPlayed = onRecentlyPlayed, onFavorites = onFavorites, onFolders = onFolders, onGenresAndDecades = onGenresAndDecades, onSettings = onSettings, onHome = onPullToHome,
             )
         },
     ) { padding ->

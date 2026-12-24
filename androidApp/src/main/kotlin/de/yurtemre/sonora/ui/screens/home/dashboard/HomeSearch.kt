@@ -181,7 +181,7 @@ fun HomeSearchPanel(
                             trailingIcon = {
                                 IconButton(
                                     onClick = { scope.launch { settingsRepo.removeSearchHistory(recent) } },
-                                    modifier = Modifier.size(20.dp),
+                                    modifier = Modifier.size(32.dp),
                                 ) {
                                     Icon(Icons.Rounded.Close, stringResource(R.string.search_recent_remove), Modifier.size(14.dp))
                                 }

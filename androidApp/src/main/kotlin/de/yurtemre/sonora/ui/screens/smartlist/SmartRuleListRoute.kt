@@ -11,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.ViewModel
@@ -98,7 +99,7 @@ fun SmartRuleListRoute(id: String, onBack: () -> Unit, onNavigate: (NavKey) -> U
     val vm = viewModel(key = "smart_rules_$id") { SmartRuleListViewModel(id, evaluator) }
     val ui by vm.ui.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
-    var editing by remember { mutableStateOf(false) }
+    var editing by rememberSaveable { mutableStateOf(false) }
 
     // Deleted elsewhere (or never existed): leave instead of showing a nameless empty list.
     LaunchedEffect(ui.loaded, ui.list == null) { if (ui.loaded && ui.list == null) onBack() }
@@ -115,9 +116,10 @@ fun SmartRuleListRoute(id: String, onBack: () -> Unit, onNavigate: (NavKey) -> U
             IconButton(onClick = { editing = true }) { Icon(Icons.Rounded.Tune, stringResource(R.string.rules_edit)) }
         },
     )
-    if (editing) {
+    val list = ui.list
+    if (editing && list != null) {
         SmartPlaylistEditorSheet(
-            initial = ui.list,
+            initial = list,
             onDismiss = { editing = false },
             onSave = { updated -> scope.launch { smart.save(updated) } },
         )
