@@ -47,6 +47,7 @@ Wikipedia artist info (row 64).
 | App shortcuts, *Quick start* and *Jump back in* widgets (D-131) | #254 | Not confirmed |
 | Quiet library scan on opening, Settings search, Device sync deletions in *Recently deleted*, turning the phone keeps your place (D-132) | #255 | Not confirmed |
 | Favorites, play counts and the queue stay with their songs when Android renumbers them; long moves survive turning, leaving and closing the app (D-136) | #260 | Not confirmed |
+| Turning a tablet keeps your place, also in the library beside an open page (D-139) | #261 | Not confirmed |
 | Tag edits never break M4A audio, a deleted duplicate hands over its data, restores keep missing songs, backup and reset survive leaving the screen (D-140) | #264 | Not confirmed |
 | Folders open at the top, setup can't get stuck, Up next's buttons cover nothing, TalkBack on songs and checkboxes, Turkish and Japanese texts corrected, the release build is started in CI (D-145) | #268 | Not confirmed |
 | Device sync keeps CUE albums and songs the other phone has, and counts every play once (D-137) | #259 | Not confirmed |

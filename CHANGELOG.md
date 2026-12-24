@@ -29,6 +29,7 @@ All notable changes to SonoraKMP. Generated from Conventional Commits.
 - **player:** The buttons at the bottom of *Up next* no longer cover the last songs
 - **ui:** TalkBack no longer says "Not selected" on every song, and reads the checkboxes of the album lookup
 - **l10n:** Many Turkish and Japanese texts are corrected: wrong meanings, wrong names of settings, a mix of formal and informal Turkish, and Japanese punctuation
+- **ui:** Turning a tablet keeps your place: scroll position, selected songs, tags you are typing and the view open in Now playing stay as they were. Opening an album or a page beside the library no longer sends the library back to the top
 - **library:** Deleting a duplicate no longer loses what belonged to it: the copy you keep takes over its favorite, rating, notes, cue points, playlist places and play counts, and Undo gives them back
 - **library:** Some M4A files played noise after a tag edit. SonoraKMP now recognizes them, says so and leaves them as they are
 - **backup:** Songs that are missing during a restore, such as those on an SD card that is out, stay in their playlists and are back when the files are

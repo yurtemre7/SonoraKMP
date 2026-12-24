@@ -60,8 +60,10 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import de.yurtemre.sonora.ui.screens.nowplaying.NowPlayingTwoPane
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.NavBackStack
+import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.runtime.rememberDecoratedNavEntries
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
@@ -275,89 +277,14 @@ fun SonoraAppShell(
         }
     }
 
-    val display: @Composable (Modifier, List<NavKey>) -> Unit = { modifier, stack ->
+    val display: @Composable (Modifier, List<NavEntry<NavKey>>) -> Unit = { modifier, entries ->
         NavDisplay(
-            backStack = stack,
+            entries = entries,
             modifier = modifier,
             onBack = goBack,
-            entryDecorators = listOf(
-                rememberSaveableStateHolderNavEntryDecorator(),
-                rememberViewModelStoreNavEntryDecorator(),
-                remember { predictiveBackCorners() },
-            ),
             transitionSpec = { push() },
             popTransitionSpec = { pop() },
             predictivePopTransitionSpec = { predictivePop() },
-            entryProvider = entryProvider {
-                entry<Library> { HomeRoute(rootTab, rootView, { rootView = it }, { rootTab = it }, navigate) }
-                entry<Album> { AlbumRoute(it.name, it.artist, goBack, navigate) }
-                entry<Artist> { ArtistRoute(it.name, goBack, onOpenAlbum = { n, a -> navigate(Album(n, a)) }, onNavigate = navigate) }
-                entry<Playlist> { PlaylistRoute(it.id, goBack, onNavigate = navigate) }
-                entry<Favorites> { FavoritesRoute(goBack, navigate) }
-                entry<Folders> { FolderBrowserRoute(it.path, goBack, navigate) }
-                entry<GenresAndDecades> { de.yurtemre.sonora.ui.screens.browse.GenreDecadeRoute(goBack, navigate) }
-                entry<RecentlyPlayed> { RecentlyPlayedRoute(goBack, navigate) }
-                entry<Recommended> { RecommendedRoute(goBack, navigate) }
-                entry<JumpBack> { JumpBackRoute(goBack, navigate) }
-                entry<SmartList> { SmartListRoute(it.kind, goBack, navigate) }
-                entry<SmartRuleList> { SmartRuleListRoute(it.id, goBack, navigate) }
-                entry<WeeklyMix> { WeeklyMixRoute(goBack, navigate) }
-                entry<Stats> { StatsRoute(goBack, navigate) }
-                entry<Diary> { DiaryRoute(goBack) }
-                entry<YearInReview> { de.yurtemre.sonora.ui.screens.stats.YearInReviewRoute(goBack) }
-                entry<Ledger> { TextWidth { LedgerRoute(goBack, navigate) } }
-                entry<LedgerDuplicates> { TextWidth { LedgerRoute(goBack, navigate, initialExpanded = LedgerKind.Duplicates.key) } }
-                entry<Settings> { TextWidth { SettingsRoute(goBack, navigate) } }
-                entry<SettingsAppearance> { TextWidth { SettingsAppearanceRoute(goBack) } }
-                entry<SettingsNowPlaying> { TextWidth { SettingsNowPlayingRoute(goBack) } }
-                entry<SettingsHomeLayout> { TextWidth { SettingsHomeLayoutRoute(goBack) } }
-                entry<SettingsPlayback> { TextWidth { SettingsPlaybackRoute(goBack, navigate) } }
-                entry<SettingsSound> { TextWidth { SettingsSoundRoute(goBack) } }
-                entry<SettingsEqualizer> { TextWidth { SettingsEqualizerRoute(goBack) } }
-                entry<SettingsHeadphones> { TextWidth { SettingsHeadphonesRoute(goBack, navigate) } }
-                entry<SettingsTimers> { TextWidth { SettingsTimersRoute(goBack, navigate) } }
-                entry<SettingsOutputProfiles> { TextWidth { SettingsOutputProfilesRoute(goBack) } }
-                entry<SettingsLibrary> { TextWidth { SettingsLibraryRoute(goBack) } }
-                entry<SettingsNames> { TextWidth { SettingsNamesRoute(goBack) } }
-                entry<SettingsLyrics> { TextWidth { SettingsLyricsRoute(goBack, navigate) } }
-                entry<SettingsCleanup> { TextWidth { SettingsCleanupRoute(goBack, navigate) } }
-                entry<SettingsTrash> { TextWidth { SettingsTrashRoute(goBack) } }
-                entry<SettingsFileAccess> { TextWidth { SettingsFileAccessRoute(goBack) } }
-                entry<SettingsAlbumLookup> { TextWidth { SettingsAlbumLookupRoute(goBack, navigate) } }
-                entry<AlbumLookupReview> { TextWidth { AlbumLookupReviewRoute(goBack) } }
-                entry<SettingsCueSuggestions> { TextWidth { CueSuggestionsRoute(goBack) } }
-                entry<SettingsBattery> { TextWidth { SettingsBatteryRoute(goBack) } }
-                entry<SettingsAlarm> { TextWidth { SettingsAlarmRoute(goBack) } }
-                entry<SettingsGeneral> { TextWidth { SettingsGeneralRoute(goBack, navigate) } }
-                entry<SettingsConnect> { TextWidth { SettingsConnectRoute(goBack, navigate) } }
-                entry<SettingsData> { TextWidth { SettingsDataRoute(goBack, navigate) } }
-                entry<SettingsOnline> { TextWidth { SettingsOnlineRoute(goBack, navigate) } }
-                entry<SettingsUpdates> { TextWidth { SettingsUpdatesRoute(goBack, navigate) } }
-                entry<SettingsPrivacy> { TextWidth { SettingsPrivacyRoute(goBack) } }
-                entry<SettingsBackup> { TextWidth { SettingsBackupRoute(goBack) } }
-                entry<SettingsDeviceSync> { TextWidth { DeviceSyncRoute(goBack) } }
-                entry<DeviceSyncMixtape> { k ->
-                    TextWidth {
-                        DeviceSyncRoute(goBack, MixtapeRequest(k.playlistId, MixtapeSleeve(k.title, k.note, k.from)))
-                    }
-                }
-                entry<SettingsInfo> { TextWidth { SettingsInfoRoute(goBack, navigate) } }
-                entry<Jam> { key ->
-                    TextWidth {
-                        JamRoute(
-                            join = key.join,
-                            host = if (key.host) JamSettings(key.guestsCanAdd, key.guestsCanControl, key.allowGuestFetch) else null,
-                            onBack = goBack,
-                            onOpenPlayer = { if (player.currentSong != null) controller.expand() },
-                        )
-                    }
-                }
-                entry<Changelog> { TextWidth { ChangelogRoute(goBack) } }
-                entry<Licenses> { TextWidth { LicensesRoute(goBack) } }
-                entry<Diagnostics> { de.yurtemre.sonora.ui.screens.diagnostics.DiagnosticsRoute(goBack) }
-                entry<DebugCaches> { DebugCachesRoute(goBack) }
-                entry<DrivingMode> { de.yurtemre.sonora.ui.screens.driving.DrivingModeRoute(onExit = goBack) }
-            },
         )
     }
 
@@ -366,6 +293,86 @@ fun SonoraAppShell(
     // showing (and keep the state of) what was open before.
     val drivingOnTop = widthSizeClass != WindowWidthSizeClass.Compact && backStack.lastOrNull() == DrivingMode
     val paneStack: List<NavKey> = if (drivingOnTop) backStack.dropLast(1) else backStack
+    // One place for what the screens remember (scroll position, selection, typed text), above both layouts: one pane shows
+    // these entries in a single NavDisplay, two panes split them over two. A store in each layout lost it at every switch.
+    val entries = rememberDecoratedNavEntries(
+        backStack = paneStack,
+        entryDecorators = listOf(
+            rememberSaveableStateHolderNavEntryDecorator(),
+            rememberViewModelStoreNavEntryDecorator(),
+            remember { predictiveBackCorners() },
+        ),
+        entryProvider = entryProvider {
+            entry<Library> { HomeRoute(rootTab, rootView, { rootView = it }, { rootTab = it }, navigate) }
+            entry<Album> { AlbumRoute(it.name, it.artist, goBack, navigate) }
+            entry<Artist> { ArtistRoute(it.name, goBack, onOpenAlbum = { n, a -> navigate(Album(n, a)) }, onNavigate = navigate) }
+            entry<Playlist> { PlaylistRoute(it.id, goBack, onNavigate = navigate) }
+            entry<Favorites> { FavoritesRoute(goBack, navigate) }
+            entry<Folders> { FolderBrowserRoute(it.path, goBack, navigate) }
+            entry<GenresAndDecades> { de.yurtemre.sonora.ui.screens.browse.GenreDecadeRoute(goBack, navigate) }
+            entry<RecentlyPlayed> { RecentlyPlayedRoute(goBack, navigate) }
+            entry<Recommended> { RecommendedRoute(goBack, navigate) }
+            entry<JumpBack> { JumpBackRoute(goBack, navigate) }
+            entry<SmartList> { SmartListRoute(it.kind, goBack, navigate) }
+            entry<SmartRuleList> { SmartRuleListRoute(it.id, goBack, navigate) }
+            entry<WeeklyMix> { WeeklyMixRoute(goBack, navigate) }
+            entry<Stats> { StatsRoute(goBack, navigate) }
+            entry<Diary> { DiaryRoute(goBack) }
+            entry<YearInReview> { de.yurtemre.sonora.ui.screens.stats.YearInReviewRoute(goBack) }
+            entry<Ledger> { TextWidth { LedgerRoute(goBack, navigate) } }
+            entry<LedgerDuplicates> { TextWidth { LedgerRoute(goBack, navigate, initialExpanded = LedgerKind.Duplicates.key) } }
+            entry<Settings> { TextWidth { SettingsRoute(goBack, navigate) } }
+            entry<SettingsAppearance> { TextWidth { SettingsAppearanceRoute(goBack) } }
+            entry<SettingsNowPlaying> { TextWidth { SettingsNowPlayingRoute(goBack) } }
+            entry<SettingsHomeLayout> { TextWidth { SettingsHomeLayoutRoute(goBack) } }
+            entry<SettingsPlayback> { TextWidth { SettingsPlaybackRoute(goBack, navigate) } }
+            entry<SettingsSound> { TextWidth { SettingsSoundRoute(goBack) } }
+            entry<SettingsEqualizer> { TextWidth { SettingsEqualizerRoute(goBack) } }
+            entry<SettingsHeadphones> { TextWidth { SettingsHeadphonesRoute(goBack, navigate) } }
+            entry<SettingsTimers> { TextWidth { SettingsTimersRoute(goBack, navigate) } }
+            entry<SettingsOutputProfiles> { TextWidth { SettingsOutputProfilesRoute(goBack) } }
+            entry<SettingsLibrary> { TextWidth { SettingsLibraryRoute(goBack) } }
+            entry<SettingsNames> { TextWidth { SettingsNamesRoute(goBack) } }
+            entry<SettingsLyrics> { TextWidth { SettingsLyricsRoute(goBack, navigate) } }
+            entry<SettingsCleanup> { TextWidth { SettingsCleanupRoute(goBack, navigate) } }
+            entry<SettingsTrash> { TextWidth { SettingsTrashRoute(goBack) } }
+            entry<SettingsFileAccess> { TextWidth { SettingsFileAccessRoute(goBack) } }
+            entry<SettingsAlbumLookup> { TextWidth { SettingsAlbumLookupRoute(goBack, navigate) } }
+            entry<AlbumLookupReview> { TextWidth { AlbumLookupReviewRoute(goBack) } }
+            entry<SettingsCueSuggestions> { TextWidth { CueSuggestionsRoute(goBack) } }
+            entry<SettingsBattery> { TextWidth { SettingsBatteryRoute(goBack) } }
+            entry<SettingsAlarm> { TextWidth { SettingsAlarmRoute(goBack) } }
+            entry<SettingsGeneral> { TextWidth { SettingsGeneralRoute(goBack, navigate) } }
+            entry<SettingsConnect> { TextWidth { SettingsConnectRoute(goBack, navigate) } }
+            entry<SettingsData> { TextWidth { SettingsDataRoute(goBack, navigate) } }
+            entry<SettingsOnline> { TextWidth { SettingsOnlineRoute(goBack, navigate) } }
+            entry<SettingsUpdates> { TextWidth { SettingsUpdatesRoute(goBack, navigate) } }
+            entry<SettingsPrivacy> { TextWidth { SettingsPrivacyRoute(goBack) } }
+            entry<SettingsBackup> { TextWidth { SettingsBackupRoute(goBack) } }
+            entry<SettingsDeviceSync> { TextWidth { DeviceSyncRoute(goBack) } }
+            entry<DeviceSyncMixtape> { k ->
+                TextWidth {
+                    DeviceSyncRoute(goBack, MixtapeRequest(k.playlistId, MixtapeSleeve(k.title, k.note, k.from)))
+                }
+            }
+            entry<SettingsInfo> { TextWidth { SettingsInfoRoute(goBack, navigate) } }
+            entry<Jam> { key ->
+                TextWidth {
+                    JamRoute(
+                        join = key.join,
+                        host = if (key.host) JamSettings(key.guestsCanAdd, key.guestsCanControl, key.allowGuestFetch) else null,
+                        onBack = goBack,
+                        onOpenPlayer = { if (player.currentSong != null) controller.expand() },
+                    )
+                }
+            }
+            entry<Changelog> { TextWidth { ChangelogRoute(goBack) } }
+            entry<Licenses> { TextWidth { LicensesRoute(goBack) } }
+            entry<Diagnostics> { de.yurtemre.sonora.ui.screens.diagnostics.DiagnosticsRoute(goBack) }
+            entry<DebugCaches> { DebugCachesRoute(goBack) }
+            entry<DrivingMode> { de.yurtemre.sonora.ui.screens.driving.DrivingModeRoute(onExit = goBack) }
+        },
+    )
     // Expanded widths: the detail pane shows only backStack.drop(1); with a single detail entry NavDisplay has nothing
     // to pop, so the shell closes the detail pane (detail first, then the list). Registered before the panes so any
     // screen handler inside the detail (selection, search) still wins.
@@ -435,7 +442,7 @@ fun SonoraAppShell(
                 ) { padding ->
                     // Sideways without a mini player there is no bar, and the screens pad for the system bar themselves.
                     val bottom = if (sideways && !hasMini) 0.dp else padding.calculateBottomPadding()
-                    display(Modifier.fillMaxSize().padAndConsume(PaddingValues(bottom = bottom)), paneStack)
+                    display(Modifier.fillMaxSize().padAndConsume(PaddingValues(bottom = bottom)), entries)
                 }
             }
         } else Row(Modifier.fillMaxSize()) {
@@ -456,9 +463,9 @@ fun SonoraAppShell(
                 }
             }
             val showNowPlayingPane = nowPlaying.expanded && player.currentSong != null
-            val hasDetail = paneStack.size > 1
+            val hasDetail = entries.size > 1
             ListDetail(
-                list = { m -> RailContent(hasMini = player.currentSong != null && !nowPlaying.expanded, display = { Box(it) { HomeRoute(rootTab, rootView, { v -> rootView = v }, { t -> rootTab = t }, navigate) } }, mini = mini, modifier = m) },
+                list = { m -> RailContent(hasMini = player.currentSong != null && !nowPlaying.expanded, display = { display(it, entries.take(1)) }, mini = mini, modifier = m) },
                 detail = if (showNowPlayingPane || hasDetail) {
                     { m ->
                         // Keep the detail NavDisplay mounted behind NowPlayingTwoPane so opening/closing
@@ -467,7 +474,7 @@ fun SonoraAppShell(
                             if (hasDetail) {
                                 display(
                                     Modifier.fillMaxSize().then(if (showNowPlayingPane) Modifier.clearAndSetSemantics {} else Modifier),
-                                    paneStack.drop(1),
+                                    entries.drop(1),
                                 )
                             }
                             if (showNowPlayingPane) {
