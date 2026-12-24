@@ -47,6 +47,16 @@ class PlayEventTrackerTest {
         assertEquals(42_000L, e.playedMs)
     }
 
+    /** F-6: a song heard almost to its end counted as played and as skipped, so smart shuffle took it for disliked. */
+    @Test fun leavingDuringTheLastNotesIsNoSkipInTheCounts() {
+        play(1, 170_000)
+        tracker.onSkipNext(isLastItem = false, positionMs = 170_000)
+        tracker.onItemStarted(2, 180_000, null, 0)
+        assertEquals(1, events.filterIsInstance<StatsEvent.RecordComplete>().size)
+        assertEquals(0, events.filterIsInstance<StatsEvent.RecordSkip>().size)
+        assertEquals(PlayEndReason.Skipped, ends().single().reason) // the diary still says how it ended
+    }
+
     @Test fun skipOnLastItemIsNotASkip() {
         play(1, 10_000)
         tracker.onSkipNext(isLastItem = true, positionMs = 10_000)

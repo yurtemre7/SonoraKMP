@@ -53,6 +53,7 @@ class BatchAlbumLookupTest {
     private var now = 1_000_000L
     private class Req(val host: String, val path: String, val atMs: Long)
     private val seen = mutableListOf<Req>()
+    private var firstAlbumAsked = false
 
     /** Answers by path, so the order of requests does not matter. */
     private var answers: (String) -> Pair<HttpStatusCode, String> = { path -> answer(path) }
@@ -64,6 +65,7 @@ class BatchAlbumLookupTest {
         }
         val engine = MockEngine { req ->
             seen += Req(req.url.host, req.url.encodedPath, now)
+            firstAlbumAsked = "album 1" in req.url.parameters["query"].orEmpty()
             val (status, body) = answers(req.url.encodedPath)
             respond(body, status)
         }
@@ -440,6 +442,23 @@ class BatchAlbumLookupTest {
         assertTrue(again.active)
         assertEquals(0, again.position)
         assertEquals(sent, seen.size)
+    }
+
+    /** F-12: the server answered one album with an error every time, and no other album was ever looked up. */
+    @Test fun anAlbumTheServerKeepsFailingOnDoesNotStopTheOthers() = runTest {
+        val albums = (1..3).map(::album)
+        val byKey = albums.associateBy { it.key() }
+        val search = answers
+        val l = lookup()
+        var run = started(albums.map { it.key() })
+        answers = { path -> if (firstAlbumAsked) HttpStatusCode.InternalServerError to "" else search(path) }
+        var jobs = 0
+        while (run.active && jobs++ < 30) { now += 5 * 3_600_000L; run = l.run(run, byKey) }
+        assertFalse(run.active, "still active after $jobs jobs at ${run.position}")
+        assertEquals(RunEnd.Finished, run.end)
+        assertEquals(setOf(albums[1].key(), albums[2].key()), store.reviews.keys.toSet())
+        assertEquals(1, run.failed)
+        assertEquals(3, run.done)
     }
 
     @Test fun aFailedTrackListOrCoverIndexStoresNothing() = runTest {

@@ -13,7 +13,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -27,6 +27,8 @@ import de.yurtemre.sonora.ui.components.SectionHeader
 import de.yurtemre.sonora.ui.components.SongRow
 import de.yurtemre.sonora.ui.sheets.SongActionsHost
 import de.yurtemre.sonora.ui.sheets.rememberSongActionsState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
 
 /**
@@ -43,22 +45,18 @@ fun RelatedView(
     modifier: Modifier = Modifier,
     library: LibraryRepository = koinInject(),
 ) {
-    val songs by library.songs.collectAsStateWithLifecycle(initialValue = emptyList())
+    val songs by library.songs.collectAsStateWithLifecycle(initialValue = null)
     val haptics = LocalHapticFeedback.current
     val actions = rememberSongActionsState()
     AppThemedPopup {
         SongActionsHost(actions, snackbarHostState, onGoToAlbum = onOpenAlbum, onGoToArtist = onOpenArtist)
     }
-    val (album, artist) = remember(songs, song.id) {
-        val albumSongs = songs.filter {
-            it.id != song.id && if (song.albumId != null) it.albumId == song.albumId
-            else it.albumLower == song.albumLower && it.artistLower == song.artistLower
-        }.sortedWith(compareBy({ it.discNumber ?: 0 }, { it.trackNumber ?: Int.MAX_VALUE }, { it.titleLower }))
-        val albumIds = albumSongs.mapTo(HashSet()) { it.id }
-        val artistSongs = songs.filter { it.id != song.id && it.artistLower == song.artistLower && it.id !in albumIds }
-            .sortedBy { it.titleLower }
-        albumSongs to artistSongs
+    val related by produceState<Related?>(null, songs, song.id) {
+        val all = songs ?: return@produceState
+        value = withContext(Dispatchers.Default) { relatedTo(song, all) }
     }
+    // Nothing to say before the library is there; the songs of the last one stay until the new ones are found.
+    val (album, artist) = related ?: return
     if (album.isEmpty() && artist.isEmpty()) {
         EmptyState(icon = Icons.Outlined.Album, title = stringResource(R.string.related_empty), modifier = modifier.fillMaxSize())
         return
@@ -101,4 +99,17 @@ fun RelatedView(
             }
         }
     }
+}
+
+private data class Related(val album: List<Song>, val artist: List<Song>)
+
+private fun relatedTo(song: Song, songs: List<Song>): Related {
+    val album = songs.filter {
+        it.id != song.id && if (song.albumId != null) it.albumId == song.albumId
+        else it.albumLower == song.albumLower && it.artistLower == song.artistLower
+    }.sortedWith(compareBy({ it.discNumber ?: 0 }, { it.trackNumber ?: Int.MAX_VALUE }, { it.titleLower }))
+    val albumIds = album.mapTo(HashSet()) { it.id }
+    val artist = songs.filter { it.id != song.id && it.artistLower == song.artistLower && it.id !in albumIds }
+        .sortedBy { it.titleLower }
+    return Related(album, artist)
 }

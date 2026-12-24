@@ -10,15 +10,20 @@ import de.yurtemre.sonora.shared.repo.api.LibraryRepository
 import de.yurtemre.sonora.shared.repo.api.PlaylistRepository
 import de.yurtemre.sonora.shared.repo.api.StatsRepository
 import de.yurtemre.sonora.shared.settings.SettingsKeys
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.datetime.TimeZone
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlin.coroutines.CoroutineContext
 
 /** The weekly mix as shown: [weekStartMs] of its week, [songs] resolved against the current library. */
 data class WeeklyMixState(val weekStartMs: Long, val songs: List<Song>, val nextRefreshMs: Long)
@@ -50,9 +55,15 @@ interface WeeklyMixRepository {
 /** The stored weekly mix belongs to another week than the current one: nothing is saved until it is refreshed. */
 class StaleWeeklyMixException : IllegalStateException("The stored weekly mix is not this week's")
 
-/** Persisted value; paths (not ids) so the list survives a re-index. */
+/**
+ * Persisted value; paths (not ids) so the list survives a re-index. [weekDate] names the week ([WeeklyMix.weekDate]);
+ * [weekStartMs] is another moment in every time zone and only tells the week of a mix stored before there was a date.
+ */
 @Serializable
-data class StoredWeeklyMix(val weekStartMs: Long, val songPaths: List<String>)
+data class StoredWeeklyMix(val weekStartMs: Long, val songPaths: List<String>, val weekDate: String? = null) {
+    fun isOfWeek(nowMs: Long, zone: TimeZone): Boolean =
+        if (weekDate != null) weekDate == WeeklyMix.weekDate(nowMs, zone) else weekStartMs == WeeklyMix.weekStart(nowMs, zone)
+}
 
 interface WeeklyMixStore {
     val stored: Flow<StoredWeeklyMix?>
@@ -81,37 +92,38 @@ class WeeklyMixRepositoryImpl(
     private val playlists: PlaylistRepository,
     private val store: WeeklyMixStore,
     private val clock: Clock,
+    /** Where the mix is built and looked up: a large library takes a moment. */
+    private val worker: CoroutineContext = Dispatchers.Default,
 ) : WeeklyMixRepository {
 
     override fun state(zone: TimeZone): Flow<WeeklyMixState> =
-        combine(library.songs, store.stored) { songs, stored ->
+        combine(library.songs, store.stored.distinctUntilChanged()) { songs, stored ->
             val now = clock.nowMs()
             val weekStart = WeeklyMix.weekStart(now, zone)
             WeeklyMixState(
                 weekStartMs = weekStart,
-                songs = resolve(stored?.takeIf { it.weekStartMs == weekStart }, songs),
+                songs = resolve(stored?.takeIf { it.isOfWeek(now, zone) }, songs),
                 nextRefreshMs = WeeklyMix.nextRefresh(now, zone),
             )
-        }
+        }.flowOn(worker)
 
     private val refreshLock = Mutex()
 
     override suspend fun refreshIfNeeded(zone: TimeZone): Boolean = refreshLock.withLock {
         val now = clock.nowMs()
         val weekStart = WeeklyMix.weekStart(now, zone)
-        if (store.stored.first()?.weekStartMs == weekStart) return@withLock false
+        if (store.stored.first()?.isOfWeek(now, zone) == true) return@withLock false
         val songs = library.songs.first()
         // An empty library usually means "not loaded yet"; do not lock in an empty week.
         if (songs.isEmpty()) return@withLock false
-        val built = WeeklyMix.build(songs, stats.snapshot.first().songs, now)
-        store.save(StoredWeeklyMix(weekStart, built.map { it.filePath }))
+        val built = withContext(worker) { WeeklyMix.build(songs, stats.snapshot.first().songs, now) }
+        store.save(StoredWeeklyMix(weekStart, built.map { it.filePath }, WeeklyMix.weekDate(now, zone)))
         true
     }
 
     override suspend fun saveAsPlaylist(name: String, zone: TimeZone): Playlist {
-        val weekStart = WeeklyMix.weekStart(clock.nowMs(), zone)
-        val stored = store.stored.first()?.takeIf { it.weekStartMs == weekStart } ?: throw StaleWeeklyMixException()
-        val songs = resolve(stored, library.songs.first())
+        val stored = store.stored.first()?.takeIf { it.isOfWeek(clock.nowMs(), zone) } ?: throw StaleWeeklyMixException()
+        val songs = library.songs.first().let { withContext(worker) { resolve(stored, it) } }
         return playlists.create(name, songs.map { it.id })
     }
 

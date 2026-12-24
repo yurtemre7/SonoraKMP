@@ -44,6 +44,8 @@ class LrclibClient(private val online: OnlineClient, private val baseUrl: String
         val plainLyrics: String? = null,
         val instrumental: Boolean = false,
         val duration: Double? = null,
+        val trackName: String? = null,
+        val artistName: String? = null,
     )
 
     /** Lifts a pause after failures, because the user asked to go on (never a wait LRCLIB itself asked for). */
@@ -59,7 +61,7 @@ class LrclibClient(private val online: OnlineClient, private val baseUrl: String
         )
         when {
             get.isSuccess -> decodeTrack(get.body)?.let(::pick) ?: LrclibResult.Failed
-            get.status == 404 -> search(title, artist, album, durationSec)
+            get.status == 404 -> search(title, artist, durationSec)
             isThrottled(get.status) -> unavailable()
             else -> LrclibResult.Failed
         }
@@ -76,10 +78,14 @@ class LrclibClient(private val online: OnlineClient, private val baseUrl: String
     /** [OnlineClient] already retried these and paused the host. */
     private fun isThrottled(status: Int) = status == 429 || status == 503
 
-    private suspend fun search(title: String, artist: String, album: String, durationSec: Int): LrclibResult {
+    /**
+     * Without the album: it is what differs between a song on its record and on a compilation. An empty list is a 200,
+     * so the answer is kept only as long as a miss.
+     */
+    private suspend fun search(title: String, artist: String, durationSec: Int): LrclibResult {
         val r = online.get(
-            OnlineFeature.Lyrics, url("api/search", title, artist, album, 0),
-            cacheTtlMs = HIT_TTL_MS, negativeTtlMs = MISS_TTL_MS,
+            OnlineFeature.Lyrics, url("api/search", title, artist, "", 0),
+            cacheTtlMs = MISS_TTL_MS, negativeTtlMs = MISS_TTL_MS,
         )
         if (r.status == 404) return LrclibResult.NotFound
         if (isThrottled(r.status)) return unavailable()
@@ -89,11 +95,25 @@ class LrclibClient(private val online: OnlineClient, private val baseUrl: String
         } catch (e: IllegalArgumentException) {
             return LrclibResult.Failed
         }
-        val match = tracks.firstOrNull { t ->
-            !t.instrumental && !t.syncedLyrics.isNullOrBlank() &&
-                (durationSec <= 0 || t.duration?.let { abs(it - durationSec) <= DURATION_TOLERANCE_SEC } == true)
-        }
-        return match?.let(::pick) ?: LrclibResult.NotFound
+        val found = tracks.filter { it.isSong(title, artist, durationSec) }.map(::pick).filterIsInstance<LrclibResult.Found>()
+        return found.firstOrNull { it.synced } ?: found.firstOrNull() ?: LrclibResult.NotFound
+    }
+
+    /**
+     * A search hit is this song when title and length fit. The artist decides only when the length is unknown: LRCLIB
+     * searched for the artist already, and many are written differently there (in another script, for one).
+     */
+    private fun Track.isSong(title: String, artist: String, durationSec: Int): Boolean {
+        if (!alike(trackName, title)) return false
+        if (durationSec <= 0) return alike(artistName, artist)
+        return duration?.let { abs(it - durationSec) <= DURATION_TOLERANCE_SEC } == true
+    }
+
+    /** One contains the other, letters and digits only: "Hello" and "Hello! (Remastered 2011)". Unknown names fit. */
+    private fun alike(found: String?, wanted: String): Boolean {
+        val a = found.orEmpty().lowercase().filter { it.isLetterOrDigit() }
+        val b = wanted.lowercase().filter { it.isLetterOrDigit() }
+        return a.isEmpty() || b.isEmpty() || a in b || b in a
     }
 
     private fun pick(t: Track): LrclibResult {

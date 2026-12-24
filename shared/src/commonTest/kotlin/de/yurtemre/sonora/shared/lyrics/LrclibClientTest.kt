@@ -48,11 +48,13 @@ class LrclibClientTest {
     }
 
     private val lrc = "[00:01.00]Hello\n[00:02.00]World"
-    private fun track(synced: String?, plain: String? = null, duration: Int = 200, instrumental: Boolean = false) =
+    private fun track(synced: String?, plain: String? = null, duration: Int = 200, instrumental: Boolean = false, title: String? = null, artist: String? = null) =
         buildString {
             append("""{"duration":$duration,"instrumental":$instrumental""")
             if (synced != null) append(""","syncedLyrics":"${synced.replace("\n", "\\n")}"""")
             if (plain != null) append(""","plainLyrics":"${plain.replace("\n", "\\n")}"""")
+            if (title != null) append(""","trackName":"$title"""")
+            if (artist != null) append(""","artistName":"$artist"""")
             append("}")
         }
 
@@ -131,5 +133,43 @@ class LrclibClientTest {
         assertEquals(LrclibResult.Found("text", synced = false), client().find("T", "A", "B", 100))
         getAnswer = HttpStatusCode.OK to track(broken)
         assertEquals(LrclibResult.NotFound, client().find("T", "A", "B", 100))
+    }
+
+    private val monthMs = 31L * 24 * 3_600_000
+
+    /** F-7: lyrics that someone adds later were not found for a year. */
+    @Test fun anEmptySearchIsAskedAgainAfterAMonth() = runTest {
+        searchAnswer = HttpStatusCode.OK to "[]"
+        val c = client()
+        assertEquals(LrclibResult.NotFound, c.find("T", "A", "B", 200))
+        now += monthMs
+        searchAnswer = HttpStatusCode.OK to "[" + track(lrc) + "]"
+        assertEquals(LrclibResult.Found(lrc, synced = true), c.find("T", "A", "B", 200))
+    }
+
+    /** F-8: a "Greatest Hits" is not the album the lyrics were written down for. */
+    @Test fun theSearchDoesNotInsistOnTheAlbum() = runTest {
+        client().find("T", "A", "Greatest Hits", 200)
+        assertEquals("Greatest Hits", seen[0].query["album_name"])
+        assertTrue("album_name" !in seen[1].query)
+    }
+
+    @Test fun theSearchTakesPlainLyricsWhenThereAreNoTimedOnes() = runTest {
+        val plain = track(null, plain = "just words")
+        searchAnswer = HttpStatusCode.OK to "[$plain]"
+        assertEquals(LrclibResult.Found("just words", synced = false), client().find("T", "A", "B", 200))
+        searchAnswer = HttpStatusCode.OK to "[$plain," + track(lrc) + "]"
+        assertEquals(LrclibResult.Found(lrc, synced = true), client().find("T2", "A", "B", 200))
+    }
+
+    @Test fun theSearchTakesNoOtherSong() = runTest {
+        searchAnswer = HttpStatusCode.OK to "[" + track(lrc, title = "Something Else", artist = "A") + "]"
+        assertEquals(LrclibResult.NotFound, client().find("Hello", "A", "B", 200))
+        searchAnswer = HttpStatusCode.OK to "[" + track(lrc, title = "Hello! (Remastered 2011)", artist = "Other Name") + "]"
+        assertEquals(LrclibResult.Found(lrc, synced = true), client().find("hello", "A", "B", 200))
+        // Without a length only the names say which song it is.
+        assertEquals(LrclibResult.NotFound, client().find("hello", "Band", "B", 0))
+        searchAnswer = HttpStatusCode.OK to "[" + track(lrc, title = "Hello", artist = "a & b") + "]"
+        assertEquals(LrclibResult.Found(lrc, synced = true), client().find("Hello", "A", "C", 0))
     }
 }

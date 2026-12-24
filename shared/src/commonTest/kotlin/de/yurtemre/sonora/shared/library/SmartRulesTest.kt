@@ -186,4 +186,18 @@ class SmartRulesTest {
         assertFalse(SmartRules.isValid(rule(RuleField.Energy, RuleOp.AtLeast, "101")))
         assertFalse(SmartRules.isValid(rule(RuleField.Energy, RuleOp.AtLeast, "")))
     }
+
+    /** F-9: the Genres screen lists the song under Rock, the rule did not. */
+    @Test fun aGenreRuleSeesTheGenresOneByOne() {
+        val before = SplitRules.genre.value
+        SplitRules.update(SplitRules.artist.value, GenreSplitRules(enabled = true, delimiters = setOf(";")))
+        try {
+            val songs = listOf(song(1, genre = "Rock; Pop"), song(2, genre = "Jazz"))
+            assertEquals(listOf(1L), run(rule(RuleField.Genre, RuleOp.Is, "rock"), songs))
+            assertEquals(listOf(1L), run(rule(RuleField.Genre, RuleOp.Is, "Rock; Pop"), songs))
+            assertEquals(listOf(2L), run(rule(RuleField.Genre, RuleOp.IsNot, "rock"), songs))
+        } finally {
+            SplitRules.update(SplitRules.artist.value, before)
+        }
+    }
 }

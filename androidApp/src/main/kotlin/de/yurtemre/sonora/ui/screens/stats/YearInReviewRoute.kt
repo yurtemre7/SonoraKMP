@@ -70,15 +70,14 @@ fun YearInReviewRoute(
     val years = remember(currentYear) { listOf(currentYear, currentYear - 1, currentYear - 2) }
     var selectedYear by rememberSaveable { mutableIntStateOf(currentYear) }
     val songs by libraryRepo.songs.collectAsStateWithLifecycle(emptyList())
-    val songsById = remember(songs) { songs.associateBy { it.id } }
     val zone = remember { TimeZone.currentSystemDefault() }
     val res = LocalResources.current
 
-    val summary by produceState<YearReviewSummary?>(null, selectedYear, songsById) {
+    val summary by produceState<YearReviewSummary?>(null, selectedYear, songs) {
         value = withContext(Dispatchers.Default) {
             val (fromMs, toMs) = YearInReview.yearBoundsMs(selectedYear, zone)
             val events = statsRepo.playEventsBetween(fromMs, toMs, limit = MAX_YEAR_EVENTS)
-            YearInReview.compute(selectedYear, events, songsById, zone)
+            YearInReview.compute(selectedYear, events, songs.associateBy { it.id }, zone)
         }
     }
 

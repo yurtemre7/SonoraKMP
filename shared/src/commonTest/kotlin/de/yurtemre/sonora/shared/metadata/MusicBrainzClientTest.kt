@@ -101,6 +101,20 @@ class MusicBrainzClientTest {
         assertEquals(null, a.releaseMbid)
     }
 
+    /** F-14: the song is on the album that was asked for; the candidate was filled in from the single. */
+    @Test fun theAlbumThatWasSearchedForComesBeforeTheEarliest() = runTest {
+        val body = """{"recordings":[{"id":"rec","score":100,"title":"Song","artist-credit":[{"name":"A"}],"releases":[
+            {"id":"11111111-1111-1111-1111-111111111111","title":"Song (single)","date":"1999"},
+            {"id":"22222222-2222-2222-2222-222222222222","title":"The Album","date":"2001"},
+            {"id":"33333333-3333-3333-3333-333333333333","title":"The Album","date":"2000-05"}]}]}"""
+        answer(HttpStatusCode.OK, body)
+        val asked = assertIs<MbSearchResult.Found>(client().searchRecordings("Song", "A", " the  album", 0)).candidates.single()
+        assertEquals("The Album" to 2000, asked.album to asked.year)
+        answer(HttpStatusCode.OK, body)
+        val any = assertIs<MbSearchResult.Found>(client().searchRecordings("Song", "A", "My Own Name", 0)).candidates.single()
+        assertEquals("Song (single)", any.album)
+    }
+
     @Test fun optionalFieldsAreLeftOutOfTheQuery() = runTest {
         answer(HttpStatusCode.OK, sample)
         client().searchRecordings("T", "", " ", 0)

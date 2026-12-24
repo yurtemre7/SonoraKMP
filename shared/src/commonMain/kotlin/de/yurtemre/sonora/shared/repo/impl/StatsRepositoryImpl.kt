@@ -18,9 +18,11 @@ import de.yurtemre.sonora.shared.repo.api.StatsRepository
 import de.yurtemre.sonora.shared.repo.api.StatsSnapshot
 import de.yurtemre.sonora.shared.stats.PlayEndReason
 import de.yurtemre.sonora.shared.stats.PlayTrace
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlin.concurrent.atomics.AtomicInt
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
@@ -52,7 +54,7 @@ class StatsRepositoryImpl(
             firstPlayedSongId = sum?.firstPlayedSongId?.takeIf { it >= 0 },
             firstPlayedDate = sum?.firstPlayedDate?.let(::decodeDate),
         )
-    }.distinctUntilChanged()
+    }.distinctUntilChanged().flowOn(Dispatchers.Default)
 
     private val paused get() = pauseDepth.load() > 0
 

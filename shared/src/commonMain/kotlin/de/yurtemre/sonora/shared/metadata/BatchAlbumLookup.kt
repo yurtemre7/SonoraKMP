@@ -38,6 +38,10 @@ data class AlbumLookupRun(
     val noMatch: Int = 0,
     val failed: Int = 0,
     val failedInARow: Int = 0,
+    /** Tries for the album at [position] that ended with an unreachable or failing server. */
+    val waits: Int = 0,
+    /** Albums that already gave way to the others because of that. */
+    val putBack: Set<String> = emptySet(),
     /** Null while the run is going (running or waiting for its network); set once it ended. */
     val end: RunEnd? = null,
 ) {
@@ -184,7 +188,7 @@ class BatchAlbumLookup(
      * library or are already in the review list are skipped without a request. [onProgress] gets every saved state.
      *
      * Returns the run still active when [shouldStop] said so or the host is unavailable (the cursor stays on that
-     * album, so the job can retry later); cancellation leaves the last saved state as it was. Every save is a compare
+     * album, so the job can retry later; after some tries it lets the other albums go first); cancellation leaves the last saved state as it was. Every save is a compare
      * and save on the run id: once the owner stopped this run or started another, the stored run is returned instead.
      */
     suspend fun run(
@@ -213,11 +217,24 @@ class BatchAlbumLookup(
                             return save(s.copy(position = s.position + 1, end = RunEnd.Failed), onProgress)
                         }
                     }
-                    Step.Unavailable -> return save(s, onProgress)
+                    Step.Unavailable -> {
+                        val more = s.position < s.queue.lastIndex
+                        s = when {
+                            // The server may only fail for this one album: let the others go first, once.
+                            s.waits + 1 >= WAITS_BEFORE_OTHERS && more && key !in s.putBack ->
+                                s.copy(queue = s.queue - key + key, putBack = s.putBack + key, waits = 0)
+                            s.waits + 1 >= WAITS_BEFORE_GIVING_UP ->
+                                s.copy(position = s.position + 1, failed = s.failed + 1, waits = 0)
+                            else -> return save(s.copy(waits = s.waits + 1), onProgress)
+                        }
+                        s = save(s, onProgress)
+                        if (!s.active || s.id != start.id) return s
+                        continue
+                    }
                     Step.Disabled -> return save(s.copy(end = RunEnd.Disabled), onProgress)
                 }
             }
-            s = save(s.copy(position = s.position + 1), onProgress)
+            s = save(s.copy(position = s.position + 1, waits = 0), onProgress)
             if (!s.active || s.id != start.id) return s
         }
         return save(s.copy(end = RunEnd.Finished), onProgress)
@@ -242,6 +259,12 @@ class BatchAlbumLookup(
 
     companion object {
         const val MAX_FAILURES_IN_A_ROW = 3
+
+        /** Tries (with a growing wait between them) before an album the server fails on goes to the end of the run. */
+        const val WAITS_BEFORE_OTHERS = 3
+
+        /** Tries, there, before it counts as failed: hours, so that a server that is down for a while costs nothing. */
+        const val WAITS_BEFORE_GIVING_UP = 8
 
         /**
          * Albums to look up, grouped as the Albums tab groups them. By default only albums that miss something: no

@@ -14,6 +14,7 @@ import de.yurtemre.sonora.shared.repo.api.StatsSnapshot
 import de.yurtemre.sonora.shared.repo.api.SyncOutcome
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -238,5 +239,42 @@ class WeeklyMixRepositoryTest {
         val after = f.repo.state(zone).first()
         assertEquals(mon0800 + week, after.weekStartMs)
         assertEquals(10, after.songs.size)
+    }
+
+    /** F-11: Monday 08:00 is another moment in another time zone. */
+    @Test fun travellingKeepsTheMixOfTheWeek() = runTest {
+        val berlin = TimeZone.of("Europe/Berlin")
+        val tokyo = TimeZone.of("Asia/Tokyo")
+        val f = Fixture(tenSongs(), mon0800 + 2 * 24 * 3_600_000L)
+        assertTrue(f.repo.refreshIfNeeded(berlin))
+        val mix = f.repo.state(berlin).first().songs
+        assertFalse(f.repo.refreshIfNeeded(tokyo))
+        assertEquals(mix, f.repo.state(tokyo).first().songs)
+        assertEquals(mix.map { it.id }, f.repo.saveAsPlaylist("Mix", tokyo).songIds)
+        f.now += week
+        assertTrue(f.repo.refreshIfNeeded(tokyo))
+    }
+
+    @Test fun aMixFromBeforeTheUpdateStaysForItsWeek() = runTest {
+        val f = Fixture(tenSongs(), mon0800 + 1000)
+        f.store.state.value = StoredWeeklyMix(mon0800, listOf("/m/3.mp3"))
+        assertFalse(f.repo.refreshIfNeeded(zone))
+        assertEquals(listOf(3L), f.repo.state(zone).first().songs.map { it.id })
+    }
+
+    /** B-7: the store is the settings file, which is written every 15 seconds while music plays. */
+    @Test fun anotherSettingThatChangesDoesNotBuildTheMixAgain() = runTest {
+        val f = Fixture(tenSongs(), mon0800 + 1000)
+        val mix = { StoredWeeklyMix(mon0800, listOf("/m/3.mp3")) }
+        val store = object : WeeklyMixStore {
+            override val stored = flow { repeat(3) { emit(mix()); kotlinx.coroutines.delay(15_000) } }
+            override suspend fun save(mix: StoredWeeklyMix) = Unit
+        }
+        var states = 0
+        val repo = WeeklyMixRepositoryImpl(f.library, f.stats, f.playlists, store, Clock { f.now }, worker = kotlin.coroutines.EmptyCoroutineContext)
+        val job = launch { repo.state(zone).collect { states++ } }
+        testScheduler.advanceTimeBy(60_000)
+        job.cancel()
+        assertEquals(1, states)
     }
 }
