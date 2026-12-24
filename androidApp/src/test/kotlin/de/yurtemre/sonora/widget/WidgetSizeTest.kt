@@ -26,7 +26,8 @@ class WidgetSizeTest {
 
     private fun draw(provider: Class<out AppWidgetProvider>, layout: Int, widthDp: Int, heightDp: Int): View {
         WidgetStateStore.save(app, WidgetState(true, "A song", "An artist", null, playing = true))
-        val id = shadowOf(manager).createWidget(provider, layout)
+        // Not created with its own provider: that one draws in the background too, at no particular size.
+        val id = shadowOf(manager).createWidget(AppWidgetProvider::class.java, layout)
         shadowOf(manager).addBoundWidget(id, AppWidgetProviderInfo().apply { this.provider = ComponentName(app, provider) })
         manager.updateAppWidgetOptions(id, Bundle().apply {
             putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, widthDp)

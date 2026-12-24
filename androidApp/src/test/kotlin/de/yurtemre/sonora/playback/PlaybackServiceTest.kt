@@ -19,6 +19,7 @@ import de.yurtemre.sonora.shared.repo.api.FavoritesRepository
 import de.yurtemre.sonora.shared.settings.PlaybackStateStore
 import de.yurtemre.sonora.shared.settings.SavedPlaybackState
 import de.yurtemre.sonora.shared.settings.SettingsRepository
+import de.yurtemre.sonora.testing.ClockedAudioTrack
 import de.yurtemre.sonora.testing.startTestKoin
 import de.yurtemre.sonora.testing.testSong
 import de.yurtemre.sonora.ui.screens.jam.FakeJamControls
@@ -52,7 +53,7 @@ import de.yurtemre.sonora.playback.SessionCommands as C
 
 /** The real service with the real player and real (silent) files, driven the way the app drives it: through a controller. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], application = Application::class)
+@Config(sdk = [35], application = Application::class, shadows = [ClockedAudioTrack::class])
 class PlaybackServiceTest {
     private val app = ApplicationProvider.getApplicationContext<Application>()
     private lateinit var service: ServiceController<SonoraPlaybackService>
@@ -99,8 +100,7 @@ class PlaybackServiceTest {
     }
 
     /**
-     * A WAV of zeros, sparse on disk. Two hours long and in CD-like quality: the simulated audio output takes sound as
-     * fast as it is decoded, and a small file would be over in the middle of a test.
+     * A WAV of zeros, sparse on disk. Two hours long, so that no song is over in the middle of a test.
      */
     private fun writeSilence(file: File) {
         val rate = 48_000
@@ -143,6 +143,12 @@ class PlaybackServiceTest {
         send(C.SET_QUEUE) { putLongArray(C.ARG_IDS, ids); putLong(C.ARG_START_SONG, startAt); putBoolean(C.ARG_SHUFFLE, shuffle) }
         waitFor("the queue") { ids().toSet() == ids.toSet() && controller.mediaItemCount > 0 }
         waitFor("playing") { controller.isPlaying }
+    }
+
+    /** A song that is still loading ignores a seek. */
+    private fun seekTo(positionMs: Long) {
+        waitFor("the song to load") { controller.isCurrentMediaItemSeekable }
+        controller.seekTo(positionMs)
     }
 
     private fun ids() = queue.entries.map { it.songId }
@@ -192,7 +198,7 @@ class PlaybackServiceTest {
         waitFor("the second song") { current() == 2L && controller.mediaMetadata.title == "Song 2" }
         controller.pause()
         settle() // the fade before the pause
-        controller.seekTo(0) // later in a song, Previous goes to its start
+        seekTo(0) // later in a song, Previous goes to its start
         settle()
         send(C.SKIP_PREVIOUS)
         waitFor("the first song") { current() == 1L }
@@ -232,7 +238,7 @@ class PlaybackServiceTest {
     @Test fun theLastSongEndsPlaybackAndKeepsTheQueue() {
         start()
         play(1, 2, startAt = 2)
-        controller.seekTo(SONG_MS - 100L)
+        seekTo(SONG_MS - 100L)
         waitFor("the end") { !controller.isPlaying }
         assertEquals(listOf(1L, 2L), ids())
     }
@@ -276,7 +282,8 @@ class PlaybackServiceTest {
         start()
         play(1, 2, 3)
         send(C.SKIP_NEXT)
-        controller.seekTo(5_000)
+        waitFor("the second song") { current() == 2L && controller.mediaMetadata.title == "Song 2" }
+        seekTo(5_000)
         controller.pause()
         waitFor("saved") { saved?.songId == 2L && saved!!.positionMs >= 5_000 }
         assertEquals(listOf(1L, 2L, 3L), saved!!.queueIds)
@@ -448,7 +455,7 @@ class PlaybackServiceTest {
     @Test fun aStoppedServiceSavesAndTheNextOneGoesOn() {
         start()
         play(1, 2, 3)
-        controller.seekTo(20_000)
+        seekTo(20_000)
         waitFor("there") { controller.currentPosition >= 20_000 }
         controller.release()
         service.destroy()
