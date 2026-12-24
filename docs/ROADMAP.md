@@ -45,7 +45,7 @@ Wikipedia artist info (row 64).
 | The same song menu everywhere, with Delete (D-127) | #249 | Not confirmed |
 | Widget buttons, sideways player, missing songs in the queue and other app review fixes (D-130) | #253 | Not confirmed |
 | App shortcuts, *Quick start* and *Jump back in* widgets (D-131) | #254 | Not confirmed |
-| Quiet library scan on opening, Settings search, Device sync deletions in *Recently deleted*, turning the phone keeps your place (D-132) | after #254 | Not confirmed |
+| Quiet library scan on opening, Settings search, Device sync deletions in *Recently deleted*, turning the phone keeps your place (D-132) | #255 | Not confirmed |
 
 #237 to #239 (CI and tests) and #241 (dependency updates) add no features.
 
