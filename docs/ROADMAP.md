@@ -46,7 +46,7 @@ Wikipedia artist info (row 64).
 | Widget buttons, sideways player, missing songs in the queue and other app review fixes (D-130) | #253 | Not confirmed |
 | App shortcuts, *Quick start* and *Jump back in* widgets (D-131) | #254 | Not confirmed |
 | Quiet library scan on opening, Settings search, Device sync deletions in *Recently deleted*, turning the phone keeps your place (D-132) | #255 | Not confirmed |
-| Device sync keeps CUE albums and songs the other phone has, and counts every play once (D-134) | #259 | Not confirmed |
+| Device sync keeps CUE albums and songs the other phone has, and counts every play once (D-137) | #259 | Not confirmed |
 
 #237 to #239 (CI and tests) and #241 (dependency updates) add no features.
 
