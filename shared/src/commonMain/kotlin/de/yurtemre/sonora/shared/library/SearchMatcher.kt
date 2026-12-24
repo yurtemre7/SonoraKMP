@@ -213,6 +213,10 @@ class SearchTarget internal constructor(internal val fields: List<SearchField>, 
 
         fun artist(a: ArtistGroup): SearchTarget = SearchTarget(listOf(SearchField(a.name, 1)))
 
+        /** A setting: its [title], the [page] it is on and its [description]. */
+        fun setting(title: String, page: String, description: String): SearchTarget =
+            SearchTarget(listOf(SearchField(title, 3), SearchField(page, 1), SearchField(description, 1)))
+
         fun playlist(p: Playlist): SearchTarget = SearchTarget(listOf(SearchField(p.name, 1)))
     }
 }

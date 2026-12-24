@@ -1,0 +1,471 @@
+package de.yurtemre.sonora.playback
+
+import android.app.Application
+import android.content.Intent
+import android.os.Bundle
+import android.os.Looper
+import android.view.KeyEvent
+import androidx.media3.common.Player
+import androidx.media3.session.MediaController
+import androidx.media3.session.MediaLibraryService.MediaLibrarySession
+import androidx.test.core.app.ApplicationProvider
+import de.yurtemre.sonora.jam.JamPlaybackGuard
+import de.yurtemre.sonora.playback.api.SleepTimerUiState
+import de.yurtemre.sonora.shared.model.HeadsetAction
+import de.yurtemre.sonora.shared.model.QueueState
+import de.yurtemre.sonora.shared.model.RepeatMode
+import de.yurtemre.sonora.shared.queue.currentEntry
+import de.yurtemre.sonora.shared.repo.api.FavoritesRepository
+import de.yurtemre.sonora.shared.settings.PlaybackStateStore
+import de.yurtemre.sonora.shared.settings.SavedPlaybackState
+import de.yurtemre.sonora.shared.settings.SettingsRepository
+import de.yurtemre.sonora.testing.ClockedAudioTrack
+import de.yurtemre.sonora.testing.startTestKoin
+import de.yurtemre.sonora.testing.testSong
+import de.yurtemre.sonora.ui.screens.jam.FakeJamControls
+import de.yurtemre.sonora.widget.WidgetState
+import de.yurtemre.sonora.widget.WidgetStateStore
+import java.io.File
+import java.io.RandomAccessFile
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.time.Duration
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.koin.core.context.loadKoinModules
+import org.koin.core.context.stopKoin
+import org.koin.dsl.module
+import org.koin.java.KoinJavaComponent.get
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.android.controller.ServiceController
+import org.robolectric.annotation.Config
+import de.yurtemre.sonora.playback.SessionCommands as C
+
+/** The real service with the real player and real (silent) files, driven the way the app drives it: through a controller. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], application = Application::class, shadows = [ClockedAudioTrack::class])
+class PlaybackServiceTest {
+    private val app = ApplicationProvider.getApplicationContext<Application>()
+    private lateinit var service: ServiceController<SonoraPlaybackService>
+    private lateinit var controller: MediaController
+    private val queue: QueueState get() = get<QueueStateBus>(QueueStateBus::class.java).state.value
+    private val settings get() = get<SettingsRepository>(SettingsRepository::class.java)
+    private val saved get() = runBlocking { get<PlaybackStateStore>(PlaybackStateStore::class.java).load() }
+    private val extras get() = C.fromBundle(controller.sessionExtras)
+
+    @After fun tearDown() {
+        if (::controller.isInitialized) controller.release()
+        if (::service.isInitialized) runCatching { service.destroy() }
+        stopKoin()
+    }
+
+    /** [broken]: songs whose file is missing. [before] runs before the service exists. */
+    private fun start(songs: Int = 4, broken: Set<Long> = emptySet(), before: suspend () -> Unit = {}) {
+        val list = (1L..songs).map { id ->
+            val file = File(app.cacheDir, "$id.wav")
+            if (id in broken) file.delete() else writeSilence(file)
+            testSong(id, "Song $id").copy(filePath = file.path, durationMs = SONG_MS.toLong())
+        }
+        startTestKoin(app, list)
+        loadKoinModules(
+            module { single { QueueStateBus() }; single { DecoderInfoBus() }; single { JamPlaybackGuard(FakeJamControls()) } },
+        )
+        runBlocking { before() }
+        startService()
+    }
+
+    private fun startService() {
+        service = Robolectric.buildService(SonoraPlaybackService::class.java).create()
+        val session = checkNotNull(session())
+        service.get().addSession(session) // as when the app binds to it
+        val future = MediaController.Builder(app, session.token).buildAsync()
+        waitFor("the controller") { future.isDone }
+        controller = future.get()
+        idle()
+    }
+
+    private fun session(): MediaLibrarySession? {
+        val field = SonoraPlaybackService::class.java.getDeclaredField("session").apply { isAccessible = true }
+        return field.get(service.get()) as MediaLibrarySession?
+    }
+
+    /**
+     * A WAV of zeros, sparse on disk. Two hours long, so that no song is over in the middle of a test.
+     */
+    private fun writeSilence(file: File) {
+        val rate = 48_000
+        val frame = 4 // two channels, 16 bit
+        val data = SONG_MS / 1000 * rate * frame
+        val header = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN).apply {
+            put("RIFF".toByteArray()); putInt(36 + data); put("WAVEfmt ".toByteArray())
+            putInt(16); putShort(1); putShort(2); putInt(rate); putInt(rate * frame); putShort(frame.toShort()); putShort(16)
+            put("data".toByteArray()); putInt(data)
+        }.array()
+        RandomAccessFile(file, "rw").use { it.setLength(0); it.write(header); it.setLength(44L + data) }
+    }
+
+    /** The clock only moves here: fades, delayed saves and the sleep timer all wait on it. */
+    private fun idle() = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(20))
+
+    private fun waitFor(what: String, condition: () -> Boolean) {
+        val end = System.currentTimeMillis() + 10_000
+        while (!condition()) {
+            if (System.currentTimeMillis() > end) fail("timed out: $what; queue ${ids()} at ${queue.currentIndex}, ${player()}")
+            idle()
+            Thread.sleep(10)
+        }
+    }
+
+    private fun player() = if (!::controller.isInitialized) "no controller" else with(controller) {
+        "player state $playbackState, playWhenReady $playWhenReady, suppressed $playbackSuppressionReason, " +
+            "$currentPosition ms, error $playerError, last ${extras.playbackError}"
+    }
+
+    /** Lets everything that is under way finish, to check that something did not happen. */
+    private fun settle() = repeat(50) { idle(); Thread.sleep(5) }
+
+    private fun send(action: String, args: Bundle.() -> Unit = {}) {
+        controller.sendCustomCommand(C.command(action), Bundle().apply(args))
+        idle()
+    }
+
+    private fun play(vararg ids: Long, startAt: Long = ids.first(), shuffle: Boolean = false) {
+        send(C.SET_QUEUE) { putLongArray(C.ARG_IDS, ids); putLong(C.ARG_START_SONG, startAt); putBoolean(C.ARG_SHUFFLE, shuffle) }
+        waitFor("the queue") { ids().toSet() == ids.toSet() && controller.mediaItemCount > 0 }
+        waitFor("playing") { controller.isPlaying }
+    }
+
+    /** A song that is still loading ignores a seek. */
+    private fun seekTo(positionMs: Long) {
+        waitFor("the song to load") { controller.isCurrentMediaItemSeekable }
+        controller.seekTo(positionMs)
+    }
+
+    private fun ids() = queue.entries.map { it.songId }
+    private fun current() = queue.currentEntry?.songId
+    private fun uid(song: Long) = queue.entries.first { it.songId == song }.uid
+
+    // ---- the queue ----
+
+    @Test fun aNewQueueStartsAtTheTappedSong() {
+        start()
+        play(1, 2, 3, startAt = 2)
+        assertEquals(listOf(1L, 2L, 3L), ids())
+        assertEquals(2L, current())
+        assertEquals("Song 2", controller.mediaMetadata.title)
+    }
+
+    @Test fun queueEditsKeepTheSongPlaying() {
+        start()
+        play(1, 2)
+        send(C.PLAY_NEXT) { putLongArray(C.ARG_IDS, longArrayOf(3)) }
+        send(C.ADD_TO_QUEUE) { putLongArray(C.ARG_IDS, longArrayOf(4)) }
+        waitFor("both added") { ids() == listOf(1L, 3L, 2L, 4L) }
+        send(C.MOVE) { putInt(C.ARG_FROM, 3); putInt(C.ARG_TO, 1) }
+        waitFor("moved") { ids() == listOf(1L, 4L, 3L, 2L) }
+        send(C.REMOVE) { putLong(C.ARG_UID, uid(3)) }
+        waitFor("removed") { ids() == listOf(1L, 4L, 2L) }
+        waitFor("the player follows") { controller.mediaItemCount == 3 }
+        assertEquals(1L, current())
+        assertTrue(controller.playWhenReady)
+        send(C.CLEAR_UPCOMING)
+        waitFor("cleared") { ids() == listOf(1L) }
+        assertTrue(controller.playWhenReady)
+    }
+
+    /** Two taps in a row, before the first one is through, must both count. */
+    @Test fun quickEditsDoNotDropEachOther() {
+        start(songs = 6)
+        play(1)
+        for (id in 2L..6L) controller.sendCustomCommand(C.command(C.ADD_TO_QUEUE), Bundle().apply { putLongArray(C.ARG_IDS, longArrayOf(id)) })
+        waitFor("all added") { ids() == listOf(1L, 2L, 3L, 4L, 5L, 6L) }
+    }
+
+    @Test fun skippingFollowsTheQueue() {
+        start()
+        play(1, 2, 3)
+        send(C.SKIP_NEXT)
+        waitFor("the second song") { current() == 2L && controller.mediaMetadata.title == "Song 2" }
+        controller.pause()
+        settle() // the fade before the pause
+        seekTo(0) // later in a song, Previous goes to its start
+        settle()
+        send(C.SKIP_PREVIOUS)
+        waitFor("the first song") { current() == 1L }
+        controller.play()
+        send(C.SKIP_TO) { putLong(C.ARG_UID, uid(3)) }
+        waitFor("the third song") { current() == 3L }
+        waitFor("still playing") { controller.isPlaying }
+    }
+
+    @Test fun shuffleKeepsTheSongAndUnshuffleBringsTheOrderBack() {
+        start()
+        play(1, 2, 3, 4, startAt = 2)
+        send(C.SET_SHUFFLE) { putBoolean(C.ARG_ENABLED, true) }
+        waitFor("shuffled") { queue.isShuffled }
+        assertEquals(2L, current())
+        assertEquals(setOf(1L, 2L, 3L, 4L), ids().toSet())
+        send(C.TOGGLE_SHUFFLE)
+        waitFor("in order") { !queue.isShuffled && ids() == listOf(1L, 2L, 3L, 4L) }
+        assertEquals(2L, current())
+        assertTrue(controller.playWhenReady)
+    }
+
+    @Test fun repeatGoesRoundAndIsRemembered() {
+        start()
+        play(1, 2)
+        val seen = List(3) {
+            val before = queue.repeat
+            send(C.CYCLE_REPEAT)
+            waitFor("the next repeat mode") { queue.repeat != before }
+            queue.repeat
+        }
+        assertEquals(RepeatMode.entries.toSet(), seen.toSet())
+        send(C.CYCLE_REPEAT)
+        waitFor("stored") { runBlocking { settings.settings.first().repeatMode } == queue.repeat && queue.repeat != RepeatMode.Off }
+    }
+
+    @Test fun theLastSongEndsPlaybackAndKeepsTheQueue() {
+        start()
+        play(1, 2, startAt = 2)
+        seekTo(SONG_MS - 100L)
+        waitFor("the end") { !controller.isPlaying }
+        assertEquals(listOf(1L, 2L), ids())
+    }
+
+    // ---- the session of last time ----
+
+    private suspend fun save(song: Long, queue: List<Long>, original: List<Long> = queue, positionMs: Long = 0) =
+        get<PlaybackStateStore>(PlaybackStateStore::class.java)
+            .save(SavedPlaybackState(song, queue, original, positionMs, isShuffled = queue != original))
+
+    @Test fun comesBackPausedWhereItWas() {
+        start { save(2, listOf(3, 2, 1), original = listOf(1, 2, 3), positionMs = 12_000) }
+        waitFor("the queue") { ids() == listOf(3L, 2L, 1L) }
+        waitFor("the position") { controller.currentPosition == 12_000L }
+        assertEquals(2L, current())
+        assertTrue(queue.isShuffled)
+        assertFalse(controller.playWhenReady)
+        send(C.TOGGLE_SHUFFLE)
+        waitFor("the order from before the shuffle") { ids() == listOf(1L, 2L, 3L) }
+    }
+
+    @Test fun songsThatAreGoneAreLeftOutOfTheOldQueue() {
+        start(songs = 3) { save(2, listOf(1, 9, 2)) }
+        waitFor("the queue") { ids() == listOf(1L, 2L) }
+    }
+
+    @Test fun staysEmptyWhenTheSettingIsOff() {
+        start { save(2, listOf(1, 2)); settings.setRestoreLastPlayedSong(false) }
+        settle()
+        assertEquals(emptyList<Long>(), ids())
+    }
+
+    @Test fun aTapWinsOverTheOldQueue() {
+        start { save(1, listOf(1, 2)) }
+        play(3, 4)
+        settle()
+        assertEquals(listOf(3L, 4L), ids())
+    }
+
+    @Test fun whatPlaysIsSaved() {
+        start()
+        play(1, 2, 3)
+        send(C.SKIP_NEXT)
+        waitFor("the second song") { current() == 2L && controller.mediaMetadata.title == "Song 2" }
+        seekTo(5_000)
+        controller.pause()
+        waitFor("saved") { saved?.songId == 2L && saved!!.positionMs >= 5_000 }
+        assertEquals(listOf(1L, 2L, 3L), saved!!.queueIds)
+    }
+
+    // ---- closing ----
+
+    @Test fun closingClearsTheQueueTheSavedSessionAndTheWidget() {
+        start()
+        play(1, 2)
+        controller.pause()
+        waitFor("saved") { saved != null }
+        waitFor("on the widget") { WidgetStateStore.load(app).title == "Song 1" }
+        send(C.CLOSE_PLAYER)
+        waitFor("empty") { ids().isEmpty() && controller.mediaItemCount == 0 }
+        settle()
+        assertNull(saved)
+        assertEquals(WidgetState.EMPTY, WidgetStateStore.load(app))
+        assertFalse(controller.isPlaying)
+    }
+
+    @Test fun undoAfterClosingBringsTheQueueBackPaused() {
+        start()
+        play(1, 2, 3, startAt = 2)
+        val before = queue
+        send(C.CLOSE_PLAYER)
+        waitFor("empty") { ids().isEmpty() }
+        send(C.RESTORE_QUEUE) { putString(C.ARG_QUEUE_JSON, C.encodeQueue(before)); putLong(C.ARG_POSITION, 7_000) }
+        waitFor("the queue") { ids() == listOf(1L, 2L, 3L) && controller.currentPosition == 7_000L }
+        assertEquals(2L, current())
+        assertFalse(controller.playWhenReady)
+    }
+
+    @Test fun swipingTheAppAwayStopsOnlyWhenKeepPlayingIsOff() {
+        start { settings.setKeepPlayingOnClose(true) }
+        play(1, 2)
+        service.get().onTaskRemoved(Intent())
+        settle()
+        assertTrue(controller.playWhenReady)
+        assertFalse(shadowOf(service.get()).isStoppedBySelf)
+        runBlocking { settings.setKeepPlayingOnClose(false) }
+        settle()
+        service.get().onTaskRemoved(Intent())
+        waitFor("stopped") { shadowOf(service.get()).isStoppedBySelf && !controller.playWhenReady }
+        waitFor("the session stays") { saved?.queueIds == listOf(1L, 2L) }
+    }
+
+    // ---- files that do not play ----
+
+    @Test fun aBrokenFileIsSkipped() {
+        start(broken = setOf(2))
+        play(1, 2, 3)
+        send(C.SKIP_NEXT)
+        waitFor("the song after it") { current() == 3L && controller.isPlaying }
+        val error = checkNotNull(extras.playbackError)
+        assertEquals(2L, error.songId)
+        assertFalse(error.stopped)
+    }
+
+    @Test fun aQueueOfBrokenFilesStopsInsteadOfSpinning() {
+        start(broken = setOf(1, 2, 3)) { settings.setRepeatMode(RepeatMode.All) }
+        waitFor("repeat all") { queue.repeat == RepeatMode.All }
+        send(C.SET_QUEUE) { putLongArray(C.ARG_IDS, longArrayOf(1, 2, 3)); putLong(C.ARG_START_SONG, 1) }
+        waitFor("the end") { extras.playbackError?.stopped == true }
+        assertEquals(3L, extras.playbackError!!.id)
+        assertFalse(controller.playWhenReady)
+        assertEquals(listOf(1L, 2L, 3L), ids())
+    }
+
+    // ---- sleep timer ----
+
+    @Test fun theSleepTimerCountsAndStops() {
+        start()
+        play(1, 2)
+        send(C.SLEEP_START) { putLong(C.ARG_SECONDS, 600) }
+        waitFor("counting") { extras.sleep is SleepTimerUiState.Countdown }
+        send(C.SLEEP_STOP)
+        waitFor("off") { extras.sleep == SleepTimerUiState.Inactive }
+        assertTrue(controller.playWhenReady)
+        send(C.SLEEP_START) { putLong(C.ARG_SECONDS, 600) }
+        waitFor("counting") { extras.sleep is SleepTimerUiState.Countdown }
+        send(C.CLOSE_PLAYER)
+        waitFor("closing ends it") { extras.sleep == SleepTimerUiState.Inactive }
+    }
+
+    @Test fun theSleepTimerPausesWhenItRunsOut() {
+        start()
+        play(1, 2)
+        send(C.SLEEP_START) { putLong(C.ARG_SECONDS, 1) }
+        waitFor("paused") { !controller.playWhenReady }
+        assertEquals(listOf(1L, 2L), ids())
+    }
+
+    // ---- favorite and headset buttons ----
+
+    @Test fun theFavoriteButtonMarksTheSongThatPlays() {
+        start()
+        play(1, 2)
+        send(C.TOGGLE_FAVORITE)
+        val favorites = get<FavoritesRepository>(FavoritesRepository::class.java)
+        waitFor("the favorite") { runBlocking { favorites.favoriteSongs.first() }.keys == setOf(1L) }
+    }
+
+    private fun pressHeadsetButton() {
+        for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
+            controller.sendMediaButton(action)
+        }
+        idle()
+    }
+
+    private fun MediaController.sendMediaButton(action: Int) {
+        val intent = Intent(Intent.ACTION_MEDIA_BUTTON).setClass(app, SonoraPlaybackService::class.java)
+            .putExtra(Intent.EXTRA_KEY_EVENT, KeyEvent(action, KeyEvent.KEYCODE_HEADSETHOOK))
+        service.get().onStartCommand(intent, 0, 1)
+    }
+
+    @Test fun aRemappedTriplePressDoesWhatWasPicked() {
+        start { settings.setHeadsetTriplePress(HeadsetAction.Next) } // without it: the previous song
+        play(1, 2, 3, startAt = 2)
+        settle()
+        repeat(3) { pressHeadsetButton() }
+        waitFor("the next song") { current() == 3L }
+        assertTrue(controller.playWhenReady)
+    }
+
+    // ---- Jam guest ----
+
+    @Test fun aJamNeverTouchesTheGuestsOwnSession() {
+        start()
+        play(1, 2)
+        send(C.SET_MIRROR) { putLongArray(C.ARG_IDS, longArrayOf(3, 4)); putInt(C.ARG_INDEX, 1); putBoolean(C.ARG_PLAY, true) }
+        waitFor("the host's queue") { ids() == listOf(3L, 4L) && current() == 4L }
+        waitFor("playing") { controller.isPlaying }
+        controller.pause()
+        settle()
+        assertEquals(listOf(1L, 2L), saved?.queueIds)
+        send(C.CLOSE_PLAYER)
+        waitFor("empty") { ids().isEmpty() }
+        settle()
+        assertEquals("closing in a Jam keeps the own queue", listOf(1L, 2L), saved?.queueIds)
+    }
+
+    @Test fun afterAJamTheOwnQueueIsBackPaused() {
+        start()
+        play(1, 2, startAt = 2)
+        val own = queue
+        send(C.SET_MIRROR) { putLongArray(C.ARG_IDS, longArrayOf(3)); putInt(C.ARG_INDEX, 0); putBoolean(C.ARG_PLAY, true) }
+        waitFor("the host's queue") { ids() == listOf(3L) }
+        send(C.SET_MIRROR_RATE) { putFloat(C.ARG_VALUE, 1.5f); putFloat(C.ARG_PITCH, 1f) }
+        waitFor("the host's speed") { controller.playbackParameters.speed == 1.5f }
+        send(C.END_MIRROR) { putString(C.ARG_QUEUE_JSON, C.encodeQueue(own)); putLong(C.ARG_POSITION, 9_000) }
+        waitFor("the own queue") { ids() == listOf(1L, 2L) && controller.currentPosition == 9_000L }
+        assertEquals(2L, current())
+        assertFalse(controller.playWhenReady)
+        assertEquals(1f, controller.playbackParameters.speed)
+    }
+
+    @Test fun skippingInAJamAsksTheHost() {
+        start()
+        send(C.SET_MIRROR) { putLongArray(C.ARG_IDS, longArrayOf(1, 2)); putInt(C.ARG_INDEX, 0); putBoolean(C.ARG_PLAY, true) }
+        waitFor("the host's queue") { current() == 1L }
+        send(C.SKIP_NEXT)
+        settle()
+        assertEquals(1L, current())
+    }
+
+    // ---- the service itself ----
+
+    @Test fun aStoppedServiceSavesAndTheNextOneGoesOn() {
+        start()
+        play(1, 2, 3)
+        seekTo(20_000)
+        waitFor("there") { controller.currentPosition >= 20_000 }
+        controller.release()
+        service.destroy()
+        waitFor("saved") { (saved?.positionMs ?: 0) >= 20_000 }
+        get<QueueStateBus>(QueueStateBus::class.java).state.value = QueueState()
+        startService()
+        waitFor("the queue") { ids() == listOf(1L, 2L, 3L) && controller.currentPosition >= 20_000 }
+        assertFalse(controller.playWhenReady)
+        assertEquals(Player.REPEAT_MODE_OFF, controller.repeatMode)
+    }
+
+    private companion object { const val SONG_MS = 2 * 60 * 60 * 1000 }
+}

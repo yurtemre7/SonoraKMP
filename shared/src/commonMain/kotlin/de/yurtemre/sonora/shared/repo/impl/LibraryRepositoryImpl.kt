@@ -69,6 +69,8 @@ class LibraryRepositoryImpl(
     private val seedItemDelayMs: Long = 100,
     /** Reads the `.cue` files of a picked SAF folder; null = no CUE support on this platform. */
     private val cueSource: CueSheetSource? = null,
+    /** Tells whether files changed since the last sync; null = [syncIfChanged] does nothing. */
+    private val mediaIndex: MediaIndex? = null,
 ) : LibraryRepository {
     private val songDao = db.songDao()
     private val syncMutex = Mutex()
@@ -151,8 +153,26 @@ class LibraryRepositoryImpl(
     override suspend fun sync(): SyncOutcome = syncMutex.withLock {
         _isSyncing.value = true
         report(Stage.Scanning, 0, 0)
-        val start = clock.nowMs()
         try {
+            scanAndStore(mediaIndex?.token(settings.scanFolder().first), keep = null)
+        } finally {
+            finish(Stage.Scanning)
+            _isSyncing.value = false
+        }
+    }
+
+    override suspend fun syncIfChanged(): SyncOutcome? = syncMutex.withLock {
+        val index = mediaIndex ?: return null
+        if (settings.lastSyncMs() == null) return null // the first scan is the user's
+        val token = index.token(settings.scanFolder().first)
+        if (token == null || token == settings.syncedIndexToken()) return null
+        scanAndStore(token) { song -> !index.isGone(song.filePath) }
+    }
+
+    /** [keep]: cached songs the scan did not see that stay anyway; null = a complete scan is authoritative. */
+    private suspend fun scanAndStore(indexToken: String?, keep: ((Song) -> Boolean)?): SyncOutcome {
+        val start = clock.nowMs()
+        return try {
             val cachedEntities = songDao.getAll()
             val cached = cachedEntities.map { it.toModel() }
             val (path, uri) = settings.scanFolder()
@@ -164,7 +184,11 @@ class LibraryRepositoryImpl(
             // A partial scan (part of the tree unlistable) only adds/updates: cached songs it did not see
             // are kept, not deleted as stale. A complete scan — including a genuinely empty folder — is
             // authoritative and clears what is gone.
-            val scanned = if (result.complete) result.songs else retainUnseen(cached, result.songs)
+            val scanned = when {
+                !result.complete -> retainUnseen(cached, result.songs)
+                keep != null -> retainUnseen(cached.filter(keep), result.songs)
+                else -> result.songs
+            }
             val merged = merge(cached, scanned)
             val next = merged.map { it.toEntity() }
             // Write only the difference: an unchanged library issues no write, so nothing re-emits and nothing is relinked.
@@ -193,6 +217,7 @@ class LibraryRepositoryImpl(
             }
             val duration = clock.nowMs() - start
             settings.recordSync(clock.nowMs(), duration)
+            indexToken?.let { settings.recordIndexToken(it) }
             finish(Stage.Scanning)
             // Only MediaStore rows + one DB write block; everything slow runs after the songs are shown.
             // A replacement joins the cancelled pass first, so that pass's cleanup can't clear the new pass's progress.
@@ -207,9 +232,6 @@ class LibraryRepositoryImpl(
             SyncOutcome.Success(merged.size, duration, idRemap)
         } catch (c: CancellationException) { throw c } catch (t: Throwable) {
             SyncOutcome.Failed(t)
-        } finally {
-            finish(Stage.Scanning)
-            _isSyncing.value = false
         }
     }
 

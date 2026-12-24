@@ -112,4 +112,16 @@ class TrashStoreTest {
         assertEquals(TrashStore.Restored.Missing, s.restore(e.id))
         assertEquals(TrashStore.Restored.Missing, s.restore("nope"))
     }
+
+    @Test fun copyInKeepsTheOriginalUntilTheCallerRemovesIt() {
+        val fs = FakeFileOps("/m/a.mp3" to "AAA")
+        val s = store(fs)
+        val e = assertNotNull(s.copyIn("/m/a.mp3"))
+        assertTrue(fs.exists("/m/a.mp3"))
+        assertEquals(listOf(e), s.list())
+        fs.delete("/m/a.mp3")
+        assertIs<TrashStore.Restored.Ok>(s.restore(e.id))
+        assertTrue(fs.exists("/m/a.mp3"))
+        assertNull(s.copyIn("/m/missing.mp3"))
+    }
 }

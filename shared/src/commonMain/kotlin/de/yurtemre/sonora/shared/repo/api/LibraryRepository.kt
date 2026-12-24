@@ -38,6 +38,13 @@ interface LibraryRepository {
      */
     suspend fun sync(): SyncOutcome
 
+    /**
+     * LIB-30: a [sync] in the background, only when the system's media index changed since the last one; null when there
+     * was nothing to do. It never shows as [isSyncing], and unlike [sync] it only drops a song whose file is really
+     * gone, so an SD card that is out or an index being rebuilt can't empty the library unasked.
+     */
+    suspend fun syncIfChanged(): SyncOutcome? = null
+
     /** LIB-05: patch art paths of rows after background extraction (D-20). */
     suspend fun updateArtwork(artworkBySongId: Map<Long, String?>)
     suspend fun updateSeedColor(songId: Long, seedColor: Int?)

@@ -6,6 +6,10 @@ All notable changes to SonoraKMP. Generated from Conventional Commits.
 
 ### Features
 
+- **library:** New music shows up by itself: when you open the app and Android reports new, changed or deleted songs, SonoraKMP updates the library quietly. Songs on an SD card that is out are kept
+- **settings:** Search in Settings: finds every setting by its name, page or description and takes you there
+- **devicesync:** Songs that Device sync deletes now wait 30 days in *Recently deleted*
+- **playlist:** Importing a playlist now says how many of its songs were found
 - **widget:** Two new widgets that play with one tap, without opening the app: *Quick start* (Shuffle all, Favorites, Weekly mix) and *Jump back in* (the albums you played last)
 - **ui:** App shortcuts: long-press the SonoraKMP icon for *Shuffle all*, *Search*, *Favorites* and *Driving mode*
 - **settings:** Seven new color themes: Sakura, Lagoon, Ultraviolet, Cassette, Glacier, Merlot and Mono, each with its own light, dark and pitch black look; *Settings › Appearance* now shows every theme as a card in its own colors
@@ -20,6 +24,7 @@ All notable changes to SonoraKMP. Generated from Conventional Commits.
 
 ### Fixes
 
+- **ui:** Turning the phone no longer jumps back to the top of a list or loses what you typed, and empty screens fit on small phones held sideways
 - **widget:** The widget's buttons no longer crash the app when SonoraKMP isn't running: Play picks up your last queue, and with nothing to resume the widget says so. One tap is enough after the queue ended (also for the Quick Settings tile), and narrow widgets no longer cut off *Next*
 - **ui:** Now Playing has its controls again on large phones held sideways, and *Driving mode* fills the whole screen there and on tablets
 - **playback:** A queue with a song that is no longer in the library no longer crashes: the song is skipped. Songs you get from the host in a Jam now really play, and show up in the queue

@@ -259,6 +259,9 @@ unless it is an editor or a list of its own. A hub row has a 40 dp tile in the f
 Listening ink, Music collection tertiary, Connections secondary, Your data primary container, About neutral), the topic
 and one line that shows the current value where there is one.
 
+Above the cards a search field (SET-13) opens the search over every topic and setting; results are plain rows with the
+page's name below, in one card.
+
 - **App**: Appearance (light or dark, pitch black, colour theme, accent); Now playing (live preview, player style,
   background where the style shows it, seek bar, visualizer, action buttons); General (language, start page, Home layout, song row
   swipes, notification action).

@@ -165,8 +165,11 @@ fun PlaylistsTab(
             snack(res.getString(R.string.library_import_wrong_type)); return@rememberLauncherForActivityResult
         }
         scope.launch {
-            val created = runCatching { repo.importM3u(uri.toString(), name, res.getString(R.string.library_imported_from_m3u)) }.getOrNull()
-            snack(res.getString(if (created != null) R.string.library_imported else R.string.library_import_no_matches))
+            val result = runCatching { repo.importM3u(uri.toString(), name, res.getString(R.string.library_imported_from_m3u)) }.getOrNull()
+            snack(
+                if (result?.playlist == null) res.getString(R.string.library_import_no_matches)
+                else res.getQuantityString(R.plurals.library_imported_found, result.total, result.found, result.total),
+            )
         }
     }
     val coverPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->

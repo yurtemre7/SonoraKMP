@@ -19,7 +19,6 @@ import de.yurtemre.sonora.shared.fileops.TrashEntry
 import de.yurtemre.sonora.shared.fileops.TrashStore
 import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.shared.repo.api.LibraryRepository
-import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -40,9 +39,9 @@ class FileService(
     private val playback: PlaybackConnection,
     private val deviceSync: DeviceSyncController,
     remapper: PathRemapper,
+    private val trash: TrashStore,
 ) {
     private val fs = AndroidFileOps()
-    private val trash = TrashStore(File(context.filesDir, "trash").path, fs, System::currentTimeMillis)
     private val actions = FileActions(fs, trash, remapper)
     private val opLock = Mutex()
 

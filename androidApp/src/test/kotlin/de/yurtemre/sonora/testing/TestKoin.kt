@@ -28,6 +28,7 @@ import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -36,6 +37,7 @@ import org.koin.android.ext.koin.androidContext
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
 import org.koin.dsl.module
+import org.koin.dsl.onClose
 import java.io.File
 
 fun testSong(id: Long, title: String) =
@@ -60,6 +62,8 @@ fun startTestKoin(context: Context, songs: List<Song> = emptyList(), playback: P
                         File(dir, "settings.preferences_pb")
                     }
                 }
+                // The app's own scope ends with Koin: work still waiting in it would fail in the middle of a later test.
+                single<CoroutineScope> { CoroutineScope(SupervisorJob() + Dispatchers.Default) } onClose { it?.cancel() }
                 single { HttpClient(MockEngine { respondError(HttpStatusCode.NotFound) }) { expectSuccess = false } }
                 single<LibraryRepository> { FakeLibrary(songs) }
                 single<PlaybackConnection> { playback }

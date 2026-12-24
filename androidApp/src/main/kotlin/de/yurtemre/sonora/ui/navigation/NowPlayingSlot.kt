@@ -19,6 +19,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -164,9 +165,7 @@ fun NowPlayingSlot(
 
 @Composable
 fun rememberNowPlayingSlotState(): NowPlayingSlotState {
-    var saved by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val state = remember { NowPlayingSlotState(saved, scope) }
-    SideEffect { saved = state.expanded }
-    return state
+    // Read when Android saves, not copied after each composition: opening the player does not recompose this.
+    return rememberSaveable(saver = Saver({ it.expanded }, { NowPlayingSlotState(it, scope) })) { NowPlayingSlotState(false, scope) }
 }

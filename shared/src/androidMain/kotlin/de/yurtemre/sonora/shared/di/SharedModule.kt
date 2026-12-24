@@ -41,6 +41,7 @@ import de.yurtemre.sonora.shared.scan.HiddenLyricsStore
 import de.yurtemre.sonora.shared.scan.LyricsFiles
 import de.yurtemre.sonora.shared.scan.LyricsFlagCache
 import de.yurtemre.sonora.shared.scan.LyricsResolver
+import de.yurtemre.sonora.shared.scan.MediaStoreIndex
 import de.yurtemre.sonora.shared.net.SettingsOnlineGate
 import de.yurtemre.sonora.shared.platform.FileResponseCache
 import de.yurtemre.sonora.shared.update.GitHubReleasesClient
@@ -125,6 +126,7 @@ val sharedModule = module {
             clock = get(),
             scope = get(),
             cueSource = TreeCueSheetSource(get<Context>()),
+            mediaIndex = MediaStoreIndex(get<Context>().contentResolver),
         )
     }
     single<PlaylistRepository> { PlaylistRepositoryImpl(get(), get(), get()) }

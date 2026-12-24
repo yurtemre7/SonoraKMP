@@ -111,7 +111,7 @@
     <plurals name="devicesync_extras_title">
         <item quantity="other">相手の端末にない %1$d 曲を削除</item>
     </plurals>
-    <string name="devicesync_extras_body">転送の後にこの端末から削除します。Android が確認を求める場合があります。元に戻せません。</string>
+    <string name="devicesync_extras_body">転送の後に「最近削除した項目」へ移動し、30日間保管します。Android が確認を求める場合があります。</string>
     <plurals name="devicesync_extras_more">
         <item quantity="other">…ほか %1$d 曲</item>
     </plurals>

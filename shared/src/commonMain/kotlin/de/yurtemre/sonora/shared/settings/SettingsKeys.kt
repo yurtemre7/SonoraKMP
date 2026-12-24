@@ -155,6 +155,7 @@ object SettingsKeys {
     val SCAN_FOLDER_PATH = stringPreferencesKey("scan_folder_path")
     val SCAN_FOLDER_URI = stringPreferencesKey("scan_folder_uri")
     val LAST_SYNC_TIMESTAMP = longPreferencesKey("last_sync_timestamp")
+    val SYNCED_INDEX_TOKEN = stringPreferencesKey("synced_index_token")
     val LAST_SYNC_DURATION_MS = longPreferencesKey("last_sync_duration_ms")
     val POSTPONE_SYNC_UNTIL = longPreferencesKey("postpone_sync_until")
     val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")

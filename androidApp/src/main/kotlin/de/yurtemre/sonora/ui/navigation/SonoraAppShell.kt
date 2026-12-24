@@ -382,33 +382,13 @@ fun SonoraAppShell(
     ) { Box(Modifier.fillMaxSize()) {
         // While the overlay covers the shell, TalkBack must not reach the content behind it (P6-03).
         Box(Modifier.fillMaxSize().then(if (drivingOnTop || overlayMode && nowPlaying.expanded) Modifier.clearAndSetSemantics {} else Modifier)) {
-        when (widthSizeClass) {
-            WindowWidthSizeClass.Compact -> Scaffold(
-                snackbarHost = { if (!nowPlaying.expanded) SnackbarHost(snackbar) },
-                // Home is a full-screen dashboard: the bar only shows with the Library (and animates in/out with the swap).
-                bottomBar = { val barVisible = showNav && rootView == RootView.Library
-                  Column(if (barVisible) Modifier else Modifier.bottomSafePadding()) {
-                    mini()
-                    androidx.compose.animation.AnimatedVisibility(
-                        barVisible,
-                        enter = androidx.compose.animation.expandVertically(),
-                        exit = androidx.compose.animation.shrinkVertically(),
-                    ) { ShortNavigationBar {
-                        LibraryTab.entries.forEach { tab ->
-                            ShortNavigationBarItem(
-                                colors = ShortNavigationBarItemDefaults.colors().let { it.copy(it.selectedIconColor, MaterialTheme.colorScheme.onSurface) },
-                                selected = rootView == RootView.Library && rootTab == tab,
-                                onClick = { onTab(tab) },
-                                icon = { Icon(tab.icon, null) },
-                                label = { Text(stringResource(tab.labelRes)) },
-                            )
-                        }
-                    } }
-                } },
-            ) { padding -> display(Modifier.fillMaxSize().padAndConsume(PaddingValues(bottom = padding.calculateBottomPadding())), backStack) }
-
-            WindowWidthSizeClass.Medium -> Row(Modifier.fillMaxSize()) {
-                NavigationRail(
+        // One place for the phone layouts, upright and sideways: what a screen remembers (scroll position, typed text, an
+        // open dialog) is stored under its place in the layout, so with a layout each, turning the phone lost all of it.
+        if (overlayMode) {
+            val sideways = widthSizeClass == WindowWidthSizeClass.Medium
+            val hasMini = player.currentSong != null
+            Row(Modifier.fillMaxSize()) {
+                if (sideways) NavigationRail(
                     modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + WindowInsetsSides.Start)),
                     windowInsets = WindowInsets(0),
                 ) {
@@ -422,69 +402,101 @@ fun SonoraAppShell(
                         )
                     }
                 }
-                RailContent(hasMini = player.currentSong != null, display = { display(it, paneStack) }, mini = mini)
-            }
-
-            else -> Row(Modifier.fillMaxSize()) {
-                WideNavigationRail(
-                    state = androidx.compose.material3.rememberWideNavigationRailState(androidx.compose.material3.WideNavigationRailValue.Expanded),
-                    modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + WindowInsetsSides.Start)),
-                    windowInsets = WindowInsets(0),
-                ) {
-                    LibraryTab.entries.forEach { tab ->
-                        WideNavigationRailItem(
-                            colors = WideNavigationRailItemDefaults.colors().let { it.copy(it.selectedIconColor, MaterialTheme.colorScheme.onSurface) },
-                            selected = rootView == RootView.Library && rootTab == tab,
-                            onClick = { onTab(tab) },
-                            icon = { Icon(tab.icon, null) },
-                            label = { Text(stringResource(tab.labelRes)) },
-                            railExpanded = true,
-                        )
-                    }
-                }
-                val showNowPlayingPane = nowPlaying.expanded && player.currentSong != null
-                val hasDetail = paneStack.size > 1
-                ListDetail(
-                    list = { m -> RailContent(hasMini = player.currentSong != null && !nowPlaying.expanded, display = { Box(it) { HomeRoute(rootTab, rootView, { v -> rootView = v }, { t -> rootTab = t }, navigate) } }, mini = mini, modifier = m) },
-                    detail = if (showNowPlayingPane || hasDetail) {
-                        { m ->
-                            // Keep the detail NavDisplay mounted behind NowPlayingTwoPane so opening/closing
-                            // Now Playing preserves detail saveable state and ViewModels.
-                            Box(m) {
-                                if (hasDetail) {
-                                    display(
-                                        Modifier.fillMaxSize().then(if (showNowPlayingPane) Modifier.clearAndSetSemantics {} else Modifier),
-                                        paneStack.drop(1),
-                                    )
-                                }
-                                if (showNowPlayingPane) {
-                                    // Consume pointer events so taps and scrolls cannot leak through to the obscured detail pane.
-                                    Box(
-                                        Modifier.fillMaxSize().pointerInput(Unit) {
-                                            awaitPointerEventScope {
-                                                while (true) {
-                                                    awaitPointerEvent().changes.forEach { it.consume() }
-                                                }
-                                            }
-                                        },
-                                    )
-                                    NowPlayingTwoPane(
-                                        onCollapse = { nowPlaying.expanded = false },
-                                        onOpenAlbum = { nowPlaying.expanded = false; navigate(albumKeyOf(it)) },
-                                        onOpenArtist = { nowPlaying.expanded = false; navigate(artistKeyOf(it)) },
-                                        snackbarHostState = snackbar,
-                                        onJam = { nowPlaying.expanded = false; navigate(it) },
-                                        modifier = Modifier.fillMaxSize()
-                                            .background(MaterialTheme.colorScheme.surfaceContainerLow)
-                                            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.End)),
-                                    )
-                                }
+                Scaffold(
+                    modifier = Modifier.weight(1f)
+                        .then(if (sideways) Modifier.consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Start)) else Modifier),
+                    snackbarHost = { if (!sideways && !nowPlaying.expanded) SnackbarHost(snackbar) },
+                    bottomBar = {
+                        if (sideways) {
+                            if (hasMini) Box(Modifier.windowInsetsPadding(railContentBottom())) { mini() }
+                        } else {
+                            // Home is a full-screen dashboard: the bar only shows with the Library (and animates in/out with the swap).
+                            val barVisible = showNav && rootView == RootView.Library
+                            Column(if (barVisible) Modifier else Modifier.bottomSafePadding()) {
+                                mini()
+                                androidx.compose.animation.AnimatedVisibility(
+                                    barVisible,
+                                    enter = androidx.compose.animation.expandVertically(),
+                                    exit = androidx.compose.animation.shrinkVertically(),
+                                ) { ShortNavigationBar {
+                                    LibraryTab.entries.forEach { tab ->
+                                        ShortNavigationBarItem(
+                                            colors = ShortNavigationBarItemDefaults.colors().let { it.copy(it.selectedIconColor, MaterialTheme.colorScheme.onSurface) },
+                                            selected = rootView == RootView.Library && rootTab == tab,
+                                            onClick = { onTab(tab) },
+                                            icon = { Icon(tab.icon, null) },
+                                            label = { Text(stringResource(tab.labelRes)) },
+                                        )
+                                    }
+                                } }
                             }
                         }
-                    } else null,
-                    spineDivider = showNowPlayingPane,
-                )
+                    },
+                ) { padding ->
+                    // Sideways without a mini player there is no bar, and the screens pad for the system bar themselves.
+                    val bottom = if (sideways && !hasMini) 0.dp else padding.calculateBottomPadding()
+                    display(Modifier.fillMaxSize().padAndConsume(PaddingValues(bottom = bottom)), paneStack)
+                }
             }
+        } else Row(Modifier.fillMaxSize()) {
+            WideNavigationRail(
+                state = androidx.compose.material3.rememberWideNavigationRailState(androidx.compose.material3.WideNavigationRailValue.Expanded),
+                modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + WindowInsetsSides.Start)),
+                windowInsets = WindowInsets(0),
+            ) {
+                LibraryTab.entries.forEach { tab ->
+                    WideNavigationRailItem(
+                        colors = WideNavigationRailItemDefaults.colors().let { it.copy(it.selectedIconColor, MaterialTheme.colorScheme.onSurface) },
+                        selected = rootView == RootView.Library && rootTab == tab,
+                        onClick = { onTab(tab) },
+                        icon = { Icon(tab.icon, null) },
+                        label = { Text(stringResource(tab.labelRes)) },
+                        railExpanded = true,
+                    )
+                }
+            }
+            val showNowPlayingPane = nowPlaying.expanded && player.currentSong != null
+            val hasDetail = paneStack.size > 1
+            ListDetail(
+                list = { m -> RailContent(hasMini = player.currentSong != null && !nowPlaying.expanded, display = { Box(it) { HomeRoute(rootTab, rootView, { v -> rootView = v }, { t -> rootTab = t }, navigate) } }, mini = mini, modifier = m) },
+                detail = if (showNowPlayingPane || hasDetail) {
+                    { m ->
+                        // Keep the detail NavDisplay mounted behind NowPlayingTwoPane so opening/closing
+                        // Now Playing preserves detail saveable state and ViewModels.
+                        Box(m) {
+                            if (hasDetail) {
+                                display(
+                                    Modifier.fillMaxSize().then(if (showNowPlayingPane) Modifier.clearAndSetSemantics {} else Modifier),
+                                    paneStack.drop(1),
+                                )
+                            }
+                            if (showNowPlayingPane) {
+                                // Consume pointer events so taps and scrolls cannot leak through to the obscured detail pane.
+                                Box(
+                                    Modifier.fillMaxSize().pointerInput(Unit) {
+                                        awaitPointerEventScope {
+                                            while (true) {
+                                                awaitPointerEvent().changes.forEach { it.consume() }
+                                            }
+                                        }
+                                    },
+                                )
+                                NowPlayingTwoPane(
+                                    onCollapse = { nowPlaying.expanded = false },
+                                    onOpenAlbum = { nowPlaying.expanded = false; navigate(albumKeyOf(it)) },
+                                    onOpenArtist = { nowPlaying.expanded = false; navigate(artistKeyOf(it)) },
+                                    snackbarHostState = snackbar,
+                                    onJam = { nowPlaying.expanded = false; navigate(it) },
+                                    modifier = Modifier.fillMaxSize()
+                                        .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.End)),
+                                )
+                            }
+                        }
+                    }
+                } else null,
+                spineDivider = showNowPlayingPane,
+            )
         }
         }
         if (drivingOnTop) {
@@ -520,19 +532,18 @@ fun SonoraAppShell(
 }
 
 
+/** What the mini player beside a rail keeps clear of. */
+@Composable
+private fun railContentBottom() = WindowInsets.navigationBars.only(WindowInsetsSides.Bottom + WindowInsetsSides.End)
+
 /**
  * Content column beside a navigation rail. The rail already pads the start side; the mini player keeps clear of the
  * navigation bar itself and, when shown, consumes the bottom inset so screens above it don't pad for it twice.
  */
 @Composable
-private fun RowScope.RailContent(hasMini: Boolean, display: @Composable (Modifier) -> Unit, mini: @Composable () -> Unit) =
-    RailContent(hasMini, display, mini, Modifier.weight(1f))
-
-@Composable
 private fun RailContent(hasMini: Boolean, display: @Composable (Modifier) -> Unit, mini: @Composable () -> Unit, modifier: Modifier) {
-    val navBottom = WindowInsets.navigationBars.only(WindowInsetsSides.Bottom + WindowInsetsSides.End)
     Column(modifier.consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Start))) {
         display(Modifier.weight(1f).then(if (hasMini) Modifier.consumeWindowInsets(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)) else Modifier))
-        if (hasMini) Box(Modifier.windowInsetsPadding(navBottom)) { mini() }
+        if (hasMini) Box(Modifier.windowInsetsPadding(railContentBottom())) { mini() }
     }
 }

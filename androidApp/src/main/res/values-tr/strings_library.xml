@@ -22,7 +22,10 @@
     <string name="library_playlists_no_match">Eşleşen liste yok</string>
     <string name="library_new_playlist">Yeni liste</string>
     <string name="library_import_m3u">M3U içe aktar</string>
-    <string name="library_imported">Liste içe aktarıldı</string>
+    <plurals name="library_imported_found">
+        <item quantity="one">Liste içe aktarıldı: %2$d şarkıdan %1$d tanesi bulundu</item>
+        <item quantity="other">Liste içe aktarıldı: %2$d şarkıdan %1$d tanesi bulundu</item>
+    </plurals>
     <string name="library_import_no_matches">Bu dosyadaki şarkıların hiçbiri kitaplığınla eşleşmedi</string>
     <string name="library_import_wrong_type">.m3u veya .m3u8 dosyası seç</string>
     <string name="library_imported_from_m3u">M3U\'dan içe aktarıldı</string>

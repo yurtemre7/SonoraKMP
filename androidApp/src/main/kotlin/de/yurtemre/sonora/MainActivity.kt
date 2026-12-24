@@ -26,6 +26,7 @@ import de.yurtemre.sonora.shortcuts.AppShortcuts
 import de.yurtemre.sonora.shortcuts.LaunchAction
 import de.yurtemre.sonora.widget.JumpBackWidget
 import de.yurtemre.sonora.widget.QuickStartWidgetProvider
+import de.yurtemre.sonora.files.QuietLibraryScan
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -56,6 +57,7 @@ class MainActivity : AppCompatActivity() {
     private val jamDiscovery: JamDiscoveryHub by inject()
     private val deviceSyncDiscovery: DeviceSyncDiscoveryHub by inject()
     private val recordMode: RecordModeController by inject()
+    private val quietScan: QuietLibraryScan by inject()
 
     /** The app shortcut that opened the app, until the shell has followed it. */
     private val launchAction = MutableStateFlow<LaunchAction?>(null)
@@ -84,6 +86,7 @@ class MainActivity : AppCompatActivity() {
         // sync starts a moment after the Jam so the Jam's NSD operations come first (D-99).
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
+                quietScan.start()
                 launch {
                     runJamWarmup(
                         enabled = settingsRepository.settings.map { it.jamWarmDiscovery },
