@@ -201,7 +201,7 @@ object WidgetRenderer {
             scrimColor = COVER_SCRIM_COLOR,
         )
 
-    private fun loadRoundedArt(
+    internal fun loadRoundedArt(
         path: String,
         widthPx: Int,
         heightPx: Int,

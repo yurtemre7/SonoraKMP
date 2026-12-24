@@ -1,5 +1,6 @@
 package de.yurtemre.sonora
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -21,6 +22,12 @@ import de.yurtemre.sonora.devicesync.runDiscoveryWarmup
 import de.yurtemre.sonora.jam.JamDiscoveryHub
 import de.yurtemre.sonora.jam.runJamWarmup
 import de.yurtemre.sonora.permissions.MediaPermissions
+import de.yurtemre.sonora.shortcuts.AppShortcuts
+import de.yurtemre.sonora.shortcuts.LaunchAction
+import de.yurtemre.sonora.widget.JumpBackWidget
+import de.yurtemre.sonora.widget.QuickStartWidgetProvider
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import de.yurtemre.sonora.playback.api.PlaybackConnection
 import de.yurtemre.sonora.shared.model.AppSettings
@@ -39,6 +46,7 @@ import de.yurtemre.sonora.ui.theme.ThemeColorSourceUi
 import de.yurtemre.sonora.ui.theme.ThemeModeUi
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import org.koin.android.ext.android.get
 import org.koin.android.ext.android.inject
 
 /** AppCompatActivity for per-app language (L10N-03). Hosts the startup gate (UI-01) → onboarding → shell. */
@@ -49,11 +57,27 @@ class MainActivity : AppCompatActivity() {
     private val deviceSyncDiscovery: DeviceSyncDiscoveryHub by inject()
     private val recordMode: RecordModeController by inject()
 
+    /** The app shortcut that opened the app, until the shell has followed it. */
+    private val launchAction = MutableStateFlow<LaunchAction?>(null)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        launchAction.value = LaunchAction.from(intent)
+    }
+
     @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        // Not after a rotation or a restored process: the intent is still the shortcut's, but it was followed long ago.
+        if (savedInstanceState == null) launchAction.value = LaunchAction.from(intent)
+        lifecycleScope.launch(Dispatchers.Default) { // also runs again after a change of the app language
+            AppShortcuts.publish(applicationContext)
+            QuickStartWidgetProvider.updateAll(applicationContext)
+            JumpBackWidget.refresh(applicationContext, get(), get())
+        }
         recordMode.start() // follows the queue for "Play as record" (Side A/B label, flip card)
         // Optional (Settings › Connect and share › Find nearby devices in the background): look for Jams and device sync senders
         // while the app is open, so both screens are already full. One setting, one search per service type; device
@@ -114,6 +138,8 @@ class MainActivity : AppCompatActivity() {
                             windowSize = windowSize,
                             defaultTab = LibraryTab.fromStartPage(settings.defaultStartPage),
                             startOnHome = settings.startOnHome,
+                            launchAction = launchAction.collectAsStateWithLifecycle().value,
+                            onLaunchActionDone = { launchAction.value = null },
                         )
                     }
                 }

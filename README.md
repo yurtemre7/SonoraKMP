@@ -67,7 +67,7 @@ components. See [docs/DESIGN.md](docs/DESIGN.md).
 - Wake-up alarm: wake to a song, playlist or album from your library, with fade-in and snooze
 - A real spectrum visualizer on Now Playing (off by default); it analyses the audio the app plays and needs no
   microphone permission
-- Home-screen widget
+- Home-screen widgets (now playing, quick start, jump back in) and app shortcuts
 - Formats: whatever your phone decodes (MP3, AAC, FLAC, Vorbis, Opus, WAV and more), plus AIFF through a built-in extractor. ALAC, AC-3, E-AC-3, DTS and
   TrueHD are supported through a bundled FFmpeg fallback that is only used when the phone has no decoder of its own.
   APE and WavPack are **not** supported. AC-3, E-AC-3, DTS and TrueHD are patent-encumbered in some regions; this app

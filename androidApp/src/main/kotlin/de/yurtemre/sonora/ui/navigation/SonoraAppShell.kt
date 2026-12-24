@@ -128,6 +128,10 @@ import de.yurtemre.sonora.ui.screens.settings.privacy.SettingsPrivacyRoute
 import de.yurtemre.sonora.ui.screens.stats.DiaryRoute
 import de.yurtemre.sonora.ui.screens.stats.StatsRoute
 import de.yurtemre.sonora.shared.library.LedgerKind
+import de.yurtemre.sonora.shared.repo.api.LibraryRepository
+import de.yurtemre.sonora.shortcuts.LaunchAction
+import de.yurtemre.sonora.ui.screens.home.HomeSearchRequest
+import kotlinx.coroutines.flow.first
 import de.yurtemre.sonora.ui.screens.stats.LedgerRoute
 
 /** Pops everything above the root `Library` entry (tab selection itself is state, not navigation; SPEC §6). */
@@ -159,6 +163,9 @@ fun SonoraAppShell(
     onOpenNowPlaying: (() -> Unit)? = null,
     backStack: NavBackStack<NavKey> = rememberNavBackStack(Library),
     nowPlaying: NowPlayingSlotState = rememberNowPlayingSlotState(),
+    /** The app shortcut to follow; [onLaunchActionDone] clears it. */
+    launchAction: LaunchAction? = null,
+    onLaunchActionDone: () -> Unit = {},
 ) {
     val widthSizeClass = shellWidthClass(windowSize)
     val controller = rememberNowPlayingController(nowPlaying)
@@ -232,6 +239,23 @@ fun SonoraAppShell(
             it == rootTab && backStack.size == 1 -> de.yurtemre.sonora.ui.screens.home.HomeTabReselect.events.tryEmit(it)
             else -> { backStack.popToLibrary(); rootTab = it }
         }
+    }
+    val library: LibraryRepository = koinInject()
+    androidx.compose.runtime.LaunchedEffect(launchAction) {
+        if (launchAction == null) return@LaunchedEffect
+        if (launchAction == LaunchAction.ShuffleAll) {
+            library.songs.first().takeIf { it.isNotEmpty() }?.let { playback.playShuffled(it) }
+        } else {
+            nowPlaying.expanded = false
+            backStack.popToLibrary()
+        }
+        when (launchAction) {
+            LaunchAction.ShuffleAll -> Unit
+            LaunchAction.Search -> { rootView = RootView.Home; HomeSearchRequest.send() }
+            LaunchAction.Favorites -> backStack.add(Favorites)
+            LaunchAction.DrivingMode -> backStack.add(DrivingMode)
+        }
+        onLaunchActionDone()
     }
     val navigate: (NavKey) -> Unit = { backStack.add(it) }
     val goBack: () -> Unit = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) }

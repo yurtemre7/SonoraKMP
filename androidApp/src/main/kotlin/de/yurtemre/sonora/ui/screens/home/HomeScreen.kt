@@ -1,5 +1,6 @@
 package de.yurtemre.sonora.ui.screens.home
 
+import kotlinx.coroutines.flow.receiveAsFlow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -37,6 +38,13 @@ import de.yurtemre.sonora.ui.navigation.LibraryTab
 /** Emits a tab when its nav item is selected again (scroll to top). */
 object HomeTabReselect {
     val events = kotlinx.coroutines.flow.MutableSharedFlow<LibraryTab>(extraBufferCapacity = 1)
+}
+
+/** Opens the Home search from outside (app shortcut); waits for Home when it is not on screen yet. */
+object HomeSearchRequest {
+    private val requests = kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED)
+    val events = requests.receiveAsFlow()
+    fun send() { requests.trySend(Unit) }
 }
 
 typealias HomeTabContent = @Composable (LibraryTab, HomeTabState) -> Unit

@@ -24,6 +24,7 @@ import de.yurtemre.sonora.shared.repo.api.StatsRepository
 import de.yurtemre.sonora.shared.scan.LyricsFiles
 import de.yurtemre.sonora.shared.settings.PlaybackStateStore
 import de.yurtemre.sonora.shared.settings.SettingsRepository
+import de.yurtemre.sonora.widget.JumpBackWidget
 import de.yurtemre.sonora.widget.WidgetRenderer
 import de.yurtemre.sonora.widget.WidgetState
 import de.yurtemre.sonora.widget.WidgetStateStore
@@ -102,6 +103,7 @@ class AppWiper(
             }
             WidgetStateStore.save(app, WidgetState.EMPTY)
             WidgetRenderer.renderAsync(app)
+            JumpBackWidget.refresh(app, library, stats)
         }
         withContext(Dispatchers.Main) { AppLocales.apply(AppLocale.System) }
     }
