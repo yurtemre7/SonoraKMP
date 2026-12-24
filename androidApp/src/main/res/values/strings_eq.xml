@@ -34,4 +34,6 @@
     <string name="eq_export_failed">Could not save the file</string>
     <string name="eq_export_empty">There is nothing to export yet</string>
     <string name="eq_no_picker">No app available to pick a file</string>
+    <string name="eq_reset_done">Equalizer reset</string>
+    <string name="eq_reset_undo">Undo</string>
 </resources>

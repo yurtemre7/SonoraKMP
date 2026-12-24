@@ -18,7 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -37,7 +37,7 @@ fun StatsGlanceCard(glance: HomeGlance, onOpenStats: () -> Unit, modifier: Modif
     val desc = stringResource(R.string.home_card_stats_open)
     Surface(
         onClick = onOpenStats,
-        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp).semantics { contentDescription = desc },
+        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp).semantics { onClick(label = desc, action = null) },
         shape = SleeveShape,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
     ) {

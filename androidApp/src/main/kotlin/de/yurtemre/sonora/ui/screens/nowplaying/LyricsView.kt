@@ -84,6 +84,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.semantics.stateDescription
 import de.yurtemre.sonora.ui.components.EmptyState
 import de.yurtemre.sonora.ui.theme.LocalReduceMotion
 import kotlinx.coroutines.CoroutineScope
@@ -265,10 +266,10 @@ private fun LyricsOffsetBar(
             menu()
         }
         if (showOffset && expanded) {
-            androidx.compose.foundation.layout.Row(
+            // Wraps with large text.
+            androidx.compose.foundation.layout.FlowRow(
                 Modifier.fillMaxWidth().padding(top = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
-                verticalAlignment = Alignment.CenterVertically,
             ) {
                 androidx.compose.material3.TextButton(
                     onClick = { onAdjust(offsetMs - de.yurtemre.sonora.shared.lyrics.LyricsOffset.STEP_LARGE_MS) },
@@ -316,7 +317,7 @@ private fun LyricsMenu(
 }
 
 @Composable
-private fun SyncedLyrics(
+internal fun SyncedLyrics(
     lyrics: Lyrics, positionMs: () -> Long, onSeek: (Long) -> Unit, song: Song, fromLrclib: Boolean, modifier: Modifier,
 ) {
     val lines = lyrics.lines
@@ -412,6 +413,7 @@ private fun SyncedLyrics(
             )
             val seekLabel = stringResource(R.string.lyrics_line_seek)
             val optionsLabel = stringResource(R.string.lyric_line_options)
+            val currentLabel = stringResource(R.string.lyrics_line_current)
             val sung = MaterialTheme.colorScheme.primary
             val upcoming = MaterialTheme.colorScheme.onSurfaceVariant
             val reduce = LocalReduceMotion.current
@@ -434,7 +436,10 @@ private fun SyncedLyrics(
                             onSeek(line.timeMs)
                         },
                     )
-                    .semantics { onClick(label = seekLabel) { onSeek(line.timeMs); true } }
+                    .semantics {
+                        onClick(label = seekLabel) { onSeek(line.timeMs); true }
+                        if (isActive) stateDescription = currentLabel
+                    }
                     .padding(vertical = 10.dp),
             ) {
                 Text(
@@ -462,7 +467,7 @@ private fun SyncedLyrics(
  * cover ([onCover]) the opaque [onSurfaceVariant], which the scrim is solved for (4.5:1), because a dimmed colour would not reach it.
  */
 internal fun lyricSubColor(onCover: Boolean, lineColor: Color, onSurfaceVariant: Color, isActive: Boolean): Color =
-    if (onCover) onSurfaceVariant else lineColor.copy(alpha = if (isActive) 0.8f else 0.65f)
+    if (onCover) onSurfaceVariant else lineColor.copy(alpha = if (isActive) 0.95f else 0.85f)
 
 /**
  * Enhanced-LRC karaoke text: sung words in [sung], upcoming in [upcoming]; the current word fades between them

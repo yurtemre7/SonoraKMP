@@ -20,4 +20,6 @@
     <string name="mb_cover_remove">Don’t use it</string>
     <string name="mb_cover_thumb_description">Front cover option</string>
     <string name="mb_credit">Data from MusicBrainz / Cover Art Archive</string>
+    <string name="mb_cover_loading">Loading this cover…</string>
+    <string name="mb_cover_image_failed">This cover couldn’t be loaded. Try again.</string>
 </resources>

@@ -327,8 +327,8 @@ class CoverBandsTest {
         val line = androidx.compose.ui.graphics.Color(0xFF6750A4)
         assertEquals(variant, lyricSubColor(true, line, variant, isActive = true))
         assertEquals(variant, lyricSubColor(true, line, variant, isActive = false))
-        assertEquals(0.8f, lyricSubColor(false, line, variant, isActive = true).alpha, 0.01f)
-        assertEquals(0.65f, lyricSubColor(false, line, variant, isActive = false).alpha, 0.01f)
+        assertEquals(0.95f, lyricSubColor(false, line, variant, isActive = true).alpha, 0.01f)
+        assertEquals(0.85f, lyricSubColor(false, line, variant, isActive = false).alpha, 0.01f)
         // The colour the solver guarantees is the one drawn: secondary reaches 4.5:1 over the veil on the worst cover.
         val covers = listOf(0xFF000000.toInt(), 0xFFFFFFFF.toInt(), 0xFF0000FF.toInt())
         for (th in AllThemes) {

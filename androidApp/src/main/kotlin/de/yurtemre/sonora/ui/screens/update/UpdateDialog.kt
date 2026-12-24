@@ -24,13 +24,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import de.yurtemre.sonora.BuildConfig
 import de.yurtemre.sonora.R
+import de.yurtemre.sonora.platform.UrlOpener
 import de.yurtemre.sonora.shared.update.UpdateCheckResult
 import de.yurtemre.sonora.ui.screens.changelog.MarkdownParser
 import de.yurtemre.sonora.ui.screens.changelog.MdDocument
@@ -58,12 +58,12 @@ fun UpdateDialog(
     onRetry: () -> Unit,
     onOpenPermissionSettings: () -> Unit,
 ) {
-    val uri = LocalUriHandler.current
+    val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
     val releasePage = update.release.htmlUrl.ifBlank { releasesUrl() }
     val notes = remember(update.notesMarkdown) { MarkdownParser.parse(update.notesMarkdown) }
     val install = (state as? UpdateUiState.Install)?.takeIf { it.update == update }
-    val openRelease = { onDismiss(); uri.openUri(releasePage) }
+    val openRelease = { onDismiss(); UrlOpener.openOrSay(context, releasePage) }
     val later = @Composable { TextButton(onClick = onDismiss) { Text(stringResource(R.string.update_action_later)) } }
 
     AlertDialog(

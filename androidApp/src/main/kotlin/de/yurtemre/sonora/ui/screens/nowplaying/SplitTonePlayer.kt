@@ -123,7 +123,7 @@ private fun Modifier.toneField(tone: Color): Modifier = drawBehind {
 internal fun SplitTonePane(c: CoverPaneContext, modifier: Modifier = Modifier) {
     val tone = rememberSplitTone(c.song)
     Column(modifier.fillMaxSize().padding(horizontal = PANE_PADDING)) {
-        CoverTapArea(c.actions, c.immersive, c.lyricsOnArt, c.artLyrics, Modifier.weight(1f).fillMaxWidth().paneFade(c.fade))
+        CoverTapArea(c.song, c.actions, c.immersive, c.lyricsOnArt, c.artLyrics, Modifier.weight(1f).fillMaxWidth().paneFade(c.fade))
         Column(Modifier.fillMaxWidth().toneField(tone)) {
             if (!c.lyricsOnArt) Column(Modifier.paneFade(c.fade)) {
                 Box(Modifier.width(40.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(MaterialTheme.colorScheme.onSurface))

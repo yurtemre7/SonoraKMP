@@ -34,4 +34,6 @@
     <string name="eq_export_failed">ファイルを保存できませんでした</string>
     <string name="eq_export_empty">書き出す内容がまだありません</string>
     <string name="eq_no_picker">ファイルを選択できるアプリがありません</string>
+    <string name="eq_reset_done">イコライザーをリセットしました</string>
+    <string name="eq_reset_undo">元に戻す</string>
 </resources>

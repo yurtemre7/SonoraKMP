@@ -56,4 +56,6 @@
 
     <string name="settings_perm_files_title">音楽ファイルの変更</string>
     <string name="settings_perm_files_body">Android 11以降では「すべてのファイルへのアクセス」、それ以前ではストレージへの書き込み権限です。曲の名前変更、移動、削除、タグの編集、歌詞やジャケット画像の保存をしたとき、またデバイス同期で確認済みの曲を置き換えたり削除したりするときだけ使います。削除した曲は「最近削除した項目」に30日間残ります。勝手にファイルを変更することはありません。</string>
+    <string name="fileops_trash_restore_song">%1$sを元に戻す</string>
+    <string name="fileops_trash_delete_song">%1$sを今すぐ削除</string>
 </resources>

@@ -146,10 +146,10 @@ fun SettingsTrashRoute(onBack: () -> Unit) {
                         icon = Icons.Rounded.MusicNote,
                         trailing = {
                             IconButton(onClick = { restore(entry) }) {
-                                Icon(Icons.Rounded.RestoreFromTrash, stringResource(R.string.fileops_trash_restore))
+                                Icon(Icons.Rounded.RestoreFromTrash, stringResource(R.string.fileops_trash_restore_song, entry.title))
                             }
                             IconButton(onClick = { confirmDelete = entry }) {
-                                Icon(Icons.Rounded.DeleteForever, stringResource(R.string.fileops_trash_delete_now), tint = MaterialTheme.colorScheme.error)
+                                Icon(Icons.Rounded.DeleteForever, stringResource(R.string.fileops_trash_delete_song, entry.title), tint = MaterialTheme.colorScheme.error)
                             }
                         },
                     )

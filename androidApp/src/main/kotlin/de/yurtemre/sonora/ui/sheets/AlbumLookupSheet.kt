@@ -244,7 +244,7 @@ fun AlbumLookupSheet(
         }
     }
 
-    ModalBottomSheet(onDismissRequest = { if (!reviewing) onDismiss() }, sheetState = sheetState) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).testTag("album_lookup_sheet"),
             verticalArrangement = Arrangement.spacedBy(8.dp),

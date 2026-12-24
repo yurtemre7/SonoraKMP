@@ -41,6 +41,7 @@ import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.shared.queue.isEmpty
 import de.yurtemre.sonora.shared.repo.api.LibraryRepository
 import de.yurtemre.sonora.shared.repo.api.PlaylistRepository
+import de.yurtemre.sonora.ui.components.jsonSaver
 import de.yurtemre.sonora.ui.screens.settings.SettingsNote
 import de.yurtemre.sonora.ui.screens.settings.SettingsRow
 import de.yurtemre.sonora.ui.screens.settings.SettingsScaffold
@@ -71,8 +72,8 @@ fun SettingsAlarmRoute(onBack: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    var editing by remember { mutableStateOf<Alarm?>(null) }
-    var editingIsNew by remember { mutableStateOf(false) }
+    var editing by rememberSaveable(stateSaver = jsonSaver<Alarm?>()) { mutableStateOf<Alarm?>(null) }
+    var editingIsNew by rememberSaveable { mutableStateOf(false) }
     var rationale by remember { mutableStateOf<Rationale?>(null) }
     var askedThisVisit by rememberSaveable { mutableStateOf(false) }
     var notificationsOk by remember { mutableStateOf(AlarmPermissions.notificationsGranted(context)) }

@@ -137,7 +137,7 @@ internal fun SpotlightPane(c: CoverPaneContext, modifier: Modifier = Modifier) {
     ) {
         Box(Modifier.weight(1f).fillMaxWidth().paneFade(c.fade)) {
             CoverTapArea(
-                c.actions, c.immersive, c.lyricsOnArt, c.artLyrics, Modifier.fillMaxSize(),
+                c.song, c.actions, c.immersive, c.lyricsOnArt, c.artLyrics, Modifier.fillMaxSize(),
                 onTap = { extras = !extras },
                 onLongPress = {
                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)

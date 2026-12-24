@@ -2,6 +2,7 @@ package de.yurtemre.sonora.ui.sheets
 
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -28,6 +30,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.yurtemre.sonora.R
@@ -172,31 +175,15 @@ internal fun TagLookupSection(
                 when (val s = cover) {
                     is CoverState.Results -> {
                         Note(if (coverChosen) R.string.mb_cover_chosen else R.string.mb_cover_pick)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            s.thumbs.forEach { t ->
-                                val bmp = t.bitmap
-                                if (bmp != null) {
-                                    Image(
-                                        bitmap = bmp,
-                                        contentDescription = stringResource(R.string.mb_cover_thumb_description),
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier.size(88.dp).clip(RoundedCornerShape(8.dp))
-                                            .clickable(enabled = enabled) {
-                                                scope.launch {
-                                                    client.resume()
-                                                    when (val img = client.fetchImage(t.image.imageUrl)) {
-                                                        is ImageResult.Ok ->
-                                                            if (TagWriter.imageMime(img.bytes) != null) onCoverChosen(img.bytes)
-                                                        else -> {}
-                                                    }
-                                                }
-                                            },
-                                    )
-                                } else {
-                                    Box(Modifier.size(88.dp))
-                                }
-                            }
-                        }
+                        val bitmaps = remember(s) { s.thumbs.map { it.bitmap } }
+                        CoverThumbs(
+                            bitmaps, enabled = enabled, chosen = coverChosen,
+                            fetch = { i ->
+                                client.resume()
+                                (client.fetchImage(s.thumbs[i].image.imageUrl) as? ImageResult.Ok)?.bytes?.takeIf { TagWriter.imageMime(it) != null }
+                            },
+                            onChosen = onCoverChosen,
+                        )
                         if (coverChosen) {
                             TextButton(onClick = { onCoverChosen(null) }) { Text(stringResource(R.string.mb_cover_remove)) }
                         }
@@ -213,6 +200,48 @@ internal fun TagLookupSection(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
+}
+
+/** The covers to choose from; says which one is taken, that it is on its way, and when it could not be loaded. */
+@Composable
+internal fun CoverThumbs(
+    thumbs: List<ImageBitmap?>,
+    enabled: Boolean,
+    chosen: Boolean,
+    fetch: suspend (Int) -> ByteArray?,
+    onChosen: (ByteArray) -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    var taken by remember(thumbs) { mutableStateOf<Int?>(null) }
+    var loading by remember(thumbs) { mutableStateOf<Int?>(null) }
+    var failed by remember(thumbs) { mutableStateOf(false) }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        thumbs.forEachIndexed { i, bmp ->
+            if (bmp != null) {
+                val selected = chosen && taken == i
+                Image(
+                    bitmap = bmp,
+                    contentDescription = stringResource(R.string.album_lookup_cover_option, i + 1, thumbs.size),
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.size(88.dp).clip(RoundedCornerShape(8.dp))
+                        .then(if (selected) Modifier.border(3.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(8.dp)) else Modifier)
+                        .selectable(selected, enabled = enabled && loading == null, role = Role.RadioButton) {
+                            loading = i
+                            failed = false
+                            scope.launch {
+                                val bytes = fetch(i)
+                                loading = null
+                                if (bytes == null) failed = true else { taken = i; onChosen(bytes) }
+                            }
+                        },
+                )
+            } else {
+                Box(Modifier.size(88.dp))
+            }
+        }
+    }
+    if (loading != null) Note(R.string.mb_cover_loading)
+    if (failed) Note(R.string.mb_cover_image_failed)
 }
 
 /** Front-cover thumbnails of [release], fetched one after another (the shared limiter spaces them out). */

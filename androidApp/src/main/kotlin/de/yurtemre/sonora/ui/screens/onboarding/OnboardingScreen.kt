@@ -80,7 +80,11 @@ import de.yurtemre.sonora.permissions.MediaPermissions
 import de.yurtemre.sonora.shared.repo.api.LibraryRepository
 import de.yurtemre.sonora.shared.repo.api.SyncOutcome
 import de.yurtemre.sonora.shared.settings.SettingsRepository
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
 
 private const val PAGE_COUNT = 3
@@ -159,15 +163,7 @@ fun OnboardingScreen(onFinished: (message: String) -> Unit) {
         val path = folderPath ?: return
         finishing = true
         scope.launch {
-            val trimmed = name.trim()
-            // D-64: the greeting is turned on only when a name was entered; no default "User".
-            if (trimmed.isNotEmpty()) {
-                settingsRepository.setUserName(trimmed)
-                settingsRepository.setUseGreetingTitle(true)
-            }
-            settingsRepository.setScanFolder(path, folderUri)
-            settingsRepository.setOnboardingCompleted(true)
-            val outcome = libraryRepository.sync()
+            val outcome = finishSetup(settingsRepository, libraryRepository, name, path, folderUri)
             onFinished(finishMessage(context, outcome))
         }
     }
@@ -253,6 +249,25 @@ fun OnboardingScreen(onFinished: (message: String) -> Unit) {
         }
     }
 }
+
+/** Saves what was entered and scans the folder; goes on when the phone is turned meanwhile, or the library would stay empty. */
+internal suspend fun finishSetup(
+    settings: SettingsRepository,
+    library: LibraryRepository,
+    name: String,
+    folderPath: String,
+    folderUri: String?,
+): SyncOutcome = withContext(NonCancellable) {
+    val trimmed = name.trim()
+    // D-64: the greeting is turned on only when a name was entered; no default "User".
+    if (trimmed.isNotEmpty()) {
+        settings.setUserName(trimmed)
+        settings.setUseGreetingTitle(true)
+    }
+    settings.setScanFolder(folderPath, folderUri)
+    settings.setOnboardingCompleted(true)
+    library.sync()
+}.also { currentCoroutineContext().ensureActive() } // this screen is gone: nobody to tell
 
 private fun finishMessage(context: Context, outcome: SyncOutcome): String = when (outcome) {
     is SyncOutcome.Success -> context.resources.getQuantityString(

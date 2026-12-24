@@ -36,6 +36,10 @@ import de.yurtemre.sonora.playback.api.QueueItemUi
 import de.yurtemre.sonora.playback.api.QueueUiState
 import de.yurtemre.sonora.shared.library.SmartListKind
 import de.yurtemre.sonora.shared.model.Song
+import de.yurtemre.sonora.shared.repo.api.LibraryRepository
+import de.yurtemre.sonora.shared.repo.api.SyncOutcome
+import de.yurtemre.sonora.shared.settings.SettingsRepository
+import de.yurtemre.sonora.testing.FakeLibrary
 import de.yurtemre.sonora.testing.FakePlayback
 import de.yurtemre.sonora.testing.startTestKoin
 import de.yurtemre.sonora.testing.testSong
@@ -43,13 +47,23 @@ import de.yurtemre.sonora.ui.screens.folders.FolderBrowserRoute
 import de.yurtemre.sonora.ui.screens.folders.MoveDestinationDialog
 import de.yurtemre.sonora.ui.screens.nowplaying.UpNextView
 import de.yurtemre.sonora.ui.screens.onboarding.OnboardingScreen
+import de.yurtemre.sonora.ui.screens.onboarding.finishSetup
 import de.yurtemre.sonora.ui.screens.smartlist.SmartListRoute
 import de.yurtemre.sonora.ui.theme.SonoraTheme
 import org.junit.After
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.koin.core.context.GlobalContext
 import org.koin.core.context.stopKoin
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -118,6 +132,33 @@ class ListAndSetupTest {
         compose.onNodeWithText(text(R.string.onboarding_permissions_allow)).performScrollTo().performClick()
         compose.waitForIdle()
         compose.onNodeWithText(text(R.string.gate_permission_open_settings)).performScrollTo().assertIsDisplayed()
+    }
+
+    // U-23
+    @Test fun theFirstScanGoesOnWhenThePhoneIsTurned() = runBlocking {
+        val gate = CompletableDeferred<Unit>()
+        var scanned = false
+        val library = object : LibraryRepository by FakeLibrary(emptyList()) {
+            override suspend fun sync(): SyncOutcome {
+                gate.await()
+                scanned = true
+                return SyncOutcome.Success(1, 0, emptyMap())
+            }
+        }
+        startTestKoin(app)
+        val settings = GlobalContext.get().get<SettingsRepository>()
+        var told = false
+        val screen = launch(Dispatchers.Default) {
+            finishSetup(settings, library, name = " Nina ", folderPath = "/music", folderUri = null)
+            told = true
+        }
+        withTimeout(5_000) { settings.settings.first { it.onboardingCompleted } }
+        screen.cancel() // the activity is gone
+        gate.complete(Unit)
+        screen.join()
+        assertTrue(scanned)
+        assertFalse(told)
+        assertEquals("Nina", settings.settings.first().userName)
     }
 
     // U-9

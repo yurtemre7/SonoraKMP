@@ -54,7 +54,7 @@ internal fun MagazinePane(c: CoverPaneContext, modifier: Modifier = Modifier) {
     val base = baseColorScheme()
     Column(modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         if (!c.lyricsOnArt) MagazineHeadline(c.song, c.actions, Modifier.paneFade(c.fade))
-        CoverTapArea(c.actions, c.immersive, c.lyricsOnArt, c.artLyrics, Modifier.weight(1f).fillMaxWidth().paneFade(c.fade))
+        CoverTapArea(c.song, c.actions, c.immersive, c.lyricsOnArt, c.artLyrics, Modifier.weight(1f).fillMaxWidth().paneFade(c.fade))
         val shape = RoundedCornerShape(32.dp)
         // The real theme container at ~84%: the theme's own text keeps its contrast over any cover.
         val panel = base.surfaceContainer.copy(alpha = PANEL_ALPHA)

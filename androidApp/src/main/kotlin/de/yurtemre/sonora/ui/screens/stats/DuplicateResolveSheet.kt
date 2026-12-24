@@ -46,6 +46,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -467,11 +470,16 @@ private fun DuplicateCopyRow(
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                val label = stringResource(R.string.seek_bar_label)
+                val state = stringResource(R.string.seek_bar_state, DurationFormat.clockMs(positionMs), DurationFormat.clockMs(durationMs))
                 Slider(
                     value = positionMs.coerceIn(0L, durationMs).toFloat(),
                     onValueChange = { onSeek(it.toLong()) },
                     valueRange = 0f..durationMs.toFloat(),
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).semantics {
+                        contentDescription = label
+                        stateDescription = state
+                    },
                 )
                 Text(
                     text = DurationFormat.clockMs(durationMs),

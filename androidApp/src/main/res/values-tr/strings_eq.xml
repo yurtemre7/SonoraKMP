@@ -34,4 +34,6 @@
     <string name="eq_export_failed">Dosya kaydedilemedi</string>
     <string name="eq_export_empty">Henüz dışa aktarılacak bir şey yok</string>
     <string name="eq_no_picker">Dosya seçebilecek bir uygulama yok</string>
+    <string name="eq_reset_done">Ekolayzır sıfırlandı</string>
+    <string name="eq_reset_undo">Geri al</string>
 </resources>

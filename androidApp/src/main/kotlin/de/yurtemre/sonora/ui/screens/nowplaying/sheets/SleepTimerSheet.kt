@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -43,6 +44,9 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -139,6 +143,8 @@ fun SleepTimerSheet(
                         }
                     } }
                     Text(stringResource(R.string.sleep_custom_label, customMin.roundToInt()), style = MaterialTheme.typography.titleSmall)
+                    val sliderName = stringResource(R.string.sleep_custom_slider)
+                    val sliderValue = stringResource(R.string.sleep_preset_minutes, customMin.roundToInt())
                     Slider(
                         value = customMin,
                         onValueChange = {
@@ -150,6 +156,10 @@ fun SleepTimerSheet(
                         },
                         valueRange = CustomRange.first.toFloat()..CustomRange.last.toFloat(),
                         steps = CustomRange.last - CustomRange.first - 1, // whole minutes
+                        modifier = Modifier.semantics {
+                            contentDescription = sliderName
+                            stateDescription = sliderValue
+                        },
                     )
                     Text(stringResource(R.string.sleep_tracks_label), style = MaterialTheme.typography.titleSmall)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
@@ -167,7 +177,7 @@ fun SleepTimerSheet(
                         }
                     }
                     Row(
-                        Modifier.fillMaxWidth().height(56.dp)
+                        Modifier.fillMaxWidth().heightIn(min = 56.dp)
                             .toggleable(finishSong, role = Role.Switch) { finishSong = it },
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -182,7 +192,7 @@ fun SleepTimerSheet(
                         Switch(checked = finishSong, onCheckedChange = null)
                     }
                     Row(
-                        Modifier.fillMaxWidth().height(56.dp)
+                        Modifier.fillMaxWidth().heightIn(min = 56.dp)
                             .toggleable(untilAlbum && albumLeft > 0, enabled = albumLeft > 0, role = Role.Switch) {
                                 untilAlbum = it
                                 if (it) { selected = null; selectedTracks = null }

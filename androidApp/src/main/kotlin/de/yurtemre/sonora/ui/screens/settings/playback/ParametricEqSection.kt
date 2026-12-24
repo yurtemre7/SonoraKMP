@@ -32,7 +32,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -104,6 +106,8 @@ class ParametricEqController(
     val setProfile: (EqProfile) -> Unit,
     val importFile: () -> Unit,
     val exportFile: () -> Unit,
+    /** Clears everything; the message offers to undo it. */
+    val reset: () -> Unit,
 )
 
 @Composable
@@ -178,6 +182,15 @@ fun rememberParametricEqController(settings: AppSettings, snackbar: SnackbarHost
                 }
             }
         },
+        reset = {
+            val before = settings.parametricEqProfile
+            store(EqEditor.reset())
+            scope.launch {
+                snackbar.currentSnackbarData?.dismiss()
+                val answer = snackbar.showSnackbar(res.getString(R.string.eq_reset_done), res.getString(R.string.eq_reset_undo), duration = SnackbarDuration.Long)
+                if (answer == SnackbarResult.ActionPerformed) repo.setParametricEqProfile(before)
+            }
+        },
     )
 }
 
@@ -249,7 +262,7 @@ fun LazyListScope.parametricEqSection(eq: ParametricEqController) {
                 stringResource(R.string.eq_reset_title), icon = Icons.Rounded.RestartAlt,
                 subtitle = stringResource(R.string.eq_reset_subtitle),
                 enabled = EqEditor.toText(profile) != null,
-                onClick = { eq.setProfile(EqEditor.reset()) },
+                onClick = eq.reset,
             )
         }
     }

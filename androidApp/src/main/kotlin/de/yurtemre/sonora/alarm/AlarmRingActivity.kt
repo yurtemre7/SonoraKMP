@@ -8,13 +8,18 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
@@ -102,35 +107,62 @@ private fun RingScreen(onSnooze: () -> Unit, onDismiss: () -> Unit, onGone: () -
     // Nothing rings (dismissed from the notification, timed out, or opened by mistake): close.
     LaunchedEffect(alarm == null) { if (alarm == null) onGone() }
     if (alarm == null) return
+    RingContent(alarm, onSnooze, onDismiss)
+}
+
+@Composable
+internal fun RingContent(alarm: RingingAlarm, onSnooze: () -> Unit, onDismiss: () -> Unit) {
     val context = LocalContext.current
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
-        Column(
-            Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text(
-                stringResource(R.string.alarm_ringing_screen_label),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(16.dp))
-            Text(
-                AlarmFormat.time(context, alarm.hour, alarm.minute),
-                style = MaterialTheme.typography.displayLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            if (alarm.label.isNotBlank()) {
-                Spacer(Modifier.height(8.dp))
-                Text(alarm.label, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
-            }
-            Spacer(Modifier.height(48.dp))
-            FilledTonalButton(onSnooze, Modifier.fillMaxWidth().height(64.dp)) {
-                Text(stringResource(R.string.alarm_ring_snooze_for, alarm.snoozeMinutes), style = MaterialTheme.typography.titleMedium)
-            }
-            Spacer(Modifier.height(12.dp))
-            Button(onDismiss, Modifier.fillMaxWidth().height(64.dp)) {
-                Text(stringResource(R.string.alarm_action_dismiss), style = MaterialTheme.typography.titleMedium)
+        BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
+            // Held sideways there is no room for two rows of buttons. They always keep theirs; the text above scrolls.
+            val low = maxHeight < 420.dp
+            Column(
+                Modifier.fillMaxSize().padding(if (low) 12.dp else 24.dp),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Column(
+                    Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        stringResource(R.string.alarm_ringing_screen_label),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(if (low) 4.dp else 16.dp))
+                    Text(
+                        AlarmFormat.time(context, alarm.hour, alarm.minute),
+                        style = MaterialTheme.typography.displayLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    if (alarm.label.isNotBlank()) {
+                        Spacer(Modifier.height(if (low) 4.dp else 8.dp))
+                        Text(alarm.label, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
+                    }
+                }
+                Spacer(Modifier.height(if (low) 12.dp else 48.dp))
+                val snooze = @Composable { modifier: Modifier ->
+                    FilledTonalButton(onSnooze, modifier.heightIn(min = 64.dp)) {
+                        Text(stringResource(R.string.alarm_ring_snooze_for, alarm.snoozeMinutes), style = MaterialTheme.typography.titleMedium)
+                    }
+                }
+                val dismiss = @Composable { modifier: Modifier ->
+                    Button(onDismiss, modifier.heightIn(min = 64.dp)) {
+                        Text(stringResource(R.string.alarm_action_dismiss), style = MaterialTheme.typography.titleMedium)
+                    }
+                }
+                if (low) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        snooze(Modifier.weight(1f))
+                        dismiss(Modifier.weight(1f))
+                    }
+                } else {
+                    snooze(Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(12.dp))
+                    dismiss(Modifier.fillMaxWidth())
+                }
             }
         }
     }

@@ -72,6 +72,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -627,7 +628,7 @@ private fun SpeedAndPitchSection(
 }
 
 @Composable
-private fun RateSlider(
+internal fun RateSlider(
     icon: ImageVector,
     label: String,
     value: Float,
@@ -635,6 +636,7 @@ private fun RateSlider(
     onCommit: (Float) -> Unit,
 ) {
     var drag by remember(value) { mutableFloatStateOf(value) }
+    val shown = stringResource(R.string.effects_speed_pitch_value, "%.2f".format(currentLocale(), drag))
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -654,7 +656,7 @@ private fun RateSlider(
                 modifier = Modifier.weight(1f),
             )
             ValueBadge(
-                text = stringResource(R.string.effects_speed_pitch_value, "%.2f".format(currentLocale(), drag)),
+                text = shown,
                 highlighted = enabled && drag != 1f,
             )
         }
@@ -665,6 +667,10 @@ private fun RateSlider(
             valueRange = 0.5f..2.0f,
             steps = 29,
             enabled = enabled,
+            modifier = Modifier.semantics {
+                contentDescription = label
+                stateDescription = shown
+            },
         )
     }
 }

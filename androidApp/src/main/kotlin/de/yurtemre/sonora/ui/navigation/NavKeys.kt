@@ -114,3 +114,8 @@ fun albumKeyOf(song: de.yurtemre.sonora.shared.model.Song): Album =
 /** Artist key for [song]: its primary parsed artist, as `ArtistGrouper.find` expects. */
 fun artistKeyOf(song: de.yurtemre.sonora.shared.model.Song): Artist =
     Artist(de.yurtemre.sonora.shared.library.ArtistParser.parse(song.artist).first())
+
+/** Opens [key] on top; a quick second tap on the way there opens nothing more. */
+internal fun MutableList<NavKey>.open(key: NavKey) {
+    if (lastOrNull() != key) add(key)
+}

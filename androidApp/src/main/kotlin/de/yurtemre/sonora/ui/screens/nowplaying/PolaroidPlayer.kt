@@ -74,7 +74,7 @@ internal fun PolaroidPane(c: CoverPaneContext, modifier: Modifier = Modifier) {
     val paperColor = polaroidPaper(baseColorScheme())
     Column(modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().paneFade(c.fade)) {
-            CoverTapArea(c.actions, c.immersive, false, {}, Modifier.fillMaxSize())
+            CoverTapArea(c.song, c.actions, c.immersive, false, {}, Modifier.fillMaxSize())
             val side = minOf(maxWidth - PrintSide * 2 - 16.dp, maxHeight - PrintTop - PrintBottom - 24.dp).coerceAtLeast(0.dp)
             val paper = RoundedCornerShape(4.dp)
             Box(

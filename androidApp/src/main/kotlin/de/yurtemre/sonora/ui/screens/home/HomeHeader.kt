@@ -69,6 +69,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.WavyProgressIndicatorDefaults
 import androidx.compose.runtime.getValue
@@ -125,6 +126,7 @@ fun HomeHeader(
     onFolders: () -> Unit,
     onSettings: () -> Unit,
     onGenresAndDecades: () -> Unit = {},
+    onHome: () -> Unit = {},
 ) {
     BackHandler(enabled = searchOpen, onBack = onCloseSearch)
     Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).windowInsetsPadding(de.yurtemre.sonora.ui.components.SonoraInsets.top)) {
@@ -144,7 +146,7 @@ fun HomeHeader(
                 }
             } else {
                 Column(Modifier.padding(bottom = 12.dp)) {
-                    TitleRow(tab, state, onRecentlyPlayed, onFavorites, onFolders, onGenresAndDecades, onSettings)
+                    TitleRow(tab, state, onHome, onRecentlyPlayed, onFavorites, onFolders, onGenresAndDecades, onSettings)
                     ActionGroup(onOpenSearch, onSortClick, onShuffle, tab)
                 }
             }
@@ -273,6 +275,7 @@ internal fun BackgroundWorkProgress(tasks: List<BackgroundWork>, modifier: Modif
 private fun TitleRow(
     tab: LibraryTab,
     state: HomeTabState,
+    onHome: () -> Unit,
     onRecentlyPlayed: () -> Unit,
     onFavorites: () -> Unit,
     onFolders: () -> Unit,
@@ -296,7 +299,7 @@ private fun TitleRow(
             Counts(tab, state, Modifier.padding(top = 2.dp))
         }
         HeaderAction(Icons.Rounded.FavoriteBorder, stringResource(R.string.home_action_favorites), onFavorites)
-        HeaderOverflowMenu(onRecentlyPlayed, onGenresAndDecades, onFolders, onSettings)
+        HeaderOverflowMenu(onHome, onRecentlyPlayed, onGenresAndDecades, onFolders, onSettings)
     }
 }
 
@@ -396,6 +399,7 @@ private fun RowScope.GroupButton(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun HeaderOverflowMenu(
+    onHome: () -> Unit,
     onRecentlyPlayed: () -> Unit,
     onGenresAndDecades: () -> Unit,
     onFolders: () -> Unit,
@@ -412,6 +416,8 @@ private fun HeaderOverflowMenu(
             IconButton(onClick = { open = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = label) }
         }
         AppDropdownMenu(open, onDismissRequest = { open = false }) {
+            // Besides pulling down, which neither a keyboard nor a switch can do.
+            AppMenuItem(Icons.Rounded.Home, stringResource(R.string.home_title), { open = false; onHome() })
             AppMenuItem(Icons.Rounded.History, stringResource(R.string.home_action_recently_played), { open = false; onRecentlyPlayed() })
             AppMenuItem(Icons.Rounded.Category, stringResource(R.string.browse_genres_decades_title), { open = false; onGenresAndDecades() })
             AppMenuItem(Icons.Rounded.Folder, stringResource(R.string.folders_action), { open = false; onFolders() })

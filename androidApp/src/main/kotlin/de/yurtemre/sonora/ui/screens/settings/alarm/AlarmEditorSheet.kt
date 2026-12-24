@@ -28,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -41,10 +42,12 @@ import de.yurtemre.sonora.shared.alarm.AlarmSource
 import de.yurtemre.sonora.shared.alarm.AlarmSourceResolver
 import de.yurtemre.sonora.shared.model.Playlist
 import de.yurtemre.sonora.shared.model.Song
+import de.yurtemre.sonora.ui.components.jsonSaver
 import de.yurtemre.sonora.ui.format.appLocale
 import de.yurtemre.sonora.ui.screens.settings.ChoiceRow
 import de.yurtemre.sonora.ui.screens.settings.SettingsNote
 import de.yurtemre.sonora.ui.screens.settings.SettingsRow
+import de.yurtemre.sonora.ui.sheets.EditorBottomSheet
 
 /** Which kind of source an alarm wakes the user with. */
 internal enum class SourceKind { Default, Song, Playlist, Album }
@@ -103,13 +106,13 @@ internal fun AlarmEditorSheet(
 ) {
     val context = LocalContext.current
     val locale = context.appLocale()
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var draft by remember { mutableStateOf(alarm) }
+    var draft by rememberSaveable(stateSaver = jsonSaver<Alarm>()) { mutableStateOf(alarm) }
     val time = rememberTimePickerState(alarm.hour, alarm.minute, DateFormat.is24HourFormat(context))
     var picking by remember { mutableStateOf<SourceKind?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    val dirty = draft != alarm || time.hour != alarm.hour || time.minute != alarm.minute
+    EditorBottomSheet(dirty = dirty, busy = false, onDismiss = onDismiss) { leave ->
         Column(
             Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -193,7 +196,7 @@ internal fun AlarmEditorSheet(
                     }
                 }
                 Spacer(Modifier.weight(1f))
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+                TextButton(onClick = { leave(onDismiss) }) { Text(stringResource(R.string.cancel)) }
                 Button(onClick = { onSave(draft.copy(hour = time.hour, minute = time.minute, enabled = true)) }) {
                     Text(stringResource(R.string.save))
                 }
