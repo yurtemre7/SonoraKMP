@@ -239,7 +239,7 @@
     <string name="settings_reset_title">Reset the app</string>
     <string name="settings_reset_hold">Hold for 3 seconds to wipe everything</string>
     <string name="settings_reset_confirm_title">Wipe all data?</string>
-    <string name="settings_reset_confirm_body">This deletes your settings, playlists, favorites, listening stats, covers and caches, and forgets your music folder. Your music files are not touched. This can\'t be undone.</string>
+    <string name="settings_reset_confirm_body">This deletes your settings, playlists, favorites, listening stats, covers and caches, and forgets your music folder. Your music files are not touched, and songs in Recently deleted stay there. This can\'t be undone.</string>
     <string name="settings_reset_action">Wipe everything</string>
     <string name="settings_reset_wiping">Wiping…</string>
     <string name="settings_reset_failed">The reset didn\'t finish. Try again.</string>

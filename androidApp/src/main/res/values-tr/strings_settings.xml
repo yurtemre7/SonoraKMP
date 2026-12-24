@@ -220,7 +220,7 @@
     <string name="settings_reset_title">Uygulamayı sıfırla</string>
     <string name="settings_reset_hold">Her şeyi silmek için 3 saniye basılı tut</string>
     <string name="settings_reset_confirm_title">Tüm veriler silinsin mi?</string>
-    <string name="settings_reset_confirm_body">Ayarların, listelerin, favorilerin, dinleme istatistiklerin, kapakların ve önbellek silinir; müzik klasörün unutulur. Müzik dosyalarına dokunulmaz. Bu işlem geri alınamaz.</string>
+    <string name="settings_reset_confirm_body">Ayarların, listelerin, favorilerin, dinleme istatistiklerin, kapakların ve önbellek silinir; müzik klasörün unutulur. Müzik dosyalarına dokunulmaz, Son silinenler\'deki şarkılar da orada kalır. Bu işlem geri alınamaz.</string>
     <string name="settings_reset_action">Her şeyi sil</string>
     <string name="settings_reset_wiping">Siliniyor…</string>
     <string name="settings_reset_failed">Sıfırlama bitmedi. Tekrar dene.</string>

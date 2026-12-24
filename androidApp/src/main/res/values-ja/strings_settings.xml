@@ -224,7 +224,7 @@
     <string name="settings_reset_title">アプリをリセット</string>
     <string name="settings_reset_hold">3秒間長押しで、すべてのデータを消去します</string>
     <string name="settings_reset_confirm_title">すべてのデータを消去しますか？</string>
-    <string name="settings_reset_confirm_body">設定、プレイリスト、お気に入り、再生統計、カバー画像、キャッシュを削除し、音楽フォルダの設定も解除します。音楽ファイル自体は削除されません。この操作は取り消せません。</string>
+    <string name="settings_reset_confirm_body">設定、プレイリスト、お気に入り、再生統計、カバー画像、キャッシュを削除し、音楽フォルダの設定も解除します。音楽ファイル自体は削除されず、「最近削除した項目」の曲も残ります。この操作は取り消せません。</string>
     <string name="settings_reset_action">すべて消去</string>
     <string name="settings_reset_wiping">消去中…</string>
     <string name="settings_reset_failed">リセットを完了できませんでした。もう一度お試しください。</string>

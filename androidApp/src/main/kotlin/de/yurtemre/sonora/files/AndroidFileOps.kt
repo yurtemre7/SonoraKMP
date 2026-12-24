@@ -1,7 +1,9 @@
 package de.yurtemre.sonora.files
 
+import de.yurtemre.sonora.platform.TagFileAccess
 import de.yurtemre.sonora.shared.fileops.FileOps
 import java.io.File
+import java.io.FileOutputStream
 import java.nio.ByteBuffer
 import java.nio.charset.CharacterCodingException
 import java.nio.charset.CodingErrorAction
@@ -28,7 +30,7 @@ class AndroidFileOps : FileOps {
     override fun copy(from: String, to: String): Boolean = try {
         val target = File(to)
         if (target.exists()) false else {
-            File(from).inputStream().use { input -> target.outputStream().use { out -> input.copyTo(out) } }
+            File(from).inputStream().use { input -> FileOutputStream(target).use { out -> input.copyTo(out); out.fd.sync() } }
             true
         }
     } catch (_: Exception) {
@@ -38,6 +40,8 @@ class AndroidFileOps : FileOps {
     override fun delete(path: String): Boolean = try { File(path).delete() } catch (_: Exception) { false }
 
     override fun mkdirs(dir: String): Boolean = try { File(dir).let { it.isDirectory || it.mkdirs() } } catch (_: Exception) { false }
+
+    override fun syncDir(dir: String) = TagFileAccess.OsDirSync.sync(File(dir))
 
     /**
      * Text only when the file is valid UTF-8: a CUE sheet in another encoding is left alone rather than rewritten
@@ -54,7 +58,7 @@ class AndroidFileOps : FileOps {
     }
 
     override fun writeText(path: String, text: String): Boolean = try {
-        File(path).writeBytes(text.toByteArray(Charsets.UTF_8))
+        FileOutputStream(path).use { it.write(text.toByteArray(Charsets.UTF_8)); it.fd.sync() }
         true
     } catch (_: Exception) {
         false

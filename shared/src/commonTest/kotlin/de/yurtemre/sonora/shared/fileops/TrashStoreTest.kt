@@ -53,21 +53,66 @@ class TrashStoreTest {
         assertEquals(setOf("/sd/m/a.mp3", "/sd/m/a.cue"), fs.files.keys)
     }
 
-    @Test fun failedRollbackPreservesAudioCopyInTrash() {
-        // The audio moves to trash, writing meta.json fails, and moving the audio back fails too:
-        // the copy in trash/<id>/ must stay intact instead of being deleted.
-        val backing = FakeFileOps("/sd/m/a.mp3" to "audio").apply { failWrites = true }
+    /** The audio is in the trash, the cue can't follow and the audio can't go back: it must stay within reach. */
+    @Test fun aFileThatCannotGoBackStaysInRecentlyDeleted() {
+        val backing = FakeFileOps("/sd/m/a.mp3" to "audio", "/sd/m/a.cue" to "cue").apply { undeletable += "/sd/m/a.cue" }
+        var broken = true
         val fs = object : FileOps by backing {
-            override fun copy(from: String, to: String): Boolean {
-                if (from.startsWith("/data/trash/")) return false
-                return backing.copy(from, to)
-            }
+            override fun copy(from: String, to: String): Boolean =
+                if (broken && from.startsWith("/data/trash/")) false else backing.copy(from, to)
         }
         val s = TrashStore("/data/trash", fs, { now })
-        assertNull(s.trash(listOf("/sd/m/a.mp3")))
-        val trashCopy = "/data/trash/$now/0-a.mp3"
-        assertEquals("audio", backing.files[trashCopy])
-        assertTrue("/data/trash/$now" in backing.dirs)
+        assertNull(s.trash(listOf("/sd/m/a.mp3", "/sd/m/a.cue")))
+        val item = s.list().single()
+        assertEquals("/sd/m/a.mp3" to 1, item.audioPath to item.files.size)
+        broken = false
+        assertIs<TrashStore.Restored.Ok>(s.restore(item.id))
+        assertEquals(mapOf("/sd/m/a.mp3" to "audio", "/sd/m/a.cue" to "cue"), backing.files.toMap())
+    }
+
+    @Test fun anUnwritableNoteDeletesNothing() {
+        val fs = FakeFileOps("/sd/m/a.mp3" to "audio").apply { failWrites = true }
+        assertNull(store(fs).trash(listOf("/sd/m/a.mp3")))
+        assertEquals(setOf("/sd/m/a.mp3"), fs.files.keys)
+        assertEquals(emptyList(), fs.listNames("/data/trash"))
+    }
+
+    /** L-4: whenever the app ends during a delete, the song is in its folder or in Recently deleted. */
+    @Test fun theEndOfTheAppDuringADeleteLosesNoSong() {
+        for (last in 1..8) {
+            val fs = FakeFileOps("/sd/m/a.mp3" to "audio", "/sd/m/a.cue" to "cue")
+            var changes = 0
+            fs.beforeChange = { if (++changes == last) error("the app ends") }
+            runCatching { store(fs).trash(listOf("/sd/m/a.mp3", "/sd/m/a.cue")) }
+            fs.beforeChange = {}
+            val next = store(fs)
+            next.list().forEach { assertIs<TrashStore.Restored.Ok>(next.restore(it.id)) }
+            assertEquals("audio", fs.files["/sd/m/a.mp3"], "ended at change $last")
+            assertEquals("cue", fs.files["/sd/m/a.cue"], "ended at change $last")
+        }
+    }
+
+    @Test fun aRestoreThatWasCutOffCanBeFinished() {
+        val fs = FakeFileOps("/sd/m/a.mp3" to "audio", "/sd/m/a.cue" to "cue")
+        val e = assertNotNull(store(fs).trash(listOf("/sd/m/a.mp3", "/sd/m/a.cue")))
+        fs.beforeChange = { if (it.startsWith("copy") && it.endsWith("a.cue")) error("the app ends") }
+        runCatching { store(fs).restore(e.id) }
+        fs.beforeChange = {}
+        assertTrue("/sd/m/a.mp3" in fs.files && "/sd/m/a.cue" !in fs.files)
+        assertIs<TrashStore.Restored.Ok>(store(fs).restore(e.id))
+        assertEquals("cue", fs.files["/sd/m/a.cue"])
+        assertTrue(fs.files.keys.none { it.startsWith("/data/trash") })
+    }
+
+    @Test fun whatACutOffDeleteLeftBehindExpiresToo() {
+        val fs = FakeFileOps("/sd/m/a.mp3" to "audio")
+        fs.beforeChange = { error("the app ends") }
+        runCatching { store(fs).trash(listOf("/sd/m/a.mp3")) }
+        fs.beforeChange = {}
+        assertEquals(emptyList(), store(fs).list())
+        now += 31 * day
+        store(fs).purgeExpired()
+        assertEquals(emptyList(), fs.listNames("/data/trash"))
     }
 
     @Test fun purgeRemovesOnlyExpiredItems() {

@@ -4,6 +4,7 @@ import de.yurtemre.sonora.shared.fileops.AudioContainer
 import de.yurtemre.sonora.shared.fileops.AudioFormatSniffer
 import de.yurtemre.sonora.shared.library.TagEdit
 import org.jaudiotagger.audio.AudioFileIO
+import org.jaudiotagger.tag.FieldKey
 import org.jaudiotagger.tag.TagOptionSingleton
 import java.io.File
 import java.nio.file.Files
@@ -97,5 +98,38 @@ class TagWriterFormatsTest {
         val e = assertFailsWith<TagFormatException> { TagWriter.read(bad, AudioContainer.Flac, "x") }
         assertTrue(e.message!!.isNotBlank())
         assertTrue(e.cause != null)
+    }
+
+    /** L-10: a new track number keeps "of 12". */
+    @Test fun aNewTrackNumberKeepsTheTotal() {
+        for (resource in listOf("tone.mp3", "tone.flac", "tone.m4a", "tone.ogg", "tone.opus")) {
+            val f = fixture(resource)
+            val container = containerOf(f)
+            if (container == AudioContainer.OggOpus) {
+                OggOpusTags.rewrite(f) { it.set("3/12", "TRACKNUMBER"); it.set("1/2", "DISCNUMBER") }
+            } else {
+                val audio = AudioFileIO.read(f)
+                val tag = audio.tagOrCreateAndSetDefault
+                if (resource == "tone.flac" || resource == "tone.ogg") {
+                    tag.setField(FieldKey.TRACK, "3/12"); tag.setField(FieldKey.DISC_NO, "1/2")
+                } else {
+                    tag.setField(FieldKey.TRACK, "3"); tag.setField(FieldKey.TRACK_TOTAL, "12")
+                    tag.setField(FieldKey.DISC_NO, "1"); tag.setField(FieldKey.DISC_TOTAL, "2")
+                }
+                audio.commit()
+            }
+            val base = TagWriter.read(f, container, "x")
+            assertEquals("3" to "1", base.track to base.disc, resource)
+            TagWriter.write(f, container, base.copy(track = "4", disc = "2"), base)
+            val now = if (container == AudioContainer.OggOpus) {
+                OggOpusTags.read(f).let { it.first("TRACKNUMBER") to it.first("DISCNUMBER") }
+            } else {
+                AudioFileIO.read(f).tag.let { t ->
+                    fun whole(n: FieldKey, of: FieldKey) = t.getFirst(n).let { if ('/' in it) it else "$it/${t.getFirst(of)}" }
+                    whole(FieldKey.TRACK, FieldKey.TRACK_TOTAL) to whole(FieldKey.DISC_NO, FieldKey.DISC_TOTAL)
+                }
+            }
+            assertEquals("4/12" to "2/2", now, resource)
+        }
     }
 }

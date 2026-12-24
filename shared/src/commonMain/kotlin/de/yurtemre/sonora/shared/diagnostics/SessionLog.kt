@@ -84,6 +84,16 @@ object SessionLogFormat {
         return SessionLogSummary(entries.size, crashes, errors, warnings, infos)
     }
 
+    /** A path up to the end of its line, a quote or the system's reason (": open failed"); the file type stays. */
+    private val PATH = Regex(
+        """(?:file://)?/(?:storage|sdcard|mnt|data/media)/[^\n"]*?((?:\.[A-Za-z0-9]{2,5})?)(?=: |"|\n|$)|content://[^\s"]+""",
+    )
+    private val ADDRESS = Regex("""(?<![\d.])\d{1,3}(?:\.\d{1,3}){3}(?![\d.])|(?i)(?<![0-9a-z:])[0-9a-f]{1,4}:[0-9a-f:]*:[0-9a-f:]+(?:%\w+)?""")
+
+    /** [text] without the names of the user's files and folders and without network addresses: reports end up in public issues. */
+    fun withoutPrivateData(text: String): String =
+        text.replace(PATH) { "<file>" + it.groupValues[1] }.replace(ADDRESS, "<address>")
+
     fun formatReport(
         header: String,
         entries: List<LogEntry>,
@@ -100,9 +110,9 @@ object SessionLogFormat {
             append('/')
             append(e.tag)
             append(": ")
-            appendLine(e.message)
+            appendLine(withoutPrivateData(e.message))
             if (!e.stackTrace.isNullOrBlank()) {
-                appendLine(e.stackTrace.trimEnd())
+                appendLine(withoutPrivateData(e.stackTrace.trimEnd()))
             }
         }
     }

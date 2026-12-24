@@ -150,6 +150,12 @@ class FingerprintCache(private val file: File, private val maxEntries: Int = DEF
         }
     }
 
+    @Synchronized fun clear() {
+        loaded = true
+        entries.clear()
+        file.delete()
+    }
+
     companion object {
         const val DEFAULT_MAX_ENTRIES = 20_000
         private val SERIALIZER = MapSerializer(String.serializer(), String.serializer())

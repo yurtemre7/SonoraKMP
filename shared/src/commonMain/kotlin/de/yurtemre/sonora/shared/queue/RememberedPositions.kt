@@ -54,6 +54,8 @@ class RememberedPositions(private val capacity: Int = DEFAULT_CAPACITY) {
 
     val size: Int get() = map.size
 
+    fun clear() = map.clear()
+
     operator fun get(path: String): Long? = map[path]
 
     fun put(path: String, positionMs: Long) {

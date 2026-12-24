@@ -144,6 +144,15 @@ class TagWriteJournalStore(
         LIVE -= entry.id
     }
 
+    /** The files of interrupted writes were renamed or moved ([oldToNew]): their backups stay theirs. [fileUri]: how a path is written as a target. */
+    fun follow(oldToNew: Map<String, String>, fileUri: (String) -> String) = synchronized(LOCK) {
+        if (oldToNew.isEmpty() || !dir.isDirectory) return@synchronized
+        pending().forEach { e ->
+            val new = oldToNew[e.path] ?: return@forEach
+            save(e.copy(path = new, uri = if (e.uri.startsWith("file:")) fileUri(new) else e.uri))
+        }
+    }
+
     /** True when the backup has the original's size and hash. */
     fun backupMatches(entry: TagWriteEntry): Boolean {
         val b = backupOf(entry)
