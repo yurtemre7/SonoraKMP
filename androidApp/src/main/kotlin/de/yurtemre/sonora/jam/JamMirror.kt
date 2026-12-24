@@ -152,37 +152,35 @@ internal class JamMirror(private val playback: PlaybackConnection) {
 /** The guest player as [JamMirror.view] sees it; [positionMs] / [remainingMs] are null until the player reported. */
 internal data class LocalView(val songId: Long?, val playing: Boolean, val positionMs: Long?, val remainingMs: Long?)
 
-/** Jam song → local song, cached until the library list changes (the matcher normalises every library song). */
+/** Jam song → local song; what a Jam song matches (or that nothing does) is kept until the library list changes. */
 internal class JamLibrary(private val library: () -> List<Song>) {
     private var source: List<Song>? = null
+    private var matcher = JamSongMatcher(emptyList())
+    /** Songs this phone lacks are in it with null. */
     private val cache = HashMap<JamSong, Song?>()
     private val fetched = LinkedHashMap<JamSong, Song>()
 
     fun putFetched(jamSong: JamSong, song: Song) {
         fetched[jamSong] = song
-        cache.clear()
     }
 
     fun isFetched(jamSong: JamSong): Boolean = jamSong in fetched
 
-    fun clearFetched() {
-        fetched.clear()
-        cache.clear()
-    }
+    fun clearFetched() = fetched.clear()
 
-    fun songs(): List<Song> {
-        val current = library()
-        if (current !== source) {
-            source = current
-            cache.clear()
-        }
-        return if (fetched.isEmpty()) current else current + fetched.values
-    }
+    fun songs(): List<Song> = if (fetched.isEmpty()) library() else library() + fetched.values
 
     fun match(song: JamSong): Song? {
         fetched[song]?.let { return it }
-        val all = songs()
-        return cache.getOrPut(song) { JamSongMatcher.match(song, all) }
+        val current = library()
+        if (current !== source) {
+            source = current
+            matcher = JamSongMatcher(current)
+            cache.clear()
+        }
+        // Not getOrPut: it would look for a missing song again every time, because its answer is null.
+        if (song !in cache) cache[song] = matcher.match(song)
+        return cache[song]
     }
 
     /**

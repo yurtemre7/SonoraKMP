@@ -408,11 +408,15 @@ internal class JamGuestSession(
     /**
      * The service reports a pause it made for the audio route ([PlayerUiState.systemPauseId] goes up): latch it in
      * the player. Once paused, the player playing again by itself (resume on connect) ends the latch.
+     *
+     * A call, a voice message or an assistant takes the audio for a moment and gives it back
+     * ([PlayerUiState.interrupted]). Looked at after the pause: when the audio is then lost for good, both change at
+     * once, and the guest must stay paused.
      */
     private fun watchSystemPause() = scope.launch {
         var last = playback.player.value.systemPauseId
         var sawPaused = false
-        playback.player.collect { p ->
+        fun systemPause(p: PlayerUiState) {
             if (p.systemPauseId > last) {
                 last = p.systemPauseId
                 if (mirror.active && !player.pausedBySystem) {
@@ -420,16 +424,24 @@ internal class JamGuestSession(
                     sawPaused = !p.isPlaying
                     publishJoined()
                 }
-                return@collect
+                return
             }
             last = p.systemPauseId // a restarted service counts from 0 again
-            if (!player.pausedBySystem) return@collect
+            if (!player.pausedBySystem) return
             if (!p.isPlaying) {
                 sawPaused = true
             } else if (sawPaused) {
                 player.clearSystemPause()
                 publishJoined()
             }
+        }
+        var interrupted = false
+        playback.player.collect { p ->
+            systemPause(p)
+            if (p.interrupted == interrupted) return@collect
+            interrupted = p.interrupted
+            // While the connection is down the host's next state brings the guest back instead.
+            if (interrupted) player.onInterrupted() else player.onInterruptionOver(connected = sync == JamSyncState.InSync)
         }
     }
 

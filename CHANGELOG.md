@@ -29,6 +29,24 @@ All notable changes to SonoraKMP. Generated from Conventional Commits.
 - **player:** The buttons at the bottom of *Up next* no longer cover the last songs
 - **ui:** TalkBack no longer says "Not selected" on every song, and reads the checkboxes of the album lookup
 - **l10n:** Many Turkish and Japanese texts are corrected: wrong meanings, wrong names of settings, a mix of formal and informal Turkish, and Japanese punctuation
+- **jam:** After a call or a voice message, a guest's phone rejoins the host by itself instead of playing out of step
+- **jam:** All phones change songs together again when *Overlap* is on: during a Jam every song plays to its end
+- **jam:** A long queue no longer freezes the phone of a guest who doesn't have most of its songs
+- **jam:** Going back while joining a Jam no longer leaves the screen stuck on connecting
+- **devicesync:** Songs in folders such as *R.E.M.* or with characters such as *?* in their name are now sent, under a name every phone accepts. The sending phone says how many songs it can't send
+- **devicesync:** Corrected lyrics and covers now replace the old ones on the other phone instead of arriving as an unused *(2)* copy. The old file waits 30 days in *Recently deleted*, and a file you changed later on the receiving phone stays
+- **lyrics:** A broken time stamp in downloaded lyrics no longer closes the app or holds up *Fetch missing lyrics*
+- **lyrics:** Lyrics files, playlists and CUE sheets saved in older Japanese, Turkish or Western encodings are readable instead of garbled, and playlists written on a Mac find songs with ş, ü or é in their names
+- **library:** Looking up tags, albums or covers works again as soon as you are back online; before, one failed try blocked it for an hour
+- **stats:** *Year in review* and *On this day* count a song as played only when you heard at least 80 % of it, as Statistics does; skipped songs no longer end up among your top songs
+- **stats:** The listening diary keeps the last song when you close the app, counts the full time you listened, and no longer lists songs that never played
+- **playback:** Tapping a track of an album that is one file with a CUE sheet plays that track, not the first one
+- **playback:** A queue you sorted by hand keeps its order when you open the app again
+- **playback:** After you edit a title, artist or cover, the notification, lock screen and widget show it at once, and songs you moved still play when their turn comes in the queue
+- **playback:** With *Pause for notifications* on, music pauses for calls again when you started it after a queue had ended
+- **alarm:** You can always stop a ringing alarm: its notification comes back when it is swiped away, and opening SonoraKMP shows *Snooze* and *Dismiss*, also without the notification permission
+- **audio:** No more clicks between the songs of a gapless album when the parametric equalizer or crossfeed is on
+- **audio:** Songs made louder by ReplayGain or the preamp no longer distort when the equalizer turns them down again
 - **library:** The first scan of a large library no longer keeps the phone busy reloading all songs again and again: while covers, lengths and genres come in, the lists catch up every few seconds. What you change yourself still shows at once
 - **library:** Closing SonoraKMP during the first scan no longer leaves songs without covers, colors, lyrics marks, exact lengths or volume data: it goes on where it stopped the next time you open the app
 - **library:** Album covers come back by themselves after Android cleared the app's cache, the next time you open the app

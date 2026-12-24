@@ -7,6 +7,7 @@ import de.yurtemre.sonora.shared.metadata.AlbumLookupRun
 import de.yurtemre.sonora.shared.metadata.AlbumReview
 import de.yurtemre.sonora.shared.metadata.AlbumReviewStore
 import de.yurtemre.sonora.shared.metadata.CoverImage
+import de.yurtemre.sonora.shared.metadata.MusicBrainzClient
 import de.yurtemre.sonora.shared.metadata.ReviewStatus
 import de.yurtemre.sonora.shared.metadata.RunEnd
 import de.yurtemre.sonora.shared.metadata.chooseCover
@@ -34,6 +35,7 @@ class AlbumLookupController(
     private val context: Context,
     private val store: AlbumReviewStore,
     private val settings: SettingsRepository,
+    private val client: MusicBrainzClient,
 ) {
     /** App-level scope: a write the owner confirmed is recorded even if the screen that asked has gone. */
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -64,6 +66,7 @@ class AlbumLookupController(
         val run = AlbumLookupRun(queue, id = UUID.randomUUID().toString())
         store.saveRun(run)
         publish(run)
+        client.resume() // started by a tap: an earlier failure does not hold it up
         AlbumLookupScheduling.enqueue(context, settings.settings.first().albumLookupMobileData)
     }
 

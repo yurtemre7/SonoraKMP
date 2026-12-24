@@ -75,6 +75,7 @@ import de.yurtemre.sonora.shared.queue.move
 import de.yurtemre.sonora.shared.queue.playNext
 import de.yurtemre.sonora.shared.queue.quickShuffle
 import de.yurtemre.sonora.shared.queue.removeByUid
+import de.yurtemre.sonora.shared.queue.restored
 import de.yurtemre.sonora.shared.queue.SmartShuffle
 import de.yurtemre.sonora.shared.queue.skipTo
 import de.yurtemre.sonora.shared.queue.toggleShuffle
@@ -98,8 +99,11 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
@@ -200,6 +204,7 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
             if (playWhenReady && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST) noisy.clearDisconnectFlag()
             if (isSystemPause(playWhenReady, reason)) onSystemPause() // Media3's own focus handling
         }
+        override fun onPlaybackSuppressionReasonChanged(reason: Int) = publishExtras() // the same, for a moment
     }
 
     override fun onCreate() {
@@ -247,8 +252,16 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
                 before = now
             }
         }
+        // LIB-23: edited tags, moved files and new loudness values reach the loaded queue. The short wait lets a scan
+        // that gave songs other ids say so first (`renumbered` below), and joins the changes of a longer pass.
+        scope.launch {
+            songIndex.filterNotNull().collectLatest { index ->
+                delay(LIBRARY_SETTLE_MS)
+                withContext(NonCancellable) { queue.onLibraryChanged(index) } // half an update would never be completed
+            }
+        }
         queue.gains = AudioChain.shared.gains
-        recorder = ListenStatsRecorder(player, stats, scope, songIdOf = { item ->
+        recorder = ListenStatsRecorder(player, stats, scope, persistScope, songIdOf = { item ->
             item.mediaId.removePrefix(QueueController.ID_PREFIX).toLongOrNull()
                 ?.let { uid -> queue.state.value.entries.firstOrNull { it.uid == uid }?.songId }
                 ?.takeIf { jamFetched[it] == null } // gone after the Jam: nothing the stats could name later
@@ -299,6 +312,7 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
             resume = { player.play() },
             canResume = { !mirroring },
             onPermanentLoss = ::onSystemPause,
+            onPausedByFocusChanged = ::publishExtras,
         ).also { it.start() }
         noisy = NoisyAndReconnectHandler(
             this, exo, settingsRepo.settings, scope,
@@ -321,7 +335,7 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
             gainOf = { item -> queue.gainFor(item).linear },
             conditions = {
                 CrossfadeConditions(
-                    jamGuest = mirroring,
+                    inJam = JamClipPolicy.jamActive || mirroring,
                     sleepTimerRemainingMs = when (val s = sleepTimer.uiState.value) {
                         is SleepTimerUiState.Countdown -> s.remainingMs
                         is SleepTimerUiState.FinishSong -> 0L
@@ -680,7 +694,7 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
             C.SET_QUEUE -> {
                 val ids = a.getLongArray(C.ARG_IDS)?.toList().orEmpty()
                 val playlist = a.getString(C.ARG_PLAYLIST)
-                playNewQueue(ids, a.getLong(C.ARG_START_SONG, -1L).takeIf { it >= 0 }, playlist, a.getBoolean(C.ARG_SHUFFLE))
+                playNewQueue(ids, if (a.containsKey(C.ARG_START_SONG)) a.getLong(C.ARG_START_SONG) else null, playlist, a.getBoolean(C.ARG_SHUFFLE))
             }
             C.RESTORE_QUEUE -> C.decodeQueue(a.getString(C.ARG_QUEUE_JSON))?.let {
                 userLoaded = true
@@ -906,13 +920,17 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
         publishExtras()
     }
 
+    /** Another app has the audio for a moment, in either of the two focus modes ([AudioFocusController]). */
+    private fun isInterrupted(): Boolean =
+        exo.playbackSuppressionReason == Player.PLAYBACK_SUPPRESSION_REASON_TRANSIENT_AUDIO_FOCUS_LOSS || focus.pausedByFocus
+
     private fun publishExtras() {
         val s = session ?: return
         s.setSessionExtras(
             C.toBundle(
                 C.Extras(
                     sleepTimer.uiState.value, effects.isEqualizerSupported.value, effects.eqInfo.value,
-                    lastError, systemPauses, effects.isParametricEqActive.value, abLoop.state,
+                    lastError, systemPauses, effects.isParametricEqActive.value, abLoop.state, isInterrupted(),
                 ),
             ),
         )
@@ -972,6 +990,8 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
             originalQueueIds = s.original.map { it.songId },
             positionMs = exo.currentPosition,
             isShuffled = s.isShuffled,
+            currentIndex = s.currentIndex,
+            playlistContext = s.playlistContext,
         )
     }
 
@@ -983,19 +1003,7 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
             val saved = persistence.loadForRestore() ?: return
             val known = library.songs.first().mapTo(HashSet()) { it.id }
             if (saved.songId !in known || userLoaded) return
-            val ids = saved.queueIds.filter { it in known }.ifEmpty { listOf(saved.songId) }
-            val orig = saved.originalQueueIds.filter { it in known }.ifEmpty { ids }
-            val base = QueueState(repeat = settingsRepo.settings.first().repeatMode).load(orig, saved.songId)
-            var next = base.nextUid
-            val state = if (saved.isShuffled) {
-                val pool = HashMap<Long, ArrayDeque<QueueEntry>>()
-                base.original.forEach { pool.getOrPut(it.songId) { ArrayDeque() }.addLast(it) }
-                val entries = ids.map { id -> pool[id]?.removeFirstOrNull() ?: QueueEntry(next++, id) }
-                base.copy(
-                    entries = entries, isShuffled = true, nextUid = next,
-                    currentIndex = entries.indexOfFirst { it.songId == saved.songId }.coerceAtLeast(0),
-                )
-            } else base
+            val state = QueueState(repeat = settingsRepo.settings.first().repeatMode).restored(saved, known)
             queue.setQueue(state, saved.positionMs, playWhenReady = false).join()
         } finally {
             recorder.resumeRecording()
@@ -1005,6 +1013,7 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
     companion object {
         const val CHANNEL_ID = "playback"
         const val SLEEP_EXTEND_SEC = 60L
+        private const val LIBRARY_SETTLE_MS = 500L
         private const val TAG = "SonoraPlayback"
         /** Single-threaded process-lifetime I/O scope so final writes outlive service teardown and stay FIFO-ordered. */
         private val persistScope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))

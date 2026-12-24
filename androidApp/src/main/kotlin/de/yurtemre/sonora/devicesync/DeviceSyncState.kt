@@ -54,6 +54,8 @@ data class DeviceSyncSummary(
     val filesKeptBoth: Int,
     /** Songs deleted because the sender does not have them (the mirror option). */
     val filesRemoved: Int = 0,
+    /** Lyrics and covers whose older version here was replaced (it is in Recently deleted). */
+    val filesUpdated: Int = 0,
     val failed: List<FailedFile>,
     /** Bytes of all committed files. */
     val bytes: Long,
@@ -96,6 +98,8 @@ sealed interface DeviceSyncState {
         val codeExpiresAtMs: Long,
         val address: String?,
         val server: ServerState,
+        /** Songs in the library that cannot be offered (outside the music folder, or a path that is too long). */
+        val unsentSongs: Int = 0,
     ) : DeviceSyncState
 
     /**

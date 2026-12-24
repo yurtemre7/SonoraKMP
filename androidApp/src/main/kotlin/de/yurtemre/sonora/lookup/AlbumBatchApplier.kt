@@ -89,6 +89,7 @@ class AlbumBatchApplier(
             val finished = ArrayList<AlbumApplyResult>(jobs.size)
             var report: CombinedApplyReport? = null
             try {
+                client.resume() // the user confirmed this batch
                 report = AlbumBatchApply.run(
                     jobs,
                     nameOf = { it.plan.request.albumName },

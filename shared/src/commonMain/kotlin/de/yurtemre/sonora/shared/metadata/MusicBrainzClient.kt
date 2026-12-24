@@ -188,6 +188,12 @@ class MusicBrainzClient(
         val thumbnails: Map<String, String> = emptyMap(),
     )
 
+    /** Lifts a pause after failures, because the user asked for a lookup (never a wait a server itself asked for). */
+    suspend fun resume() {
+        online.resume(Url(baseUrl).host.lowercase())
+        online.resume(Url(coverBaseUrl).host.lowercase())
+    }
+
     /**
      * Recording search by title (required), artist and album (optional). [durationMs] <= 0 means unknown; it only
      * orders candidates with the same score, it is not part of the query (lengths differ between releases).

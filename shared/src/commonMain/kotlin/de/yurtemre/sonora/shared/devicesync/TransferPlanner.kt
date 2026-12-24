@@ -20,16 +20,26 @@ data class ReceiverSong(
     val cueTracks: List<AudioMeta> = emptyList(),
 )
 
-/** [existing] maps sanitized relPath -> size of files already in the destination. */
-data class ReceiverIndex(val existing: Map<String, Long>, val library: List<ReceiverSong>)
+/**
+ * [existing] maps sanitized relPath -> size of files already in the destination, [modified] the same paths -> when each
+ * was last changed (a path without a known time is left out).
+ */
+data class ReceiverIndex(
+    val existing: Map<String, Long>,
+    val library: List<ReceiverSong>,
+    val modified: Map<String, Long> = emptyMap(),
+)
 
-enum class Status { New, Replace, Present }
+/** [Changed]: lyrics or a cover that is here in an older version under the same path. */
+enum class Status { New, Replace, Changed, Present }
 
 data class PlanItem(
     val file: ManifestFile,
     val status: Status,
     val replaces: ReceiverSong? = null,
     val needsFingerprint: Boolean = false,
+    /** Present, but in another version that stays: this phone's lyrics or cover are not older than the sender's. */
+    val keptOwn: Boolean = false,
 )
 
 data class AudioFormatStat(val count: Int, val bytes: Long)
@@ -84,13 +94,15 @@ data class TransferPlan(
 }
 
 /**
- * Decides New / Replace / Present per sender file (DSYNC-08, D-72).
+ * Decides New / Replace / Changed / Present per sender file (DSYNC-08, D-72).
  *
  * - Paths are compared ignoring case: the destination (FUSE or SAF) is case-insensitive, so `artist/cover.jpg`
  *   from the sender is the receiver's `Artist/cover.jpg`.
  * - A copy in the sender's format counts before one in another format, so a FLAC is not replaced by an MP3 that is
  *   already here as well. A CUE album is one file: a single track never matches it.
  * - A New file of any kind is fingerprinted when a file of the same size exists in the destination.
+ * - A lyrics or cover file that is here under the same path in another size is Changed when the sender's is newer (it
+ *   replaces the one here), else Present: a version made on this phone stays. An extra copy would never be used.
  * - A lyrics or cover file whose audio files (for lyrics the one with the same base name, for covers all in its
  *   folder) are all Present by tags in *another* folder (or outside the destination) is Present as well: the
  *   receiver keeps those songs elsewhere, so a copy would be an orphan next to no audio.
@@ -107,13 +119,21 @@ object TransferPlanner {
         val songByPath = index.library.filter { it.relPath != null }.sortedBy { it.songId }.groupBy { it.relPath!!.lowercase() }
         val sizesByPath = HashMap<String, MutableSet<Long>>()
         for ((p, size) in index.existing) sizesByPath.getOrPut(p.lowercase()) { HashSet() } += size
+        val modifiedByPath = HashMap<String, Long>()
+        for ((p, ms) in index.modified) modifiedByPath[p.lowercase()] = maxOf(ms, modifiedByPath[p.lowercase()] ?: ms)
         val results = HashMap<Int, PlanItem>()
         /** Audio items Present by tags: the receiver song's folder (null = outside the destination). */
         val presentElsewhere = HashMap<Int, String?>()
 
-        // Pass 1: same path (ignoring case) and size.
+        // Pass 1: same path (ignoring case) and size; lyrics and covers also with another size.
         for ((f, path) in accepted) {
-            if (sizesByPath[path.lowercase()]?.contains(f.size) != true) continue
+            val sizesHere = sizesByPath[path.lowercase()] ?: continue
+            if (f.size !in sizesHere) {
+                if (f.kind == FileKind.Audio) continue
+                val newer = modifiedByPath[path.lowercase()]?.let { f.modifiedMs > it } == true
+                results[f.id] = if (newer) PlanItem(f, Status.Changed) else PlanItem(f, Status.Present, keptOwn = true)
+                continue
+            }
             results[f.id] = PlanItem(f, Status.Present)
             if (f.kind == FileKind.Audio) {
                 songByPath[path.lowercase()]?.firstOrNull { it.songId !in claimed }?.let { claimed += it.songId }
@@ -144,7 +164,7 @@ object TransferPlanner {
         // Pass 3: sidecars of songs the receiver keeps in another folder.
         val audioByDir = accepted.filter { it.first.kind == FileKind.Audio }.groupBy { SyncPaths.parent(it.second).lowercase() }
         for ((f, path) in accepted) {
-            if (f.kind == FileKind.Audio || results.getValue(f.id).status == Status.Present) continue
+            if (f.kind == FileKind.Audio || results.getValue(f.id).status != Status.New) continue
             val dir = SyncPaths.parent(path)
             val inDir = audioByDir[dir.lowercase()].orEmpty()
             val owners = if (f.kind == FileKind.Lyrics) {

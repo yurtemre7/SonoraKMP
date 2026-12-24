@@ -50,6 +50,28 @@ class JamControllerLifecycleTest : JamControllerTestBase() {
         assertTrue(playback.mirrorLoads.isEmpty())
     }
 
+    @Test fun leavingTheScreenDuringAJoinDoesNotStayJoining() = runTest {
+        val jam = controller()
+        connector.joinGate = CompletableDeferred()
+        val screen = backgroundScope.launch { jam.join("10.0.0.2", 41_234, "123456", "Host phone") }
+        runCurrent()
+        assertEquals(JamUiState.Joining, jam.state.value)
+        screen.cancel() // the screen that asked is gone
+        runCurrent()
+        assertEquals(JamUiState.Idle, jam.state.value)
+    }
+
+    @Test fun aCancelledJoinDoesNotEndTheJamStartedAfterIt() = runTest {
+        val jam = controller()
+        connector.joinGate = CompletableDeferred()
+        val screen = backgroundScope.launch { jam.join("10.0.0.2", 41_234, "123456", "Host phone") }
+        runCurrent()
+        jam.host(JamSettings())
+        screen.cancel()
+        runCurrent()
+        assertTrue(jam.state.value is JamUiState.Hosting)
+    }
+
     @Test fun hostingWhileAJoinIsInFlightWins() = runTest {
         val jam = controller()
         val gate = CompletableDeferred<Unit>()

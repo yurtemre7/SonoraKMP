@@ -50,19 +50,20 @@ class TrashStore(private val root: String, private val fs: FileOps, private val 
     /**
      * Copies [path] into a new trash item and leaves the original, for callers that can only delete it by other means
      * (SAF, the system's delete request). They remove the original next, or [delete] the item when that fails.
+     * [from] is where the bytes are read when [path] itself cannot be opened (a copy made through SAF).
      */
-    fun copyIn(path: String): TrashEntry? {
-        if (!fs.exists(path)) return null
+    fun copyIn(path: String, from: String = path): TrashEntry? {
+        if (!fs.exists(from)) return null
         val now = nowMs()
         var id = now.toString()
         var n = 1
         while (fs.exists(dir(id))) id = "$now-${n++}"
         if (!fs.mkdirs(dir(id))) return null
-        val file = TrashedFile(path, "0-${FileNaming.fileName(path)}", fs.size(path))
+        val file = TrashedFile(path, "0-${FileNaming.fileName(path)}", fs.size(from))
         val target = FileNaming.join(dir(id), file.storedName)
-        val hash = fs.hash(path)
+        val hash = fs.hash(from)
         val entry = TrashEntry(id, FileNaming.fileName(path), now, listOf(file))
-        val ok = hash != null && fs.copy(path, target) && fs.hash(target) == hash && fs.writeText(meta(id), TrashPolicy.encode(entry))
+        val ok = hash != null && fs.copy(from, target) && fs.hash(target) == hash && fs.writeText(meta(id), TrashPolicy.encode(entry))
         if (!ok) removeDir(id, entry.files)
         return entry.takeIf { ok }
     }

@@ -5,6 +5,7 @@ import androidx.media3.common.audio.AudioProcessor.AudioFormat
 import de.yurtemre.sonora.shared.audio.eq.EqFilter
 import de.yurtemre.sonora.shared.audio.eq.EqFilterType
 import de.yurtemre.sonora.shared.audio.eq.EqProfile
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -122,6 +123,45 @@ class ParametricEqProcessorTest {
         p.profile = peak6
         val boostedOut = process(p, encode(src, enc), 1, enc)
         assertEquals(6.0, gainDb(src[0], boostedOut[0]), 0.1)
+    }
+
+    /** The next song of a gapless album: the sink drains the processor, configures it again and flushes it. */
+    private fun nextStream(p: ParametricEqProcessor, channels: Int, encoding: Int, sampleRate: Int = rate) {
+        p.configure(AudioFormat(sampleRate, channels, encoding))
+        p.queueEndOfStream()
+        p.flush()
+    }
+
+    private val bass = EqProfile(-6.0, listOf(EqFilter(EqFilterType.LOW_SHELF, 105.0, 6.0, 0.7)))
+
+    private fun firstHalf(x: Array<DoubleArray>) = Array(x.size) { x[it].copyOfRange(0, x[it].size / 2) }
+    private fun secondHalf(x: Array<DoubleArray>) = Array(x.size) { x[it].copyOfRange(x[it].size / 2, x[it].size) }
+
+    @Test fun aGaplessTrackChangeIsNotHeard() {
+        val src = sine(55.0, 0.505, doubleArrayOf(0.5, 0.3)) // cut in the middle of a wave
+        for (enc in listOf(C.ENCODING_PCM_FLOAT, C.ENCODING_PCM_16BIT)) {
+            val whole = process(configured(bass, 2, enc), encode(src, enc), 2, enc)
+            val p = configured(bass, 2, enc)
+            val first = process(p, encode(firstHalf(src), enc), 2, enc)
+            nextStream(p, 2, enc)
+            val second = process(p, encode(secondHalf(src), enc), 2, enc)
+            for (c in 0..1) assertArrayEquals("encoding $enc", whole[c], first[c] + second[c], 1e-6)
+        }
+    }
+
+    /** After a seek, or in another format, the old sound must not ring on. */
+    @Test fun aSeekOrAnotherFormatStartsClean() {
+        val enc = C.ENCODING_PCM_FLOAT
+        val src = sine(55.0, 0.505, doubleArrayOf(0.5))
+        val silence = Array(1) { DoubleArray(480) }
+        val seek = configured(bass, 1, enc)
+        process(seek, encode(firstHalf(src), enc), 1, enc)
+        seek.flush()
+        assertTrue(process(seek, encode(silence, enc), 1, enc)[0].all { it == 0.0 })
+        val other = configured(bass, 1, enc)
+        process(other, encode(firstHalf(src), enc), 1, enc)
+        nextStream(other, 1, enc, sampleRate = 44_100)
+        assertTrue(process(other, encode(silence, enc), 1, enc)[0].all { it == 0.0 })
     }
 
     @Test fun outputEncodingMatchesInput() {

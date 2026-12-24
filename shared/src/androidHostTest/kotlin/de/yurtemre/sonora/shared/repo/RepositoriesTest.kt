@@ -51,7 +51,7 @@ class RepositoriesTest {
         override suspend fun writeText(path: String, text: String) { store[path] = text }
         override suspend fun writeBytes(path: String, bytes: ByteArray) { store[path] = bytes }
         override suspend fun delete(path: String) = store.remove(path) != null
-        override suspend fun readUriBytes(uri: String) = (store.getValue(uri) as String).encodeToByteArray()
+        override suspend fun readUriBytes(uri: String) = store.getValue(uri).let { it as? ByteArray ?: (it as String).encodeToByteArray() }
         override suspend fun writeUriText(uri: String, text: String) { store[uri] = text }
     }
     private val playlists = PlaylistRepositoryImpl(db, files, clock)
@@ -123,6 +123,27 @@ class RepositoriesTest {
         assertEquals(9L, db.playEventDao().getAll().single().songId)
         stats.reset()
         assertEquals(0, db.playEventDao().count())
+    }
+
+    /** STAT-08: a play is written while it goes on and completed at its end, whatever id the song has by then. */
+    @Test fun aPlayIsOneRowFromItsFirstNoteToItsEnd() = runBlocking {
+        val reasons = de.yurtemre.sonora.shared.stats.PlayEndReason.entries
+        stats.recordPlayEvent(1, 100, 200, 90, 95, reasons[2])
+        stats.recordPlayEvent(5, 50, 60, 10, 10, reasons[1])
+        stats.relinkSongIds(mapOf(1L to 9L))
+        stats.recordPlayEvent(9, 100, 300, 180, 200, reasons[0])
+        val rows = db.playEventDao().getAll()
+        assertEquals(2, rows.size)
+        assertEquals(listOf(9L, 100L, 300L, 180L, 200L, 0L), rows.first().run { listOf(songId, startedAtMs, endedAtMs, playedMs, endPositionMs, reason.toLong()) })
+    }
+
+    /** LIB-19: an older `.m3u` is not UTF-8. */
+    @Test fun importingAnM3uInAnOlderEncodingFindsItsSongs() = runBlocking {
+        db.songDao().upsertAll(listOf(song(1, "/m/Şarkı.mp3"), song(2, "/m/夜に駆ける.mp3")))
+        files.store["tr"] = "/m/Şarkı.mp3\n".toByteArray(charset("windows-1254"))
+        assertEquals(1, assertNotNull(playlists.importM3u("tr", "tr.m3u", "")).found)
+        files.store["ja"] = "/m/夜に駆ける.mp3\n".toByteArray(charset("Shift_JIS"))
+        assertEquals(1, assertNotNull(playlists.importM3u("ja", "ja.m3u", "")).found)
     }
 
     @Test fun relinkSumsSlotPlays() = runBlocking {

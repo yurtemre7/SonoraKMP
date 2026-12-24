@@ -130,7 +130,7 @@ class DeviceSyncPresentationTest {
     // ---- selection ---------------------------------------------------------------------------------------------
 
     @Test fun summaryCounts() {
-        assertEquals(PlanCounts(new = 5, replace = 1, present = 1), planCounts(mixed))
+        assertEquals(PlanCounts(new = 5, replace = 1, changed = 0, present = 1), planCounts(mixed))
         assertFalse(isAlreadySynced(mixed))
         assertTrue(isAlreadySynced(TransferPlan(listOf(item(0, "a.mp3", Status.Present)))))
         assertTrue(isAlreadySynced(TransferPlan(emptyList())))

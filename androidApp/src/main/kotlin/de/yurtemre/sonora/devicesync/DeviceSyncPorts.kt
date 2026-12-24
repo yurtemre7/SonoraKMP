@@ -25,6 +25,8 @@ interface SenderSession {
     val state: StateFlow<ServerState>
     /** `IP:port` for manual entry, or null when no IPv4 address is known. */
     val address: String?
+    /** Songs in the library that this session cannot offer. */
+    val unsentSongs: Int get() = 0
     fun stop()
 }
 
@@ -94,13 +96,17 @@ interface ReceiverStorage {
     /** Null = unknown. */
     suspend fun freeBytes(destination: Uri): Long?
 
-    fun openSink(destination: Uri): CommittingSyncFileSink
+    /** [replacing]: ids of the files that take the place of the one at their path; all others never touch an existing file. */
+    fun openSink(destination: Uri, replacing: Set<Int> = emptySet()): CommittingSyncFileSink
 }
 
 /** Library access after a transfer. */
 interface ReceiverLibrary {
     /** Makes the system media index aware of new files (absolute paths) before [sync]. */
     suspend fun indexNewFiles(paths: List<String>)
+
+    /** The images at [paths] have new content: drops what was derived from the old ones. Call before [sync]. */
+    suspend fun coversChanged(paths: List<String>)
 
     /** The library scan (`LibraryRepository.sync()`), waiting for it to finish. */
     suspend fun sync(): SyncOutcome

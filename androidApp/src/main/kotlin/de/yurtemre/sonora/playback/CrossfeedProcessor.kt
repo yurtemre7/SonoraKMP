@@ -27,6 +27,8 @@ class CrossfeedProcessor : BaseAudioProcessor() {
 
     private var filter: CrossfeedFilter? = null
     private var filterStrength = CrossfeedStrength.Off
+    private var filterFormat = AudioFormat.NOT_SET
+    private var endedNormally = false
     private val frame = FloatArray(2)
 
     @Throws(UnhandledAudioFormatException::class)
@@ -36,13 +38,23 @@ class CrossfeedProcessor : BaseAudioProcessor() {
         if (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT && inputAudioFormat.encoding != C.ENCODING_PCM_FLOAT) {
             return AudioFormat.NOT_SET
         }
-        filter = null
         return inputAudioFormat
     }
 
-    override fun onFlush(streamMetadata: StreamMetadata) { filter = null }
+    override fun onQueueEndOfStream() { endedNormally = true }
 
-    override fun onReset() { filter = null }
+    /** Keeps the filter between two songs without a gap, like [ParametricEqProcessor.onFlush]. */
+    override fun onFlush(streamMetadata: StreamMetadata) {
+        if (!endedNormally || inputAudioFormat != filterFormat) filter = null
+        endedNormally = false
+        filterFormat = inputAudioFormat
+    }
+
+    override fun onReset() {
+        filter = null
+        endedNormally = false
+        filterFormat = AudioFormat.NOT_SET
+    }
 
     override fun queueInput(inputBuffer: ByteBuffer) {
         val size = inputBuffer.remaining()

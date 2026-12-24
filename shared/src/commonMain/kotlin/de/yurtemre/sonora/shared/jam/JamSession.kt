@@ -217,18 +217,18 @@ sealed interface GuestPlan {
 }
 
 /**
- * [actualPositionMs] is the guest's current player position, or null when nothing is playing (never drift).
+ * [match] finds this phone's song for a Jam song. [actualPositionMs] is the guest's current player position, or null when nothing is playing (never drift).
  * Expected position extrapolates the host position by host-clock time elapsed while playing.
  */
-fun planPlayback(state: JamState, library: List<Song>, clock: ClockSync, nowMs: Long, actualPositionMs: Long?): GuestPlan {
+fun planPlayback(state: JamState, match: (JamSong) -> Song?, clock: ClockSync, nowMs: Long, actualPositionMs: Long?): GuestPlan {
     val jamSong = state.queue.getOrNull(state.index) ?: return GuestPlan.Skip(state.index)
-    val song = JamSongMatcher.match(jamSong, library) ?: return GuestPlan.Skip(state.index)
+    val song = match(jamSong) ?: return GuestPlan.Skip(state.index)
     val hostNow = nowMs - clock.toLocal(0) // toLocal(h) = h - offset, so toLocal(0) = -offset
     val expected = state.positionAt(hostNow)
     val drift = actualPositionMs != null && abs(expected - actualPositionMs) > JAM_DRIFT_THRESHOLD_MS
     return GuestPlan.Play(song, clock.toLocal(state.hostTimeMs), expected, drift)
 }
 
-/** Next queue index at or after [from] whose song exists in [library], or null; lets a Jam continue past missing songs. */
-fun nextPlayableIndex(state: JamState, library: List<Song>, from: Int): Int? =
-    (from.coerceAtLeast(0) until state.queue.size).firstOrNull { JamSongMatcher.match(state.queue[it], library) != null }
+/** Next queue index at or after [from] that [match] finds on this phone, or null; lets a Jam continue past missing songs. */
+fun nextPlayableIndex(state: JamState, match: (JamSong) -> Song?, from: Int): Int? =
+    (from.coerceAtLeast(0) until state.queue.size).firstOrNull { match(state.queue[it]) != null }

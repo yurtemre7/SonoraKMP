@@ -16,7 +16,10 @@ interface StatsRepository {
     suspend fun recordSkip(songId: Long)
     suspend fun recordRestart(songId: Long)
     suspend fun recordShuffleSession()
-    /** Roadmap rank 35: one `play_events` row per track end. Honours [pauseRecording]. */
+    /**
+     * Roadmap rank 35: one `play_events` row per play. A play already written with this [startedAtMs] is
+     * brought up to date, so it can be stored while it goes on and again at its end. Honours [pauseRecording].
+     */
     suspend fun recordPlayEvent(songId: Long, startedAtMs: Long, endedAtMs: Long, playedMs: Long, endPositionMs: Long, reason: PlayEndReason)
     /** Deletes events that started before [cutoffMs], in bounded batches; returns the rows removed. */
     suspend fun prunePlayEvents(cutoffMs: Long): Int

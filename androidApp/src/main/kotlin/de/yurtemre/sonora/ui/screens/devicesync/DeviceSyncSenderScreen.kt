@@ -15,6 +15,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -72,6 +73,11 @@ internal fun DeviceSyncSenderScreen(state: DeviceSyncState.Sending, onStop: () -
         }
         state.address?.let { address ->
             item(key = "address") { SettingsNote(stringResource(R.string.devicesync_sender_address, address)) }
+        }
+        if (state.unsentSongs > 0) {
+            item(key = "unsent") {
+                SettingsNote(pluralStringResource(R.plurals.devicesync_sender_unsent, state.unsentSongs, state.unsentSongs))
+            }
         }
         item(key = "stop") {
             ActionsRow {

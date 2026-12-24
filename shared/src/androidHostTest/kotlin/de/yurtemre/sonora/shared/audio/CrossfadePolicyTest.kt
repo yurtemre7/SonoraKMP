@@ -38,9 +38,9 @@ class CrossfadePolicyTest {
         assertTrue(CrossfadePolicy.decide(fade, song(1, ""), song(2, "")).overlap)
     }
 
-    @Test fun repeatOneJamGuestAndManualSkip() {
+    @Test fun repeatOneJamAndManualSkip() {
         assertEquals(CrossfadeSkipReason.RepeatOne, CrossfadePolicy.decide(fade, a, b, repeatOne = true).skipReason)
-        assertEquals(CrossfadeSkipReason.JamGuest, CrossfadePolicy.decide(fade, a, b, jamGuest = true).skipReason)
+        assertEquals(CrossfadeSkipReason.InJam, CrossfadePolicy.decide(fade, a, b, inJam = true).skipReason)
         val m = CrossfadePolicy.decide(fade, a, b, manualSkip = true)
         assertFalse(m.overlap); assertTrue(m.fadeInOnly); assertEquals(CrossfadeSkipReason.ManualSkip, m.skipReason)
     }

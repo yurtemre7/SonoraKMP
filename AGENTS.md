@@ -50,7 +50,8 @@ Note: `androidApp` fetches a pinned LGPL FFmpeg decoder AAR on first build (`gra
 
 ### Audio DSP & Playback
 - `AudioProcessor` instances must **never** be shared across two `ExoPlayer` instances. Any secondary/short-lived player (e.g., crossfade tail or `DuplicateResolveSheet` A/B preview) must pass its own `AudioChain` (`PlayerFactory.create(context, ..., chain = AudioChain())`).
-- Audio chain order: gain stage (`GainSchedule`) → `ParametricEqProcessor` → `CrossfeedProcessor` (loudness-preserving) → `TailLimiterProcessor` → `SpectrumTapProcessor` → ExoPlayer Sonic.
+- Audio chain order: gain stage (`GainSchedule`) → `ParametricEqProcessor` → `CrossfeedProcessor` (loudness-preserving) → `TailLimiterProcessor` → `SpectrumTapProcessor` → ExoPlayer Sonic. It runs on float samples: `AudioChain.forSink()` adds the converters from and to ExoPlayer's 16 bit.
+- The sink flushes processors at every gapless track change too: a stage with memory (filters) must keep it when the flush follows `queueEndOfStream` in the same format, and clear it otherwise (seek).
 - Release secondary `ExoPlayer` instances in `DisposableEffect.onDispose` and stop/clear them before deleting a file.
 
 ### File Operations & Duplicate Detection

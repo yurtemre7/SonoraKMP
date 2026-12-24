@@ -105,6 +105,7 @@ object SessionCommands {
     private const val X_ERR_CODE = "x.err.code"
     private const val X_ERR_STOPPED = "x.err.stopped"
     private const val X_SYSTEM_PAUSE = "x.pause.system"
+    private const val X_INTERRUPTED = "x.interrupted"
     private const val X_AB_SONG = "x.ab.song"
     private const val X_AB_START = "x.ab.start"
     private const val X_AB_END = "x.ab.end"
@@ -128,6 +129,8 @@ object SessionCommands {
         val parametricEqActive: Boolean = false,
         /** Active or pending A–B section repeat, or null when off. */
         val abLoop: AbLoopState? = null,
+        /** Another app has the audio for a moment ([PlayerUiState.interrupted]). */
+        val interrupted: Boolean = false,
     )
 
     /**
@@ -159,6 +162,7 @@ object SessionCommands {
             }
         }
         putLong(X_SYSTEM_PAUSE, e.systemPauseId)
+        putBoolean(X_INTERRUPTED, e.interrupted)
         putBoolean(X_EQ_SUPPORTED, e.eqSupported)
         putBoolean(X_PARAMETRIC_EQ_ACTIVE, e.parametricEqActive)
         e.eq?.let {
@@ -192,7 +196,7 @@ object SessionCommands {
         ) else null
         return Extras(
             sleep, b.getBoolean(X_EQ_SUPPORTED), eq, err, b.getLong(X_SYSTEM_PAUSE, 0L),
-            b.getBoolean(X_PARAMETRIC_EQ_ACTIVE), abLoop,
+            b.getBoolean(X_PARAMETRIC_EQ_ACTIVE), abLoop, b.getBoolean(X_INTERRUPTED),
         )
     }
 }

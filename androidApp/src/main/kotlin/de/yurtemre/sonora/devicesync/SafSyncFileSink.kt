@@ -5,7 +5,11 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import de.yurtemre.sonora.shared.devicesync.ManifestFile
 import de.yurtemre.sonora.shared.devicesync.SyncPaths
+import de.yurtemre.sonora.shared.fileops.TrashEntry
+import de.yurtemre.sonora.shared.fileops.TrashStore
+import de.yurtemre.sonora.shared.platform.TreeUriPaths
 import de.yurtemre.sonora.shared.scan.TreeWalker
+import java.io.File
 import java.io.IOException
 import java.io.OutputStream
 
@@ -58,13 +62,19 @@ object SyncNames {
 
 /**
  * Writes received files into the SAF tree [treeUri] (DSYNC-11): `<name>.sonora-part` first, renamed on [commit];
- * existing files are never overwritten or deleted (a clash gets ` (2)` ... ` (99)`). The client calls begin /
+ * existing files are never overwritten or deleted (a clash gets ` (2)` ... ` (99)`), except that a file whose id is in
+ * [replacing] takes the place of the one at its path, which goes to Recently deleted ([trash]) first. The client calls begin /
  * commit / abort one file at a time from its blocking fetch loop; methods are synchronized regardless.
  *
  * [committed] maps each committed file id to the relPath it actually ended up at (collision suffix, provider
  * auto-rename) for library rescan, stats relink and Replace deletion. All blocking; call on IO.
  */
-class SafSyncFileSink(context: android.content.Context, private val treeUri: Uri) : CommittingSyncFileSink {
+class SafSyncFileSink(
+    private val context: android.content.Context,
+    private val treeUri: Uri,
+    private val replacing: Set<Int> = emptySet(),
+    private val trash: TrashStore? = null,
+) : CommittingSyncFileSink {
     private val resolver: ContentResolver = context.contentResolver
     private val rootDocUri: Uri = DocumentsContract.buildDocumentUriUsingTree(treeUri, DocumentsContract.getTreeDocumentId(treeUri))
 
@@ -123,25 +133,70 @@ class SafSyncFileSink(context: android.content.Context, private val treeUri: Uri
      */
     @Synchronized override fun commit(file: ManifestFile, sha256Hex: String) {
         val part = open[file.id] ?: throw IOException("not_begun")
+        if (file.id in replacing && replace(file, part)) return
         val taken = listNames(part.parent.uri)
         for (attempt in 1..MAX_ATTEMPTS) {
             val cand = SyncNames.candidate(part.relPath, attempt) ?: continue
             val name = SyncPaths.baseName(cand)
             if (name.lowercase() in taken) continue
-            val renamed = try {
-                DocumentsContract.renameDocument(resolver, part.partUri, name)
-            } catch (_: Exception) {
-                null
-            }
+            val renamed = rename(part.partUri, name)
             if (renamed == null) { taken += name.lowercase(); continue } // lost a race or refused: next candidate
             // A provider may suffix the name on its own; accept that but record what the file is really called.
             val actualName = displayName(renamed) ?: name
-            val dir = part.parent.actualRel
-            done[file.id] = if (dir.isEmpty()) actualName else "$dir/$actualName"
-            open.remove(file.id)
+            committed(file, part, actualName)
             return
         }
         throw IOException("no_free_name")
+    }
+
+    private fun committed(file: ManifestFile, part: Part, actualName: String) {
+        done[file.id] = join(part.parent.actualRel, actualName)
+        open.remove(file.id)
+    }
+
+    /**
+     * Puts [part] in the place of the file at its path. False when there is none any more. A copy goes to the trash first;
+     * the old file is only set aside until the new one has its name, so any failure leaves it as it was.
+     */
+    private fun replace(file: ManifestFile, part: Part): Boolean {
+        val old = findChild(part.parent.uri, SyncPaths.baseName(part.relPath))?.takeIf { !it.isDir } ?: return false
+        val copy = keepInTrash(old.uri) ?: throw IOException("trash_failed")
+        val aside = rename(old.uri, SyncNames.partName(old.name + ".old"))
+        if (aside == null) {
+            trash?.delete(copy.id)
+            throw IOException("replace_failed")
+        }
+        val placed = rename(part.partUri, old.name)
+        if (placed == null || displayName(placed) != old.name) {
+            // Under a name the provider chose it would be the unused copy again.
+            if (placed != null) runCatching { DocumentsContract.deleteDocument(resolver, placed) }
+            // Without its name back the old file is as good as gone: its copy then stays in the trash.
+            if (rename(aside, old.name) != null) trash?.delete(copy.id)
+            throw IOException("replace_failed")
+        }
+        runCatching { DocumentsContract.deleteDocument(resolver, aside) } // else cleanupLeftovers() takes it next time
+        committed(file, part, old.name)
+        return true
+    }
+
+    /** Copies [doc] through SAF (its path may not be readable) into a new trash item; null when that fails. */
+    private fun keepInTrash(doc: Uri): TrashEntry? {
+        val path = TreeUriPaths.docIdToPath(DocumentsContract.getDocumentId(doc)) ?: return null
+        val temp = File.createTempFile("replaced", null, context.cacheDir)
+        return try {
+            (resolver.openInputStream(doc) ?: return null).use { from -> temp.outputStream().use { from.copyTo(it) } }
+            trash?.copyIn(path, from = temp.path)
+        } catch (_: Exception) {
+            null
+        } finally {
+            temp.delete()
+        }
+    }
+
+    private fun rename(doc: Uri, name: String): Uri? = try {
+        DocumentsContract.renameDocument(resolver, doc, name)
+    } catch (_: Exception) {
+        null
     }
 
     @Synchronized override fun abort(file: ManifestFile) {

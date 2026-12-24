@@ -111,4 +111,19 @@ class SyncPathsTest {
         assertEquals("a.b (4).flac", SyncPaths.collisionName("a.b.flac", 4))
         assertEquals("Song.mp3", SyncPaths.collisionName("Song.mp3", 1))
     }
+
+    @Test fun safeNamesAreSentUnchanged() {
+        listOf("Artist/Album/01 Song.mp3", "音楽/曲 ♪.mp3", "a.b/c.d.flac").forEach { assertEquals(it, SyncPaths.sendable(it)) }
+    }
+
+    @Test fun namesOtherPhonesMayRefuseAreSentUnderASafeName() {
+        assertEquals("R.E.M/What_.mp3", SyncPaths.sendable("R.E.M./What?.mp3"))
+        assertEquals("AC_DC/a_b_ _c_.mp3", SyncPaths.sendable("AC\\DC/a:b\t \"c\".mp3"))
+        assertEquals("_/song.mp3", SyncPaths.sendable(".../song.mp3"))
+    }
+
+    @Test fun aPathThatIsTooLongOrTooDeepCannotBeSent() {
+        assertNull(SyncPaths.sendable("a".repeat(256)))
+        assertNull(SyncPaths.sendable(List(17) { "d." }.joinToString("/")))
+    }
 }

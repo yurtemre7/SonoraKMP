@@ -194,4 +194,9 @@ class LyricsFlagPassTest {
         File(music, "r.lrc").writeText("[00:01.00]Words")
         assertTrue(resolver.hasLyricsFlag(s))
     }
+
+    @Test fun aPlaceholderInAnOlderEncodingDoesNotCount() {
+        val s = song("utf16.mp3").also { File(music, "utf16.lrc").writeBytes("[00:00.00]Instrumental".toByteArray(Charsets.UTF_16)) }
+        assertEquals(emptySet(), pass(s).first)
+    }
 }

@@ -10,7 +10,10 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 
-/** 100% offline annual listening summary derived from local `play_events`. */
+/**
+ * 100% offline annual listening summary derived from local `play_events`. Plays, songs and artists count what was played
+ * ([ListeningDiary.plays]); the listening time and the active days count everything heard.
+ */
 data class YearReviewSummary(
     val year: Int,
     val totalPlays: Int,
@@ -53,11 +56,15 @@ object YearInReview {
         var totalMs = 0L
 
         for (e in events) {
-            totalMs += e.playedMs.coerceAtLeast(0L)
+            if (e.playedMs <= 0) continue
+            totalMs += e.playedMs
+            days.add(Instant.fromEpochMilliseconds(e.startedAtMs).toLocalDateTime(zone).dayOfYear)
+        }
+        val plays = ListeningDiary.plays(events) { songsById[it]?.durationMs }
+        for (e in plays) {
             songCounts[e.songId] = (songCounts[e.songId] ?: 0) + 1
             val local = Instant.fromEpochMilliseconds(e.startedAtMs).toLocalDateTime(zone)
             hourCounts[local.hour]++
-            days.add(local.dayOfYear)
             val song = songsById[e.songId] ?: continue
             val primaryArtist = ArtistParser.parse(song.artist).firstOrNull()?.trim().orEmpty()
             if (primaryArtist.isNotEmpty()) {
@@ -84,7 +91,7 @@ object YearInReview {
 
         return YearReviewSummary(
             year = year,
-            totalPlays = events.size,
+            totalPlays = plays.size,
             totalListenMs = totalMs,
             uniqueSongs = songCounts.size,
             uniqueArtists = artistCounts.size,

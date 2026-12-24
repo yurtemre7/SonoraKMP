@@ -179,4 +179,11 @@ class ListeningDiaryTest {
         assertEquals(2026, ListeningDiary.earliestYear(null, berlin, 2026))
         assertEquals(2026, ListeningDiary.earliestYear(ms(2030, 1, 1, 0, 0, utc), utc, 2026))
     }
+
+    @Test fun playsLeavesOutSkippedSongs() {
+        fun e(id: Long, playedMs: Long, reason: PlayEndReason) = PlayEventRecord(id, 1, id, id + playedMs, playedMs, playedMs, reason.code)
+        val events = listOf(e(1, 2_000, PlayEndReason.Skipped), e(2, 90_000, PlayEndReason.Seeked), e(3, 100_000, PlayEndReason.Completed))
+        assertEquals(listOf(2L, 3L), ListeningDiary.plays(events) { 100_000 }.map { it.id })
+        assertEquals(listOf(3L), ListeningDiary.plays(events) { null }.map { it.id }, "a song no longer in the library")
+    }
 }

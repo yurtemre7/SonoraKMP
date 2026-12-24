@@ -18,6 +18,7 @@ import de.yurtemre.sonora.shared.repo.api.FileStore
 import de.yurtemre.sonora.shared.repo.api.M3uImport
 import de.yurtemre.sonora.shared.repo.api.PlaylistRepository
 import de.yurtemre.sonora.shared.repo.api.RemovedPlaylistEntry
+import de.yurtemre.sonora.shared.text.decodeText
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -139,7 +140,7 @@ class PlaylistRepositoryImpl(
 
     override suspend fun importM3u(uri: String, fileName: String, description: String): M3uImport? {
         if (!M3uCodec.isM3uFile(fileName)) return null
-        val text = files.readUriBytes(uri).decodeToString()
+        val text = decodeText(files.readUriBytes(uri))
         val paths = M3uCodec.decodePaths(text)
         val matched = M3uCodec.match(paths, songs.getAll().map { it.toModel() })
         val playlist = if (matched.isEmpty()) null
