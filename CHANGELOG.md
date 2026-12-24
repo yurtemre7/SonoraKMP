@@ -24,6 +24,8 @@ All notable changes to SonoraKMP. Generated from Conventional Commits.
 
 ### Fixes
 
+- **library:** Genres, bitrates and sample rates are filled in for every song, so *Genres & decades*, genre search, genre playlists and the low bitrate check work. SonoraKMP reads them from your files in the background, once per file; a library you already scanned gets them the next time you open the app
+- **library:** The song analysis while charging really runs now: until now only *Analyse now* did anything. A large library continues run after run through the night, and very long files come last
 - **ui:** Turning the phone no longer jumps back to the top of a list or loses what you typed, and empty screens fit on small phones held sideways
 - **widget:** The widget's buttons no longer crash the app when SonoraKMP isn't running: Play picks up your last queue, and with nothing to resume the widget says so. One tap is enough after the queue ended (also for the Quick Settings tile), and narrow widgets no longer cut off *Next*
 - **ui:** Now Playing has its controls again on large phones held sideways, and *Driving mode* fills the whole screen there and on tablets

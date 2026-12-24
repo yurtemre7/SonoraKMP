@@ -63,6 +63,16 @@ class R128StorageTest {
         } finally { db.close() }
     }
 
+    /** A mix too long for one run would otherwise be cut off and started again every night, ahead of all other songs. */
+    @Test fun longFilesComeLast() = runBlocking {
+        val db = newDb()
+        try {
+            val dao = db.songDao()
+            dao.upsertAll(listOf(entity(1).copy(durationMs = 36_000_000), entity(2), entity(3)).map { it.copy(rgScanned = true) })
+            assertEquals(listOf(2L, 3L, 1L), dao.getPendingScan(10).map { it.id })
+        } finally { db.close() }
+    }
+
     @Test fun staleAnalysisWriteIsDroppedWhenFileChanged() = runBlocking {
         val db = newDb()
         try {

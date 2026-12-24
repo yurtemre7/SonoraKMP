@@ -32,6 +32,8 @@ data class Song(
     val replayGainScanned: Boolean = false,
     /** Duration measured from the file itself (see Mp3Duration); MediaStore's value is kept otherwise. */
     val durationVerified: Boolean = false,
+    /** Genre, bitrate and sample rate come from the file's own tags; false while the background pass has not read it yet. */
+    val tagsRead: Boolean = false,
     /** Computed loudness (EBU R128 scan of untagged files); see [R128Info]. Never written back to the file. */
     val r128: R128Info = R128Info(),
     /** Estimated tempo and energy (on-device analysis, D-108); see [AnalysisInfo]. Never written back to the file. */

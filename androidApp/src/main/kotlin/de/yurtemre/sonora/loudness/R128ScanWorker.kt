@@ -24,11 +24,11 @@ class R128ScanWorker(context: Context, params: WorkerParameters) : CoroutineWork
         val runner = koin.get<LoudnessScanRunner>()
         // Decoding is blocking CPU work.
         val outcome = withContext(Dispatchers.IO) { runner.run({ isStopped }, BUDGET_MS) }
-        return when (outcome) {
-            // JobScheduler ends a job after about ten minutes: finish early and come back for the rest.
-            LoudnessScanRunner.Outcome.BudgetUsed -> Result.retry()
-            LoudnessScanRunner.Outcome.Done, LoudnessScanRunner.Outcome.Stopped -> Result.success()
+        // JobScheduler ends a job after about ten minutes: finish early and come back for the rest.
+        if (outcome == LoudnessScanRunner.Outcome.BudgetUsed) {
+            R128Scheduling.continueAfter(applicationContext, manual = inputData.getBoolean(R128Scheduling.KEY_MANUAL, false))
         }
+        return Result.success()
     }
 
     private companion object {

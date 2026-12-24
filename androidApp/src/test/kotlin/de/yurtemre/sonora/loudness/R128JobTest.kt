@@ -1,0 +1,113 @@
+package de.yurtemre.sonora.loudness
+
+import android.app.Application
+import androidx.test.core.app.ApplicationProvider
+import androidx.work.Configuration
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
+import androidx.work.testing.SynchronousExecutor
+import androidx.work.testing.WorkManagerTestInitHelper
+import de.yurtemre.sonora.shared.audio.loudness.LoudnessScanRunner
+import de.yurtemre.sonora.shared.audio.loudness.LoudnessStore
+import de.yurtemre.sonora.shared.model.AnalysisInfo
+import de.yurtemre.sonora.shared.model.R128Info
+import de.yurtemre.sonora.shared.model.Song
+import de.yurtemre.sonora.testing.startTestKoin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.koin.core.context.loadKoinModules
+import org.koin.core.context.stopKoin
+import org.koin.dsl.module
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/** The analysis job with the real WorkManager: it is accepted, and a library too big for one run gets the next one. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], application = Application::class)
+class R128JobTest {
+    private val app = ApplicationProvider.getApplicationContext<Application>()
+    private val pending = mutableListOf(Song(1, "t", "a", "b", 1, "/m/1.mp3"))
+    /** How far the clock moves each time the runner looks at it. */
+    private var clockStepMs = 0L
+
+    @Before fun setUp() {
+        WorkManagerTestInitHelper.initializeTestWorkManager(app, Configuration.Builder().setExecutor(SynchronousExecutor()).build())
+        startTestKoin(app)
+        val store = object : LoudnessStore {
+            override suspend fun pending(limit: Int) = pending.take(limit)
+            override suspend fun write(song: Song, loudness: R128Info?, analysis: AnalysisInfo?) = pending.remove(song)
+        }
+        var now = 0L
+        loadKoinModules(module {
+            factory { LoudnessScanRunner(store, { error("not audio") }, nowMs = { now += clockStepMs; now }) }
+        })
+    }
+
+    @After fun tearDown() {
+        stopKoin()
+        WorkManagerTestInitHelper.closeWorkDatabase()
+    }
+
+    private fun jobs() = WorkManager.getInstance(app).getWorkInfosForUniqueWork(R128Scheduling.UNIQUE).get()
+    private fun waiting() = jobs().filter { it.state == WorkInfo.State.ENQUEUED }
+
+    /** Charging, idle and the rest are given: runs the one waiting job to its end. */
+    private fun run() = runBlocking {
+        val id = waiting().single().id
+        WorkManagerTestInitHelper.getTestDriver(app)!!.setAllConstraintsMet(id)
+        withTimeout(10_000) {
+            while (jobs().any { it.state == WorkInfo.State.RUNNING || it.state == WorkInfo.State.BLOCKED } ||
+                jobs().none { it.id != id || it.state != WorkInfo.State.ENQUEUED || it.runAttemptCount > 0 }) delay(20)
+        }
+    }
+
+    @Test fun theOvernightJobIsAccepted() {
+        R128Scheduling.schedule(app)
+        val c = waiting().single().constraints
+        assertTrue(c.requiresDeviceIdle() && c.requiresCharging())
+    }
+
+    @Test fun anotherAppStartKeepsTheWaitingJob() {
+        R128Scheduling.schedule(app)
+        val first = waiting().single().id
+        R128Scheduling.schedule(app)
+        assertEquals(first, waiting().single().id)
+    }
+
+    @Test fun aFinishedLibraryLeavesNoJob() {
+        R128Scheduling.schedule(app)
+        run()
+        assertTrue(pending.isEmpty())
+        assertTrue(waiting().isEmpty())
+    }
+
+    @Test fun aRunThatUsedItsTimeIsFollowedByAFreshOneInTheSameNight() {
+        clockStepMs = 60 * 60 * 1000
+        R128Scheduling.schedule(app)
+        repeat(3) {
+            run()
+            val next = waiting().single()
+            assertTrue(next.constraints.requiresDeviceIdle())
+            // A retry would wait longer after every run, up to five hours.
+            assertEquals(0, next.runAttemptCount)
+        }
+    }
+
+    @Test fun analyseNowGoesOnWithoutWaitingForIdle() {
+        clockStepMs = 60 * 60 * 1000
+        R128Scheduling.scanNow(app)
+        run()
+        val next = waiting().single()
+        assertFalse(next.constraints.requiresDeviceIdle())
+        assertTrue(next.constraints.requiresCharging())
+        assertEquals(0, next.runAttemptCount)
+    }
+}
