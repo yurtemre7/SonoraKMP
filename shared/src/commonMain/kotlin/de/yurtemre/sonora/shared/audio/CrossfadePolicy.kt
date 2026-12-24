@@ -6,7 +6,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /** Why a transition does not use the overlapping crossfade. */
-enum class CrossfadeSkipReason { Disabled, SameAlbum, RepeatOne, JamGuest, ManualSkip, TrackTooShort, SleepTimerInFade }
+enum class CrossfadeSkipReason { Disabled, SameAlbum, RepeatOne, InJam, ManualSkip, TrackTooShort, SleepTimerInFade }
 
 /** Outcome of [CrossfadePolicy.decide]. [fadeInOnly] is set for a manual skip: no overlap, the incoming track just fades in. */
 data class CrossfadeDecision(val overlap: Boolean, val skipReason: CrossfadeSkipReason? = null, val fadeInOnly: Boolean = false)
@@ -30,13 +30,13 @@ object CrossfadePolicy {
         outgoing: Song,
         incoming: Song?,
         repeatOne: Boolean = false,
-        jamGuest: Boolean = false,
+        inJam: Boolean = false,
         manualSkip: Boolean = false,
         sleepTimerRemainingMs: Long? = null,
     ): CrossfadeDecision {
         fun skip(r: CrossfadeSkipReason, fadeIn: Boolean = false) = CrossfadeDecision(false, r, fadeIn)
         if (fadeMs <= 0L || incoming == null) return skip(CrossfadeSkipReason.Disabled)
-        if (jamGuest) return skip(CrossfadeSkipReason.JamGuest)
+        if (inJam) return skip(CrossfadeSkipReason.InJam)
         if (manualSkip) return skip(CrossfadeSkipReason.ManualSkip, fadeIn = true)
         if (repeatOne) return skip(CrossfadeSkipReason.RepeatOne)
         if (sameAlbum(outgoing, incoming)) return skip(CrossfadeSkipReason.SameAlbum)

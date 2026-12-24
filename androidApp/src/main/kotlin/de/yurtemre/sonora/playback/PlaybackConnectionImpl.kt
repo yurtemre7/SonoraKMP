@@ -208,6 +208,7 @@ class PlaybackConnectionImpl(
             userVolume = c?.volume ?: settings.volume.toFloat(),
             playlistContext = qs.playlistContext,
             systemPauseId = extras.systemPauseId,
+            interrupted = extras.interrupted,
             clipStartMs = c?.currentMediaItem?.clippingConfiguration?.startPositionMs ?: 0L,
             abLoop = extras.abLoop?.takeIf { it.songId == song?.id },
         )

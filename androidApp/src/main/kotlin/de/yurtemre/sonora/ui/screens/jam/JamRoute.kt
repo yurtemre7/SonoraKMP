@@ -127,13 +127,14 @@ fun JamRoute(join: Boolean, host: JamSettings?, onBack: () -> Unit, onOpenPlayer
 
     var scanning by rememberSaveable { mutableStateOf(false) }
 
-    BackHandler(enabled = screen == JamScreen.Join) {
+    val leaveJoin = {
         when {
             state == JamUiState.Joining -> vm.cancelJoin()
             join -> onBack()
             else -> vm.closeJoin()
         }
     }
+    BackHandler(enabled = screen == JamScreen.Join, onBack = leaveJoin)
 
     // After the join form's own handler, so it wins: back closes the scanner first.
     BackHandler(enabled = scanning && screen == JamScreen.Join) { scanning = false }
@@ -160,7 +161,7 @@ fun JamRoute(join: Boolean, host: JamSettings?, onBack: () -> Unit, onOpenPlayer
             JamJoinScreen(
                 joinUi,
                 JamJoinActions(vm::select, vm::setManualText, vm::toggleManual, vm::setCode, vm::submit, onScanQr = { scanning = true }),
-                onBack = { if (join) onBack() else vm.closeJoin() },
+                onBack = leaveJoin,
             )
         }
         JamScreen.Host -> (state as? JamUiState.Hosting)?.let { s ->

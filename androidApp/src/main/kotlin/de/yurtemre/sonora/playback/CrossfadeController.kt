@@ -20,8 +20,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
-/** Facts about the moment of a transition that [CrossfadePolicy.decide] needs and the player cannot tell. */
-data class CrossfadeConditions(val jamGuest: Boolean = false, val sleepTimerRemainingMs: Long? = null)
+/**
+ * Facts about the moment of a transition that [CrossfadePolicy.decide] needs and the player cannot tell. [inJam]: this
+ * phone hosts or has joined a Jam; a host that moved on early would leave every guest behind by the overlap.
+ */
+data class CrossfadeConditions(val inJam: Boolean = false, val sleepTimerRemainingMs: Long? = null)
 
 /**
  * EXPERIMENTAL overlapping crossfade (docs/AUDIO_DESIGN.md section 2, D-86); off unless [configure] enables it.
@@ -177,7 +180,7 @@ class CrossfadeController(
             outgoing = outgoing,
             incoming = incoming,
             repeatOne = primary.repeatMode == Player.REPEAT_MODE_ONE,
-            jamGuest = c.jamGuest,
+            inJam = c.inJam,
             sleepTimerRemainingMs = c.sleepTimerRemainingMs,
         ).overlap
     }

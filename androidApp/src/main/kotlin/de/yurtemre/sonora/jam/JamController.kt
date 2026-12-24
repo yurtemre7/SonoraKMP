@@ -130,6 +130,8 @@ class JamController(
         val link = try {
             env.connector.join(host, port, code, env.deviceName())
         } catch (e: CancellationException) {
+            // The screen that asked is gone; nobody else would end the attempt.
+            if (gen == generation) _state.value = JamUiState.Idle
             throw e
         } catch (e: Exception) {
             val err = (e as? JamException)?.error ?: JamError.HostGone
@@ -189,9 +191,9 @@ class JamController(
 
     override suspend fun saveRecapAsPlaylist(name: String): Int {
         val recap = _recap.value ?: return 0
-        val library = env.library()
+        val library = JamSongMatcher(env.library())
         // The songs this phone has, once each, in the order they played.
-        val ids = recap.songs.mapNotNull { JamSongMatcher.match(it, library)?.id }.distinct()
+        val ids = recap.songs.mapNotNull { library.match(it)?.id }.distinct()
         if (ids.isEmpty()) return 0
         env.createPlaylist(name, ids)
         return ids.size

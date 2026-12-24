@@ -199,6 +199,7 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
             if (playWhenReady && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST) noisy.clearDisconnectFlag()
             if (isSystemPause(playWhenReady, reason)) onSystemPause() // Media3's own focus handling
         }
+        override fun onPlaybackSuppressionReasonChanged(reason: Int) = publishExtras() // the same, for a moment
     }
 
     override fun onCreate() {
@@ -298,6 +299,7 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
             resume = { player.play() },
             canResume = { !mirroring },
             onPermanentLoss = ::onSystemPause,
+            onPausedByFocusChanged = ::publishExtras,
         ).also { it.start() }
         noisy = NoisyAndReconnectHandler(
             this, exo, settingsRepo.settings, scope,
@@ -320,7 +322,7 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
             gainOf = { item -> queue.gainFor(item).linear },
             conditions = {
                 CrossfadeConditions(
-                    jamGuest = mirroring,
+                    inJam = JamClipPolicy.jamActive || mirroring,
                     sleepTimerRemainingMs = when (val s = sleepTimer.uiState.value) {
                         is SleepTimerUiState.Countdown -> s.remainingMs
                         is SleepTimerUiState.FinishSong -> 0L
@@ -898,13 +900,17 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
         publishExtras()
     }
 
+    /** Another app has the audio for a moment, in either of the two focus modes ([AudioFocusController]). */
+    private fun isInterrupted(): Boolean =
+        exo.playbackSuppressionReason == Player.PLAYBACK_SUPPRESSION_REASON_TRANSIENT_AUDIO_FOCUS_LOSS || focus.pausedByFocus
+
     private fun publishExtras() {
         val s = session ?: return
         s.setSessionExtras(
             C.toBundle(
                 C.Extras(
                     sleepTimer.uiState.value, effects.isEqualizerSupported.value, effects.eqInfo.value,
-                    lastError, systemPauses, effects.isParametricEqActive.value, abLoop.state,
+                    lastError, systemPauses, effects.isParametricEqActive.value, abLoop.state, isInterrupted(),
                 ),
             ),
         )
