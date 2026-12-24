@@ -55,6 +55,7 @@ Use one word per concept everywhere. Add new entries here when you decide one.
 | folder | フォルダ (not ディレクトリ) | klasör |
 | equalizer | イコライザー | ekolayzır |
 | guest (Jam) | ゲスト | misafir |
+| host (Jam) | ホスト | ev sahibi |
 
 Keep as-is in every language: the app name **SonoraKMP**, **Jam**, **Material You**, **MFX**,
 **Nightcore**, **Lo-Fi**, **ReplayGain**, **M3U**, **Bluetooth**, **Wi-Fi**, **GitHub**,
@@ -68,7 +69,8 @@ English is sentence case ("Recently played", not "Recently Played"); do the same
   legacy generator for the very first file and is out of date: **do not run it**, edit the XML.
 - Translate **every** key not marked `translatable="false"`. `StringsParityTest` checks that keys and
   format arguments (`%1$s`, `%2$d`) match English; `LanguageSupportTest` checks the picker wiring, the
-  greetings and that nothing was left in English.
+  greetings and that nothing was left in English; `TranslationStyleTest` catches formal Turkish, suffixes
+  behind placeholders and half-width Japanese punctuation.
 - **Keep placeholders intact** and numbered. You may reorder them (`%2$s … %1$s`) when the grammar
   needs it. Never put a suffix directly after a placeholder if the language inflects names (Turkish:
   rephrase so the name stands alone, e.g. `Sil: "%1$s"` rather than `%1$s'ı sil`).

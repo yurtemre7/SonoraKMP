@@ -112,7 +112,8 @@ def run(apk):
     with tempfile.TemporaryDirectory() as tmp:
         song = os.path.join(tmp, f"{TITLE}.wav")
         write_song(song)
-        shell("mkdir -p /sdcard/Music/Smoke")
+        # Android reports a finished boot a little before the shared storage can be written.
+        wait("the storage", lambda: "ready" in shell("mkdir -p /sdcard/Music/Smoke && echo ready", check=False), 120)
         adb("push", song, "/sdcard/Music/Smoke/")
     for tone in sorted(os.listdir(TONES)):
         if tone.startswith("tone."):  # one per format, so every tag reader runs once

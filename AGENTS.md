@@ -12,7 +12,7 @@ Concise reference for coding agents working in this repository.
 | `androidApp/` | Compose UI (`ui/`), Navigation 3 (`ui/navigation/`), Media3/ExoPlayer audio service & DSP (`playback/`), `FileService` & `FileFingerprint` (`files/`), `BatchLyricsFetcher` (`lyrics/`), Koin DI (`di/`), resources (`values/`, `values-ja/`, `values-tr/`), Robolectric & unit tests |
 | `site/` | Static landing page (`index.html`, `app.js`, `styles.css`, `assets/`) — vanilla HTML/CSS/JS, EN/JA/TR, auto-deployed to GitHub Pages on push to `main` |
 | `docs/` | `DESIGN.md` (Sleeve design system), `AUDIO_DESIGN.md`, `SPEC.md`, `ROADMAP.md`, `TRANSLATING.md`, `JAM.md` |
-| `scripts/` | CI check scripts (`check_product_name.sh`, `check_hardcoded_strings.sh`, `prune_caches.sh`) and string tools |
+| `scripts/` | CI check scripts (`check_product_name.sh`, `check_hardcoded_strings.sh`, `prune_caches.sh`), the release smoke test (`smoke_release.py`) and string tools |
 
 ## 2. Commands & Verification
 
