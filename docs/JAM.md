@@ -56,8 +56,8 @@ join as guests (8 phones in all).
 
 ## What to expect
 
-- Each phone plays its **own copy** of the song: nothing is streamed and no
-  internet connection is needed. Songs are matched by title, artist and length;
+- Each phone plays its **own copy** of the song, so no internet connection
+  is needed. Songs are matched by title, artist and length;
   the album only decides between several matches.
 - **Sound quality comes before exact sync.** A guest never speeds up, slows down
   or jumps in the middle of a song to catch up. It may trail the host by a
@@ -98,7 +98,9 @@ join as guests (8 phones in all).
 - On Android 17 and later the Jam needs the **local network** permission (asked
   when you start or join one); without it the Jam does not start. It is listed
   under Settings › Privacy and data.
-- Songs a guest lacks are not streamed or copied. Device sync can copy them beforehand.
+- Songs a guest lacks are skipped on that phone, unless the host turns on *Stream missing songs to guests* (off by
+  default): the guest can then fetch them from the host over the encrypted Jam connection, only for this Jam.
+  Device sync can copy them for good beforehand.
 
 ## Checks on real phones
 

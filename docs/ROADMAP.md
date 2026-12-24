@@ -300,7 +300,7 @@ Each permission is requested only when its feature is first used, after a one-sc
 | USB device grant (runtime dialog, no manifest permission) | USB DAC | "To send audio directly to your USB DAC." | Not started (row 56) |
 | `INTERNET` (already present) | Online opt-ins | Covered by the Online features disclosure (§3.2) | Present |
 
-Settings → Privacy and data lists every permission, its feature and whether it is granted.
+Settings → Privacy and data lists every permission and its feature (`PermissionCardsTest` compares the list with the manifest).
 
 ### Needs a device check
 
