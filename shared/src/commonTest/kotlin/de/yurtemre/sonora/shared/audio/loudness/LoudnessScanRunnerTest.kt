@@ -39,11 +39,13 @@ class LoudnessScanRunnerTest {
         val amplitudeDb: Double = -20.0,
         val seconds: Int = 3,
         val broken: Set<String> = emptySet(),
+        val away: Set<String> = emptySet(),
         val onChunk: (path: String, index: Int) -> Unit = { _, _ -> },
     ) : PcmDecoder {
         val opened = mutableListOf<String>()
         override fun open(path: String): PcmStream {
             opened += path
+            if (path in away) throw PcmUnavailableException("no such file")
             if (path in broken) error("no decoder")
             return object : PcmStream {
                 override val sampleRate = 48_000
@@ -137,6 +139,56 @@ class LoudnessScanRunnerTest {
         val out = runner.run({ false }, budgetMs = 1_000) { clock += 600 }
         assertEquals(LoudnessScanRunner.Outcome.BudgetUsed, out)
         assertEquals(listOf(1L, 2L), store.results.keys.toList())
+    }
+
+    /** D-4: a recording of many hours was started again every night and never finished. */
+    @Test fun aFileTooLongForOneRunIsJudgedByWhatWasHeard() = runTest {
+        val store = FakeStore(listOf(song(1), song(2)))
+        var clock = 0L
+        val decoder = FakeDecoder(seconds = 20, onChunk = { _, _ -> clock += 10 })
+        val out = LoudnessScanRunner(store, decoder, nowMs = { clock }).run({ false }, budgetMs = 1_000)
+        assertEquals(LoudnessScanRunner.Outcome.BudgetUsed, out)
+        val r = store.results.getValue(1)
+        assertEquals(R128Info.STATE_DONE, r.state)
+        assertTrue(r.trackLufs!! in -20.4..-19.6, "lufs ${r.trackLufs}")
+        assertEquals(AnalysisInfo.STATE_DONE, store.analyses.getValue(1).state)
+        assertEquals(1, decoder.opened.size)
+        assertTrue(clock < 1_100, "went on until $clock")
+    }
+
+    /** With a whole run to itself it may well finish: it comes first the next time. */
+    @Test fun aFileThatRunsOutOfTimeAfterOthersWaitsForTheNextRun() = runTest {
+        val store = FakeStore(listOf(song(1), song(2)))
+        var clock = 0L
+        val decoder = FakeDecoder(seconds = 20, onChunk = { path, _ -> if (path.endsWith("/2.flac")) clock += 10 })
+        val out = LoudnessScanRunner(store, decoder, nowMs = { clock }).run({ false }, budgetMs = 1_000)
+        assertEquals(LoudnessScanRunner.Outcome.BudgetUsed, out)
+        assertEquals(listOf(1L), store.results.keys.toList())
+        assertEquals(listOf(2L), store.pending(10).map { it.id })
+    }
+
+    /** D-5: a memory card that was out, or a phone short on decoders, marked songs as failed for good. */
+    @Test fun aFileThatCannotBeReadRightNowIsTriedAgainAnotherTime() = runTest {
+        val store = FakeStore(listOf(song(1), song(2), song(3)))
+        val decoder = FakeDecoder(
+            away = setOf("/m/1.flac"),
+            onChunk = { path, i -> if (path.endsWith("/2.flac") && i == 3) throw PcmUnavailableException("decoder taken away") },
+        )
+        val out = LoudnessScanRunner(store, decoder).run({ false })
+        assertEquals(LoudnessScanRunner.Outcome.Done, out)
+        assertEquals(listOf(3L), store.results.keys.toList())
+        assertEquals(listOf(1L, 2L), store.pending(10).map { it.id })
+        assertEquals(3, decoder.opened.size)
+    }
+
+    /** D-6: samples read in the wrong format are noise far louder than any music. */
+    @Test fun aLoudnessThatCannotBeIsNotStored() = runTest {
+        val store = FakeStore(listOf(song(1)))
+        LoudnessScanRunner(store, FakeDecoder(amplitudeDb = 40.0)).run({ false })
+        val r = store.results.getValue(1)
+        assertEquals(R128Info.STATE_FAILED, r.state)
+        assertNull(r.trackLufs)
+        assertEquals(AnalysisInfo.STATE_FAILED, store.analyses.getValue(1).state)
     }
 
     @Test fun oneDecodePassFillsLoudnessAndAnalysis() = runTest {

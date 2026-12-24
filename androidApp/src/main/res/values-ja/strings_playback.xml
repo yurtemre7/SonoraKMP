@@ -2,4 +2,10 @@
 <resources>
     <string name="playback_channel_name">再生</string>
     <string name="notification_close_player">閉じる</string>
+    <!-- Snackbar; %1$s is the song title -->
+    <string name="playback_error_skipped">「%1$s」は再生できないため、スキップしました</string>
+    <string name="playback_error_stopped">「%1$s」を再生できないため、再生を停止しました</string>
+    <string name="playback_error_stopped_several">曲を再生できないため、再生を停止しました</string>
+    <!-- In place of the title of a song that is no longer in the library -->
+    <string name="playback_error_unknown_song">不明な曲</string>
 </resources>

@@ -267,6 +267,39 @@ class PlaybackServiceTest {
         waitFor("stored") { runBlocking { settings.settings.first().repeatMode } == queue.repeat && queue.repeat != RepeatMode.Off }
     }
 
+    /** P-9: a car or a watch sets the modes on the player itself; the app's own queue has to follow. */
+    @Test fun shuffleFromACarShufflesTheAppsQueue() {
+        start()
+        play(1, 2, 3, 4, startAt = 2)
+        controller.shuffleModeEnabled = true
+        waitFor("shuffled") { queue.isShuffled }
+        waitFor("the car sees it") { controller.shuffleModeEnabled }
+        assertFalse("ExoPlayer would shuffle a second time", session()!!.player.let { (it as SonoraForwardingPlayer).wrappedPlayer.shuffleModeEnabled })
+        controller.shuffleModeEnabled = false
+        waitFor("in order") { !queue.isShuffled && ids() == listOf(1L, 2L, 3L, 4L) }
+        send(C.TOGGLE_SHUFFLE)
+        waitFor("the app's button shows in the car too") { controller.shuffleModeEnabled }
+    }
+
+    @Test fun repeatFromACarIsTheAppsRepeat() {
+        start()
+        play(1, 2)
+        controller.repeatMode = Player.REPEAT_MODE_ONE
+        waitFor("repeat one") { queue.repeat == RepeatMode.One }
+        waitFor("stored") { runBlocking { settings.settings.first().repeatMode } == RepeatMode.One }
+        assertEquals(Player.REPEAT_MODE_ONE, controller.repeatMode)
+    }
+
+    /** P-19: an alarm repeats its music; that is not the user's choice for the next morning. */
+    @Test fun aRepeatModeForTheMomentIsNotRemembered() {
+        start()
+        play(1, 2)
+        send(C.SET_REPEAT) { putString(C.ARG_NAME, RepeatMode.All.name) }
+        waitFor("repeat all") { queue.repeat == RepeatMode.All }
+        settle()
+        assertEquals(RepeatMode.Off, runBlocking { settings.settings.first().repeatMode })
+    }
+
     @Test fun theLastSongEndsPlaybackAndKeepsTheQueue() {
         start()
         play(1, 2, startAt = 2)
@@ -505,6 +538,7 @@ class PlaybackServiceTest {
         send(C.SET_QUEUE) { putLongArray(C.ARG_IDS, longArrayOf(1, 2, 3)); putLong(C.ARG_START_SONG, 1) }
         waitFor("the end") { extras.playbackError?.stopped == true }
         assertEquals(3L, extras.playbackError!!.id)
+        assertEquals("one run of errors, one message", 3, extras.playbackError!!.inARow)
         assertFalse(controller.playWhenReady)
         assertEquals(listOf(1L, 2L, 3L), ids())
     }

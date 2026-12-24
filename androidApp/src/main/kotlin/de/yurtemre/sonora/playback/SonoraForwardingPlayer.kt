@@ -5,6 +5,7 @@ import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.Player
 import de.yurtemre.sonora.shared.audio.FadeCurve
+import java.util.concurrent.CopyOnWriteArraySet
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -14,6 +15,15 @@ import kotlinx.coroutines.launch
 interface QueueNavigator {
     fun skipNext()
     fun skipPrevious(positionMs: Long)
+}
+
+/**
+ * Shuffle and repeat as the app does them (its own queue, its own memory of the choice), for controllers that set them
+ * on the player itself: a car, a watch, an assistant.
+ */
+interface PlayModeCommands {
+    fun setShuffle(enabled: Boolean)
+    fun setRepeat(mode: Int)
 }
 
 /**
@@ -29,6 +39,12 @@ class SonoraForwardingPlayer(
 ) : ForwardingPlayer(player) {
 
     var navigator: QueueNavigator? = null
+    var modeCommands: PlayModeCommands? = null
+
+    /** The queue's own modes ([publishModes]). ExoPlayer never shuffles, and does not always repeat what the queue does. */
+    private var shuffled = false
+    private var repeat: Int? = null
+    private val listeners = CopyOnWriteArraySet<Player.Listener>()
 
     /**
      * Sees every [play] / [pause] (true = play) first; returns true when it handled the call instead (a Jam guest's
@@ -79,6 +95,31 @@ class SonoraForwardingPlayer(
     }
 
     override fun setPlayWhenReady(playWhenReady: Boolean) = if (playWhenReady) play() else pause()
+
+    override fun addListener(listener: Player.Listener) {
+        super.addListener(listener)
+        listeners += listener
+    }
+
+    override fun removeListener(listener: Player.Listener) {
+        super.removeListener(listener)
+        listeners -= listener
+    }
+
+    override fun getShuffleModeEnabled(): Boolean = shuffled
+    override fun setShuffleModeEnabled(shuffleModeEnabled: Boolean) { modeCommands?.setShuffle(shuffleModeEnabled) }
+    override fun getRepeatMode(): Int = repeat ?: super.getRepeatMode()
+    override fun setRepeatMode(repeatMode: Int) { modeCommands?.setRepeat(repeatMode) ?: super.setRepeatMode(repeatMode) }
+
+    /** The queue's modes, for every controller. After ExoPlayer got its own repeat mode: that one was reported too. */
+    fun publishModes(shuffled: Boolean, repeatMode: Int) {
+        val shuffleChanged = shuffled != this.shuffled
+        val repeatChanged = repeatMode != repeat || repeatMode != super.getRepeatMode()
+        this.shuffled = shuffled
+        repeat = repeatMode
+        if (shuffleChanged) listeners.forEach { it.onShuffleModeEnabledChanged(shuffled) }
+        if (repeatChanged) listeners.forEach { it.onRepeatModeChanged(repeatMode) }
+    }
 
     override fun getVolume(): Float = volumes.userVolume.toFloat()
     override fun setVolume(volume: Float) { volumes.userVolume = volume.toDouble() }

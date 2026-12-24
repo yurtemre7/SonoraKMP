@@ -33,6 +33,18 @@ class SleepTimerStateTest {
         assertEquals(60L, ext.remainingSec); assertTrue(!ext.isFinishingSong && ext.finishSong)
     }
 
+    /** The notification counts down by itself; posting it again every second only costs power. */
+    @Test
+    fun aSecondThatPassesDoesNotPostTheNotificationAgain() {
+        val tick = SleepTimerEvent.Tick(playing = true, currentSongId = 7L, userVolume = 1.0)
+        val started = SleepTimerState.Idle.on(SleepTimerEvent.Start(600, finishSong = false, fadeOutSec = 0, userVolume = 1.0))
+        assertTrue(SleepTimerEffect.UpdateNotification(600, false) in started.effects)
+        val later = started.state.on(tick)
+        assertEquals(599L, later.state.remainingSec)
+        assertEquals(emptyList(), later.effects)
+        assertTrue(later.state.on(SleepTimerEvent.Extend(60, false, 0, 1.0)).effects.any { it is SleepTimerEffect.UpdateNotification })
+    }
+
     private fun changed(entry: Long?, song: Long? = entry, playing: Boolean = true) =
         SleepTimerEvent.EntryChanged(entry, song, playing, 1.0)
 

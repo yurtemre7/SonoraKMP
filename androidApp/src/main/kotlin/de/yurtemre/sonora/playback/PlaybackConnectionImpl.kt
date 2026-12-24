@@ -15,6 +15,7 @@ import de.yurtemre.sonora.playback.SessionCommands as C
 import de.yurtemre.sonora.playback.api.MfxUiState
 import de.yurtemre.sonora.playback.api.FileWriteHold
 import de.yurtemre.sonora.playback.api.PlaybackConnection
+import de.yurtemre.sonora.playback.api.PlaybackErrorUi
 import de.yurtemre.sonora.playback.api.PlayerUiState
 import de.yurtemre.sonora.playback.api.QueueItemUi
 import de.yurtemre.sonora.playback.api.QueueSnapshot
@@ -37,6 +38,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -167,9 +169,16 @@ class PlaybackConnectionImpl(
     private fun send(action: String, args: Bundle = Bundle.EMPTY) =
         withController { it.sendCustomCommand(C.command(action), args) }
 
+    private val errorNotices = PlaybackErrorNotices()
+    private val _playbackErrors = MutableSharedFlow<PlaybackErrorUi>(extraBufferCapacity = 4)
+    override val playbackErrors: Flow<PlaybackErrorUi> = _playbackErrors
+
     private fun applyExtras(b: Bundle) {
         extras = C.fromBundle(b)
         _sleep.value = extras.sleep
+        errorNotices.next(extras.playbackError)?.let {
+            _playbackErrors.tryEmit(PlaybackErrorUi(it.songId?.let(songs::get)?.title, it.stopped, several = it.inARow > 1))
+        }
         recompute()
         recomputeMfx()
     }
@@ -320,6 +329,8 @@ class PlaybackConnectionImpl(
         recompute()
         send(C.CYCLE_REPEAT)
     }
+
+    override fun setRepeatForNow(mode: RepeatMode) = send(C.SET_REPEAT, Bundle().apply { putString(C.ARG_NAME, mode.name) })
 
     override fun playNext(songs: List<Song>) = send(C.PLAY_NEXT, Bundle().apply { putLongArray(C.ARG_IDS, ids(songs)) })
     override fun addToQueue(songs: List<Song>) = send(C.ADD_TO_QUEUE, Bundle().apply { putLongArray(C.ARG_IDS, ids(songs)) })

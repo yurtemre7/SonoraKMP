@@ -26,6 +26,9 @@ class VolumeComposer(private val player: Player) {
     val effective: Double
         get() = ReplayGainMath.effectiveVolume(minOf(userVolume, volumeCap), fade * transition * sleepFade, 1.0)
 
+    /** Volume of the outgoing song's own player during an overlap (CrossfadeController): [gain] is its part of the fade. */
+    fun tail(gain: Float): Float = (minOf(userVolume, volumeCap) * fade * sleepFade * gain).toFloat().coerceIn(0f, 1f)
+
     fun apply() {
         val target = effective.toFloat()
         if (target == lastApplied) return

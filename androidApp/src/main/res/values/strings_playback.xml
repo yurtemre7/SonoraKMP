@@ -2,4 +2,10 @@
 <resources>
     <string name="playback_channel_name">Playback</string>
     <string name="notification_close_player">Close</string>
+    <!-- Snackbar; %1$s is the song title -->
+    <string name="playback_error_skipped">“%1$s” can’t be played, so it was skipped</string>
+    <string name="playback_error_stopped">Playback stopped: “%1$s” can’t be played</string>
+    <string name="playback_error_stopped_several">Playback stopped: these songs can’t be played</string>
+    <!-- In place of the title of a song that is no longer in the library -->
+    <string name="playback_error_unknown_song">Unknown song</string>
 </resources>

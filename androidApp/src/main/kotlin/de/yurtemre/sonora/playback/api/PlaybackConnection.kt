@@ -3,9 +3,11 @@ package de.yurtemre.sonora.playback.api
 import de.yurtemre.sonora.shared.model.EqPreset
 import de.yurtemre.sonora.shared.model.MfxPreset
 import de.yurtemre.sonora.shared.model.QueueState
+import de.yurtemre.sonora.shared.model.RepeatMode
 import de.yurtemre.sonora.shared.model.Song
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.emptyFlow
 
 /**
  * UI-facing playback contract (P1-10). Implemented by a MediaController-backed
@@ -20,6 +22,9 @@ interface PlaybackConnection {
     /** 200 ms ticker while playing and subscribed (PLAY-25). */
     val positionMs: Flow<Long>
 
+    /** Songs that did not play, for a message; only while the app listens. */
+    val playbackErrors: Flow<PlaybackErrorUi> get() = emptyFlow()
+
     // PLAY-02 load & play
     fun playSong(song: Song, list: List<Song>, playlistId: String? = null)
     fun playShuffled(list: List<Song>, playlistId: String? = null)
@@ -28,6 +33,8 @@ interface PlaybackConnection {
     fun setShuffle(enabled: Boolean)
     fun toggleShuffle()
     fun cycleRepeat()
+    /** Repeats like this for the moment (the alarm); what the user chose stays remembered. */
+    fun setRepeatForNow(mode: RepeatMode) {}
 
     // PLAY-05 play next / add to queue
     fun playNext(songs: List<Song>)
@@ -124,6 +131,12 @@ interface PlaybackConnection {
     /** Prepares the song released by [releaseForFileWrite] again at its position, playing if it was. */
     fun resumeAfterFileWrite(hold: FileWriteHold) {}
 }
+
+/**
+ * A song that could not be played: skipped, or the end of playback ([stopped]), then maybe after [several] in a row.
+ * [title] is null for a song that left the library.
+ */
+data class PlaybackErrorUi(val title: String?, val stopped: Boolean, val several: Boolean)
 
 /** What [PlaybackConnection.releaseForFileWrite] stopped: the position and whether it was playing. */
 data class FileWriteHold(val positionMs: Long, val playWhenReady: Boolean)

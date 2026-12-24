@@ -35,6 +35,7 @@ internal class AndroidPcmStream(path: String) : PcmStream {
 
     init {
         try {
+            if (!File(path).canRead()) throw PcmUnavailableException("cannot be read: $path") // card out, access taken away
             FileInputStream(File(path)).use { extractor.setDataSource(it.fd) }
             val track = (0 until extractor.trackCount).firstOrNull {
                 extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true
@@ -42,8 +43,9 @@ internal class AndroidPcmStream(path: String) : PcmStream {
             extractor.selectTrack(track)
             val format = extractor.getTrackFormat(track)
             val mime = format.getString(MediaFormat.KEY_MIME)!!
-            // Ask for float output where the platform allows it; codecs that ignore the request keep 16-bit.
-            format.setInteger(MediaFormat.KEY_PCM_ENCODING, AudioFormat.ENCODING_PCM_FLOAT)
+            // Ask for float output where the platform allows it; codecs that ignore the request keep 16-bit. Not for
+            // audio/raw (WAV): there the key says what the samples in the file are, and must stay true.
+            if (mime != MediaFormat.MIMETYPE_AUDIO_RAW) format.setInteger(MediaFormat.KEY_PCM_ENCODING, AudioFormat.ENCODING_PCM_FLOAT)
             codec = MediaCodec.createDecoderByType(mime).also {
                 it.configure(format, null, null, 0)
                 it.start()
@@ -52,14 +54,26 @@ internal class AndroidPcmStream(path: String) : PcmStream {
             if (sampleRate <= 0 || channelCount <= 0) error("no output format")
         } catch (t: Throwable) {
             close()
-            throw t
+            throw notNow(t) ?: t
         }
     }
 
     override fun read(): PcmChunk? {
         first?.let { first = null; return it }
-        return pump()
+        return try {
+            pump()
+        } catch (e: MediaCodec.CodecException) {
+            throw notNow(e) ?: e
+        }
     }
+
+    /** The phone took the decoder away or has none free (music plays, the camera is open): not the file's fault. */
+    private fun notNow(t: Throwable): PcmUnavailableException? = (t as? MediaCodec.CodecException)
+        ?.takeIf {
+            it.isTransient || it.isRecoverable || it.errorCode == MediaCodec.CodecException.ERROR_INSUFFICIENT_RESOURCE ||
+                it.errorCode == MediaCodec.CodecException.ERROR_RECLAIMED
+        }
+        ?.let { PcmUnavailableException("no decoder right now", it) }
 
     /** Feeds the codec until it yields PCM; null once the stream ended. */
     private fun pump(): PcmChunk? {

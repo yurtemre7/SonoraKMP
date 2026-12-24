@@ -64,6 +64,7 @@ class SonoraApplication : Application(), SingletonImageLoader.Factory {
         // phone (D-115). DataStore stays the source of truth; the collector below keeps the mirror current.
         NightModeSync.applyFromMirror(this)
         de.yurtemre.sonora.diagnostics.DiagnosticsLog.install(this)
+        de.yurtemre.sonora.widget.WidgetStateStore.onProcessStart(this)
         // The audio chain is read once when the sink is built: register processors before any player exists.
         AudioChain.shared.register(ParametricEqProcessor.shared)
         AudioChain.shared.register(CrossfeedProcessor.shared) // after the EQ: gain, parametric EQ, crossfeed
