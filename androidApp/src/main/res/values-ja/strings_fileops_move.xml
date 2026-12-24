@@ -17,4 +17,6 @@
     <string name="fileops_move_same_folder">曲はすでにこのフォルダにあります。</string>
     <string name="fileops_move_dest_missing">このフォルダは使えません。</string>
     <string name="fileops_move_failed">ファイルを移動できませんでした。何も変更していません。</string>
+    <string name="fileops_move_progress">曲を移動中：%1$d / %2$d</string>
+    <string name="fileops_move_partial">移動が中断されました。%2$d曲中%1$d曲を移動しました。残りの曲は元のフォルダにあります。</string>
 </resources>

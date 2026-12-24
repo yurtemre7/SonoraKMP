@@ -18,6 +18,8 @@ class QuietLibraryScan(
     /** A Device sync transfer rescans by itself, after its last file. */
     private val syncing: () -> Boolean,
     private val scope: CoroutineScope,
+    /** Settles a move that was cut off, before the scan would take its songs for new ones (D-136). */
+    private val settleMoves: suspend () -> Unit = {},
 ) {
     private var job: Job? = null
 
@@ -26,6 +28,7 @@ class QuietLibraryScan(
         if (job?.isActive == true) return
         job = scope.launch {
             delay(delayMs) // the first screen comes first
+            settleMoves()
             if (allowed()) library.syncIfChanged()
         }
     }

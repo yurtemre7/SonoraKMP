@@ -39,12 +39,14 @@ class PlaybackStateStore(
     private var lastSaved: SavedPlaybackState? = null
 
     /** Returns null when no song id was saved. A missing or corrupt queue file yields empty queue lists. */
-    suspend fun load(): SavedPlaybackState? = lock.withLock {
+    suspend fun load(): SavedPlaybackState? = lock.withLock { loadLocked() }
+
+    private suspend fun loadLocked(): SavedPlaybackState? {
         migrateLocked()
         val p = dataStore.data.first()
-        val songId = p[SettingsKeys.LAST_PLAYED_SONG_ID] ?: return@withLock null
+        val songId = p[SettingsKeys.LAST_PLAYED_SONG_ID] ?: return null
         val (queue, original) = readQueueLocked()
-        SavedPlaybackState(
+        return SavedPlaybackState(
             songId = songId,
             queueIds = queue,
             originalQueueIds = original,
@@ -53,27 +55,37 @@ class PlaybackStateStore(
         ).also { lastSaved = it }
     }
 
-    suspend fun save(state: SavedPlaybackState) {
-        lock.withLock {
-            migrateLocked()
-            if (state == lastSaved) return@withLock
-            val queues = state.queueIds to state.originalQueueIds
-            if (queues != lastQueue) {
-                lastQueue = if (tryWrite(QueueFile(queue = state.queueIds, original = state.originalQueueIds))) queues else null
-            }
-            val prev = lastSaved
-            val scalarsChanged = prev == null || prev.songId != state.songId ||
-                prev.positionMs != state.positionMs || prev.isShuffled != state.isShuffled
-            if (scalarsChanged) {
-                dataStore.edit {
-                    it[SettingsKeys.LAST_PLAYED_SONG_ID] = state.songId
-                    it[SettingsKeys.LAST_PLAYED_POSITION_MS] = state.positionMs
-                    it[SettingsKeys.LAST_PLAYED_IS_SHUFFLED] = state.isShuffled
-                }
-            }
-            // A failed queue write leaves lastSaved unset so the next save retries it.
-            lastSaved = if (lastQueue == queues) state else null
+    /** The library gave songs other ids ([changes], old to new): the saved queue stays on the same songs (D-136). */
+    suspend fun remapSongIds(changes: Map<Long, Long>) = lock.withLock {
+        val state = loadLocked() ?: return@withLock
+        fun List<Long>.remapped() = map { changes[it] ?: it }
+        saveLocked(state.copy(
+            songId = changes[state.songId] ?: state.songId,
+            queueIds = state.queueIds.remapped(), originalQueueIds = state.originalQueueIds.remapped(),
+        ))
+    }
+
+    suspend fun save(state: SavedPlaybackState) = lock.withLock { saveLocked(state) }
+
+    private suspend fun saveLocked(state: SavedPlaybackState) {
+        migrateLocked()
+        if (state == lastSaved) return
+        val queues = state.queueIds to state.originalQueueIds
+        if (queues != lastQueue) {
+            lastQueue = if (tryWrite(QueueFile(queue = state.queueIds, original = state.originalQueueIds))) queues else null
         }
+        val prev = lastSaved
+        val scalarsChanged = prev == null || prev.songId != state.songId ||
+            prev.positionMs != state.positionMs || prev.isShuffled != state.isShuffled
+        if (scalarsChanged) {
+            dataStore.edit {
+                it[SettingsKeys.LAST_PLAYED_SONG_ID] = state.songId
+                it[SettingsKeys.LAST_PLAYED_POSITION_MS] = state.positionMs
+                it[SettingsKeys.LAST_PLAYED_IS_SHUFFLED] = state.isShuffled
+            }
+        }
+        // A failed queue write leaves lastSaved unset so the next save retries it.
+        lastSaved = if (lastQueue == queues) state else null
     }
 
     /** Position-only update for the periodic save (a tiny settings write; the queue file is untouched). */

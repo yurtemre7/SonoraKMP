@@ -20,6 +20,9 @@ class FakeFileOps(vararg initial: Pair<String, String>) : FileOps {
     private var renameCalls = 0
     var failWrites = false
 
+    /** Called before every change to the files, for a test that ends the app (throws) at one of them. */
+    var beforeChange: (String) -> Unit = {}
+
     init { initial.forEach { (p, c) -> files[p] = c } }
 
     private fun volume(p: String) = p.trimStart('/').substringBefore('/')
@@ -33,6 +36,7 @@ class FakeFileOps(vararg initial: Pair<String, String>) : FileOps {
     }
 
     override fun rename(from: String, to: String): Boolean {
+        beforeChange("rename $from")
         if (++renameCalls == failRenameOn) return false
         if (from !in files || (to in files && !to.equals(from, ignoreCase = true)) || volume(from) != volume(to)) return false
         files[to] = files.remove(from)!!
@@ -41,11 +45,14 @@ class FakeFileOps(vararg initial: Pair<String, String>) : FileOps {
 
     override fun copy(from: String, to: String): Boolean {
         if (failCopy || from !in files || to in files) return false
+        files[to] = files.getValue(from).take(1) // what a copy cut off now leaves behind
+        beforeChange("copy $from")
         files[to] = if (corruptCopies) files.getValue(from) + "!" else files.getValue(from)
         return true
     }
 
     override fun delete(path: String): Boolean {
+        if (exists(path)) beforeChange("delete $path")
         if (path in undeletable) return false
         return files.remove(path) != null || dirs.remove(path)
     }

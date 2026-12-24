@@ -2,9 +2,12 @@ package de.yurtemre.sonora.ui.screens.folders
 
 import android.content.res.Resources
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -17,8 +20,10 @@ import androidx.compose.material.icons.rounded.SelectAll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -34,6 +39,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import de.yurtemre.sonora.R
+import de.yurtemre.sonora.files.MoveProgress
 import de.yurtemre.sonora.shared.fileops.MoveProblem
 import de.yurtemre.sonora.shared.fileops.MoveResult
 import de.yurtemre.sonora.shared.library.FolderBrowser
@@ -52,6 +58,9 @@ fun moveMessage(result: MoveResult, resources: Resources, count: Int): String? =
             MoveProblem.SourceMissing -> R.string.fileops_rename_missing
         },
     )
+    is MoveResult.Partial ->
+        if (result.moved == result.total) resources.getQuantityString(R.plurals.fileops_moved, result.total, result.total)
+        else resources.getString(R.string.fileops_move_partial, result.moved, result.total)
     MoveResult.Failed -> resources.getString(R.string.fileops_move_failed)
 }
 
@@ -118,6 +127,23 @@ fun ConfirmMoveDialog(count: Int, dest: String, onDismiss: () -> Unit, onConfirm
         confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.fileops_move_confirm)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
+}
+
+/** How far a running move is. It stays at the bottom of the folder browser until the move ends. */
+@Composable
+fun MoveProgressBar(progress: MoveProgress, modifier: Modifier = Modifier) {
+    Surface(modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                stringResource(R.string.fileops_move_progress, progress.done, progress.total),
+                style = MaterialTheme.typography.labelLarge,
+            )
+            LinearProgressIndicator(
+                progress = { if (progress.total > 0) progress.done.toFloat() / progress.total else 0f },
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
 }
 
 /**

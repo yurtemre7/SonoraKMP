@@ -13,6 +13,8 @@ import de.yurtemre.sonora.shared.repo.impl.LibraryPlatform
 import de.yurtemre.sonora.shared.repo.impl.LibraryRepositoryImpl
 import de.yurtemre.sonora.shared.repo.impl.LibrarySettings
 import de.yurtemre.sonora.shared.repo.impl.MediaIndex
+import de.yurtemre.sonora.shared.repo.impl.StatsRepositoryImpl
+import de.yurtemre.sonora.shared.stats.PlayEndReason
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -35,6 +37,7 @@ class QuietSyncTest {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var found: ScanResult? = ScanResult(listOf(song(1), song(2)), null)
     private var scans = 0
+    private val renumbered = mutableListOf<Map<Long, Long>>()
     private var syncingDuringScan = false
     private var token: String? = "a"
     private val gone = mutableSetOf<String>()
@@ -68,6 +71,7 @@ class QuietSyncTest {
     init {
         repo = LibraryRepositoryImpl(
             db, scanner, settings, LibraryPlatform({ ByteArraySource(ByteArray(0)) }, { null }), Clock { 5_000 }, scope, mediaIndex = index,
+            onRenumbered = { renumbered += it },
         )
     }
 
@@ -127,5 +131,37 @@ class QuietSyncTest {
         found = ScanResult(listOf(song(1)), null)
         assertIs<SyncOutcome.Success>(repo.syncIfChanged())
         Unit
+    }
+
+    /** Android rebuilt its index: the scan nobody asked for sees the same files under ids that overlap the old ones. */
+    @Test fun renumberedSongsKeepTheirPlaysAndDiary() = runBlocking {
+        repo.sync()
+        val stats = StatsRepositoryImpl(db)
+        repeat(3) { stats.recordCompleteListen(1, 10, 0, "2026-01-01", null, 9) }
+        stats.recordCompleteListen(2, 20, 0, "2026-01-01", null, 9)
+        stats.recordPlayEvent(1, 100, 101, 1, 1, PlayEndReason.Completed)
+        stats.recordPlayEvent(2, 200, 201, 1, 1, PlayEndReason.Completed)
+        token = "b"
+        found = ScanResult(listOf(song(1).copy(id = 2), song(2).copy(id = 3), song(3).copy(id = 1)), null)
+        assertEquals(mapOf(1L to 2L, 2L to 3L), assertIs<SyncOutcome.Success>(repo.syncIfChanged()).idRemap)
+        assertEquals(mapOf(2L to 3, 3L to 1), db.statsDao().getAllSongStats().associate { it.songId to it.plays })
+        assertEquals(mapOf(2L to 100L, 3L to 200L), db.playEventDao().getAll().associate { it.songId to it.startedAtMs })
+        assertEquals(2, db.statsDao().getSummary()?.firstPlayedSongId)
+        assertEquals(2, renumbered.last()[1])
+        assertEquals(3, renumbered.last()[2])
+    }
+
+    @Test fun aSongOnACardThatIsOutKeepsItsPlaysWhenItsIdIsGivenAway() = runBlocking {
+        repo.sync()
+        StatsRepositoryImpl(db).recordCompleteListen(1, 10, 0, "2026-01-01", null, 9)
+        StatsRepositoryImpl(db).recordPlayEvent(1, 100, 101, 1, 1, PlayEndReason.Completed)
+        found = ScanResult(listOf(song(2), song(3).copy(id = 1)), null) // asked for: song 1 leaves the library
+        val away = assertIs<SyncOutcome.Success>(repo.sync()).idRemap.getValue(1)
+        assertEquals(listOf(away), db.statsDao().getAllSongStats().map { it.songId })
+        found = ScanResult(listOf(song(2), song(3).copy(id = 1), song(1).copy(id = 8)), null)
+        repo.sync()
+        assertEquals(listOf(8L), db.statsDao().getAllSongStats().map { it.songId })
+        assertEquals(listOf(8L), db.playEventDao().getAll().map { it.songId })
+        assertEquals(8, renumbered.last()[away]) // a queue that held it plays it again
     }
 }

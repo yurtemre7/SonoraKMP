@@ -80,6 +80,15 @@ class PlayEventTrackerTest {
         assertEquals(listOf(1L, 2L), ends().map { it.songId })
     }
 
+    @Test fun aSongRenumberedWhilePlayingIsStillCounted() {
+        play(1, 10_000)
+        tracker.onSongIdsChanged(mapOf(1L to 2L, 2L to 3L))
+        tracker.onTimerFired(170_000)
+        tracker.onItemStarted(3, 180_000, null, 0, previousEndedNaturally = true)
+        assertEquals(listOf(2L), events.filterIsInstance<StatsEvent.RecordComplete>().map { it.songId })
+        assertEquals(listOf(2L), ends().map { it.songId })
+    }
+
     @Test fun pausedRecordingEmitsNothing() {
         tracker.pauseRecording()
         play(1, 10_000)

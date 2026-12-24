@@ -45,6 +45,7 @@ import de.yurtemre.sonora.jam.JamDiscoveryHub
 import de.yurtemre.sonora.jam.JamEnvironment
 import de.yurtemre.sonora.jam.JamService
 import de.yurtemre.sonora.jam.JamPlaybackGuard
+import de.yurtemre.sonora.platform.TagFileAccess
 import de.yurtemre.sonora.playback.RAW_PLAYBACK
 import de.yurtemre.sonora.jam.jamSpeakerDelay
 import de.yurtemre.sonora.jam.ServerHostTransport
@@ -58,6 +59,7 @@ import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.shared.repo.api.LibraryRepository
 import de.yurtemre.sonora.shared.repo.api.PlaylistRepository
 import de.yurtemre.sonora.shared.repo.api.StatsRepository
+import de.yurtemre.sonora.shared.fileops.MoveJournalStore
 import de.yurtemre.sonora.shared.settings.SettingsRepository
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
@@ -87,8 +89,14 @@ val appModule = module {
 
     // Folder file actions (rename, delete to the app trash); rules in commonMain `FileActions`.
     single { TrashStore(File(androidContext().filesDir, "trash").path, AndroidFileOps(), System::currentTimeMillis) }
-    single { FileService(androidContext(), get(), get(), get(), get(), get()) }
-    single { QuietLibraryScan(androidContext(), get(), get(), { get<DeviceSyncController>().state.value !is DeviceSyncState.Idle }, get()) }
+    single { MoveJournalStore(File(androidContext().filesDir, "move_journal"), TagFileAccess.OsDirSync) }
+    single { FileService(androidContext(), get(), get(), get(), get(), get(), get<MoveJournalStore>(), get()) }
+    single {
+        QuietLibraryScan(
+            androidContext(), get(), get(), { get<DeviceSyncController>().state.value !is DeviceSyncState.Idle }, get(),
+            settleMoves = { if (get<MoveJournalStore>().hasPending()) get<FileService>().settleMoves() },
+        )
+    }
 
     // Lyrics download for the whole library (LRCLIB, D-128): the stored run goes on in BatchLyricsWorker.
     single { LyricsRunStore(File(androidContext().filesDir, LyricsRunStore.DIR)) }

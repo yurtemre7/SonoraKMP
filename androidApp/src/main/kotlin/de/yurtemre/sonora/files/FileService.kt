@@ -11,6 +11,7 @@ import de.yurtemre.sonora.shared.fileops.FileActions
 import de.yurtemre.sonora.shared.fileops.FileOpContext
 import de.yurtemre.sonora.shared.fileops.FolderCover
 import de.yurtemre.sonora.shared.fileops.FolderCoverResult
+import de.yurtemre.sonora.shared.fileops.MoveJournal
 import de.yurtemre.sonora.shared.fileops.MoveResult
 import de.yurtemre.sonora.shared.fileops.PathRemapper
 import de.yurtemre.sonora.shared.fileops.RenameResult
@@ -20,13 +21,26 @@ import de.yurtemre.sonora.shared.fileops.TrashStore
 import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.shared.repo.api.LibraryRepository
 import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
+
+/** [done] of [total] songs are in the new folder. */
+data class MoveProgress(val done: Int, val total: Int)
+
+/** The end of a move of [songs] songs. */
+data class MoveReport(val result: MoveResult, val songs: Int)
 
 /**
  * The folder file actions on Android: rename, move, delete to the app trash (30 days, `files/trash`), restore. The rules
@@ -40,10 +54,22 @@ class FileService(
     private val deviceSync: DeviceSyncController,
     remapper: PathRemapper,
     private val trash: TrashStore,
+    moveJournal: MoveJournal,
+    private val scope: CoroutineScope,
 ) {
     private val fs = AndroidFileOps()
-    private val actions = FileActions(fs, trash, remapper)
+    private val actions = FileActions(fs, trash, remapper, moveJournal)
     private val opLock = Mutex()
+
+    private val _moving = MutableStateFlow<MoveProgress?>(null)
+
+    /** The move that is running now. It goes on when the screen that started it is gone. */
+    val moving: StateFlow<MoveProgress?> = _moving.asStateFlow()
+
+    private val _moveReport = MutableStateFlow<MoveReport?>(null)
+
+    /** How the last move ended, until a screen has shown it ([moveReportShown]). */
+    val moveReport: StateFlow<MoveReport?> = _moveReport.asStateFlow()
 
     /** The guard state right now; read fresh for every action. */
     fun guardState(): FileOpContext = FileOpContext(
@@ -52,20 +78,56 @@ class FileService(
         transferRunning = deviceSync.state.value !is DeviceSyncState.Idle,
     )
 
-    suspend fun rename(song: Song, newBaseName: String): RenameResult = opLock.withLock {
+    suspend fun rename(song: Song, newBaseName: String): RenameResult = toTheEnd {
         val result = withContext(Dispatchers.IO) { actions.rename(song, newBaseName, guardState()) }
         if (result is RenameResult.Done) rescan(result.oldToNew.keys + result.oldToNew.values)
         result
     }
 
-    /** Moves [songs] with their CUE sheets and covers into the existing folder [destDir]. */
-    suspend fun move(songs: List<Song>, destDir: String): MoveResult = opLock.withLock {
-        val result = withContext(Dispatchers.IO) { actions.move(songs, destDir, guardState()) }
-        if (result is MoveResult.Done) rescan(result.oldToNew.keys + result.oldToNew.values)
-        result
+    /** One file action at a time, and with its rescan: leaving the screen that started it does not cut it off. */
+    private suspend fun <T> toTheEnd(action: suspend () -> T): T = withContext(NonCancellable) { opLock.withLock { action() } }
+
+    /**
+     * Moves [songs] with their CUE sheets and covers into the existing folder [destDir], in the app's scope: many songs
+     * can take minutes. [moving] shows how far it is, [moveReport] how it ended.
+     */
+    fun startMove(songs: List<Song>, destDir: String): Job = scope.launch {
+        toTheEnd {
+            val result = try {
+                withContext(Dispatchers.IO) {
+                    actions.move(songs, destDir, guardState()) { done, total -> _moving.value = MoveProgress(done, total) }
+                }
+            } finally {
+                _moving.value = null
+            }
+            _moveReport.value = MoveReport(result, songs.size)
+            when (result) {
+                is MoveResult.Done -> rescan(result.oldToNew.keys + result.oldToNew.values)
+                is MoveResult.Partial -> rescan(result.oldToNew.keys + result.oldToNew.values)
+                // The files are back, but a scan during the move may have seen them at the new place.
+                MoveResult.Failed -> library.sync()
+                is MoveResult.Problem, is MoveResult.Refused -> Unit
+            }
+        }
     }
 
-    suspend fun delete(songs: List<Song>): DeleteResult = opLock.withLock {
+    fun moveReportShown(report: MoveReport) {
+        _moveReport.compareAndSet(report, null)
+    }
+
+    /**
+     * A move that the end of the app cut off: gives the songs that did move their data back (D-136). Waits for a move
+     * that is running. Without file access the files can't be looked at, so it stays open until there is.
+     */
+    suspend fun settleMoves() = toTheEnd {
+        if (!StorageAccess.hasAccess(context)) return@toTheEnd
+        val settled = withContext(Dispatchers.IO) { actions.settleMoves() }
+        if (settled.isEmpty()) return@toTheEnd
+        _moveReport.value = MoveReport(settled.last(), settled.last().total)
+        index(settled.flatMap { it.oldToNew.keys + it.oldToNew.values })
+    }
+
+    suspend fun delete(songs: List<Song>): DeleteResult = toTheEnd {
         val result = withContext(Dispatchers.IO) {
             trash.purgeExpired()
             actions.delete(songs, guardState())
@@ -79,7 +141,7 @@ class FileService(
         result
     }
 
-    suspend fun restore(entry: TrashEntry): RestoreResult = opLock.withLock {
+    suspend fun restore(entry: TrashEntry): RestoreResult = toTheEnd {
         val result = withContext(Dispatchers.IO) { actions.restore(entry, guardState()) }
         if (result is RestoreResult.Done) rescan(result.oldToNew.values)
         result
@@ -116,6 +178,11 @@ class FileService(
 
     /** MediaStore learns about the changed paths, then the library syncs (relinking by path, D-49). */
     private suspend fun rescan(paths: Collection<String>) {
+        index(paths)
+        library.sync()
+    }
+
+    private suspend fun index(paths: Collection<String>) {
         val list = paths.distinct().toTypedArray()
         if (list.isNotEmpty()) {
             withTimeoutOrNull(SCAN_TIMEOUT_MS) {
@@ -127,7 +194,6 @@ class FileService(
                 }
             }
         }
-        library.sync()
     }
 
     private companion object {

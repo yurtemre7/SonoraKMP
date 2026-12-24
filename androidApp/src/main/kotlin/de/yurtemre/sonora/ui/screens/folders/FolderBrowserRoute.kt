@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -164,16 +165,19 @@ fun FolderBrowserRoute(startPath: String, onBack: () -> Unit, onNavigate: (NavKe
         }
     }
 
-    fun runMove(list: List<Song>, dest: String) {
-        scope.launch {
-            val result = files.move(list, dest)
-            if (result is MoveResult.Refused && result.reason == Refusal.NoAccess) {
-                access.request()
-            } else {
-                if (result is MoveResult.Done) selection.clear()
-                moveMessage(result, resources, list.size)?.let(::message)
-            }
+    // A move outlives this screen: the next one, after turning the phone or coming back, shows how far it is and how it ended.
+    val moving by files.moving.collectAsStateWithLifecycle()
+    val moveReport by files.moveReport.collectAsStateWithLifecycle()
+    LaunchedEffect(moveReport) {
+        val report = moveReport ?: return@LaunchedEffect
+        val result = report.result
+        if (result is MoveResult.Refused && result.reason == Refusal.NoAccess) {
+            access.request()
+        } else {
+            if (result is MoveResult.Done) selection.clear()
+            moveMessage(result, resources, report.songs)?.let(::message)
         }
+        files.moveReportShown(report)
     }
 
     /** Selected songs of the whole library (a selection can span folders after navigating). */
@@ -210,14 +214,17 @@ fun FolderBrowserRoute(startPath: String, onBack: () -> Unit, onNavigate: (NavKe
         },
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
-            if (selection.active) {
-                FileSelectionBar(
-                    selection = selection,
-                    onSelectAll = { selection.selectAll(v?.listing?.songs.orEmpty().map { it.id }) },
-                    onRename = { if (!access.granted) access.request() else selectedSongs().singleOrNull()?.let { renameTarget = it } },
-                    onMove = { if (!access.granted) access.request() else moveTargets = selectedSongs() },
-                    onDelete = { deletion.request(selectedSongs()) },
-                )
+            if (moving != null || selection.active) Column {
+                moving?.let { MoveProgressBar(it) }
+                if (selection.active) {
+                    FileSelectionBar(
+                        selection = selection,
+                        onSelectAll = { selection.selectAll(v?.listing?.songs.orEmpty().map { it.id }) },
+                        onRename = { if (!access.granted) access.request() else selectedSongs().singleOrNull()?.let { renameTarget = it } },
+                        onMove = { if (!access.granted) access.request() else moveTargets = selectedSongs() },
+                        onDelete = { deletion.request(selectedSongs()) },
+                    )
+                }
             }
         },
     ) { padding ->
@@ -290,7 +297,7 @@ fun FolderBrowserRoute(startPath: String, onBack: () -> Unit, onNavigate: (NavKe
             ConfirmMoveDialog(
                 count = pending.size, dest = dest,
                 onDismiss = { moveDest = null; pendingMove = null },
-                onConfirm = { moveDest = null; pendingMove = null; runMove(pending, dest) },
+                onConfirm = { moveDest = null; pendingMove = null; files.startMove(pending, dest) },
             )
         }
     }

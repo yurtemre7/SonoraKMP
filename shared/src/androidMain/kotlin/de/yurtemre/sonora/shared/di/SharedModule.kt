@@ -127,6 +127,7 @@ val sharedModule = module {
             scope = get(),
             cueSource = TreeCueSheetSource(get<Context>()),
             mediaIndex = MediaStoreIndex(get<Context>().contentResolver),
+            onRenumbered = { changes -> runCatching { get<PlaybackStateStore>().remapSongIds(changes) } },
         )
     }
     single<PlaylistRepository> { PlaylistRepositoryImpl(get(), get(), get()) }

@@ -1,5 +1,6 @@
 package de.yurtemre.sonora.shared.queue
 
+import de.yurtemre.sonora.shared.model.QueueEntry
 import de.yurtemre.sonora.shared.model.QueueState
 
 /**
@@ -114,4 +115,10 @@ fun QueueState.insertAt(songId: Long, index: Int): QueueState {
         else -> currentIndex
     }
     return copy(entries = newEntries, original = newOriginal, currentIndex = newIndex, nextUid = uid)
+}
+
+/** The same queue after the library gave songs other ids ([changes], old to new). */
+fun QueueState.withSongIds(changes: Map<Long, Long>): QueueState {
+    fun List<QueueEntry>.changed() = map { e -> changes[e.songId]?.let { e.copy(songId = it) } ?: e }
+    return copy(entries = entries.changed(), original = original.changed())
 }

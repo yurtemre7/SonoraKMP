@@ -82,7 +82,9 @@ import de.yurtemre.sonora.ui.screens.folders.deleteFailureMessage
 import de.yurtemre.sonora.ui.screens.settings.SettingsRow
 import de.yurtemre.sonora.ui.screens.settings.SettingsScaffold
 import java.util.Locale
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
 
 private val LedgerKind.title: Int get() = when (this) {
@@ -166,7 +168,8 @@ fun LedgerRoute(
             )
             if (result == SnackbarResult.ActionPerformed) {
                 var failed = false
-                entries.forEach { if (files.restore(it) !is RestoreResult.Done) failed = true }
+                // Leaving the screen must not stop halfway through the songs.
+                withContext(NonCancellable) { entries.forEach { if (files.restore(it) !is RestoreResult.Done) failed = true } }
                 showMessage(resources.getString(if (failed) R.string.fileops_trash_restore_failed else R.string.fileops_trash_restored))
             }
         }
