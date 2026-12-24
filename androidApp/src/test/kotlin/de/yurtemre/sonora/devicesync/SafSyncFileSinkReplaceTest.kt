@@ -81,4 +81,22 @@ class SafSyncFileSinkReplaceTest {
         sink(replacing = setOf(7)).receive()
         assertEquals(mapOf("song.lrc" to "new"), contents())
     }
+
+    @Test fun saysWhetherTheFolderStillTakesFiles() {
+        val sink = sink(replacing = emptySet())
+        assertEquals(true, sink.canWrite())
+        assertEquals(listOf("Song.lrc"), dir.parentFile!!.walk().filter { it.isFile }.map { it.name }.toList())
+        dir.parentFile!!.deleteRecursively()
+        assertEquals(false, sink.canWrite())
+    }
+
+    @Test fun manySongsWithOneNameAllGetTheirOwn() {
+        val sink = sink(replacing = emptySet())
+        for (id in 1..3) {
+            val song = file.copy(id = id)
+            sink.begin(song).use { it.write("$id".toByteArray()) }
+            sink.commit(song, "")
+        }
+        assertEquals(mapOf("Song.lrc" to "old", "song (2).lrc" to "1", "song (3).lrc" to "2", "song (4).lrc" to "3"), contents())
+    }
 }

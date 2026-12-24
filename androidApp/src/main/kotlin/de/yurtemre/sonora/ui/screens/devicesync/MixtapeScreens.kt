@@ -92,6 +92,7 @@ internal fun DeviceSyncMixtapeOfferScreen(
             SettingsNote(pluralStringResource(R.plurals.mixtape_receive_summary, summary.songCount, summary.songCount, summary.megabytes))
         }
         item(key = "destination") { DestinationCard(state.destination, folderError, onPickFolder) }
+        if (state.outsideLibrary) item(key = "outside") { SettingsNote(stringResource(R.string.devicesync_outside_library)) }
         item(key = "space") {
             SettingsNote(spaceLine(context, summary.totalBytes + de.yurtemre.sonora.shared.devicesync.TransferPlan.SAFETY_MARGIN_BYTES, state.freeBytes))
         }
@@ -125,6 +126,11 @@ internal fun DeviceSyncMixtapeReceivedScreen(state: DeviceSyncState.MixtapeRecei
         }
         if (state.playlistSkipped) {
             item(key = "skipped") { SettingsNote(stringResource(R.string.mixtape_done_skipped)) }
+        }
+        if (state.songsNotInLibrary > 0) {
+            item(key = "outside") {
+                SettingsNote(pluralStringResource(R.plurals.devicesync_result_outside, state.songsNotInLibrary, state.songsNotInLibrary))
+            }
         }
         item(key = "actions") {
             ActionsRow {

@@ -159,6 +159,12 @@ class AndroidReceiverStorage(
 
     override fun rootPath(destination: Uri): String? = TreeUriPaths.treeUriToPath(destination)
 
+    override suspend fun isInLibrary(destination: Uri): Boolean {
+        val library = settings.settings.first().scanFolderPath?.takeIf { it.isNotBlank() } ?: return true // the whole phone
+        val path = rootPath(destination)?.trimEnd('/') ?: return true // the result screen explains that case
+        return "$path/".startsWith("${library.trimEnd('/')}/", ignoreCase = true)
+    }
+
     override suspend fun scan(destination: Uri): ReceiverScan = indexBuilder.build(destination)
 
     override suspend fun fingerprints(scan: ReceiverScan, relPaths: List<String>): Map<String, String> {

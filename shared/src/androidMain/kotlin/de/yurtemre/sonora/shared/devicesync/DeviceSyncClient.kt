@@ -126,7 +126,8 @@ class DeviceSyncClient(
     /**
      * Downloads [ids] in order into [sink]. Each file is committed only when its size matches the manifest and
      * FILE_START and its SHA-256 matches FILE_END; otherwise it is aborted and listed in [FetchResult.failed], and
-     * the next file follows. [onProgress] runs on the IO thread at most about 10 times a second, plus once at the
+     * the next file follows. When the destination takes nothing any more (storage full, card removed) the session ends
+     * with a [SyncStorageException]. [onProgress] runs on the IO thread at most about 10 times a second, plus once at the
      * end. Cancellation (or a lost connection) aborts the file in progress and ends the session.
      */
     suspend fun fetch(ids: List<Int>, sink: SyncFileSink, onProgress: (TransferProgress) -> Unit): FetchResult {
@@ -184,6 +185,7 @@ class DeviceSyncClient(
         val committed = mutableListOf<Int>()
         val failed = linkedMapOf<Int, String>()
         channel.send(Frame.FetchFrame(Fetch(ids)))
+        var writeFailuresInARow = 0
         for (id in ids) {
             // The sender answers each id, in order, with FILE_START … FILE_END or with one ERROR frame.
             when (val frame = channel.receive()) {
@@ -197,6 +199,11 @@ class DeviceSyncClient(
                         meter.chunk(id, chunkSize, fileBytes, file.size, committed.size + failed.size)
                     }
                     if (failure == null) committed += id else failed[id] = failure
+                    writeFailuresInARow = if (failure == FAILURE_WRITE) writeFailuresInARow + 1 else 0
+                    // A few odd files may fail; a destination that takes nothing any more would discard all the rest.
+                    if (writeFailuresInARow >= MAX_WRITE_FAILURES && !canWrite(sink)) {
+                        throw SyncStorageException("The destination takes no more files")
+                    }
                 }
                 else -> throw DeviceSyncProtocolException("Expected FILE_START")
             }
@@ -222,6 +229,7 @@ class DeviceSyncClient(
             try {
                 output = sink.begin(file)
             } catch (e: Exception) {
+                throwIfFull(e)
                 writeFailed = true
             }
             while (true) {
@@ -237,6 +245,7 @@ class DeviceSyncClient(
                             try {
                                 output!!.write(frame.bytes)
                             } catch (e: Exception) {
+                                throwIfFull(e)
                                 writeFailed = true
                             }
                         }
@@ -262,6 +271,7 @@ class DeviceSyncClient(
                             null
                         } catch (e: Exception) {
                             abortQuietly(sink, file)
+                            throwIfFull(e)
                             FAILURE_WRITE
                         }
                     }
@@ -280,6 +290,19 @@ class DeviceSyncClient(
                 abortQuietly(sink, file)
             }
             throw e
+        }
+    }
+
+    private fun canWrite(sink: SyncFileSink): Boolean = try {
+        sink.canWrite()
+    } catch (e: Exception) {
+        false
+    }
+
+    /** Full storage ends the transfer at once: every further file would be received and thrown away. */
+    private fun throwIfFull(e: Exception) {
+        if (generateSequence<Throwable>(e) { it.cause }.take(8).any { "ENOSPC" in it.message.orEmpty() }) {
+            throw SyncStorageException("The storage is full")
         }
     }
 
@@ -380,6 +403,9 @@ class DeviceSyncClient(
     }
 
     companion object {
+        /** So many files in a row that could not be written: then the sink is asked whether it still works. */
+        private const val MAX_WRITE_FAILURES = 3
+
         const val CONNECT_TIMEOUT_MS = 10_000
 
         const val FAILURE_SIZE = "size_mismatch"

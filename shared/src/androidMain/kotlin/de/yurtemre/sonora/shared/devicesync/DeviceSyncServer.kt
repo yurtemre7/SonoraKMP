@@ -4,6 +4,7 @@ import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.IOException
 import java.io.InputStream
+import java.io.PushbackInputStream
 import de.yurtemre.sonora.shared.net.bindServerSocket
 import java.net.ServerSocket
 import java.net.Socket
@@ -58,12 +59,13 @@ sealed interface ServerState {
  *   10 s: a personal-use feature, so this only slows scripted guessing without getting in the way). A receiver that connects meanwhile reads a
  *   "locked" handshake message and fails with `too_many_attempts`; that never counts as an attempt.
  * - **One receiver at a time:** while a connection is being served, further connections are closed before any
- *   handshake.
+ *   handshake. A connection counts only once it has said something: a receiver speaks first, so a port probe or a silent
+ *   peer never keeps a receiver out.
  * - **After a session** the server keeps listening, so another phone can pair: [state] stays [ServerState.Done] /
  *   [ServerState.Failed] until the next receiver pairs; a session that fails after pairing returns to
  *   [ServerState.Waiting].
- * - **Read timeouts:** [pairingTimeoutMs] from accept until HELLO (a silent connection does not hold the single
- *   slot for long); [idleTimeoutMs] while waiting for the receiver's next request (it plans, fingerprints and lets
+ * - **Read timeouts:** [pairingTimeoutMs] per read and [pairingDeadlineMs] in all from accept until HELLO (neither a
+ *   silent peer nor one that sends a byte now and then holds the single slot for long); [idleTimeoutMs] while waiting for the receiver's next request (it plans, fingerprints and lets
  *   the user pick files in between); [requestTimeoutMs] within a request.
  *
  * Everything runs on a scope owned by the server ([Dispatchers.IO]); [stop] cancels it, closes all sockets and
@@ -77,6 +79,7 @@ class DeviceSyncServer(
     private val pairingTimeoutMs: Int = PAIRING_TIMEOUT_MS,
     private val idleTimeoutMs: Int = IDLE_TIMEOUT_MS,
     private val requestTimeoutMs: Int = SOCKET_TIMEOUT_MS,
+    private val pairingDeadlineMs: Long = PAIRING_DEADLINE_MS,
 ) {
     private val codeLock = Any()
     private val lockout = PairingLockout(clock)
@@ -93,6 +96,8 @@ class DeviceSyncServer(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     @Volatile private var serverSocket: ServerSocket? = null
     private val activeSocket = AtomicReference<Socket?>(null)
+    /** Connections that have not said anything yet, oldest first. */
+    private val silent = LinkedHashSet<Socket>()
 
     /** Binds a port on all interfaces ([preferredPort] if free, see [bindServerSocket], else any free one), starts accepting and returns the port. */
     fun start(preferredPort: Int = 0): Int {
@@ -117,6 +122,7 @@ class DeviceSyncServer(
         scope.cancel()
         runCatching { serverSocket?.close() }
         activeSocket.getAndSet(null)?.let { runCatching { it.close() } }
+        synchronized(silent) { silent.toList() }.forEach { runCatching { it.close() } }
     }
 
     private fun CoroutineScope.acceptLoop(serverSocket: ServerSocket) {
@@ -126,16 +132,33 @@ class DeviceSyncServer(
             } catch (e: IOException) {
                 return // closed by stop()
             }
-            rotateCodeIfExpired()
-            if (!activeSocket.compareAndSet(null, socket)) {
+            if (activeSocket.get() != null) {
                 runCatching { socket.close() } // one receiver at a time
                 continue
             }
+            synchronized(silent) {
+                silent += socket
+                if (silent.size > MAX_SILENT) silent.first().let { silent -= it; runCatching { it.close() } }
+            }
             launch {
-                serveConnection(socket)?.let(::setState)
+                val input = awaitFirstByte(socket) ?: return@launch
+                rotateCodeIfExpired()
+                if (!activeSocket.compareAndSet(null, socket)) return@launch
+                serveConnection(socket, input)?.let(::setState)
                 release(socket) // after the final state, so it cannot overwrite the next session's
             }.invokeOnCompletion { release(socket) }
         }
+    }
+
+    /** The stream of [socket] once its peer has sent something, or null when it closed or stayed silent. */
+    private fun awaitFirstByte(socket: Socket): InputStream? = try {
+        socket.soTimeout = pairingTimeoutMs
+        val input = PushbackInputStream(socket.getInputStream())
+        input.read().takeIf { it >= 0 }?.let { input.unread(it); input }
+    } catch (e: IOException) {
+        null
+    } finally {
+        synchronized(silent) { silent -= socket }
     }
 
     /** Every state change goes through here; after [stop] nothing overwrites [ServerState.Stopped]. */
@@ -149,12 +172,15 @@ class DeviceSyncServer(
     }
 
     /** Runs one connection; returns the state to show afterwards, or null to leave it as it is. */
-    private suspend fun serveConnection(socket: Socket): ServerState? {
+    private suspend fun serveConnection(socket: Socket, stream: InputStream): ServerState? {
         val code = _code.value
         var paired = false
+        val deadline = scope.launch {
+            delay(pairingDeadlineMs)
+            runCatching { socket.close() }
+        }
         try {
-            socket.soTimeout = pairingTimeoutMs
-            val input = DataInputStream(socket.getInputStream().buffered())
+            val input = DataInputStream(stream.buffered())
             val output = DataOutputStream(socket.getOutputStream().buffered())
             if (isLockedOut()) {
                 JpakeHandshake.refuseLocked(input, output)
@@ -173,6 +199,7 @@ class DeviceSyncServer(
                 return null
             }
             paired = true
+            deadline.cancel()
             setState(ServerState.Paired(hello.deviceName))
             socket.soTimeout = requestTimeoutMs
             val manifest = manifestProvider(hello)
@@ -204,6 +231,8 @@ class DeviceSyncServer(
         } catch (e: Exception) {
             // Disconnect, timeout, malformed data or a failing provider: never counts as a wrong code.
             return if (paired) ServerState.Waiting else null
+        } finally {
+            deadline.cancel()
         }
     }
 
@@ -343,6 +372,8 @@ class DeviceSyncServer(
         const val MAX_FAILED_ATTEMPTS = 3
         /** Read timeout within a request (both sides). */
         const val SOCKET_TIMEOUT_MS = 30_000
+        private const val MAX_SILENT = 8
+        const val PAIRING_DEADLINE_MS = 30_000L
         const val PAIRING_TIMEOUT_MS = 10_000
         const val IDLE_TIMEOUT_MS = 15 * 60_000
 

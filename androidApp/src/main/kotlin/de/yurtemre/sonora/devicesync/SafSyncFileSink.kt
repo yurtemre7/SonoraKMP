@@ -82,6 +82,8 @@ class SafSyncFileSink(
     private class Dir(val uri: Uri, val actualRel: String)
 
     private val dirs = HashMap<String, Dir>().apply { put("", Dir(rootDocUri, "")) }
+    /** Names seen per directory, so a folder with thousands of songs is not listed again for each of them. */
+    private val names = HashMap<Uri, MutableSet<String>>()
     private val open = HashMap<Int, Part>()
     private val done = LinkedHashMap<Int, String>()
     private var cleaned = false
@@ -126,7 +128,7 @@ class SafSyncFileSink(
 
     /**
      * Picks the first free name among [SyncNames.candidate] 1..99 and renames the part file to it. The directory is
-     * listed once; the existence probe is the main guard against overwriting. `renameDocument` is not atomic with
+     * listed once per transfer (per file with other providers); the existence probe is the main guard against overwriting. `renameDocument` is not atomic with
      * the probe, so we also rely on providers refusing (null/throw) a rename onto an existing name, as
      * ExternalStorageProvider does; when it does, the next candidate is tried. Provider semantics for renaming
      * onto an existing name are otherwise undefined, which is a residual risk we accept.
@@ -134,7 +136,12 @@ class SafSyncFileSink(
     @Synchronized override fun commit(file: ManifestFile, sha256Hex: String) {
         val part = open[file.id] ?: throw IOException("not_begun")
         if (file.id in replacing && replace(file, part)) return
-        val taken = listNames(part.parent.uri)
+        // Only the system's storage provider: it never renames onto an existing file, whoever created it meanwhile.
+        val taken = if (treeUri.authority == TreeUriPaths.AUTHORITY) {
+            names.getOrPut(part.parent.uri) { listNames(part.parent.uri) }
+        } else {
+            listNames(part.parent.uri)
+        }
         for (attempt in 1..MAX_ATTEMPTS) {
             val cand = SyncNames.candidate(part.relPath, attempt) ?: continue
             val name = SyncPaths.baseName(cand)
@@ -151,6 +158,7 @@ class SafSyncFileSink(
 
     private fun committed(file: ManifestFile, part: Part, actualName: String) {
         done[file.id] = join(part.parent.actualRel, actualName)
+        names[part.parent.uri]?.add(actualName.lowercase())
         open.remove(file.id)
     }
 
@@ -197,6 +205,22 @@ class SafSyncFileSink(
         DocumentsContract.renameDocument(resolver, doc, name)
     } catch (_: Exception) {
         null
+    }
+
+    /** Creates, fills and deletes a small file: works only while the folder is there, allowed and not full. */
+    @Synchronized override fun canWrite(): Boolean {
+        val probe = try {
+            DocumentsContract.createDocument(resolver, rootDocUri, "application/octet-stream", SyncNames.partName("probe"))
+        } catch (_: Exception) {
+            null
+        } ?: return false
+        return try {
+            resolver.openOutputStream(probe, "w")?.use { it.write(ByteArray(PROBE_BYTES)); true } ?: false
+        } catch (_: Exception) {
+            false
+        } finally {
+            runCatching { DocumentsContract.deleteDocument(resolver, probe) }
+        }
     }
 
     @Synchronized override fun abort(file: ManifestFile) {
@@ -274,5 +298,6 @@ class SafSyncFileSink(
 
     private companion object {
         const val MAX_ATTEMPTS = 99
+        const val PROBE_BYTES = 64 * 1024
     }
 }

@@ -35,6 +35,8 @@ enum class DeviceSyncFailure {
     TooManyAttempts,
     /** The sender's file list and data exceed what device sync can transfer. */
     LibraryTooLarge,
+    /** Android ended the transfer: an app may only sync for so long in the background each day. */
+    TimeLimit,
     /** The sender offered a mixtape but this phone cannot receive one (the sender's app is newer, or mixtapes are off). */
     MixtapeUnsupported,
     /** Anything else (a bug or an unexpected platform error). */
@@ -71,6 +73,8 @@ data class DeviceSyncSummary(
      * (all Replace items kept both files); a manual library sync picks the new files up.
      */
     val rescanSkipped: Boolean = false,
+    /** Copied songs the library does not list (a folder outside the library folder, or the library update failed). */
+    val songsNotInLibrary: Int = 0,
 )
 
 /** Step within [DeviceSyncState.Applying]. */
@@ -83,6 +87,13 @@ enum class ApplyStep {
     Removing,
     /** Playlists, favorites, settings and stats. */
     Data,
+}
+
+/** Work is going on that needs the files here as they are; the end states and the sender search do not. */
+val DeviceSyncState.isWorking: Boolean get() = when (this) {
+    DeviceSyncState.Idle, is DeviceSyncState.Discovering, is DeviceSyncState.Finished, is DeviceSyncState.Failed,
+    is DeviceSyncState.MixtapeReceived -> false
+    else -> true
 }
 
 /** The one state the device sync UI and the service observe ([DeviceSyncController.state]). */
@@ -127,6 +138,8 @@ sealed interface DeviceSyncState {
         val plan: TransferPlan?,
         val freeBytes: Long?,
         val computing: Boolean = false,
+        /** The library does not list what is saved in [destination]. */
+        val outsideLibrary: Boolean = false,
     ) : DeviceSyncState {
         val needsDestination: Boolean get() = destination == null
 
@@ -147,6 +160,8 @@ sealed interface DeviceSyncState {
         val offer: MixtapeManifest,
         val destination: Uri?,
         val freeBytes: Long?,
+        /** The library does not list what is saved in [destination]. */
+        val outsideLibrary: Boolean = false,
     ) : DeviceSyncState {
         val summary: MixtapeSummary get() = MixtapeValidator.summarize(offer)
         val needsDestination: Boolean get() = destination == null
@@ -162,6 +177,8 @@ sealed interface DeviceSyncState {
         val failed: Int,
         /** The destination has no filesystem path, so the songs could not be added to the playlist yet. */
         val playlistSkipped: Boolean = false,
+        /** Received songs the library does not list, so they are not in the playlist. */
+        val songsNotInLibrary: Int = 0,
     ) : DeviceSyncState
 
     data class Transferring(val progress: TransferProgress) : DeviceSyncState
