@@ -5,14 +5,15 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import de.yurtemre.sonora.MainActivity
+import de.yurtemre.sonora.diagnostics.DiagnosticsLog
 import de.yurtemre.sonora.shared.alarm.AlarmSchedule
 import de.yurtemre.sonora.shared.alarm.NextAlarm
 import kotlinx.datetime.TimeZone
 
 /**
  * Keeps exactly one system alarm armed: the earliest of all alarms and snoozes ([AlarmSchedule.next]).
- * [AlarmManager.setAlarmClock] needs no exact-alarm permission, wakes the phone from Doze and shows the next alarm in
- * the system UI. Call [reschedule] after every change, after a fire, after boot and after a time or zone change.
+ * [AlarmManager.setAlarmClock] wakes the phone from Doze and shows the next alarm in the system UI. From Android 12 it
+ * needs an exact-alarm permission: USE_EXACT_ALARM (Android 13+) can't be taken away; on Android 12 the user can. Call [reschedule] after every change, after a fire, after boot and after a time or zone change.
  */
 class AlarmScheduler(
     context: Context,
@@ -34,7 +35,14 @@ class AlarmScheduler(
             Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        runCatching { manager.setAlarmClock(AlarmManager.AlarmClockInfo(next.atMs, show), firePendingIntent(app, next.alarmId, PendingIntent.FLAG_UPDATE_CURRENT)!!) }
+        val fire = firePendingIntent(app, next.alarmId, PendingIntent.FLAG_UPDATE_CURRENT)!!
+        try {
+            manager.setAlarmClock(AlarmManager.AlarmClockInfo(next.atMs, show), fire)
+        } catch (e: SecurityException) {
+            // Android 12 with "Alarms & reminders" switched off: late and only as a notification, but not lost.
+            DiagnosticsLog.error("Alarm", "Exact alarms are not allowed", e)
+            manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next.atMs, fire)
+        }
         return next
     }
 

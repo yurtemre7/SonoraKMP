@@ -26,6 +26,7 @@ import de.yurtemre.sonora.shared.repo.impl.LinerNoteRepositoryImpl
 import de.yurtemre.sonora.shared.repo.impl.PlaylistRepositoryImpl
 import de.yurtemre.sonora.shared.repo.impl.RatingsRepositoryImpl
 import de.yurtemre.sonora.shared.repo.impl.SmartPlaylistRepositoryImpl
+import de.yurtemre.sonora.shared.repo.impl.PlayLedgerStore
 import de.yurtemre.sonora.shared.repo.impl.StatsRepositoryImpl
 import de.yurtemre.sonora.shared.settings.SettingsRepository
 import de.yurtemre.sonora.shared.stats.PlayEndReason
@@ -74,7 +75,7 @@ class BackupUserDataTest {
         val cues = CueRepositoryImpl(db)
         val notes = LinerNoteRepositoryImpl(db)
         val backup = BackupRepositoryImpl(db, settings, stats, files, clock, "1.0+1")
-        val sync = DeviceSyncDataRepositoryImpl(db, settings, stats, files, clock, "1.0+1")
+        val sync = DeviceSyncDataRepositoryImpl(db, settings, stats, files, PlayLedgerStore(files), clock, "1.0+1")
 
         suspend fun export(): String {
             assertEquals(BackupExportResult.Success, backup.export("content://b"))

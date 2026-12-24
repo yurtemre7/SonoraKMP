@@ -18,6 +18,7 @@ import de.yurtemre.sonora.shared.repo.api.SongStats
 import de.yurtemre.sonora.shared.repo.api.StatsSnapshot
 import de.yurtemre.sonora.shared.repo.impl.DeviceSyncDataRepositoryImpl
 import de.yurtemre.sonora.shared.repo.impl.FavoritesRepositoryImpl
+import de.yurtemre.sonora.shared.repo.impl.PlayLedgerStore
 import de.yurtemre.sonora.shared.repo.impl.PlaylistRepositoryImpl
 import de.yurtemre.sonora.shared.repo.impl.StatsRepositoryImpl
 import de.yurtemre.sonora.shared.settings.SettingsRepository
@@ -25,7 +26,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import kotlinx.serialization.json.Json
 import okio.Path.Companion.toOkioPath
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -60,7 +60,7 @@ class DeviceSyncDataTest {
         val stats = StatsRepositoryImpl(db)
         val playlists = PlaylistRepositoryImpl(db, files, clock)
         val favorites = FavoritesRepositoryImpl(db, clock)
-        val repo = DeviceSyncDataRepositoryImpl(db, settings, stats, files, clock, "1.0+1")
+        val repo = DeviceSyncDataRepositoryImpl(db, settings, stats, files, PlayLedgerStore(files), clock, "1.0+1")
 
         suspend fun prefs(): Map<String, Any> {
             var out: Map<String, Any> = emptyMap()
@@ -201,14 +201,6 @@ class DeviceSyncDataTest {
         assertEquals(2, receiver.stats.snapshot.first().songs.getValue(13).plays)
     }
 
-    @Test fun baselineFileWrittenWithReceivedStats() = runBlocking {
-        seedSender(); seedReceiver()
-        val bundle = sender.repo.exportBundle()
-        receiver.repo.applyBundle(bundle, "0f8fad5b-d9cb-469f-a165-70867728950e")
-        val path = "/files/device_sync/peers/0f8fad5b-d9cb-469f-a165-70867728950e.json"
-        assertEquals(bundle.stats, Json.decodeFromString(SyncStats.serializer(), receiver.files.readText(path)))
-    }
-
     @Test fun excludedKeysNeverAppliedFromCraftedBundle() = runBlocking {
         seedReceiver()
         val json = """{"format":"sonora-backup","version":1,"createdAt":"2026-11-15T00:00:00.000Z",
@@ -264,7 +256,7 @@ class DeviceSyncDataTest {
         assertTrue(Regex("[0-9a-f-]{36}").matches(id))
         assertEquals(id, sender.repo.deviceId())
         assertEquals(id, sender.files.readText("/files/device_sync/device_id").trim())
-        val again = DeviceSyncDataRepositoryImpl(sender.db, sender.settings, sender.stats, sender.files, clock, "1.0+1")
+        val again = DeviceSyncDataRepositoryImpl(sender.db, sender.settings, sender.stats, sender.files, PlayLedgerStore(sender.files), clock, "1.0+1")
         assertEquals(id, again.deviceId())
         assertNotEquals(id, receiver.repo.deviceId())
     }

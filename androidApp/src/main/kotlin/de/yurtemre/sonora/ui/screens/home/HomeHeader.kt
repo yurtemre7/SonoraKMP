@@ -179,6 +179,7 @@ internal fun stageLabel(stage: BackgroundWork.Stage): String = stringResource(
         BackgroundWork.Stage.ArtistImages -> R.string.progress_stage_artist_images
         BackgroundWork.Stage.ReplayGain -> R.string.progress_stage_replay_gain
         BackgroundWork.Stage.Durations -> R.string.progress_stage_durations
+        BackgroundWork.Stage.Tags -> R.string.progress_stage_tags
         BackgroundWork.Stage.Colors -> R.string.progress_stage_colors
     },
 )

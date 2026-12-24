@@ -12,8 +12,9 @@ internal object AudioFixtures {
     private fun text(id: String, s: String) = frame(id, byteArrayOf(3) + s.encodeToByteArray())
 
     /** Writes an MP3 with a title, optional USLT [uslt] text and optional SYLT lines ([sylt], text to ms). */
-    fun mp3(file: File, title: String, uslt: String? = null, sylt: List<Pair<String, Long>> = emptyList()): File {
+    fun mp3(file: File, title: String, uslt: String? = null, sylt: List<Pair<String, Long>> = emptyList(), genre: String? = null): File {
         var frames = text("TIT2", title) + text("TPE1", "Artist") + text("TALB", "Album")
+        if (genre != null) frames += text("TCON", genre)
         if (uslt != null) frames += frame("USLT", byteArrayOf(3) + "eng".encodeToByteArray() + byteArrayOf(0) + uslt.encodeToByteArray())
         if (sylt.isNotEmpty()) {
             var body = byteArrayOf(3) + "eng".encodeToByteArray() + byteArrayOf(2, 1, 0)

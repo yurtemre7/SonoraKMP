@@ -3,10 +3,12 @@ package de.yurtemre.sonora.shared.scan
 import android.media.MediaMetadataRetriever
 import de.yurtemre.sonora.shared.fileops.AudioContainer
 import de.yurtemre.sonora.shared.fileops.AudioFormatSniffer
+import de.yurtemre.sonora.shared.repo.impl.FileDetails
 import org.jaudiotagger.audio.AudioFileIO
 import org.jaudiotagger.tag.FieldKey
 import org.jaudiotagger.tag.Tag
 import org.jaudiotagger.tag.id3.AbstractID3v2Tag
+import org.jaudiotagger.tag.reference.GenreTypes
 import java.io.File
 
 /** Tags read from a file (LIB-06). All fields nullable; blank strings normalised to null. */
@@ -48,6 +50,14 @@ object TagReader {
         // header would find nothing new. Vorbis keeps the rescue: jaudiotagger can miss its picture.
         if (!withPicture || tags.picture != null || pictureChecked || file.extension.lowercase() !in OGG_EXTENSIONS) return tags
         return OggPictureReader.read(file)?.let { tags.copy(picture = it) } ?: tags
+    }
+
+    /** The [FileDetails] of [file]; null when it cannot be opened now (its card is out, no access). */
+    fun details(file: File): FileDetails? {
+        if (!file.canRead()) return null
+        val t = read(file, withPicture = false)
+        val known = t.title != null || t.durationMs != null || t.bitrate != null || t.lyricsChecked
+        return FileDetails(t.genre?.trim()?.ifEmpty { null }, t.bitrate, t.sampleRate, known)
     }
 
     private val OGG_EXTENSIONS = setOf("opus", "ogg", "oga")
@@ -114,7 +124,7 @@ object TagReader {
             year = leadingInt(f("DATE", "YEAR")),
             durationMs = durationMs,
             // Container estimate (what the retriever reports for Opus is likewise derived, not stored).
-            bitrate = durationMs?.let { (file.length() * 8 / it).toInt() }?.takeIf { it > 0 },
+            bitrate = durationMs?.let { ((file.length() - c.bytesInFile) * 8 / it).toInt() }?.takeIf { it > 0 },
             // Opus always decodes at 48 kHz.
             sampleRate = durationMs?.let { 48_000 },
             format = file.extension.lowercase().ifEmpty { null },
@@ -137,7 +147,7 @@ object TagReader {
             album = f(FieldKey.ALBUM),
             trackNumber = leadingInt(f(FieldKey.TRACK)),
             discNumber = leadingInt(f(FieldKey.DISC_NO)),
-            genre = f(FieldKey.GENRE),
+            genre = genreName(f(FieldKey.GENRE)),
             year = leadingInt(f(FieldKey.YEAR)),
             durationMs = durMs,
             bitrate = h?.let { runCatching { it.bitRateAsNumber.toInt() }.getOrNull() }?.takeIf { it > 0 },
@@ -175,6 +185,15 @@ object TagReader {
         } finally {
             try { r.release() } catch (_: Throwable) {}
         }
+    }
+
+    private val numberedGenre = Regex("""\((\d{1,3})\)(.*)|(\d{1,3})""")
+
+    /** ID3 tags may hold a genre as its number, `17`, `(17)` or `(17)Rock`; jaudiotagger translates only some of these. */
+    private fun genreName(raw: String?): String? {
+        val m = raw?.let(numberedGenre::matchEntire) ?: return raw
+        val (inBrackets, text, bare) = m.destructured
+        return text.trim().ifEmpty { GenreTypes.getInstanceOf().getValueForId(inBrackets.ifEmpty { bare }.toInt()) ?: raw }
     }
 
     private val leading = Regex("^\\s*(\\d+)")

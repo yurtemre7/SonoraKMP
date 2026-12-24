@@ -53,11 +53,11 @@ interface SongDao {
      * Songs the background scan still has to decode (one pass computes whatever is missing): ReplayGain already looked
      * at the file (rg_scanned) and either the tempo / energy analysis never ran, or the file is untagged and its
      * loudness was never measured. Failed rows (state 2) stay out until the file changes; a changed file is rebuilt by
-     * the sync without these values.
+     * the sync without these values. Short files first: one too long for a single run must not hold up all the others.
      */
     @Query(
         "SELECT * FROM songs WHERE rg_scanned = 1 AND (analysis_state = 0 OR " +
-            "(r128_state = 0 AND rg_track_gain IS NULL AND rg_album_gain IS NULL)) ORDER BY id LIMIT :limit",
+            "(r128_state = 0 AND rg_track_gain IS NULL AND rg_album_gain IS NULL)) ORDER BY duration_ms, id LIMIT :limit",
     )
     suspend fun getPendingScan(limit: Int): List<SongEntity>
 
@@ -100,15 +100,27 @@ interface SongDao {
     )
     suspend fun resetR128IfFileChanged(id: Long, sig: String?): Int
 
+    /** Songs whose genre, bitrate and sample rate were not read from the file yet. */
+    @Query("SELECT * FROM songs WHERE tags_read = 0 ORDER BY id")
+    suspend fun getUnreadTags(): List<SongEntity>
+
+    /** Only while the row still waits for this very file: a sync or a tag edit made meanwhile wins. */
+    @Query(
+        "UPDATE songs SET genre = :genre, bitrate = :bitrate, sample_rate = :sampleRate, tags_read = 1 WHERE id = :id AND tags_read = 0 " +
+            "AND file_path = :filePath AND file_size IS :fileSize AND last_modified_ms IS :modifiedMs",
+    )
+    suspend fun writeFileDetails(id: Long, filePath: String, fileSize: Long?, modifiedMs: Long?, genre: String?, bitrate: Int?, sampleRate: Int?)
+
     @Query("UPDATE songs SET duration_ms = :durationMs, duration_verified = 1 WHERE id = :id")
     suspend fun updateVerifiedDuration(id: Long, durationMs: Long)
 
     @Query("UPDATE songs SET duration_verified = 1 WHERE id IN (:ids)")
     suspend fun markDurationVerified(ids: List<Long>)
 
+    /** The caller has just written these tags to the file, so a background read that began before must not undo them. */
     @Query(
         "UPDATE songs SET title = :title, artist = :artist, album = :album, album_artist = :albumArtist, genre = :genre, " +
-            "year = :year, track_number = :track, disc_number = :disc WHERE id = :id",
+            "year = :year, track_number = :track, disc_number = :disc, tags_read = 1 WHERE id = :id",
     )
     suspend fun updateTags(
         id: Long, title: String, artist: String, album: String, albumArtist: String?, genre: String?,

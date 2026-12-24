@@ -56,6 +56,12 @@ interface PlaybackConnection {
     // PLAY-11 user volume
     fun setUserVolume(volume: Float)
 
+    /**
+     * The wake-up alarm rings through the player: it plays as an alarm, at the phone's alarm volume and allowed in
+     * the background on Android 17, until this is called with false.
+     */
+    fun setAlarmSound(enabled: Boolean) {}
+
     // PLAY-12..16 effects
     fun setCustomSpeed(speed: Float)
     fun setCustomPitch(pitch: Float)

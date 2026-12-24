@@ -10,7 +10,6 @@ import de.yurtemre.sonora.shared.platform.TreeUriPaths
 import de.yurtemre.sonora.shared.repo.api.LibraryRepository
 import de.yurtemre.sonora.shared.scan.TreeWalker
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
 /** A file found in the destination tree. */
@@ -34,7 +33,7 @@ class ReceiverIndexBuilder(
                 if (rel != null && uri != null && !rel.endsWith(PART_SUFFIX)) files.putIfAbsent(rel, DestinationFile(uri, f.size, f.lastModifiedMs))
             }
         }
-        val songs = library.songs.first().map { toReceiverSong(it, root) }
+        val songs = library.fileSongs().map { toReceiverSong(it.song, root, it.cueTracks) }
         ReceiverScan(ReceiverIndex(files.mapValues { it.value.size }, songs), files)
     }
 
@@ -47,7 +46,7 @@ class ReceiverIndexBuilder(
             return if (path.startsWith(prefix) && path.length > prefix.length) path.substring(prefix.length) else null
         }
 
-        fun toReceiverSong(song: Song, root: String?): ReceiverSong = ReceiverSong(
+        fun toReceiverSong(song: Song, root: String?, cueTracks: List<Song> = emptyList()): ReceiverSong = ReceiverSong(
             songId = song.id,
             relPath = root?.let { relativeTo(it, song.filePath) },
             title = song.title,
@@ -56,6 +55,7 @@ class ReceiverIndexBuilder(
             durationMs = song.durationMs,
             size = song.fileSize,
             extension = SyncPaths.extension(song.filePath),
+            cueTracks = cueTracks.map { it.audioMeta() },
         )
     }
 }

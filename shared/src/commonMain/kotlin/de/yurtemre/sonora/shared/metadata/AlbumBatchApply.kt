@@ -76,9 +76,12 @@ object AlbumBatchApply {
     fun eligible(review: AlbumReview, album: AlbumGroup?): Boolean =
         review.status == ReviewStatus.Pending && album != null && review.matches(album) && review.proposal(album)?.canApply == true
 
-    /** *Select all strong matches*: every eligible row whose best release is a Strong match. */
+    /** *Select all strong matches*: every eligible row whose release the songs' own titles confirm as Strong. */
     fun strongKeys(reviews: List<AlbumReview>, albums: Map<String, AlbumGroup>): Set<String> =
-        reviews.filter { it.best?.quality == MatchQuality.Strong && eligible(it, albums[it.key]) }.mapTo(LinkedHashSet()) { it.key }
+        reviews.filter { r ->
+            val album = albums[r.key]
+            eligible(r, album) && album != null && r.proposal(album)?.quality == MatchQuality.Strong
+        }.mapTo(LinkedHashSet()) { it.key }
 
     /** What Apply writes for [review] on [album] now, or null when the row is not [eligible]. */
     fun request(review: AlbumReview, album: AlbumGroup): AlbumApplyRequest? {

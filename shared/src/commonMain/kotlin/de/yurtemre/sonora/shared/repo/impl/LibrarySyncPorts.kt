@@ -20,7 +20,12 @@ class LibraryPlatform(
     val extractSeedColor: suspend (artworkPath: String) -> Int?,
     /** D-20 albumId → art path from background extraction (AndroidLibraryScanner.backgroundArt). */
     val backgroundArt: Flow<Map<Long, String>> = emptyFlow(),
+    /** Reads what the media index does not tell about a file; null = not readable right now (tried again later). */
+    val readDetails: suspend (filePath: String) -> FileDetails? = { null },
 )
+
+/** From the file's own tags and header. [known] is false when it has none that can be read. [bitrate] in kbps. */
+data class FileDetails(val genre: String?, val bitrate: Int?, val sampleRate: Int?, val known: Boolean = true)
 
 /** What the system's media index tells about the music files, without scanning them (LIB-30). */
 interface MediaIndex {

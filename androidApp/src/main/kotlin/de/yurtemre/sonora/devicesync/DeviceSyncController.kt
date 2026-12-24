@@ -25,6 +25,7 @@ import de.yurtemre.sonora.shared.devicesync.SyncPaths
 import de.yurtemre.sonora.shared.devicesync.TransferPlan
 import de.yurtemre.sonora.shared.devicesync.TransferPlanner
 import de.yurtemre.sonora.shared.devicesync.TransferProgress
+import de.yurtemre.sonora.shared.library.cue.CueVirtualSongs
 import de.yurtemre.sonora.shared.repo.api.Clock
 import de.yurtemre.sonora.shared.repo.api.DeviceSyncDataException
 import de.yurtemre.sonora.shared.repo.api.DeviceSyncDataRepository
@@ -463,7 +464,7 @@ class DeviceSyncController(
             }
             set(gen, DeviceSyncState.Planning(m.deviceName, dest, null, null, computing = true))
             val scan = storageStep { storage.scan(dest) }
-            var plan = TransferPlanner.plan(m.files, scan.index)
+            var plan = TransferPlanner.plan(m.files, scan.index, m.alsoHas)
             val ambiguous = plan.items.filter { it.needsFingerprint }.map { it.file.id }
             if (ambiguous.isNotEmpty()) {
                 val senderFps = fetchSenderFingerprints(ambiguous) { c.fingerprints(it) }
@@ -471,10 +472,9 @@ class DeviceSyncController(
                 val receiverFps = storageStep { storage.fingerprints(scan, candidates) }
                 // A file the fingerprints matched is on the receiver (maybe under another name): never an extra.
                 val matched = receiverFps.filterValues { it in senderFps.values }.keys.mapTo(HashSet()) { it.lowercase() }
-                plan = TransferPlan(
-                    resolveAmbiguous(plan.items, senderFps, receiverFps),
-                    plan.rejected,
-                    plan.extras.filter { it.relPath?.lowercase() !in matched },
+                plan = plan.copy(
+                    items = resolveAmbiguous(plan.items, senderFps, receiverFps),
+                    extras = plan.extras.filter { it.relPath?.lowercase() !in matched },
                 )
             }
             val free = storageStep { storage.freeBytes(dest) }
@@ -560,6 +560,7 @@ class DeviceSyncController(
                 // Never touch the old file unless the new one is committed *and* indexed.
                 val newId = storageStep { library.songIdByPath(newPath) } ?: continue
                 val oldSongId = idRemap[planned.songId] ?: planned.songId
+                if (CueVirtualSongs.isVirtual(oldSongId)) continue // its path is a whole album
                 // Re-read the old song now: ids can shift between planning and here (another library sync).
                 val old = storageStep { library.song(oldSongId) } ?: continue
                 if (!stillPlannedSong(old, planned, root)) continue
@@ -590,7 +591,9 @@ class DeviceSyncController(
             val targets = ArrayList<String>()
             val written = committed.values.mapTo(HashSet()) { absolute(it).lowercase() }
             for (extra in plan.extras) {
-                val current = storageStep { library.song(idRemap[extra.songId] ?: extra.songId) } ?: continue
+                val songId = idRemap[extra.songId] ?: extra.songId
+                if (CueVirtualSongs.isVirtual(songId)) continue // its path is a whole album
+                val current = storageStep { library.song(songId) } ?: continue
                 if (!stillPlannedSong(current, extra, root)) continue
                 if (current.path in oldPathById.values || current.path.lowercase() in written) continue
                 targets += current.path

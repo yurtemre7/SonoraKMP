@@ -199,6 +199,7 @@ class PlaybackConnectionImpl(
             isBuffering = state == Player.STATE_BUFFERING,
             playWhenReady = c?.playWhenReady == true,
             isCompleted = state == Player.STATE_ENDED,
+            hasError = c?.playerError != null,
             durationMs = duration,
             repeat = repeat,
             isShuffled = shuffled,
@@ -376,6 +377,7 @@ class PlaybackConnectionImpl(
     }
 
     override fun setUserVolume(volume: Float) = send(C.SET_VOLUME, float(volume))
+    override fun setAlarmSound(enabled: Boolean) = send(C.SET_ALARM_SOUND, bool(enabled))
 
     override fun setCustomSpeed(speed: Float) = send(C.SET_SPEED, float(speed))
     override fun setCustomPitch(pitch: Float) = send(C.SET_PITCH, float(pitch))

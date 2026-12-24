@@ -61,36 +61,36 @@ class AlbumLookupTest {
 
     @Test fun matchesWhenCountAndNumbersAgree() {
         val m = AlbumLookup.matchTracks(
-            local(Triple(1, 1, "a"), Triple(1, 2, "b"), Triple(2, 1, "c")),
+            local(Triple(1, 1, "one"), Triple(1, 2, "two"), Triple(2, 1, "three")),
             remote.reversed(), // order of the remote list does not matter
         )
         assertEquals(mapOf(100L to "One", 101L to "Two", 102L to "Three"), assertIs<TrackMatch.Matched>(m).titles)
     }
 
     @Test fun untaggedNumbersMatchByPosition() {
-        val m = AlbumLookup.matchTracks(local(Triple(null, null, "a"), Triple(null, null, "b"), Triple(null, null, "c")), remote)
+        val m = AlbumLookup.matchTracks(local(Triple(null, null, "one"), Triple(null, null, "two"), Triple(null, null, "three")), remote)
         assertIs<TrackMatch.Matched>(m)
     }
 
     @Test fun acrossDiscNumberingIsAccepted() {
-        val m = AlbumLookup.matchTracks(local(Triple(1, 1, "a"), Triple(1, 2, "b"), Triple(2, 3, "c")), remote)
+        val m = AlbumLookup.matchTracks(local(Triple(1, 1, "one"), Triple(1, 2, "two"), Triple(2, 3, "three")), remote)
         assertIs<TrackMatch.Matched>(m)
     }
 
     @Test fun countMismatchIsReported() {
-        val m = AlbumLookup.matchTracks(local(Triple(1, 1, "a"), Triple(1, 2, "b")), remote)
-        assertEquals(TrackMatch.CountDiffers(2, 3), m)
-        assertEquals(TrackMatch.CountDiffers(0, 0), AlbumLookup.matchTracks(emptyList(), emptyList()))
+        val m = AlbumLookup.matchTracks(local(Triple(1, 1, "one"), Triple(1, 2, "two")), remote)
+        assertEquals(TrackMatch.CountDiffers(2, 3, verified = true), m)
+        assertEquals(TrackMatch.CountDiffers(0, 0, verified = false), AlbumLookup.matchTracks(emptyList(), emptyList()))
     }
 
     @Test fun contradictingNumbersMeanOrderDiffers() {
         assertEquals(
             TrackMatch.OrderDiffers,
-            AlbumLookup.matchTracks(local(Triple(1, 2, "a"), Triple(1, 1, "b"), Triple(2, 1, "c")), remote),
+            AlbumLookup.matchTracks(local(Triple(1, 2, "one"), Triple(1, 1, "two"), Triple(2, 1, "three")), remote),
         )
         assertEquals(
             TrackMatch.OrderDiffers,
-            AlbumLookup.matchTracks(local(Triple(1, 1, "a"), Triple(1, 2, "b"), Triple(1, 3, "c")), remote), // wrong disc
+            AlbumLookup.matchTracks(local(Triple(1, 1, "one"), Triple(1, 2, "two"), Triple(1, 3, "three")), remote), // wrong disc
         )
     }
 

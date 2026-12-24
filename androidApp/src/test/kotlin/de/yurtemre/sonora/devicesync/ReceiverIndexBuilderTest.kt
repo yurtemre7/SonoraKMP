@@ -1,6 +1,9 @@
 package de.yurtemre.sonora.devicesync
 
 import de.yurtemre.sonora.shared.model.Song
+import de.yurtemre.sonora.shared.repo.api.LibraryRepository
+import de.yurtemre.sonora.testing.FakeLibrary
+import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -29,5 +32,20 @@ class ReceiverIndexBuilderTest {
         assertNull(outside.relPath)
         assertNull(outside.size)
         assertEquals("mp3", outside.extension)
+    }
+
+    /** The library lists a CUE album's tracks with the album file's path; device sync must see one file with its own tags. */
+    @Test fun cueAlbumIsOneFile() = runTest {
+        val file = song("/m/Album.flac").copy(id = 1, title = "Album")
+        val tracks = listOf(file.copy(id = -1, title = "One"), file.copy(id = -2, title = "Two"))
+        val plain = song("/m/x.mp3").copy(id = 2, title = "X")
+        val fake = FakeLibrary(tracks + plain)
+        val library = object : LibraryRepository by fake {
+            override suspend fun getSongByPath(filePath: String) = file.takeIf { it.filePath == filePath }
+        }
+        assertEquals(listOf(FileSong(plain), FileSong(file, tracks)), library.fileSongs())
+        val s = ReceiverIndexBuilder.toReceiverSong(file, "/m", tracks)
+        assertEquals("Album", s.title)
+        assertEquals(listOf("One", "Two"), s.cueTracks.map { it.title })
     }
 }

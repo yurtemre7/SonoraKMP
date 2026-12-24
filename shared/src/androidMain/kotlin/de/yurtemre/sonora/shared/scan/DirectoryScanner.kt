@@ -342,7 +342,7 @@ class DirectoryScanner(
             sampleRate = tags.sampleRate, lastModifiedMs = mtime, fileSize = size,
             hasLyrics = lyricsPass.flag(path, mtime, size, sidecar, embeddedLyrics), trackNumber = track, discNumber = tags.discNumber,
             albumArtist = tags.albumArtist?.trim()?.ifEmpty { null },
-            genre = tags.genre, year = tags.year,
+            genre = tags.genre, year = tags.year, tagsRead = true,
         )
     }
 
