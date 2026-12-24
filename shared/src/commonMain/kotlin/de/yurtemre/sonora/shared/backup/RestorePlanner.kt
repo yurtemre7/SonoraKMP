@@ -15,6 +15,8 @@ data class RestoreState(
     val settings: Map<String, SettingValue>,
     /** Keyed by library song ids. */
     val userData: BackupUserData = BackupUserData(),
+    /** Songs of this device's playlists whose files are not there now (path to id): deleted for the moment, or on a card that is out. */
+    val awaySongs: Map<String, Long> = emptyMap(),
 )
 
 /** Summary counts of a restore (BAK-06). */
@@ -93,11 +95,13 @@ object RestorePlanner {
         val backupPlaylists = doc.playlists
         if (!backupPlaylists.isNullOrEmpty()) {
             val after = state.playlists.toMutableList()
+            // A song that is only away keeps its place, so it is back in the playlist when its file returns.
+            val awayMap = doc.songs.values.filter { it.id !in idMap }.mapNotNull { s -> state.awaySongs[s.path]?.let { s.id to it } }.toMap()
             val indexById = HashMap<String, Int>().apply { after.forEachIndexed { i, p -> put(p.id, i) } }
             for (b in backupPlaylists) {
                 val existing = indexById[b.id]
                 val restored = Playlist(
-                    id = b.id, name = b.name, songIds = remapIds(b.songIds, idMap),
+                    id = b.id, name = b.name, songIds = remapIds(b.songIds, idMap + awayMap),
                     coverPath = existing?.let { after[it].coverPath }, description = b.description,
                 )
                 if (existing == null) { indexById[b.id] = after.size; after.add(restored) } else after[existing] = restored
