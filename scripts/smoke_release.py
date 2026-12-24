@@ -136,10 +136,7 @@ def run(apk):
     tap("Next", 120)  # welcome
     tap("Next")  # permissions
     tap("Choose folder")
-    # Android's folder picker: into Music, then allow it.
-    if not find("Music"):
-        tap("Show roots")
-        tap(r"(sdk_gphone|Android SDK|emulator|generic).*")
+    # Android's folder picker opens on the phone's storage: into Music, then allow it.
     tap("Music")
     tap("Use this folder")
     tap("Allow")
