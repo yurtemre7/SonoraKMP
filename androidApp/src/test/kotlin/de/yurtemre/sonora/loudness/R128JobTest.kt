@@ -52,8 +52,9 @@ class R128JobTest {
     }
 
     @After fun tearDown() {
+        // Not closed: WorkManager is one per process, and the tests that run after this one would get the closed one.
+        WorkManager.getInstance(app).cancelAllWork()
         stopKoin()
-        WorkManagerTestInitHelper.closeWorkDatabase()
     }
 
     private fun jobs() = WorkManager.getInstance(app).getWorkInfosForUniqueWork(R128Scheduling.UNIQUE).get()
