@@ -22,6 +22,7 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,13 +39,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.yurtemre.sonora.R
-import de.yurtemre.sonora.locale.AppLocales
+import de.yurtemre.sonora.platform.DataJobs
 import de.yurtemre.sonora.shared.backup.BackupReminder
 import de.yurtemre.sonora.shared.backup.BackupReminderInterval
 import de.yurtemre.sonora.shared.jam.apply
 import de.yurtemre.sonora.shared.queue.add
 import de.yurtemre.sonora.shared.repo.api.BackupExportResult
-import de.yurtemre.sonora.shared.repo.api.BackupRepository
 import de.yurtemre.sonora.shared.repo.api.BackupRestoreResult
 import de.yurtemre.sonora.shared.settings.SettingsRepository
 import de.yurtemre.sonora.ui.components.ConfirmDialog
@@ -57,24 +57,22 @@ import java.time.LocalDate
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
-
-private enum class BackupBusy { Exporting, Restoring }
 
 /** SET-06 / BAK-06: export via CreateDocument, import via OpenDocument → confirm → restore; 6 s result snackbars. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SettingsBackupRoute(onBack: () -> Unit) {
-    val backup: BackupRepository = koinInject()
+    val jobs: DataJobs = koinInject()
     val settingsRepo: SettingsRepository = koinInject()
     val context = LocalContext.current
     val contextRes = LocalResources.current
     val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
-    var busy by remember { mutableStateOf<BackupBusy?>(null) }
+    val running by jobs.running.collectAsStateWithLifecycle()
+    val report by jobs.backupReport.collectAsStateWithLifecycle()
     var pendingRestore by rememberSaveable { mutableStateOf<String?>(null) }
 
     val reminderState by settingsRepo.backupReminderState.collectAsStateWithLifecycle(BackupReminderInterval.Off to 0L)
@@ -84,24 +82,22 @@ fun SettingsBackupRoute(onBack: () -> Unit) {
     fun show(message: String) = scope.showLong(snackbar, message)
 
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        busy = BackupBusy.Exporting
-        scope.launch {
-            val msg = when (val r = backup.export(uri.toString())) {
-                BackupExportResult.Success -> {
-                    settingsRepo.recordBackupCompleted(System.currentTimeMillis())
-                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                    contextRes.getString(R.string.backup_export_success)
-                }
-                BackupExportResult.LibraryEmpty -> contextRes.getString(R.string.backup_error_library_empty)
-                is BackupExportResult.WriteFailed -> contextRes.getString(R.string.backup_export_failed)
-            }
-            busy = null
-            show(msg)
-        }
+        if (uri != null) jobs.export(uri.toString())
     }
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) pendingRestore = uri.toString()
+    }
+
+    // Also when the backup or restore ended while this screen was not there (D-140).
+    LaunchedEffect(report) {
+        val ended = report ?: return@LaunchedEffect
+        val (message, ok) = when (ended) {
+            is DataJobs.BackupReport.Exported -> exportMessage(context, ended.result) to (ended.result == BackupExportResult.Success)
+            is DataJobs.BackupReport.Restored -> restoreMessage(context, ended.result) to (ended.result is BackupRestoreResult.Success)
+        }
+        if (ok) haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+        show(message)
+        jobs.backupReportShown(ended)
     }
 
     fun launchSafely(block: () -> Unit) {
@@ -113,12 +109,12 @@ fun SettingsBackupRoute(onBack: () -> Unit) {
         onBack = onBack,
         snackbar = snackbar,
         topBarBottom = {
-            AnimatedVisibility(busy != null) {
+            AnimatedVisibility(running == DataJobs.Job.Exporting || running == DataJobs.Job.Restoring) {
                 Column {
                     LinearWavyProgressIndicator(trackColor = MaterialTheme.colorScheme.surfaceContainerHighest, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp))
                     Text(
                         stringResource(
-                            if (busy == BackupBusy.Restoring) R.string.settings_backup_restoring else R.string.settings_backup_exporting,
+                            if (running == DataJobs.Job.Restoring) R.string.settings_backup_restoring else R.string.settings_backup_exporting,
                         ),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -137,14 +133,14 @@ fun SettingsBackupRoute(onBack: () -> Unit) {
             row("export") {
                 SettingsRow(
                     stringResource(R.string.settings_backup_export_title), icon = Icons.Rounded.UploadFile,
-                    subtitle = stringResource(R.string.settings_backup_export_body), enabled = busy == null, chevron = true,
+                    subtitle = stringResource(R.string.settings_backup_export_body), enabled = running == null, chevron = true,
                     onClick = { launchSafely { exportLauncher.launch(defaultFileName()) } },
                 )
             }
             row("import") {
                 SettingsRow(
                     stringResource(R.string.settings_backup_import_title), icon = Icons.Rounded.SettingsBackupRestore,
-                    subtitle = stringResource(R.string.settings_backup_import_body), enabled = busy == null, chevron = true,
+                    subtitle = stringResource(R.string.settings_backup_import_body), enabled = running == null, chevron = true,
                     onClick = { launchSafely { importLauncher.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) } },
                 )
             }
@@ -186,16 +182,7 @@ fun SettingsBackupRoute(onBack: () -> Unit) {
             onDismiss = { pendingRestore = null },
             onConfirm = {
                 pendingRestore = null
-                busy = BackupBusy.Restoring
-                scope.launch {
-                    val result = backup.restore(uri)
-                    if (result is BackupRestoreResult.Success) {
-                        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                        if (result.localeChanged) AppLocales.apply(settingsRepo.settings.first().appLocale)
-                    }
-                    busy = null
-                    show(restoreMessage(context, result))
-                }
+                jobs.restore(uri)
             },
         )
     }
@@ -222,6 +209,14 @@ private fun backupReminderLabel(interval: BackupReminderInterval): String = stri
 )
 
 private fun defaultFileName(): String = "sonora-backup-${LocalDate.now()}.json"
+
+private fun exportMessage(context: Context, r: BackupExportResult): String = context.getString(
+    when (r) {
+        BackupExportResult.Success -> R.string.backup_export_success
+        BackupExportResult.LibraryEmpty -> R.string.backup_error_library_empty
+        is BackupExportResult.WriteFailed -> R.string.backup_export_failed
+    },
+)
 
 private fun restoreMessage(context: Context, r: BackupRestoreResult): String = when (r) {
     is BackupRestoreResult.Success -> buildList {

@@ -56,6 +56,15 @@ object DuplicatePicker {
     fun bulkDefaultDeleteIds(groups: List<List<Song>>): Set<Long> =
         groups.flatMapTo(LinkedHashSet()) { defaultDeleteIds(it) }
 
+    /** For each copy in [deleteIds], the best copy of its group that stays; copies of a group that goes entirely are left out. */
+    fun keptCopies(groups: List<List<Song>>, deleteIds: Set<Long>): Map<Song, Song> = buildMap {
+        for (group in groups) {
+            val (deleted, staying) = group.partition { it.id in deleteIds }
+            val kept = recommendedKeep(staying) ?: continue
+            for (song in deleted) if (song !in this) put(song, kept)
+        }
+    }
+
     /**
      * True when [songId] is the only copy of its group not selected for deletion, so selecting it would
      * leave nothing kept. Bulk selection keeps at least one copy of every group.

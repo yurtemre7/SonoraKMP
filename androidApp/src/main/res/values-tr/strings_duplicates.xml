@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="duplicates_resolve_desc">Kopyaları karşılaştır ve yönet: %1$s</string>
-    <string name="duplicates_sheet_note">Her sürümü dinle ve hangilerinin silineceğini kendin seç. Silinen dosyalar 30 gün boyunca Son silinenler\'de kalır.</string>
+    <string name="duplicates_sheet_note">Her sürümü dinle ve hangilerinin silineceğini kendin seç. Silinen dosyalar 30 gün boyunca Son silinenler\'de kalır. Favoriler, listeler ve dinleme sayıları tuttuğun kopyaya geçer.</string>
     <string name="duplicates_best_quality">En iyi kalite</string>
     <string name="duplicates_select_lower_quality">Düşük kaliteyi seç</string>
     <string name="duplicates_not_duplicate">Kopya değil</string>
@@ -18,7 +18,7 @@
     <string name="duplicates_cancel">İptal</string>
     <string name="duplicates_delete_action">Sil (%1$d)</string>
     <string name="duplicates_select_candidates">Adayları seç</string>
-    <string name="duplicates_bulk_note">Düşük kaliteli kopyalar önceden seçili. Her şarkının en az bir kopyası tutulur.</string>
+    <string name="duplicates_bulk_note">Düşük kaliteli kopyalar önceden seçili. Her şarkının en az bir kopyası tutulur. Favoriler, listeler ve dinleme sayıları tuttuğun kopyaya geçer.</string>
     <string name="duplicates_clear_selection">Temizle</string>
     <string name="duplicates_kept_badge">Tutulacak</string>
     <string name="settings_duplicates_title">Yinelenen şarkıları bul</string>

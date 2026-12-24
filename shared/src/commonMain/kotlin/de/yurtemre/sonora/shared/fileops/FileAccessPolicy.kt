@@ -133,6 +133,9 @@ data class TagProblem(val kind: Kind, val detail: String? = null, val format: St
         /** The file fails an integrity check (an Ogg page CRC); rewriting it would hide the damage. */
         Damaged,
 
+        /** An M4A file whose sound would break: the tag library can't correct its 64-bit offsets. */
+        AudioAtRisk,
+
         /** The file changed between the copy and the write (another app wrote it); nothing was written. */
         ChangedWhileEditing,
     }

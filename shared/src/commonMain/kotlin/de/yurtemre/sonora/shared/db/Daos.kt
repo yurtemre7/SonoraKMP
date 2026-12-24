@@ -162,6 +162,10 @@ interface PlaylistDao {
     @Query("SELECT * FROM playlist_entries WHERE playlist_id = :playlistId ORDER BY position")
     suspend fun getEntries(playlistId: String): List<PlaylistEntryEntity>
 
+    /** The file each entry stands for, by song id: what links a song again that is not in the library now (D-49). */
+    @Query("SELECT DISTINCT song_id AS id, file_path FROM playlist_entries WHERE file_path IS NOT NULL")
+    suspend fun storedPaths(): List<SongPathRow>
+
     @Query("SELECT COALESCE(MAX(position), -1) FROM playlists")
     suspend fun maxPosition(): Int
 
@@ -694,6 +698,31 @@ interface RelinkDao {
 
     @Query("SELECT * FROM favorite_songs WHERE song_id > 0")
     suspend fun favoriteRows(): List<FavoriteSongEntity>
+
+    /** The entries of the song [oldId] in [playlists] become entries of [newId]. */
+    @Query(
+        "UPDATE playlist_entries SET song_id = :newId, file_path = :newPath WHERE song_id = :oldId AND playlist_id IN (:playlists)",
+    )
+    suspend fun movePlaylistEntries(oldId: Long, newId: Long, newPath: String, playlists: List<String>)
+
+    /** The playlists that hold [oldId] but not [newId]. */
+    @Query(
+        "SELECT DISTINCT playlist_id FROM playlist_entries WHERE song_id = :oldId AND playlist_id NOT IN " +
+            "(SELECT playlist_id FROM playlist_entries WHERE song_id = :newId)",
+    )
+    suspend fun playlistsToMove(oldId: Long, newId: Long): List<String>
+
+    @Query("SELECT id FROM liner_notes WHERE song_id = :songId")
+    suspend fun linerNoteIds(songId: Long): List<Long>
+
+    @Query("UPDATE liner_notes SET song_id = :songId, file_path = :path WHERE id IN (:ids)")
+    suspend fun assignLinerNotes(ids: List<Long>, songId: Long, path: String)
+
+    @Query("SELECT id FROM play_events WHERE song_id = :songId")
+    suspend fun playEventIds(songId: Long): List<Long>
+
+    @Query("UPDATE play_events SET song_id = :songId WHERE id IN (:ids)")
+    suspend fun assignPlayEvents(ids: List<Long>, songId: Long)
 
     @Query("SELECT * FROM song_stats WHERE song_id > 0")
     suspend fun statsRows(): List<SongStatsEntity>

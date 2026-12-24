@@ -160,7 +160,7 @@ class PlaylistRepositoryImpl(
     }
 
     override suspend fun upsertAll(playlists: List<Playlist>) = tx {
-        val paths = pathsOf(playlists.flatMap { it.songIds })
+        val paths = dao.storedPaths().associate { it.id to it.filePath } + pathsOf(playlists.flatMap { it.songIds })
         var pos = dao.maxPosition()
         for (p in playlists) {
             val existing: PlaylistEntity? = dao.getPlaylist(p.id)

@@ -2,6 +2,7 @@ package de.yurtemre.sonora.files
 
 import android.content.Context
 import android.media.MediaScannerConnection
+import android.util.Log
 import de.yurtemre.sonora.devicesync.DeviceSyncController
 import de.yurtemre.sonora.devicesync.DeviceSyncState
 import de.yurtemre.sonora.permissions.StorageAccess
@@ -20,6 +21,7 @@ import de.yurtemre.sonora.shared.fileops.TrashEntry
 import de.yurtemre.sonora.shared.fileops.TrashStore
 import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.shared.repo.api.LibraryRepository
+import de.yurtemre.sonora.shared.repo.impl.KeptCopyData
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -42,6 +44,16 @@ data class MoveProgress(val done: Int, val total: Int)
 /** The end of a move of [songs] songs. */
 data class MoveReport(val result: MoveResult, val songs: Int)
 
+/** Deleted copies, and what the copies that stay took over from them ([FileService.undoDuplicates]). */
+class DeletedDuplicates internal constructor(val result: DeleteResult, internal val moved: KeptCopyData.Moved?) {
+    /** What is in Recently deleted now. */
+    val entries: List<TrashEntry> = when (result) {
+        is DeleteResult.Done -> result.entries
+        is DeleteResult.Partial -> result.entries
+        is DeleteResult.Refused -> emptyList()
+    }
+}
+
 /**
  * The folder file actions on Android: rename, move, delete to the app trash (30 days, `files/trash`), restore. The rules
  * live in commonMain (`FileActions`); this class only supplies the file system, the guard state (access, the playing
@@ -55,6 +67,7 @@ class FileService(
     remapper: PathRemapper,
     private val trash: TrashStore,
     moveJournal: MoveJournal,
+    private val keptCopyData: KeptCopyData,
     private val scope: CoroutineScope,
 ) {
     private val fs = AndroidFileOps()
@@ -127,18 +140,44 @@ class FileService(
         index(settled.flatMap { it.oldToNew.keys + it.oldToNew.values })
     }
 
-    suspend fun delete(songs: List<Song>): DeleteResult = toTheEnd {
+    suspend fun delete(songs: List<Song>): DeleteResult = deleteDuplicates(songs, emptyMap()).result
+
+    /**
+     * Deletes [songs]; those in [keptCopies] are duplicates, and the copy that stays takes over their favorites, playlist
+     * places, ratings, notes and plays (D-140).
+     */
+    suspend fun deleteDuplicates(songs: List<Song>, keptCopies: Map<Song, Song>): DeletedDuplicates = toTheEnd {
         val result = withContext(Dispatchers.IO) {
             trash.purgeExpired()
             actions.delete(songs, guardState())
         }
-        val entries = when (result) {
-            is DeleteResult.Done -> result.entries
-            is DeleteResult.Partial -> result.entries
-            is DeleteResult.Refused -> emptyList()
+        val gone = DeletedDuplicates(result, null).entries.flatMap { e -> e.files.map { it.originalPath } }
+        if (gone.isEmpty()) return@toTheEnd DeletedDuplicates(result, null)
+        // Before the scan: it drops the deleted songs, and with them the ids their data is stored under.
+        val pairs = keptCopies.entries.associate { (song, kept) -> song.filePath to kept.filePath }.filterKeys { it in gone }
+        val moved = if (pairs.isEmpty()) null else try {
+            keptCopyData.moveToKept(pairs)
+        } catch (e: Exception) {
+            Log.w(TAG, "the kept copies did not get the data of the deleted ones", e)
+            null
         }
-        if (entries.isNotEmpty()) rescan(entries.flatMap { e -> e.files.map { it.originalPath } })
-        result
+        rescan(gone)
+        DeletedDuplicates(result, moved)
+    }
+
+    /** Brings [deleted] back with everything the kept copies took over. False when a file could not be restored. */
+    suspend fun undoDuplicates(deleted: DeletedDuplicates): Boolean = toTheEnd {
+        val results = withContext(Dispatchers.IO) { deleted.entries.map { actions.restore(it, guardState()) } }
+        val back = results.filterIsInstance<RestoreResult.Done>().flatMap { it.oldToNew.entries }.associate { it.toPair() }
+        if (back.isNotEmpty()) {
+            try {
+                deleted.moved?.let { keptCopyData.moveBack(it, back) }
+            } catch (e: Exception) {
+                Log.w(TAG, "the restored copies did not get their data back", e)
+            }
+            rescan(back.values)
+        }
+        results.all { it is RestoreResult.Done }
     }
 
     suspend fun restore(entry: TrashEntry): RestoreResult = toTheEnd {
@@ -197,6 +236,7 @@ class FileService(
     }
 
     private companion object {
+        const val TAG = "SonoraFiles"
         const val SCAN_TIMEOUT_MS = 5_000L
     }
 }

@@ -43,6 +43,9 @@ object Jaudiotagger {
 /** The tags of a file can't be read or written; [message] carries the reason, [cause] the original error. */
 class TagFormatException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
+/** Changing the tags of this M4A file would break its sound (see [Mp4Layout]); nothing was changed. */
+class Mp4LongOffsetsException : Exception("64-bit chunk offsets in front of the audio")
+
 /**
  * Reads and writes the editable tag fields (D-121). Works on a private [File] whose name ends in the container's
  * [AudioContainer.taggerExt] (callers copy the audio there first): jaudiotagger for every container it supports, our own
@@ -55,10 +58,12 @@ object TagWriter {
 
     /**
      * The file's own tags as an editable form (what is really stored, not what the library row happens to hold).
-     * [fallbackTitle] is used when the file has no title tag. Throws [TagFormatException] when it can't be read.
+     * [fallbackTitle] is used when the file has no title tag. Throws [TagFormatException] when it can't be read, and
+     * [Mp4LongOffsetsException] when it must not be edited.
      */
     fun read(file: File, container: AudioContainer, fallbackTitle: String): TagEdit {
         requireEditable(container)
+        requireSafeLayout(file, container)
         return try {
             if (container == AudioContainer.OggOpus) readOpus(file, fallbackTitle) else readJaudiotagger(file, fallbackTitle)
         } catch (e: TagFormatException) {
@@ -76,6 +81,7 @@ object TagWriter {
      */
     fun write(file: File, container: AudioContainer, edit: TagEdit, baseline: TagEdit, cover: ByteArray? = null) {
         requireEditable(container)
+        requireSafeLayout(file, container)
         val mime = cover?.let { imageMime(it) ?: throw IllegalArgumentException("cover is neither JPEG nor PNG") }
         try {
             if (container == AudioContainer.OggOpus) writeOpus(file, edit, baseline, cover, mime) else writeJaudiotagger(file, edit, baseline, cover, mime)
@@ -95,6 +101,10 @@ object TagWriter {
 
     private fun requireEditable(container: AudioContainer) {
         if (!container.editable) throw TagFormatException("format ${container.label} can't be edited")
+    }
+
+    private fun requireSafeLayout(file: File, container: AudioContainer) {
+        if (container == AudioContainer.Mp4 && Mp4Layout.editBreaksAudio(file)) throw Mp4LongOffsetsException()
     }
 
     private fun describe(t: Throwable): String = "${t.javaClass.simpleName}: ${t.message.orEmpty()}"

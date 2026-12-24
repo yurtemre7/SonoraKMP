@@ -43,8 +43,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LifecycleStartEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.yurtemre.sonora.R
 import de.yurtemre.sonora.permissions.MediaPermissions
+import de.yurtemre.sonora.platform.AppWiper
+import de.yurtemre.sonora.platform.DataJobs
 import de.yurtemre.sonora.shared.repo.api.LibraryRepository
 import de.yurtemre.sonora.shared.settings.SettingsRepository
 import de.yurtemre.sonora.ui.screens.onboarding.OnboardingScreen
@@ -69,6 +73,7 @@ private const val TIMEOUT_MS = 30_000L
 fun GateHost(content: @Composable () -> Unit) {
     val settingsRepository: SettingsRepository = koinInject()
     val libraryRepository: LibraryRepository = koinInject()
+    val jobs: DataJobs = koinInject()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
@@ -79,6 +84,8 @@ fun GateHost(content: @Composable () -> Unit) {
     LaunchedEffect(attempt) {
         state = GateState.Loading
         slow = false
+        // Delete all data may still be running when the phone was turned: what it leaves decides where to go.
+        jobs.running.first { it != DataJobs.Job.Wiping }
         val slowJob = launch { delay(SLOW_MS); slow = true }
         val settings = withTimeoutOrNull(TIMEOUT_MS) {
             runCatching { settingsRepository.settings.first() }.getOrNull()
@@ -90,6 +97,17 @@ fun GateHost(content: @Composable () -> Unit) {
             !MediaPermissions.hasAudio(context) -> GateState.Permission
             else -> GateState.Ready
         }
+    }
+
+    // Everything was deleted, wherever the user is by now: start over with the setup, once the app is in front (D-140).
+    val activity = LocalActivity.current
+    val wipeEnd by jobs.wipeEnd.collectAsStateWithLifecycle()
+    LifecycleStartEffect(wipeEnd) {
+        if (wipeEnd == DataJobs.WipeEnd.Done && activity != null) {
+            jobs.wipeEndShown(DataJobs.WipeEnd.Done)
+            AppWiper.restart(activity)
+        }
+        onStopOrDispose { }
     }
 
     when (state) {

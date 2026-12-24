@@ -13,6 +13,7 @@
     <string name="tag_problem_io">ファイルにアクセスできませんでした: %1$s</string>
     <string name="tag_problem_unreadable">このファイルのタグを読み取れないため、安全に編集できません: %1$s</string>
     <string name="tag_problem_damaged">このファイルは破損しているため（一部がチェックサムと一致しません）、SonoraKMP は変更しません。</string>
+    <string name="tag_problem_audio_at_risk">このM4Aファイルはタグを変更すると音声が壊れるため、SonoraKMP は変更しません。</string>
     <string name="tag_problem_changed">編集中にファイルが変更されたため、何も書き込まれませんでした。もう一度お試しください。</string>
     <string name="tag_problem_virtual">このトラックは CUE シートのもので、別のファイルの一部のため、ここではタグを編集できません。</string>
     <string name="file_access_allow_all">すべてのファイルへのアクセスを許可</string>
@@ -87,6 +88,9 @@
     </plurals>
     <plurals name="batch_tag_skip_virtual">
         <item quantity="other">%1$d 件の CUE トラックは単独で編集できません</item>
+    </plurals>
+    <plurals name="batch_tag_skip_audio_at_risk">
+        <item quantity="other">%1$d曲は編集できません：タグを変更すると音声が壊れます</item>
     </plurals>
     <plurals name="batch_tag_skip_repair">
         <item quantity="other">%1$d 曲に未完了の修復があります（設定 › 整理とファイル）</item>
