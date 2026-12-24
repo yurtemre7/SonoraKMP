@@ -17,6 +17,7 @@ import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.InstallMobile
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material3.Icon
@@ -34,35 +35,64 @@ import de.yurtemre.sonora.R
 import de.yurtemre.sonora.ui.screens.settings.SettingsScaffold
 import de.yurtemre.sonora.ui.screens.settings.settingsHeader
 
-/** One card per permission actually declared in the manifest (SET-05). */
-private data class PrivacyCard(val key: String, val icon: ImageVector, val title: Int, val body: Int)
+/** One card per use of the permissions in the manifest (SET-05); `PermissionCardsTest` keeps [permissions] complete. */
+internal data class PrivacyCard(val key: String, val icon: ImageVector, val title: Int, val body: Int, val permissions: Set<String>)
 
-private val PermissionCards = listOf(
-    // READ_MEDIA_AUDIO (READ_EXTERNAL_STORAGE ≤ API 32)
-    PrivacyCard("audio", Icons.Rounded.LibraryMusic, R.string.settings_perm_audio_title, R.string.settings_perm_audio_body),
-    // MANAGE_EXTERNAL_STORAGE (Android 11+), WRITE_EXTERNAL_STORAGE (API 24-29): rename and delete in Folders, only on request
-    PrivacyCard("files", Icons.Rounded.FolderOpen, R.string.settings_perm_files_title, R.string.settings_perm_files_body),
-    // POST_NOTIFICATIONS, FOREGROUND_SERVICE(_MEDIA_PLAYBACK)
+internal val PermissionCards = listOf(
     PrivacyCard(
-        "notifications", Icons.Rounded.NotificationsActive,
-        R.string.settings_perm_notifications_title, R.string.settings_perm_notifications_body,
+        "audio", Icons.Rounded.LibraryMusic, R.string.settings_perm_audio_title, R.string.settings_perm_audio_body,
+        setOf("READ_MEDIA_AUDIO", "READ_EXTERNAL_STORAGE"),
     ),
-    // BLUETOOTH_CONNECT (API 31+): only when the user taps Show Bluetooth details
-    PrivacyCard("bluetooth", Icons.Rounded.BluetoothAudio, R.string.settings_perm_bluetooth_title, R.string.settings_perm_bluetooth_body),
-    // WAKE_LOCK
-    PrivacyCard("wake", Icons.Rounded.BatteryChargingFull, R.string.settings_perm_wake_title, R.string.settings_perm_wake_body),
-    // INTERNET, ACCESS_NETWORK_STATE
-    PrivacyCard("internet", Icons.Rounded.Public, R.string.settings_perm_internet_title, R.string.settings_perm_internet_body),
-    // FOREGROUND_SERVICE_DATA_SYNC, ACCESS_WIFI_STATE, CHANGE_WIFI_MULTICAST_STATE, ACCESS_LOCAL_NETWORK (device sync, DSYNC-02/13)
-    PrivacyCard("device_sync", Icons.Rounded.Devices, R.string.settings_perm_devicesync_title, R.string.settings_perm_devicesync_body),
-    // ACCESS_LOCAL_NETWORK, ACCESS_WIFI_STATE, CHANGE_WIFI_MULTICAST_STATE, FOREGROUND_SERVICE_MEDIA_PLAYBACK (Jam)
-    PrivacyCard("jam", Icons.Rounded.Devices, R.string.settings_perm_jam_title, R.string.settings_perm_jam_body),
-    // REQUEST_IGNORE_BATTERY_OPTIMIZATIONS (optional, only when requested from Keep playback alive)
-    PrivacyCard("battery", Icons.Rounded.BatterySaver, R.string.settings_perm_battery_title, R.string.settings_perm_battery_body),
-    // USE_EXACT_ALARM (SCHEDULE_EXACT_ALARM on Android 12), RECEIVE_BOOT_COMPLETED, USE_FULL_SCREEN_INTENT (wake-up alarm)
-    PrivacyCard("alarm", Icons.Rounded.Alarm, R.string.settings_perm_alarm_title, R.string.settings_perm_alarm_body),
-    // REQUEST_INSTALL_PACKAGES
-    PrivacyCard("install", Icons.Rounded.InstallMobile, R.string.settings_perm_install_title, R.string.settings_perm_install_body),
+    // Android 11+ / API 24-29: file actions, tags, saved lyrics and covers, only on request
+    PrivacyCard(
+        "files", Icons.Rounded.FolderOpen, R.string.settings_perm_files_title, R.string.settings_perm_files_body,
+        setOf("MANAGE_EXTERNAL_STORAGE", "WRITE_EXTERNAL_STORAGE"),
+    ),
+    PrivacyCard(
+        "notifications", Icons.Rounded.NotificationsActive, R.string.settings_perm_notifications_title, R.string.settings_perm_notifications_body,
+        setOf("POST_NOTIFICATIONS", "FOREGROUND_SERVICE", "FOREGROUND_SERVICE_MEDIA_PLAYBACK"),
+    ),
+    // API 31+: only when the user taps Show Bluetooth details
+    PrivacyCard(
+        "bluetooth", Icons.Rounded.BluetoothAudio, R.string.settings_perm_bluetooth_title, R.string.settings_perm_bluetooth_body,
+        setOf("BLUETOOTH_CONNECT"),
+    ),
+    PrivacyCard(
+        "wake", Icons.Rounded.BatteryChargingFull, R.string.settings_perm_wake_title, R.string.settings_perm_wake_body,
+        setOf("WAKE_LOCK"),
+    ),
+    PrivacyCard(
+        "internet", Icons.Rounded.Public, R.string.settings_perm_internet_title, R.string.settings_perm_internet_body,
+        setOf("INTERNET", "ACCESS_NETWORK_STATE"),
+    ),
+    // DSYNC-02/13
+    PrivacyCard(
+        "device_sync", Icons.Rounded.Devices, R.string.settings_perm_devicesync_title, R.string.settings_perm_devicesync_body,
+        setOf("FOREGROUND_SERVICE_DATA_SYNC", "ACCESS_WIFI_STATE", "CHANGE_WIFI_MULTICAST_STATE", "ACCESS_LOCAL_NETWORK"),
+    ),
+    PrivacyCard(
+        "jam", Icons.Rounded.Devices, R.string.settings_perm_jam_title, R.string.settings_perm_jam_body,
+        setOf("ACCESS_LOCAL_NETWORK", "ACCESS_WIFI_STATE", "CHANGE_WIFI_MULTICAST_STATE", "FOREGROUND_SERVICE_MEDIA_PLAYBACK"),
+    ),
+    // QR join for Jam and Device sync, only while the scanner is open
+    PrivacyCard(
+        "camera", Icons.Rounded.PhotoCamera, R.string.settings_perm_camera_title, R.string.settings_perm_camera_body,
+        setOf("CAMERA"),
+    ),
+    // Optional, only when requested from Keep playback alive
+    PrivacyCard(
+        "battery", Icons.Rounded.BatterySaver, R.string.settings_perm_battery_title, R.string.settings_perm_battery_body,
+        setOf("REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"),
+    ),
+    // Wake-up alarm; SCHEDULE_EXACT_ALARM is for Android 12
+    PrivacyCard(
+        "alarm", Icons.Rounded.Alarm, R.string.settings_perm_alarm_title, R.string.settings_perm_alarm_body,
+        setOf("USE_EXACT_ALARM", "SCHEDULE_EXACT_ALARM", "RECEIVE_BOOT_COMPLETED", "USE_FULL_SCREEN_INTENT"),
+    ),
+    PrivacyCard(
+        "install", Icons.Rounded.InstallMobile, R.string.settings_perm_install_title, R.string.settings_perm_install_body,
+        setOf("REQUEST_INSTALL_PACKAGES"),
+    ),
 )
 
 @Composable

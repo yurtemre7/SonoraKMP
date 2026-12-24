@@ -28,7 +28,7 @@
     <string name="jam_join">Jam に参加</string>
     <string name="jam_join_body">同じ Wi-Fi の Jam に合わせて再生します</string>
     <string name="jam_open">Jam を開く</string>
-    <string name="jam_how_it_works">曲はそれぞれのスマホのライブラリから再生されるため、ストリーミングもインターネット接続も不要です。最大 8 台まで参加できます。</string>
+    <string name="jam_how_it_works">曲はそれぞれのスマホのライブラリから再生されるため、インターネット接続は不要です。ホストが許可すると、ゲストは持っていない曲をWi-Fi経由で取得できます。最大 8 台まで参加できます。</string>
     <string name="settings_jam_warm_discovery">近くのデバイスをバックグラウンドで探す</string>
     <string name="settings_jam_warm_discovery_subtitle">SonoraKMPを開いている間、Wi-Fi上のJamとデバイス同期の送信側を探しておくので、Jamやデバイス同期を開いた瞬間に一覧が表示されます。探すことと、以前同期した端末が応答するかの確認だけを行い、何も送信せず、自動で承認することもありません。バッテリーを少し消費します。ローカルネットワークへのアクセス許可が必要です（この設定が許可を求めることはありません）。</string>
     <string name="settings_perm_jam_title">Jam とローカルネットワーク</string>

@@ -24,6 +24,8 @@ All notable changes to SonoraKMP. Generated from Conventional Commits.
 
 ### Fixes
 
+- **playback:** Other apps on your phone can no longer put their own songs or web addresses into the player. Play, pause, seek and skip still work from everywhere
+- **settings:** *Privacy and permissions* and the liner notes now say exactly what leaves your phone: notes are part of backups and Device sync, and online features send song, artist and album names once you turn them on. The camera has its own entry, and Jam explains that a host can let guests fetch missing songs
 - **library:** Favorites, ratings, play counts, notes, cue points, playlists and the listening diary stay with their song when Android gives songs new numbers; before, two songs could end up as one. The queue stays on its songs too
 - **library:** Moving many songs goes on when you turn the phone or leave the screen, and Folders shows how far it is. If Android closes the app midway, the songs already moved keep their favorites, playlists and play counts, and Folders tells you how many were moved
 - **devicesync:** Receiving a single song no longer replaces a whole album that is one file with a CUE sheet

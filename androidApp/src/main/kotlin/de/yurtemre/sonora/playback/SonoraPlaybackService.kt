@@ -21,6 +21,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
 import de.yurtemre.sonora.ui.format.withAppLocale
 import androidx.annotation.OptIn
+import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
@@ -443,7 +444,7 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
             session?.let(::addSession)
             scope.launch { quickStart(start, intent, startId) }
         }
-        return super.onStartCommand(intent, flags, startId)
+        return super.onStartCommand(if (isAllowedStart(intent)) intent else Intent(), flags, startId)
     }
 
     /**
@@ -562,15 +563,13 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
     private fun refreshExternalCommands() {
         val s = session ?: return
         s.connectedControllers.filter(::isExternal).forEach { c ->
-            s.setAvailableCommands(c, sessionCommandsFor(c), externalPlayerCommands(MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS, mirroring))
+            s.setAvailableCommands(c, sessionCommandsFor(c), externalPlayerCommands(controllerPlayerCommands(c.isTrusted), mirroring))
         }
     }
 
     private fun sessionCommandsFor(controller: MediaSession.ControllerInfo): SessionCommands {
-        // Own app, system UI (notification and lock screen buttons) and Auto; other apps get playback commands only.
-        val trusted = controller.packageName == packageName || controller.isTrusted
         val cmds = MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon()
-        if (trusted) C.ALL.forEach { cmds.add(C.command(it)) } // untrusted apps keep the default playback commands only
+        if (controller.isTrusted) C.ALL.forEach { cmds.add(C.command(it)) } // see controllerPlayerCommands for who that is
         return cmds.build()
     }
 
@@ -578,13 +577,22 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
 
     private val callback = object : MediaLibrarySession.Callback {
         override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
-            val builder = MediaSession.ConnectionResult.AcceptedResultBuilder(session)
+            val commands = controllerPlayerCommands(controller.isTrusted)
+            return MediaSession.ConnectionResult.AcceptedResultBuilder(session, controller)
                 .setAvailableSessionCommands(sessionCommandsFor(controller))
-            if (mirroring && isExternal(controller)) {
-                builder.setAvailablePlayerCommands(externalPlayerCommands(MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS, true))
-            }
-            return builder.build()
+                .setAvailablePlayerCommands(externalPlayerCommands(commands, mirroring && isExternal(controller)))
+                .build()
         }
+
+        /**
+         * No controller brings its own songs, trusted or not: the app sends library ids ([C.SET_QUEUE]), and Media3
+         * would load any address it is given, from the internet or from storage (D-138).
+         */
+        override fun onAddMediaItems(
+            mediaSession: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            mediaItems: List<MediaItem>,
+        ): ListenableFuture<List<MediaItem>> = Futures.immediateFailedFuture(UnsupportedOperationException("library songs only"))
 
         override fun onPlayerCommandRequest(session: MediaSession, controller: MediaSession.ControllerInfo, playerCommand: Int): Int =
             when (jamExternalCommand(playerCommand, mirroring, isExternal(controller))) {
