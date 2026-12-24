@@ -280,6 +280,23 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
                 recorder.onPrevious(); queue.skipPrevious(positionMs)
             }
         }
+        player.modeCommands = object : PlayModeCommands {
+            override fun setShuffle(enabled: Boolean) {
+                val s = queue.latestState
+                if (!mirroring && enabled != s.isShuffled) toggleShuffle(s)
+            }
+            override fun setRepeat(mode: Int) {
+                if (mirroring) return
+                setRepeat(
+                    when (mode) {
+                        Player.REPEAT_MODE_ALL -> RepeatMode.All
+                        Player.REPEAT_MODE_ONE -> RepeatMode.One
+                        else -> RepeatMode.Off
+                    },
+                    remember = true,
+                )
+            }
+        }
         persistence = PlaybackPersistence(
             stateStore, scope, snapshot = ::snapshot, positionMs = { exo.currentPosition },
             restoreEnabled = { settingsRepo.settings.first().restoreLastPlayedSong },
@@ -297,7 +314,10 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
             active = { !mirroring },
         )
         fader = TransitionFader(exo, player.volumes, scope)
-        abLoop = AbLoopController(exo, currentSongId = { queue.state.value.currentEntry?.songId }, onChanged = ::publishExtras)
+        abLoop = AbLoopController(exo, currentSongId = { queue.state.value.currentEntry?.songId }, onChanged = {
+            publishExtras()
+            crossfade.onConditionsChanged()
+        })
         // Output profiles overlay the global settings; effects and crossfeed follow the overlaid flow.
         outputs = OutputProfileController(
             this, settingsRepo.settings, outputRepo, scope,
@@ -336,6 +356,7 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
             conditions = {
                 CrossfadeConditions(
                     inJam = JamClipPolicy.jamActive || mirroring,
+                    sectionRepeats = abLoop.state?.isActive == true,
                     sleepTimerRemainingMs = when (val s = sleepTimer.uiState.value) {
                         is SleepTimerUiState.Countdown -> s.remainingMs
                         is SleepTimerUiState.FinishSong -> 0L
@@ -712,11 +733,8 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
             }
             C.SET_SHUFFLE -> if (a.getBoolean(C.ARG_ENABLED) != s.isShuffled) toggleShuffle(s)
             C.TOGGLE_SHUFFLE -> toggleShuffle(s)
-            C.CYCLE_REPEAT -> {
-                val next = s.cycleRepeat()
-                queue.applyEdit(next)
-                persist { setRepeatMode(next.repeat) }
-            }
+            C.CYCLE_REPEAT -> setRepeat(s.cycleRepeat().repeat, remember = true)
+            C.SET_REPEAT -> RepeatMode.entries.firstOrNull { it.name == a.getString(C.ARG_NAME) }?.let { setRepeat(it, remember = false) }
             C.SKIP_NEXT -> player.seekToNext()
             C.SKIP_PREVIOUS -> player.seekToPrevious()
             C.SET_VOLUME -> {
@@ -798,7 +816,12 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
         queue.applyEdit(ns)
     }
 
-    /** One EQ effect at a time: enabling one disables the others. */
+    /** [remember]: the user's choice, for the next start too. */
+    private fun setRepeat(mode: RepeatMode, remember: Boolean) {
+        queue.applyEdit(queue.latestState.copy(repeat = mode))
+        if (remember) persist { setRepeatMode(mode) }
+    }
+
     /**
      * PLAY-14 (player_mfx.dart:142-180): bass boost, warmth and lo-fi exclude each other but leave
      * custom EQ as is (precedence decides what is heard); enabling custom EQ turns the three off.
@@ -957,7 +980,7 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
             "Playback error ${error.errorCodeName} on song $songId (${consecutiveErrors} in a row, ${if (stop) "stopping" else "skipping"})",
             error,
         )
-        lastError = C.PlaybackErrorEvent((lastError?.id ?: 0L) + 1, songId, error.errorCode, stop)
+        lastError = C.PlaybackErrorEvent((lastError?.id ?: 0L) + 1, songId, error.errorCode, stop, inARow = consecutiveErrors)
         publishExtras()
         if (stop) {
             consecutiveErrors = 0

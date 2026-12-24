@@ -38,7 +38,8 @@ import kotlinx.coroutines.withContext
 /**
  * Bridges the shared [QueueState] with ExoPlayer's playlist through a sliding window (PLAY-02..08,
  * audit/playback §2.2): 10 behind / 30 ahead, append 20 when < 10 ahead, prepend 15 when < 5 behind,
- * never trimmed. Repeat-all loads the whole queue so ExoPlayer's REPEAT_MODE_ALL wraps gaplessly.
+ * never trimmed. Repeat-all loads the whole queue (up to [WHOLE_QUEUE_MAX] songs) so ExoPlayer's REPEAT_MODE_ALL wraps
+ * gaplessly.
  * All calls on the player's application thread.
  */
 @OptIn(UnstableApi::class)
@@ -139,13 +140,13 @@ class QueueController(
             editing = true
             if (items.isEmpty()) player.wrappedPlayer.clearMediaItems()
             else player.wrappedPlayer.setMediaItems(items, idx - start, startPositionMs)
-            player.wrappedPlayer.repeatMode = repeat.toPlayer()
+            applyModes()
             player.wrappedPlayer.prepare()
             editing = false
             applyReplayGain()
             onCurrentChanged?.invoke(_state.value)
             if (playWhenReady && items.isNotEmpty()) player.play()
-            if (repeat == RepeatMode.All) scope.launch { fillWholeQueue(t) } // not part of the returned job
+            if (_state.value.isLoadedWhole) scope.launch { fillWholeQueue(t) } // not part of the returned job
         }
     }
 
@@ -201,7 +202,7 @@ class QueueController(
             while (true) {
                 start = (idx - PREPEND).coerceAtLeast(0)
                 end = (idx + APPEND).coerceAtMost(newState.entries.size)
-                if (newState.repeat == RepeatMode.All) { start = 0; end = newState.entries.size }
+                if (newState.isLoadedWhole) { start = 0; end = newState.entries.size }
                 before = buildItems(newState, start, idx)
                 after = buildItems(newState, idx + 1, end)
                 if (t != token) return@launch
@@ -226,17 +227,30 @@ class QueueController(
             p.addMediaItems(after)
             val repeat = repeatOverride ?: newState.repeat
             repeatOverride = null
-            p.repeatMode = repeat.toPlayer()
-            editing = false
             windowStart = start; windowEnd = end
             _state.value = newState.renumberedSince(seen).copy(currentIndex = idx, repeat = repeat)
+            applyModes()
+            editing = false
             requested = null
             syncCurrentFromPlayer(slide = false) // a transition during the edit still updates item + gain
             // Repeat-all restored mid-build: the window built for another mode still has to grow to the whole queue.
-            if (repeat == RepeatMode.All && (windowStart > 0 || windowEnd < newState.entries.size)) {
+            if (_state.value.isLoadedWhole && (windowStart > 0 || windowEnd < newState.entries.size)) {
                 scope.launch { fillWholeQueue(t) }
             }
         }
+    }
+
+    /**
+     * Repeat-all goes round without a gap when ExoPlayer has every song. A huge queue stays a window instead: each change
+     * of the player's list goes through all of its songs, here and in Media3. It goes round in [onEnded] / [skipNext].
+     */
+    private val QueueState.isLoadedWhole: Boolean get() = repeat == RepeatMode.All && entries.size <= WHOLE_QUEUE_MAX
+
+    /** Repeat for ExoPlayer, and both modes for the controllers. With only a part of the queue it must not go round that part. */
+    private fun applyModes() {
+        val s = _state.value
+        player.wrappedPlayer.repeatMode = if (s.repeat == RepeatMode.All && !s.isLoadedWhole) Player.REPEAT_MODE_OFF else s.repeat.toPlayer()
+        player.publishModes(s.isShuffled, s.repeat.toPlayer())
     }
 
     /** Index in [s] of the entry the player is playing now, or null when that is unknown or not part of [s]. */
@@ -255,8 +269,8 @@ class QueueController(
         }
         if (_state.value.repeat == mode) return
         _state.value = _state.value.copy(repeat = mode)
-        player.wrappedPlayer.repeatMode = mode.toPlayer()
-        if (mode == RepeatMode.All && (windowStart > 0 || windowEnd < _state.value.entries.size)) {
+        applyModes()
+        if (_state.value.isLoadedWhole && (windowStart > 0 || windowEnd < _state.value.entries.size)) {
             val t = token
             scope.launch { fillWholeQueue(t) }
         }
@@ -549,6 +563,8 @@ class QueueController(
         }
 
         const val PREPEND = 10
+        /** The longest queue that repeat-all loads as a whole. */
+        const val WHOLE_QUEUE_MAX = 500
         const val APPEND = 30
         const val SLIDE_AHEAD = 10
         const val SLIDE_BEHIND = 5

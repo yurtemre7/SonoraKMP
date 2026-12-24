@@ -23,6 +23,8 @@ object SessionCommands {
     const val SET_SHUFFLE = P + "SET_SHUFFLE"
     const val TOGGLE_SHUFFLE = P + "TOGGLE_SHUFFLE"
     const val CYCLE_REPEAT = P + "CYCLE_REPEAT"
+    /** A repeat mode for the moment: not remembered as the user's choice (the alarm). */
+    const val SET_REPEAT = P + "SET_REPEAT"
     const val SKIP_NEXT = P + "SKIP_NEXT"
     const val SKIP_PREVIOUS = P + "SKIP_PREVIOUS"
     const val SET_VOLUME = P + "SET_VOLUME"
@@ -53,7 +55,7 @@ object SessionCommands {
 
     val ALL = listOf(
         SET_QUEUE, RESTORE_QUEUE, PLAY_NEXT, ADD_TO_QUEUE, REMOVE, MOVE, INSERT_AT, CLEAR_UPCOMING, SKIP_TO, SET_SHUFFLE, TOGGLE_SHUFFLE,
-        CYCLE_REPEAT, SKIP_NEXT, SKIP_PREVIOUS, SET_VOLUME, SET_ALARM_SOUND, SET_SPEED, SET_PITCH, SET_MFX_PRESET, SET_BASS_BOOST, SET_WARMTH,
+        CYCLE_REPEAT, SET_REPEAT, SKIP_NEXT, SKIP_PREVIOUS, SET_VOLUME, SET_ALARM_SOUND, SET_SPEED, SET_PITCH, SET_MFX_PRESET, SET_BASS_BOOST, SET_WARMTH,
         SET_LOFI, SET_CUSTOM_EQ, SET_EQ_BAND, APPLY_EQ_PRESET, RESET_EFFECTS, SLEEP_START, SLEEP_START_TRACKS, SLEEP_EXTEND,
         SLEEP_STOP, CLOSE_PLAYER, TOGGLE_FAVORITE, SET_MIRROR, END_MIRROR,
         SET_MIRROR_RATE, AB_LOOP_SET_A, AB_LOOP_SET_B, AB_LOOP_SET_RANGE, AB_LOOP_CLEAR,
@@ -104,6 +106,7 @@ object SessionCommands {
     private const val X_ERR_SONG = "x.err.song"
     private const val X_ERR_CODE = "x.err.code"
     private const val X_ERR_STOPPED = "x.err.stopped"
+    private const val X_ERR_IN_A_ROW = "x.err.inARow"
     private const val X_SYSTEM_PAUSE = "x.pause.system"
     private const val X_INTERRUPTED = "x.interrupted"
     private const val X_AB_SONG = "x.ab.song"
@@ -136,13 +139,15 @@ object SessionCommands {
     /**
      * One-shot playback error: [songId] failed ([errorCode] = Media3 `PlaybackException` code).
      * [stopped] = every item in the loaded window failed, so playback stopped instead of skipping.
+     * [inARow] = how many items failed since something last played, this one included.
      */
-    data class PlaybackErrorEvent(val id: Long, val songId: Long?, val errorCode: Int, val stopped: Boolean)
+    data class PlaybackErrorEvent(val id: Long, val songId: Long?, val errorCode: Int, val stopped: Boolean, val inARow: Int = 1)
 
     fun toBundle(e: Extras): Bundle = Bundle().apply {
         e.playbackError?.let { err ->
             putLong(X_ERR_ID, err.id); err.songId?.let { putLong(X_ERR_SONG, it) }
             putInt(X_ERR_CODE, err.errorCode); putBoolean(X_ERR_STOPPED, err.stopped)
+            putInt(X_ERR_IN_A_ROW, err.inARow)
         }
         when (val s = e.sleep) {
             SleepTimerUiState.Inactive -> putInt(X_SLEEP_KIND, 0)
@@ -187,7 +192,7 @@ object SessionCommands {
         val eq = b.getIntArray(X_EQ_CENTERS)?.let { AudioEffects.EqInfo(it.toList(), b.getInt(X_EQ_MIN), b.getInt(X_EQ_MAX)) }
         val err = if (b.containsKey(X_ERR_ID)) PlaybackErrorEvent(
             b.getLong(X_ERR_ID), if (b.containsKey(X_ERR_SONG)) b.getLong(X_ERR_SONG) else null,
-            b.getInt(X_ERR_CODE), b.getBoolean(X_ERR_STOPPED),
+            b.getInt(X_ERR_CODE), b.getBoolean(X_ERR_STOPPED), b.getInt(X_ERR_IN_A_ROW, 1),
         ) else null
         val abLoop = if (b.containsKey(X_AB_SONG)) AbLoopState(
             songId = b.getLong(X_AB_SONG),

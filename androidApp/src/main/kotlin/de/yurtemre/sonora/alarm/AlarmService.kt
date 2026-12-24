@@ -75,6 +75,8 @@ class AlarmService : Service(), KoinComponent {
 
     /** The user's own volume, to put back once the fade-in (or the alarm) is over; null while no ramp is in progress. */
     private var restoreVolume: Double? = null
+    /** The repeat mode from before the alarm, whose music goes round; null while the user's own is on. */
+    private var restoreRepeat: RepeatMode? = null
     private var musicIssued = false
     /** The player plays as an alarm (phone's alarm volume) and must be set back to music. */
     private var alarmSound = false
@@ -98,6 +100,7 @@ class AlarmService : Service(), KoinComponent {
             runCatching { playback.pause() }
         }
         endAlarmSound()
+        endAlarmRepeat()
         restoreVolume?.let {
             restoreVolume = null
             runCatching { playback.setUserVolume(it.toFloat()) }
@@ -171,8 +174,11 @@ class AlarmService : Service(), KoinComponent {
         playback.setAlarmSound(true) // before the first note
         withTimeoutOrNull(CONNECT_TIMEOUT_MS) { playback.player.first { it.isConnected } }
         // The queue loops, so a short source keeps ringing until it is dismissed.
-        var guard = 0
-        while (playback.player.value.repeat != RepeatMode.All && guard++ < 2) playback.cycleRepeat()
+        val repeat = playback.player.value.repeat
+        if (repeat != RepeatMode.All) {
+            restoreRepeat = restoreRepeat ?: repeat
+            playback.setRepeatForNow(RepeatMode.All)
+        }
         playback.playSong(resolved.songs.first(), resolved.songs, resolved.playlistId)
         if (waitUntilHeard(resolved.songs.mapTo(HashSet()) { it.id })) {
             coroutineScope {
@@ -299,6 +305,7 @@ class AlarmService : Service(), KoinComponent {
                 delay(PAUSE_FADE_MS)
             }
             endAlarmSound()
+            endAlarmRepeat()
             restoreVolume?.let {
                 restoreVolume = null
                 playback.setUserVolume(it.toFloat())
@@ -314,6 +321,12 @@ class AlarmService : Service(), KoinComponent {
         if (!alarmSound) return
         alarmSound = false
         runCatching { playback.setAlarmSound(false) }
+    }
+
+    private fun endAlarmRepeat() {
+        val own = restoreRepeat ?: return
+        restoreRepeat = null
+        if (playback.player.value.repeat == RepeatMode.All) runCatching { playback.setRepeatForNow(own) } // else changed meanwhile
     }
 
     private fun acquireWakeLock() {

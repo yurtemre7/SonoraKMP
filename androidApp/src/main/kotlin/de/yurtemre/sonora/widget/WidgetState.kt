@@ -35,6 +35,14 @@ object WidgetStateStore {
             .apply()
     }
 
+    /** Nothing plays in a new process yet, whatever the last one left behind when it was killed. */
+    fun onProcessStart(context: Context) {
+        val last = load(context)
+        if (!last.playing) return
+        save(context, last.copy(playing = false))
+        WidgetRenderer.renderAsync(context)
+    }
+
     fun load(context: Context): WidgetState {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         return WidgetState(

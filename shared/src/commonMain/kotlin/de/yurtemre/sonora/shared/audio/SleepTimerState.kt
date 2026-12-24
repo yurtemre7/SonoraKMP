@@ -168,7 +168,7 @@ object SleepTimerReducer {
             val fraction = remaining.toDouble() / state.fadeOutSec
             effects += SleepTimerEffect.ApplyVolume((s.originalVolume * fraction).coerceIn(0.0, 1.0))
         }
-        effects += SleepTimerEffect.UpdateNotification(remaining, false, state.finishSong)
+        // No new notification: the one that is there counts down by itself.
         return SleepTimerTransition(s, effects)
     }
 

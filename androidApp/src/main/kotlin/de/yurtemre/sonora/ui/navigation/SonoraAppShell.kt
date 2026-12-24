@@ -13,11 +13,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.yurtemre.sonora.R
 import de.yurtemre.sonora.playback.api.PlaybackConnection
+import de.yurtemre.sonora.playback.api.PlaybackErrorUi
 import de.yurtemre.sonora.ui.components.MiniPlayer
 import de.yurtemre.sonora.ui.components.bottomSafePadding
 import de.yurtemre.sonora.ui.components.padAndConsume
@@ -133,6 +135,7 @@ import de.yurtemre.sonora.shared.library.LedgerKind
 import de.yurtemre.sonora.shared.repo.api.LibraryRepository
 import de.yurtemre.sonora.shortcuts.LaunchAction
 import de.yurtemre.sonora.ui.screens.home.HomeSearchRequest
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import de.yurtemre.sonora.ui.screens.stats.LedgerRoute
 
@@ -527,6 +530,13 @@ fun SonoraAppShell(
         de.yurtemre.sonora.ui.screens.jam.JamRecapHost()
         // A Jam guest's own playback asks first: leave the Jam, add to the Jam queue, or stay.
         val res = LocalResources.current
+        val errors by rememberUpdatedState(res)
+        androidx.compose.runtime.LaunchedEffect(playback) {
+            playback.playbackErrors.collectLatest { error ->
+                snackbar.currentSnackbarData?.dismiss()
+                snackbar.showSnackbar(playbackErrorText(errors, error), duration = SnackbarDuration.Short)
+            }
+        }
         JamOwnPlaybackDialog(onSentToJam = { sent ->
             val message = if (sent > 0) res.getQuantityString(R.plurals.jam_sent_songs_to_jam, sent, sent)
             else res.getString(R.string.jam_queue_full, MAX_JAM_QUEUE)
@@ -552,5 +562,14 @@ private fun RailContent(hasMini: Boolean, display: @Composable (Modifier) -> Uni
     Column(modifier.consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Start))) {
         display(Modifier.weight(1f).then(if (hasMini) Modifier.consumeWindowInsets(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)) else Modifier))
         if (hasMini) Box(Modifier.windowInsetsPadding(railContentBottom())) { mini() }
+    }
+}
+
+private fun playbackErrorText(res: android.content.res.Resources, error: PlaybackErrorUi): String {
+    val title = error.title ?: res.getString(R.string.playback_error_unknown_song)
+    return when {
+        !error.stopped -> res.getString(R.string.playback_error_skipped, title)
+        error.several -> res.getString(R.string.playback_error_stopped_several)
+        else -> res.getString(R.string.playback_error_stopped, title)
     }
 }

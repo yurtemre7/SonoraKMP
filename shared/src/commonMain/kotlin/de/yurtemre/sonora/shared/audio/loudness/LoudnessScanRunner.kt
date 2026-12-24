@@ -10,6 +10,9 @@ import kotlin.coroutines.coroutineContext
 /** One block of decoded audio: planar float channels in -1..1, of which the first [frames] samples are valid. */
 class PcmChunk(val channels: Array<FloatArray>, val frames: Int)
 
+/** The file cannot be read at the moment (its card is out, the phone has no decoder free): worth another try later. */
+class PcmUnavailableException(message: String, cause: Throwable? = null) : Exception(message, cause)
+
 /** Decoded audio of one file; blocking, so call it from an IO dispatcher. [close] releases the codec. */
 interface PcmStream : AutoCloseable {
     val sampleRate: Int
@@ -41,7 +44,8 @@ interface LoudnessStore {
  * Per song only the parts that are missing run: loudness for untagged songs never measured, analysis for songs never
  * analysed; a song with both missing is decoded once. Every song is written the moment it is finished (checkpoint), so
  * stopping at any point loses at most the song in flight. Failed files are stored as state 2 and are not retried until
- * the file changes.
+ * the file changes; one that is only out of reach ([PcmUnavailableException]) stays pending. A song that does not fit
+ * into what is left of the run waits for the next one; one too long for a whole run is judged by what was heard.
  */
 class LoudnessScanRunner(
     private val store: LoudnessStore,
@@ -72,19 +76,33 @@ class LoudnessScanRunner(
             for (song in batch) {
                 if (shouldStop()) return Outcome.Stopped
                 if (nowMs() - start >= budgetMs) return Outcome.BudgetUsed
+                val firstOfRun = attempted.isEmpty()
                 attempted += song.id
-                val done = scanOne(song, shouldStop) ?: return Outcome.Stopped
-                store.write(song, done.loudness, done.analysis)
-                onProgress(++scanned)
+                when (val done = scanOne(song, shouldStop, outOfTime = { nowMs() - start >= budgetMs }, firstOfRun)) {
+                    Attempt.Stopped -> return Outcome.Stopped
+                    Attempt.OutOfTime -> return Outcome.BudgetUsed
+                    Attempt.NotNow -> Unit
+                    is Scanned -> {
+                        store.write(song, done.loudness, done.analysis)
+                        onProgress(++scanned)
+                    }
+                }
             }
         }
     }
 
-    /** What one decode pass produced; a null part was not needed. */
-    private class Scanned(val loudness: R128Info?, val analysis: AnalysisInfo?)
+    private sealed interface Attempt {
+        data object Stopped : Attempt
+        data object OutOfTime : Attempt
+        /** The file or a decoder is out of reach: nothing is stored, a later run tries again. */
+        data object NotNow : Attempt
+    }
 
-    /** Null when stopped half-way; otherwise the results to store (failed decode = state 2). */
-    private suspend fun scanOne(song: Song, shouldStop: () -> Boolean): Scanned? {
+    /** What one decode pass produced; a null part was not needed. A failed decode is stored as state 2. */
+    private class Scanned(val loudness: R128Info?, val analysis: AnalysisInfo?) : Attempt
+
+    /** [firstOfRun]: it had the whole time, so another run would get no further. */
+    private suspend fun scanOne(song: Song, shouldStop: () -> Boolean, outOfTime: () -> Boolean, firstOfRun: Boolean): Attempt {
         val sig = R128Info.fileSig(song.fileSize, song.lastModifiedMs)
         val wantLoudness = song.needsLoudness()
         val wantAnalysis = song.analysis.state == AnalysisInfo.STATE_NEVER
@@ -93,7 +111,7 @@ class LoudnessScanRunner(
             decoder.open(song.filePath)
         } catch (t: Throwable) {
             coroutineContext.ensureActive()
-            return failed(wantLoudness, wantAnalysis, sig)
+            return if (t is PcmUnavailableException) Attempt.NotNow else failed(wantLoudness, wantAnalysis, sig)
         }
         try {
             // A rate or channel layout the DSP does not support fails that part only.
@@ -106,22 +124,31 @@ class LoudnessScanRunner(
             if (meter == null && analyzer == null) return failed(wantLoudness, wantAnalysis, sig)
             while (true) {
                 coroutineContext.ensureActive()
-                if (shouldStop()) return null
+                if (shouldStop()) return Attempt.Stopped
+                if (outOfTime()) {
+                    if (firstOfRun) break
+                    return Attempt.OutOfTime
+                }
                 val chunk: PcmChunk? = try {
                     stream.read()
                 } catch (t: Throwable) {
                     coroutineContext.ensureActive()
-                    return failed(wantLoudness, wantAnalysis, sig)
+                    return if (t is PcmUnavailableException) Attempt.NotNow else failed(wantLoudness, wantAnalysis, sig)
                 }
                 if (chunk == null) break
                 meter?.process(chunk.channels, chunk.frames)
                 analyzer?.process(chunk.channels, chunk.frames)
             }
+            val measured = meter?.result()
+            // Samples read in a format they are not in: whatever else was computed from them is as wrong.
+            if (measured != null && (measured.lufs > MAX_LUFS || measured.lufs.isNaN() || !measured.samplePeak.isFinite())) {
+                return failed(wantLoudness, wantAnalysis, sig)
+            }
             val loudness = when {
                 !wantLoudness -> null
-                meter == null -> R128Info(state = R128Info.STATE_FAILED, fileSig = sig)
+                measured == null -> R128Info(state = R128Info.STATE_FAILED, fileSig = sig)
                 else -> {
-                    val r = meter.result()
+                    val r = measured
                     // Silence or a file shorter than one block: a real result (nothing to level), never retried.
                     R128Info(
                         trackLufs = r.lufs.takeIf { it.isFinite() }, peak = r.samplePeak, blocks = r.gatedBlocks,
@@ -141,6 +168,11 @@ class LoudnessScanRunner(
         } finally {
             runCatching { stream.close() }
         }
+    }
+
+    private companion object {
+        /** Music at full scale all the time stays near 0 LUFS. */
+        const val MAX_LUFS = 5.0
     }
 
     private fun Song.needsLoudness(): Boolean =

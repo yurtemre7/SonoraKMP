@@ -24,7 +24,7 @@ import kotlinx.coroutines.launch
  * Facts about the moment of a transition that [CrossfadePolicy.decide] needs and the player cannot tell. [inJam]: this
  * phone hosts or has joined a Jam; a host that moved on early would leave every guest behind by the overlap.
  */
-data class CrossfadeConditions(val inJam: Boolean = false, val sleepTimerRemainingMs: Long? = null)
+data class CrossfadeConditions(val inJam: Boolean = false, val sleepTimerRemainingMs: Long? = null, val sectionRepeats: Boolean = false)
 
 /**
  * EXPERIMENTAL overlapping crossfade (docs/AUDIO_DESIGN.md section 2, D-86); off unless [configure] enables it.
@@ -124,6 +124,9 @@ class CrossfadeController(
         replan()
     }
 
+    /** Something [conditions] reports changed in the middle of a song: a plan may be allowed now, or not any more. */
+    fun onConditionsChanged() { if (!machine.isFading) replan() }
+
     fun release() {
         cancelPlan()
         primary.removeListener(primaryListener)
@@ -182,6 +185,7 @@ class CrossfadeController(
             repeatOne = primary.repeatMode == Player.REPEAT_MODE_ONE,
             inJam = c.inJam,
             sleepTimerRemainingMs = c.sleepTimerRemainingMs,
+            sectionRepeats = c.sectionRepeats,
         ).overlap
     }
 
@@ -263,8 +267,7 @@ class CrossfadeController(
         }
     }
 
-    private fun tailVolume(progress: Float): Float =
-        (minOf(volumes.userVolume, volumes.volumeCap) * volumes.fade * CrossfadePolicy.outGain(progress)).toFloat().coerceIn(0f, 1f)
+    private fun tailVolume(progress: Float): Float = volumes.tail(CrossfadePolicy.outGain(progress))
 
     private fun finishFade() {
         generation++ // the ramp job ends itself; stale messages of the old plan stay dead

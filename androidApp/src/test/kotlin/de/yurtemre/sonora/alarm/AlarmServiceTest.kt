@@ -182,6 +182,20 @@ class AlarmServiceTest {
         assertEquals(listOf("alarm on", "play", "pause", "alarm off"), playback.calls)
     }
 
+    /** P-19: the alarm's repeat-all stayed on for good. */
+    @Test fun theUsersRepeatModeComesBackAfterTheAlarm() {
+        playback.canPlay = true
+        playback.repeat(RepeatMode.Off)
+        ring()
+        waitFor("the music") { playback.asked }
+        assertEquals(RepeatMode.All, playback.player.value.repeat)
+        pass(seconds = 20)
+        service.withIntent(intent(AlarmService.ACTION_DISMISS)).startCommand(0, 2)
+        pass(seconds = 2)
+        assertEquals(RepeatMode.Off, playback.player.value.repeat)
+        assertEquals("the alarm must not press the repeat button, which is remembered", 0, playback.repeatPresses)
+    }
+
     private val shown get() = shadowOf(app.getSystemService(NotificationManager::class.java)).getNotification(AlarmNotifier.NOTIFICATION_ID)
 
     /** P-13: since Android 14 even an ongoing notification can be swiped away, and with it Dismiss. */
@@ -276,6 +290,11 @@ class AlarmServiceTest {
             PlayerUiState(isConnected = true, currentSong = old, currentEntryUid = 10, repeat = RepeatMode.All),
         )
         override val queue = MutableStateFlow(QueueUiState(items = listOf(QueueItemUi(10, old)), currentIndex = 0))
+
+        var repeatPresses = 0
+        fun repeat(mode: RepeatMode) = player.update { it.copy(repeat = mode) }
+        override fun cycleRepeat() { repeatPresses++; repeat(RepeatMode.entries[(player.value.repeat.ordinal + 1) % 3]) }
+        override fun setRepeatForNow(mode: RepeatMode) = repeat(mode)
 
         fun start() {
             since = android.os.SystemClock.uptimeMillis()

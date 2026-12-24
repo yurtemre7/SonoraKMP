@@ -112,6 +112,16 @@ class FadeTest {
         assertEquals(0.6f, exo.volume, 1e-6f)
     }
 
+    /** P-16: the end of the old song, on its own player, stayed loud while the sleep timer faded out. */
+    @Test fun theTailOfACrossfadeFollowsTheSleepTimerToo() {
+        player.volume = 0.5f
+        assertEquals(0.25f, player.volumes.tail(0.5f), 1e-6f)
+        player.volumes.sleepFade = 0.2
+        assertEquals(0.05f, player.volumes.tail(0.5f), 1e-6f)
+        player.volumes.volumeCap = 0.25
+        assertEquals(0.025f, player.volumes.tail(0.5f), 1e-6f)
+    }
+
     @Test fun volumeComposerSkipsRedundantPlayerVolumeWrites() {
         var writes = 0
         val spy = object : ForwardingPlayer(exo) {
