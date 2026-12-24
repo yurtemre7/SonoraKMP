@@ -7,5 +7,4 @@
     <string name="style_preview_use">Bu stili kullan</string>
     <string name="style_preview_current">Geçerli stil</string>
     <string name="style_preview_lyrics_on_cover">Kapak üzerinde şarkı sözleri</string>
-    <string name="style_preview_backdrop_off">Bu stilde kapak tüm ekranı kapladığı için arka plan ayarı geçerli olmaz.</string>
 </resources>

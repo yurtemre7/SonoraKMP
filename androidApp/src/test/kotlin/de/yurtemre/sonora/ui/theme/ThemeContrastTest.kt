@@ -46,7 +46,9 @@ class ThemeContrastTest {
             "GreeneryLight" to GreeneryLightScheme,
             "GreeneryDark" to GreeneryDarkScheme,
             "GreeneryAmoled" to GreeneryDarkScheme.withGreeneryAmoledSurfaces(),
-        )
+        ) + ThemeColorSourceUi.entries.mapNotNull { s -> s.named?.let { s.name to it } }.flatMap { (name, t) ->
+            listOf("${name}Light" to t.light, "${name}Dark" to t.dark, "${name}Amoled" to t.dark.withAmoledSurfaces())
+        }
         val worst = listOf(0xFF000000.toInt(), 0xFFFFFFFF.toInt())
         for ((name, cs) in schemes) {
             val scrim = cs.surface.toArgb() or 0xFF000000.toInt()

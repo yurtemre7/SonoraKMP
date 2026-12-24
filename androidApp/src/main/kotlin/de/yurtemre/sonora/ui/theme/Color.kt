@@ -35,7 +35,7 @@ object AmoledColors {
 }
 
 /** Color source setting (mirrors Flutter "Color source"). Shared storage name `afterglow` maps to [Sleeve]. */
-enum class ThemeColorSourceUi { Sleeve, Greenery, System, AlbumArt, Custom }
+enum class ThemeColorSourceUi { Sleeve, Greenery, Sakura, Lagoon, Ultraviolet, Cassette, Glacier, Merlot, Mono, System, AlbumArt, Custom }
 
 /** Theme mode setting. */
 enum class ThemeModeUi { System, Light, Dark }

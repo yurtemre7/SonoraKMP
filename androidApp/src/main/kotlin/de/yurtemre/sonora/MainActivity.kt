@@ -125,6 +125,13 @@ class MainActivity : AppCompatActivity() {
 internal fun ThemeColorSource.toUi() = when (this) {
     ThemeColorSource.Afterglow -> ThemeColorSourceUi.Sleeve
     ThemeColorSource.Greenery -> ThemeColorSourceUi.Greenery
+    ThemeColorSource.Sakura -> ThemeColorSourceUi.Sakura
+    ThemeColorSource.Lagoon -> ThemeColorSourceUi.Lagoon
+    ThemeColorSource.Ultraviolet -> ThemeColorSourceUi.Ultraviolet
+    ThemeColorSource.Cassette -> ThemeColorSourceUi.Cassette
+    ThemeColorSource.Glacier -> ThemeColorSourceUi.Glacier
+    ThemeColorSource.Merlot -> ThemeColorSourceUi.Merlot
+    ThemeColorSource.Mono -> ThemeColorSourceUi.Mono
     ThemeColorSource.System -> ThemeColorSourceUi.System
     ThemeColorSource.AlbumArt -> ThemeColorSourceUi.AlbumArt
     ThemeColorSource.Custom -> ThemeColorSourceUi.Custom

@@ -17,6 +17,7 @@ import de.yurtemre.sonora.shared.model.AppSettings
 import de.yurtemre.sonora.shared.model.NowPlayingStyle
 import de.yurtemre.sonora.shared.model.SeekbarStyle
 import de.yurtemre.sonora.shared.settings.SettingsRepository
+import de.yurtemre.sonora.ui.screens.nowplaying.ignoresBackdrop
 import de.yurtemre.sonora.ui.screens.settings.SegmentedRow
 import de.yurtemre.sonora.ui.screens.settings.SettingsScaffold
 import de.yurtemre.sonora.ui.screens.settings.SwitchRow
@@ -24,7 +25,7 @@ import de.yurtemre.sonora.ui.screens.settings.settingsGroup
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
-/** Now playing (UI-33): a live preview on top, then the look (style, background, title) and the controls it shows. */
+/** Now playing (UI-33): a live preview on top, then the look (style, background) and the controls it shows. */
 @Composable
 fun SettingsNowPlayingRoute(onBack: () -> Unit) {
     val repo: SettingsRepository = koinInject()
@@ -39,19 +40,17 @@ fun SettingsNowPlayingRoute(onBack: () -> Unit) {
     SettingsScaffold(stringResource(R.string.settings_section_now_playing), onBack) {
         item(key = "np_preview") {
             NowPlayingLivePreview(
-                settings.playerBackdrop, settings.nowPlayingStyle, settings.titleStyle, settings.showVisualizer, art,
-                settings.seekbarStyle, settings.nowPlayingActions,
+                settings.playerBackdrop, settings.nowPlayingStyle, settings.showVisualizer, settings.seekbarStyle,
+                onOpen = { origin -> preview = settings.nowPlayingStyle to origin },
             )
         }
         settingsGroup("np_look", { stringResource(R.string.settings_section_np_look) }) {
             row("np_style") {
                 PlayerStylePicker(settings.nowPlayingStyle, settings.playerBackdrop, art, onPreview = { style, origin -> preview = style to origin })
             }
-            row("np_backdrop") {
+            // Styles that fill the screen with the cover have no background to choose.
+            if (!settings.nowPlayingStyle.ignoresBackdrop) row("np_backdrop") {
                 BackdropPicker(settings.playerBackdrop, art, onSelect = { save { setPlayerBackdrop(it) } })
-            }
-            row("title_style") {
-                TitleStylePicker(settings.titleStyle, settings.playerBackdrop, art, onSelect = { save { setTitleStyle(it) } })
             }
         }
         settingsGroup("np_controls", { stringResource(R.string.settings_section_np_controls) }) {
@@ -84,7 +83,6 @@ fun SettingsNowPlayingRoute(onBack: () -> Unit) {
             origin = origin,
             saved = settings.nowPlayingStyle,
             savedBackdrop = settings.playerBackdrop,
-            titleStyle = settings.titleStyle,
             seekbarStyle = settings.seekbarStyle,
             showVisualizer = settings.showVisualizer,
             onDismiss = { preview = null },

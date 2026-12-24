@@ -7,5 +7,4 @@
     <string name="style_preview_use">Use this style</string>
     <string name="style_preview_current">Current style</string>
     <string name="style_preview_lyrics_on_cover">Lyrics on the cover</string>
-    <string name="style_preview_backdrop_off">This style fills the screen with the cover, so the background does not apply.</string>
 </resources>

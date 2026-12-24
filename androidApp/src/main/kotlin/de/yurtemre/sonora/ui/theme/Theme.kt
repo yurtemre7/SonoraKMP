@@ -115,8 +115,9 @@ fun SonoraTheme(
     }
 }
 
+/** The scheme of a colour source as the app would draw it (also used by the theme cards in Settings). */
 @Composable
-private fun rememberSchemeFor(
+internal fun rememberSchemeFor(
     source: ThemeColorSourceUi,
     dark: Boolean,
     amoled: Boolean,
@@ -130,6 +131,10 @@ private fun rememberSchemeFor(
     if (source == ThemeColorSourceUi.Greenery) {
         val s = if (dark) GreeneryDarkScheme else GreeneryLightScheme
         return if (amoled) s.withGreeneryAmoledSurfaces() else s
+    }
+    source.named?.let { theme ->
+        val s = if (dark) theme.dark else theme.light
+        return if (amoled) s.withAmoledSurfaces() else s
     }
     if (source == ThemeColorSourceUi.Sleeve || source == ThemeColorSourceUi.System || seed == null) {
         val s = if (dark) SleeveDarkScheme else SleeveLightScheme
@@ -152,6 +157,18 @@ private fun rememberSchemeFor(
     )
     val s = if (ContrastMath.passes(state.colorScheme)) state.colorScheme else medium.colorScheme
     return if (amoled) s.withAmoledSurfaces() else s
+}
+
+internal val ThemeColorSourceUi.named: NamedTheme? get() = when (this) {
+    ThemeColorSourceUi.Sakura -> SakuraTheme
+    ThemeColorSourceUi.Lagoon -> LagoonTheme
+    ThemeColorSourceUi.Ultraviolet -> UltravioletTheme
+    ThemeColorSourceUi.Cassette -> CassetteTheme
+    ThemeColorSourceUi.Glacier -> GlacierTheme
+    ThemeColorSourceUi.Merlot -> MerlotTheme
+    ThemeColorSourceUi.Mono -> MonoTheme
+    ThemeColorSourceUi.Sleeve, ThemeColorSourceUi.Greenery, ThemeColorSourceUi.System,
+    ThemeColorSourceUi.AlbumArt, ThemeColorSourceUi.Custom -> null
 }
 
 @Preview(name = "Sleeve light")

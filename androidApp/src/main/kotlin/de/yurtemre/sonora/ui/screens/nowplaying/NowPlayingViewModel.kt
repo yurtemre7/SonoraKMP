@@ -6,7 +6,6 @@ import de.yurtemre.sonora.playback.api.PlaybackConnection
 import de.yurtemre.sonora.playback.api.PlayerUiState
 import de.yurtemre.sonora.shared.model.NowPlayingStyle
 import de.yurtemre.sonora.shared.model.PlayerBackdrop
-import de.yurtemre.sonora.shared.model.TitleStyle
 import de.yurtemre.sonora.shared.repo.api.FavoritesRepository
 import de.yurtemre.sonora.shared.settings.SettingsRepository
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -47,8 +46,6 @@ class NowPlayingViewModel(
     val style: StateFlow<NowPlayingStyle> = settings.settings.map { it.nowPlayingStyle }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), NowPlayingStyle.Modern)
 
-    val titleStyle: StateFlow<TitleStyle> = settings.settings.map { it.titleStyle }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), TitleStyle.Hybrid)
 
     val backdrop: StateFlow<PlayerBackdrop> = settings.settings.map { it.playerBackdrop }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), PlayerBackdrop.Tint)

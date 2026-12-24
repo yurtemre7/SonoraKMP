@@ -23,6 +23,7 @@ import androidx.navigation3.runtime.NavKey
 import androidx.test.core.app.ApplicationProvider
 import de.yurtemre.sonora.R
 import de.yurtemre.sonora.shared.model.CrossfeedStrength
+import de.yurtemre.sonora.shared.model.NowPlayingStyle
 import de.yurtemre.sonora.shared.settings.SettingsRepository
 import de.yurtemre.sonora.testing.startTestKoin
 import de.yurtemre.sonora.testing.testSong
@@ -47,6 +48,7 @@ import de.yurtemre.sonora.ui.navigation.SettingsSound
 import de.yurtemre.sonora.ui.navigation.SettingsTimers
 import de.yurtemre.sonora.ui.navigation.SettingsUpdates
 import de.yurtemre.sonora.ui.navigation.Stats
+import de.yurtemre.sonora.ui.screens.nowplaying.ignoresBackdrop
 import de.yurtemre.sonora.ui.screens.settings.appearance.SettingsAppearanceRoute
 import de.yurtemre.sonora.ui.screens.settings.appearance.SettingsNowPlayingRoute
 import de.yurtemre.sonora.ui.screens.settings.general.SettingsGeneralRoute
@@ -136,6 +138,23 @@ class SettingsMapTest {
         compose.setContent { SonoraTheme { SettingsNowPlayingRoute({}) } }
         compose.mainClock.advanceTimeBy(500)
         assertShows(R.string.np_ctrl_seekbar_title, R.string.settings_visualizer, R.string.np_ctrl_actions_title)
+    }
+
+    @Test fun backgroundIsOfferedOnlyForStylesThatShowIt() {
+        compose.mainClock.autoAdvance = false
+        compose.setContent { SonoraTheme { SettingsNowPlayingRoute({}) } }
+        val settings = GlobalContext.get().get<SettingsRepository>()
+        NowPlayingStyle.entries.forEach { style ->
+            runBlocking { settings.setNowPlayingStyle(style) }
+            val expected = if (style.ignoresBackdrop) 0 else 1
+            fun rows() = compose.onAllNodesWithText(app.getString(R.string.settings_backdrop_title), useUnmergedTree = true).fetchSemanticsNodes().size
+            var tries = 0
+            while (rows() != expected && tries++ < 50) {
+                Thread.sleep(10)
+                compose.mainClock.advanceTimeBy(100)
+            }
+            assertEquals(style.name, expected, rows())
+        }
     }
 
     @Test fun general() {

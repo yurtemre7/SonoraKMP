@@ -7,5 +7,4 @@
     <string name="style_preview_use">このスタイルを使う</string>
     <string name="style_preview_current">現在のスタイル</string>
     <string name="style_preview_lyrics_on_cover">カバー上の歌詞</string>
-    <string name="style_preview_backdrop_off">このスタイルはカバーが画面全体に広がるため、背景の設定は反映されません。</string>
 </resources>

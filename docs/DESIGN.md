@@ -44,11 +44,19 @@ containers `#0B0D18` / `#11142A` / `#181C36` (navy-tinted, not neutral grey).
 ### Color sources (parity with the Flutter "Color source" setting)
 
 1. **Sleeve** (default): the hand-tuned roles above. Not generated.
-2. **System (Material You)** on Android 12+; hidden below API 31.
-3. **Album art**: seed from the current cover (AndroidX Palette, vibrant →
+2. **Named palettes**, hand-tuned like Sleeve, each with a light, dark and pitch black scheme (`NamedThemes.kt`, from
+   three accents, an ink and a surface): *Greenery* (botanical green), *Sakura* (cherry pink, leaf, dusk violet),
+   *Lagoon* (deep teal, coral, blue), *Ultraviolet* (violet, acid lime, magenta), *Cassette* (burnt orange, amber,
+   teal on tape grey), *Glacier* (ice blue, aurora mint, dusk), *Merlot* (wine red, brass, olive) and *Mono* (black
+   and white, one red).
+3. **System (Material You)** on Android 12+; hidden below API 31.
+4. **Album art**: seed from the current cover (AndroidX Palette, vibrant →
    dominant), scheme via MaterialKolor `PaletteStyle.TonalSpot`. Colour changes
    animate as a solid crossfade (450 ms, emphasized), never a gradient.
-4. **Custom accent**: user-picked seed from the swatch picker.
+5. **Custom accent**: user-picked seed from the swatch picker.
+
+The picker is a grid of cards, each drawn in the theme's own colours for the current brightness (`ThemePicker.kt`): 3 per
+row, 2 from 1.3x text size. Sources that follow something carry its icon.
 
 ### Contrast
 
@@ -122,14 +130,9 @@ The one bold element. Everything around it stays quiet.
   Now Playing.
 * Accessibility: the rotated text is decorative for TalkBack; the same title is
   exposed once as a heading.
-* **Title style** (Settings → Now playing, applies to Modern, Vinyl and
-  Minimalist; each option has a live preview): *Marquee* (a title that is too long
-  scrolls once to its end, then rests at the start; off with reduce motion or font
-  scale ≥ 1.3), *Fit* (type shrinks to fit, floor 28 sp), *Two columns* (a long title
-  wraps into a second column), *Spine + caption* (default: the Spine as before, and a
-  title that is cut also shows in full under the cover, decided before layout so the
-  cover is sized once) and *Classic* (a plain title under the artwork). Key
-  `title_style`, KMP only, not in backups.
+* **Long titles** (Modern, Vinyl, Minimalist): the Spine is the only title treatment. A title the Spine has to cut also
+  shows in full, under the cover (Minimalist: above the time), decided before layout so the cover is sized once. The
+  former *Title style* setting is gone; Gallery is the style with a plain title under the cover.
 * **Seek bar style and action buttons** (Settings → Now playing, both shown in the live preview): the seek bar
   is *Wavy* (default; waves while playing) or *Flat* (a straight line, nothing animated; key `seekbar_style`). The
   secondary buttons beside shuffle/repeat (Favorite, Sound effects, Audio output, Sleep timer) each have a switch and
@@ -160,14 +163,15 @@ The one bold element. Everything around it stays quiet.
    cover's dominant colour. One colour, no blur. The "Blurred backgrounds"
    setting keeps parity: API 31+ only, blur of the sleeve at 40% behind a flat
    88% surface overlay.
-   **Backdrops (revised).** The background is now one of six, chosen in Settings →
-   Appearance → Now Playing, each with a live preview that renders the real backdrop
+   **Backdrops (revised).** The background is one of five, chosen in Settings →
+   Now playing, each with a live preview that renders the real backdrop
    on the current cover: *Tint* (default, the flat tinted surface above), *Blur* (the
-   blurred sleeve above), *Poster* (the cover scaled up to fill, under a scrim),
-   *Mesh* (a bilinear blend of the cover's four corner colours), *Aurora* (soft
+   blurred sleeve above), *Mesh* (a bilinear blend of the cover's four corner colours), *Aurora* (soft
    moving glows in the corner colours; still with reduce motion) and *Duotone* (the
-   cover mapped onto two tones). Key `player_backdrop` (`tint`, `blur`, `poster`,
-   `mesh`, `aurora`, `duotone`), KMP only, per device, not in backups. Legacy mapping:
+   cover mapped onto two tones). Key `player_backdrop` (`tint`, `blur`,
+   `mesh`, `aurora`, `duotone`), KMP only, per device, not in backups. A stored `poster` (the
+   removed copy of the Poster style) reads as Blur. The setting shows only for styles that draw it (Modern, Vinyl,
+   Minimalist, Gallery); the others fill the screen with the cover. Legacy mapping:
    when nothing is stored, `blurred_backgrounds = true` reads as Blur and false as
    Tint; choosing a backdrop writes `blurred_backgrounds = !Tint` so backups still say
    whether an image backdrop is on. *Corner palette*: the average of a 15% square at
@@ -256,7 +260,7 @@ Listening ink, Music collection tertiary, Connections secondary, Your data prima
 and one line that shows the current value where there is one.
 
 - **App**: Appearance (light or dark, pitch black, colour theme, accent); Now playing (live preview, player style,
-  background, title style, seek bar, visualizer, action buttons); General (language, start page, Home layout, song row
+  background where the style shows it, seek bar, visualizer, action buttons); General (language, start page, Home layout, song row
   swipes, notification action).
 - **Listening**: Playback (between songs; queue; pick up where you left off, with remember position for long songs;
   background and other apps, with Keep playback alive: battery-optimisation status, the system exemption request and
@@ -289,7 +293,7 @@ not into the row.
 | Steps of a number, or options with their own mark | `ChipsRow`: all chips visible, wrapping |
 | A longer list of names | `ChoiceRow`: the value in a pill that opens a menu |
 | A range | `SliderRow`: slider with the live value and minus / plus buttons |
-| Something with a look | cards with a picture (player style, background, title style) |
+| Something with a look | cards with a picture (colour theme, player style, background) |
 | Another page | `SettingsRow` with a chevron |
 
 **When there is little room.** Connected buttons become chips as soon as one label would not fit on its line. A long

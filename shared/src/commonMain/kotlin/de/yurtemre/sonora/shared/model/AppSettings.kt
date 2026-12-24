@@ -18,7 +18,6 @@ data class AppSettings(
     val blurredBackgrounds: Boolean = false,
     val playerBackdrop: PlayerBackdrop = PlayerBackdrop.Tint,
     val nowPlayingStyle: NowPlayingStyle = NowPlayingStyle.Modern,
-    val titleStyle: TitleStyle = TitleStyle.Hybrid,
     val seekbarStyle: SeekbarStyle = SeekbarStyle.Wavy,
     /** Shown secondary Now Playing buttons in order (KMP-only key `np_actions`, per device, not in backups). */
     val nowPlayingActions: List<NowPlayingAction> = NowPlayingActions.default,
