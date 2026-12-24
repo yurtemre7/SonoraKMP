@@ -70,7 +70,8 @@ sealed interface ServerState {
  * sets the final [ServerState.Stopped].
  */
 class DeviceSyncServer(
-    private val manifestProvider: suspend () -> Manifest,
+    /** The manifest for the receiver that just paired (its HELLO). */
+    private val manifestProvider: suspend (Hello) -> Manifest,
     private val source: SyncFileSource,
     private val clock: () -> Long,
     private val pairingTimeoutMs: Int = PAIRING_TIMEOUT_MS,
@@ -174,7 +175,7 @@ class DeviceSyncServer(
             paired = true
             setState(ServerState.Paired(hello.deviceName))
             socket.soTimeout = requestTimeoutMs
-            val manifest = manifestProvider()
+            val manifest = manifestProvider(hello)
             if (manifest.mixtape != null) {
                 // D-102: a mixtape goes only to a receiver that said it understands one, and only when the file list is
                 // exactly the mixtape's tracks. An older receiver gets a clean error instead of a file list it would

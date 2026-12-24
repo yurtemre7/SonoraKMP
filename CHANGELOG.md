@@ -24,6 +24,9 @@ All notable changes to SonoraKMP. Generated from Conventional Commits.
 
 ### Fixes
 
+- **devicesync:** Receiving a single song no longer replaces a whole album that is one file with a CUE sheet
+- **devicesync:** *Remove songs that aren't on the other phone* now only lists songs the other phone really doesn't have. A second copy in another format, hidden songs and songs with file names that can't be sent no longer count as missing. The other phone needs this version too; until then nothing is offered for removal
+- **devicesync:** Play counts no longer grow when phones sync both ways or in a circle, or after music was moved. Counts that are already too high stay as they are
 - **library:** Genres, bitrates and sample rates are filled in for every song, so *Genres & decades*, genre search, genre playlists and the low bitrate check work. SonoraKMP reads them from your files in the background, once per file; a library you already scanned gets them the next time you open the app
 - **library:** The song analysis while charging really runs now: until now only *Analyse now* did anything. A large library continues run after run through the night, and very long files come last
 - **library:** The album lookup no longer takes another album of the same name for yours (such as Weezer's blue album for the green one): it now compares the song titles, *Strong match* needs them to agree, and matches already waiting in *Review matches* are checked again. Missing titles, *Track 01*, other spellings and titles in another script don't count against a match

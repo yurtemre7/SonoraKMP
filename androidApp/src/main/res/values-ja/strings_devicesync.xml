@@ -112,6 +112,7 @@
         <item quantity="other">相手の端末にない %1$d 曲を削除</item>
     </plurals>
     <string name="devicesync_extras_body">転送の後に「最近削除した項目」へ移動し、30日間保管します。Android が確認を求める場合があります。</string>
+    <string name="devicesync_extras_unknown">相手の端末にない曲も削除するには、先に相手の端末の SonoraKMP を更新してください。</string>
     <plurals name="devicesync_extras_more">
         <item quantity="other">…ほか %1$d 曲</item>
     </plurals>

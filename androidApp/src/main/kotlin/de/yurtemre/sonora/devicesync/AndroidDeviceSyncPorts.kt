@@ -53,12 +53,20 @@ class AndroidSenderSessionFactory(
 ) : SenderSessionFactory {
     override suspend fun start(deviceName: String): SenderSession {
         val (manifest, source) = builder.build(deviceName)
-        return startWith(manifest, source, deviceName)
+        return startWith(manifest, source, deviceName) { hello -> builder.forReceiver(manifest, hello.deviceId) }
     }
 
-    /** Starts the server for an already built [manifest] (a library sync or a mixtape offer) and advertises it. */
-    suspend fun startWith(manifest: Manifest, source: SyncFileSource, deviceName: String): SenderSession {
-        val server = DeviceSyncServer({ manifest }, source, clock::nowMs)
+    /**
+     * Starts the server for an already built [manifest] (a library sync or a mixtape offer) and advertises it.
+     * [forReceiver] adapts the manifest to the phone that paired.
+     */
+    suspend fun startWith(
+        manifest: Manifest,
+        source: SyncFileSource,
+        deviceName: String,
+        forReceiver: suspend (Hello) -> Manifest = { manifest },
+    ): SenderSession {
+        val server = DeviceSyncServer(forReceiver, source, clock::nowMs)
         var advertisement: AutoCloseable? = null
         val stopAll = {
             runCatching { advertisement?.close() }

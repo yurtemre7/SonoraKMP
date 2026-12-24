@@ -188,6 +188,7 @@ class DeviceSyncControllerTest {
         val relinks = mutableListOf<Map<Long, Long>>()
         override suspend fun deviceId() = "rx-device"
         override suspend fun exportBundle() = error("receiver never exports")
+        override suspend fun bundleFor(bundle: SyncBundle, receiverDeviceId: String) = error("receiver never exports")
         override suspend fun applyBundle(bundle: SyncBundle, senderDeviceId: String): DeviceSyncApplyResult {
             log += "apply"
             applyError?.let { throw it }
@@ -231,7 +232,8 @@ class DeviceSyncControllerTest {
     private fun audio(id: Int, path: String, size: Long, title: String = "T$id") =
         ManifestFile(id, path, size, 0, FileKind.Audio, AudioMeta(title, "Artist", "Album", 100_000))
 
-    private fun manifest(vararg files: ManifestFile) = Manifest(1, "tx-device", "Sender phone", bundle, files.toList())
+    private fun manifest(vararg files: ManifestFile) =
+        Manifest(1, "tx-device", "Sender phone", bundle, files.toList(), alsoHas = emptyList())
 
     private var serviceStarts = 0
     /** The controller state at each service start (the service reads it in onStartCommand). */
@@ -1300,4 +1302,28 @@ class DeviceSyncControllerTest {
     }
 
     private suspend fun awaitCancellationForever(): Nothing = kotlinx.coroutines.awaitCancellation()
+
+    @Test fun albumFileBehindACueTrackIsNeverReplacedOrRemoved() = runTest {
+        // Even if a CUE track (negative id) reached the plan: its path is the whole album file.
+        val m = manifest(audio(0, "A/03.mp3", 500, title = "Song"))
+        val replaced = ReceiverSong(-5, "A/Album.flac", "Song", "Artist", "Album", 100_000, 120, "flac")
+        val extra = ReceiverSong(-6, "A/Album.flac", "Other", "Artist", "Album", 100_000, 120, "flac")
+        val storage = FakeStorage(index = ReceiverIndex(mapOf("A/Album.flac" to 120L), listOf(replaced, extra)))
+        val library = FakeLibrary(
+            idsByPath = mapOf("/dest/A/03.mp3" to 9L),
+            songsById = mapOf(
+                -5L to LibrarySongInfo("/dest/A/Album.flac", "Song", "Artist", "Album"),
+                -6L to LibrarySongInfo("/dest/A/Album.flac", "Other", "Artist", "Album"),
+            ),
+        )
+        val deleter = FakeDeleter(needsConfirm = false)
+        val data = FakeData()
+        val c = controller({ FakeClient(m) }, storage, library, data, deleter)
+        c.startReceiving(); c.connect(target, "123123"); advanceUntilIdle()
+        val plan = assertNotNull(assertIs<DeviceSyncState.Planning>(c.state.value).plan)
+        assertTrue(c.startTransfer(plan.defaultSelection(), removeExtras = true)); advanceUntilIdle()
+        assertIs<DeviceSyncState.Finished>(c.state.value)
+        assertEquals(emptyList(), deleter.requested)
+        assertEquals(emptyList(), data.relinks)
+    }
 }

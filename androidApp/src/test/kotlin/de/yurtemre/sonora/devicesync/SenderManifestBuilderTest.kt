@@ -106,4 +106,20 @@ class SenderManifestBuilderTest {
         )
         assertEquals(listOf("a.b.lrc", "a.b.mp3"), plan.files.map { it.relPath })
     }
+
+    @Test fun alsoHasNamesEverythingThatIsNotOffered() {
+        val ok = song("/m/ok.mp3", title = "Ok")
+        val unsafe = song("/m/R.E.M./What?.mp3", title = "Unsafe")
+        val outside = song("/elsewhere/x.mp3", title = "Outside")
+        val album = song("/m/Album.flac", title = "Album")
+        val tracks = listOf(album.copy(id = -1, title = "One"), album.copy(id = -2, title = "Two"))
+        val songs = listOf(FileSong(ok), FileSong(unsafe), FileSong(outside), FileSong(album, tracks))
+        val plan = SenderManifestBuilder.plan("/m", songs.map { it.song }, songs.map { walked(it.song.filePath) })
+        assertEquals(listOf("Album.flac", "ok.mp3"), plan.files.map { it.relPath })
+        assertEquals("Album", plan.files[0].audio?.title) // the file's own tags, not one of its tracks
+        assertEquals(
+            listOf("Unsafe", "Outside", "One", "Two", "Hidden"),
+            SenderManifestBuilder.alsoHas(plan, songs, listOf(song("/m/h.mp3", title = "Hidden"))).map { it.title },
+        )
+    }
 }
