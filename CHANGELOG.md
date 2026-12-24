@@ -24,6 +24,11 @@ All notable changes to SonoraKMP. Generated from Conventional Commits.
 
 ### Fixes
 
+- **lyrics:** A broken time stamp in downloaded lyrics no longer closes the app or holds up *Fetch missing lyrics*
+- **lyrics:** Lyrics files, playlists and CUE sheets saved in older Japanese, Turkish or Western encodings are readable instead of garbled, and playlists written on a Mac find songs with ş, ü or é in their names
+- **library:** Looking up tags, albums or covers works again as soon as you are back online; before, one failed try blocked it for an hour
+- **stats:** *Year in review* and *On this day* count a song as played only when you heard at least 80 % of it, as Statistics does; skipped songs no longer end up among your top songs
+- **stats:** The listening diary keeps the last song when you close the app, counts the full time you listened, and no longer lists songs that never played
 - **playback:** Tapping a track of an album that is one file with a CUE sheet plays that track, not the first one
 - **playback:** A queue you sorted by hand keeps its order when you open the app again
 - **playback:** After you edit a title, artist or cover, the notification, lock screen and widget show it at once, and songs you moved still play when their turn comes in the queue

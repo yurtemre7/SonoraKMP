@@ -70,4 +70,14 @@ class LyricsParserTest {
         assertEquals(2, l.lines.size)
         assertTrue(l.lines.all { it.words.isEmpty() && it.text == "la la" })
     }
+
+    @Test fun numbersTooLongForATimeAreIgnored() {
+        val huge = "9".repeat(25)
+        val l = LyricsParser.parse("[offset:$huge]\n[$huge:00.00]lost\n[00:$huge]lost too\n[00:02.00]kept")!!
+        assertEquals(listOf(LyricLine(2000, "kept")), l.lines)
+        assertNull(LyricsParser.parse("[$huge:00.00] text"))
+        assertEquals(listOf("a b"), LyricsParser.parse("[00:01.00]<00:01.00>a <$huge:00>b")!!.lines.map { it.text })
+        // Fits a Long, but not once it is turned into milliseconds.
+        assertNull(LyricsParser.parse("[9000000000000000000:00.00] text"))
+    }
 }

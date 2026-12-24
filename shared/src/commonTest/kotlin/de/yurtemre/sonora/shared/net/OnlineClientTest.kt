@@ -254,4 +254,15 @@ class OnlineClientTest {
     @Test fun userAgentFormat() {
         assertEquals("SonoraKMP/0.9.0-beta.1 ( https://github.com/yurtemre7/SonoraKMP )", OnlineClient.userAgent("0.9.0-beta.1+12"))
     }
+
+    @Test fun aHostThatFailsDoesNotPauseItsNeighbour() = runTest {
+        val c = client(AppSettings(onlineFeaturesEnabled = true).let {
+            it.copy(onlineFeatureFlags = it.onlineFeatureFlags + (OnlineFeature.MetadataLookup to true) + (OnlineFeature.CoverArt to true))
+        })
+        repeat(5) { statuses += HttpStatusCode.ServiceUnavailable to noHeaders }
+        c.get(OnlineFeature.CoverArt, "https://coverartarchive.org/release/x")
+        assertNull(c.pausedUntilMs("musicbrainz.org"))
+        assertTrue(c.get(OnlineFeature.MetadataLookup, "https://musicbrainz.org/ws/2/release").isSuccess)
+        assertFailsWith<OnlineHostPausedException> { c.get(OnlineFeature.CoverArt, "https://coverartarchive.org/release/x") }
+    }
 }

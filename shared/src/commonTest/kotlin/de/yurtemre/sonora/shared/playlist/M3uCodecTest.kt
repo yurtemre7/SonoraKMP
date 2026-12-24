@@ -84,4 +84,10 @@ class M3uCodecTest {
         val text = M3uCodec.encode(lib.reversed(), root, root)
         assertEquals(listOf(2L, 1L), M3uCodec.match(M3uCodec.decodePaths(text), lib).map { it.id })
     }
+
+    @Test fun importMatchesNamesWrittenWithSeparateMarks() {
+        val lib = listOf(song(1, "$root/Müzik/Şarkı.mp3"), song(2, "$root/Cafe\u0301/Noe\u0308l.mp3"))
+        val got = M3uCodec.match(listOf("Mu\u0308zik/S\u0327arkı.mp3", "Café/Noël.mp3", "Noël.mp3"), lib)
+        assertEquals(listOf(1L, 2L, 2L), got.map { it.id })
+    }
 }

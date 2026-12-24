@@ -6,6 +6,7 @@ import android.os.Build
 import de.yurtemre.sonora.shared.lyrics.LyricsParser
 import de.yurtemre.sonora.shared.lyrics.LyricsQuality
 import de.yurtemre.sonora.shared.lyrics.SidecarNames
+import de.yurtemre.sonora.shared.text.decodeText
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.attribute.BasicFileAttributes
@@ -67,13 +68,13 @@ class LyricsFlagPass(
     }
 
     companion object {
-        fun readFileSidecar(ref: SidecarRef): String? = File(ref.path).takeIf { it.isFile }?.readText()
+        fun readFileSidecar(ref: SidecarRef): String? = File(ref.path).takeIf { it.isFile }?.readBytes()?.let(::decodeText)
 
         /** Reads a SAF-only sidecar through the [resolver] (asked for only then), else as a file. */
         fun reader(resolver: () -> ContentResolver): (SidecarRef) -> String? = { ref ->
             val uri = ref.uri
             if (uri == null) readFileSidecar(ref)
-            else resolver().openInputStream(uri)?.use { it.readBytes().decodeToString() }
+            else resolver().openInputStream(uri)?.use { decodeText(it.readBytes()) }
         }
     }
 }

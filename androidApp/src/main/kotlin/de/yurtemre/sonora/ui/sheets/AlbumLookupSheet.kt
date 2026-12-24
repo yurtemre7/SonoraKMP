@@ -190,6 +190,7 @@ fun AlbumLookupSheet(
     fun search() {
         stage = Stage.Searching
         scope.launch {
+            client.resume() // the user asked: a failure before (such as no connection) must not stand in the way
             stage = when (val r = client.searchReleases(albumName, albumArtist)) {
                 is MbReleaseSearchResult.Found -> {
                     val ranked = AlbumLookup.rank(r.releases, albumName, albumArtist, local.size)
@@ -214,6 +215,7 @@ fun AlbumLookupSheet(
         applyTags = true
         applyAnyway = false
         scope.launch {
+            client.resume()
             val tl = (client.loadTracklist(item.release.mbid) as? MbTracklistResult.Found)?.tracklist
             if (tl != null) checked = checked + (item.release.mbid to AlbumLookup.matchTracks(local, tl.tracks))
             stage = Stage.Detail(item, tl)
@@ -223,13 +225,14 @@ fun AlbumLookupSheet(
     fun loadPreviews(covers: List<CoverImage>) {
         showCovers = true
         coverJob?.cancel()
-        coverJob = scope.launch { previews.load(covers, client::previewBytes) }
+        coverJob = scope.launch { client.resume(); previews.load(covers, client::previewBytes) }
     }
 
     fun checkCover(item: ScoredRelease) {
         cover = CoverStage.Busy
         coverJob?.cancel()
         coverJob = scope.launch {
+            client.resume()
             cover = when (val r = client.findCovers(item.release.mbid)) {
                 is CoverArtResult.Found -> CoverStage.Found(r.images.first().imageUrl, r.images)
                 CoverArtResult.NotFound -> CoverStage.NotFound
@@ -402,6 +405,7 @@ fun AlbumLookupSheet(
                                 scope.launch {
                                     var jpeg: ByteArray? = null
                                     if (coverReady != null && (embed || wantFolder)) {
+                                        client.resume()
                                         val img = client.fetchImage(coverReady.imageUrl) as? ImageResult.Ok
                                         if (img == null || LocalCoverImage.problem(img.bytes) != null) {
                                             imageError = true

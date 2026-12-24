@@ -124,4 +124,12 @@ class LrclibClientTest {
         assertEquals(LrclibResult.NotFound, c.find("T", "A", "B", 100))
         assertEquals(n, seen.size)
     }
+
+    @Test fun aBrokenTimeStampFallsBackToThePlainLyrics() = runTest {
+        val broken = "[99999999999999999999:00.00] text"
+        getAnswer = HttpStatusCode.OK to track(broken, plain = "text")
+        assertEquals(LrclibResult.Found("text", synced = false), client().find("T", "A", "B", 100))
+        getAnswer = HttpStatusCode.OK to track(broken)
+        assertEquals(LrclibResult.NotFound, client().find("T", "A", "B", 100))
+    }
 }

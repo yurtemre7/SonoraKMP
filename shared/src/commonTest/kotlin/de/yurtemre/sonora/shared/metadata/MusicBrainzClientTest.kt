@@ -1,5 +1,6 @@
 package de.yurtemre.sonora.shared.metadata
 
+import kotlinx.io.IOException
 import de.yurtemre.sonora.shared.model.AppSettings
 import de.yurtemre.sonora.shared.net.InMemoryResponseCache
 import de.yurtemre.sonora.shared.net.OnlineClient
@@ -23,6 +24,7 @@ class MusicBrainzClientTest {
     private var now = 1_000_000L
     private class Req(val host: String, val path: String, val query: Map<String, String>, val userAgent: String?, val atMs: Long)
     private val seen = mutableListOf<Req>()
+    private var offline = false
     private val answers = ArrayDeque<Pair<HttpStatusCode, ByteArray>>()
     private var default: Pair<HttpStatusCode, ByteArray> = HttpStatusCode.OK to "{}".toByteArray()
 
@@ -45,6 +47,7 @@ class MusicBrainzClientTest {
                 req.url.parameters.entries().associate { it.key to it.value.first() },
                 req.headers[HttpHeaders.UserAgent], now,
             )
+            if (offline) throw IOException("no network")
             val (status, body) = answers.removeFirstOrNull() ?: default
             respond(body, status)
         }
@@ -210,5 +213,17 @@ class MusicBrainzClientTest {
         c.fetchImage("https://coverartarchive.org/release/x/1-500.jpg")
         assertEquals(4, seen.size)
         seen.zipWithNext().forEach { (a, b) -> assertTrue(b.atMs - a.atMs >= 1_000, "${b.atMs - a.atMs} ms between requests") }
+    }
+
+    @Test fun aLookupTheUserAsksForAgainGoesOutAfterAFailureOffline() = runTest {
+        val c = client()
+        offline = true
+        assertEquals(MbSearchResult.Failed, c.searchRecordings("Song", "", "", 0))
+        assertEquals(CoverArtResult.Unavailable, c.findCovers("22222222-2222-2222-2222-222222222222"))
+        offline = false
+        default = HttpStatusCode.OK to sample.toByteArray()
+        assertEquals(MbSearchResult.Failed, c.searchRecordings("Song", "", "", 0), "still paused for work nobody is waiting for")
+        c.resume()
+        assertTrue(c.searchRecordings("Song", "", "", 0) is MbSearchResult.Found)
     }
 }

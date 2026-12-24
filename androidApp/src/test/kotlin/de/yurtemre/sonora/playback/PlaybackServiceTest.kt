@@ -22,6 +22,7 @@ import de.yurtemre.sonora.shared.model.RepeatMode
 import de.yurtemre.sonora.shared.queue.currentEntry
 import de.yurtemre.sonora.shared.repo.api.FavoritesRepository
 import de.yurtemre.sonora.shared.repo.api.LibraryRepository
+import de.yurtemre.sonora.shared.repo.api.StatsRepository
 import de.yurtemre.sonora.shared.settings.PlaybackStateStore
 import de.yurtemre.sonora.shared.settings.SavedPlaybackState
 import de.yurtemre.sonora.shared.settings.SettingsRepository
@@ -351,6 +352,58 @@ class PlaybackServiceTest {
         controller.pause()
         waitFor("saved") { saved?.songId == 2L && saved!!.positionMs >= 5_000 }
         assertEquals(listOf(1L, 2L, 3L), saved!!.queueIds)
+    }
+
+    // ---- the diary ----
+
+    private fun diary() = runBlocking { get<StatsRepository>(StatsRepository::class.java).playEventsBetween(0, Long.MAX_VALUE) }
+
+    /** Plays on to [positionMs]. */
+    private fun listenTo(positionMs: Long) = waitFor("$positionMs ms") { controller.currentPosition >= positionMs }
+
+    /** The controller runs up to a second ahead of the player here. */
+    private fun assertHeard(ms: Long, playedMs: Long) = assertTrue("heard $playedMs of $ms ms", playedMs in ms - 1_000..ms + 1_000)
+
+    @Test fun theLastSongIsInTheDiaryAsSoonAsItIsPaused() {
+        start()
+        play(1, 2)
+        listenTo(4_000)
+        controller.pause()
+        waitFor("the diary") { diary().isNotEmpty() }
+        assertEquals(1L, diary().single().songId)
+        assertHeard(4_000, diary().single().playedMs)
+    }
+
+    @Test fun closingThePlayerWhileItPlaysKeepsThePlay() {
+        start()
+        play(1, 2)
+        listenTo(4_000)
+        controller.release()
+        service.destroy()
+        waitFor("the diary") { diary().isNotEmpty() }
+        assertHeard(4_000, diary().single().playedMs)
+    }
+
+    /** Both songs sit at the start of their queue, so the player's index is the same before and after. */
+    @Test fun tappingAnotherSongKeepsTheTimeHeard() {
+        start()
+        play(1)
+        listenTo(4_000)
+        play(3)
+        waitFor("the diary") { diary().isNotEmpty() }
+        assertEquals(1L, diary().single().songId)
+        assertHeard(4_000, diary().single().playedMs)
+    }
+
+    @Test fun aSongBroughtBackButNotPlayedIsNotInTheDiary() {
+        start { save(2, listOf(1, 2), positionMs = 12_000) }
+        waitFor("the queue") { ids() == listOf(1L, 2L) }
+        play(3)
+        listenTo(2_000)
+        controller.pause()
+        waitFor("the diary") { diary().isNotEmpty() }
+        settle()
+        assertEquals(listOf(3L), diary().map { it.songId })
     }
 
     // ---- closing ----

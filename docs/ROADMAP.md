@@ -49,6 +49,7 @@ Wikipedia artist info (row 64).
 | Favorites, play counts and the queue stay with their songs when Android renumbers them; long moves survive turning, leaving and closing the app (D-136) | #260 | Not confirmed |
 | Turning a tablet keeps your place, also in the library beside an open page (D-139) | #261 | Not confirmed |
 | Tag edits never break M4A audio, a deleted duplicate hands over its data, restores keep missing songs, backup and reset survive leaving the screen (D-140) | #264 | Not confirmed |
+| Lyrics and playlists in older encodings, lookups that go on after being offline, *Year in review* without skipped songs, a diary that keeps the last song (D-147) | #267 | Not confirmed |
 | Device sync keeps CUE albums and songs the other phone has, and counts every play once (D-137) | #259 | Not confirmed |
 | Calmer first scan of a large library, unfinished scans go on at the next start, covers return after the cache was cleared (D-145) | #266 | Not confirmed |
 | Genres, bitrates and sample rates for every song, the song analysis while charging really runs (D-134) | #257 | Not confirmed |

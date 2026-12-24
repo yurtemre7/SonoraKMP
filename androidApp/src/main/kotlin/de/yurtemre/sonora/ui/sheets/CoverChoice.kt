@@ -205,7 +205,11 @@ internal fun CoverChoiceSheet(
         CoverPreviews().also { p -> if (selectedUrl != null && selectedPreview != null) p.put(selectedUrl, selectedPreview) }
     }
     var attempt by remember { mutableIntStateOf(0) }
-    LaunchedEffect(previews, allowed, attempt) { if (allowed == true) previews.load(covers, client::previewBytes) }
+    LaunchedEffect(previews, allowed, attempt) {
+        if (allowed != true) return@LaunchedEffect
+        client.resume() // opening the choice and *Try again* are both taps
+        previews.load(covers, client::previewBytes)
+    }
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(

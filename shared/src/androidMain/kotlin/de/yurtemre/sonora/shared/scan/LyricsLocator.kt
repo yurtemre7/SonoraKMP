@@ -6,6 +6,7 @@ import de.yurtemre.sonora.shared.lyrics.SidecarNames
 import de.yurtemre.sonora.shared.lyrics.SyltReader
 import de.yurtemre.sonora.shared.model.Lyrics
 import android.content.ContentResolver
+import de.yurtemre.sonora.shared.text.decodeText
 import org.jaudiotagger.audio.AudioFileIO
 import org.jaudiotagger.tag.FieldKey
 import java.io.File
@@ -61,7 +62,7 @@ object LyricsLocator {
 
     fun hasLyrics(songPath: String): Boolean = find(songPath) != null
 
-    fun readText(songPath: String): String? = try { find(songPath)?.readText() } catch (e: Exception) { null }
+    fun readText(songPath: String): String? = try { find(songPath)?.readBytes()?.let(::decodeText) } catch (e: Exception) { null }
 
     fun load(songPath: String): Lyrics? =
         readText(songPath)?.let { runCatching { LyricsParser.parse(it) }.getOrNull() } ?: loadEmbedded(songPath)
@@ -72,7 +73,7 @@ object LyricsLocator {
 
     fun readText(songPath: String, resolver: ContentResolver, index: TreeSidecarIndex?): String? =
         readText(songPath) ?: try {
-            index?.lyricsUriFor(songPath)?.let { u -> resolver.openInputStream(u)?.use { it.readBytes().decodeToString() } }
+            index?.lyricsUriFor(songPath)?.let { u -> resolver.openInputStream(u)?.use { decodeText(it.readBytes()) } }
         } catch (e: Exception) { null }
 
     fun load(songPath: String, resolver: ContentResolver, index: TreeSidecarIndex?): Lyrics? =
