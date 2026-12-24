@@ -18,7 +18,7 @@ in the PR description and CHANGELOG ("needs device check"). Never claim on-devic
   `SonoraAudioRenderer : MediaCodecAudioRenderer`. Wire with `.setRenderersFactory(...)` in `PlayerFactory`.
 - Every processor supports PCM_16BIT and PCM_FLOAT, outputs the encoding it receives, `isActive=false` when neutral
   (a neutral processor is skipped entirely). JVM tests per processor with ByteBuffers.
-- 24-bit songs: `HiResAudioSink` behind the *Hi-res output* setting (D-151).
+- 24-bit songs: `HiResAudioSink` behind the *Hi-res output* setting (D-152).
 - Unverified: gapless album playback unchanged with a custom chain; 24-bit FLAC float path on real decoders.
 
 ## 1) FFmpeg decoder extension (rank 47)

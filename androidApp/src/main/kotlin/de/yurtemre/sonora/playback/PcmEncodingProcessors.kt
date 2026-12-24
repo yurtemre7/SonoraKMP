@@ -30,7 +30,7 @@ class Pcm16ToFloatProcessor : BaseAudioProcessor() {
 
 /**
  * Last in the sink: back to the 16 bits of the song. The exact inverse of [Pcm16ToFloatProcessor], so a song that no
- * stage changed comes out bit for bit. Skipped when [keepFloats] says so while a stream is configured (D-151).
+ * stage changed comes out bit for bit. Skipped when [keepFloats] says so while a stream is configured (D-152).
  */
 @OptIn(UnstableApi::class)
 class FloatToPcm16Processor(private val keepFloats: () -> Boolean = { false }) : BaseAudioProcessor() {

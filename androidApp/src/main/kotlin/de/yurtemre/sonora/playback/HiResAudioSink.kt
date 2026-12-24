@@ -25,13 +25,13 @@ import androidx.media3.exoplayer.audio.ToFloatPcmAudioProcessor
 import androidx.media3.exoplayer.mediacodec.MediaCodecAdapter
 import java.nio.ByteBuffer
 
-/** The *Hi-res output* setting (D-151), for every player of the app; read when a song starts. */
+/** The *Hi-res output* setting (D-152), for every player of the app; read when a song starts. */
 object HiResOutput {
     @Volatile var enabled = false
 }
 
 /**
- * Plays songs with more than 16 bits as 32-bit floats, with the whole [AudioChain] and speed still working (D-151).
+ * Plays songs with more than 16 bits as 32-bit floats, with the whole [AudioChain] and speed still working (D-152).
  *
  * ExoPlayer has two ways through [DefaultAudioSink]: everything as 16 bit with all processors, or (its own float
  * output) floats without any of them. A third is needed here. The 16-bit way only shortens samples that are not 16 bit
