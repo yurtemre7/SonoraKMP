@@ -28,13 +28,16 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
@@ -185,10 +188,34 @@ class FileService(
         results.all { it is RestoreResult.Done }
     }
 
-    suspend fun restore(entry: TrashEntry): RestoreResult = toTheEnd {
-        val result = withContext(Dispatchers.IO) { actions.restore(entry, guardState()) }
-        if (result is RestoreResult.Done) rescan(result.oldToNew.values)
-        result
+    suspend fun restore(entry: TrashEntry): RestoreResult = restore(listOf(entry)).single()
+
+    /** Brings [entries] back, one result each: one that fails does not stop the others. Scans the library once, at the end. */
+    suspend fun restore(entries: List<TrashEntry>): List<RestoreResult> = toTheEnd {
+        val indexing = Semaphore(PARALLEL_SCANS)
+        val results = coroutineScope {
+            entries.map { entry ->
+                val result = withContext(Dispatchers.IO) {
+                    try {
+                        actions.restore(entry, guardState())
+                    } catch (e: Exception) {
+                        Log.w(TAG, "could not restore ${entry.id}", e)
+                        RestoreResult.Failed
+                    }
+                }
+                // At once and not with the last one: if the app ends before the scan, the next quiet scan sees that files came back.
+                if (result is RestoreResult.Done) launch {
+                    try {
+                        indexing.withPermit { index(result.oldToNew.values) }
+                    } catch (e: Exception) {
+                        Log.w(TAG, "could not index ${entry.id}", e) // must not stop the entries still to come
+                    }
+                }
+                result
+            }
+        }
+        if (results.any { it is RestoreResult.Done }) library.sync()
+        results
     }
 
     /** Path of the `folder.jpg` already in [dir] (any letter case), or null. */
@@ -243,5 +270,6 @@ class FileService(
     private companion object {
         const val TAG = "SonoraFiles"
         const val SCAN_TIMEOUT_MS = 5_000L
+        const val PARALLEL_SCANS = 4
     }
 }

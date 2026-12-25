@@ -10,9 +10,14 @@ import de.yurtemre.sonora.shared.audio.replaygain.ByteSource
 object Mp3Duration {
     private const val MIN_FRAMES = 4
     private const val RESYNC_LIMIT = 64 * 1024
+    private const val MIN_CHUNK = 4 * 1024
+    internal const val MAX_CHUNK = 256 * 1024
 
-    fun measureMs(source: ByteSource): Long? = try {
-        measure(ChunkedReader(source))
+    fun measureMs(source: ByteSource): Long? = measureMs(source, MIN_CHUNK)
+
+    /** [minChunk] changes only how much is read at once (tests compare sizes), never the result. */
+    internal fun measureMs(source: ByteSource, minChunk: Int): Long? = try {
+        measure(ChunkedReader(source, minChunk))
     } catch (e: Exception) {
         null
     }
@@ -138,23 +143,27 @@ object Mp3Duration {
     private fun ChunkedReader.be32(p: Long): Long = (0..3).fold(0L) { acc, i -> (acc shl 8) or at(p + i).toLong() }
     private fun ChunkedReader.le32(p: Long): Long = (0..3).fold(0L) { acc, i -> acc or (at(p + i).toLong() shl (8 * i)) }
 
-    /** Windowed reads over a [ByteSource]; [at] returns 0 outside the data. */
-    private class ChunkedReader(private val src: ByteSource) {
+    /**
+     * Windowed reads over a [ByteSource]; [at] returns 0 outside the data. A jump reads little, since tags and the first
+     * frame are all most files need; reading on from there doubles the window, up to [MAX_CHUNK] for a frame walk.
+     */
+    private class ChunkedReader(private val src: ByteSource, private val minChunk: Int) {
         var end: Long = src.length
         private var bufStart = 0L
         private var buf = ByteArray(0)
+        private var chunk = minChunk
 
         fun at(p: Long): Int {
             if (p < 0 || p >= src.length) return 0
             if (p < bufStart || p >= bufStart + buf.size) {
+                val end = bufStart + buf.size
+                chunk = if (buf.isNotEmpty() && p in end..end + chunk) minOf(chunk * 2, MAX_CHUNK) else minChunk
                 bufStart = p
-                val n = minOf(CHUNK.toLong(), src.length - p).toInt()
+                val n = minOf(chunk.toLong(), src.length - p).toInt()
                 buf = src.read(p, n) ?: ByteArray(0)
                 if (buf.isEmpty()) return 0
             }
             return buf[(p - bufStart).toInt()].toInt() and 0xFF
         }
-
-        companion object { const val CHUNK = 256 * 1024 }
     }
 }

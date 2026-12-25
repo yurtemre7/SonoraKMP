@@ -9,6 +9,8 @@ import de.yurtemre.sonora.shared.scan.FetchedLyricsStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
@@ -23,7 +25,8 @@ class BatchLyricsFetcher(
     private val runs: LyricsRunStore,
     private val clock: Clock,
     private val io: CoroutineDispatcher = Dispatchers.IO,
-    private val onLyricsSaved: suspend (Song) -> Unit = {},
+    /** Marks songs as having lyrics, several at once: each call makes the whole library reload. */
+    private val onLyricsSaved: suspend (List<Song>) -> Unit = {},
     /** Songs whose lyrics the user removed: skipped, or a bad fetched copy would come straight back. */
     private val hiddenPaths: () -> Set<String> = { emptySet() },
 ) {
@@ -50,48 +53,104 @@ class BatchLyricsFetcher(
     ): LyricsRun? = withContext(io) {
         val queue = runs.queue()
         val hidden = hiddenPaths()
-        var run = runs.update(id) { it.copy(pausedUntilMs = null) } ?: return@withContext null
+        val run = runs.update(id) { it.copy(pausedUntilMs = null) } ?: return@withContext null
+        val marks = Marks()
+        // The process was killed before these were marked.
+        queue.take(run.position).mapNotNull(songs::get)
+            .filter { !it.hasLyrics && it.filePath !in hidden && store.has(it.filePath) }.forEach(marks::add)
+        try {
+            work(id, run, queue, hidden, songs, marks, onSong, onProgress)
+        } finally {
+            withContext(NonCancellable) { marks.flush() }
+        }
+    }
+
+    private suspend fun work(
+        id: String,
+        start: LyricsRun,
+        queue: List<Long>,
+        hidden: Set<String>,
+        songs: Map<Long, Song>,
+        marks: Marks,
+        onSong: (Song) -> Unit,
+        onProgress: (LyricsRun) -> Unit,
+    ): LyricsRun? {
+        var run = start
         while (run.position < queue.size) {
-            ensureActive()
+            currentCoroutineContext().ensureActive()
+            marks.flushIfDue()
             val position = run.position
             val song = songs[queue[position]]
             val outcome = when {
                 song == null -> Outcome.Skipped
                 // Saved just before the process was killed, before the run was: count it, do not fetch it again.
-                !song.hasLyrics && store.has(song.filePath) -> saved(song)
+                !song.hasLyrics && store.has(song.filePath) -> saved(song, marks)
                 !isMissing(song, hidden) -> Outcome.Skipped
                 else -> {
                     onSong(song)
                     when (val r = client.find(song.title, song.artist, song.album, ((song.durationMs + 500) / 1000).toInt())) {
                         is LrclibResult.Found ->
                             // An "instrumental" note is not lyrics.
-                            if (LyricsQuality.isPlaceholderText(r.text)) Outcome.NotFound else saved(song, r.text)
+                            if (LyricsQuality.isPlaceholderText(r.text)) Outcome.NotFound else saved(song, marks, r.text)
                         LrclibResult.NotFound -> Outcome.NotFound
                         LrclibResult.Failed -> Outcome.Failed
                         is LrclibResult.Unavailable -> {
                             val until = r.untilMs ?: (clock.nowMs() + SHORT_PAUSE_MS)
-                            return@withContext runs.update(id) { it.copy(pausedUntilMs = until) }
+                            return runs.update(id) { it.copy(pausedUntilMs = until) }
                         }
-                        LrclibResult.Disabled -> return@withContext runs.update(id) { it.copy(end = LyricsRunEnd.Disabled) }
+                        LrclibResult.Disabled -> return runs.update(id) { it.copy(end = LyricsRunEnd.Disabled) }
                     }
                 }
             }
-            run = runs.update(id) { it.after(position, outcome) } ?: return@withContext null
-            if (!run.active) return@withContext run
+            run = runs.update(id) { it.after(position, outcome) } ?: return null
+            if (!run.active) return run
             onProgress(run)
         }
-        runs.update(id) { it.copy(end = LyricsRunEnd.Finished) }
+        marks.flush() // before the run ends: one that is over does not resume, and could not mark them later
+        return runs.update(id) { it.copy(end = LyricsRunEnd.Finished) }
     }
 
-    /** Stores [text] (null: already stored) and marks the song; a full disk or a database error fails this song only. */
-    private suspend fun saved(song: Song, text: String? = null): Outcome = try {
+    /** Stores [text] (null: already stored) and has the song marked; a full disk fails this song only. */
+    private fun saved(song: Song, marks: Marks, text: String? = null): Outcome = try {
         if (text != null) store.save(song.filePath, text)
-        onLyricsSaved(song)
+        marks.add(song)
         Outcome.Found
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {
         Outcome.Failed
+    }
+
+    /** Songs whose lyrics are stored but which are not marked in the library yet. */
+    private inner class Marks {
+        private val songs = ArrayList<Song>()
+        private var sinceMs = 0L
+
+        fun add(song: Song) {
+            if (songs.isEmpty()) sinceMs = clock.nowMs()
+            songs += song
+        }
+
+        suspend fun flushIfDue() {
+            if (songs.size >= MARK_SONGS || songs.isNotEmpty() && clock.nowMs() - sinceMs >= MARK_MS) flush()
+        }
+
+        /** After a database error the songs stay for the next attempt; the next library scan marks them at the latest. */
+        suspend fun flush() {
+            if (songs.isEmpty()) return
+            sinceMs = clock.nowMs()
+            // The user may have removed some of these lyrics since they were found.
+            val hidden = hiddenPaths()
+            songs.removeAll { it.filePath in hidden || !store.has(it.filePath) }
+            if (songs.isEmpty()) return
+            try {
+                onLyricsSaved(songs.toList())
+                songs.clear()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+            }
+        }
     }
 
     private fun LyricsRun.after(position: Int, outcome: Outcome): LyricsRun {
@@ -113,6 +172,8 @@ class BatchLyricsFetcher(
 
     companion object {
         const val MAX_FAILURES_IN_A_ROW = 5
+        private const val MARK_SONGS = 50
+        private const val MARK_MS = 30_000L
         private const val SHORT_PAUSE_MS = 60_000L
     }
 }

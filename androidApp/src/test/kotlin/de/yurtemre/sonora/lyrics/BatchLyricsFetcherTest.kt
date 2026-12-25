@@ -23,7 +23,10 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -74,7 +77,7 @@ class BatchLyricsFetcherTest {
         )
     }
 
-    private fun fetcher(client: LrclibClient, hidden: Set<String> = emptySet(), onSaved: suspend (Song) -> Unit = {}) =
+    private fun fetcher(client: LrclibClient, hidden: Set<String> = emptySet(), onSaved: suspend (List<Song>) -> Unit = {}) =
         BatchLyricsFetcher(client, store, runs, clock = Clock { now }, onLyricsSaved = onSaved, hiddenPaths = { hidden })
 
     /** Starts a run over the missing songs and works through it, as the job does. */
@@ -109,7 +112,7 @@ class BatchLyricsFetcherTest {
                     else -> HttpStatusCode.InternalServerError to "oops"
                 }
             },
-            onSaved = { saved += it.id },
+            onSaved = { saved += it.map { s -> s.id } },
         )
         val end = f.fetch(listOf(song(1, "Hit"), song(2, "Miss"), song(3, "Quiet"), song(4, "Broken")))
         assertEquals(LyricsRunEnd.Finished, end?.end)
@@ -120,11 +123,101 @@ class BatchLyricsFetcherTest {
 
     @Test
     fun aSongThatCannotBeSavedDoesNotStopTheRun() {
-        val f = fetcher(client { hit }, onSaved = { if (it.id == 1L) error("database") })
-        val end = f.fetch(listOf(song(1), song(2)))
+        val f = fetcher(client { hit })
+        val dir = File(tempDir, "lyrics")
+        // While song 1 is saved, a file is where the lyrics folder should be.
+        val end = f.fetch(listOf(song(1), song(2))) { if (it.id == 1L) dir.writeText("") else dir.delete() }
         assertEquals(LyricsRunEnd.Finished, end?.end)
         assertEquals(1, end?.failed)
         assertEquals(1, end?.found)
+    }
+
+    @Test
+    fun songsAreMarkedInAFewWrites() {
+        val writes = mutableListOf<List<Long>>()
+        val end = fetcher(client { hit }, onSaved = { s -> writes += s.map { it.id } }).fetch((1L..200L).map { song(it) })
+        assertEquals(200, end?.found)
+        assertEquals((1L..200L).toList(), writes.flatten())
+        assertTrue(writes.size in 2..10, "${writes.size} writes")
+    }
+
+    @Test
+    fun lyricsRemovedBeforeTheyAreMarkedStayUnmarked() {
+        val marked = mutableListOf<Long>()
+        val hidden = mutableSetOf<String>()
+        val f = fetcher(client { hit }, hidden, onSaved = { s -> marked += s.map { it.id } })
+        f.fetch((1L..4L).map { song(it) }) {
+            if (it.id == 3L) hidden += "/music/1.mp3"
+            if (it.id == 4L) store.delete("/music/2.mp3")
+        }
+        assertEquals(listOf(3L, 4L), marked)
+    }
+
+    @Test
+    fun theSongsAreMarkedBeforeTheRunCountsAsFinished() {
+        val ends = mutableListOf<LyricsRunEnd?>()
+        fetcher(client { hit }, onSaved = { ends += runs.run()?.end }).fetch((1L..3L).map { song(it) })
+        assertEquals(listOf<LyricsRunEnd?>(null), ends)
+    }
+
+    @Test
+    fun aDatabaseErrorIsTriedAgain() {
+        var calls = 0
+        val marked = mutableListOf<Long>()
+        val f = fetcher(client { hit }, onSaved = { s -> if (++calls == 1) error("database") else marked += s.map { it.id } })
+        assertEquals(60, f.fetch((1L..60L).map { song(it) })?.found)
+        assertEquals((1L..60L).toList(), marked)
+    }
+
+    @Test
+    fun whateverEndsTheRunMarksWhatWasFound() {
+        val songs = (1L..5L).map { song(it) }
+        var up = true
+        val ends = mapOf<String, (Song) -> Unit>(
+            "stopped" to { runs.update { it.copy(end = LyricsRunEnd.Stopped) } },
+            "server away" to { up = false },
+        )
+        for ((how, end) in ends) {
+            tearDown()
+            setUp()
+            up = true
+            val marked = mutableListOf<Long>()
+            val f = fetcher(client { if (up) hit else throw IOException("no route") }, onSaved = { s -> marked += s.map { it.id } })
+            f.fetch(songs) { if (it.id == 3L) end(it) }
+            assertEquals(listOf(1L, 2L), marked.filter { it < 3 }, how)
+        }
+    }
+
+    @Test
+    fun aCancelledRunMarksWhatWasFound() {
+        val songs = (1L..5L).map { song(it) }
+        val marked = mutableListOf<Long>()
+        val f = fetcher(client { hit }, onSaved = { s ->
+            yield() // like a real database call: a cancelled coroutine does not get past this
+            marked += s.map { it.id }
+        })
+        runs.start(LyricsRun("r", 5), songs.map { it.id })
+        runBlocking {
+            val job = Job()
+            val run = launch(job) { f.run("r", songs.associateBy { it.id }, onSong = { if (it.id == 3L) job.cancel() }) }
+            run.join()
+            assertTrue(run.isCancelled)
+        }
+        assertEquals(listOf(1L, 2L), marked)
+        assertEquals(2, runs.run()?.position)
+    }
+
+    @Test
+    fun aRunThatWasKilledMarksItsSongsNextTime() {
+        val songs = (1L..3L).map { song(it) }
+        store.save(songs[0].filePath, "[00:01.00]Saved")
+        runs.start(LyricsRun("r", 3), listOf(1, 2, 3))
+        runs.update { it.copy(position = 2, found = 1, notFound = 1) }
+        val marked = mutableListOf<Long>()
+        val end = runBlocking { fetcher(client { hit }, onSaved = { s -> marked += s.map { it.id } }).run("r", songs.associateBy { it.id }) }
+        assertEquals(listOf(1L, 3L), marked)
+        assertEquals(2, end?.found)
+        assertEquals(listOf("Song 3"), requested.toList())
     }
 
     @Test
