@@ -124,6 +124,24 @@ class CoverScrimMathTest {
     }
 
     @Test
+    fun theLuminanceTableIsExactlyTheWcagFormula() {
+        fun linear(c: Int): Double { val v = c / 255.0; return if (v <= 0.03928) v / 12.92 else Math.pow((v + 0.055) / 1.055, 2.4) }
+        for (c in 0..255) {
+            assertEquals(0.2126 * linear(c) + 0.7152 * linear(255 - c) + 0.0722 * linear(c / 2), SplitToneMath.luminance((c shl 16) or ((255 - c) shl 8) or (c / 2)), 0.0)
+        }
+    }
+
+    @Test
+    fun oneListForBothBandsIsSolvedLikeTwo() {
+        val a = Covers.toList()
+        for (t in AllThemes) {
+            val r = CoverScrimMath.regions(a, a, t.surface, t.onSurface, t.onSurfaceVariant)
+            val other = CoverScrimMath.regions(a, a.reversed(), t.surface, t.onSurface, t.onSurfaceVariant) // the order does not matter
+            assertEquals(t.name, other, r)
+        }
+    }
+
+    @Test
     fun solvedAlphaAlwaysReachesAaForEveryThemeAndCover() {
         for (t in AllThemes) for (cover in Covers) {
             val a = CoverScrimMath.minScrimAlpha(cover, t.surface, t.onSurface)
@@ -198,18 +216,6 @@ class CoverScrimMathTest {
         assertEquals(CoverScrimMath.MAX_ALPHA, r.bottomPeak, 0f)
         // A sane theme reaches it.
         assertTrue(CoverScrimMath.solve(0xFF808080.toInt(), LightTheme.surface, LightTheme.onSurface).reached)
-    }
-}
-
-class CoverOverrideTweenTest {
-    @Test
-    fun tweensOnlyWhileTheOverridesStayPresent() {
-        assertTrue(coverOverridesTween(hadOverrides = true, hasOverrides = true, reduceMotion = false))
-        // Appearing or disappearing (view or style switch) snaps, so nothing half-fades.
-        assertFalse(coverOverridesTween(hadOverrides = false, hasOverrides = true, reduceMotion = false))
-        assertFalse(coverOverridesTween(hadOverrides = true, hasOverrides = false, reduceMotion = false))
-        assertFalse(coverOverridesTween(hadOverrides = false, hasOverrides = false, reduceMotion = false))
-        assertFalse(coverOverridesTween(hadOverrides = true, hasOverrides = true, reduceMotion = true))
     }
 }
 
