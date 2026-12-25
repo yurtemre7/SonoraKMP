@@ -83,6 +83,18 @@ fun QueueState.move(from: Int, to: Int): QueueState {
     return copy(entries = list, currentIndex = newIndex)
 }
 
+/**
+ * Moves the entry [uid] right behind the entry [aboveUid], or to the top when that is null. By uid, because whoever asks
+ * may still see the queue as it was before the last edit. Nothing happens when one of them is gone.
+ */
+fun QueueState.moveBehind(uid: Long, aboveUid: Long?): QueueState {
+    val from = entries.indexOfFirst { it.uid == uid }
+    val above = if (aboveUid == null) -1 else entries.indexOfFirst { it.uid == aboveUid }
+    if (from < 0 || uid == aboveUid || (aboveUid != null && above < 0)) return this
+    val to = if (above < from) above + 1 else above
+    return if (to == from) this else move(from, to)
+}
+
 /** PLAY-07: jump to [index]; out-of-range is a no-op. */
 fun QueueState.skipTo(index: Int): QueueState =
     if (index in entries.indices) copy(currentIndex = index) else this

@@ -68,6 +68,14 @@ class QueueStateTest {
         assertEquals(4, q.move(0, 2).currentIndex)
         assertEquals(5L, q.move(1, 6).currentEntry!!.songId)
         assertEquals(q.original, q.move(1, 6).original)
+        fun uid(i: Int) = q.entries[i].uid
+        assertEquals(q.move(1, 6), q.moveBehind(uid(1), uid(6)))
+        assertEquals(q.move(6, 2), q.moveBehind(uid(6), uid(1)))
+        assertEquals(q.move(4, 0), q.moveBehind(uid(4), null))
+        assertEquals(q, q.moveBehind(uid(4), uid(3)))
+        assertEquals(q, q.moveBehind(uid(4), uid(4)))
+        assertEquals(q, q.moveBehind(uid(4), -99))
+        assertEquals(q, q.moveBehind(-99, uid(4)))
     }
 
     @Test fun shuffleRepeatAndNavigation() { shufflePreservesHistoryAndUnshuffleRestores(); shuffleDeterministic(); quickShuffle(); repeatCycle(); previousThreeSecondRule(); nextRepeatSemantics() }

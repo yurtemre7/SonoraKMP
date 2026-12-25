@@ -338,8 +338,8 @@ class PlaybackConnectionImpl(
     override fun playNext(songs: List<Song>) = send(C.PLAY_NEXT, Bundle().apply { putLongArray(C.ARG_IDS, ids(songs)) })
     override fun addToQueue(songs: List<Song>) = send(C.ADD_TO_QUEUE, Bundle().apply { putLongArray(C.ARG_IDS, ids(songs)) })
     override fun removeFromQueue(entryUid: Long) = send(C.REMOVE, Bundle().apply { putLong(C.ARG_UID, entryUid) })
-    override fun moveQueueItem(from: Int, to: Int) =
-        send(C.MOVE, Bundle().apply { putInt(C.ARG_FROM, from); putInt(C.ARG_TO, to) })
+    override fun moveQueueItem(entryUid: Long, aboveUid: Long?) =
+        send(C.MOVE, Bundle().apply { putLong(C.ARG_UID, entryUid); aboveUid?.let { putLong(C.ARG_ABOVE, it) } })
     override fun insertQueueItem(songId: Long, logicalIndex: Int) =
         send(C.INSERT_AT, Bundle().apply { putLong(C.ARG_SONG, songId); putInt(C.ARG_TO, logicalIndex) })
     override fun skipToQueueItem(entryUid: Long) {

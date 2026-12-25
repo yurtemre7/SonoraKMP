@@ -203,7 +203,7 @@ class PlaybackServiceTest {
         send(C.PLAY_NEXT) { putLongArray(C.ARG_IDS, longArrayOf(3)) }
         send(C.ADD_TO_QUEUE) { putLongArray(C.ARG_IDS, longArrayOf(4)) }
         waitFor("both added") { ids() == listOf(1L, 3L, 2L, 4L) }
-        send(C.MOVE) { putInt(C.ARG_FROM, 3); putInt(C.ARG_TO, 1) }
+        send(C.MOVE) { putLong(C.ARG_UID, uid(4)); putLong(C.ARG_ABOVE, uid(1)) }
         waitFor("moved") { ids() == listOf(1L, 4L, 3L, 2L) }
         send(C.REMOVE) { putLong(C.ARG_UID, uid(3)) }
         waitFor("removed") { ids() == listOf(1L, 4L, 2L) }
@@ -397,10 +397,20 @@ class PlaybackServiceTest {
         waitFor("the order from before the shuffle") { ids() == listOf(1L, 2L, 3L) }
     }
 
+    @Test fun twoQuickMovesBothCount() {
+        start()
+        play(1, 2, 3, 4, 5, 6)
+        val uids = (1L..6L).map { uid(it) }
+        // The second one is sent before the first one shows in the queue.
+        send(C.MOVE) { putLong(C.ARG_UID, uids[1]); putLong(C.ARG_ABOVE, uids[4]) }
+        send(C.MOVE) { putLong(C.ARG_UID, uids[2]); putLong(C.ARG_ABOVE, uids[5]) }
+        waitFor("both moved") { ids() == listOf(1L, 4L, 5L, 2L, 6L, 3L) }
+    }
+
     @Test fun aQueueSortedByHandComesBackInThatOrder() {
         start()
         play(1, 2, 3)
-        send(C.MOVE) { putInt(C.ARG_FROM, 2); putInt(C.ARG_TO, 0) }
+        send(C.MOVE) { putLong(C.ARG_UID, uid(3)) }
         waitFor("moved") { ids() == listOf(3L, 1L, 2L) }
         send(C.SKIP_NEXT)
         waitFor("the last song") { current() == 2L }

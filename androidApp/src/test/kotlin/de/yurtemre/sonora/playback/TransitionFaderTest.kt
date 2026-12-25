@@ -52,12 +52,15 @@ class TransitionFaderTest {
         /** The moments at which the fader looked at the song: its wake-ups. */
         val looks = mutableSetOf<Long>()
 
+        /** The main thread hangs this long right after the next look. */
+        var stallMs = 0L
+
         private val now get() = scope.testScheduler.currentTime
         fun at() = (anchorMs + if (playing) ((now - anchorAt) * params.speed).toLong() else 0L)
             .let { if (length > 0) it.coerceAtMost(length) else it }
 
         override fun isPlaying() = playing
-        override fun getCurrentPosition() = at().also { looks += now }
+        override fun getCurrentPosition() = at().also { looks += now; anchorMs += stallMs; stallMs = 0 }
         override fun getDuration() = length
         override fun hasNextMediaItem() = followed
         override fun getRepeatMode() = repeat
@@ -118,6 +121,13 @@ class TransitionFaderTest {
         run(SONG_MS)
         assertTrue("${player.looks.size} wake-ups", player.looks.size < 130)
         assertEquals(0.0, volumes.transition, 0.03)
+    }
+
+    @Test fun aFadeThatEndsDuringAHangStillReachesFullVolume() {
+        start(); run(3_850)
+        player.stallMs = 500
+        scope.advanceTimeBy(300); scope.runCurrent()
+        assertEquals(1.0, volumes.transition, 0.0)
     }
 
     @Test fun aSeekIntoTheFade() { start(); run(20_000); player.jump(SONG_MS - 2_000); run(1_900) }

@@ -41,15 +41,24 @@ class UpNextDragTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private val app = ApplicationProvider.getApplicationContext<Application>()
     private val items = (1L..8L).map { QueueItemUi(it, testSong(it, "Song $it")) }
-    private val moves = mutableListOf<Pair<Int, Int>>()
+    private val moves = mutableListOf<Pair<Long, Long?>>()
     private val base = FakePlayback(current = items[0].song).apply { queue.value = QueueUiState(items, 0) }
 
-    /** Moves reach the queue at once, as in the service. */
+    /** Set while the service is busy: moves wait here before they show in the queue. */
+    private var waiting: MutableList<() -> Unit>? = null
+
+    /** Moves reach the queue at once, unless [waiting]. */
     private val playback = object : PlaybackConnection by base {
-        override fun moveQueueItem(from: Int, to: Int) {
-            moves += from to to
+        override fun moveQueueItem(entryUid: Long, aboveUid: Long?) {
+            moves += entryUid to aboveUid
+            waiting?.add { apply(entryUid, aboveUid) } ?: apply(entryUid, aboveUid)
+        }
+
+        private fun apply(uid: Long, above: Long?) {
             val q = base.queue.value
-            base.queue.value = q.copy(items = q.items.toMutableList().apply { add(to, removeAt(from)) })
+            val moved = q.items.first { it.entryUid == uid }
+            val rest = q.items - moved
+            base.queue.value = q.copy(items = rest.toMutableList().apply { add(rest.indexOfFirst { it.entryUid == above } + 1, moved) })
         }
     }
     private var open by mutableStateOf(true)
@@ -100,14 +109,14 @@ class UpNextDragTest {
         lift(3); drag(3); drop()
         assertEquals(listOf(1L, 2, 4, 5, 6, 3, 7, 8), queued())
         assertEquals(queued(), shown())
-        assertEquals(listOf(2 to 5), moves)
+        assertEquals(listOf(3L to 6L), moves)
     }
 
     @Test fun upwardsToo() {
         show()
         lift(6); drag(-3); drop()
         assertEquals(listOf(1L, 2, 6, 3, 4, 5, 7, 8), queued())
-        assertEquals(listOf(5 to 2), moves)
+        assertEquals(listOf(6L to 2L), moves)
     }
 
     @Test fun aSongPutBackWhereItWasMovesNothing() {
@@ -115,15 +124,42 @@ class UpNextDragTest {
         lift(3); drag(2); drag(-2); drop()
         assertEquals(items.map { it.entryUid }, queued())
         assertEquals(queued(), shown())
-        assertEquals(emptyList<Pair<Int, Int>>(), moves)
+        assertEquals(emptyList<Pair<Long, Long?>>(), moves)
     }
 
     @Test fun theQueueStaysAsItIsUntilTheSongIsLetGo() {
         show()
         lift(3); drag(3)
-        assertEquals(emptyList<Pair<Int, Int>>(), moves)
+        assertEquals(emptyList<Pair<Long, Long?>>(), moves)
         assertEquals(listOf(1L, 2, 4, 5, 6, 3, 7, 8), shown())
         drop()
+    }
+
+    @Test fun aSecondDragBeforeTheFirstOneShowsInTheQueue() {
+        val late = mutableListOf<() -> Unit>()
+        waiting = late
+        show()
+        lift(3); drag(3); drop()
+        assertEquals(listOf(1L, 2, 4, 5, 6, 3, 7, 8), shown())
+        lift(4); drag(1); drop()
+        assertEquals(listOf(1L, 2, 5, 4, 6, 3, 7, 8), shown())
+        assertEquals(items.map { it.entryUid }, queued())
+        late.forEach { it() }
+        compose.waitForIdle()
+        assertEquals(listOf(1L, 2, 5, 4, 6, 3, 7, 8), queued())
+        assertEquals(queued(), shown())
+    }
+
+    @Test fun aSongDraggedBackBeforeTheFirstDragShowsInTheQueue() {
+        val late = mutableListOf<() -> Unit>()
+        waiting = late
+        show()
+        lift(3); drag(3); drop()
+        lift(3); drag(-3); drop()
+        late.forEach { it() }
+        compose.waitForIdle()
+        assertEquals(items.map { it.entryUid }, queued())
+        assertEquals(queued(), shown())
     }
 
     @Test fun theSongThatPlaysEndsMeanwhile() {
@@ -168,7 +204,7 @@ class UpNextDragTest {
         drag(1); drop()
         assertEquals(listOf(1L, 2, 3, 5, 6, 7, 8), queued())
         assertEquals(queued(), shown())
-        assertEquals(emptyList<Pair<Int, Int>>(), moves)
+        assertEquals(emptyList<Pair<Long, Long?>>(), moves)
     }
 
     @Test fun anotherQueueIsLoadedMeanwhile() {
@@ -180,7 +216,7 @@ class UpNextDragTest {
         drop()
         assertEquals(listOf(31L, 32, 33), queued())
         assertEquals(queued(), shown())
-        assertEquals(emptyList<Pair<Int, Int>>(), moves)
+        assertEquals(emptyList<Pair<Long, Long?>>(), moves)
     }
 
     @Test fun aGestureTheSystemTakesAwayKeepsWhatIsShown() {

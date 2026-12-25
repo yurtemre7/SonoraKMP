@@ -171,7 +171,7 @@ class RecordingPlayback(private val nowMs: () -> Long) : PlaybackConnection {
     override fun cycleRepeat() { calls += "cycleRepeat" }
     override fun playNext(songs: List<Song>) { calls += "playNext" }
     override fun removeFromQueue(entryUid: Long) { calls += "removeFromQueue" }
-    override fun moveQueueItem(from: Int, to: Int) { calls += "moveQueueItem" }
+    override fun moveQueueItem(entryUid: Long, aboveUid: Long?) { calls += "moveQueueItem" }
     override fun insertQueueItem(songId: Long, logicalIndex: Int) { calls += "insertQueueItem" }
     override fun skipToQueueItem(entryUid: Long) { calls += "skipToQueueItem:$entryUid" }
     override fun setUserVolume(volume: Float) { calls += "setUserVolume" }

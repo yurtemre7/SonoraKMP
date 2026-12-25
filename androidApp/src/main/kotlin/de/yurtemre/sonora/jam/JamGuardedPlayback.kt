@@ -43,7 +43,7 @@ class JamGuardedPlayback(
     override fun toggleShuffle() { if (!guest) delegate.toggleShuffle() }
     override fun cycleRepeat() { if (!guest) delegate.cycleRepeat() }
     override fun removeFromQueue(entryUid: Long) { if (!guest) delegate.removeFromQueue(entryUid) }
-    override fun moveQueueItem(from: Int, to: Int) { if (!guest) delegate.moveQueueItem(from, to) }
+    override fun moveQueueItem(entryUid: Long, aboveUid: Long?) { if (!guest) delegate.moveQueueItem(entryUid, aboveUid) }
     override fun insertQueueItem(songId: Long, logicalIndex: Int) { if (!guest) delegate.insertQueueItem(songId, logicalIndex) }
     override fun skipToQueueItem(entryUid: Long) { if (!guest) delegate.skipToQueueItem(entryUid) }
     override fun seekTo(positionMs: Long) { if (!guest) delegate.seekTo(positionMs) }

@@ -76,8 +76,7 @@ class TransitionFader(
             job?.cancel()
             job = scope.launch {
                 while (isActive) {
-                    update()
-                    delay(untilNextStepMs())
+                    delay(update())
                 }
             }
         } else {
@@ -86,19 +85,17 @@ class TransitionFader(
         }
     }
 
-    private fun update() {
-        if (suspended) return
+    /** Sets the volume and returns after how long to look again. One look for both, or a fade could end between them. */
+    private fun update(): Long {
+        if (suspended) return MAX_SLEEP_MS
         val duration = player.duration
-        if (duration == C.TIME_UNSET || duration <= 0L) { volumes.transition = 1.0; return }
-        volumes.transition = TransitionFade.gain(player.currentPosition, duration, fadeMs, isFollowed())
-    }
-
-    private fun untilNextStepMs(): Long {
-        val steadyMs = TransitionFade.steadyForMs(player.currentPosition, player.duration, fadeMs, isFollowed()) ?: return MAX_SLEEP_MS
+        if (duration == C.TIME_UNSET || duration <= 0L) { volumes.transition = 1.0; return MAX_SLEEP_MS }
+        val position = player.currentPosition
+        val followed = player.hasNextMediaItem() || player.repeatMode != Player.REPEAT_MODE_OFF
+        volumes.transition = TransitionFade.gain(position, duration, fadeMs, followed)
+        val steadyMs = TransitionFade.steadyForMs(position, duration, fadeMs, followed) ?: return MAX_SLEEP_MS
         return (steadyMs / player.playbackParameters.speed).toLong().coerceIn(TICK_MS, MAX_SLEEP_MS)
     }
-
-    private fun isFollowed() = player.hasNextMediaItem() || player.repeatMode != Player.REPEAT_MODE_OFF
 
     private companion object {
         const val TICK_MS = 100L

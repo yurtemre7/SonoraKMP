@@ -111,7 +111,10 @@ fun UpNextView(
     var items by remember { mutableStateOf(queue.items) }
     /** The entry that has been dragged past others and not been let go yet. */
     var draggedUid by remember { mutableStateOf<Long?>(null) }
-    LaunchedEffect(queue.items) { if (draggedUid == null) items = queue.items }
+    /** The queue [items] was last taken from. While it is still the newest, [items] is ahead of it by edits on their way. */
+    var synced by remember { mutableStateOf(queue.items) }
+    var beforeDrag by remember { mutableStateOf(queue.items) }
+    LaunchedEffect(queue.items) { if (draggedUid == null) { items = queue.items; synced = queue.items } }
     val currentUid = queue.items.getOrNull(queue.currentIndex)?.entryUid ?: player.currentEntryUid
     // "Play as record": rows carry their side while the queue is that album (RecordModeController tells which).
     val record by recordMode.view.collectAsStateWithLifecycle()
@@ -137,17 +140,21 @@ fun UpNextView(
     val shown = remember(items, offset) { items.drop(offset) }
 
     val reorderState = rememberReorderableLazyListState(listState) { from, to ->
+        if (draggedUid == null) beforeDrag = items
         draggedUid = from.key as Long
         items = items.toMutableList().apply { add(to.index + offset, removeAt(from.index + offset)) }
     }
-    /** The end of a drag, however it came: one queue edit for the whole way, made to the queue as it is now. */
+    /** The end of a drag, however it came: one queue edit for the whole way, in terms of the queue as it is now. */
     fun drop() {
         val uid = draggedUid ?: return
         draggedUid = null
         val now = connection.queue.value.items
-        val move = queueMove(now.map { it.entryUid }, items.map { it.entryUid }, uid)
-        items = if (move == null) now else now.toMutableList().apply { add(move.second, removeAt(move.first)) }
-        if (move != null) connection.moveQueueItem(move.first, move.second)
+        val changed = now != synced
+        val base = if (changed) now else beforeDrag // an earlier edit may still be on its way: the queue does not show it yet
+        val move = queueMove(base.map { it.entryUid }, items.map { it.entryUid }, uid)
+        val moved = if (move == null) base else base.toMutableList().apply { add(move.second, removeAt(move.first)) }
+        if (changed) { items = moved; synced = now }
+        if (move != null) connection.moveQueueItem(uid, moved.getOrNull(move.second - 1)?.entryUid)
     }
     LaunchedEffect(reorderState.isAnyItemDragging, draggedUid) { if (!reorderState.isAnyItemDragging) drop() }
     DisposableEffect(connection) { onDispose { drop() } }
@@ -285,10 +292,10 @@ fun UpNextView(
                                 accessibilityActions = buildList {
                                     add(SongRowAction(removeLabel) { remove(item, index) })
                                     if (index > 0) add(SongRowAction(upLabel) {
-                                        connection.moveQueueItem(index, index - 1)
+                                        connection.moveQueueItem(item.entryUid, items.getOrNull(index - 2)?.entryUid)
                                     })
                                     if (index < items.lastIndex) add(SongRowAction(downLabel) {
-                                        connection.moveQueueItem(index, index + 1)
+                                        connection.moveQueueItem(item.entryUid, items[index + 1].entryUid)
                                     })
                                 },
                             )

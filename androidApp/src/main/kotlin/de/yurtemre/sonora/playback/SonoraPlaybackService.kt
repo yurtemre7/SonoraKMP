@@ -71,7 +71,7 @@ import de.yurtemre.sonora.shared.queue.cycleRepeat
 import de.yurtemre.sonora.shared.queue.insertAt
 import de.yurtemre.sonora.shared.queue.isLast
 import de.yurtemre.sonora.shared.queue.load
-import de.yurtemre.sonora.shared.queue.move
+import de.yurtemre.sonora.shared.queue.moveBehind
 import de.yurtemre.sonora.shared.queue.playNext
 import de.yurtemre.sonora.shared.queue.quickShuffle
 import de.yurtemre.sonora.shared.queue.removeByUid
@@ -734,7 +734,7 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
             C.PLAY_NEXT -> queue.applyEdit(s.playNext(a.getLongArray(C.ARG_IDS)?.toList().orEmpty()))
             C.ADD_TO_QUEUE -> queue.applyEdit(s.add(a.getLongArray(C.ARG_IDS)?.toList().orEmpty()))
             C.REMOVE -> removeFromQueue(setOf(a.getLong(C.ARG_UID)))
-            C.MOVE -> queue.applyEdit(s.move(a.getInt(C.ARG_FROM), a.getInt(C.ARG_TO)))
+            C.MOVE -> queue.applyEdit(s.moveBehind(a.getLong(C.ARG_UID), if (a.containsKey(C.ARG_ABOVE)) a.getLong(C.ARG_ABOVE) else null))
             C.INSERT_AT -> queue.applyEdit(s.insertAt(a.getLong(C.ARG_SONG), a.getInt(C.ARG_TO)))
             C.CLEAR_UPCOMING -> queue.applyEdit(s.clearUpcoming())
             C.SKIP_TO -> {
