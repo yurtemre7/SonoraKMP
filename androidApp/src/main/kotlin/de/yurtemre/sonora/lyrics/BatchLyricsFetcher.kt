@@ -106,6 +106,7 @@ class BatchLyricsFetcher(
             if (!run.active) return run
             onProgress(run)
         }
+        marks.flush() // before the run ends: one that is over does not resume, and could not mark them later
         return runs.update(id) { it.copy(end = LyricsRunEnd.Finished) }
     }
 
@@ -138,6 +139,10 @@ class BatchLyricsFetcher(
         suspend fun flush() {
             if (songs.isEmpty()) return
             sinceMs = clock.nowMs()
+            // The user may have removed some of these lyrics since they were found.
+            val hidden = hiddenPaths()
+            songs.removeAll { it.filePath in hidden || !store.has(it.filePath) }
+            if (songs.isEmpty()) return
             try {
                 onLyricsSaved(songs.toList())
                 songs.clear()

@@ -142,6 +142,25 @@ class BatchLyricsFetcherTest {
     }
 
     @Test
+    fun lyricsRemovedBeforeTheyAreMarkedStayUnmarked() {
+        val marked = mutableListOf<Long>()
+        val hidden = mutableSetOf<String>()
+        val f = fetcher(client { hit }, hidden, onSaved = { s -> marked += s.map { it.id } })
+        f.fetch((1L..4L).map { song(it) }) {
+            if (it.id == 3L) hidden += "/music/1.mp3"
+            if (it.id == 4L) store.delete("/music/2.mp3")
+        }
+        assertEquals(listOf(3L, 4L), marked)
+    }
+
+    @Test
+    fun theSongsAreMarkedBeforeTheRunCountsAsFinished() {
+        val ends = mutableListOf<LyricsRunEnd?>()
+        fetcher(client { hit }, onSaved = { ends += runs.run()?.end }).fetch((1L..3L).map { song(it) })
+        assertEquals(listOf<LyricsRunEnd?>(null), ends)
+    }
+
+    @Test
     fun aDatabaseErrorIsTriedAgain() {
         var calls = 0
         val marked = mutableListOf<Long>()
