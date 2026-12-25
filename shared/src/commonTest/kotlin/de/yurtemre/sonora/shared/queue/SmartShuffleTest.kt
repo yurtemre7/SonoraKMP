@@ -214,7 +214,7 @@ class SmartShuffleTest {
                 QueueEntry(1000L + i, if (repeats) 1L + r.nextInt(size + 2) else if (r.nextInt(50) == 0) 9000L + i else 1L + i)
             }
             val after = listOf(null, 1L, 99_999L).random(r)
-            // Few different numbers give many songs the same key.
+            // Few different numbers give many songs the same key, or keys that differ only in their last bits.
             fun numbers() = if (seed % 3 == 0) FewNumbers(Random(seed)) else Random(seed)
             assertEquals(
                 ReferenceShuffle.reorderEntries(entries, index, stats, now, numbers(), after),
@@ -226,6 +226,6 @@ class SmartShuffleTest {
 
     private class FewNumbers(private val r: Random) : Random() {
         override fun nextBits(bitCount: Int) = r.nextBits(bitCount)
-        override fun nextDouble() = r.nextInt(4) / 4.0
+        override fun nextDouble() = r.nextInt(4) / 4.0 + r.nextInt(3) * 1.1102230246251565E-16
     }
 }
