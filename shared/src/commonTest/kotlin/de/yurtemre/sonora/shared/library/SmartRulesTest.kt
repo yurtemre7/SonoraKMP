@@ -156,6 +156,18 @@ class SmartRulesTest {
         assertEquals(2, SmartRules.count(list, songs, ctx()))
     }
 
+    /** The Playlists tab counts every list after every play: only [SmartRules.evaluate] has to put the songs in order. */
+    @Test fun countDoesNotSort() {
+        val list = SmartPlaylist("a", "a", true, listOf(rule(RuleField.PlayCount, RuleOp.AtLeast, "0")))
+        fun sorted(work: (List<Song>) -> Unit): Boolean = (1L..3L).map { song(it) }.also(work).any { s ->
+            // The title in lower case is made on first use, and nothing but the title order uses it here.
+            val title = Song::class.java.getDeclaredField("titleLower\$delegate").apply { isAccessible = true }.get(s) as Lazy<*>
+            title.isInitialized()
+        }
+        assertFalse(sorted { assertEquals(3, SmartRules.count(list, it, ctx())) })
+        assertTrue(sorted { SmartRules.evaluate(list, it, ctx()) })
+    }
+
     @Test fun jsonRoundTripAndTolerance() {
         val rules = listOf(rule(RuleField.Year, RuleOp.Between, "1990", "1999"), rule(RuleField.Favorite, RuleOp.Is, "true"))
         assertEquals(rules, SmartRulesJson.decode(SmartRulesJson.encode(rules)))
