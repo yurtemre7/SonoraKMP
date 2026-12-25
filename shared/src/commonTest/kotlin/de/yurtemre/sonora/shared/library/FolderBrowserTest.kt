@@ -1,6 +1,7 @@
 package de.yurtemre.sonora.shared.library
 
 import de.yurtemre.sonora.shared.model.Song
+import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -82,5 +83,49 @@ class FolderBrowserTest {
         assertEquals(listOf("Music"), FolderBrowser.breadcrumbs(root, root).map { it.name })
         assertEquals(listOf("Music"), FolderBrowser.breadcrumbs(root, "/elsewhere").map { it.name })
         assertEquals(listOf("/", "a"), FolderBrowser.breadcrumbs("", "/a").map { it.name })
+    }
+
+    /** The definitions the browser started with, one song or comparison at a time: slow, but plainly right. */
+    private object Reference {
+        fun normalize(path: String): String {
+            val parts = path.replace('\\', '/').split('/').filter { it.isNotEmpty() }
+            return if (parts.isEmpty()) "" else "/" + parts.joinToString("/")
+        }
+        fun parentOf(path: String) = normalize(path).substringBeforeLast('/', "")
+        fun nameOf(path: String) = normalize(path).substringAfterLast('/').ifEmpty { "/" }
+        fun commonRoot(songs: List<Song>): String = songs.map { s -> parentOf(s.filePath).split('/').filter { it.isNotEmpty() } }
+            .reduceOrNull { a, b -> a.zip(b).takeWhile { (x, y) -> x == y }.map { it.first } }
+            .orEmpty().joinToString("") { "/$it" }
+        private val inFolder = compareBy<Song> { it.discNumber ?: 0 }.thenBy { it.trackNumber ?: 0 }.thenBy { nameOf(it.filePath).lowercase() }
+        fun songsUnder(songs: List<Song>, folder: String): List<Song> = songs
+            .filter { val p = parentOf(it.filePath); val f = normalize(folder); f.isEmpty() || p == f || p.startsWith("$f/") }
+            .sortedWith(compareBy<Song> { parentOf(it.filePath).lowercase() }.then(inFolder))
+        fun direct(songs: List<Song>, folder: String): List<Song> =
+            songs.filter { parentOf(it.filePath) == normalize(folder) }.sortedWith(inFolder)
+    }
+
+    @Test fun matchesTheReferenceOnRandomPaths() {
+        val random = Random(42)
+        val names = listOf("a", "A", "ab", "abc", "B", "\u00c9t\u00e9", "x y", ".", "z.mp3")
+        val separators = listOf("/", "/", "/", "//", "\\", "/\\")
+        fun path(depth: Int) = buildString {
+            if (random.nextInt(8) > 0) append('/')
+            repeat(depth) { if (it > 0) append(separators.random(random)); append(names.random(random)) }
+            if (random.nextInt(10) == 0) append('/')
+        }
+        repeat(400) { round ->
+            val prefix = if (round % 2 == 0) "/m/Music" else ""
+            val list = List(random.nextInt(0, 40)) { i ->
+                at(i.toLong(), prefix + "/" + path(random.nextInt(1, 5)), track = listOf(null, 0, 1, 2).random(random))
+                    .copy(discNumber = listOf(null, 1, 2).random(random))
+            }
+            list.forEach { assertEquals(Reference.normalize(it.filePath), FolderBrowser.normalize(it.filePath)) }
+            val root = Reference.commonRoot(list)
+            assertEquals(root, FolderBrowser.commonRoot(list))
+            for (folder in listOf("", root, "/m/Music/a", "$prefix/A/", path(2)) + list.take(5).map { Reference.parentOf(it.filePath) }) {
+                assertEquals(Reference.songsUnder(list, folder).map { it.id }, FolderBrowser.songsUnder(list, folder).map { it.id }, "under $folder")
+                assertEquals(Reference.direct(list, folder).map { it.id }, FolderBrowser.listing(list, folder).songs.map { it.id }, "in $folder")
+            }
+        }
     }
 }

@@ -48,6 +48,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import de.yurtemre.sonora.R
 import de.yurtemre.sonora.shared.library.ScrollSection
@@ -201,8 +202,20 @@ private fun FastScrollerImpl(
     var dragging by remember { mutableStateOf(false) }
     var dragFraction by remember { mutableFloatStateOf(0f) }
     var shown by remember { mutableStateOf(false) }
-    val listFraction by remember {
-        derivedStateOf { val t = total(); if (t <= 1) 0f else first().toFloat() / (t - 1) }
+    val currentTotal by rememberUpdatedState(total)
+    val currentFirst by rememberUpdatedState(first)
+    // Changes with the scroll position, so only layout and the derived section below read it, never the composition.
+    val fraction = remember {
+        derivedStateOf {
+            val t = currentTotal()
+            (if (dragging) dragFraction else if (t <= 1) 0f else currentFirst().toFloat() / (t - 1)).coerceIn(0f, 1f)
+        }
+    }
+    val sectionState = remember {
+        derivedStateOf {
+            val index = (fraction.value * (currentTotal() - 1).coerceAtLeast(0)).roundToInt()
+            currentStarts.indexOfLast { it <= index }.coerceAtLeast(0)
+        }
     }
     val isScrolling by remember { derivedStateOf(scrolling) }
     LaunchedEffect(isScrolling, dragging) {
@@ -210,20 +223,14 @@ private fun FastScrollerImpl(
     }
     val n = labels.size
     if (n == 0 || n != starts.size) return
-    val fraction = (if (dragging) dragFraction else listFraction).coerceIn(0f, 1f)
-    fun sectionAt(index: Int) = currentStarts.indexOfLast { it <= index }.coerceAtLeast(0)
-    val section = sectionAt((fraction * (total() - 1).coerceAtLeast(0)).roundToInt())
-    val currentTotal by rememberUpdatedState(total)
+    val section = sectionState.value
     val currentScrollTo by rememberUpdatedState(scrollTo)
-    val currentSection by rememberUpdatedState(section)
-    val currentFraction by rememberUpdatedState(fraction)
 
     val a11yLabel = stringResource(R.string.home2_index_label)
     AnimatedVisibility(shown || dragging, modifier.fillMaxHeight(), enter = fadeIn(), exit = fadeOut()) {
         BoxWithConstraints(Modifier.fillMaxHeight().width(48.dp).padding(vertical = 8.dp)) {
             val trackPx = (constraints.maxHeight - with(LocalDensity.current) { ThumbHeight.toPx() }).coerceAtLeast(1f)
             val currentTrackPx by rememberUpdatedState(trackPx)
-            val thumbY = with(LocalDensity.current) { (fraction * trackPx).toDp() }
             Box(
                 Modifier
                     .fillMaxHeight()
@@ -242,18 +249,18 @@ private fun FastScrollerImpl(
             ) {
                 // Only the thumb takes touches: beside it the list scrolls and its rows can be tapped.
                 Row(
-                    Modifier.align(Alignment.TopEnd).offset(y = thumbY).height(ThumbHeight).fillMaxWidth()
+                    Modifier.align(Alignment.TopEnd).offset { IntOffset(0, (fraction.value * trackPx).roundToInt()) }.height(ThumbHeight).fillMaxWidth()
                         .pointerInput(Unit) {
                             var lastHapticSection = -1
                             var y = 0f // of the finger on the track: its changes are added up, as the thumb moves along with it
                             var started = false
                             detectVerticalDragGestures(
                                 onDragStart = { finger ->
-                                    y = currentFraction * currentTrackPx + finger.y
+                                    y = fraction.value * currentTrackPx + finger.y
                                     started = false
-                                    dragFraction = currentFraction
+                                    dragFraction = fraction.value
                                     dragging = true
-                                    lastHapticSection = currentSection
+                                    lastHapticSection = sectionState.value
                                 },
                                 onDragEnd = { dragging = false },
                                 onDragCancel = { dragging = false },

@@ -27,6 +27,7 @@ import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import de.yurtemre.sonora.R
+import de.yurtemre.sonora.testing.CompositionCounter
 import de.yurtemre.sonora.ui.theme.SonoraTheme
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -139,6 +140,20 @@ class FastScrollerDragTest {
         showScroller()
         scroller().performTouchInput { click(Offset(centerX, bottom - 40f)) }
         compose.runOnIdle { assertEquals(1, tapped) }
+    }
+
+    @Test fun scrollingInsideASectionDoesNotRecomposeTheScroller() {
+        showScroller()
+        compose.runOnIdle { runBlocking { list.scrollToItem(30) } }
+        compose.waitForIdle()
+        CompositionCounter().use { runs ->
+            repeat(20) { // half a row each: ten rows, all of section B
+                compose.runOnIdle { list.dispatchRawDelta(20f) }
+                compose.waitForIdle()
+            }
+            assertEquals(40, list.firstVisibleItemIndex)
+            assertEquals(0, runs.of("FastScrollerImpl"))
+        }
     }
 
     private companion object {
