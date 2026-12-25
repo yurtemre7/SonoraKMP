@@ -30,6 +30,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -45,6 +46,7 @@ import de.yurtemre.sonora.BuildConfig
 import de.yurtemre.sonora.R
 import de.yurtemre.sonora.alarm.AlarmStore
 import de.yurtemre.sonora.diagnostics.DiagnosticsLog
+import de.yurtemre.sonora.shared.diagnostics.SessionLogFormat
 import de.yurtemre.sonora.shared.model.AppSettings
 import de.yurtemre.sonora.shared.repo.api.LibraryRepository
 import de.yurtemre.sonora.shared.settings.SettingsRepository
@@ -196,7 +198,8 @@ fun SettingsRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {}) {
                 HubRow(R.string.settings_info_title, Icons.Rounded.Info, tone, stringResource(R.string.settings_hub_about_subtitle)) { onNavigate(SettingsInfo) }
             }
             row("diagnostics") {
-                val crashed = DiagnosticsLog.previousSummary.hasCrash
+                val previous by DiagnosticsLog.previousEntries.collectAsStateWithLifecycle()
+                val crashed = remember(previous) { SessionLogFormat.summarize(previous).hasCrash }
                 HubRow(
                     R.string.diagnostics_title, Icons.Rounded.BugReport, tone,
                     stringResource(if (crashed) R.string.diagnostics_settings_crashed else R.string.diagnostics_settings_subtitle),

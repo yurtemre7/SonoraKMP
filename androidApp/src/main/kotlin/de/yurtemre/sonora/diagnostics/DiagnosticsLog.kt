@@ -8,14 +8,16 @@ import de.yurtemre.sonora.BuildConfig
 import de.yurtemre.sonora.shared.diagnostics.LogEntry
 import de.yurtemre.sonora.shared.diagnostics.LogLevel
 import de.yurtemre.sonora.shared.diagnostics.SessionLogFormat
-import de.yurtemre.sonora.shared.diagnostics.SessionLogSummary
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 
 /**
  * Local-only diagnostics and crash log store for the current and previous app sessions.
@@ -36,39 +38,23 @@ object DiagnosticsLog {
     private var currentFile: File? = null
     private var previousFile: File? = null
 
+    /** The previous session was cleared, maybe before it had been read. */
+    private var previousCleared = false
+
     private val _currentEntries = MutableStateFlow<List<LogEntry>>(emptyList())
     val currentEntries: StateFlow<List<LogEntry>> = _currentEntries.asStateFlow()
 
     private val _previousEntries = MutableStateFlow<List<LogEntry>>(emptyList())
-    val previousEntries: StateFlow<List<LogEntry>> = _previousEntries.asStateFlow()
 
-    val previousSummary: SessionLogSummary
-        get() = SessionLogFormat.summarize(_previousEntries.value)
+    /** The session before this one; empty until it has been read, just after the start. */
+    val previousEntries: StateFlow<List<LogEntry>> = _previousEntries.asStateFlow()
 
     /** Call once at the start of `Application.onCreate()`. Idempotent. */
     fun install(context: Context) {
         synchronized(lock) {
             if (installed) return
             installed = true
-            val dir = File(context.filesDir, DIR_NAME).apply { mkdirs() }
-            val cur = File(dir, CURRENT_FILE)
-            val prev = File(dir, PREVIOUS_FILE)
-            currentFile = cur
-            previousFile = prev
-
-            // Rotate last run's session log into previous_session.log before starting a fresh session.
-            if (cur.exists() && cur.length() > 0L) {
-                runCatching {
-                    if (prev.exists()) prev.delete()
-                    if (!cur.renameTo(prev)) {
-                        cur.copyTo(prev, overwrite = true)
-                        cur.delete()
-                    }
-                }
-            }
-            _previousEntries.value = readEntriesLocked(prev)
-            _currentEntries.value = emptyList()
-            runCatching { cur.writeText("") }
+            rotate(File(context.filesDir, DIR_NAME)) { load -> CoroutineScope(Dispatchers.IO).launch { load() } }
 
             val previousHandler = Thread.getDefaultUncaughtExceptionHandler()
             Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
@@ -89,6 +75,38 @@ object DiagnosticsLog {
         )
     }
 
+    /**
+     * Starts a fresh session log in [dir]; the last one becomes the previous session. Reading that one takes a while after
+     * a session with many errors, so [background] does it, and without the lock: nothing logged meanwhile waits for it.
+     */
+    internal fun rotate(dir: File, background: (load: () -> Unit) -> Unit) {
+        val prev = File(dir, PREVIOUS_FILE)
+        synchronized(lock) {
+            dir.mkdirs()
+            val cur = File(dir, CURRENT_FILE)
+            currentFile = cur
+            previousFile = prev
+
+            // Rotate last run's session log into previous_session.log before starting a fresh session.
+            if (cur.exists() && cur.length() > 0L) {
+                runCatching {
+                    if (prev.exists()) prev.delete()
+                    if (!cur.renameTo(prev)) {
+                        cur.copyTo(prev, overwrite = true)
+                        cur.delete()
+                    }
+                }
+            }
+            _currentEntries.value = emptyList()
+            runCatching { cur.writeText("") }
+            previousCleared = false
+        }
+        background {
+            val entries = readEntries(prev)
+            synchronized(lock) { if (!previousCleared) _previousEntries.value = entries }
+        }
+    }
+
     fun info(tag: String, message: String) =
         recordInternal(LogLevel.Info, tag, message, null)
 
@@ -104,12 +122,14 @@ object DiagnosticsLog {
     }
 
     fun clearPrevious() = synchronized(lock) {
+        previousCleared = true
         _previousEntries.value = emptyList()
         runCatching { previousFile?.delete() }
     }
 
     fun clearAll() = synchronized(lock) {
         _currentEntries.value = emptyList()
+        previousCleared = true
         _previousEntries.value = emptyList()
         runCatching { currentFile?.writeText("") }
         runCatching { previousFile?.delete() }
@@ -167,7 +187,7 @@ object DiagnosticsLog {
         }
     }
 
-    private fun readEntriesLocked(file: File): List<LogEntry> =
+    private fun readEntries(file: File): List<LogEntry> =
         runCatching {
             if (!file.isFile || file.length() == 0L) emptyList()
             else SessionLogFormat.parseAll(file.readText())
