@@ -128,7 +128,7 @@ val appModule = module {
             runs = get(),
             clock = get(),
             hiddenPaths = hiddenLyrics::all,
-            onLyricsSaved = { song -> songDao.updateHasLyrics(listOf(song.id), true) },
+            onLyricsSaved = { songs -> songDao.updateHasLyrics(songs.map { it.id }, true) },
         )
     }
     single { BatchLyricsController(get(), get(), get(), WorkManagerLyricsJob(androidContext()), get()) }
