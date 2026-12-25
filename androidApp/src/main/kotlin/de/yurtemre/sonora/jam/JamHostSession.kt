@@ -1,6 +1,7 @@
 package de.yurtemre.sonora.jam
 
 import de.yurtemre.sonora.playback.api.PlaybackConnection
+import de.yurtemre.sonora.playback.api.QueueItemUi
 import de.yurtemre.sonora.shared.jam.CommonGround
 import de.yurtemre.sonora.shared.jam.CommonGroundRoom
 import de.yurtemre.sonora.shared.jam.FETCH_CHUNK_BYTES
@@ -67,6 +68,8 @@ internal class JamHostSession(
     private val fetchSlots = Semaphore(PARALLEL_FETCHES)
     /** Silence the player skipped since the last broadcast (it moves the position like a seek would). */
     private var skippedSilenceMs = 0L
+    private var mappedItems: List<QueueItemUi>? = null
+    private var mappedSongs: List<JamSong> = emptyList()
     private var advertisement: AutoCloseable? = null
     private var lastBroadcastAtMs = 0L
     private var lastBroadcastUid: Long? = null
@@ -85,7 +88,7 @@ internal class JamHostSession(
         jobs += scope.launch {
             combine(playback.queue, playback.player, playback.mfx) { q, p, mfx ->
                 Snapshot(
-                    q.items.map { it.song.toJamSong() }, q.currentIndex, p.currentEntryUid, p.isPlaying, p.repeat.toJam(),
+                    jamSongs(q.items), q.currentIndex, p.currentEntryUid, p.isPlaying, p.repeat.toJam(),
                     mfx.effectiveSpeed, mfx.effectivePitch,
                 )
             }
@@ -208,10 +211,19 @@ internal class JamHostSession(
         transport.stop()
     }
 
+    /** [items] as the guests see them; mapped once per list, as the player reports far more often than its queue changes. */
+    private fun jamSongs(items: List<QueueItemUi>): List<JamSong> {
+        if (items !== mappedItems) {
+            mappedSongs = items.map { it.song.toJamSong() }
+            mappedItems = items
+        }
+        return mappedSongs
+    }
+
     /** [hostState] brought up to the player as it is right now (queue, index, repeat, playing, position, host time). */
     private fun synced(): JamHostState {
         val q = playback.queue.value
-        val queue = q.items.map { it.song.toJamSong() }
+        val queue = jamSongs(q.items)
         var s = hostState
         if (queue != s.state.queue || q.currentIndex != s.state.index) {
             s = s.apply(JamEvent.HostAction(HostAction.SetQueue(queue, q.currentIndex)))
