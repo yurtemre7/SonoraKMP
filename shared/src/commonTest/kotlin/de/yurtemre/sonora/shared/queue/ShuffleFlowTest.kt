@@ -23,6 +23,12 @@ class ShuffleFlowTest {
         )
     }
 
+    private fun smooth(songs: List<Song>, after: Song? = null): List<Song> {
+        val order = IntArray(songs.size) { it }
+        ShuffleFlow.smooth(songs, ShuffleFlow.artistNumbers(songs, after), order, after)
+        return order.map(songs::get)
+    }
+
     private fun totalStep(l: List<Song>) = l.zipWithNext().sumOf { (a, b) -> ShuffleFlow.step(a, b) ?: 0.0 }
     private fun clashes(l: List<Song>) = l.zipWithNext().count { (a, b) -> a.artist == b.artist }
 
@@ -38,25 +44,23 @@ class ShuffleFlowTest {
     }
 
     @Test fun picksTheClosestOfTheNextSongs() {
-        val l = mutableListOf(song(1, 0.1), song(2, 0.9), song(3, 0.2), song(4, 0.8))
-        ShuffleFlow.smooth(l)
+        val l = smooth(listOf(song(1, 0.1), song(2, 0.9), song(3, 0.2), song(4, 0.8)))
         assertEquals(listOf(1L, 3L, 4L, 2L), l.map { it.id })
     }
 
     @Test fun theFirstSongFollowsTheOneThatIsPlaying() {
-        val l = mutableListOf(song(1, 0.1), song(2, 0.9))
-        ShuffleFlow.smooth(l, after = song(9, 0.95))
+        val l = smooth(listOf(song(1, 0.1), song(2, 0.9)), after = song(9, 0.95))
         assertEquals(listOf(2L, 1L), l.map { it.id })
     }
 
     @Test fun anUnanalysedLibraryIsLeftAlone() {
         val songs = library(Random(1), 100, 10, analysed = 0.0)
-        assertEquals(songs, songs.toMutableList().also { ShuffleFlow.smooth(it) })
+        assertEquals(songs, smooth(songs))
     }
 
     @Test fun songsWithoutAnAnalysisKeepTheirPlace() {
         val songs = library(Random(2), 200, 40, analysed = 0.6)
-        val out = songs.toMutableList().also { ShuffleFlow.smooth(it) }
+        val out = smooth(songs)
         songs.forEachIndexed { i, s -> if (!s.analysis.isDone) assertEquals(s.id, out[i].id) }
     }
 
@@ -64,7 +68,7 @@ class ShuffleFlowTest {
         repeat(200) { seed ->
             val r = Random(seed)
             val songs = library(r, 2 + r.nextInt(80), 1 + r.nextInt(8), analysed = 0.8)
-            val out = songs.toMutableList().also { ShuffleFlow.smooth(it) }
+            val out = smooth(songs)
             assertEquals(songs.map { it.id }.toSet(), out.map { it.id }.toSet(), "seed $seed")
             assertEquals(songs.size, out.size)
             val place = songs.withIndex().associate { (i, s) -> s.id to i }
@@ -75,7 +79,7 @@ class ShuffleFlowTest {
 
     @Test fun stepsGetClearlySmaller() {
         val songs = library(Random(3), 500, 100)
-        val out = songs.toMutableList().also { ShuffleFlow.smooth(it) }
+        val out = smooth(songs)
         assertTrue(totalStep(out) < totalStep(songs) * 0.7, "${totalStep(songs)} -> ${totalStep(out)}")
     }
 
