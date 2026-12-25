@@ -175,9 +175,11 @@ h1 { font-size: clamp(2.5rem, 6vw + 0.5rem, 4.5rem); line-height: 1.02; font-wei
 /* Screenshots */
 .band { background: var(--band); }
 .gallery { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(16px, 3vw, 32px); }
+.gallery-title { margin: 0 0 20px; }
+.gallery + .gallery-title { margin-top: clamp(40px, 6vw, 64px); }
 .phone { margin: 0; display: grid; gap: 12px; }
 .phone img {
-  width: 100%; height: auto; aspect-ratio: 360 / 780; object-fit: cover;
+  width: 100%; height: auto; aspect-ratio: 360 / 800; object-fit: cover;
   border: 8px solid var(--ink); border-radius: 28px; background: var(--fog);
 }
 .phone figcaption { font-weight: 600; }

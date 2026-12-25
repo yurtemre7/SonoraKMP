@@ -9,6 +9,11 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
 import androidx.compose.material3.windowsizeclass.WindowSizeClass
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsSelected
@@ -27,9 +32,14 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.work.Configuration
 import androidx.work.WorkManager
 import de.yurtemre.sonora.R
+import de.yurtemre.sonora.playback.api.PlaybackConnection
+import de.yurtemre.sonora.playback.api.PlayerUiState
+import de.yurtemre.sonora.playback.api.QueueItemUi
+import de.yurtemre.sonora.playback.api.QueueUiState
 import de.yurtemre.sonora.shared.home.WordMix
 import de.yurtemre.sonora.shared.model.AlbumGroup
 import de.yurtemre.sonora.shared.model.HomeStyle
+import de.yurtemre.sonora.shared.model.NowPlayingStyle
 import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.shared.repo.api.StatsRepository
 import de.yurtemre.sonora.shared.settings.SettingsRepository
@@ -41,14 +51,21 @@ import de.yurtemre.sonora.testing.startTestKoin
 import de.yurtemre.sonora.ui.navigation.Album
 import de.yurtemre.sonora.ui.navigation.Library
 import de.yurtemre.sonora.ui.navigation.LibraryTab
+import de.yurtemre.sonora.ui.navigation.NowPlayingSlotState
+import de.yurtemre.sonora.ui.navigation.Settings
+import de.yurtemre.sonora.ui.navigation.SettingsAppearance
 import de.yurtemre.sonora.ui.navigation.SettingsHomeLayout
 import de.yurtemre.sonora.ui.navigation.SonoraAppShell
+import de.yurtemre.sonora.ui.navigation.rememberNowPlayingSlotState
 import de.yurtemre.sonora.ui.theme.SonoraTheme
+import de.yurtemre.sonora.ui.theme.ThemeColorSourceUi
 import de.yurtemre.sonora.ui.theme.ThemeModeUi
 import java.io.File
 import java.time.Instant
 import java.time.ZoneId
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -128,6 +145,11 @@ class HomeStylesTest {
                 )
             }
         }
+        start(playback)
+    }
+
+    /** The app with [songs] and a week of listening to them. */
+    private fun start(playback: PlaybackConnection) {
         startTestKoin(app, songs, playback)
         val stats = GlobalContext.get().get<StatsRepository>()
         val now = System.currentTimeMillis()
@@ -283,12 +305,7 @@ class HomeStylesTest {
         show(styles().first(), dark)
         fun save(file: String) {
             repeat(6) { settle(); Thread.sleep(60) }
-            compose.activityRule.scenario.onActivity { a ->
-                val v = a.window.decorView
-                val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
-                v.draw(Canvas(b))
-                File(folder, "$name-$file.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
-            }
+            savePicture(File(folder, "$name-$file.png"))
         }
         for (style in styles()) {
             runBlocking { style?.let { settings.setHomeStyle(it) } }
@@ -299,5 +316,73 @@ class HomeStylesTest {
             compose.runOnUiThread { if (stack.last() != SettingsHomeLayout) stack.add(SettingsHomeLayout) }
             save("change-${style.storageName}")
         }
+    }
+
+    /** The pictures of the website and the README: `SITE_SHOTS=<folder> ./gradlew …`. */
+    @Test @Config(qualifiers = "w360dp-h800dp-port-xhdpi") fun picturesForTheSite() {
+        val folder = System.getenv("SITE_SHOTS")?.takeIf { it.isNotEmpty() }?.let(::File) ?: return
+        folder.mkdirs()
+        val album = songs.filter { it.album == "Paper Harbour" }
+        val song = album[3]
+        val fake = FakePlayback()
+        start(object : PlaybackConnection by fake {
+            override val positionMs = flowOf(134_000L)
+            override fun currentPositionMs() = 134_000L
+        })
+        runBlocking {
+            settings.setGridColumns(2)
+            settings.setUserName("Mira")
+        }
+        var source by mutableStateOf(ThemeColorSourceUi.Sleeve)
+        var mode by mutableStateOf(ThemeModeUi.Light)
+        var home by mutableStateOf(true)
+        lateinit var slot: NowPlayingSlotState
+        compose.mainClock.autoAdvance = false
+        compose.activityRule.scenario.onActivity { activity ->
+            activity.setContent {
+                SonoraTheme(source, mode, seedColor = Color(song.seedColor!!), loaded = false) {
+                    key(home) {
+                        stack = rememberNavBackStack(Library)
+                        slot = rememberNowPlayingSlotState()
+                        SonoraAppShell(WindowSizeClass.calculateFromSize(DpSize(360.dp, 800.dp)), LibraryTab.Albums, startOnHome = home, backStack = stack, nowPlaying = slot)
+                    }
+                }
+            }
+        }
+        // Covers fade in while they are drawn, so it is drawn several times.
+        fun save(name: String) = repeat(12) {
+            settle()
+            Thread.sleep(60)
+            savePicture(File(folder, "$name.png"))
+        }
+        for (style in HomeStyle.entries) {
+            runBlocking { settings.setHomeStyle(style) }
+            save("home-${style.storageName}")
+        }
+        fake.queue.value = QueueUiState(album.mapIndexed { i, s -> QueueItemUi(i.toLong(), s) }, 3)
+        fake.player.value = PlayerUiState(
+            isConnected = true, currentSong = song, isPlaying = true, playWhenReady = true, durationMs = song.durationMs, hasNext = true, hasPrevious = true,
+        )
+        home = false
+        settle(6)
+        compose.onAllNodes(hasText(text(R.string.home_hint_got_it))).fetchSemanticsNodes().firstOrNull()?.let { compose.onNodeWithText(text(R.string.home_hint_got_it)).performClick() }
+        save("library")
+        for ((name, key) in listOf("settings" to Settings, "appearance" to SettingsAppearance)) {
+            compose.runOnUiThread { while (stack.size > 1) stack.removeAt(stack.lastIndex); stack.add(key) }
+            save(name)
+        }
+        compose.runOnUiThread { slot.expanded = true }
+        save("now-playing")
+        runBlocking { settings.setNowPlayingStyle(NowPlayingStyle.Vinyl) }
+        source = ThemeColorSourceUi.Ultraviolet
+        mode = ThemeModeUi.Dark
+        save("now-playing-dark")
+    }
+
+    private fun savePicture(file: File) = compose.activityRule.scenario.onActivity { a ->
+        val v = a.window.decorView
+        val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
+        v.draw(Canvas(b))
+        file.outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 }
