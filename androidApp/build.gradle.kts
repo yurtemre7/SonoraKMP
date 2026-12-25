@@ -287,3 +287,8 @@ dependencies {
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.ext.junit)
 }
+
+// BaselineProfileTest reads it: without this, a change to the profile alone would reuse the old test result.
+tasks.withType<Test>().configureEach {
+    inputs.file("src/main/baseline-prof.txt").withPathSensitivity(PathSensitivity.RELATIVE)
+}

@@ -224,6 +224,18 @@
                 android:resource="@xml/file_paths" />
         </provider>
 
+        <!-- WorkManager would start on the main thread before the app does; SonoraApplication configures it on demand. -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:node="merge">
+            <meta-data
+                android:name="androidx.work.WorkManagerInitializer"
+                android:value="androidx.startup"
+                tools:node="remove" />
+        </provider>
+
         <!-- Batch album lookup (D-118): WorkManager runs the owner-started job in the foreground as data sync, and
              the notification's Stop goes to this receiver. -->
         <service

@@ -1,6 +1,7 @@
 package de.yurtemre.sonora
 
 import android.app.Application
+import androidx.work.Configuration
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
@@ -38,7 +39,10 @@ import org.koin.android.ext.android.inject
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.context.startKoin
 
-class SonoraApplication : Application(), SingletonImageLoader.Factory {
+class SonoraApplication : Application(), SingletonImageLoader.Factory, Configuration.Provider {
+    /** WorkManager starts when it is first needed, off the main thread: its own start-up entry is removed in the manifest. */
+    override val workManagerConfiguration: Configuration get() = Configuration.Builder().build()
+
     /**
      * The app-wide Coil loader: besides the defaults it serves [FullArt] (the original cover of a song, loaded on
      * demand for full-screen views) with its own disk cache bounded to [ArtworkPolicy.FULL_DISK_CACHE_BYTES].

@@ -1,0 +1,68 @@
+# The app's own part of the baseline profile: what runs at a cold start and while the first lists scroll. Libraries such
+# as Compose bring their rules along; these add the app and the libraries that ship none.
+# Written by hand (no device recording). The build expands the wildcards and renames the rules like R8 renames the code.
+# Leave out what opens later (settings, Jam, Device sync, tag editing): every compiled method costs storage and page faults.
+
+# Process and activity start
+HSPLde/yurtemre/sonora/*;->**(**)**
+HSPLde/yurtemre/sonora/di/*;->**(**)**
+HSPLde/yurtemre/sonora/theme/*;->**(**)**
+HSPLde/yurtemre/sonora/permissions/*;->**(**)**
+HSPLde/yurtemre/sonora/shared/di/*;->**(**)**
+HSPLde/yurtemre/sonora/shared/platform/*;->**(**)**
+Lde/yurtemre/sonora/*;
+Lde/yurtemre/sonora/di/*;
+Lde/yurtemre/sonora/theme/*;
+Lde/yurtemre/sonora/permissions/*;
+Lde/yurtemre/sonora/shared/di/*;
+Lde/yurtemre/sonora/shared/platform/*;
+
+# Shell, Home, library lists and the mini player
+HSPLde/yurtemre/sonora/ui/components/**;->**(**)**
+HSPLde/yurtemre/sonora/ui/format/*;->**(**)**
+HSPLde/yurtemre/sonora/ui/navigation/*;->**(**)**
+HSPLde/yurtemre/sonora/ui/theme/*;->**(**)**
+HSPLde/yurtemre/sonora/ui/screens/gate/*;->**(**)**
+HSPLde/yurtemre/sonora/ui/screens/home/**;->**(**)**
+Lde/yurtemre/sonora/ui/components/**;
+Lde/yurtemre/sonora/ui/format/*;
+Lde/yurtemre/sonora/ui/navigation/*;
+Lde/yurtemre/sonora/ui/theme/*;
+Lde/yurtemre/sonora/ui/screens/gate/*;
+Lde/yurtemre/sonora/ui/screens/home/**;
+
+# The player opens with a swipe on the mini player
+HSPLde/yurtemre/sonora/ui/screens/nowplaying/*;->**(**)**
+Lde/yurtemre/sonora/ui/screens/nowplaying/*;
+
+# Playback service: connected at every start
+HSPLde/yurtemre/sonora/playback/**;->**(**)**
+Lde/yurtemre/sonora/playback/**;
+
+# Settings, database and the library in memory
+HSPLde/yurtemre/sonora/shared/db/*;->**(**)**
+HSPLde/yurtemre/sonora/shared/home/*;->**(**)**
+HSPLde/yurtemre/sonora/shared/library/*;->**(**)**
+HSPLde/yurtemre/sonora/shared/model/*;->**(**)**
+HSPLde/yurtemre/sonora/shared/queue/*;->**(**)**
+HSPLde/yurtemre/sonora/shared/repo/**;->**(**)**
+HSPLde/yurtemre/sonora/shared/settings/*;->**(**)**
+Lde/yurtemre/sonora/shared/db/*;
+Lde/yurtemre/sonora/shared/home/*;
+Lde/yurtemre/sonora/shared/library/*;
+Lde/yurtemre/sonora/shared/model/*;
+Lde/yurtemre/sonora/shared/queue/*;
+Lde/yurtemre/sonora/shared/repo/**;
+Lde/yurtemre/sonora/shared/settings/*;
+
+# Libraries on the same path that bring no rules of their own
+HSPLandroidx/navigation3/**;->**(**)**
+HSPLandroidx/room/**;->**(**)**
+HSPLandroidx/sqlite/**;->**(**)**
+HSPLcom/materialkolor/**;->**(**)**
+HSPLorg/koin/**;->**(**)**
+Landroidx/navigation3/**;
+Landroidx/room/**;
+Landroidx/sqlite/**;
+Lcom/materialkolor/**;
+Lorg/koin/**;
