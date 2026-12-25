@@ -38,14 +38,13 @@ object AlbumGrouper {
         if (ta == 0 && tb == 0) a.filePath.compareTo(b.filePath) else a.titleLower.compareTo(b.titleLower)
     }
 
-    /** `buildAlbumGroup(name, artist, songs)` lookup (audit/data §5.3). */
+    /** `buildAlbumGroup(name, artist, songs)` lookup (audit/data §5.3); groups only the albums with this name. */
     fun find(name: String, artist: String, songs: List<Song>): AlbumGroup {
-        val albums = build(songs)
         val nameLower = Placeholders.albumKey(name).lowercase()
         val artistLower = artist.trim().lowercase()
+        val albums = build(songs.filter { it.albumLower == nameLower })
         return albums.firstOrNull { album ->
-            album.name.lowercase() == nameLower && (album.artist.lowercase() == artistLower ||
-                ArtistParser.parse(album.artist).any { it.lowercase() == artistLower })
-        } ?: albums.firstOrNull { it.name.lowercase() == nameLower } ?: AlbumGroup(name, artist, emptyList())
+            album.artist.lowercase() == artistLower || artistLower in ArtistParser.parsed(album.artist).keys
+        } ?: albums.firstOrNull() ?: AlbumGroup(name, artist, emptyList())
     }
 }

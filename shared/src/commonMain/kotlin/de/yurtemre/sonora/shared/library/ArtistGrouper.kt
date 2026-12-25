@@ -39,19 +39,26 @@ object ArtistGrouper {
         return names
     }
 
-    /** `buildArtistGroup(name, songs)` lookup; groups only this artist. */
+    /** `buildArtistGroup(name, songs)` lookup; groups only this artist and the albums it is on. */
     fun find(name: String, songs: List<Song>, localImages: Map<String, String>? = null): ArtistGroup {
         val lower = name.trim().lowercase()
         var display: String? = null
-        val own = songs.filter { song ->
-            val match = ArtistParser.parse(song.artist).firstOrNull { it.lowercase() == lower } ?: return@filter false
-            if (display == null) display = match
-            true
+        val own = ArrayList<Song>()
+        val onAlbums = HashSet<Pair<String, String>>()
+        for (song in songs) {
+            val parsed = ArtistParser.parsed(song.artist)
+            val at = parsed.keys.indexOf(lower)
+            val album = AlbumGrouper.bucketOf(song)
+            if (at >= 0) {
+                if (display == null) display = parsed.names[at]
+                own += song
+            }
+            if (at >= 0 || album.second == lower) onAlbums += album
         }
         return ArtistGroup(
             name = display ?: return ArtistGroup(name, emptyList(), emptyList(), null),
             songs = own,
-            albums = AlbumGrouper.build(songs).filter { lower in artistsOf(it) },
+            albums = AlbumGrouper.build(songs.filter { AlbumGrouper.bucketOf(it) in onAlbums }),
             localImagePath = localImages?.get(lower),
         )
     }
