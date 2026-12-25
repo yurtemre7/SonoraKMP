@@ -57,6 +57,9 @@ class NowPlayingSlotState(initialExpanded: Boolean, private val scope: Coroutine
     /** True while any part of the overlay is on screen. */
     val visible: Boolean by derivedStateOf { target || progress.value > 0f }
 
+    /** True while the overlay is fully open, so nothing of what is behind it can be seen. */
+    val covers: Boolean by derivedStateOf { target && progress.value >= 1f && backProgress == 0f }
+
     /** Current progress 0..1, for callers that fade other UI (e.g. the mini player) with it. */
     val fraction: Float get() = progress.value
 

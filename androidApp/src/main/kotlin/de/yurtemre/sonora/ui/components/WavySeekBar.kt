@@ -30,6 +30,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -62,6 +63,9 @@ import de.yurtemre.sonora.ui.theme.tabular
 private val ThumbGap = 14.dp
 private val ThumbSize = DpSize(4.dp, 36.dp)
 private const val HAPTIC_SEGMENTS = 20
+
+/** The indicator takes 500 ms to flatten its wave. */
+private const val WAVE_SETTLE_MS = 600L
 
 /**
  * M3 Expressive seek bar (DESIGN §6.2, P5-24): a real [Slider] with the expressive bar thumb (narrows while
@@ -133,6 +137,12 @@ fun WavySeekBar(
     val loopColor = MaterialTheme.colorScheme.tertiary
     val active = pressed || dragged
     val waving = isPlaying && !active && !reduceMotion
+    // The indicator moves its wave, and wakes up for every frame, even at amplitude 0: stop it once the wave has gone flat.
+    var waveMoves by remember { mutableStateOf(waving) }
+    LaunchedEffect(waving) {
+        if (!waving) delay(WAVE_SETTLE_MS)
+        waveMoves = waving
+    }
     val density = LocalDensity.current
     val gapPx = with(density) { ThumbGap.roundToPx() }
     val stroke = remember(density) { Stroke(width = with(density) { 5.dp.toPx() }, cap = StrokeCap.Round) }
@@ -176,7 +186,7 @@ fun WavySeekBar(
                         stopSize = SliderDefaults.TrackStopIndicatorSize,
                         amplitude = { if (waving) 1f else 0f },
                         wavelength = WavyProgressIndicatorDefaults.LinearDeterminateWavelength,
-                        waveSpeed = if (reduceMotion) 0.dp else WavyProgressIndicatorDefaults.LinearDeterminateWavelength / 2,
+                        waveSpeed = if (reduceMotion || !waving && !waveMoves) 0.dp else WavyProgressIndicatorDefaults.LinearDeterminateWavelength / 2,
                     )
                     if (loopRange != null) {
                         Canvas(Modifier.fillMaxWidth().height(ThumbSize.height)) {

@@ -130,7 +130,7 @@ internal object CoverScrimMath {
         val text = onSurface or OPAQUE
         val variant = onSurfaceVariant or OPAQUE
         val top = plan(topCovers, scrim, text, variant)
-        val bottom = plan(textCovers, scrim, text, variant)
+        val bottom = if (textCovers == topCovers) top else plan(textCovers, scrim, text, variant)
         val topAlpha = top.alpha.coerceIn(MIN_ALPHA, MAX_ALPHA)
         val bottomAlpha = bottom.alpha.coerceIn(MIN_ALPHA, MAX_ALPHA)
         return Regions(

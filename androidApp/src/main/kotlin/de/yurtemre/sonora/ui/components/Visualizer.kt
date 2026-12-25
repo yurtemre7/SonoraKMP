@@ -22,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -100,7 +101,8 @@ private fun LiveSpectrum(isPlaying: Boolean, modifier: Modifier, height: Dp) {
     }
     val from = MaterialTheme.colorScheme.primary
     val to = MaterialTheme.colorScheme.tertiary
-    Canvas(modifier.fillMaxWidth().height(height).clearAndSetSemantics { }) {
+    // Its own layer: without one, every frame would draw the titles, scrims and icons around it again.
+    Canvas(modifier.graphicsLayer().fillMaxWidth().height(height).clearAndSetSemantics { }) {
         if (tick < 0) return@Canvas // reading the tick redraws on every frame without recomposing
         val step = size.width / bands
         val width = (step * 0.62f).coerceAtMost(8.dp.toPx())
