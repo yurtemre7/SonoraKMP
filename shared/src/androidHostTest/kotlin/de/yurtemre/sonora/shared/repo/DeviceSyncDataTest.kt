@@ -81,8 +81,8 @@ class DeviceSyncDataTest {
             appendLine(db.favoritesDao().observeAlbums().first().sortedBy { it.key })
             appendLine(db.favoritesDao().observeArtists().first().sortedBy { it.key })
             appendLine(db.statsDao().getAllSongStats().sortedBy { it.songId })
-            appendLine(db.statsDao().observeWeekdayStats().first())
-            appendLine(db.statsDao().observePlaylistStats().first().sortedBy { it.playlistId })
+            appendLine(db.statsDao().getAllWeekdayStats())
+            appendLine(db.statsDao().getAllPlaylistStats().sortedBy { it.playlistId })
             appendLine(db.statsDao().getSummary())
             appendLine(prefs().toSortedMap())
         }

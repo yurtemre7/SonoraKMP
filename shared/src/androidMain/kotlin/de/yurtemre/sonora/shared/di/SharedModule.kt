@@ -139,7 +139,7 @@ val sharedModule = module {
     single { KeptCopyData(get(), get()) }
     single<StatsRepository> {
         val ledger = get<PlayLedgerStore>()
-        StatsRepositoryImpl(get()) { ledger.statsReset() }
+        StatsRepositoryImpl(get(), get()) { ledger.statsReset() }
     }
     single<PathRemapper> {
         val lyrics = get<FetchedLyricsStore>()

@@ -6,7 +6,13 @@ import kotlinx.coroutines.flow.Flow
 
 /** Listening stats in Room (STAT-01..07); every event is one transaction (STAT-07, D-29). */
 interface StatsRepository {
+    /**
+     * Live statistics for screens: one read of the tables per change, shared by all collectors. Its first value can be
+     * one change behind; use [currentSnapshot] to read once.
+     */
     val snapshot: Flow<StatsSnapshot>
+    /** The statistics as stored right now. For everything that keeps, sends or decides on them. */
+    suspend fun currentSnapshot(): StatsSnapshot
 
     /** STAT-01 recent milestone. */
     suspend fun recordRecent(songId: Long, atMs: Long)

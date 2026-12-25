@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.flowOf
 class FakeStats(initial: StatsSnapshot = StatsSnapshot()) : StatsRepository {
     val state = MutableStateFlow(initial)
     override val snapshot: Flow<StatsSnapshot> = state
+    override suspend fun currentSnapshot(): StatsSnapshot = state.value
     override suspend fun recordRecent(songId: Long, atMs: Long) {}
     override suspend fun recordCompleteListen(songId: Long, atMs: Long, weekday: Int, localDate: String, playlistId: String?, hour: Int) {}
     override suspend fun recordSkip(songId: Long) {}

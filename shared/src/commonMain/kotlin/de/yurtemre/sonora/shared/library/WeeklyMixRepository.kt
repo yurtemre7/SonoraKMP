@@ -116,7 +116,7 @@ class WeeklyMixRepositoryImpl(
         val songs = library.songs.first()
         // An empty library usually means "not loaded yet"; do not lock in an empty week.
         if (songs.isEmpty()) return@withLock false
-        val built = withContext(worker) { WeeklyMix.build(songs, stats.snapshot.first().songs, now) }
+        val built = withContext(worker) { WeeklyMix.build(songs, stats.currentSnapshot().songs, now) }
         store.save(StoredWeeklyMix(weekStart, built.map { it.filePath }, WeeklyMix.weekDate(now, zone)))
         true
     }

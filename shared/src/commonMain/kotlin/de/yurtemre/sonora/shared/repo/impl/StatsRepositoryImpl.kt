@@ -1,6 +1,8 @@
 package de.yurtemre.sonora.shared.repo.impl
 
+import androidx.room.deferredTransaction
 import androidx.room.immediateTransaction
+import androidx.room.useReaderConnection
 import androidx.room.useWriterConnection
 import de.yurtemre.sonora.shared.db.PlayEventEntity
 import de.yurtemre.sonora.shared.db.PlaylistStatsEntity
@@ -18,12 +20,14 @@ import de.yurtemre.sonora.shared.repo.api.StatsRepository
 import de.yurtemre.sonora.shared.repo.api.StatsSnapshot
 import de.yurtemre.sonora.shared.stats.PlayEndReason
 import de.yurtemre.sonora.shared.stats.PlayTrace
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.shareIn
 import kotlin.concurrent.atomics.AtomicInt
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 
@@ -34,6 +38,8 @@ import kotlin.concurrent.atomics.ExperimentalAtomicApi
 @OptIn(ExperimentalAtomicApi::class)
 class StatsRepositoryImpl(
     private val db: SonoraDatabase,
+    /** Keeps the shared [snapshot]; null = every collector reads the tables for itself. */
+    scope: CoroutineScope? = null,
     /** Runs after [reset]: device sync then counts this phone's plays from zero as well. */
     private val onReset: suspend () -> Unit = {},
 ) : StatsRepository {
@@ -42,19 +48,31 @@ class StatsRepositoryImpl(
     private val playEvents = db.playEventDao()
     private val pauseDepth = AtomicInt(0)
 
-    override val snapshot: Flow<StatsSnapshot> = combine(
-        dao.observeSongStats(), dao.observeWeekdayStats(), dao.observePlaylistStats(), dao.observeSummary(),
-    ) { s, w, p, sum ->
-        StatsSnapshot(
-            songs = s.associate { it.songId to it.toSongStats() },
-            weekdayCounts = w.associate { it.day to it.plays },
-            playlistPlays = p.associate { it.playlistId to it.plays },
+    /** A play writes up to four tables in one transaction: watched together, that is one new snapshot and not four. */
+    private val live: Flow<StatsSnapshot> =
+        db.invalidationTracker.createFlow("song_stats", "weekday_stats", "playlist_stats", "stats_summary")
+            .map { currentSnapshot() }.distinctUntilChanged().flowOn(Dispatchers.Default)
+
+    // An old value is not kept once nobody collects: the next collector waits for a fresh one.
+    override val snapshot: Flow<StatsSnapshot> =
+        if (scope == null) live
+        else live.shareIn(scope, SharingStarted.WhileSubscribed(stopTimeoutMillis = 5_000, replayExpirationMillis = 0), replay = 1)
+
+    override suspend fun currentSnapshot(): StatsSnapshot = db.useReaderConnection { c -> c.deferredTransaction { readSnapshot() } }
+
+    /** Call inside a transaction, so that the four tables belong together. */
+    private suspend fun readSnapshot(): StatsSnapshot {
+        val sum = dao.getSummary()
+        return StatsSnapshot(
+            songs = dao.getAllSongStats().associate { it.songId to it.toSongStats() },
+            weekdayCounts = dao.getAllWeekdayStats().associate { it.day to it.plays },
+            playlistPlays = dao.getAllPlaylistStats().associate { it.playlistId to it.plays },
             completeListens = sum?.completeSongListens ?: 0,
             shuffleSessions = sum?.shuffleSessionStarts ?: 0,
             firstPlayedSongId = sum?.firstPlayedSongId?.takeIf { it >= 0 },
             firstPlayedDate = sum?.firstPlayedDate?.let(::decodeDate),
         )
-    }.distinctUntilChanged().flowOn(Dispatchers.Default)
+    }
 
     private val paused get() = pauseDepth.load() > 0
 

@@ -100,7 +100,7 @@ object JumpBackWidget {
         val app = context.applicationContext
         val ids = only ?: ids(app)
         if (ids.isEmpty()) return
-        render(app, ids, JumpBackIn.recentAlbums(library.songs.first(), stats.snapshot.first(), JumpBackLayout.MAX_COLUMNS))
+        render(app, ids, JumpBackIn.recentAlbums(library.songs.first(), stats.currentSnapshot(), JumpBackLayout.MAX_COLUMNS))
     }
 
     private fun ids(context: Context): IntArray =

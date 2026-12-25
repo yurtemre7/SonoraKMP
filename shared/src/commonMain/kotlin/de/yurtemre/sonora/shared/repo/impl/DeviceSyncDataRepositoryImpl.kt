@@ -28,7 +28,6 @@ import de.yurtemre.sonora.shared.repo.api.StatsRepository
 import de.yurtemre.sonora.shared.settings.SettingsRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -71,7 +70,7 @@ class DeviceSyncDataRepositoryImpl(
         val library = data.library()
         val prefs = data.readPrefs()
         val stored = data.storedSettings(prefs).filterKeys { !DeviceSyncSettings.isExcluded(it) }
-        val snapshot = stats.snapshot.first()
+        val snapshot = stats.currentSnapshot()
         val doc = if (library.isEmpty()) {
             BackupDocument(createdAtMs = clock.nowMs(), appVersion = appVersion, songs = emptyMap(),
                 settings = SettingsWhitelist.toBackup(stored))
