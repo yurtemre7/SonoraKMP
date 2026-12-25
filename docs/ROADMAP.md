@@ -2,12 +2,11 @@
 
 One priority-ranked list of everything proposed for SonoraKMP after 1.0: audit fixes, offline features,
 parity gaps and opt-in online features. It replaces scattered backlog notes in `FEATURE_IDEAS.md` for
-planning purposes (that file stays the status board for shipped work). Last reviewed 2026-12-23.
+planning purposes (that file stays the status board for shipped work). Last reviewed 2026-12-25.
 
-## Status as of 2026-12-23
+## Status as of 2026-12-25
 
-This covers `main` up to #241. The latest stable release is 1.31.0 (2026-12-19, up to #218); #219 and later are only
-in the Main builds so far.
+This covers `main` up to #293. The latest stable release is 1.32.0 (2026-12-25).
 
 Everything marked **Done** below is merged to `main` and was built and tested in CI. **Only one
 feature has a recorded check on a real phone:** editing the tags of a single Opus song (#222), confirmed by the owner on
@@ -24,7 +23,7 @@ gone from those rows; read the rank as the order the items were built in.
 (row 49, deferred), bit-perfect output (row 55), USB DAC driver (row 56), AutoEQ profile download (row 60) and
 Wikipedia artist info (row 64).
 
-**On `main` since 1.31.0 (not in a stable release).** "Not confirmed" means not confirmed on a real phone.
+**Shipped in 1.32.0.** "Not confirmed" means not confirmed on a real phone.
 
 | Change | PRs | Phone check |
 | --- | --- | --- |
@@ -55,6 +54,9 @@ Wikipedia artist info (row 64).
 | Device sync keeps CUE albums and songs the other phone has, and counts every play once (D-137) | #259 | Not confirmed |
 | Calmer first scan of a large library, unfinished scans go on at the next start, covers return after the cache was cleared (D-145) | #266 | Not confirmed |
 | Genres, bitrates and sample rates for every song, the song analysis while charging really runs (D-134) | #257 | Not confirmed |
+| A hidden song leaves the queue at once (D-158) | #279 | Not confirmed |
+| Home in four styles (D-159) | #280 | Not confirmed |
+| Performance: colours, Now Playing, large libraries, queue, sync, start and smart shuffle (D-160) | #281 to #292 | Not confirmed, measured on a desktop JVM only |
 
 #237 to #239 (CI and tests) and #241 (dependency updates) add no features.
 
