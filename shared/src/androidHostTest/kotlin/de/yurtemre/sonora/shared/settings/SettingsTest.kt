@@ -1,6 +1,7 @@
 package de.yurtemre.sonora.shared.settings
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import de.yurtemre.sonora.shared.home.WordMix
 import de.yurtemre.sonora.shared.model.*
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -58,7 +59,20 @@ class SettingsTest {
             settings.first().let { assertEquals(false to 1, it.startOnHome to it.defaultStartPage, "tab view") }
             setStartView(home = false, page = 9)
             assertEquals(3, settings.first().defaultStartPage, "setStartView clamp")
-            check("homeLayout", HomeLayout.default.reversed().mapIndexed { i, st -> st.copy(visible = i % 2 == 0) }, ::setHomeLayout) { it.homeLayout }
+            check("homeStyle", HomeStyle.Page, ::setHomeStyle) { it.home.style!! }
+            check("homeShelves", HomeParts.default(HomeShelf.entries).reversed().mapIndexed { i, st -> st.copy(visible = i % 2 == 0) }, ::setHomeShelves) { it.home.shelves }
+            check("homeSentences", HomeParts.default(HomeSentence.entries).reversed().mapIndexed { i, st -> st.copy(visible = i % 2 == 0) }, ::setHomeSentences) { it.home.sentences }
+            check("homeShelfName", "Mum's records", ::setHomeShelfName) { it.home.shelfName }
+            check("homeShelfLying", true, ::setHomeShelfLying) { it.home.shelfLying }
+            check("homeSpineWidth", SpineWidth.Plays, ::setHomeSpineWidth) { it.home.spineWidth }
+            check("homeSpineCoverColours", false, ::setHomeSpineCoverColours) { it.home.spineCoverColours }
+            check("homePageLarge", true, ::setHomePageLarge) { it.home.pageLarge }
+            check("homeDayLater", false, ::setHomeDayLater) { it.home.dayLater }
+            check("homeJukebox", List(20) { i -> "album $i".takeIf { i % 3 > 0 } }, ::setHomeJukebox) { it.home.jukebox }
+            check("homeJukeboxTwenty", true, ::setHomeJukeboxTwenty) { it.home.jukeboxTwenty }
+            check("homeJukeboxKeys", false, ::setHomeJukeboxKeys) { it.home.jukeboxKeys }
+            check("homeJukeboxName", "Bar", ::setHomeJukeboxName) { it.home.jukeboxName }
+            check("homeWords", WordMix.Choice(WordMix.Mood.Calm, 1990, WordMix.Memory.Forgotten), ::setHomeWords) { it.home.words!! }
             check("gridColumns", 4, ::setGridColumns) { it.gridColumns }
             setGridColumns(9); assertEquals(5, settings.first().gridColumns, "grid clamp")
             assertEquals(0, settings.first().artistGridColumns, "artist grid defaults to the list")

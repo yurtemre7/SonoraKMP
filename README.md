@@ -13,7 +13,7 @@ built with Jetpack Compose and Material 3 Expressive, Android only.
 Website: <https://yurtemre7.github.io/SonoraKMP/>
 
 <p>
-  <img src="images/home.png" width="200" alt="Home screen with quick stats, recommended albums, Weekly mix and the floating Shuffle all button">
+  <img src="images/home.png" width="200" alt="Home screen in the Shelf style: albums as colored record spines, one pulled out with its cover and play button">
   <img src="images/now-playing.png" width="200" alt="Now playing screen with the album sleeve, vertical title and wavy seek bar">
   <img src="images/library.png" width="200" alt="Library screen with an album grid and the mini player">
   <img src="images/settings.png" width="200" alt="Settings screen grouped into music, app and about sections">
@@ -34,12 +34,14 @@ components. See [docs/DESIGN.md](docs/DESIGN.md).
   file. Needs All files access (see Permissions); whole folders cannot be renamed, moved or deleted
 - Playlists with drag-to-reorder and M3U import/export (optionally relative paths); save the current queue as a playlist
 - Favourites, 5-star ratings, rule-based smart playlists, smart lists (recently added, never played, most played) you can
-  save as playlists, and a "Dust off" section on Home
+  save as playlists, and a "Forgotten" shelf on Home with what you once loved
 - Statistics dashboard, a listening diary (heat grid, streaks, CSV/JSON export) and a collector's ledger that
   reports duplicates, track gaps, missing artwork and more — with an interactive duplicate song finder (multi-signal
   matching with verified exact-file fingerprinting and audio-analysis checks, built-in A/B audio preview with scrubber,
   explicit copy selection, and 30-day *Recently deleted* trash)
-- A weekly mix that refreshes every week from what you play, with a countdown, a "why this?" reason and one-tap save as a playlist, plus a floating **Shuffle all** button on Home
+- A weekly mix that refreshes every week from what you play, with a countdown, a "why this?" reason and one-tap save as a playlist
+- A Home screen in four styles to choose from and make your own: *Shelf* (your albums as record spines), *Page* (sentences
+  about your music with words you can change), *Day* (what you played today and what fits now) and *Jukebox* (press B, then 2)
 - Edit tags for one song or a batch, with optional cover embedding from a local image; look up an album online
   (MusicBrainz) and optionally embed its Cover Art Archive cover or save it as `folder.jpg` (opt-in, nothing is written
   until you confirm)

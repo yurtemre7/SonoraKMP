@@ -2,6 +2,7 @@ package de.yurtemre.sonora.ui.screens.home.dashboard
 
 import de.yurtemre.sonora.shared.library.DustOff
 import de.yurtemre.sonora.shared.library.TimeOfDayMix
+import de.yurtemre.sonora.shared.model.HomeShelf
 import de.yurtemre.sonora.shared.model.Playlist
 import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.shared.repo.api.Clock
@@ -30,7 +31,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
 /**
- * State mapping of the Home dashboard sections (Dust off, Jump back in, time-of-day mix, favourites, playlists)
+ * What the home screens are made of (dust off, shelves, time-of-day mix, favourites, playlists)
  * with fake repositories and a fixed clock. The view model's main and compute dispatcher is one
  * [UnconfinedTestDispatcher], so every flow runs inline on the test thread (no real threads, no waiting); the timeout
  * in [await] only turns a missing emission into a failure instead of a hang.
@@ -70,7 +71,7 @@ class HomeDashboardViewModelTest {
             ),
         )
         val model = vm(songs, stats, favorites = mapOf(3L to 1L))
-        val result = await { model.dustOff.first { it.isNotEmpty() } }
+        val result = await { model.home.first { it != null }!!.dustOff }
         assertEquals(listOf(1L, 3L), result.map { it.id }) // most plays first
     }
 
@@ -82,11 +83,11 @@ class HomeDashboardViewModelTest {
                 2L to SongStats(plays = 6, lastPlayedAtMs = now - DustOff.DORMANT_MS + 1),
             ),
         )
-        val result = await { vm(songs, stats).dustOff.first { it.isNotEmpty() } }
+        val result = await { vm(songs, stats).home.first { it != null }!!.dustOff }
         assertEquals(listOf(1L), result.map { it.id })
     }
 
-    @Test fun jumpBackShowsTheThreeMostRecentAlbumsNewestFirst() {
+    @Test fun goOnShowsTheAlbumsPlayedLatestFirst() {
         val songs = (1L..4L).map { song(it, album = "Album $it") } + song(5, album = "")
         val stats = StatsSnapshot(
             songs = mapOf(
@@ -97,8 +98,8 @@ class HomeDashboardViewModelTest {
                 5L to SongStats(plays = 1, lastPlayedAtMs = now), // blank album names are skipped
             ),
         )
-        val result = await { vm(songs, stats).jumpBack.first { it.isNotEmpty() } }
-        assertEquals(listOf("Album 2", "Album 4", "Album 3"), result.map { it.albumName })
+        val result = await { vm(songs, stats).home.first { it != null }!!.shelves.getValue(HomeShelf.GoOn) }
+        assertEquals(listOf("Album 2", "Album 4", "Album 3", "Album 1"), result.map { it.album.name })
     }
 
     @Test fun timeMixSlotFollowsTheLocalHourOfTheClock() {
@@ -107,24 +108,39 @@ class HomeDashboardViewModelTest {
         val morning = java.time.LocalDate.of(2027, 1, 15).atTime(9, 30).atZone(zone).toInstant().toEpochMilli()
         val night = java.time.LocalDate.of(2027, 1, 15).atTime(23, 15).atZone(zone).toInstant().toEpochMilli()
         assertEquals(9, Instant.ofEpochMilli(morning).atZone(zone).hour)
-        val m = await { vm(listOf(song(1)), clockMs = morning).timeMix.first { it != null } }
+        val m = await { vm(listOf(song(1)), clockMs = morning).home.first { it != null } }
         assertEquals(TimeOfDayMix.Slot.Morning, m?.slot)
-        val n = await { vm(listOf(song(1)), clockMs = night).timeMix.first { it != null } }
+        val n = await { vm(listOf(song(1)), clockMs = night).home.first { it != null } }
         assertEquals(TimeOfDayMix.Slot.Night, n?.slot)
     }
 
     @Test fun favouritesAreOrderedMostRecentlyFavouritedFirstAndSkipMissingSongs() {
         val songs = (1L..3L).map { song(it) }
         val favs = mapOf(1L to 100L, 3L to 300L, 2L to 200L, 99L to 999L)
-        val result = await { vm(songs, favorites = favs).favoriteSongs.first { it.isNotEmpty() } }
+        val result = await { vm(songs, favorites = favs).home.first { it != null }!!.favorites }
         assertEquals(listOf(3L, 2L, 1L), result.map { it.id })
     }
 
-    @Test fun playlistQuickActionEnablesOnceAPlaylistResolvesToALibrarySong() {
+    @Test fun playlistsAppearOnceTheyResolveToALibrarySong() {
         val playlists = FakePlaylists(listOf(Playlist("p0", "Ghosts", songIds = listOf(500L))))
         val model = vm(listOf(song(1)), playlists = playlists)
         playlists.state.value = listOf(Playlist("p0", "Ghosts", songIds = listOf(500L)), Playlist("p1", "Real", songIds = listOf(9L, 1L)))
-        assertEquals(true, await { model.hasPlayablePlaylist.first { it } })
+        assertEquals(listOf("p1"), await { model.home.first { !it?.playlists.isNullOrEmpty() }!!.playlists.map { it.id } })
+    }
+
+    /** A record must not move away under the finger because a song on it was just counted as played. */
+    @Test fun theOrderOnlyChangesOnAVisit() {
+        val stats = FakeStats(StatsSnapshot(mapOf(1L to SongStats(plays = 1, lastPlayedAtMs = now - day), 2L to SongStats(plays = 1, lastPlayedAtMs = now - 2 * day))))
+        val model = HomeDashboardViewModel(FakeLibrary(listOf(song(1), song(2))), stats, Clock { now }, FakePlaylists(), FakeFavorites(), compute = dispatcher)
+        fun order() = model.home.value?.shelves?.get(HomeShelf.GoOn)?.map { it.album.name }
+        await {
+            model.home.first { it != null }
+            assertEquals(listOf("Album 1", "Album 2"), order())
+            stats.state.value = StatsSnapshot(mapOf(1L to SongStats(plays = 1, lastPlayedAtMs = now - day), 2L to SongStats(plays = 2, lastPlayedAtMs = now)))
+            assertEquals(listOf("Album 1", "Album 2"), order())
+            model.visit()
+            model.home.first { it?.shelves?.get(HomeShelf.GoOn)?.first()?.album?.name == "Album 2" }
+        }
     }
 
     @Test fun randomTargetIsNullForAnEmptyLibraryAndResolvesPlaylistsToLibrarySongsOnly() {

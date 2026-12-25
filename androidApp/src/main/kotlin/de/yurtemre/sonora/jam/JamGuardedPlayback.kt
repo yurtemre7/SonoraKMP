@@ -23,6 +23,10 @@ class JamGuardedPlayback(
         guard.request(list.ifEmpty { listOf(song) }, isAdd = false) { delegate.playSong(song, list, playlistId) }
     }
 
+    override fun playSongFrom(song: Song, list: List<Song>, positionMs: Long) {
+        guard.request(list.ifEmpty { listOf(song) }, isAdd = false) { delegate.playSongFrom(song, list, positionMs) }
+    }
+
     override fun playShuffled(list: List<Song>, playlistId: String?) {
         guard.request(list, isAdd = false) { delegate.playShuffled(list, playlistId) }
     }

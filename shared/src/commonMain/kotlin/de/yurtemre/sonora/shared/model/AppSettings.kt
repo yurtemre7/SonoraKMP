@@ -37,8 +37,8 @@ data class AppSettings(
     val defaultStartPage: Int = 0,
     /** Home dashboard is the start view; [defaultStartPage] keeps meaning the 0..3 tab used otherwise. */
     val startOnHome: Boolean = false,
-    /** Order and visibility of the Home dashboard sections (KMP-only key `home_layout`, per device, not in backups). */
-    val homeLayout: List<HomeSectionState> = HomeLayout.default,
+    /** Style, arrangement and look of Home (KMP-only keys `home_*`, per device, not in backups). */
+    val home: HomePrefs = HomePrefs(),
     /** Album grid columns set by pinching (2..5), 0 = automatic (KMP-only key `grid_columns`, per device, not in backups). */
     val gridColumns: Int = 0,
     /** Artists tab: 0 = the plain list (default), 2..5 = pinch grid columns (KMP-only key `artist_grid_columns`, per device, not in backups). */

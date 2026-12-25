@@ -27,6 +27,8 @@ interface PlaybackConnection {
 
     // PLAY-02 load & play
     fun playSong(song: Song, list: List<Song>, playlistId: String? = null)
+    /** [playSong] from [positionMs] into the song. */
+    fun playSongFrom(song: Song, list: List<Song>, positionMs: Long) = playSong(song, list)
     fun playShuffled(list: List<Song>, playlistId: String? = null)
 
     // PLAY-03/04

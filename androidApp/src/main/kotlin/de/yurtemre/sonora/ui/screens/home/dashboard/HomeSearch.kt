@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -20,7 +19,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.Button
@@ -71,13 +69,12 @@ import de.yurtemre.sonora.ui.navigation.artistKeyOf
 import de.yurtemre.sonora.ui.screens.home.SearchField
 import de.yurtemre.sonora.ui.sheets.SongActionsHost
 import de.yurtemre.sonora.ui.sheets.rememberSongActionsState
-import de.yurtemre.sonora.ui.theme.PillShape
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
 /**
- * The search layer of the Home dashboard, opened by pulling the dashboard down or by the [SearchCta]. Lists the songs
+ * The search layer of the Home dashboard, opened by pulling the dashboard down or by its button. Lists the songs
  * matching the query and active quick filters; shows local recent searches when the query is blank. [results] is
  * null until the first result; while a newer query waits for its debounce the older results stay on screen (count
  * faded), and Play / Shuffle go through [play], which uses the current query's songs (computing them if the shown
@@ -267,23 +264,3 @@ private val QuickFiltersSaver = listSaver<Set<SearchQuickFilter>, String>(
     save = { set -> set.map { it.name } },
     restore = { names -> names.mapNotNull { n -> SearchQuickFilter.entries.firstOrNull { it.name == n } }.toSet() },
 )
-
-/** The search pill under the Home greeting: the visible way into the search (pulling the dashboard down is the shortcut). */
-@Composable
-fun SearchCta(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Surface(
-        onClick = onClick,
-        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp).heightIn(min = 52.dp),
-        shape = PillShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-    ) {
-        Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Icon(Icons.Rounded.Search, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(
-                stringResource(R.string.home_search_cta),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}

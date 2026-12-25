@@ -4,6 +4,9 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.toArgb
+import de.yurtemre.sonora.ui.screens.home.dashboard.shelf.THEME_SPINES
+import de.yurtemre.sonora.ui.screens.home.dashboard.shelf.spineColors
+import de.yurtemre.sonora.ui.screens.home.dashboard.shelf.themeSpineColors
 import de.yurtemre.sonora.ui.screens.nowplaying.CoverScrimMath
 import de.yurtemre.sonora.ui.screens.nowplaying.lyricSubColor
 import org.junit.Assert.assertEquals
@@ -51,6 +54,23 @@ class ThemeContrastTest {
         ) + ThemeColorSourceUi.entries.mapNotNull { s -> s.named?.let { s.name to it } }.flatMap { (name, t) ->
             listOf("${name}Light" to t.light, "${name}Dark" to t.dark, "${name}Amoled" to t.dark.withAmoledSurfaces())
         }
+
+    /** The records on Home take any colour a cover has. */
+    @Test
+    fun aRecordsNameIsReadableAndTheRecordStandsOutInEveryTheme() {
+        val seeds = (0..0xFFFFFF step 0x0B0D11).map { Color(0xFF000000 or it.toLong()) } + fills
+        for ((name, cs) in schemes) {
+            for (seed in seeds) {
+                val c = spineColors(seed, cs)
+                assertTrue("$name $seed", ContrastMath.ratio(c.ink, c.fill) >= ThemeContrast.MIN_TEXT)
+                assertTrue("$name $seed on the surface", ContrastMath.ratio(c.fill, cs.surface) >= 1.2)
+            }
+            repeat(THEME_SPINES) { i ->
+                val c = themeSpineColors(i, cs)
+                assertTrue("$name theme $i", ContrastMath.ratio(c.ink, c.fill) >= ThemeContrast.MIN_TEXT)
+            }
+        }
+    }
 
     /** App review U-26. */
     @Test

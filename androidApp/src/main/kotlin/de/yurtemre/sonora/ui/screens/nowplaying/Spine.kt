@@ -82,7 +82,7 @@ fun rememberSpineFits(title: String): (Dp) -> Boolean {
 }
 
 /** Measures the child along the parent's height and places it rotated −90° (reads bottom-to-top), starting at the bottom edge. */
-private fun Modifier.rotatedBottomToTop(): Modifier = layout { measurable, constraints ->
+internal fun Modifier.rotatedBottomToTop(): Modifier = layout { measurable, constraints ->
     val along = if (constraints.hasBoundedHeight) constraints.maxHeight else Constraints.Infinity
     val p = measurable.measure(Constraints(maxWidth = along))
     val height = if (along == Constraints.Infinity) p.width else minOf(p.width, along)

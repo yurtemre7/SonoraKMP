@@ -725,7 +725,7 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
             C.SET_QUEUE -> {
                 val ids = a.getLongArray(C.ARG_IDS)?.toList().orEmpty()
                 val playlist = a.getString(C.ARG_PLAYLIST)
-                playNewQueue(ids, if (a.containsKey(C.ARG_START_SONG)) a.getLong(C.ARG_START_SONG) else null, playlist, a.getBoolean(C.ARG_SHUFFLE))
+                playNewQueue(ids, if (a.containsKey(C.ARG_START_SONG)) a.getLong(C.ARG_START_SONG) else null, playlist, a.getBoolean(C.ARG_SHUFFLE), a.getLong(C.ARG_POSITION))
             }
             C.RESTORE_QUEUE -> C.decodeQueue(a.getString(C.ARG_QUEUE_JSON))?.let {
                 userLoaded = true
@@ -875,7 +875,7 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
     private fun extendTimer(sec: Long) =
         sleepTimer.extend(sec, settings.sleepTimerFinishSong, settings.sleepTimerFadeOutSeconds)
 
-    private fun playNewQueue(ids: List<Long>, startSong: Long?, playlist: String?, shuffle: Boolean) {
+    private fun playNewQueue(ids: List<Long>, startSong: Long?, playlist: String?, shuffle: Boolean, positionMs: Long = 0) {
         userLoaded = true
         val s = queue.latestState
         val next = if (shuffle) {
@@ -884,7 +884,7 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
         } else {
             s.load(ids, startSong, playlist)
         }
-        queue.setQueue(next)
+        queue.setQueue(next, positionMs)
     }
 
     /**

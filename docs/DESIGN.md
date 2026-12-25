@@ -139,17 +139,10 @@ The one bold element. Everything around it stays quiet.
   move up / down buttons; the shown subset in order is stored as a comma list (`np_actions`, e.g. `favorite,sleep`;
   unknown keys ignored, missing = all four in the old order, empty = none). Both keys are KMP only, per device, not in
   backups. Shuffle and repeat stay fixed.
-- Home layout (Settings › General › Home layout): order and visibility of the Home dashboard sections, KMP-only key
-  `home_layout` (`key:1,key:0` in display order), per device, not in backups. Default: Jump back in first, then
-  Shuffle and Scan, so the Shuffle tile sits lower and is within thumb reach. The pencil in the Home header turns on
-  reorder mode: every section shows a drag handle (a long press on tiles keeps opening their own menus) and TalkBack
-  gets "Move up" / "Move down" custom actions on it; the settings screen has handles and switches for the same. There is no Recently
-  played row on Home (Jump back in covers it); the screen stays reachable from the Library.
-- Dust off (Home section `dust_off`, last in the default order): a carousel of up to 12 songs once loved (a favourite,
-  or 5+ plays) but not played for 90+ days, most-played first. Pure selection in shared `DustOff`; a song with no
-  recorded last play is skipped; the section is hidden when nothing qualifies. Tapping a card plays it with the row as
-  the queue. No See all card (there is no list screen behind it).
-- Home search: a "Search your songs" pill under the greeting, or pulling the dashboard down past its top, opens a
+- Home screen (*Settings › General › Home screen*, or the pencil on Home): pick one of the four styles of §6b, then set up
+  the picked one. The cards show the user's own Home in each style, drawn live. The Shelf and the Page have parts to put in
+  order or turn off (drag, or "Move up" / "Move down" for TalkBack); all keys (`home_*`) are per device and not in backups.
+- Home search: the magnifier on Home, or pulling Home down past its top, opens a
   full-screen search layer (same field as the Library). It lists every song by title while the query is blank, then
   the matches (title, artist, album); tapping a song, Play or Shuffle starts a session from the listed songs. Back or
   the close button leaves it and clears the query.
@@ -227,11 +220,38 @@ The one bold element. Everything around it stays quiet.
     contiguous run of the current album, so the last song plays to its end (with the
     chosen fade).
 
-## 6b. Home (revised after the P5-27 identity check)
+## 6b. Home: four styles
 
-Side by side with the Flutter app, the first Home kept Flutter's structure (greeting title,
-search pill with round buttons, "N songs • duration" line, rows ending in duration + ⋮). Home now
-follows the record-collection idea instead:
+Home is the user's own, so it is not one screen. Four styles show the same music and differ in what they are, not in
+their colours. The first time, Home asks which one (the pictures are the user's own library); putting it off keeps the
+Shelf. The pencil on Home leads back to the choice at any time.
+
+| Style | What it is | What a tap does | The user's own |
+|---|---|---|---|
+| **Shelf** | Albums as record spines, thicker the longer they are, in the flat colour of their cover | Pulls the record out: it runs into a slab of its own colour with cover, play and *Side B*. A second tap opens it | Name; shelves in any order (*Go on, Mixes, Forgotten, New here, Unheard, By color, Handpicked*); standing or lying; what makes a spine thick |
+| **Page** | Sentences in large type about the user's music | A name opens what it names. A word on a coloured ground can be changed ("Play me *something calm* from *the 1990s*") | Which sentences and their order, the words, large print |
+| **Day** | Today from top to bottom: blocks as tall as they were long, a full-width *now*, what usually comes later; the last seven days below | Plays the block again | Whether *later* shows |
+| **Jukebox** | Ten or twenty plates with codes | Plays it. So do a letter and a number on the keys, without looking | What each code holds, name, 10 or 20, keys on or off |
+
+Rules for all of them:
+
+- **Nothing moves under the finger.** The order is made when Home is opened, not while it is looked at (`visit()`).
+- **Going on is exact:** "Go on from 2:14" starts the album at that song and that second (`Bookmarks`, from the play log).
+- Colours come from the cover's seed and are moved until the text on them reads at 4.5:1 and the block stands out from
+  the surface (`spineColors`); with *Colors from the covers* off they are the theme's.
+- Library and Shuffle all are at the lower right, within a thumb's reach (`HomeDock`); in a low window they are at the top.
+- Large text (from 1.3): the Shelf lies down, the Jukebox gets one column, so names grow instead of being cut.
+- With reduce motion records change place without moving. Nothing on Home runs forever.
+- A new style is an entry in `HomeStyle` with a name, a description and one composable that reads `HomeUi`.
+
+**Dust off** (the Shelf's *Forgotten*, the Page's "You used to love…"): songs once loved (a favorite, or 5+ plays) but not
+played for 90+ days, most played first. Pure selection in shared `DustOff`; a song with no recorded last play is skipped.
+
+## 6b-2. The library lists (revised after the P5-27 identity check)
+
+Side by side with the Flutter app, the first version kept Flutter's structure (greeting title,
+search pill with round buttons, "N songs • duration" line, rows ending in duration + ⋮). The lists now
+follow the record-collection idea instead:
 
 1. **No section dividers** (tried record-bin divider tabs; removed at the maintainer's request —
    they added noise). Lists run uninterrupted; fast scrolling is a quiet thumb on the right edge
@@ -263,7 +283,7 @@ Above the cards a search field (SET-13) opens the search over every topic and se
 page's name below, in one card.
 
 - **App**: Appearance (light or dark, pitch black, colour theme, accent); Now playing (live preview, player style,
-  background where the style shows it, seek bar, visualizer, action buttons); General (language, start page, Home layout, song row
+  background where the style shows it, seek bar, visualizer, action buttons); General (language, start page, Home screen, song row
   swipes, notification action).
 - **Listening**: Playback (between songs; queue; pick up where you left off, with remember position for long songs;
   background and other apps, with Keep playback alive: battery-optimisation status, the system exemption request and

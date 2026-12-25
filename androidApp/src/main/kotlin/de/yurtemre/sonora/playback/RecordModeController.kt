@@ -5,6 +5,7 @@ import de.yurtemre.sonora.playback.api.PlaybackConnection
 import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.shared.record.RecordModeTracker
 import de.yurtemre.sonora.shared.record.RecordSides
+import de.yurtemre.sonora.shared.record.RecordSide
 import de.yurtemre.sonora.shared.record.RecordView
 import de.yurtemre.sonora.shared.settings.SettingsRepository
 import kotlinx.coroutines.CoroutineScope
@@ -49,11 +50,13 @@ class RecordModeController(
         }
     }
 
-    /** Lays [tracks] (album order) out as a record and plays it from the first track. */
-    fun playAsRecord(tracks: List<Song>) {
+    /** Lays [tracks] (album order) out as a record and plays it from the first track of [side]. */
+    fun playAsRecord(tracks: List<Song>, side: RecordSide = RecordSide.A) {
         if (tracks.isEmpty()) return
-        tracker.begin(RecordSides.session(tracks), SystemClock.elapsedRealtime())
-        playback.playSong(tracks.first(), tracks)
+        val session = RecordSides.session(tracks)
+        tracker.begin(session, SystemClock.elapsedRealtime())
+        val first = if (side == RecordSide.B && session.hasTwoSides) session.sideACount else 0
+        playback.playSong(tracks[first], tracks)
     }
 
     /** The Flip card was dismissed; a running flip pause still ends on its own. */

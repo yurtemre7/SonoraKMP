@@ -47,7 +47,6 @@ import de.yurtemre.sonora.shared.audio.eq.EqProfile
 import de.yurtemre.sonora.shared.model.LyricLine
 import de.yurtemre.sonora.shared.model.Lyrics
 import de.yurtemre.sonora.shared.settings.SettingsRepository
-import de.yurtemre.sonora.shared.stats.HomeGlance
 import de.yurtemre.sonora.testing.startTestKoin
 import de.yurtemre.sonora.testing.testSong
 import de.yurtemre.sonora.ui.navigation.LibraryTab
@@ -55,7 +54,6 @@ import de.yurtemre.sonora.ui.screens.driving.FavoriteButton
 import de.yurtemre.sonora.ui.screens.home.HomeHeader
 import de.yurtemre.sonora.ui.screens.home.HomeTabState
 import de.yurtemre.sonora.ui.screens.home.SearchField
-import de.yurtemre.sonora.ui.screens.home.dashboard.StatsGlanceCard
 import de.yurtemre.sonora.ui.screens.home.tabs.PlaylistsTab
 import de.yurtemre.sonora.ui.screens.nowplaying.CoverTapArea
 import de.yurtemre.sonora.ui.screens.nowplaying.LiveLines
@@ -248,12 +246,6 @@ class ScreenDetailsTest {
         compose.onNodeWithText(text(R.string.update_action_browser)).performClick()
         compose.runOnIdle { assertEquals(1, closed) }
         assertEquals(text(R.string.settings_link_failed), ShadowToast.getTextOfLatestToast())
-    }
-
-    @Test fun theStatisticsCardKeepsItsNumbersForTalkBack() {
-        show { StatsGlanceCard(HomeGlance(songCount = 1234, plays = 56, listenedMs = 3_600_000, topArtist = "Nina", favorite = null, favoritePlays = 0), onOpenStats = {}) }
-        compose.onNode(clickLabel(text(R.string.home_card_stats_open))).assert(hasText("Nina")).assert(hasText("56"))
-            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.ContentDescription))
     }
 
     @Test fun theDrivingFavouriteSaysWhatItDoes() {

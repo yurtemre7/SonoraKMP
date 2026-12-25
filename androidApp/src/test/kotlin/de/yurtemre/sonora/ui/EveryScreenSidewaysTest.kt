@@ -19,6 +19,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.isOn
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
@@ -40,7 +41,9 @@ import de.yurtemre.sonora.R
 import de.yurtemre.sonora.playback.api.QueueItemUi
 import de.yurtemre.sonora.playback.api.QueueUiState
 import de.yurtemre.sonora.shared.library.SmartListKind
+import de.yurtemre.sonora.shared.model.HomeStyle
 import de.yurtemre.sonora.shared.model.Song
+import de.yurtemre.sonora.shared.settings.SettingsRepository
 import de.yurtemre.sonora.shared.library.SmartPlaylist
 import de.yurtemre.sonora.shared.repo.api.PlaylistRepository
 import de.yurtemre.sonora.shared.repo.api.SmartPlaylistRepository
@@ -185,10 +188,27 @@ class EveryScreenSidewaysTest {
     @Test @Config(qualifiers = "w360dp-h640dp-port-mdpi") fun onASmallPhoneUpright() = assertEveryScreenWorks()
     @Test @Config(qualifiers = "w800dp-h360dp-land-mdpi", fontScale = 1.5f) fun withLargeText() = assertEveryScreenWorks()
 
-    @Test @Config(qualifiers = "w800dp-h360dp-land-mdpi") fun homeWorksToo() {
+    /** Every style of Home, and before them the choice between the styles. */
+    private fun assertHomeWorks() {
+        val settings = GlobalContext.get().get<SettingsRepository>()
         show(startOnHome = true)
-        assertEquals(emptyList<String>(), problems())
+        val report = mutableListOf<String>()
+        for (style in listOf(null) + HomeStyle.entries) {
+            runBlocking { style?.let { settings.setHomeStyle(it) } }
+            repeat(3) { settle() }
+            problems().forEach { report += "${style ?: "the choice"}: $it" }
+        }
+        assertTrue(report.joinToString("\n", "\n"), report.isEmpty())
     }
+
+    @Test @Config(qualifiers = "w800dp-h360dp-land-mdpi") fun homeWorksToo() = assertHomeWorks()
+    @Test @Config(qualifiers = "w568dp-h320dp-land-mdpi") fun homeWorksOnTheSmallestPhone() = assertHomeWorks()
+    @Test @Config(qualifiers = "w320dp-h568dp-port-mdpi") fun homeWorksOnTheSmallestPhoneUpright() = assertHomeWorks()
+    @Test @Config(qualifiers = "w360dp-h740dp-port-mdpi", fontScale = 2f) fun homeWorksWithTheLargestText() = assertHomeWorks()
+    @Test @Config(qualifiers = "w740dp-h360dp-land-mdpi", fontScale = 2f) fun homeWorksSidewaysWithTheLargestText() = assertHomeWorks()
+    @Test @Config(qualifiers = "w800dp-h1280dp-port-mdpi") fun homeWorksOnATablet() = assertHomeWorks()
+    @Test @Config(qualifiers = "ja-w360dp-h740dp-port-mdpi") fun homeWorksInJapanese() = assertHomeWorks()
+    @Test @Config(qualifiers = "tr-w360dp-h740dp-port-mdpi") fun homeWorksInTurkish() = assertHomeWorks()
 
     // ---- turning the phone ----
 
@@ -233,6 +253,23 @@ class EveryScreenSidewaysTest {
             assertTrue(to, slot.expanded)
             assertEquals(to, 1, compose.onAllNodes(hasContentDescription(app.getString(R.string.np_next))).fetchSemanticsNodes().size)
             assertEquals(to, emptyList<String>(), problems())
+        }
+    }
+
+    @Test @Config(qualifiers = "w411dp-h891dp-port-mdpi") fun thePulledRecordStaysOut() {
+        runBlocking { GlobalContext.get().get<SettingsRepository>().setHomeStyle(HomeStyle.Shelf) }
+        show(startOnHome = true)
+        fun out() = nodes().filter { it.config.getOrNull(SemanticsProperties.Selected) == true }.map { it.name() }.filter { it.startsWith("Album ") }
+        val end = System.currentTimeMillis() + 10_000
+        while (out().isEmpty() && System.currentTimeMillis() < end) settle()
+        val first = out().single()
+        val other = nodes().map { it.name() }.first { it.startsWith("Album ") && it != first && it.contains(", ") }
+        compose.onAllNodes(hasContentDescription(other, substring = true) and hasClickAction()).onFirst().performClick()
+        settle()
+        assertEquals(listOf(other), out())
+        for (to in listOf("w891dp-h411dp-land-mdpi", "w411dp-h891dp-port-mdpi")) {
+            turn(to)
+            assertEquals(to, listOf(other), out())
         }
     }
 
