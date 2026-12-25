@@ -183,6 +183,16 @@ data class PlayTraceRow(
     val reason: Int,
 )
 
+/** One play of an album's song with the song played right before it, null for the very first play (not an entity). */
+data class AlbumPlayRow(
+    val id: Long,
+    @ColumnInfo(name = "song_id") val songId: Long,
+    @ColumnInfo(name = "started_at_ms") val startedAtMs: Long,
+    @ColumnInfo(name = "ended_at_ms") val endedAtMs: Long,
+    val reason: Int,
+    @ColumnInfo(name = "previous_song_id") val previousSongId: Long?,
+)
+
 /**
  * Star rating (1..5) of a song; unrated songs have no row. Keyed like favourites: by song id plus file path so the
  * rating survives a MediaStore id change (D-26/D-49 relink). In backups and device sync (BAK-07).

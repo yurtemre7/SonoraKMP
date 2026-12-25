@@ -1,10 +1,13 @@
 package de.yurtemre.sonora.shared.repo
 
 import androidx.room.Room
+import de.yurtemre.sonora.shared.db.PlayEventEntity
 import de.yurtemre.sonora.shared.db.SongStatsEntity
 import de.yurtemre.sonora.shared.db.SonoraDatabase
 import de.yurtemre.sonora.shared.repo.api.StatsSnapshot
 import de.yurtemre.sonora.shared.repo.impl.StatsRepositoryImpl
+import de.yurtemre.sonora.shared.stats.AlbumPlaythroughs
+import de.yurtemre.sonora.shared.stats.PlayEndReason
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -13,17 +16,20 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.random.Random
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
-/** What a counted play reads from the statistics tables. */
+/** What a counted play and an opened album read from the statistics tables. */
 class StatsLoadTest {
-    private val driver = CountingDriver { "FROM song_stats" in it && "WHERE" !in it }
+    private val driver = CountingDriver { "FROM song_stats" in it && "WHERE" !in it || "play_events" in it }
     private val db = Room.inMemoryDatabaseBuilder<SonoraDatabase>(LibraryHostContext)
         .setDriver(driver).setQueryCoroutineContext(Dispatchers.IO).build()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -66,5 +72,53 @@ class StatsLoadTest {
         }
         stats.reset()
         assertEquals(StatsSnapshot(), stats.currentSnapshot())
+    }
+
+    private fun event(song: Long, start: Long, end: Long, reason: Int) =
+        PlayEventEntity(songId = song, startedAtMs = start, endedAtMs = end, playedMs = 1, endPositionMs = 1, reason = reason)
+
+    @Test fun anAlbumReadsOnlyItsOwnPlays() = runBlocking {
+        val rnd = Random(1)
+        db.playEventDao().insertAll((0 until 20_000).map { event(rnd.nextLong(2_000), it * 300_000L, it * 300_000L + 200_000, rnd.nextInt(3)) })
+        val album = (100L..111L).toList()
+        val own = db.playEventDao().getAll().count { it.songId in album }
+        val before = driver.rows.get()
+        assertEquals(fullScan(album), stats.observeAlbumPlaythroughs(album).first())
+        assertEquals(own, driver.rows.get() - before - 20_000, "rows besides the full scan's")
+    }
+
+    private suspend fun fullScan(album: List<Long>): Int =
+        stats.observePlayTraces().map { AlbumPlaythroughs.count(it, album.associateWith { "album" })["album"] ?: 0 }.first()
+
+    @Test fun playthroughsAreTheSameAsFromTheWholeHistory() = runBlocking {
+        val rnd = Random(20261225)
+        val albums = listOf(listOf(1L, 2L), listOf(3L, 4L, 5L), listOf(1L), listOf(9L, 1L), emptyList(), (1L..2_000L).toList())
+        var heard = 0
+        repeat(300) { round ->
+            db.playEventDao().clearAll()
+            var at = 0L
+            db.playEventDao().insertAll(List(rnd.nextInt(80)) {
+                // Mostly in a row; some at the same instant, some after more than the gap of a session.
+                at += when (rnd.nextInt(10)) { 0 -> 0L; 1 -> 50 * 60_000L; else -> 180_000L }
+                val song = if (rnd.nextInt(6) == 0) 7L else 1L + (at / 180_000 + rnd.nextInt(2)) % 5
+                event(song, at, at + rnd.nextLong(3) * 90_000, if (rnd.nextInt(5) == 0) rnd.nextInt(3) else PlayEndReason.Completed.code)
+            }.shuffled(rnd))
+            for (album in albums) {
+                val expected = fullScan(album)
+                heard += expected
+                assertEquals(expected, stats.observeAlbumPlaythroughs(album).first(), "round $round, album of ${album.size}")
+            }
+        }
+        assertTrue(heard > 300, "the histories hold too few playthroughs ($heard) to compare")
+    }
+
+    @Test fun aPlaythroughShowsUpWhileTheAlbumIsOpen() = runBlocking {
+        val counts = CopyOnWriteArrayList<Int>()
+        scope.launch { stats.observeAlbumPlaythroughs(listOf(1L, 2L)).collect { counts += it } }
+        waitUntil("the first count") { counts.isNotEmpty() }
+        stats.recordPlayEvent(1, 1_000, 2_000, 1_000, 1_000, PlayEndReason.Completed)
+        stats.recordPlayEvent(2, 2_000, 3_000, 1_000, 1_000, PlayEndReason.Completed)
+        waitUntil("the playthrough") { counts.last() == 1 }
+        assertEquals(listOf(0, 1), counts.toList())
     }
 }

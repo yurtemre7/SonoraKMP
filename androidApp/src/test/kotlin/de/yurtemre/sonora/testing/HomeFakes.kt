@@ -34,6 +34,7 @@ class FakeStats(initial: StatsSnapshot = StatsSnapshot()) : StatsRepository {
     override fun observePlayEventStarts(limit: Int): Flow<List<Long>> = flowOf(emptyList())
     override suspend fun playEventsBetween(fromMs: Long, toMs: Long, limit: Int): List<PlayEventRecord> = emptyList()
     override fun observePlayTraces(): Flow<List<PlayTrace>> = flowOf(emptyList())
+    override fun observeAlbumPlaythroughs(songIds: List<Long>): Flow<Int> = flowOf(0)
     override suspend fun earliestPlayEventMs(): Long? = null
     override suspend fun playEventsAfter(afterId: Long, limit: Int): List<PlayEventRecord> = emptyList()
     override suspend fun deletePlayEventsBetween(fromMs: Long, toMs: Long): Int = 0

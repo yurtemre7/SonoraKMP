@@ -18,6 +18,8 @@ import de.yurtemre.sonora.shared.repo.api.SlotPlays
 import de.yurtemre.sonora.shared.repo.api.SongStats
 import de.yurtemre.sonora.shared.repo.api.StatsRepository
 import de.yurtemre.sonora.shared.repo.api.StatsSnapshot
+import de.yurtemre.sonora.shared.stats.AlbumPlay
+import de.yurtemre.sonora.shared.stats.AlbumPlaythroughs
 import de.yurtemre.sonora.shared.stats.PlayEndReason
 import de.yurtemre.sonora.shared.stats.PlayTrace
 import kotlinx.coroutines.CoroutineScope
@@ -26,6 +28,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.shareIn
 import kotlin.concurrent.atomics.AtomicInt
@@ -143,6 +146,17 @@ class StatsRepositoryImpl(
     override fun observePlayTraces(): Flow<List<PlayTrace>> =
         playEvents.observeTraces().map { rows -> rows.map { PlayTrace(it.songId, it.startedAtMs, it.endedAtMs, it.reason) } }
 
+    override fun observeAlbumPlaythroughs(songIds: List<Long>): Flow<Int> {
+        val ids = songIds.toSet()
+        if (ids.size < 2) return flowOf(0) // a single never counts
+        return db.invalidationTracker.createFlow("play_events").map {
+            val plays = ids.chunked(ID_CHUNK).flatMap { playEvents.albumPlays(it) }
+            AlbumPlaythroughs.countAlbum(
+                plays.map { AlbumPlay(it.id, PlayTrace(it.songId, it.startedAtMs, it.endedAtMs, it.reason), it.previousSongId) }, ids,
+            )
+        }.distinctUntilChanged().flowOn(Dispatchers.Default)
+    }
+
     override suspend fun earliestPlayEventMs(): Long? = playEvents.earliestStartMs()
 
     override suspend fun playEventsAfter(afterId: Long, limit: Int): List<PlayEventRecord> =
@@ -233,6 +247,8 @@ class StatsRepositoryImpl(
     private companion object {
         const val PRUNE_BATCH = 1_000
         const val PRUNE_MAX_BATCHES = 50
+        /** SQLite takes at most 999 bound values. */
+        const val ID_CHUNK = 900
     }
 
     private fun encodeDate(d: String): Long? = d.replace("-", "").toLongOrNull()

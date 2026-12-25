@@ -36,6 +36,8 @@ interface StatsRepository {
     suspend fun playEventsBetween(fromMs: Long, toMs: Long, limit: Int = DIARY_DAY_LIMIT): List<PlayEventRecord>
     /** Every event as a [PlayTrace], oldest first; re-emits when events change. Feeds "albums heard start to finish". */
     fun observePlayTraces(): Flow<List<PlayTrace>>
+    /** Times the album made of [songIds] was heard start to finish, without reading the plays of other songs. */
+    fun observeAlbumPlaythroughs(songIds: List<Long>): Flow<Int>
     /** Start instant of the oldest event, or null when there are none. */
     suspend fun earliestPlayEventMs(): Long?
     /** Export paging: events with `id > afterId` in id order, at most [limit]. */

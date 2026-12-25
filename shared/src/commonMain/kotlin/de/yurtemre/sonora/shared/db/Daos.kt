@@ -443,6 +443,19 @@ interface PlayEventDao {
     @Query("SELECT song_id, started_at_ms, ended_at_ms, reason FROM play_events ORDER BY started_at_ms ASC, id ASC")
     fun observeTraces(): Flow<List<PlayTraceRow>>
 
+    /**
+     * The plays of [songIds] (at most 900) in any order, each with the song played right before it. Both parts go through
+     * an index, so the cost follows the plays of these songs and not the length of the history.
+     */
+    @Query(
+        "SELECT e.id, e.song_id, e.started_at_ms, e.ended_at_ms, e.reason, " +
+            "(SELECT p.song_id FROM play_events p WHERE p.started_at_ms <= e.started_at_ms AND (p.started_at_ms < e.started_at_ms " +
+            "OR p.ended_at_ms < e.ended_at_ms OR (p.ended_at_ms = e.ended_at_ms AND p.id < e.id)) " +
+            "ORDER BY p.started_at_ms DESC, p.ended_at_ms DESC, p.id DESC LIMIT 1) AS previous_song_id " +
+            "FROM play_events e WHERE e.song_id IN (:songIds)",
+    )
+    suspend fun albumPlays(songIds: List<Long>): List<AlbumPlayRow>
+
     /** Keyset page for export: rows with `id > afterId`, at most [limit]. */
     @Query("SELECT * FROM play_events WHERE id > :afterId ORDER BY id LIMIT :limit")
     suspend fun pageAfter(afterId: Long, limit: Int): List<PlayEventEntity>
