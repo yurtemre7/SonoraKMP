@@ -87,6 +87,20 @@ All notable changes to SonoraKMP. Generated from Conventional Commits.
 - **lyrics:** *Fetch missing lyrics* keeps going when you leave the app, with a progress notification and Stop, and picks up where it was after an interruption; it now stays within LRCLIB's published limit (about 1 song per second instead of 10 at once), waits for Wi-Fi unless you tap *Use mobile data*, and when LRCLIB isn't available it says when it goes on and offers *Try now* instead of failing every remaining song; *Get lyrics* for a single song explains the same pause
 - **player:** Switching between the player and the Lyrics, Up next or Related view no longer rebuilds the controls: the seek bar, play button, shuffle and repeat and the view switcher stay exactly where they are (no flash of 0:00, no fade), and only the content above them changes; the controls also keep your theme's accent colour in those views instead of turning black over a cover-led style
 
+### Performance
+
+- **theme:** Colors change smoothly with far less work: a song change with *Album art* colors redrew the whole app about 27 times, now at most 8, and pitch black or Material You no longer redraw it all the time. The app opens straight in your own colors
+- **player:** Aurora, the wave of the seek bar and the equalizer bars rest while music is paused or nobody can see them
+- **player:** Dragging a song in Up next is one change when you let go, and two quick drags both land where you dropped them
+- **playback:** Smart shuffle works out its order two to three times faster
+- **playback:** *Fade between songs* sleeps until the fade is due instead of checking ten times a second
+- **library:** Large libraries open faster: albums, artists and their pages, folders and lists with many covers. Marking a favorite no longer touches every other song
+- **stats:** Album pages no longer read your whole listening history, and Statistics does less while music plays
+- **app:** Less work before the first screen, and Android can now prepare the app's own code ahead of time (it does so while the phone is idle, some time after an update)
+- **files:** Undoing the deletion of several songs scans the library once, and the length of an MP3 is found by reading a small part of it
+- **devicesync:** Device sync encrypts much faster, and looks for remembered devices only on a local network
+- **jam:** A Jam host does less while music plays
+
 ## 1.31.0 - 2026-12-19
 
 ### Features
