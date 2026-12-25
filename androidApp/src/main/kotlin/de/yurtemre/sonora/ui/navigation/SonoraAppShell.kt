@@ -20,6 +20,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.yurtemre.sonora.R
 import de.yurtemre.sonora.playback.api.PlaybackConnection
 import de.yurtemre.sonora.playback.api.PlaybackErrorUi
+import de.yurtemre.sonora.ui.components.LocalAudioPlaying
 import de.yurtemre.sonora.ui.components.MiniPlayer
 import de.yurtemre.sonora.ui.components.bottomSafePadding
 import de.yurtemre.sonora.ui.components.padAndConsume
@@ -391,7 +392,7 @@ fun SonoraAppShell(
         LocalOpenOnlineSettings provides openOnlineSettings,
     ) { Box(Modifier.fillMaxSize()) {
         // While the overlay covers the shell, TalkBack must not reach the content behind it (P6-03).
-        Box(Modifier.fillMaxSize().then(if (drivingOnTop || overlayMode && nowPlaying.expanded) Modifier.clearAndSetSemantics {} else Modifier)) {
+        StillWhile({ drivingOnTop || overlayMode && nowPlaying.covers }) { Box(Modifier.fillMaxSize().then(if (drivingOnTop || overlayMode && nowPlaying.expanded) Modifier.clearAndSetSemantics {} else Modifier)) {
         // One place for the phone layouts, upright and sideways: what a screen remembers (scroll position, typed text, an
         // open dialog) is stored under its place in the layout, so with a layout each, turning the phone lost all of it.
         if (overlayMode) {
@@ -508,7 +509,7 @@ fun SonoraAppShell(
                 spineDivider = showNowPlayingPane,
             )
         }
-        }
+        } }
         if (drivingOnTop) {
             BackHandler { goBack() }
             de.yurtemre.sonora.ui.screens.driving.DrivingModeRoute(onExit = goBack)
@@ -548,6 +549,11 @@ fun SonoraAppShell(
     } }
 }
 
+
+/** [content] without its endless animations while it is [covered]: nobody sees them, but each of their frames costs power. */
+@Composable
+private fun StillWhile(covered: () -> Boolean, content: @Composable () -> Unit) =
+    CompositionLocalProvider(LocalAudioPlaying provides (LocalAudioPlaying.current && !covered()), content = content)
 
 /** What the mini player beside a rail keeps clear of. */
 @Composable

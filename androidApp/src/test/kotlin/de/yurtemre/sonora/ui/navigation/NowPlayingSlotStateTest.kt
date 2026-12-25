@@ -133,5 +133,24 @@ class NowPlayingSlotStateTest {
         assertFalse(s.visible)
     }
 
+    @Test fun coversTheShellOnlyWhileFullyOpen() = runTest {
+        val s = slot(false)
+        assertFalse(s.covers)
+        s.dragBy(-900f)
+        runCurrent()
+        assertFalse(s.covers, "still rising")
+        s.settle(0f, fling)
+        runCurrent()
+        assertTrue(s.covers)
+        s.backProgress = 0.1f
+        assertFalse(s.covers, "predictive back shows what is behind")
+        s.backProgress = 0f
+        s.dragBy(10f)
+        runCurrent()
+        assertFalse(s.covers, "pulled down a little")
+        s.expanded = false
+        assertFalse(s.covers)
+    }
+
     private fun near(expected: Float, actual: Float) = assertTrue(kotlin.math.abs(expected - actual) < 1e-4f, "expected $expected but was $actual")
 }
