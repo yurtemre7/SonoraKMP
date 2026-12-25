@@ -95,7 +95,13 @@ class FakeLibrary(songs: List<Song>) : LibraryRepository {
     override val backgroundWork: StateFlow<BackgroundWork?> = MutableStateFlow(null)
     override suspend fun getSong(id: Long) = all.value.firstOrNull { it.id == id }
     override suspend fun getSongByPath(filePath: String) = all.value.firstOrNull { it.filePath == filePath }
-    override suspend fun sync(): SyncOutcome = SyncOutcome.Success(all.value.size, 0, emptyMap())
+    /** How often the library was scanned. */
+    var syncs = 0
+        private set
+    override suspend fun sync(): SyncOutcome {
+        syncs++
+        return SyncOutcome.Success(all.value.size, 0, emptyMap())
+    }
     override suspend fun updateArtwork(artworkBySongId: Map<Long, String?>) {}
     override suspend fun updateSeedColor(songId: Long, seedColor: Int?) {}
     override suspend fun updateReplayGain(songs: List<Song>) {}

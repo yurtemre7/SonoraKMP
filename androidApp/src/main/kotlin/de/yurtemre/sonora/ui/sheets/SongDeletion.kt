@@ -80,7 +80,7 @@ fun rememberSongDeletion(snackbar: SnackbarHostState, onDeleted: () -> Unit = {}
         // Leaving the screen must not stop halfway: a restored file still needs its library sync.
         val failed = withContext(NonCancellable) {
             val restored = mutableMapOf<String, String>()
-            val results = entries.map { files.restore(it) }
+            val results = files.restore(entries)
             results.filterIsInstance<RestoreResult.Done>().forEach { restored += it.oldToNew }
             fromQueue.undo { song -> restored[song.filePath]?.let { library.getSongByPath(it) } }
             results.any { it !is RestoreResult.Done }
