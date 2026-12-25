@@ -2,10 +2,11 @@
 
 All notable changes to SonoraKMP. Generated from Conventional Commits.
 
-## Unreleased
+## 1.32.0 - 2026-12-25
 
 ### Features
 
+- **home:** Home comes in four styles, and it asks once which one you like: *Shelf* (your albums stand side by side like records), *Page* (sentences about your music with words you can change), *Day* (what you played today and what fits now) and *Jukebox* (press B, then 2). The pencil on Home changes the style and sets it up; an album you left in the middle goes on at the same second
 - **playback:** *Settings › Sound › Hi-res output (experimental)*: plays 24-bit FLAC, ALAC, WAV and AIFF songs in full quality instead of 16 bit, with levelling, equalizer, crossfeed and speed still working. Off by default; if your phone refuses it, songs play as before
 - **library:** New music shows up by itself: when you open the app and Android reports new, changed or deleted songs, SonoraKMP updates the library quietly. Songs on an SD card that is out are kept
 - **settings:** Search in Settings: finds every setting by its name, page or description and takes you there
@@ -25,6 +26,7 @@ All notable changes to SonoraKMP. Generated from Conventional Commits.
 
 ### Fixes
 
+- **playback:** Hiding the song that plays skips to the next one, and hidden songs leave the queue
 - **library:** Opening a folder in *Folders* starts at the top of its list, and going back returns to where you were
 - **onboarding:** Setup no longer gets stuck on Android 7 to 12 after music access was refused for good: the button now opens the system settings
 - **player:** The buttons at the bottom of *Up next* no longer cover the last songs
