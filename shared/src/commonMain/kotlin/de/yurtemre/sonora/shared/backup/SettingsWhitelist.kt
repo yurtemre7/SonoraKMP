@@ -79,6 +79,7 @@ object SettingsWhitelist {
     // `overlap_crossfade` (experimental overlapping crossfade) is absent like `fade_between_songs_seconds`, which sets its length: per device.
     // `record_flip_pause` (record mode's pause when Side A ends) is absent as well: KMP-only and per device.
     // `hi_res_output` too: whether it works depends on the phone.
+    // `home_style` and the other `home_*` keys are absent, as `home_layout` before them: KMP-only and per device.
     // `scan_loudness` is absent as well: KMP-only and per device (it depends on this phone's charging habits).
     // `excluded_folders`, `min_track_length_seconds` and `honour_nomedia` are absent too: the excluded paths belong to this
     // device's storage layout, and the Flutter backup format has no such keys.

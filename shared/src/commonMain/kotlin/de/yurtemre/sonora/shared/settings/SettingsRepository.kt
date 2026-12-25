@@ -6,6 +6,8 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import de.yurtemre.sonora.shared.audio.GainMath
 import de.yurtemre.sonora.shared.audio.TransitionFade
+import de.yurtemre.sonora.shared.home.Jukebox
+import de.yurtemre.sonora.shared.home.WordMix
 import de.yurtemre.sonora.shared.library.GridZoom
 import de.yurtemre.sonora.shared.model.*
 import de.yurtemre.sonora.shared.net.OnlineFeature
@@ -128,7 +130,25 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
         }
     }
 
-    suspend fun setHomeLayout(v: List<HomeSectionState>) = put { it[K.HOME_LAYOUT] = HomeLayout.serialize(v) }
+    // ---- Home ----
+    suspend fun setHomeStyle(v: HomeStyle) = put { it[K.HOME_STYLE] = v.storageName }
+    suspend fun setHomeShelves(v: List<HomePartState<HomeShelf>>) = put { it[K.HOME_SHELVES] = HomeParts.serialize(v) }
+    suspend fun setHomeSentences(v: List<HomePartState<HomeSentence>>) = put { it[K.HOME_SENTENCES] = HomeParts.serialize(v) }
+    suspend fun setHomeShelfName(v: String) = put { it[K.HOME_SHELF_NAME] = v.trim() }
+    suspend fun setHomeShelfLying(v: Boolean) = put { it[K.HOME_SHELF_LYING] = v }
+    suspend fun setHomeSpineWidth(v: SpineWidth) = put { it[K.HOME_SPINE_WIDTH] = v.storageName }
+    suspend fun setHomeSpineCoverColours(v: Boolean) = put { it[K.HOME_SPINE_COVER_COLOURS] = v }
+    suspend fun setHomePageLarge(v: Boolean) = put { it[K.HOME_PAGE_LARGE] = v }
+    suspend fun setHomeDayLater(v: Boolean) = put { it[K.HOME_DAY_LATER] = v }
+    suspend fun setHomeJukebox(v: List<String?>) = put { it[K.HOME_JUKEBOX] = Jukebox.serialize(v) }
+    suspend fun setHomeJukeboxTwenty(v: Boolean) = put { it[K.HOME_JUKEBOX_TWENTY] = v }
+    suspend fun setHomeJukeboxKeys(v: Boolean) = put { it[K.HOME_JUKEBOX_KEYS] = v }
+    suspend fun setHomeJukeboxName(v: String) = put { it[K.HOME_JUKEBOX_NAME] = v.trim() }
+    suspend fun setHomeWords(v: WordMix.Choice) = put { it[K.HOME_WORDS] = v.serialize() }
+    /** Changes the albums on the user's own shelf in one step, so two quick changes cannot undo each other. */
+    suspend fun editHandpicked(edit: (List<AlbumRef>) -> List<AlbumRef>) = put {
+        it[K.HOME_HANDPICKED] = AlbumRef.serialize(edit(AlbumRef.parse(it[K.HOME_HANDPICKED])).distinctBy(AlbumRef::key))
+    }
 
     suspend fun setGridColumns(v: Int) = put { it[K.GRID_COLUMNS] = GridZoom.normalize(v) }
 
@@ -282,6 +302,29 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
             else -> ThemeColorSource.Custom
         }
 
+        private fun readHome(p: Preferences): HomePrefs {
+            val d = HomePrefs()
+            fun <T : HomePart> parts(key: Preferences.Key<String>, all: List<T>) =
+                p[key]?.let { HomeParts.parse(it, all) } ?: HomeParts.fromLegacy(p[K.HOME_LAYOUT], all)
+            return HomePrefs(
+                style = HomeStyle.entries.firstOrNull { it.storageName == p[K.HOME_STYLE] },
+                shelves = parts(K.HOME_SHELVES, HomeShelf.entries),
+                sentences = parts(K.HOME_SENTENCES, HomeSentence.entries),
+                shelfName = p[K.HOME_SHELF_NAME] ?: d.shelfName,
+                shelfLying = p[K.HOME_SHELF_LYING] ?: d.shelfLying,
+                spineWidth = SpineWidth.fromStorage(p[K.HOME_SPINE_WIDTH]),
+                spineCoverColours = p[K.HOME_SPINE_COVER_COLOURS] ?: d.spineCoverColours,
+                pageLarge = p[K.HOME_PAGE_LARGE] ?: d.pageLarge,
+                handpicked = AlbumRef.parse(p[K.HOME_HANDPICKED]),
+                words = WordMix.Choice.parse(p[K.HOME_WORDS]),
+                dayLater = p[K.HOME_DAY_LATER] ?: d.dayLater,
+                jukebox = Jukebox.parse(p[K.HOME_JUKEBOX]),
+                jukeboxTwenty = p[K.HOME_JUKEBOX_TWENTY] ?: d.jukeboxTwenty,
+                jukeboxKeys = p[K.HOME_JUKEBOX_KEYS] ?: d.jukeboxKeys,
+                jukeboxName = p[K.HOME_JUKEBOX_NAME] ?: d.jukeboxName,
+            )
+        }
+
         fun read(p: Preferences): AppSettings {
             val d = AppSettings()
             val colorSource = p[K.THEME_COLOR_SOURCE]?.let(ThemeColorSource::fromStorage)
@@ -311,7 +354,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
                 appLocale = AppLocale.fromStorage(p[K.APP_LOCALE]),
                 defaultStartPage = (p[K.DEFAULT_START_PAGE] ?: d.defaultStartPage).coerceIn(0, 3),
                 startOnHome = p[K.START_ON_HOME] ?: d.startOnHome,
-                homeLayout = HomeLayout.parse(p[K.HOME_LAYOUT]),
+                home = readHome(p),
                 gridColumns = GridZoom.normalize(p[K.GRID_COLUMNS]),
                 artistGridColumns = GridZoom.normalizeListOrGrid(p[K.ARTIST_GRID_COLUMNS]),
                 keepPlayingOnClose = p[K.KEEP_PLAYING_ON_CLOSE] ?: d.keepPlayingOnClose,

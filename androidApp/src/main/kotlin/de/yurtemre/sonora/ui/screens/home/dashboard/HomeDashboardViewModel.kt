@@ -5,8 +5,6 @@ import androidx.lifecycle.viewModelScope
 import de.yurtemre.sonora.playback.api.PlaybackConnection
 import de.yurtemre.sonora.shared.library.AlbumGrouper
 import de.yurtemre.sonora.shared.library.DustOff
-import de.yurtemre.sonora.shared.library.JumpBackIn
-import de.yurtemre.sonora.shared.library.JumpBackItem
 import de.yurtemre.sonora.shared.library.LibrarySearchIndex
 import de.yurtemre.sonora.shared.library.Recommendations
 import de.yurtemre.sonora.shared.model.SongSort
@@ -17,7 +15,30 @@ import de.yurtemre.sonora.shared.repo.api.FavoritesRepository
 import de.yurtemre.sonora.shared.repo.api.LibraryRepository
 import de.yurtemre.sonora.shared.repo.api.PlaylistRepository
 import de.yurtemre.sonora.shared.repo.api.StatsRepository
-import de.yurtemre.sonora.shared.stats.HomeGlance
+import de.yurtemre.sonora.shared.home.Bookmarks
+import de.yurtemre.sonora.shared.home.DayBlock
+import de.yurtemre.sonora.shared.home.DayLog
+import de.yurtemre.sonora.shared.home.PageFacts
+import de.yurtemre.sonora.shared.home.ShelfRecord
+import de.yurtemre.sonora.shared.home.Shelves
+import de.yurtemre.sonora.shared.home.WordMix
+import de.yurtemre.sonora.shared.library.Placeholders
+import de.yurtemre.sonora.shared.model.AlbumRef
+import de.yurtemre.sonora.shared.model.HomeShelf
+import de.yurtemre.sonora.shared.model.Playlist
+import de.yurtemre.sonora.shared.repo.api.DIARY_START_LIMIT
+import de.yurtemre.sonora.shared.repo.api.StatsSnapshot
+import de.yurtemre.sonora.shared.stats.ListeningDiary
+import de.yurtemre.sonora.ui.navigation.LibraryTab
+import kotlin.time.Instant
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.shareIn
+import kotlinx.datetime.DatePeriod
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.minus
+import kotlinx.datetime.toLocalDateTime
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -66,19 +87,52 @@ internal fun searchResultsFlow(index: Flow<LibrarySearchIndex>, query: Flow<Stri
 internal suspend fun LibrarySearchIndex.search(query: String): List<Song> =
     searchSongsCancellable(query, sortedOrder(SongSort.Title, true))
 
-/** Time-of-day mix for the Home card: the slot it was built for and its songs. */
-data class TimeMixUi(val slot: TimeOfDayMix.Slot, val songs: List<Song>)
+/** A playlist with the songs of it that are in the library. */
+data class PlaylistUi(val id: String, val name: String, val songs: List<Song>)
+
+/** What the home screens are made of. */
+data class HomeUi(
+    val songCount: Int,
+    val recordCount: Int,
+    val slot: TimeOfDayMix.Slot,
+    val shelves: Map<HomeShelf, List<ShelfRecord>>,
+    /** Most recently favourited first. */
+    val favorites: List<Song>,
+    val recommended: List<Song>,
+    /** Songs usually played at this time of day. */
+    val timeMix: List<Song>,
+    /** Once loved, not played for 90 days or more. */
+    val dustOff: List<Song>,
+    val playlists: List<PlaylistUi>,
+    /** The album left in the middle last. */
+    val leftOff: ShelfRecord?,
+    val today: ShelfRecord?,
+    val oneLeft: PageFacts.OneLeft?,
+    val week: PageFacts.Week?,
+    val yearAgo: ShelfRecord?,
+    /** Every album, loose songs included. */
+    val records: List<ShelfRecord>,
+    /** What was played on each of the last seven days; a day without music is missing. */
+    val days: Map<LocalDate, List<DayBlock>>,
+    val now: LocalDateTime,
+    /** What is usually played in the parts of today that are still to come. */
+    val later: List<Pair<TimeOfDayMix.Slot, List<Song>>>,
+)
 
 /** A playable shuffle target: the songs plus the playlist id when it came from a playlist. */
 data class ShuffleTarget(val songs: List<Song>, val playlistId: String? = null)
 
-/** Home dashboard rows. Lazy (only while the dashboard is on screen), unlike the eager library `HomeViewModel`. */
+/** The data of Home. Lazy (only while Home is on screen), unlike the eager library `HomeViewModel`. */
+@OptIn(ExperimentalCoroutinesApi::class)
 class HomeDashboardViewModel(
     private val library: LibraryRepository,
-    stats: StatsRepository,
-    clock: Clock,
+    private val stats: StatsRepository,
+    private val clock: Clock,
     private val playlists: PlaylistRepository,
     favorites: FavoritesRepository,
+    /** The user's own shelf and the words last chosen (`HomePrefs`). */
+    handpicked: Flow<List<AlbumRef>> = flowOf(emptyList()),
+    wordChoice: Flow<WordMix.Choice?> = flowOf(null),
     /** Where search and the section rows are computed; tests pass a test dispatcher to run on virtual time. */
     private val compute: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
@@ -127,55 +181,85 @@ class HomeDashboardViewModel(
         }
     }
 
-    /** Favourite songs, most recently favourited first. */
-    val favoriteSongs: StateFlow<List<Song>> = combine(library.songs, favorites.favoriteSongs) { songs, favs ->
-        songs.filter { it.id in favs }.sortedByDescending { favs[it.id] ?: 0L }
-    }.flowOn(compute).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    /** Bumped by [visit]. */
+    private val visits = MutableStateFlow(0)
 
-    val recommended: StateFlow<List<Song>> = combine(library.songs, stats.snapshot) { songs, snap ->
-        Recommendations.recommended(songs, snap, clock.nowMs())
-    }.flowOn(compute).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    /**
+     * Home came on screen. What it shows is worked out now and then stays as it is: a record must not wander off under
+     * the finger because a song on it was just counted as played. Only the library, the favourites and the user's own
+     * shelf change it in between.
+     */
+    fun visit() { visits.value++ }
 
-    /** Stats at a glance + favourite song for the Home cards; null until the first emission. */
-    val glance: StateFlow<HomeGlance?> = combine(library.songs, stats.snapshot) { songs, snap ->
-        HomeGlance.from(snap, songs)
-    }.flowOn(compute).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    private class Base(val songs: List<Song>, val favorites: Map<Long, Long>, val stats: StatsSnapshot, val nowMs: Long)
 
-    /** Slot is taken from the local hour when the snapshot/library changes, which is fresh enough for a Home card. */
-    val timeMix: StateFlow<TimeMixUi?> = combine(library.songs, stats.snapshot) { songs, snap ->
-        val now = clock.nowMs()
+    private val base: Flow<Base> = combine(library.songs, favorites.favoriteSongs, visits, ::Triple)
+        .mapLatest { (songs, favs, _) -> Base(songs, favs, stats.snapshot.first(), clock.nowMs()) }
+        .flowOn(compute).shareIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), replay = 1)
+
+    /** Everything on Home except the words and the weekly mix; null until it was worked out for the first time. */
+    val home: StateFlow<HomeUi?> = combine(base, playlists.playlists, handpicked.distinctUntilChanged(), ::Triple)
+        .mapLatest { (b, lists, picked) -> build(b, lists, picked) }
+        .flowOn(compute).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    private suspend fun build(b: Base, lists: List<Playlist>, picked: List<AlbumRef>): HomeUi {
         val zone = TimeZone.currentSystemDefault()
-        val hour = java.time.Instant.ofEpochMilli(now).atZone(java.time.ZoneId.systemDefault()).hour
-        val slot = TimeOfDayMix.slotFor(hour)
-        TimeMixUi(slot, TimeOfDayMix.songs(songs, snap, slot, zone, now))
-    }.flowOn(compute).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+        val time = Instant.fromEpochMilliseconds(b.nowMs).toLocalDateTime(zone)
+        val day = time.date.toEpochDays()
+        val events = stats.playEventsBetween(b.nowMs - Bookmarks.WINDOW_MS, Long.MAX_VALUE, DIARY_START_LIMIT)
+        val weekStart = ListeningDiary.dayBoundsMs(time.date.minus(DatePeriod(days = 6)), zone).first
+        val yearAgo = ListeningDiary.onThisDayDates(time.date, time.date.year - 1).firstOrNull()?.let {
+            val (from, to) = ListeningDiary.dayBoundsMs(it, zone)
+            stats.playEventsBetween(from, to)
+        }.orEmpty()
+        val albums = AlbumGrouper.build(b.songs)
+        currentCoroutineContext().ensureActive()
+        val records = Shelves.records(albums, b.stats, Bookmarks.find(events, albums.filterNot { Placeholders.isUnknownAlbum(it.name) }))
+        val slot = TimeOfDayMix.slotFor(time.hour)
+        val byId = b.songs.associateBy { it.id }
+        currentCoroutineContext().ensureActive()
+        return HomeUi(
+            songCount = b.songs.size,
+            recordCount = records.count { it.isKnown },
+            slot = slot,
+            shelves = Shelves.sort(records, b.favorites.keys, picked, b.nowMs, day),
+            favorites = b.songs.filter { it.id in b.favorites }.sortedByDescending { b.favorites[it.id] ?: 0L },
+            recommended = Recommendations.recommended(b.songs, b.stats, b.nowMs),
+            timeMix = TimeOfDayMix.songs(b.songs, b.stats, slot, zone, b.nowMs),
+            dustOff = DustOff.songs(b.songs, b.stats, b.favorites.keys, b.nowMs),
+            playlists = lists.mapNotNull { p ->
+                p.songIds.mapNotNull(byId::get).takeIf { it.isNotEmpty() }?.let { PlaylistUi(p.id, p.name, it) }
+            },
+            leftOff = records.filter { it.bookmark != null }.maxByOrNull { it.bookmark!!.leftAtMs },
+            today = PageFacts.recordOfTheDay(records, b.nowMs, day),
+            oneLeft = PageFacts.oneLeft(records, b.stats, day),
+            week = PageFacts.week(events, time.date, zone),
+            yearAgo = PageFacts.mostHeard(yearAgo, records),
+            records = records,
+            days = DayLog.blocks(events.filter { it.startedAtMs >= weekStart }, records, zone),
+            now = time,
+            // Night comes last, also when it is already past midnight: then nothing of the day is left.
+            later = (if (slot == TimeOfDayMix.Slot.Night) emptyList() else TimeOfDayMix.Slot.entries.drop(slot.ordinal + 1))
+                .map { it to TimeOfDayMix.songs(b.songs, b.stats, it, zone, b.nowMs) }.filter { it.second.isNotEmpty() },
+        )
+    }
 
-    /** Up to three recently played albums for "Jump back in". */
-    val jumpBack: StateFlow<List<JumpBackItem>> = combine(library.songs, stats.snapshot) { songs, snap ->
-        JumpBackIn.recentAlbums(songs, snap, 3)
-    }.flowOn(compute).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    /** The words of the page and the songs they find. */
+    val words: StateFlow<WordMix.Result?> = combine(
+        base.mapLatest { WordMix.Index(it.songs, it.stats, it.favorites.keys, it.nowMs) }, wordChoice.distinctUntilChanged(),
+    ) { index, choice -> index.result(choice) }
+        .flowOn(compute).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    /** Once-loved songs unplayed for 90+ days for "Dust off"; empty hides the section. */
-    val dustOff: StateFlow<List<Song>> = combine(library.songs, stats.snapshot, favorites.favoriteSongs) { songs, snap, favs ->
-        DustOff.songs(songs, snap, favs.keys, clock.nowMs())
-    }.flowOn(compute).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
-
-    /** True when at least one playlist resolves to a library song (enables the Playlists quick action). */
-    val hasPlayablePlaylist: StateFlow<Boolean> = combine(library.songs, playlists.playlists) { songs, pls ->
-        val ids = songs.mapTo(HashSet()) { it.id }
-        pls.any { p -> p.songIds.any { it in ids } }
-    }.flowOn(compute).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
-
-    /** Random target for a tile's quick action; null when there is nothing to play. */
-    suspend fun randomTarget(tab: de.yurtemre.sonora.ui.navigation.LibraryTab): ShuffleTarget? = withContext(compute) {
+    /** Random target for a shuffle of the menu on Shuffle all; null when there is nothing to play. */
+    suspend fun randomTarget(tab: LibraryTab): ShuffleTarget? = withContext(compute) {
         val songs = library.songs.first()
         when (tab) {
-            de.yurtemre.sonora.ui.navigation.LibraryTab.Songs -> songs.takeIf { it.isNotEmpty() }?.let { ShuffleTarget(it) }
-            de.yurtemre.sonora.ui.navigation.LibraryTab.Albums ->
+            LibraryTab.Songs -> songs.takeIf { it.isNotEmpty() }?.let { ShuffleTarget(it) }
+            LibraryTab.Albums ->
                 AlbumGrouper.build(songs).randomOrNull()?.songs?.takeIf { it.isNotEmpty() }?.let { ShuffleTarget(it) }
-            de.yurtemre.sonora.ui.navigation.LibraryTab.Artists ->
+            LibraryTab.Artists ->
                 songs.groupBy { it.artist }.values.toList().randomOrNull()?.let { ShuffleTarget(it) }
-            de.yurtemre.sonora.ui.navigation.LibraryTab.Playlists -> {
+            LibraryTab.Playlists -> {
                 val byId = songs.associateBy { it.id }
                 playlists.playlists.first().mapNotNull { p ->
                     val resolved = p.songIds.mapNotNull { byId[it] }

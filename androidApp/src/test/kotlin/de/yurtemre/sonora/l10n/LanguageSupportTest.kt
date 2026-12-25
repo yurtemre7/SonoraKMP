@@ -66,6 +66,7 @@ class LanguageSupportTest {
         val brandOrShared = setOf(
             "app_title", "mfx", "mfx_nightcore", "eq_pop", "eq_rock", "color_source_material_you", "dev_badge",
             "info2_font_name", "info2_font_license", "info2_ffmpeg_name", // a font name and its licence
+            "home_jukebox_plate_cd", // only places for names
         )
         for (tag in languages.filter { it != "en" }) {
             val other = strings("values-$tag")

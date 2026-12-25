@@ -1,16 +1,32 @@
 package de.yurtemre.sonora.ui.screens.settings.appearance
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -20,122 +36,286 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.yurtemre.sonora.R
-import de.yurtemre.sonora.shared.jam.apply
-import de.yurtemre.sonora.shared.model.HomeLayout
-import de.yurtemre.sonora.shared.model.HomeSection
-import de.yurtemre.sonora.shared.model.HomeSectionState
-import de.yurtemre.sonora.shared.queue.add
+import de.yurtemre.sonora.shared.library.Placeholders
+import de.yurtemre.sonora.shared.model.HomePart
+import de.yurtemre.sonora.shared.model.HomePartState
+import de.yurtemre.sonora.shared.model.HomeParts
+import de.yurtemre.sonora.shared.model.HomePrefs
+import de.yurtemre.sonora.shared.model.HomeSentence
+import de.yurtemre.sonora.shared.model.HomeShelf
+import de.yurtemre.sonora.shared.model.HomeStyle
+import de.yurtemre.sonora.shared.model.SpineWidth
 import de.yurtemre.sonora.shared.settings.SettingsRepository
+import de.yurtemre.sonora.ui.screens.home.dashboard.HomeMiniature
+import de.yurtemre.sonora.ui.screens.home.dashboard.HomeNameDialog
+import de.yurtemre.sonora.ui.screens.home.dashboard.descriptionRes
+import de.yurtemre.sonora.ui.screens.home.dashboard.homeDashboardViewModel
+import de.yurtemre.sonora.ui.screens.home.dashboard.labelRes
+import de.yurtemre.sonora.ui.screens.home.dashboard.rememberWeeklySongs
+import de.yurtemre.sonora.ui.screens.home.dashboard.shelf.shelfLabel
+import de.yurtemre.sonora.ui.screens.settings.SegmentedRow
+import de.yurtemre.sonora.ui.screens.settings.SettingsGroupScope
 import de.yurtemre.sonora.ui.screens.settings.SettingsNote
 import de.yurtemre.sonora.ui.screens.settings.SettingsRow
 import de.yurtemre.sonora.ui.screens.settings.SettingsScaffold
-import io.ktor.client.request.get
+import de.yurtemre.sonora.ui.screens.settings.SwitchRow
+import de.yurtemre.sonora.ui.screens.settings.settingsGroup
+import de.yurtemre.sonora.ui.screens.settings.settingsHeader
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.ReorderableLazyListState
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
-/** Home layout: drag the sections of the Home screen into the order you want and hide the ones you do not use. */
+/**
+ * Change Home: pick a style (the pictures are the user's own Home in each), then set up the picked one:
+ * its look, and its parts in the order they want, without those they do not use. Everything applies at once.
+ */
 @Composable
 fun SettingsHomeLayoutRoute(onBack: () -> Unit) {
     val repo: SettingsRepository = koinInject()
-    val stored by remember(repo) { repo.settings.map { it.homeLayout } }.collectAsStateWithLifecycle(HomeLayout.default)
+    val settings by remember(repo) { repo.settings }.collectAsStateWithLifecycle(null)
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
+    val s = settings ?: return SettingsScaffold(stringResource(R.string.home_layout_title), onBack) { }
+    val prefs = s.home
+    val style = prefs.style ?: HomeStyle.Shelf
+    val userName = s.userName.trim().takeUnless { Placeholders.isDefaultUserName(it) } ?: stringResource(R.string.default_user_name)
+    var renaming by rememberSaveable { mutableStateOf(false) }
 
-    // A local copy so a drag is smooth; it is saved when the drag ends and follows the stored value otherwise.
-    var items by remember { mutableStateOf(stored) }
-    var dragging by remember { mutableStateOf(false) }
-    LaunchedEffect(stored) { if (!dragging) items = stored }
-    fun save(next: List<HomeSectionState>) {
-        items = next
-        scope.launch { repo.setHomeLayout(next) }
+    fun save(parts: List<HomePartState<HomePart>>) = scope.launch {
+        // Which of the two it is follows from the parts themselves.
+        if (parts.firstOrNull()?.part is HomeShelf) repo.setHomeShelves(parts.map { HomePartState(it.part as HomeShelf, it.visible) })
+        else repo.setHomeSentences(parts.map { HomePartState(it.part as HomeSentence, it.visible) })
     }
+    val stored: List<HomePartState<HomePart>> = when (style) {
+        HomeStyle.Shelf -> prefs.shelves.map { HomePartState(it.part, it.visible) }
+        HomeStyle.Page -> prefs.sentences.map { HomePartState(it.part, it.visible) }
+        // These two are one thing each, there is nothing to put in order.
+        HomeStyle.Day, HomeStyle.Jukebox -> emptyList()
+    }
+    // A local copy so a drag is smooth; it is saved when the drag ends and follows the stored value otherwise.
+    var parts by remember(style) { mutableStateOf(stored) }
+    var dragging by remember { mutableStateOf(false) }
+    LaunchedEffect(stored) { if (!dragging) parts = stored }
+    fun change(next: List<HomePartState<HomePart>>) { parts = next; save(next) }
 
     val listState = rememberLazyListState()
-    // Row 0 is the explainer, so list indexes are shifted by one.
-    val reorderState = rememberReorderableLazyListState(listState) { from, to ->
+    val reorder = rememberReorderableLazyListState(listState) { from, to ->
+        val a = parts.indexOfFirst { it.part.key == from.key }
+        val b = parts.indexOfFirst { it.part.key == to.key }
+        if (a < 0 || b < 0) return@rememberReorderableLazyListState
         dragging = true
-        items = items.toMutableList().apply { add(to.index - 1, removeAt(from.index - 1)) }
+        parts = parts.toMutableList().apply { add(b, removeAt(a)) }
         haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
     }
-    LaunchedEffect(reorderState.isAnyItemDragging) {
-        if (!reorderState.isAnyItemDragging && dragging) {
-            dragging = false
-            repo.setHomeLayout(items)
-        }
+    LaunchedEffect(reorder.isAnyItemDragging) {
+        if (!reorder.isAnyItemDragging && dragging) { dragging = false; save(parts) }
     }
 
-    val handleLabel = stringResource(R.string.home_layout_drag_handle)
-    val upLabel = stringResource(R.string.home_layout_move_up)
-    val downLabel = stringResource(R.string.home_layout_move_down)
+    fun SettingsGroupScope.covers() = row("covers") {
+        SwitchRow(
+            stringResource(R.string.home_look_covers), prefs.spineCoverColours, { scope.launch { repo.setHomeSpineCoverColours(it) } },
+            subtitle = stringResource(R.string.home_look_covers_subtitle),
+        )
+    }
 
     SettingsScaffold(stringResource(R.string.home_layout_title), onBack, listState = listState) {
-        item(key = "explainer") { SettingsNote(stringResource(R.string.home_layout_explainer)) }
-        itemsIndexed(items, key = { _, it -> it.section.key }) { index, state ->
-            ReorderableItem(reorderState, key = state.section.key) { isDragging ->
-                SettingsRow(
-                    title = stringResource(state.section.labelRes),
-                    modifier = Modifier
-                        .padding(horizontal = 16.dp, vertical = 1.dp)
-                        .background(
-                            if (isDragging) MaterialTheme.colorScheme.surfaceContainerHigh
-                            else MaterialTheme.colorScheme.surfaceContainerLow,
-                            MaterialTheme.shapes.medium,
-                        )
-                        .toggleable(value = state.visible, role = Role.Switch) { on ->
-                            haptics.performHapticFeedback(if (on) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
-                            save(items.toMutableList().apply { set(index, state.copy(visible = on)) })
-                        }
-                        .semantics {
-                            customActions = buildList {
-                                if (index > 0) add(CustomAccessibilityAction(upLabel) {
-                                    save(items.toMutableList().apply { add(index - 1, removeAt(index)) }); true
-                                })
-                                if (index < items.lastIndex) add(CustomAccessibilityAction(downLabel) {
-                                    save(items.toMutableList().apply { add(index + 1, removeAt(index)) }); true
-                                })
-                            }
-                        },
-                    trailing = {
-                        Switch(checked = state.visible, onCheckedChange = null)
-                        IconButton(onClick = {}, modifier = Modifier.draggableHandle().size(48.dp)) {
-                            Icon(Icons.Filled.DragHandle, contentDescription = handleLabel)
-                        }
-                    },
-                )
+        item(key = "styles") { StylePicker(style, prefs, userName) { scope.launch { repo.setHomeStyle(it) } } }
+        when (style) {
+            HomeStyle.Shelf -> settingsGroup("look", { stringResource(R.string.home_look_header) }, { stringResource(R.string.home_look_records_note) }) {
+                row("shelf_name") {
+                    SettingsRow(
+                        stringResource(R.string.home_shelf_name), subtitle = prefs.shelfName.ifBlank { stringResource(R.string.home_shelf_title) },
+                        onClick = { renaming = true },
+                    )
+                }
+                row("lying") {
+                    SegmentedRow(
+                        stringResource(R.string.home_look_records), listOf(false, true), prefs.shelfLying,
+                        { stringResource(if (it) R.string.home_look_lying else R.string.home_look_standing) }, { scope.launch { repo.setHomeShelfLying(it) } },
+                    )
+                }
+                row("width") {
+                    SegmentedRow(
+                        stringResource(R.string.home_look_width), SpineWidth.entries, prefs.spineWidth, { stringResource(it.labelRes) },
+                        { scope.launch { repo.setHomeSpineWidth(it) } },
+                    )
+                }
+                covers()
+            }
+            HomeStyle.Day -> settingsGroup("look", { stringResource(R.string.home_look_header) }) {
+                row("later") {
+                    SwitchRow(
+                        stringResource(R.string.home_day_later), prefs.dayLater, { scope.launch { repo.setHomeDayLater(it) } },
+                        subtitle = stringResource(R.string.home_day_later_subtitle),
+                    )
+                }
+                covers()
+            }
+            HomeStyle.Jukebox -> settingsGroup("look", { stringResource(R.string.home_look_header) }) {
+                row("jukebox_name") {
+                    SettingsRow(
+                        stringResource(R.string.home_jukebox_name), subtitle = prefs.jukeboxName.ifBlank { stringResource(R.string.home_jukebox_title) },
+                        onClick = { renaming = true },
+                    )
+                }
+                row("places") {
+                    SegmentedRow(
+                        stringResource(R.string.home_jukebox_places), listOf(false, true), prefs.jukeboxTwenty, { if (it) "20" else "10" },
+                        { scope.launch { repo.setHomeJukeboxTwenty(it) } },
+                    )
+                }
+                row("keys") {
+                    SwitchRow(
+                        stringResource(R.string.home_jukebox_keys), prefs.jukeboxKeys, { scope.launch { repo.setHomeJukeboxKeys(it) } },
+                        subtitle = stringResource(R.string.home_jukebox_keys_subtitle),
+                    )
+                }
+                covers()
+                row("restock") {
+                    SettingsRow(
+                        stringResource(R.string.home_jukebox_restock), subtitle = stringResource(R.string.home_jukebox_restock_subtitle),
+                        // Home fills an empty box the next time it is shown; the picture above shows it already.
+                        onClick = { scope.launch { repo.setHomeJukebox(emptyList()) } },
+                    )
+                }
+            }
+            HomeStyle.Page -> settingsGroup("look", { stringResource(R.string.home_look_header) }) {
+                row("name") { SettingsRow(stringResource(R.string.settings_name), subtitle = userName, onClick = { renaming = true }) }
+                row("large") {
+                    SwitchRow(
+                        stringResource(R.string.home_look_large), prefs.pageLarge, { scope.launch { repo.setHomePageLarge(it) } },
+                        subtitle = stringResource(R.string.home_look_large_subtitle),
+                    )
+                }
             }
         }
+        if (parts.isEmpty()) return@SettingsScaffold
+        val shelf = style == HomeStyle.Shelf
+        settingsHeader("parts") { stringResource(if (shelf) R.string.home_parts_shelves else R.string.home_parts_sentences) }
+        itemsIndexed(parts, key = { _, it -> it.part.key }) { index, state ->
+            PartRow(
+                state, reorder,
+                onVisible = { on -> change(parts.toMutableList().apply { set(index, state.copy(visible = on)) }) },
+                onUp = if (index > 0) ({ change(parts.toMutableList().apply { add(index - 1, removeAt(index)) }) }) else null,
+                onDown = if (index < parts.lastIndex) ({ change(parts.toMutableList().apply { add(index + 1, removeAt(index)) }) }) else null,
+            )
+        }
+        item(key = "parts_note") {
+            SettingsNote(stringResource(if (shelf) R.string.home_parts_shelves_note else R.string.home_parts_sentences_note), Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+        }
         item(key = "reset") {
-            TextButton(onClick = { save(HomeLayout.default) }, modifier = Modifier.padding(horizontal = 8.dp)) {
-                Text(stringResource(R.string.home_layout_reset))
+            TextButton(
+                onClick = { change(if (shelf) HomeParts.default(HomeShelf.entries) else HomeParts.default(HomeSentence.entries)) },
+                modifier = Modifier.padding(horizontal = 8.dp),
+            ) { Text(stringResource(R.string.home_layout_reset)) }
+        }
+    }
+    if (renaming) HomeNameDialog(style, userName, prefs, repo, scope) { renaming = false }
+}
+
+@Composable
+private fun StylePicker(selected: HomeStyle, prefs: HomePrefs, userName: String, onSelect: (HomeStyle) -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    val vm = homeDashboardViewModel()
+    val home by vm.home.collectAsStateWithLifecycle()
+    val words by vm.words.collectAsStateWithLifecycle()
+    val weekly = rememberWeeklySongs()
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+        // Wide enough to read, narrow enough that the next one shows at the edge.
+        val card = ((maxWidth - 24.dp) / 2.3f).coerceIn(148.dp, 220.dp)
+        val row = rememberScrollState()
+        val at = HomeStyle.entries.indexOf(selected)
+        val step = with(LocalDensity.current) { (card + 12.dp).roundToPx() }
+        LaunchedEffect(Unit) { row.scrollTo((step * at - step / 2).coerceAtLeast(0)) }
+        Row(Modifier.horizontalScroll(row).padding(horizontal = 16.dp).height(IntrinsicSize.Max).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            HomeStyle.entries.forEach { style ->
+                val on = style == selected
+                Surface(
+                    Modifier.width(card).fillMaxHeight().selectable(on, role = Role.RadioButton) { onSelect(style) },
+                    shape = MaterialTheme.shapes.large, color = cs.surfaceContainerLow,
+                    border = BorderStroke(if (on) 3.dp else 1.dp, if (on) cs.primary else cs.outlineVariant),
+                ) {
+                    Column(Modifier.padding(12.dp), Arrangement.spacedBy(4.dp)) {
+                        home?.takeIf { it.songCount > 0 }?.let { HomeMiniature(style, it, words, weekly, userName, prefs, card - 24.dp) }
+                        Text(stringResource(style.labelRes), Modifier.padding(top = 4.dp), style = MaterialTheme.typography.titleLarge, color = if (on) cs.primary else cs.onSurface)
+                        Text(stringResource(style.descriptionRes), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                    }
+                }
             }
         }
     }
 }
 
-internal val HomeSection.labelRes: Int get() = when (this) {
-    HomeSection.JumpBack -> R.string.home_jump_back_in
-    HomeSection.Glance -> R.string.home_layout_glance
-    HomeSection.Favorite -> R.string.home_layout_favorite
-    HomeSection.Tiles -> R.string.home_layout_tiles
-    HomeSection.Favorites -> R.string.home_action_favorites
-    HomeSection.Recommended -> R.string.home_recommended
-    HomeSection.TimeMix -> R.string.home_layout_time_mix
-    HomeSection.Weekly -> R.string.home_layout_weekly
-    HomeSection.DustOff -> R.string.home_dust_off
+/** One part: a tap shows or hides it, the handle moves it; TalkBack gets Move up and Move down. */
+@Composable
+private fun LazyItemScope.PartRow(
+    state: HomePartState<HomePart>, reorder: ReorderableLazyListState, onVisible: (Boolean) -> Unit, onUp: (() -> Unit)?, onDown: (() -> Unit)?,
+) {
+    val haptics = LocalHapticFeedback.current
+    val up = stringResource(R.string.home_layout_move_up)
+    val down = stringResource(R.string.home_layout_move_down)
+    ReorderableItem(reorder, key = state.part.key) { isDragging ->
+        SettingsRow(
+            title = stringResource(state.part.labelRes),
+            modifier = Modifier
+                .padding(horizontal = 16.dp, vertical = 1.dp)
+                .background(
+                    if (isDragging) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerLow,
+                    MaterialTheme.shapes.medium,
+                )
+                .toggleable(value = state.visible, role = Role.Switch) { on ->
+                    haptics.performHapticFeedback(if (on) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
+                    onVisible(on)
+                }
+                .semantics {
+                    customActions = listOfNotNull(
+                        onUp?.let { CustomAccessibilityAction(up) { it(); true } }, onDown?.let { CustomAccessibilityAction(down) { it(); true } },
+                    )
+                },
+            trailing = {
+                Switch(checked = state.visible, onCheckedChange = null)
+                IconButton(onClick = {}, modifier = Modifier.draggableHandle().size(48.dp)) {
+                    Icon(Icons.Filled.DragHandle, contentDescription = stringResource(R.string.home_layout_drag_handle))
+                }
+            },
+        )
+    }
+}
+
+internal val HomePart.labelRes: Int get() = when (this) {
+    is HomeShelf -> shelfLabel
+    HomeSentence.LeftOff -> R.string.home_part_left_off
+    HomeSentence.Words -> R.string.home_part_words
+    HomeSentence.UsedToLove -> R.string.home_part_used_to_love
+    HomeSentence.OneLeft -> R.string.home_part_one_left
+    HomeSentence.ThisHour -> R.string.home_part_this_hour
+    HomeSentence.Weekly -> R.string.weekly_mix_title
+    HomeSentence.Week -> R.string.home_part_week
+    HomeSentence.YearAgo -> R.string.home_page_year_ago_day
+    HomeSentence.Lists -> R.string.home_part_lists
+    else -> R.string.home_part_library
+}
+
+private val SpineWidth.labelRes: Int get() = when (this) {
+    SpineWidth.Length -> R.string.home_look_width_length
+    SpineWidth.Plays -> R.string.home_look_width_plays
+    SpineWidth.Even -> R.string.home_look_width_even
 }

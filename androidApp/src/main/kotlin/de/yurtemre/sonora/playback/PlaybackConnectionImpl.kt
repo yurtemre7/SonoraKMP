@@ -287,7 +287,10 @@ class PlaybackConnectionImpl(
 
     // ---- commands ----
 
-    override fun playSong(song: Song, list: List<Song>, playlistId: String?) {
+    override fun playSong(song: Song, list: List<Song>, playlistId: String?) = playSong(song, list, playlistId, 0)
+    override fun playSongFrom(song: Song, list: List<Song>, positionMs: Long) = playSong(song, list, null, positionMs)
+
+    private fun playSong(song: Song, list: List<Song>, playlistId: String?, positionMs: Long) {
         capturePreviousQueue()
         pendingUid = null
         pendingSong = Pending(song.id)
@@ -297,7 +300,7 @@ class PlaybackConnectionImpl(
             C.SET_QUEUE,
             Bundle().apply {
                 putLongArray(C.ARG_IDS, ids(list.ifEmpty { listOf(song) })); putLong(C.ARG_START_SONG, song.id)
-                putString(C.ARG_PLAYLIST, playlistId)
+                putString(C.ARG_PLAYLIST, playlistId); putLong(C.ARG_POSITION, positionMs)
             },
         )
     }

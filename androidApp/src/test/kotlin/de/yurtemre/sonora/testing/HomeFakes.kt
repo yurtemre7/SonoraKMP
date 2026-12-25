@@ -95,6 +95,9 @@ data class PlayCall(val shuffled: Boolean, val songs: List<Song>, val first: Son
 /** [FakePlayback] that records what it is asked to play. */
 class RecordingPlayback(private val base: FakePlayback = FakePlayback()) : PlaybackConnection by base {
     val calls = mutableListOf<PlayCall>()
+    /** Where the songs of [playSongFrom] were asked to start. */
+    val positions = mutableListOf<Long>()
+    override fun playSongFrom(song: Song, list: List<Song>, positionMs: Long) { calls += PlayCall(false, list, song); positions += positionMs }
     override fun playSong(song: Song, list: List<Song>, playlistId: String?) { calls += PlayCall(false, list, song) }
     override fun playShuffled(list: List<Song>, playlistId: String?) { calls += PlayCall(true, list) }
 }

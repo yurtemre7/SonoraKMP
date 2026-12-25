@@ -1,0 +1,162 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The two home screens (Shelf and Page) and the page that changes them. -->
+    <string name="home_change">Change Home</string>
+    <string name="home_style_shelf">Shelf</string>
+    <string name="home_style_shelf_desc">Your albums stand side by side like records. Pull one out to play it.</string>
+    <string name="home_style_page">Page</string>
+    <string name="home_style_page_desc">A few sentences about your music. Tap a name, or change a word and press play.</string>
+    <string name="home_style_day">Day</string>
+    <string name="home_style_day_desc">Today from top to bottom: what you played when, what fits now and what usually comes later.</string>
+    <string name="home_style_jukebox">Jukebox</string>
+    <string name="home_style_jukebox_desc">Albums and lists behind big buttons, each with a code. Press B, then 2, and B2 plays.</string>
+    <string name="home_choose_title">How should Home look?</string>
+    <string name="home_choose_note">The pencil on Home switches the style and changes what is on it, any time.</string>
+    <!-- %1$s is the name of a style: Shelf or Page. -->
+    <string name="home_choose_use">Use %1$s</string>
+    <string name="home_choose_later">Decide later</string>
+    <string name="home_open_library">Open library</string>
+    <string name="home_shuffle_more">More ways to shuffle</string>
+    <string name="home_open_stats">Open statistics</string>
+    <string name="home_facts">%1$s, %2$s</string>
+    <!-- Shelf -->
+    <string name="home_shelf_title">Your shelf</string>
+    <string name="home_shelf_rename">Name your shelf</string>
+    <string name="home_shelf_name">Shelf name</string>
+    <!-- %1$s is a count ("102 albums"), %2$s a time ("4h 12m"). -->
+    <string name="home_shelf_summary">%1$s, %2$s of music this week</string>
+    <string name="home_shelf_handpicked">My picks</string>
+    <string name="home_shelf_go_on">Go on</string>
+    <string name="home_shelf_mixes">Mixes</string>
+    <string name="home_shelf_forgotten">Forgotten</string>
+    <string name="home_shelf_new_here">New here</string>
+    <string name="home_shelf_unheard">Unheard</string>
+    <string name="home_shelf_colours">By color</string>
+    <!-- TalkBack: title, artist, place on the shelf. -->
+    <string name="home_shelf_spine_cd">%1$s, %2$s, %3$d of %4$d</string>
+    <string name="home_shelf_pull">Pull out</string>
+    <string name="home_shelf_all_albums">All albums</string>
+    <string name="home_shelf_all_playlists">All playlists</string>
+    <string name="home_shelf_song_from">Song %1$d of %2$d, from %3$s</string>
+    <string name="home_shelf_song">Song %1$d of %2$d</string>
+    <string name="home_shelf_last_played">Last played: %1$s</string>
+    <string name="home_shelf_open_album">Open album</string>
+    <string name="home_shelf_open_list">Open list</string>
+    <string name="home_shelf_put">Put on my shelf</string>
+    <string name="home_shelf_take">Take off my shelf</string>
+    <string name="home_shelf_forward">Move toward the front</string>
+    <string name="home_shelf_back">Move toward the back</string>
+    <string name="home_shelf_more_cd">More for %1$s</string>
+    <string name="home_shelf_empty">Every shelf is switched off or still empty.</string>
+    <!-- Page. Album, song and artist names are inserted; a whole sentence per language, no pieces. -->
+    <string name="home_page_left_off">You left %1$s halfway through %2$s.</string>
+    <string name="home_page_left_before">You left %1$s just before %2$s.</string>
+    <string name="home_page_go_on_from">Go on from %1$s</string>
+    <string name="home_page_go_on">Go on</string>
+    <string name="home_page_today">Today’s record is %1$s by %2$s.</string>
+    <string name="home_page_today_no_artist">Today’s record is %1$s.</string>
+    <!-- %1$s: a home_page_mood_ word, %2$s: an era, %3$s: a home_page_memory_ word. Together they are one request. -->
+    <string name="home_page_words">Play me %1$s from %2$s that %3$s.</string>
+    <string name="home_page_mood_any">anything</string>
+    <string name="home_page_mood_calm">something calm</string>
+    <string name="home_page_mood_lively">something lively</string>
+    <string name="home_page_mood_short">something short</string>
+    <string name="home_page_mood_long">something long</string>
+    <string name="home_page_any_year">any year</string>
+    <!-- %1$d is the first year of a decade, for example 1990. -->
+    <string name="home_page_decade">the %1$ds</string>
+    <string name="home_page_memory_own">I own</string>
+    <string name="home_page_memory_loved">I love</string>
+    <string name="home_page_memory_forgotten">I forgot about</string>
+    <string name="home_page_memory_unheard">I have never played</string>
+    <string name="home_page_memory_often">I play a lot</string>
+    <string name="home_page_nothing_fits">Nothing fits, try another word</string>
+    <string name="home_page_loved_1">You used to love %1$s.</string>
+    <string name="home_page_loved_2">You used to love %1$s and %2$s.</string>
+    <string name="home_page_loved_3">You used to love %1$s, %2$s and %3$s.</string>
+    <string name="home_page_one_left">%1$s is the only song on %2$s you have never played.</string>
+    <string name="home_page_one_left_play">Play it</string>
+    <string name="home_page_hour_morning">In the morning you like to play %1$s.</string>
+    <string name="home_page_hour_afternoon">In the afternoon you like to play %1$s.</string>
+    <string name="home_page_hour_evening">In the evening you like to play %1$s.</string>
+    <string name="home_page_hour_night">Late at night you like to play %1$s.</string>
+    <!-- %1$s is home_page_weekly_name, %2$s a song. -->
+    <string name="home_page_weekly">%1$s starts with %2$s.</string>
+    <string name="home_page_weekly_name">This week’s mix</string>
+    <!-- %1$s: a time ("4h 12m"), %2$s: a small bar chart of the seven days, %3$s: a weekday. -->
+    <string name="home_page_week">You listened for %1$s in the last seven days %2$s, most of it on %3$s.</string>
+    <string name="home_page_year_ago">%1$s you played %2$s.</string>
+    <!-- Beginning of the sentence home_page_year_ago; opens the listening diary. -->
+    <string name="home_page_year_ago_day">A year ago today</string>
+    <!-- %1$s to %3$s are the three following texts; each opens a list. -->
+    <string name="home_page_lists">There are also %1$s, %2$s and %3$s.</string>
+    <string name="home_page_lists_favorites">your favorites</string>
+    <string name="home_page_lists_recommended">songs picked for you</string>
+    <string name="home_page_lists_recent">what you played lately</string>
+    <!-- %1$s: song count, %2$s: album count, %3$s and %4$s: the two following texts. -->
+    <string name="home_page_library">Or look through all %1$s, %2$s, %3$s and %4$s.</string>
+    <string name="home_page_library_artists">the artists</string>
+    <string name="home_page_library_playlists">your playlists</string>
+    <!-- Day -->
+    <string name="home_day_nothing_today">Nothing played yet today.</string>
+    <string name="home_day_nothing">Nothing played on this day.</string>
+    <string name="home_day_again">Play this day again</string>
+    <string name="home_day_diary">Open diary</string>
+    <!-- Two names of albums or artists in one stretch of listening, more follow. -->
+    <string name="home_day_among_2">%1$s and %2$s</string>
+    <string name="home_day_among_more">%1$s, %2$s and more</string>
+    <string name="home_day_usually">You often play %1$s then.</string>
+    <string name="home_day_later">What usually comes later</string>
+    <string name="home_day_later_subtitle">Mixes for the rest of today, from what you play at those hours</string>
+    <!-- Jukebox -->
+    <string name="home_jukebox_title">Your jukebox</string>
+    <string name="home_jukebox_rename">Name your jukebox</string>
+    <string name="home_jukebox_name">Jukebox name</string>
+    <!-- TalkBack: code such as B2, title, artist. -->
+    <string name="home_jukebox_plate_cd">%1$s: %2$s, %3$s</string>
+    <string name="home_jukebox_empty">Empty</string>
+    <string name="home_jukebox_change">Put something else here</string>
+    <!-- %1$s is a code such as B2. -->
+    <string name="home_jukebox_pick">What goes on %1$s?</string>
+    <string name="home_jukebox_search">Search albums and lists</string>
+    <string name="home_jukebox_places">Places</string>
+    <string name="home_jukebox_keys">Letter and number keys</string>
+    <string name="home_jukebox_keys_subtitle">Press two keys at the bottom instead of reaching for the plate</string>
+    <string name="home_jukebox_restock">Fill it with what you play most</string>
+    <string name="home_jukebox_restock_subtitle">Replaces everything in the box. Hold a plate on Home to change only that one.</string>
+    <string name="home_page_everything_off">Every sentence is switched off.</string>
+    <!-- Parts of the two styles, on the page that changes Home. -->
+    <string name="home_parts_shelves">Shelves</string>
+    <string name="home_parts_shelves_note">A shelf shows up once it has something on it. Albums get onto “My picks” from the menu of a pulled out record.</string>
+    <string name="home_parts_sentences">Sentences</string>
+    <string name="home_parts_sentences_note">A sentence is left out while there is nothing to say.</string>
+    <string name="home_part_left_off">Where you left off</string>
+    <string name="home_part_words">The request with words to change</string>
+    <string name="home_part_used_to_love">What you used to love</string>
+    <string name="home_part_one_left">The one song left on an album</string>
+    <string name="home_part_this_hour">This time of day</string>
+    <string name="home_part_week">Your last seven days</string>
+    <string name="home_part_lists">Favorites and other lists</string>
+    <string name="home_part_library">Songs, albums, artists, playlists</string>
+    <string name="home_look_header">Look</string>
+    <string name="home_look_records">Records</string>
+    <string name="home_look_standing">Standing</string>
+    <string name="home_look_lying">Lying</string>
+    <string name="home_look_records_note">With large text the records always lie, so their names stay readable.</string>
+    <string name="home_look_width">Thick spines</string>
+    <string name="home_look_width_length">Long albums</string>
+    <string name="home_look_width_plays">Most played</string>
+    <string name="home_look_width_even">None</string>
+    <string name="home_look_covers">Colors from the covers</string>
+    <string name="home_look_covers_subtitle">Off: the colors of your theme</string>
+    <string name="home_look_large">Large print</string>
+    <string name="home_look_large_subtitle">Sentences that fill more of the page</string>
+    <plurals name="home_page_play_album">
+        <item quantity="one">Play %1$d song</item>
+        <item quantity="other">Play all %1$d songs</item>
+    </plurals>
+    <plurals name="home_page_play_songs">
+        <item quantity="one">Play %1$d song</item>
+        <item quantity="other">Play %1$d songs</item>
+    </plurals>
+</resources>
