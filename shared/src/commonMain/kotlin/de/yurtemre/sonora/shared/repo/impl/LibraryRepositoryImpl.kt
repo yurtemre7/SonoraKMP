@@ -110,22 +110,24 @@ class LibraryRepositoryImpl(
         }
     }
 
+    /** The songs of the library without favourites, which change on their own and often: a tap must not map every row again. */
+    private fun librarySongs(): Flow<List<Song>> = combine(
+        pacedRows(), db.cueTrackDao().observeAll(), settings.cueTracksVisible(),
+    ) { rows, cueRows, cueVisible ->
+        // Tag first, else the computed loudness (R128 scan): playback, SongInfo and the ledger all read `replayGain`.
+        val models = ReplayGainMath.withComputed(rows.map { it.toModel() })
+        // CUE tracks replace their audio file while visible; they carry their own (negative) favorite ids.
+        if (cueRows.isEmpty() || !cueVisible) models else CueVirtualSongs.apply(models, cueRows)
+    }.keepingSongs()
+
     /** D1: one hot upstream (DB join + entity mapping on [Dispatchers.Default]) shared by every collector; replay = 1. */
     override val songs: SharedFlow<List<Song>> = combine(
-        pacedRows(), db.favoritesDao().observeSongs(),
-        db.cueTrackDao().observeAll(), settings.cueTracksVisible(),
-        settings.hiddenSongPaths(),
-    ) { rows, favs, cueRows, cueVisible, hiddenPaths ->
+        librarySongs(), db.favoritesDao().observeSongs(), settings.hiddenSongPaths(),
+    ) { songs, favs, hiddenPaths ->
         val byId = favs.associateBy { it.songId }
-        // Tag first, else the computed loudness (R128 scan): playback, SongInfo and the ledger all read `replayGain`.
-        val models = ReplayGainMath.withComputed(rows.map { it.toModel(byId[it.id]) })
-        // CUE tracks replace their audio file while visible; they carry their own (negative) favorite ids.
-        val expanded = if (cueRows.isEmpty() || !cueVisible) models
-        else CueVirtualSongs.apply(models, cueRows).map { s ->
-            if (s.id >= 0) s else byId[s.id]?.let { s.copy(isFavorite = true, favoriteDateMs = it.favoritedAtMs) } ?: s
-        }
-        if (hiddenPaths.isEmpty()) expanded else expanded.filterNot { it.filePath in hiddenPaths }
-    }.flowOn(Dispatchers.Default).shareHot(scope)
+        val shown = if (hiddenPaths.isEmpty()) songs else songs.filterNot { it.filePath in hiddenPaths }
+        shown.map { s -> byId[s.id]?.let { s.copy(isFavorite = true, favoriteDateMs = it.favoritedAtMs) } ?: s }
+    }.keepingSongs().flowOn(Dispatchers.Default).shareHot(scope)
     override val artistImages: Flow<Map<String, String>> =
         db.artistImageDao().observeAll().map { l -> l.associate { it.artistKey to it.path } }
     override val isSyncing: Flow<Boolean> = _isSyncing.asStateFlow()
@@ -624,5 +626,23 @@ class LibraryRepositoryImpl(
         private fun reloadPauseMs(songs: Int) = (songs / 2L).coerceAtMost(MAX_RELOAD_PAUSE_MS)
         private const val SEED_BATCH = 20
         const val REMINDER_MS = 30L * 24 * 60 * 60 * 1000
+    }
+}
+
+/**
+ * Every song that is the same as in the list before stays the same object. What it has worked out (its sort texts) is
+ * kept, and lists are compared, and rows of a screen skipped, without looking into the songs.
+ */
+private fun Flow<List<Song>>.keepingSongs(): Flow<List<Song>> = flow {
+    var before = emptyList<Song>()
+    collect { songs ->
+        val old = before
+        var byId: Map<Long, Song>? = null
+        before = songs.mapIndexed { i, song ->
+            // Mostly the order is the old one; look by id only once it is not.
+            val was = old.getOrNull(i)?.takeIf { it.id == song.id } ?: (byId ?: old.associateBy { it.id }.also { byId = it })[song.id]
+            if (was == song) was else song
+        }
+        emit(before)
     }
 }
