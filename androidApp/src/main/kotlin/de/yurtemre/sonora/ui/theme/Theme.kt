@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.os.Build
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -28,9 +27,11 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.window.DialogWindowProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
@@ -39,7 +40,6 @@ import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import com.materialkolor.Contrast
 import com.materialkolor.PaletteStyle
-import com.materialkolor.ktx.animateColorScheme
 import com.materialkolor.rememberDynamicMaterialThemeState
 
 /** M3 emphasized easing used for scheme transitions. */
@@ -58,9 +58,9 @@ val LocalSleeveExtras = staticCompositionLocalOf { SleeveExtras() }
 
 /**
  * The scheme the animated colours settle on (the target of [SonoraTheme]'s transition), for work that must not rerun
- * on every frame of a colour animation. Null outside [SonoraTheme].
+ * on every step of a colour animation. Null outside [SonoraTheme]. Not static: a change concerns only its few readers.
  */
-val LocalTargetColorScheme = staticCompositionLocalOf<ColorScheme?> { null }
+val LocalTargetColorScheme = compositionLocalOf<ColorScheme?> { null }
 
 /** System bar icon colours a screen that fills the window needs, `true` = dark icons (for a light bar). */
 @Immutable
@@ -75,12 +75,17 @@ val LocalBarIconOverride = staticCompositionLocalOf<MutableState<BarIconOverride
 /** A11Y-06: provided by [SonoraTheme] from the system animation scales. */
 val LocalReduceMotion = staticCompositionLocalOf { false }
 
+/**
+ * [loaded] is false while the settings behind the other parameters are still being read: the first scheme after that is
+ * shown at once, not faded in from the defaults.
+ */
 @Composable
 fun SonoraTheme(
     colorSource: ThemeColorSourceUi = ThemeColorSourceUi.Sleeve,
     themeMode: ThemeModeUi = ThemeModeUi.System,
     amoled: Boolean = false,
     seedColor: Color? = null,
+    loaded: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     val dark = when (themeMode) {
@@ -94,10 +99,7 @@ fun SonoraTheme(
 
     val scheme = rememberSchemeFor(colorSource, dark, pitchBlack, seedColor)
     val reduceMotion = rememberReduceMotion()
-    val animated = animateColorScheme(
-        colorScheme = scheme,
-        animationSpec = { if (reduceMotion) androidx.compose.animation.core.snap() else tween(ColorTransitionMillis, easing = EmphasizedEasing) },
-    )
+    val animated = rememberSteppedColorScheme(scheme, animate = loaded && !reduceMotion, loaded)
 
     CompositionLocalProvider(
         LocalSleeveExtras provides SleeveExtras(isDark = dark, isAmoled = pitchBlack),
@@ -115,7 +117,10 @@ fun SonoraTheme(
     }
 }
 
-/** The scheme of a colour source as the app would draw it (also used by the theme cards in Settings). */
+/**
+ * The scheme of a colour source as the app would draw it (also used by the theme cards in Settings). The same input
+ * gives the same instance: a [ColorScheme] has no `equals`, so a new one recomposes everything that is under the theme.
+ */
 @Composable
 internal fun rememberSchemeFor(
     source: ThemeColorSourceUi,
@@ -123,22 +128,31 @@ internal fun rememberSchemeFor(
     amoled: Boolean,
     seed: Color?,
 ): ColorScheme {
+    val base = rememberBaseScheme(source, dark, amoled, seed)
+    return remember(base, amoled) {
+        when {
+            !amoled -> base
+            base === SleeveDarkScheme || base === SleeveLightScheme -> base.withSleeveAmoledSurfaces()
+            base === GreeneryDarkScheme || base === GreeneryLightScheme -> base.withGreeneryAmoledSurfaces()
+            else -> base.withAmoledSurfaces()
+        }
+    }
+}
+
+/** [rememberSchemeFor] before the pitch black surfaces. */
+@Composable
+private fun rememberBaseScheme(source: ThemeColorSourceUi, dark: Boolean, amoled: Boolean, seed: Color?): ColorScheme {
     if (source == ThemeColorSourceUi.System && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         val ctx = LocalContext.current
-        val s = if (dark) dynamicDarkColorScheme(ctx) else dynamicLightColorScheme(ctx)
-        return if (amoled) s.withAmoledSurfaces() else s
+        // New system colours (wallpaper, contrast) arrive as a new configuration.
+        return remember(ctx, LocalConfiguration.current, dark) {
+            if (dark) dynamicDarkColorScheme(ctx) else dynamicLightColorScheme(ctx)
+        }
     }
-    if (source == ThemeColorSourceUi.Greenery) {
-        val s = if (dark) GreeneryDarkScheme else GreeneryLightScheme
-        return if (amoled) s.withGreeneryAmoledSurfaces() else s
-    }
-    source.named?.let { theme ->
-        val s = if (dark) theme.dark else theme.light
-        return if (amoled) s.withAmoledSurfaces() else s
-    }
+    if (source == ThemeColorSourceUi.Greenery) return if (dark) GreeneryDarkScheme else GreeneryLightScheme
+    source.named?.let { return if (dark) it.dark else it.light }
     if (source == ThemeColorSourceUi.Sleeve || source == ThemeColorSourceUi.System || seed == null) {
-        val s = if (dark) SleeveDarkScheme else SleeveLightScheme
-        return if (amoled) s.withSleeveAmoledSurfaces() else s
+        return if (dark) SleeveDarkScheme else SleeveLightScheme
     }
     val state = rememberDynamicMaterialThemeState(
         seedColor = seed,
@@ -155,8 +169,7 @@ internal fun rememberSchemeFor(
         style = PaletteStyle.TonalSpot,
         contrastLevel = Contrast.Medium.value,
     )
-    val s = if (ContrastMath.passes(state.colorScheme)) state.colorScheme else medium.colorScheme
-    return if (amoled) s.withAmoledSurfaces() else s
+    return if (ContrastMath.passes(state.colorScheme)) state.colorScheme else medium.colorScheme
 }
 
 internal val ThemeColorSourceUi.named: NamedTheme? get() = when (this) {

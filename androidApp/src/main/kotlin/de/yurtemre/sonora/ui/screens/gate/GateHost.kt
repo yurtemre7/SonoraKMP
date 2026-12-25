@@ -26,6 +26,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -61,16 +62,19 @@ import org.koin.compose.koinInject
 /** UI-01 gate states. */
 private enum class GateState { Loading, Onboarding, Permission, Error, Ready }
 
+/** A shorter wait shows no loading indicator: it would only flash. */
+private const val INDICATOR_MS = 300L
 private const val SLOW_MS = 15_000L
 private const val TIMEOUT_MS = 30_000L
 
 /**
  * Startup gate (UI-01, LIB-02): Loading → Onboarding | Permission | Error | Ready.
- * [content] is the app shell; the onboarding result snackbar floats above it.
+ * [content] is the app shell; the onboarding result snackbar floats above it. [onDecided] is called when the gate has
+ * left Loading.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun GateHost(content: @Composable () -> Unit) {
+fun GateHost(onDecided: () -> Unit = {}, content: @Composable () -> Unit) {
     val settingsRepository: SettingsRepository = koinInject()
     val libraryRepository: LibraryRepository = koinInject()
     val jobs: DataJobs = koinInject()
@@ -109,6 +113,9 @@ fun GateHost(content: @Composable () -> Unit) {
         }
         onStopOrDispose { }
     }
+
+    val decided = state != GateState.Loading
+    SideEffect { if (decided) onDecided() }
 
     when (state) {
         GateState.Loading -> GateLoading(slow)
@@ -155,7 +162,9 @@ private fun GateScaffold(content: @Composable () -> Unit) {
 @Composable
 private fun GateLoading(slow: Boolean) = GateScaffold {
     val loading = stringResource(R.string.gate_loading)
-    LoadingIndicator(Modifier.semantics { contentDescription = loading })
+    var visible by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { delay(INDICATOR_MS); visible = true }
+    if (visible) LoadingIndicator(Modifier.semantics { contentDescription = loading })
     if (slow) {
         Text(
             stringResource(R.string.gate_loading_slow),
