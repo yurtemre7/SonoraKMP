@@ -57,6 +57,7 @@ private val ignoreClosedKoin = CoroutineExceptionHandler { _, error ->
 /** Real shared module with an in-memory DB, a temp DataStore, an offline HTTP client and fake library/playback. */
 fun startTestKoin(context: Context, songs: List<Song> = emptyList(), playback: PlaybackConnection = FakePlayback()) {
     stopKoin()
+    NativeImages.warmUp()
     val dir = File(context.cacheDir, "koin-${System.nanoTime()}").apply { mkdirs() }
     startKoin {
         allowOverride(true)
