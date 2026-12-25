@@ -96,91 +96,73 @@ object SmartRules {
 
     fun isValid(list: SmartPlaylist): Boolean = list.rules.isNotEmpty() && list.rules.all { isValid(it) }
 
-    fun matches(song: Song, rule: SmartRule, ctx: RuleContext): Boolean {
-        if (!isValid(rule)) return false
-        val v = rule.value.trim()
-        return when (rule.field) {
-            RuleField.Artist -> {
-                val names = (listOfNotNull(song.albumArtist?.takeIf { it.isNotBlank() }) + song.artist +
-                    ArtistParser.parse(song.artist)).map { it.trim().lowercase() }
-                text(rule.op, v) { names.any(it) }
-            }
-            RuleField.Genre -> {
-                // The whole tag, and the genres the app splits it into (as the artist rule does).
-                val genres = (listOfNotNull(song.genre) + GenreGrouper.parse(song.genre)).map { it.trim().lowercase() }
-                text(rule.op, v) { genres.any(it) }
-            }
-            RuleField.Format -> {
-                val fmt = song.format?.trim()?.trimStart('.')?.lowercase()
-                val want = v.trimStart('.').lowercase()
-                when (rule.op) {
-                    RuleOp.Is -> fmt == want
-                    else -> fmt != want
-                }
-            }
-            RuleField.Year -> {
-                val y = song.year?.takeIf { it > 0 } ?: return false
-                val lo = rule.value.trim().toIntOrNull()
-                val hi = rule.value2.trim().toIntOrNull()
-                (lo == null || y >= lo) && (hi == null || y <= hi)
-            }
-            RuleField.Bpm -> {
-                val bpm = song.analysis.bpm?.roundToInt() ?: return false
-                val lo = rule.value.trim().toIntOrNull()
-                val hi = rule.value2.trim().toIntOrNull()
-                (lo == null || bpm >= lo) && (hi == null || bpm <= hi)
-            }
-            RuleField.Energy -> {
-                val energy = song.analysis.energy ?: return false
-                compare(rule.op, (energy * 100.0).roundToInt().toLong(), v.toLong())
-            }
-            RuleField.Rating -> compare(rule.op, ctx.rating(song.id).toLong(), v.toLong())
-            RuleField.PlayCount -> compare(rule.op, ctx.plays(song.id).toLong(), v.toLong())
-            RuleField.SampleRate -> {
-                val sr = song.sampleRate?.takeIf { it > 0 } ?: return false
-                compare(rule.op, sr.toLong(), v.toLong())
-            }
-            // Never played counts as "older than N days"; it is never "within".
-            RuleField.LastPlayed -> days(rule.op, ctx.lastPlayedMs(song.id)?.takeIf { it > 0 }, v.toLong(), ctx.nowMs, unknown = true)
-            // Songs with no known date are in neither bucket.
-            RuleField.Added -> days(rule.op, song.addedMs.takeIf { it > 0 }, v.toLong(), ctx.nowMs, unknown = false)
-            RuleField.Favorite -> song.isFavorite == (v == "true")
-        }
-    }
+    fun matches(song: Song, rule: SmartRule, ctx: RuleContext): Boolean = isValid(rule) && Matcher(rule, ctx).matches(song)
 
     /** Songs satisfying [list], in title order. Invalid rules are skipped; no valid rule means no songs. */
     fun evaluate(list: SmartPlaylist, songs: List<Song>, ctx: RuleContext): List<Song> {
-        val rules = list.rules.filter { isValid(it) }
-        if (rules.isEmpty()) return emptyList()
-        return songs.filter { song ->
-            if (list.matchAll) rules.all { matches(song, it, ctx) } else rules.any { matches(song, it, ctx) }
-        }.sortedWith(titleThenId)
+        val test = test(list, ctx) ?: return emptyList()
+        return songs.filter(test).sortedWith(titleThenId)
     }
 
     /** Live count for the playlists tab (same semantics as [evaluate]). */
-    fun count(list: SmartPlaylist, songs: List<Song>, ctx: RuleContext): Int = evaluate(list, songs, ctx).size
+    fun count(list: SmartPlaylist, songs: List<Song>, ctx: RuleContext): Int =
+        test(list, ctx)?.let { songs.count(it) } ?: 0
 
-    private fun text(op: RuleOp, want: String, anyName: ((String) -> Boolean) -> Boolean): Boolean {
-        val w = want.lowercase()
-        return when (op) {
-            RuleOp.Is -> anyName { it == w }
-            RuleOp.Contains -> anyName { it.contains(w) }
-            else -> !anyName { it == w } // IsNot
+    /** The valid rules of [list] as one test; null when there is none. */
+    private fun test(list: SmartPlaylist, ctx: RuleContext): ((Song) -> Boolean)? {
+        val rules = list.rules.filter { isValid(it) }.map { Matcher(it, ctx) }
+        return when {
+            rules.isEmpty() -> null
+            list.matchAll -> { song -> rules.all { it.matches(song) } }
+            else -> { song -> rules.any { it.matches(song) } }
         }
     }
 
-    private fun compare(op: RuleOp, actual: Long, wanted: Long): Boolean = when (op) {
-        RuleOp.AtLeast -> actual >= wanted
-        else -> actual <= wanted // AtMost
-    }
+    /** One valid [rule]: its text and numbers are read once here, not again for every song. */
+    private class Matcher(private val rule: SmartRule, private val ctx: RuleContext) {
+        private val op = rule.op
+        private val text = rule.value.trim().let { if (rule.field == RuleField.Format) it.trimStart('.') else it }.lowercase()
+        private val number = rule.value.trim().toLongOrNull() ?: 0L
+        private val from = rule.value.trim().toIntOrNull() ?: Int.MIN_VALUE
+        private val to = rule.value2.trim().toIntOrNull() ?: Int.MAX_VALUE
+        private val cutoffMs = ctx.nowMs - number * DAY_MS
 
-    /** [at] = the instant being tested (null = unknown), [days] = N; [unknown] is the answer for "older than" when [at] is null. */
-    private fun days(op: RuleOp, at: Long?, days: Long, nowMs: Long, unknown: Boolean): Boolean {
-        val cutoff = nowMs - days * DAY_MS
-        return when (op) {
-            RuleOp.WithinDays -> at != null && at >= cutoff
-            else -> if (at == null) unknown else at < cutoff // OlderThanDays
+        fun matches(song: Song): Boolean = when (rule.field) {
+            RuleField.Artist -> {
+                val hit = isHit(song.albumArtist?.takeIf { it.isNotBlank() }) || isHit(song.artist) ||
+                    ArtistParser.parse(song.artist).any { isHit(it) }
+                hit != (op == RuleOp.IsNot)
+            }
+            RuleField.Genre -> {
+                // The whole tag, and the genres the app splits it into (as the artist rule does).
+                val hit = isHit(song.genre) || GenreGrouper.parse(song.genre).any { isHit(it) }
+                hit != (op == RuleOp.IsNot)
+            }
+            RuleField.Format -> (song.format?.trim()?.trimStart('.')?.lowercase() == text) == (op == RuleOp.Is)
+            RuleField.Year -> song.year?.let { it > 0 && it in from..to } == true
+            RuleField.Bpm -> song.analysis.bpm?.let { it.roundToInt() in from..to } == true
+            RuleField.Energy -> song.analysis.energy?.let { compare((it * 100.0).roundToInt().toLong()) } == true
+            RuleField.Rating -> compare(ctx.rating(song.id).toLong())
+            RuleField.PlayCount -> compare(ctx.plays(song.id).toLong())
+            RuleField.SampleRate -> song.sampleRate?.let { it > 0 && compare(it.toLong()) } == true
+            // Never played counts as "older than N days"; it is never "within".
+            RuleField.LastPlayed -> days(ctx.lastPlayedMs(song.id)?.takeIf { it > 0 }, unknown = true)
+            // Songs with no known date are in neither bucket.
+            RuleField.Added -> days(song.addedMs.takeIf { it > 0 }, unknown = false)
+            RuleField.Favorite -> song.isFavorite == (text == "true")
         }
+
+        /** Whether [name] contains or is the wanted text; [RuleOp.IsNot] is a hit turned around. */
+        private fun isHit(name: String?): Boolean {
+            val n = name?.trim()?.lowercase() ?: return false
+            return if (op == RuleOp.Contains) n.contains(text) else n == text
+        }
+
+        private fun compare(actual: Long): Boolean = if (op == RuleOp.AtLeast) actual >= number else actual <= number
+
+        /** [at] = the instant being tested (null = unknown); [unknown] is the answer for "older than" when it is null. */
+        private fun days(at: Long?, unknown: Boolean): Boolean =
+            if (op == RuleOp.WithinDays) at != null && at >= cutoffMs else if (at == null) unknown else at < cutoffMs
     }
 }
 
