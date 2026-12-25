@@ -117,7 +117,12 @@ fun MoveDestinationDialog(
                 }
             } }
         },
-        confirmButton = { TextButton(onClick = { onChoose(current) }) { Text(stringResource(R.string.fileops_move_here)) } },
+        confirmButton = {
+            // Off while a tapped folder is still being read: "here" would be the one before it.
+            TextButton(onClick = { onChoose(current) }, enabled = shown?.path == FolderBrowser.normalize(opened)) {
+                Text(stringResource(R.string.fileops_move_here))
+            }
+        },
         dismissButton = {
             Row {
                 TextButton(onClick = onOther) { Text(stringResource(R.string.fileops_move_other)) }

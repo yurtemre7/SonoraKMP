@@ -78,9 +78,12 @@ import de.yurtemre.sonora.ui.navigation.artistKeyOf
 import de.yurtemre.sonora.ui.sheets.SongActionsHost
 import de.yurtemre.sonora.ui.sheets.rememberSongActionsState
 import de.yurtemre.sonora.ui.sheets.rememberSongDeletion
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
 
@@ -198,10 +201,17 @@ fun FolderBrowserRoute(startPath: String, onBack: () -> Unit, onNavigate: (NavKe
         scope.launch { snackbar.showSnackbar(resources.getString(R.string.batch_added_to_queue, list.size)) }
     }
 
-    /** Hands [action] everything in [folder] and below, collected when asked: it reads the whole library. A tap is kept when the screen closes meanwhile. */
+    // A big folder takes a moment to collect: what was tapped meanwhile waits, so the last tap has the last word.
+    val taps = remember { Mutex() }
+    fun inTapOrder(action: suspend () -> Unit) {
+        // A tap is kept when the screen closes meanwhile. Undispatched: it takes its place in line at once.
+        scope.launch(NonCancellable, CoroutineStart.UNDISPATCHED) { taps.withLock { action() } }
+    }
+
+    /** Hands [action] everything in [folder] and below, collected when asked: it reads the whole library. */
     fun withSongsUnder(folder: String, action: (List<Song>) -> Unit) {
         val all = songs ?: return
-        scope.launch(NonCancellable) {
+        inTapOrder {
             val inside = withContext(Dispatchers.Default) { FolderBrowser.songsUnder(all, folder) }
             if (inside.isNotEmpty()) action(inside)
         }
@@ -277,7 +287,7 @@ fun FolderBrowserRoute(startPath: String, onBack: () -> Unit, onNavigate: (NavKe
                         showArtwork = true,
                         isPlaying = player.currentSong?.id == song.id,
                         selected = selection.isSelected(song.id),
-                        onClick = { if (!selection.onTap(song.id)) playback.playSong(song, v.listing.songs) },
+                        onClick = { if (!selection.onTap(song.id)) inTapOrder { playback.playSong(song, v.listing.songs) } },
                         onLongClick = { selection.onLongPress(song.id) },
                         onMoreClick = { actions.show(song) },
                         selectionActive = selection.active,

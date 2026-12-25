@@ -2,6 +2,8 @@ package de.yurtemre.sonora.ui.screens
 
 import android.app.Application
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -33,6 +35,7 @@ import org.koin.dsl.module
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.util.Collections
+import java.util.concurrent.CountDownLatch
 
 /** Folders reads the whole library to show a folder; that must not happen on the main thread. */
 @OptIn(ExperimentalTestApi::class)
@@ -78,13 +81,44 @@ class FolderBrowserWorkTest {
         assertEquals("shuffle" to counted.map { it.id }, played.last())
     }
 
-    private fun showBrowser(playback: PlaybackConnection) {
+    @Test fun aSongTappedWhileAFolderIsStillCollectedPlaysLast() {
+        val played = Collections.synchronizedList(ArrayList<Long>())
+        val songs = MainThreadReads(counted + testSong(99, "Loose").copy(filePath = "/music/Loose.mp3"))
+        showBrowser(object : PlaybackConnection by FakePlayback() {
+            override fun playSong(song: Song, list: List<Song>, playlistId: String?) { played += song.id }
+        }, songs)
+        val gate = CountDownLatch(1)
+        songs.gate = gate
+        compose.onNodeWithContentDescription(app.getString(R.string.library_play)).performClick()
+        compose.onNodeWithContentDescription("Loose", substring = true).performClick()
+        compose.waitForIdle()
+        gate.countDown()
+        compose.waitUntil(10_000) { played.size == 2 }
+        assertEquals(99L, played.last())
+    }
+
+    private fun showBrowser(playback: PlaybackConnection, library: List<Song> = counted) {
         startTestKoin(app, playback = playback)
         // The fake library hands out copies; the counted list itself has to reach the screen.
-        loadKoinModules(module { single<LibraryRepository> { object : LibraryRepository by FakeLibrary(emptyList()) { override val songs = flowOf(counted) } } })
+        loadKoinModules(module { single<LibraryRepository> { object : LibraryRepository by FakeLibrary(emptyList()) { override val songs = flowOf(library) } } })
         compose.setContent { SonoraTheme { FolderBrowserRoute(startPath = "", onBack = {}) } }
         compose.waitUntilAtLeastOneExists(hasText("Folder 8"), 10_000)
         compose.waitForIdle()
+    }
+
+    @Test fun moveHereWaitsForTheFolderThatWasTapped() {
+        val chosen = Collections.synchronizedList(ArrayList<String>())
+        compose.setContent { SonoraTheme { MoveDestinationDialog(counted, "/music", "/music", onChoose = { chosen += it }, onOther = {}, onDismiss = {}) } }
+        compose.waitUntilAtLeastOneExists(hasText("Folder 1"), 10_000)
+        val gate = CountDownLatch(1)
+        counted.gate = gate
+        compose.onNodeWithText("Folder 1").performClick()
+        val here = compose.onNodeWithText(app.getString(R.string.fileops_move_here))
+        here.assertIsNotEnabled()
+        gate.countDown()
+        compose.waitUntilAtLeastOneExists(hasText("Sub"), 10_000)
+        here.assertIsEnabled().performClick()
+        assertEquals(listOf("/music/Folder 1"), chosen.toList())
     }
 
     @Test fun theMoveDialogDoesNotWalkTheLibraryOnTheMainThread() {
