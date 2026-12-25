@@ -2,6 +2,8 @@ package de.yurtemre.sonora.ui.screens.stats
 
 import de.yurtemre.sonora.shared.library.AlbumGrouper
 import de.yurtemre.sonora.shared.library.ArtistGrouper
+import de.yurtemre.sonora.shared.library.ArtistSplitRules
+import de.yurtemre.sonora.shared.library.SplitRules
 import de.yurtemre.sonora.shared.model.Playlist
 import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.shared.repo.api.SongStats
@@ -82,6 +84,18 @@ class StatsViewModelTest {
         val after = await { it.albumsFinished == 0 } // Album 0 is down to one song, which never counts
         assertNotSame(before.topAlbums.single().item, after.topAlbums.single().item)
         assertEquals(listOf(1L), after.topAlbums.single().item.songs.map { it.id })
+    }
+
+    @Test fun changedSplitRulesGroupTheArtistsAgain() {
+        library.change(1) { it.copy(artist = "A; B") }
+        stats.base.state.value = plays(1)
+        await { it.artistsHeard == 2 }
+        try {
+            SplitRules.update(ArtistSplitRules(delimiters = emptySet()), SplitRules.genre.value)
+            assertEquals("A; B", await { it.artistsHeard == 1 }.topArtists.single().item.name)
+        } finally {
+            SplitRules.update(ArtistSplitRules.Default, SplitRules.genre.value)
+        }
     }
 
     /** Whatever the order of the changes, the numbers are those of counting everything at once. */
