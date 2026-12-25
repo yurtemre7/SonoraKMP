@@ -1,5 +1,6 @@
 package de.yurtemre.sonora.shared.queue
 
+import de.yurtemre.sonora.shared.model.AnalysisInfo
 import de.yurtemre.sonora.shared.model.QueueEntry
 import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.shared.repo.api.SongStats
@@ -183,5 +184,48 @@ class SmartShuffleTest {
         val out = SmartShuffle.reorderEntries(entries, null, emptyMap(), now, Random(5))
         assertEquals(entries.toSet(), out.toSet())
         assertTrue(out != entries, "cold start kept the original order")
+    }
+
+    /** Coarse values and few artists on purpose: ties and clashes are where a faster way could go another way. */
+    private fun randomSong(id: Long, r: Random, artists: Int, analysed: Double, coarse: Boolean) = Song(
+        id = id, title = "t$id", artist = "A${(artists * r.nextDouble() * r.nextDouble()).toInt()}", album = "al", durationMs = 1000,
+        filePath = "/p/$id", isFavorite = r.nextInt(5) == 0,
+        analysis = if (r.nextDouble() >= analysed) AnalysisInfo() else AnalysisInfo(
+            bpm = when (r.nextInt(5)) { 0 -> null; 1 -> 0.0; else -> if (coarse) 60.0 + 20 * r.nextInt(7) else 60 + 120 * r.nextDouble() },
+            energy = if (coarse) r.nextInt(6) / 5.0 else r.nextDouble(),
+            state = AnalysisInfo.STATE_DONE,
+        ),
+    )
+
+    @Test
+    fun givesTheSameOrderAsTheSimpleWay() {
+        repeat(3000) { seed ->
+            val r = Random(seed)
+            val size = if (seed % 100 == 0) 3000 else r.nextInt(120)
+            val coarse = r.nextBoolean()
+            val artists = 1 + r.nextInt(if (r.nextBoolean()) 6 else maxOf(size, 1))
+            val analysed = listOf(0.0, 0.7, 1.0).random(r)
+            val index = (1L..size).associateWith { randomSong(it, r, artists, analysed, coarse) }
+            val stats = index.keys.filter { r.nextBoolean() }
+                .associateWith { SongStats(plays = r.nextInt(5), skips = r.nextInt(5), lastPlayedAtMs = now - r.nextInt(3) * 80_000_000L) }
+            // Some songs are queued twice, some are not in the library.
+            val repeats = r.nextInt(3) == 0
+            val entries = List(size) { i ->
+                QueueEntry(1000L + i, if (repeats) 1L + r.nextInt(size + 2) else if (r.nextInt(50) == 0) 9000L + i else 1L + i)
+            }
+            val after = listOf(null, 1L, 99_999L).random(r)
+            // Few different numbers give many songs the same key, or keys that differ only in their last bits.
+            fun numbers() = if (seed % 3 == 0) FewNumbers(Random(seed)) else Random(seed)
+            assertEquals(
+                ReferenceShuffle.reorderEntries(entries, index, stats, now, numbers(), after),
+                SmartShuffle.reorderEntries(entries, index, stats, now, numbers(), after),
+                "seed $seed",
+            )
+        }
+    }
+
+    private class FewNumbers(private val r: Random) : Random() {
+        override fun nextBits(bitCount: Int) = r.nextBits(bitCount)
+        override fun nextDouble() = r.nextInt(4) / 4.0 + r.nextInt(3) * 1.1102230246251565E-16
     }
 }
