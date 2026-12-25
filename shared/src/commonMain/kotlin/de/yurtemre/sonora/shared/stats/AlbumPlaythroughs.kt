@@ -3,6 +3,9 @@ package de.yurtemre.sonora.shared.stats
 /** One row of `play_events` reduced to what [AlbumPlaythroughs] needs. [reason] is [PlayEndReason.code]. */
 data class PlayTrace(val songId: Long, val startedAtMs: Long, val endedAtMs: Long, val reason: Int)
 
+/** A play of one album's song; [previousSongId] is what was played right before it, whatever album that is from. */
+data class AlbumPlay(val id: Long, val trace: PlayTrace, val previousSongId: Long?)
+
 /**
  * "Albums heard start to finish", derived from `play_events` on demand (no table of its own).
  *
@@ -41,6 +44,21 @@ object AlbumPlaythroughs {
                 done[key] = (done[key] ?: 0) + 1
                 runs.remove(key)
             }
+        }
+        return done
+    }
+
+    /** [count] for the one album made of [songIds], from its own [plays] alone. */
+    fun countAlbum(plays: List<AlbumPlay>, songIds: Set<Long>): Int {
+        if (songIds.size < 2) return 0
+        var done = 0
+        var run: Run? = null
+        for ((_, t, previous) in plays.sortedWith(compareBy({ it.trace.startedAtMs }, { it.trace.endedAtMs }, { it.id }))) {
+            val interrupted = previous == null || previous !in songIds || (run != null && t.startedAtMs - run.lastEndMs > SESSION_GAP_MS)
+            val r = if (run == null || interrupted) Run(t.endedAtMs) else run
+            r.lastEndMs = maxOf(r.lastEndMs, t.endedAtMs)
+            if (t.reason == PlayEndReason.Completed.code) r.heard.add(t.songId)
+            if (r.heard.size >= songIds.size) { done++; run = null } else run = r
         }
         return done
     }

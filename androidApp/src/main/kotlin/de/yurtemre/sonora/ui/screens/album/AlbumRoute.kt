@@ -56,7 +56,6 @@ import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.shared.repo.api.FavoritesRepository
 import de.yurtemre.sonora.shared.repo.api.LibraryRepository
 import de.yurtemre.sonora.shared.repo.api.StatsRepository
-import de.yurtemre.sonora.shared.stats.AlbumPlaythroughs
 import de.yurtemre.sonora.ui.components.AlbumArt
 import de.yurtemre.sonora.ui.components.fullArt
 import de.yurtemre.sonora.ui.components.EmptyState
@@ -65,9 +64,6 @@ import de.yurtemre.sonora.ui.components.SectionHeader
 import de.yurtemre.sonora.ui.components.SelectionState
 import de.yurtemre.sonora.ui.components.rememberSelectionState
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
@@ -103,10 +99,7 @@ fun AlbumRoute(name: String, artist: String, onBack: () -> Unit, onNavigate: (Na
     // "Albums heard start to finish", derived from play_events (every track Completed within one session).
     val trackIds = remember(tracks) { tracks.map { it.id } }
     val heardTimes by remember(trackIds) {
-        stats.observePlayTraces()
-            .map { AlbumPlaythroughs.count(it, trackIds.associateWith { _ -> "album" })["album"] ?: 0 }
-            .distinctUntilChanged()
-            .flowOn(Dispatchers.Default)
+        stats.observeAlbumPlaythroughs(trackIds)
     }.collectAsStateWithLifecycle(0)
     fun snack(id: Int) = scope.launch { snackbar.currentSnackbarData?.dismiss(); snackbar.showSnackbar(res.getString(id)) }
 

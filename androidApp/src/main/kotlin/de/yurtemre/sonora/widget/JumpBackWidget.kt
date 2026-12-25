@@ -19,17 +19,26 @@ import de.yurtemre.sonora.shared.repo.api.StatsRepository
 import de.yurtemre.sonora.ui.format.withAppLocale
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.get
 
 /** "Jump back in" widget (WID-08): the albums played last, as on Home; a tap plays the album. */
 class JumpBackWidgetProvider : AppWidgetProvider(), KoinComponent {
+    override fun onEnabled(context: Context) = JumpBackWidget.onPlacedChanged()
+    override fun onDisabled(context: Context) = JumpBackWidget.onPlacedChanged()
+
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) = draw(context, appWidgetIds)
 
     override fun onAppWidgetOptionsChanged(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int, newOptions: Bundle) =
@@ -85,13 +94,22 @@ object JumpBackWidget {
     /** Longest side of a cover bitmap; four of them stay small enough for one update. */
     private const val COVER_MAX_PX = 240
 
-    /** Redraws the widgets whenever the albums change. Runs in the playback service: nothing changes without it. */
+    /** Counts up when the first widget was placed or the last one removed. */
+    private val placedChanges = MutableStateFlow(0)
+    internal fun onPlacedChanged() = placedChanges.update { it + 1 }
+
+    /**
+     * Redraws the widgets whenever the albums change. Runs in the playback service: nothing changes without it.
+     * Without a widget it follows only [placedChanges].
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
     suspend fun follow(context: Context, library: LibraryRepository, stats: StatsRepository) {
         val app = context.applicationContext
-        combine(library.songs, stats.snapshot) { songs, snapshot ->
-            if (ids(app).isEmpty()) null else JumpBackIn.recentAlbums(songs, snapshot, JumpBackLayout.MAX_COLUMNS)
+        placedChanges.map { ids(app).isNotEmpty() }.distinctUntilChanged().flatMapLatest { placed ->
+            if (!placed) emptyFlow()
+            else combine(library.songs, stats.snapshot) { songs, snapshot -> JumpBackIn.recentAlbums(songs, snapshot, JumpBackLayout.MAX_COLUMNS) }
         }.distinctUntilChanged().flowOn(Dispatchers.Default).collect { albums ->
-            if (albums != null) runCatching { render(app, ids(app), albums) }.onFailure { Log.w("JumpBackWidget", "Widget render failed", it) }
+            runCatching { render(app, ids(app), albums) }.onFailure { Log.w("JumpBackWidget", "Widget render failed", it) }
         }
     }
 
@@ -100,7 +118,7 @@ object JumpBackWidget {
         val app = context.applicationContext
         val ids = only ?: ids(app)
         if (ids.isEmpty()) return
-        render(app, ids, JumpBackIn.recentAlbums(library.songs.first(), stats.snapshot.first(), JumpBackLayout.MAX_COLUMNS))
+        render(app, ids, JumpBackIn.recentAlbums(library.songs.first(), stats.currentSnapshot(), JumpBackLayout.MAX_COLUMNS))
     }
 
     private fun ids(context: Context): IntArray =

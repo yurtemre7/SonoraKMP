@@ -194,7 +194,7 @@ class HomeDashboardViewModel(
     private class Base(val songs: List<Song>, val favorites: Map<Long, Long>, val stats: StatsSnapshot, val nowMs: Long)
 
     private val base: Flow<Base> = combine(library.songs, favorites.favoriteSongs, visits, ::Triple)
-        .mapLatest { (songs, favs, _) -> Base(songs, favs, stats.snapshot.first(), clock.nowMs()) }
+        .mapLatest { (songs, favs, _) -> Base(songs, favs, stats.currentSnapshot(), clock.nowMs()) }
         .flowOn(compute).shareIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), replay = 1)
 
     /** Everything on Home except the words and the weekly mix; null until it was worked out for the first time. */

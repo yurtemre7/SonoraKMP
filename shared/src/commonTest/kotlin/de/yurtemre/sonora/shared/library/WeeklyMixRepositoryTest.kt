@@ -64,6 +64,7 @@ class WeeklyMixRepositoryTest {
     private class FakeStats : StatsRepository {
         val snap = MutableStateFlow(StatsSnapshot())
         override val snapshot: Flow<StatsSnapshot> get() = snap
+        override suspend fun currentSnapshot(): StatsSnapshot = snap.value
         override suspend fun recordRecent(songId: Long, atMs: Long) = TODO()
         override suspend fun recordCompleteListen(songId: Long, atMs: Long, weekday: Int, localDate: String, playlistId: String?, hour: Int) = TODO()
         override suspend fun recordSkip(songId: Long) = TODO()
@@ -74,6 +75,7 @@ class WeeklyMixRepositoryTest {
         override fun observePlayEventStarts(limit: Int): Flow<List<Long>> = TODO()
         override suspend fun playEventsBetween(fromMs: Long, toMs: Long, limit: Int) = TODO()
         override fun observePlayTraces(): Flow<List<de.yurtemre.sonora.shared.stats.PlayTrace>> = TODO()
+        override fun observeAlbumPlaythroughs(songIds: List<Long>): Flow<Int> = TODO()
         override suspend fun earliestPlayEventMs(): Long? = TODO()
         override suspend fun playEventsAfter(afterId: Long, limit: Int) = TODO()
         override suspend fun deletePlayEventsBetween(fromMs: Long, toMs: Long): Int = TODO()

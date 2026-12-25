@@ -6,7 +6,13 @@ import kotlinx.coroutines.flow.Flow
 
 /** Listening stats in Room (STAT-01..07); every event is one transaction (STAT-07, D-29). */
 interface StatsRepository {
+    /**
+     * Live statistics for screens: one read of the tables per change, shared by all collectors. Its first value can be
+     * one change behind; use [currentSnapshot] to read once.
+     */
     val snapshot: Flow<StatsSnapshot>
+    /** The statistics as stored right now. For everything that keeps, sends or decides on them. */
+    suspend fun currentSnapshot(): StatsSnapshot
 
     /** STAT-01 recent milestone. */
     suspend fun recordRecent(songId: Long, atMs: Long)
@@ -30,6 +36,8 @@ interface StatsRepository {
     suspend fun playEventsBetween(fromMs: Long, toMs: Long, limit: Int = DIARY_DAY_LIMIT): List<PlayEventRecord>
     /** Every event as a [PlayTrace], oldest first; re-emits when events change. Feeds "albums heard start to finish". */
     fun observePlayTraces(): Flow<List<PlayTrace>>
+    /** Times the album made of [songIds] was heard start to finish, without reading the plays of other songs. */
+    fun observeAlbumPlaythroughs(songIds: List<Long>): Flow<Int>
     /** Start instant of the oldest event, or null when there are none. */
     suspend fun earliestPlayEventMs(): Long?
     /** Export paging: events with `id > afterId` in id order, at most [limit]. */

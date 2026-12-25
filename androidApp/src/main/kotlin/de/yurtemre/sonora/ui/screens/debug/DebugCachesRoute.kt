@@ -77,7 +77,7 @@ fun DebugCachesRoute(onBack: () -> Unit) {
                 favSongs = favorites.favoriteSongs.first().size,
                 favAlbums = favorites.favoriteAlbums.first().size,
                 favArtists = favorites.favoriteArtists.first().size,
-                statSongs = stats.snapshot.first().songs.size,
+                statSongs = stats.currentSnapshot().songs.size,
                 dirs = listOf(
                     dirStat(R.string.debug_dir_album_art, File(context.cacheDir, "album_art")),
                     dirStat(R.string.debug_dir_embedded_art, File(context.filesDir, "embedded_art")),

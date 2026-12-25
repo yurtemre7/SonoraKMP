@@ -336,11 +336,6 @@ interface ArtistImageDao {
 
 @Dao
 interface StatsDao {
-    @Query("SELECT * FROM song_stats") fun observeSongStats(): Flow<List<SongStatsEntity>>
-    @Query("SELECT * FROM playlist_stats") fun observePlaylistStats(): Flow<List<PlaylistStatsEntity>>
-    @Query("SELECT * FROM weekday_stats ORDER BY day") fun observeWeekdayStats(): Flow<List<WeekdayStatsEntity>>
-    @Query("SELECT * FROM stats_summary WHERE id = 0") fun observeSummary(): Flow<StatsSummaryEntity?>
-
     @Query("SELECT * FROM song_stats WHERE song_id = :songId") suspend fun getSongStats(songId: Long): SongStatsEntity?
     @Query("SELECT * FROM song_stats") suspend fun getAllSongStats(): List<SongStatsEntity>
     @Query("SELECT * FROM playlist_stats WHERE playlist_id = :id") suspend fun getPlaylistStats(id: String): PlaylistStatsEntity?
@@ -447,6 +442,19 @@ interface PlayEventDao {
     /** Albums heard start to finish: every event reduced to four columns, oldest first. Emits on every table change. */
     @Query("SELECT song_id, started_at_ms, ended_at_ms, reason FROM play_events ORDER BY started_at_ms ASC, id ASC")
     fun observeTraces(): Flow<List<PlayTraceRow>>
+
+    /**
+     * The plays of [songIds] (at most 900) in any order, each with the song played right before it. Both parts go through
+     * an index, so the cost follows the plays of these songs and not the length of the history.
+     */
+    @Query(
+        "SELECT e.id, e.song_id, e.started_at_ms, e.ended_at_ms, e.reason, " +
+            "(SELECT p.song_id FROM play_events p WHERE p.started_at_ms <= e.started_at_ms AND (p.started_at_ms < e.started_at_ms " +
+            "OR p.ended_at_ms < e.ended_at_ms OR (p.ended_at_ms = e.ended_at_ms AND p.id < e.id)) " +
+            "ORDER BY p.started_at_ms DESC, p.ended_at_ms DESC, p.id DESC LIMIT 1) AS previous_song_id " +
+            "FROM play_events e WHERE e.song_id IN (:songIds)",
+    )
+    suspend fun albumPlays(songIds: List<Long>): List<AlbumPlayRow>
 
     /** Keyset page for export: rows with `id > afterId`, at most [limit]. */
     @Query("SELECT * FROM play_events WHERE id > :afterId ORDER BY id LIMIT :limit")

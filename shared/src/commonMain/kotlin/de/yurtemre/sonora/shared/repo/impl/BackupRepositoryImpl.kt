@@ -13,7 +13,6 @@ import de.yurtemre.sonora.shared.repo.api.StatsRepository
 import de.yurtemre.sonora.shared.settings.SettingsRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -40,7 +39,7 @@ class BackupRepositoryImpl(
             val doc = BackupCodec.buildExport(
                 library = data.library(), playlists = data.playlists(),
                 favoriteAlbums = data.favoriteAlbums(), favoriteArtists = data.favoriteArtists(),
-                stats = stats.snapshot.first(), storedSettings = data.storedSettings(prefs),
+                stats = stats.currentSnapshot(), storedSettings = data.storedSettings(prefs),
                 appVersion = appVersion, nowMs = clock.nowMs(), userData = data.userData(prefs),
             )
             files.writeUriText(uri, BackupCodec.encode(doc))
