@@ -2,6 +2,9 @@ package de.yurtemre.sonora.shared.library
 
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlin.concurrent.atomics.AtomicArray
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
+import kotlin.concurrent.atomics.atomicArrayOfNulls
 
 /**
  * How a combined artist tag such as `Drake feat. Future; Young Thug` is cut into individual artists.
@@ -10,16 +13,32 @@ import kotlinx.coroutines.flow.StateFlow
  * its meaning: ` feat. ` only splits when whitespace surrounds it, while `;` also splits `A;B`. [exceptions] are
  * whole names (`AC/DC`) that are never cut, wherever they appear in the tag.
  */
+@OptIn(ExperimentalAtomicApi::class)
 data class ArtistSplitRules(
     val delimiters: Set<String> = DEFAULT_DELIMITERS,
     val exceptions: Set<String> = DEFAULT_EXCEPTIONS,
 ) {
     private val regex: Regex? by lazy { delimiterRegex(delimiters) }
 
+    private class Remembered(val artist: String, val parsed: ParsedArtists)
+
+    /**
+     * One place per hash, so it never grows: of two tags that share a place the later one stays, and the other is parsed
+     * again. Any thread may read and write it; at worst two of them parse the same tag.
+     */
+    private val memory: AtomicArray<Remembered?> by lazy { atomicArrayOfNulls(MEMORY_SIZE) }
+
+    internal fun remembered(artist: String, parse: () -> ParsedArtists): ParsedArtists {
+        val place = artist.hashCode().let { it xor (it ushr 16) } and (MEMORY_SIZE - 1)
+        memory.loadAt(place)?.let { if (it.artist == artist) return it.parsed }
+        return parse().also { memory.storeAt(place, Remembered(artist, it)) }
+    }
+
     /** Splits [text] into parts, keeping [exceptions] whole. Does no trimming, bracket cleanup or dedupe. */
     fun split(text: String): List<String> {
         val re = regex ?: return listOf(text)
         val names = exceptions.map { it.trim() }.filter { it.isNotEmpty() }
+        if (names.isEmpty()) return text.split(re)
         val kept = ArrayList<String>()
         val masked = StringBuilder()
         var i = 0
@@ -44,6 +63,9 @@ data class ArtistSplitRules(
     }
 
     companion object {
+        /** A power of two; more than the different artist tags of nearly every library. */
+        private const val MEMORY_SIZE = 8_192
+
         private const val PLACEHOLDER_START = ''
         private const val PLACEHOLDER_END = ''
 
