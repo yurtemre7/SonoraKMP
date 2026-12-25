@@ -37,6 +37,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import de.yurtemre.sonora.R
 import de.yurtemre.sonora.playback.api.SleepTimerUiState
 import de.yurtemre.sonora.shared.model.MfxPreset
+import de.yurtemre.sonora.shared.model.PlayerBackdrop
 import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.ui.navigation.SamePlace
 import de.yurtemre.sonora.ui.components.MfxBadge
@@ -164,11 +165,18 @@ fun NowPlayingOverlay(
     LaunchedEffect(song == null) {
         if (song == null) latestOnCollapse()
     }
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxSize()) {
+    // Cover-led styles (Poster, Cinema, Magazine, Spotlight, Split tone, Polaroid) paint the cover behind the header and controls, which follow the app theme.
+    val coverMode = if (song == null) CoverMode.None else coverMode(style, maxWidth > maxHeight)
+    val widthDp = maxWidth.value
+    val heightDp = maxHeight.value
     PlayerBackdropView(
-        backdrop = backdrop,
+        // An opaque cover layer hides the backdrop: the plain one costs nothing there.
+        backdrop = if (coverMode == CoverMode.None) backdrop else PlayerBackdrop.Tint,
         artworkPath = song?.artworkPath,
         seed = song?.seedColor?.let { Color(it) },
-        modifier = modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize(),
+        animate = state.isPlaying,
     ) {
         // The backdrop is not a Surface, so icons would default to black in dark theme.
         val coverMetrics = remember { CoverTextMetrics() }
@@ -176,17 +184,14 @@ fun NowPlayingOverlay(
             androidx.compose.material3.LocalContentColor provides androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
             LocalCoverTextMetrics provides coverMetrics,
         ) {
-        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
-        // Cover-led styles (Poster, Cinema, Magazine, Spotlight, Split tone, Polaroid) paint the cover behind the header and controls, which follow the app theme.
         // The Lyrics, Up next and Related views keep the style's own cover layer (the same one as the player) under one more veil
         // in the theme surface colour, solved so text reaches 4.5:1 over everything the layer shows; the veil fades in and out.
         val panel = view != NowPlayingView.Player
-        val coverMode = if (song == null) CoverMode.None else coverMode(style, maxWidth > maxHeight)
         if (song != null && coverMode != CoverMode.None) CoverLayer(song, coverMode, isPlaying = state.isPlaying)
         // Both are always composed and remembered (a switch must not restart a solve or lose the measured title position); one is picked.
-        val playerScrims = rememberCoverScrims(song, coverMode, maxWidth.value, maxHeight.value)
+        val playerScrims = rememberCoverScrims(song, coverMode, widthDp, heightDp)
         // The panel's controls stand where the player's do, on the same cover layer plus the veil: the accent is judged there (D-119).
-        val panelScrims = rememberPanelScrims(song, coverMode, maxWidth.value, maxHeight.value, playerScrims.layerUnder)
+        val panelScrims = rememberPanelScrims(song, coverMode, widthDp, heightDp, playerScrims.layerUnder)
         val scrims = if (panel) panelScrims else playerScrims
         val reduceMotion = de.yurtemre.sonora.ui.theme.LocalReduceMotion.current
         // The veil is a State read only while drawing, so its 450 ms fade does not recompose the overlay.

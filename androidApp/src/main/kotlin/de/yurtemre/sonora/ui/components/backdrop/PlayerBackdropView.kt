@@ -4,11 +4,6 @@ import android.graphics.Bitmap
 import android.os.Build
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -19,10 +14,13 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.State
+import androidx.compose.runtime.FloatState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.animation.core.withInfiniteAnimationFrameMillis
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
@@ -83,12 +81,14 @@ private const val BLUR_SOURCE_PX = 512
 private const val SHARP_PX = 1024
 
 private const val AURORA_PERIOD_MS = 22_000
+private const val AURORA_START = 0.6f
+private const val MAX_FRAME_MS = 100L
 private const val TWO_PI = (2 * PI).toFloat()
 
 /**
  * Now Playing backdrop (DESIGN §6.3) in the chosen [backdrop] style, built from the cover at [artworkPath] (or
  * [DEMO_COVER]) and its [seed] colour. Every style but Tint ends in a theme-surface scrim strong enough for 4.5:1
- * text; songs (and styles) crossfade. [content] gets onSurface as its content colour. [animate] = false freezes Aurora.
+ * text; songs (and styles) crossfade. [content] gets onSurface as its content colour. [animate] = false holds Aurora where it is.
  */
 @Composable
 fun PlayerBackdropView(
@@ -113,6 +113,8 @@ fun PlayerBackdropView(
     val held = remember { HeldFrame() }
     val frame = target ?: held.frame ?: TintFrame
     held.frame = frame
+    val auroraPhase = remember { mutableFloatStateOf(AURORA_START) }
+    AuroraDrift(auroraPhase, running = animate && frame.backdrop == PlayerBackdrop.Aurora && !LocalReduceMotion.current)
 
     Box(modifier.background(MaterialTheme.colorScheme.surfaceContainerLow).clipToBounds()) {
         Crossfade(
@@ -130,7 +132,7 @@ fun PlayerBackdropView(
                     PlayerBackdrop.Tint -> TintLayer(seed)
                     PlayerBackdrop.Blur -> BlurLayer(path, palette, seed)
                     PlayerBackdrop.Mesh -> MeshLayer(palette)
-                    PlayerBackdrop.Aurora -> AuroraLayer(path, palette, animate)
+                    PlayerBackdrop.Aurora -> AuroraLayer(path, palette, auroraPhase)
                     PlayerBackdrop.Duotone -> DuotoneLayer(path, palette)
                 }
             }
@@ -179,32 +181,36 @@ private fun MeshLayer(palette: CornerPalette) {
     Scrim(rememberScrimAlpha(palette))
 }
 
+/** Moves [phase] on while [running]; it is left alone otherwise, so a pause freezes the picture and playing goes on from there. */
+@Composable
+internal fun AuroraDrift(phase: MutableFloatState, running: Boolean) {
+    LaunchedEffect(running) {
+        if (!running) return@LaunchedEffect
+        var last = withInfiniteAnimationFrameMillis { it }
+        while (true) {
+            val now = withInfiniteAnimationFrameMillis { it }
+            // No leap after a stall or a trip to another app.
+            phase.floatValue = (phase.floatValue + (now - last).coerceAtMost(MAX_FRAME_MS) * TWO_PI / AURORA_PERIOD_MS) % TWO_PI
+            last = now
+        }
+    }
+}
+
 /**
  * Mesh at 60% with four corner-coloured light blobs drifting on Lissajous paths (one 22 s loop, read only in the
- * draw phase, so it never recomposes), and on API 31+ the cover blurred 80dp at 25%. Frozen when [animate] is false
- * or the system animations are off.
+ * draw phase, so it never recomposes), and on API 31+ the cover blurred 80dp at 25%. [phase] is where the loop
+ * stands ([AuroraDrift]).
  */
 @Composable
-private fun AuroraLayer(path: String, palette: CornerPalette, animate: Boolean) {
+private fun AuroraLayer(path: String, palette: CornerPalette, phase: FloatState) {
     val image = remember(palette) { cornerBitmap(palette) }
     val colors = remember(palette) {
         listOf(palette.topStart, palette.topEnd, palette.bottomStart, palette.bottomEnd).map { Color(it).copy(alpha = 0.55f) }
     }
-    val running = animate && !LocalReduceMotion.current
-    val phase: State<Float> = if (running) {
-        rememberInfiniteTransition(label = "aurora").animateFloat(
-            initialValue = 0f,
-            targetValue = TWO_PI,
-            animationSpec = infiniteRepeatable(tween(AURORA_PERIOD_MS, easing = LinearEasing)),
-            label = "auroraPhase",
-        )
-    } else {
-        remember { mutableFloatStateOf(0.6f) }
-    }
     Spacer(
         Modifier.fillMaxSize().drawBehind {
             drawCorners(image, alpha = 0.6f)
-            val t = phase.value
+            val t = phase.floatValue
             val w = size.width
             val h = size.height
             val radius = w * 0.7f
