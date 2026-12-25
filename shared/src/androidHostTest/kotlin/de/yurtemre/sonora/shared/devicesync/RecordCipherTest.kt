@@ -89,7 +89,7 @@ class RecordCipherTest {
         assertEquals(300, nonces.toSet().size)
     }
 
-    @Test fun aTamperedRecordIsRefusedByBothAndNotTriedAgain() {
+    @Test fun aTamperedRecordIsRefusedByBoth() {
         val record = write(listOf(frames[1]), Role.Sender, new)
         for (i in 4 until record.size) {
             val tampered = record.copyOf().also { it[i] = (it[i].toInt() xor 0x01).toByte() }
@@ -98,6 +98,19 @@ class RecordCipherTest {
                 assertEquals("record_auth_failed", e.message)
             }
         }
+    }
+
+    @Test fun aTamperedRecordIsAnAnswerAndNoReasonToFallBack() {
+        val key = ByteArray(32) { it.toByte() }
+        val nonce = ByteArray(12)
+        val sealed = BouncyCastleRecordCipher(key).seal(nonce, byteArrayOf(1, 2, 3))
+        val asked = mutableListOf<String>()
+        val cipher = FallbackRecordCipher(key) { Watched(PlatformRecordCipher(it), asked) }
+        val tampered = sealed.copyOf().also { it[0] = (it[0].toInt() xor 0x01).toByte() }
+        assertFailsWith<DeviceSyncAuthException> { cipher.open(nonce, tampered) }
+        // Had the other cipher tried it again, the platform's would not be asked any more.
+        assertContentEquals(byteArrayOf(1, 2, 3), cipher.open(nonce, sealed))
+        assertEquals(2, asked.size)
     }
 
     @Test fun aReplayedOrShortenedRecordIsRefused() {
