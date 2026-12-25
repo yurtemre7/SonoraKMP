@@ -19,8 +19,17 @@ object FolderBrowser {
 
     /** Backslashes to slashes, duplicate and trailing slashes removed, leading slash kept. */
     fun normalize(path: String): String {
+        if (isNormalized(path)) return path
         val parts = path.replace('\\', '/').split('/').filter { it.isNotEmpty() }
         return if (parts.isEmpty()) "" else "/" + parts.joinToString("/")
+    }
+
+    /** Stored paths nearly always are, and every folder shown normalizes the path of every song. */
+    private fun isNormalized(path: String): Boolean {
+        if (path.isEmpty()) return true
+        if (path[0] != '/' || path.last() == '/') return false
+        for (i in path.indices) if (path[i] == '\\' || (path[i] == '/' && path[i + 1] == '/')) return false
+        return true
     }
 
     /** Folder that holds the file at [filePath] (normalized); empty when it sits in the root. */
@@ -31,14 +40,13 @@ object FolderBrowser {
 
     /** Deepest folder that contains every song, so browsing starts where the music is, not at `/storage/emulated/0`. */
     fun commonRoot(songs: List<Song>): String {
-        var common: List<String>? = null
+        var common = parentOf(songs.firstOrNull()?.filePath ?: return "")
         for (song in songs) {
-            val dir = parentOf(song.filePath).split('/').filter { it.isNotEmpty() }
-            val c = common
-            common = if (c == null) dir else c.zip(dir).takeWhile { (a, b) -> a == b }.map { it.first }
+            val file = normalize(song.filePath)
+            while (common.isNotEmpty() && !file.startsWith("$common/")) common = common.substringBeforeLast('/', "")
             if (common.isEmpty()) break
         }
-        return common.orEmpty().let { if (it.isEmpty()) "" else "/" + it.joinToString("/") }
+        return common
     }
 
     /** True when [path] is [folder] or lies below it. */
@@ -76,12 +84,15 @@ object FolderBrowser {
     /** Every song in [folderPath] and below, in folder order (a folder's own songs, then each subfolder). */
     fun songsUnder(songs: List<Song>, folderPath: String): List<Song> {
         val folder = normalize(folderPath)
-        val inside = songs.filter { isInside(parentOf(it.filePath), folder) }
-        return inside.sortedWith(
-            compareBy<Song> { parentOf(it.filePath).lowercase() }
-                .thenBy { it.discNumber ?: 0 }.thenBy { it.trackNumber ?: 0 }
-                .thenBy { nameOf(it.filePath).lowercase() },
-        )
+        val folderKeys = HashMap<String, String>()
+        val inside = ArrayList<SortEntry>()
+        for (song in songs) {
+            val file = normalize(song.filePath)
+            if (folder.isNotEmpty() && !file.startsWith("$folder/")) continue
+            val parent = file.substringBeforeLast('/', "")
+            inside += SortEntry(song, folderKeys.getOrPut(parent) { parent.lowercase() }, file.substringAfterLast('/').lowercase())
+        }
+        return inside.sortedWith(compareBy<SortEntry> { it.folder }.then(inFolderOrder)).map { it.song }
     }
 
     /** Path from [root] down to [folderPath]; a folder outside [root] gives just the root crumb. */
@@ -98,7 +109,12 @@ object FolderBrowser {
         return crumbs
     }
 
-    private fun sortSongs(songs: List<Song>): List<Song> = songs.sortedWith(
-        compareBy<Song> { it.discNumber ?: 0 }.thenBy { it.trackNumber ?: 0 }.thenBy { nameOf(it.filePath).lowercase() },
-    )
+    /** A song with its sort keys, worked out once per song instead of once per comparison. */
+    private class SortEntry(val song: Song, val folder: String, val fileName: String)
+
+    private val inFolderOrder =
+        compareBy<SortEntry> { it.song.discNumber ?: 0 }.thenBy { it.song.trackNumber ?: 0 }.thenBy { it.fileName }
+
+    private fun sortSongs(songs: List<Song>): List<Song> =
+        songs.map { SortEntry(it, "", nameOf(it.filePath).lowercase()) }.sortedWith(inFolderOrder).map { it.song }
 }
