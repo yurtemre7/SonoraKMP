@@ -12,16 +12,16 @@ import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.shared.repo.api.LibraryRepository
 import de.yurtemre.sonora.shared.repo.api.PlaylistRepository
 import de.yurtemre.sonora.shared.repo.api.SongStats
-import de.yurtemre.sonora.shared.repo.api.StatsSnapshot
 import de.yurtemre.sonora.shared.stats.AlbumPlaythroughs
-import de.yurtemre.sonora.shared.stats.PlayTrace
 import de.yurtemre.sonora.shared.repo.api.StatsRepository
 import de.yurtemre.sonora.shared.stats.Ranked
 import de.yurtemre.sonora.shared.stats.StatsAggregates
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -61,48 +61,49 @@ class StatsViewModel(
     playlists: PlaylistRepository,
     private val stats: StatsRepository,
 ) : ViewModel() {
-    val ui: StateFlow<StatsUi> = combine(
-        library.songs, library.artistImages, playlists.playlists, stats.snapshot, SplitRules.artist, stats.observePlayTraces(),
-    ) { values ->
-        @Suppress("UNCHECKED_CAST")
-        val songs = values[0] as List<Song>
-        @Suppress("UNCHECKED_CAST")
-        val images = values[1] as Map<String, String>
-        @Suppress("UNCHECKED_CAST")
-        val lists = values[2] as List<Playlist>
-        val s = values[3] as StatsSnapshot
-        @Suppress("UNCHECKED_CAST")
-        val traces = values[5] as List<PlayTrace>
+    /** The library in groups: the costly part, so it follows the library only and not every play. */
+    private class Groups(val songs: List<Song>, val albums: List<AlbumGroup>, val artists: List<ArtistGroup>) {
+        val byId: Map<Long, Song> = songs.associateBy { it.id }
+        val albumOf: Map<Long, String> = buildMap { albums.forEach { a -> a.key().let { key -> a.songs.forEach { put(it.id, key) } } } }
+    }
+
+    private data class Heard(val groups: Groups, val albumsFinished: Int)
+
+    private val groups: Flow<Groups> = combine(library.songs, library.artistImages, SplitRules.artist) { songs, images, _ ->
         val albums = AlbumGrouper.build(songs)
-        val artists = ArtistGrouper.build(songs, albums, images)
-        val byId = songs.associateBy { it.id }
-        val topSongs = StatsAggregates.topSongs(s, songs)
+        Groups(songs, albums, ArtistGrouper.build(songs, albums, images))
+    }
+
+    /** `play_events` is written several times per song, but rarely finishes an album: only that goes on from here. */
+    private val heard: Flow<Heard> = combine(groups, stats.observePlayTraces()) { g, traces ->
+        Heard(g, AlbumPlaythroughs.albumsHeard(AlbumPlaythroughs.count(traces, g.albumOf)))
+    }.distinctUntilChanged()
+
+    val ui: StateFlow<StatsUi> = combine(heard, playlists.playlists, stats.snapshot) { (g, albumsFinished), lists, s ->
+        val topSongs = StatsAggregates.topSongs(s, g.songs)
         val topPlaylists = StatsAggregates.topPlaylists(s, lists)
         StatsUi(
             loaded = true,
             completeListens = s.completeListens,
             uniqueSongs = StatsAggregates.uniqueSongsPlayed(s),
-            albumsHeard = StatsAggregates.albumListenCount(s, albums),
-            albumsFinished = AlbumPlaythroughs.albumsHeard(AlbumPlaythroughs.count(
-                traces,
-                buildMap { albums.forEach { a -> a.songs.forEach { put(it.id, a.key()) } } },
-            )),
-            artistsHeard = StatsAggregates.artistListenCount(s, artists),
+            albumsHeard = StatsAggregates.albumListenCount(s, g.albums),
+            albumsFinished = albumsFinished,
+            artistsHeard = StatsAggregates.artistListenCount(s, g.artists),
             playlistsPlayed = StatsAggregates.playlistsWithPlays(s),
             shuffleSessions = s.shuffleSessions,
             skips = StatsAggregates.totalSkips(s),
             restarts = StatsAggregates.totalRestarts(s),
             mostActiveDay = StatsAggregates.mostActiveDay(s),
-            firstSong = StatsAggregates.firstPlayedSong(s, songs),
+            firstSong = StatsAggregates.firstPlayedSong(s, g.songs),
             firstDate = s.firstPlayedDate,
             topSongs = topSongs,
             songDetail = topSongs.associate { it.item.id to (s.songs[it.item.id] ?: SongStats()) },
-            topAlbums = StatsAggregates.topAlbums(s, albums),
-            topArtists = StatsAggregates.topArtists(s, artists),
+            topAlbums = StatsAggregates.topAlbums(s, g.albums),
+            topArtists = StatsAggregates.topArtists(s, g.artists),
             topPlaylists = topPlaylists,
-            playlistSongCounts = topPlaylists.associate { r -> r.item.id to r.item.songIds.count { it in byId } },
+            playlistSongCounts = topPlaylists.associate { r -> r.item.id to r.item.songIds.count { it in g.byId } },
             playlistCovers = topPlaylists.associate { r ->
-                r.item.id to (r.item.coverPath ?: r.item.songIds.firstNotNullOfOrNull { byId[it]?.artworkPath })
+                r.item.id to (r.item.coverPath ?: r.item.songIds.firstNotNullOfOrNull { g.byId[it]?.artworkPath })
             },
         )
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), StatsUi())
