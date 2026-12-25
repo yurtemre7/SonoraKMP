@@ -187,6 +187,7 @@ val appModule = module {
                 probe = { tcpProbe(it) },
                 toItem = { DiscoveredJam("remembered:${it.host}:${it.port}", it.name, it.host, it.port, JAM_PROTOCOL_VERSION) },
                 endpoint = { it.host to it.port },
+                onLan = LanSockets::isOnLan,
             )
         })
     }

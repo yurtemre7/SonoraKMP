@@ -4,8 +4,10 @@ import de.yurtemre.sonora.shared.jam.JamRepeat
 import de.yurtemre.sonora.shared.jam.JamState
 import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.testing.testSong
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import org.junit.Assert.assertTrue
@@ -34,6 +36,8 @@ abstract class JamControllerTestBase {
     private var newFiles = 0
     /** What was appended to fetched files: path to Base64. */
     protected val written = mutableListOf<Pair<String, String>>()
+    /** Null: on the virtual clock like everything else. */
+    protected var compute: CoroutineDispatcher? = null
     protected lateinit var playback: RecordingPlayback
 
     protected fun TestScope.controller(library: List<Song> = listOf(a, b, c)): JamController {
@@ -69,6 +73,7 @@ abstract class JamControllerTestBase {
                 },
                 appendFetched = { path, ext, data -> (path ?: "/cache/${newFiles++}.$ext").also { written += it to data } },
                 fetchedSongs = fetchedSongs,
+                compute = compute ?: StandardTestDispatcher(testScheduler),
             ),
         )
     }

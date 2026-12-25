@@ -134,6 +134,29 @@ class MergeRememberedTest {
         job.cancel()
     }
 
+    @Test fun withoutALocalNetworkNothingIsProbedUntilThereIsOne() = runTest {
+        var lan = false
+        var probes = 0
+        val results = mutableListOf<List<Item>>()
+        val job = launch {
+            MutableStateFlow(emptyList<Item>()).mergeRemembered(
+                { listOf(a, b) }, { probes++; true }, up, ep, onLan = { lan }, recheckMs = 1_000,
+            ).collect { results += it }
+        }
+        advanceTimeBy(10_500)
+        assertEquals(0, probes)
+        assertTrue(results.last().isEmpty())
+        lan = true // joined a Wi-Fi, or opened a hotspot: the next check finds them
+        advanceTimeBy(1_000)
+        assertEquals(2, probes)
+        assertEquals(2, results.last().size)
+        lan = false
+        advanceTimeBy(1_000)
+        assertEquals(2, probes)
+        assertTrue(results.last().isEmpty())
+        job.cancel()
+    }
+
     @Test fun nothingRememberedMeansTheSearchResultsUnchanged() = runTest {
         val found = Item("Found", "10.0.0.9", 1)
         val out = flowOf(listOf(found)).mergeRemembered({ emptyList() }, { true }, up, ep).first()

@@ -1,6 +1,7 @@
 package de.yurtemre.sonora.jam
 
 import de.yurtemre.sonora.playback.api.PlaybackConnection
+import de.yurtemre.sonora.playback.api.QueueItemUi
 import de.yurtemre.sonora.shared.jam.CommonGround
 import de.yurtemre.sonora.shared.jam.CommonGroundRoom
 import de.yurtemre.sonora.shared.jam.FETCH_CHUNK_BYTES
@@ -32,6 +33,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
 import kotlin.math.abs
 
 /**
@@ -60,6 +62,12 @@ internal class JamHostSession(
     /** Common ground (D-97): the host's room while it is opted in, else null; hashes of this library by hash. */
     private var commonRoom: CommonGroundRoom? = null
     private var commonLocal: Map<String, Song> = emptyMap()
+    /** The host's choice: the room opens a moment later, once [commonJob] has hashed the library. */
+    private var commonWanted = false
+    private var commonJob: Job? = null
+    /** Finds the songs guests ask for; built once per library list. It keeps no answers: guests can ask for anything. */
+    private var matcher = JamSongMatcher(emptyList())
+    private var matcherSource: List<Song>? = null
     private val jobs = mutableListOf<Job>()
     /** Per guest: the songs it asked for, the one on its way first, and the coroutine that sends them. */
     private val fetchQueues = HashMap<String, ArrayDeque<JamSong>>()
@@ -67,6 +75,8 @@ internal class JamHostSession(
     private val fetchSlots = Semaphore(PARALLEL_FETCHES)
     /** Silence the player skipped since the last broadcast (it moves the position like a seek would). */
     private var skippedSilenceMs = 0L
+    private var mappedItems: List<QueueItemUi>? = null
+    private var mappedSongs: List<JamSong> = emptyList()
     private var advertisement: AutoCloseable? = null
     private var lastBroadcastAtMs = 0L
     private var lastBroadcastUid: Long? = null
@@ -85,7 +95,7 @@ internal class JamHostSession(
         jobs += scope.launch {
             combine(playback.queue, playback.player, playback.mfx) { q, p, mfx ->
                 Snapshot(
-                    q.items.map { it.song.toJamSong() }, q.currentIndex, p.currentEntryUid, p.isPlaying, p.repeat.toJam(),
+                    jamSongs(q.items), q.currentIndex, p.currentEntryUid, p.isPlaying, p.repeat.toJam(),
                     mfx.effectiveSpeed, mfx.effectivePitch,
                 )
             }
@@ -158,15 +168,28 @@ internal class JamHostSession(
      * goes to the guests in the Jam state; guests then opt in on their own. Stopping forgets the salt and every list.
      */
     fun setCommonGround(enabled: Boolean) {
-        if (enabled == (commonRoom != null)) return
-        if (enabled) {
-            val salt = env.newSalt()
-            commonLocal = CommonGround.index(salt, env.library())
-            commonRoom = CommonGroundRoom(salt, commonLocal.keys)
-        } else {
-            commonRoom = null
-            commonLocal = emptyMap()
+        if (enabled == commonWanted) return
+        commonWanted = enabled
+        commonJob?.cancel()
+        if (!enabled) {
+            openRoom(null, emptyMap())
+            return
         }
+        publishUi()
+        commonJob = scope.launch {
+            val salt = env.newSalt()
+            val songs = env.library()
+            val (room, local) = withContext(env.compute) {
+                val local = CommonGround.index(salt, songs)
+                CommonGroundRoom(salt, local.keys) to local
+            }
+            openRoom(room, local)
+        }
+    }
+
+    private fun openRoom(room: CommonGroundRoom?, local: Map<String, Song>) {
+        commonRoom = room
+        commonLocal = local
         hostState = hostState.apply(JamEvent.HostAction(HostAction.SetCommonSalt(commonRoom?.salt)))
         broadcastState()
         publishUi()
@@ -204,14 +227,33 @@ internal class JamHostSession(
     fun end() {
         fetchQueues.keys.toList().forEach(::cancelFetches)
         jobs.forEach { it.cancel() }
+        commonJob?.cancel()
         runCatching { advertisement?.close() }
         transport.stop()
+    }
+
+    private fun matcher(): JamSongMatcher {
+        val songs = env.library()
+        if (songs !== matcherSource) {
+            matcherSource = songs
+            matcher = JamSongMatcher(songs)
+        }
+        return matcher
+    }
+
+    /** [items] as the guests see them; mapped once per list, as the player reports far more often than its queue changes. */
+    private fun jamSongs(items: List<QueueItemUi>): List<JamSong> {
+        if (items !== mappedItems) {
+            mappedSongs = items.map { it.song.toJamSong() }
+            mappedItems = items
+        }
+        return mappedSongs
     }
 
     /** [hostState] brought up to the player as it is right now (queue, index, repeat, playing, position, host time). */
     private fun synced(): JamHostState {
         val q = playback.queue.value
-        val queue = q.items.map { it.song.toJamSong() }
+        val queue = jamSongs(q.items)
         var s = hostState
         if (queue != s.state.queue || q.currentIndex != s.state.index) {
             s = s.apply(JamEvent.HostAction(HostAction.SetQueue(queue, q.currentIndex)))
@@ -300,8 +342,7 @@ internal class JamHostSession(
                 val after = now.apply(event)
                 if (after == now) return // guests may not add, or the Jam queue is full
                 // The songs that fit the Jam queue cap; ones the host lacks are left out. One batch is one queue edit.
-                val library = JamSongMatcher(env.library())
-                val songs = after.state.queue.drop(now.state.queue.size).mapNotNull(library::match)
+                val songs = after.state.queue.drop(now.state.queue.size).mapNotNull(matcher()::match)
                 if (songs.isNotEmpty()) playback.addToQueue(songs)
             }
             is JamEvent.Control -> {
@@ -398,7 +439,7 @@ internal class JamHostSession(
             auxGuestId = hostState.auxHolder,
             commonGround = CommonGroundUi(
                 offered = true,
-                enabled = commonRoom != null,
+                enabled = commonWanted,
                 participants = commonRoom?.participants ?: 0,
                 songs = commonSongs(),
             ),

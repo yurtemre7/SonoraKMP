@@ -9,6 +9,8 @@ import de.yurtemre.sonora.shared.jam.JamSongMatcher
 import de.yurtemre.sonora.shared.jam.JamSettings
 import de.yurtemre.sonora.shared.model.Song
 import java.io.IOException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -59,6 +61,8 @@ class JamEnvironment(
     val clearFetchedCache: () -> Unit = {},
     /** Where the player and the queue find fetched songs (they are not in the library). */
     val fetchedSongs: JamFetchedSongs = JamFetchedSongs(),
+    /** Where the whole library is hashed for Common ground; everything else of a Jam runs on its own thread. */
+    val compute: CoroutineDispatcher = Dispatchers.Default,
 )
 
 internal fun randomSalt(): String {

@@ -135,6 +135,7 @@ class AndroidSenderDiscovery(
             probe = { tcpProbe(it) },
             toItem = { DiscoveredSender("remembered:${it.host}:${it.port}", it.name, it.host, it.port) },
             endpoint = { it.host to it.port },
+            onLan = LanSockets::isOnLan,
         )
     }
 }
