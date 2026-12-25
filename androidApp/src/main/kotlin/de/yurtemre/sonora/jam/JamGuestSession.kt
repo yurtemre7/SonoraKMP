@@ -33,6 +33,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * One guest's time in a Jam: the connection, its failures and the guest's requests. The host's states go to
@@ -70,6 +71,9 @@ internal class JamGuestSession(
     /** Common ground (D-97), this Jam only: whether the user opted in, the salt the list was sent under, the results. */
     private var commonWanted = false
     private var commonSentSalt: String? = null
+    /** Hashes this library for [commonJobSalt]; both are only set while the list is on its way. */
+    private var commonJob: Job? = null
+    private var commonJobSalt: String? = null
     private var commonLocal: Map<String, Song> = emptyMap()
     private var commonResult: Set<String> = emptySet()
     private var commonParticipants = 0
@@ -111,6 +115,7 @@ internal class JamGuestSession(
     fun leave() {
         left = true
         job?.cancel()
+        cancelCommonJob()
         player.cancel()
         clockJob?.cancel()
         closeWatch?.cancel()
@@ -188,20 +193,34 @@ internal class JamGuestSession(
             return
         }
         if (commonWanted) {
-            if (commonSentSalt == salt) return
-            if (commonSentSalt != null) clearCommonGround() // a new session salt: the old results mean nothing
-            val local = CommonGround.index(salt, library.songs())
-            if (link.send(JamCommonHashes(local.keys.toList()))) {
-                commonLocal = local
-                commonSentSalt = salt
+            if (commonSentSalt == salt || commonJobSalt == salt) return
+            clearCommonGround() // a new session salt: the old results mean nothing
+            commonJobSalt = salt
+            commonJob = scope.launch {
+                val songs = library.songs()
+                val (local, frame) = withContext(env.compute) {
+                    CommonGround.index(salt, songs).let { it to JamCommonHashes(it.keys.toList()) }
+                }
+                commonJobSalt = null
+                if (link.send(frame)) {
+                    commonLocal = local
+                    commonSentSalt = salt
+                }
             }
-        } else if (commonSentSalt != null) {
-            link.send(JamCommonHashes(emptyList()))
+        } else {
+            if (commonSentSalt != null) link.send(JamCommonHashes(emptyList()))
             clearCommonGround()
         }
     }
 
+    /** After this, a list that is still being hashed is never sent. */
+    private fun cancelCommonJob() {
+        commonJob?.cancel()
+        commonJobSalt = null
+    }
+
     private fun clearCommonGround() {
+        cancelCommonJob()
         commonSentSalt = null
         commonLocal = emptyMap()
         commonResult = emptySet()
@@ -240,6 +259,7 @@ internal class JamGuestSession(
                 finish(closing ?: JamEndReason.HostGone)
                 return
             }
+            cancelCommonJob()
             commonSentSalt = null // the new connection has not sent its list: the host's next state brings it again
             mirror.untrim() // the cut was for the drop: the host's next state brings the following songs back
             sync = clockState()
@@ -266,6 +286,7 @@ internal class JamGuestSession(
 
     /** The current song plays to its end (nothing after it), then the guest's own queue comes back. */
     private suspend fun finish(reason: JamEndReason) {
+        cancelCommonJob()
         player.cancel()
         clockJob?.cancel()
         link.close()

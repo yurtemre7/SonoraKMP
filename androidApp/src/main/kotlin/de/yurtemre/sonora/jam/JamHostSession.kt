@@ -17,7 +17,6 @@ import de.yurtemre.sonora.shared.jam.JamRecapTracker
 import de.yurtemre.sonora.shared.jam.JamRepeat
 import de.yurtemre.sonora.shared.jam.JamSettings
 import de.yurtemre.sonora.shared.jam.JamSong
-import de.yurtemre.sonora.shared.jam.JamSongMatcher
 import de.yurtemre.sonora.shared.jam.JamStateFrame
 import de.yurtemre.sonora.shared.jam.apply
 import java.io.IOException
@@ -33,6 +32,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
 import kotlin.math.abs
 
 /**
@@ -61,6 +61,10 @@ internal class JamHostSession(
     /** Common ground (D-97): the host's room while it is opted in, else null; hashes of this library by hash. */
     private var commonRoom: CommonGroundRoom? = null
     private var commonLocal: Map<String, Song> = emptyMap()
+    /** The host's choice: the room opens a moment later, once [commonJob] has hashed the library. */
+    private var commonWanted = false
+    private var commonJob: Job? = null
+    private val library = JamLibrary(env.library)
     private val jobs = mutableListOf<Job>()
     /** Per guest: the songs it asked for, the one on its way first, and the coroutine that sends them. */
     private val fetchQueues = HashMap<String, ArrayDeque<JamSong>>()
@@ -161,15 +165,28 @@ internal class JamHostSession(
      * goes to the guests in the Jam state; guests then opt in on their own. Stopping forgets the salt and every list.
      */
     fun setCommonGround(enabled: Boolean) {
-        if (enabled == (commonRoom != null)) return
-        if (enabled) {
-            val salt = env.newSalt()
-            commonLocal = CommonGround.index(salt, env.library())
-            commonRoom = CommonGroundRoom(salt, commonLocal.keys)
-        } else {
-            commonRoom = null
-            commonLocal = emptyMap()
+        if (enabled == commonWanted) return
+        commonWanted = enabled
+        commonJob?.cancel()
+        if (!enabled) {
+            openRoom(null, emptyMap())
+            return
         }
+        publishUi()
+        commonJob = scope.launch {
+            val salt = env.newSalt()
+            val songs = env.library()
+            val (room, local) = withContext(env.compute) {
+                val local = CommonGround.index(salt, songs)
+                CommonGroundRoom(salt, local.keys) to local
+            }
+            openRoom(room, local)
+        }
+    }
+
+    private fun openRoom(room: CommonGroundRoom?, local: Map<String, Song>) {
+        commonRoom = room
+        commonLocal = local
         hostState = hostState.apply(JamEvent.HostAction(HostAction.SetCommonSalt(commonRoom?.salt)))
         broadcastState()
         publishUi()
@@ -207,6 +224,7 @@ internal class JamHostSession(
     fun end() {
         fetchQueues.keys.toList().forEach(::cancelFetches)
         jobs.forEach { it.cancel() }
+        commonJob?.cancel()
         runCatching { advertisement?.close() }
         transport.stop()
     }
@@ -312,7 +330,6 @@ internal class JamHostSession(
                 val after = now.apply(event)
                 if (after == now) return // guests may not add, or the Jam queue is full
                 // The songs that fit the Jam queue cap; ones the host lacks are left out. One batch is one queue edit.
-                val library = JamSongMatcher(env.library())
                 val songs = after.state.queue.drop(now.state.queue.size).mapNotNull(library::match)
                 if (songs.isNotEmpty()) playback.addToQueue(songs)
             }
@@ -410,7 +427,7 @@ internal class JamHostSession(
             auxGuestId = hostState.auxHolder,
             commonGround = CommonGroundUi(
                 offered = true,
-                enabled = commonRoom != null,
+                enabled = commonWanted,
                 participants = commonRoom?.participants ?: 0,
                 songs = commonSongs(),
             ),
