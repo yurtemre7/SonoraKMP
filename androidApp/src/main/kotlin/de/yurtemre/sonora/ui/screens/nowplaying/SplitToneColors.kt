@@ -73,10 +73,7 @@ internal object SplitToneMath {
 
     /** WCAG relative luminance of an sRGB colour (alpha ignored). */
     fun luminance(argb: Int): Double {
-        fun channel(shift: Int): Double {
-            val v = ((argb ushr shift) and 0xFF) / 255.0
-            return if (v <= 0.03928) v / 12.92 else ((v + 0.055) / 1.055).pow(2.4)
-        }
+        fun channel(shift: Int): Double = LINEAR[(argb ushr shift) and 0xFF]
         return 0.2126 * channel(16) + 0.7152 * channel(8) + 0.0722 * channel(0)
     }
 
@@ -87,6 +84,12 @@ internal object SplitToneMath {
             return (x + (y - x) * t).roundToInt().coerceIn(0, 255)
         }
         return ALPHA or (ch(16) shl 16) or (ch(8) shl 8) or ch(0)
+    }
+
+    /** The linear value of every 8-bit sRGB channel; the scrim solvers ask for it tens of thousands of times per cover. */
+    private val LINEAR = DoubleArray(256) {
+        val v = it / 255.0
+        if (v <= 0.03928) v / 12.92 else ((v + 0.055) / 1.055).pow(2.4)
     }
 
     private const val ALPHA = 0xFF000000.toInt()

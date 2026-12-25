@@ -245,6 +245,7 @@ internal fun rememberCoverScrims(song: Song?, mode: CoverMode, widthDp: Float, h
     val textEdge by remember(metrics, rtl) { derivedStateOf { CoverBands.quantizeEdge(metrics?.textEdgeFraction(rtl), rtl)?.also { lastEdge[0] = it } ?: lastEdge[0] } }
     val headlineBottom by remember(metrics) { derivedStateOf { CoverBands.quantizeDown(metrics?.headlineBottomFraction())?.also { lastHeadline[0] = it } ?: lastHeadline[0] } }
     val solved = remember(cs.surface, cs.onSurface, cs.onSurfaceVariant, cs.surfaceContainer, grid, mode, split, widthDp, heightDp, rtl, titleTop, textEdge, headlineBottom) {
+        if (mode == CoverMode.None) return@remember unusedScrims(cs)
         val landscape = widthDp > heightDp
         val plan = CoverBands.plan(mode, landscape, widthDp, heightDp, titleTop, textEdge, headlineBottom, rtl)
         val topCovers = CoverBands.bandCovers(grid, plan.viewAspect, plan.header)
@@ -296,9 +297,15 @@ internal fun rememberCoverScrims(song: Song?, mode: CoverMode, widthDp: Float, h
     }
     // While the next cover's grid loads, keep the previous scrims rather than flash the strongest one for a frame.
     val kept = remember { arrayOfNulls<CoverScrims>(1) }
-    SideEffect { if (!load.loading) kept[0] = solved }
+    SideEffect { if (!load.loading && mode != CoverMode.None) kept[0] = solved }
     return if (load.loading) kept[0] ?: solved else solved
 }
+
+/** Stands in while no cover is behind the player: nothing is drawn with it, so nothing is solved. */
+private fun unusedScrims(cs: ColorScheme) = CoverScrims(
+    cs.surface, cs.surface, cs.onSurfaceVariant, cs.onSurfaceVariant, emptyList(), 0f, 0f, 0f, 1f,
+    textAtStart = false, darkStatusIcons = false, darkNavIcons = false,
+)
 
 /**
  * The scrims of the Lyrics, Up next and Related panels, which sit over the style's own cover layer ([mode], the same
@@ -316,6 +323,7 @@ internal fun rememberPanelScrims(song: Song?, mode: CoverMode, widthDp: Float, h
     val grid = load.grid
     val split = if (mode == CoverMode.SplitTone && song != null) rememberSplitToneColors(song) else null
     val solved = remember(cs.surface, cs.onSurface, cs.onSurfaceVariant, grid, mode, split, widthDp, heightDp, layerUnder) {
+        if (mode == CoverMode.None) return@remember unusedScrims(cs)
         val surface = cs.surface.toArgb() or 0xFF000000.toInt()
         val plan = CoverBands.panelPlan(mode, grid, widthDp, heightDp, surface, split?.tone)
         val r = CoverScrimMath.regions(plan.covers, plan.covers, surface, cs.onSurface.toArgb(), cs.onSurfaceVariant.toArgb())
@@ -337,7 +345,7 @@ internal fun rememberPanelScrims(song: Song?, mode: CoverMode, widthDp: Float, h
         )
     }
     val kept = remember { arrayOfNulls<CoverScrims>(1) }
-    SideEffect { if (!load.loading) kept[0] = solved }
+    SideEffect { if (!load.loading && mode != CoverMode.None) kept[0] = solved }
     return if (load.loading) kept[0] ?: solved else solved
 }
 
