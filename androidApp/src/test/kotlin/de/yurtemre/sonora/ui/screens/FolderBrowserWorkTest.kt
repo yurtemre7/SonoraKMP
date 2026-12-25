@@ -82,10 +82,10 @@ class FolderBrowserWorkTest {
     }
 
     @Test fun aSongTappedWhileAFolderIsStillCollectedPlaysLast() {
-        val played = Collections.synchronizedList(ArrayList<Long>())
+        val played = Collections.synchronizedList(ArrayList<Int>()) // the size of each list played
         val songs = MainThreadReads(counted + testSong(99, "Loose").copy(filePath = "/music/Loose.mp3"))
         showBrowser(object : PlaybackConnection by FakePlayback() {
-            override fun playSong(song: Song, list: List<Song>, playlistId: String?) { played += song.id }
+            override fun playSong(song: Song, list: List<Song>, playlistId: String?) { played += list.size }
         }, songs)
         val gate = CountDownLatch(1)
         songs.gate = gate
@@ -94,7 +94,7 @@ class FolderBrowserWorkTest {
         compose.waitForIdle()
         gate.countDown()
         compose.waitUntil(10_000) { played.size == 2 }
-        assertEquals(99L, played.last())
+        assertEquals("the folder, then the song's own list", listOf(songs.size, 1), played.toList())
     }
 
     private fun showBrowser(playback: PlaybackConnection, library: List<Song> = counted) {
