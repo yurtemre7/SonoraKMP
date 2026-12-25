@@ -29,6 +29,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -48,6 +49,8 @@ import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.ui.components.SelectionAction
 import de.yurtemre.sonora.ui.components.SelectionBar
 import de.yurtemre.sonora.ui.components.SelectionState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 fun moveMessage(result: MoveResult, resources: Resources, count: Int): String? = when (result) {
     is MoveResult.Done -> resources.getQuantityString(R.plurals.fileops_moved, count, count)
@@ -79,8 +82,13 @@ fun MoveDestinationDialog(
     onOther: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var current by remember { mutableStateOf(if (FolderBrowser.isInside(start, root)) FolderBrowser.normalize(start) else root) }
-    val folders = remember(songs, current) { FolderBrowser.listing(songs, current).folders }
+    var opened by remember { mutableStateOf(if (FolderBrowser.isInside(start, root)) FolderBrowser.normalize(start) else root) }
+    // The folder on screen changes together with its subfolders, which are read off the main thread; null until the first are there.
+    val shown by produceState<FolderBrowser.Listing?>(null, songs, opened) {
+        value = withContext(Dispatchers.Default) { FolderBrowser.listing(songs, opened) }
+    }
+    val current = shown?.path ?: opened
+    val folders = shown?.folders
     val positions = rememberSaveableStateHolder() // one list position per folder, as in the browser
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -90,21 +98,21 @@ fun MoveDestinationDialog(
                 item(key = "here") {
                     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (current != root) {
-                            IconButton(onClick = { current = FolderBrowser.parentOf(current) }) {
+                            IconButton(onClick = { opened = FolderBrowser.parentOf(current) }) {
                                 Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.fileops_move_up))
                             }
                         }
                         Text(current, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                 }
-                if (folders.isEmpty()) {
+                if (folders?.isEmpty() == true) {
                     item(key = "none") { Text(stringResource(R.string.fileops_move_no_subfolders), style = MaterialTheme.typography.bodyMedium) }
                 }
-                items(folders, key = { it.path }) { folder ->
+                items(folders.orEmpty(), key = { it.path }) { folder ->
                     ListItem(
                         headlineContent = { Text(folder.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         leadingContent = { Icon(Icons.Rounded.Folder, null, tint = MaterialTheme.colorScheme.primary) },
-                        modifier = Modifier.clickable { positions.removeState(folder.path); current = folder.path },
+                        modifier = Modifier.clickable { positions.removeState(folder.path); opened = folder.path },
                     )
                 }
             } }

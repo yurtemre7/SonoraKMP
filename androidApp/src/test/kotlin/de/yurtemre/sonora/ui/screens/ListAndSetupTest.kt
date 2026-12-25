@@ -104,8 +104,10 @@ class ListAndSetupTest {
 
     @Test fun theMoveDialogAlsoStartsEachFolderAtItsTop() {
         show { MoveDestinationDialog(tree, "/music", "/music", onChoose = {}, onOther = {}, onDismiss = {}) }
+        compose.waitUntilAtLeastOneExists(hasText("Folder 01"), 10_000)
         compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Folder 30"))
         compose.onNodeWithText("Folder 30").performClick()
+        compose.waitUntilAtLeastOneExists(hasText("Inner", substring = true), 10_000)
         compose.onNodeWithText("Inner 01").assertIsDisplayed()
     }
 

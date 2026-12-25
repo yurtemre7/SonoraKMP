@@ -79,6 +79,7 @@ import de.yurtemre.sonora.ui.sheets.SongActionsHost
 import de.yurtemre.sonora.ui.sheets.rememberSongActionsState
 import de.yurtemre.sonora.ui.sheets.rememberSongDeletion
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
@@ -89,8 +90,9 @@ private data class FolderView(
     val current: String,
     val listing: FolderBrowser.Listing,
     val crumbs: List<FolderBrowser.Crumb>,
-    val allUnder: List<Song>,
-)
+) {
+    val isEmpty: Boolean get() = listing.folders.isEmpty() && listing.songs.isEmpty()
+}
 
 /**
  * Library > Folders (UI-39): the folder tree derived from the song paths, so it needs no storage permission. Folders
@@ -138,7 +140,6 @@ fun FolderBrowserRoute(startPath: String, onBack: () -> Unit, onNavigate: (NavKe
                 current = current,
                 listing = FolderBrowser.listing(all, current),
                 crumbs = FolderBrowser.breadcrumbs(root, current),
-                allUnder = FolderBrowser.songsUnder(all, current),
             )
         }
     }
@@ -197,6 +198,15 @@ fun FolderBrowserRoute(startPath: String, onBack: () -> Unit, onNavigate: (NavKe
         scope.launch { snackbar.showSnackbar(resources.getString(R.string.batch_added_to_queue, list.size)) }
     }
 
+    /** Hands [action] everything in [folder] and below, collected when asked: it reads the whole library. A tap is kept when the screen closes meanwhile. */
+    fun withSongsUnder(folder: String, action: (List<Song>) -> Unit) {
+        val all = songs ?: return
+        scope.launch(NonCancellable) {
+            val inside = withContext(Dispatchers.Default) { FolderBrowser.songsUnder(all, folder) }
+            if (inside.isNotEmpty()) action(inside)
+        }
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -205,15 +215,14 @@ fun FolderBrowserRoute(startPath: String, onBack: () -> Unit, onNavigate: (NavKe
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.nav_back)) }
                 },
                 actions = {
-                    val all = v?.allUnder.orEmpty()
-                    if (all.isNotEmpty()) {
-                        IconButton(onClick = { playback.playSong(all.first(), all) }) {
+                    if (v != null && !v.isEmpty) {
+                        IconButton(onClick = { withSongsUnder(v.current) { playback.playSong(it.first(), it) } }) {
                             Icon(Icons.Rounded.PlayArrow, stringResource(R.string.library_play))
                         }
-                        IconButton(onClick = { playback.playShuffled(all) }) {
+                        IconButton(onClick = { withSongsUnder(v.current) { playback.playShuffled(it) } }) {
                             Icon(Icons.Rounded.Shuffle, stringResource(R.string.library_shuffle))
                         }
-                        IconButton(onClick = { queued(all, next = false) }) {
+                        IconButton(onClick = { withSongsUnder(v.current) { queued(it, next = false) } }) {
                             Icon(Icons.AutoMirrored.Rounded.QueueMusic, stringResource(R.string.library_add_to_queue))
                         }
                     }
@@ -238,7 +247,7 @@ fun FolderBrowserRoute(startPath: String, onBack: () -> Unit, onNavigate: (NavKe
     ) { padding ->
         when {
             v == null -> Box(Modifier.fillMaxSize().padding(padding))
-            v.allUnder.isEmpty() -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+            v.isEmpty -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
                 EmptyState(
                     icon = Icons.Rounded.Folder,
                     title = stringResource(R.string.folders_empty_title),
@@ -249,14 +258,13 @@ fun FolderBrowserRoute(startPath: String, onBack: () -> Unit, onNavigate: (NavKe
                 item(key = "explainer") { ScreenExplainer(stringResource(R.string.folders_explainer)) }
                 item(key = "crumbs") { Breadcrumbs(v.crumbs) { path = it } }
                 items(v.listing.folders, key = { "d:" + it.path }) { folder ->
-                    val inside = remember(folder.path, songs) { FolderBrowser.songsUnder(songs.orEmpty(), folder.path) }
                     FolderRow(
                         folder = folder,
                         onOpen = { open(folder.path) },
-                        onPlay = { inside.firstOrNull()?.let { playback.playSong(it, inside) } },
-                        onShuffle = { playback.playShuffled(inside) },
-                        onPlayNext = { queued(inside, next = true) },
-                        onAddToQueue = { queued(inside, next = false) },
+                        onPlay = { withSongsUnder(folder.path) { playback.playSong(it.first(), it) } },
+                        onShuffle = { withSongsUnder(folder.path) { playback.playShuffled(it) } },
+                        onPlayNext = { withSongsUnder(folder.path) { queued(it, next = true) } },
+                        onAddToQueue = { withSongsUnder(folder.path) { queued(it, next = false) } },
                         modifier = Modifier.animateItem(),
                     )
                 }
