@@ -15,11 +15,13 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.random.Random
 import kotlin.test.AfterTest
@@ -74,6 +76,18 @@ class StatsLoadTest {
         assertEquals(StatsSnapshot(), stats.currentSnapshot())
     }
 
+    /** Collectors come back after everyone had left, and a song was played meanwhile: the old value must not come first. */
+    @Test fun theSharedSnapshotStartsAgainWithAFreshValue() = runBlocking {
+        val shared = StatsRepositoryImpl(db, scope, snapshotStopMs = 0)
+        shared.recordCompleteListen(1, 10, 1, "2026-12-25", null)
+        assertEquals(1, shared.snapshot.first().completeListens)
+
+        // The sharing ends on its own threads. A value kept for good ends this wait too and shows in the assertion below.
+        withTimeoutOrNull(5_000) { while ((shared.snapshot as SharedFlow<*>).replayCache.isNotEmpty()) delay(5) }
+        shared.recordCompleteListen(1, 20, 1, "2026-12-25", null)
+        assertEquals(2, shared.snapshot.first().completeListens)
+    }
+
     private fun event(song: Long, start: Long, end: Long, reason: Int) =
         PlayEventEntity(songId = song, startedAtMs = start, endedAtMs = end, playedMs = 1, endPositionMs = 1, reason = reason)
 
@@ -110,6 +124,18 @@ class StatsLoadTest {
             }
         }
         assertTrue(heard > 300, "the histories hold too few playthroughs ($heard) to compare")
+    }
+
+    /** More songs than one query takes: the plays of both queries make one playthrough. */
+    @Test fun anAlbumOfMoreThan900SongsCanBeHeardThrough() = runBlocking {
+        val album = (1L..901L).toList()
+        // Shuffled, so that neighbours come from different queries.
+        val plays = album.shuffled(Random(3)).mapIndexed { i, song -> event(song, i * 180_000L, i * 180_000L + 180_000, PlayEndReason.Completed.code) }
+        db.playEventDao().insertAll(plays.dropLast(1))
+        assertEquals(0, stats.observeAlbumPlaythroughs(album).first(), "one song is missing")
+        db.playEventDao().insertAll(plays.takeLast(1))
+        assertEquals(1, stats.observeAlbumPlaythroughs(album).first())
+        assertEquals(1, fullScan(album))
     }
 
     @Test fun aPlaythroughShowsUpWhileTheAlbumIsOpen() = runBlocking {

@@ -43,6 +43,8 @@ class StatsRepositoryImpl(
     private val db: SonoraDatabase,
     /** Keeps the shared [snapshot]; null = every collector reads the tables for itself. */
     scope: CoroutineScope? = null,
+    /** How long the shared [snapshot] goes on after its last collector left (rotation, screen changes). */
+    snapshotStopMs: Long = 5_000,
     /** Runs after [reset]: device sync then counts this phone's plays from zero as well. */
     private val onReset: suspend () -> Unit = {},
 ) : StatsRepository {
@@ -59,7 +61,7 @@ class StatsRepositoryImpl(
     // An old value is not kept once nobody collects: the next collector waits for a fresh one.
     override val snapshot: Flow<StatsSnapshot> =
         if (scope == null) live
-        else live.shareIn(scope, SharingStarted.WhileSubscribed(stopTimeoutMillis = 5_000, replayExpirationMillis = 0), replay = 1)
+        else live.shareIn(scope, SharingStarted.WhileSubscribed(snapshotStopMs, replayExpirationMillis = 0), replay = 1)
 
     override suspend fun currentSnapshot(): StatsSnapshot = db.useReaderConnection { c -> c.deferredTransaction { readSnapshot() } }
 
