@@ -2,12 +2,14 @@ package de.yurtemre.sonora
 
 import android.content.Intent
 import android.os.Bundle
+import android.os.SystemClock
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
 import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
@@ -44,6 +46,7 @@ import de.yurtemre.sonora.playback.RecordModeController
 import de.yurtemre.sonora.ui.navigation.LibraryTab
 import de.yurtemre.sonora.ui.navigation.SonoraAppShell
 import de.yurtemre.sonora.ui.screens.gate.GateHost
+import de.yurtemre.sonora.ui.screens.gate.SplashHold
 import de.yurtemre.sonora.ui.theme.SonoraTheme
 import de.yurtemre.sonora.ui.theme.ThemeColorSourceUi
 import de.yurtemre.sonora.ui.theme.ThemeModeUi
@@ -73,7 +76,8 @@ class MainActivity : AppCompatActivity() {
 
     @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
-        installSplashScreen()
+        val splash = SplashHold(SystemClock::uptimeMillis)
+        installSplashScreen().setKeepOnScreenCondition(splash::keep)
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         // Not after a rotation or a restored process: the intent is still the shortcut's, but it was followed long ago.
@@ -117,11 +121,13 @@ class MainActivity : AppCompatActivity() {
             // null until the first real emission: the shell captures defaultTab/startOnHome once, so it waits for it.
             val loadedSettings: AppSettings? by settingsRepository.settings.collectAsStateWithLifecycle<AppSettings?>(null)
             val settings = loadedSettings ?: AppSettings()
+            val loaded = loadedSettings != null
+            SideEffect { if (loaded) splash.onSettingsLoaded() }
             val windowSize = calculateWindowSizeClass(this)
             val audioPlaying by remember { playback.player.map { it.isPlaying }.distinctUntilChanged() }
                 .collectAsStateWithLifecycle(false)
             val songSeed by remember { playback.player.map { it.currentSong?.seedColor }.distinctUntilChanged() }
-                .collectAsStateWithLifecycle(null)
+                .collectAsStateWithLifecycle(remember { playback.player.value.currentSong?.seedColor })
             // Album art: the current song's seed, the chosen swatch as fallback; Custom: the chosen swatch.
             val seed = when (settings.themeColorSource) {
                 ThemeColorSource.AlbumArt -> Color(songSeed ?: settings.defaultThemeColor.toInt())
@@ -133,6 +139,7 @@ class MainActivity : AppCompatActivity() {
                 themeMode = settings.themeMode.toUi(),
                 amoled = settings.amoledDark,
                 seedColor = seed,
+                loaded = loaded,
             ) {
                 val prefs = DisplayPrefs(
                     settings.filterTitleFeatures,
@@ -145,8 +152,8 @@ class MainActivity : AppCompatActivity() {
                     settings.swipeLeftAction,
                 )
                 CompositionLocalProvider(LocalDisplayPrefs provides prefs, LocalAudioPlaying provides audioPlaying) {
-                    GateHost {
-                        if (loadedSettings != null) SonoraAppShell(
+                    GateHost(onDecided = splash::onGateDecided) {
+                        if (loaded) SonoraAppShell(
                             windowSize = windowSize,
                             defaultTab = LibraryTab.fromStartPage(settings.defaultStartPage),
                             startOnHome = settings.startOnHome,
