@@ -16,7 +16,7 @@ Website: <https://yurtemre7.github.io/SonoraKMP/>
   <img src="images/home.png" width="200" alt="Home screen in the Shelf style: albums as colored record spines, one pulled out with its cover and play button">
   <img src="images/now-playing.png" width="200" alt="Now playing screen with the album sleeve, vertical title and wavy seek bar">
   <img src="images/library.png" width="200" alt="Library screen with an album grid and the mini player">
-  <img src="images/settings.png" width="200" alt="Settings screen grouped into music, app and about sections">
+  <img src="images/settings.png" width="200" alt="Settings screen with a search field and its topics in cards">
 </p>
 
 It has its own look, "Sleeve": flat colours, Bricolage Grotesque, sentence

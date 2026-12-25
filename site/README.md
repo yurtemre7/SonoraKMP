@@ -8,7 +8,7 @@ Plain HTML, CSS and vanilla JS: no framework, no build step.
 | --- | --- |
 | `index.html` | Markup. English copy is inline so the page works without JS. |
 | `styles.css` | Sleeve tokens (docs/DESIGN.md §1, §9) as flat CSS custom properties, light/dark, layout. No gradients, glows or blur. |
-| `app.js` | EN/JA/TR dictionary, theme toggle, latest-release lookup, screenshot fallback. |
+| `app.js` | EN/JA/TR dictionary, theme toggle, latest-release lookup. |
 | `favicon.svg` | Flat Cobalt sleeve with two spines (Fog, Label). |
 | `assets/fonts/bricolage-grotesque-latin.woff2` | Bricolage Grotesque, the only family; Latin subset (see below). |
 | `assets/screenshots/` | Phone screenshots (PNGs shipped in-repo). |
@@ -30,15 +30,16 @@ cd site && python3 -m http.server 8000   # then open http://localhost:8000
 
 ## Screenshots
 
-The gallery loads `assets/screenshots/{home,now-playing,library,settings}.png`.
-If a PNG is missing, the `<img onerror>` handler swaps in the `.svg` placeholder
-with the same name. To ship real screenshots, drop the four PNGs into
-`assets/screenshots/` with exactly those names; no code change is needed. Use
-portrait phone captures (roughly 9:19.5, e.g. 1080×2340, the frame crops with
-`object-fit: cover`), compress them (e.g. `oxipng`/`pngquant`, ideally < 200 KB
-each), and delete the placeholder SVGs once all four PNGs exist. If you change
-what a screen shows, update the matching `alt*` strings in `app.js` and the
-`alt` attributes in `index.html`.
+The gallery shows the PNGs in `assets/screenshots/`: the four Home styles, then the player, the library and the
+palettes. They are drawn by a test from the real screens with an invented library, so they hold no real covers:
+
+```sh
+SITE_SHOTS=/some/folder ./gradlew :androidApp:testDebugUnitTest --tests '*HomeStylesTest.picturesForTheSite'
+```
+
+A debug build shows a "Dev" badge; set the default of `show` in `DevBadge.kt` to `false` for the run and do not commit
+it. Compress the pictures to 256 colours (`pngquant`) before copying them here and to `images/` (README). If you
+change what a screen shows, update the matching `alt*` strings in `app.js` and the `alt` attributes in `index.html`.
 
 ## Download button
 
@@ -62,7 +63,7 @@ a choice is stored in `localStorage` (`sonora-lang`) and sets `<html lang>`.
 - `heroTitle` 手元の音楽を、そのまま聴く。 ("Play the music you own.")
 - `gYours` あなたのもの (group heading "Yours")
 - `featTitle` できること / `scrTitle` アプリの画面
-- `f12t` 好きな色で, `f17t` ギャップレス再生
+- `f12t` 9 種類の配色と AMOLED ブラック, `f17t` ギャップレス・ハイレゾ・幅広い形式
 - `heroLede` "no analytics" is rendered as 利用データの収集もありません.
 - `dlReq` Android 7.0 以降に対応しています (minSdk 24).
 
