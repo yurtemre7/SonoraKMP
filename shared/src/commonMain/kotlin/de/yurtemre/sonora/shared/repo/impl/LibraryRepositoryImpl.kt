@@ -188,7 +188,8 @@ class LibraryRepositoryImpl(
         _isSyncing.value = true
         report(Stage.Scanning, 0, 0)
         try {
-            scanAndStore(mediaIndex?.token(settings.scanFolder().first), keep = null)
+            val token = mediaIndex?.token(settings.scanFolder().first)
+            withContext(Dispatchers.Default) { scanAndStore(token, keep = null) } // compares every song; the caller may be the main thread
         } finally {
             finish(Stage.Scanning)
             _isSyncing.value = false
@@ -205,7 +206,7 @@ class LibraryRepositoryImpl(
             return null
         }
         // Also when the covers of the last scan were cut short or Android removed them: the scan checks that the folder is there first.
-        scanAndStore(token) { song -> !index.isGone(song.filePath) }
+        withContext(Dispatchers.Default) { scanAndStore(token) { song -> !index.isGone(song.filePath) } }
     }
 
     /**

@@ -142,4 +142,19 @@ class LibraryWorkTest {
         assertSame(songs[1], after[1])
         assertNotSame(songs[2], after[2])
     }
+
+    @Test fun theScanIsComparedOffTheCallersThread() = runBlocking {
+        found = (1L..20L).map(::song)
+        withContext(caller) {
+            assertIs<SyncOutcome.Success>(repo.sync())
+            assertEquals("caller", threadName())
+        }
+        assertTrue(workers.isNotEmpty() && "caller" !in workers, "sync: $workers")
+        workers.clear()
+        settings.synced = 1
+        found = found.drop(1)
+        val quiet = withContext(caller) { repo.syncIfChanged() }
+        assertEquals(20, assertIs<SyncOutcome.Success>(quiet).songCount)
+        assertTrue(workers.isNotEmpty() && "caller" !in workers, "syncIfChanged: $workers")
+    }
 }
