@@ -69,7 +69,7 @@ object SessionCommands {
     const val ARG_PLAYLIST = "playlist"
     const val ARG_SHUFFLE = "shuffle"
     const val ARG_UID = "uid"
-    const val ARG_FROM = "from"
+    const val ARG_ABOVE = "above"
     const val ARG_TO = "to"
     const val ARG_SONG = "song"
     const val ARG_ENABLED = "enabled"

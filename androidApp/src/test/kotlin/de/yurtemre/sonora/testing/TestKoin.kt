@@ -123,7 +123,7 @@ class FakePlayback(current: Song? = null) : PlaybackConnection {
     override fun playNext(songs: List<Song>) {}
     override fun addToQueue(songs: List<Song>) {}
     override fun removeFromQueue(entryUid: Long) {}
-    override fun moveQueueItem(from: Int, to: Int) {}
+    override fun moveQueueItem(entryUid: Long, aboveUid: Long?) {}
     override fun insertQueueItem(songId: Long, logicalIndex: Int) {}
     override fun skipToQueueItem(entryUid: Long) {}
     override fun play() {}

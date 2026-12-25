@@ -24,4 +24,18 @@ object TransitionFade {
         val fadeOutGain = if (fadeOut) ((durationMs - position) / fade).coerceIn(0.0, 1.0) else 1.0
         return min(fadeIn, fadeOutGain)
     }
+
+    /**
+     * How far the song may play on from [positionMs] before [gain] starts to change: 0 inside a fade, null when it
+     * stays as it is to the end of the song.
+     */
+    fun steadyForMs(positionMs: Long, durationMs: Long, fadeMs: Long, fadeOut: Boolean): Long? {
+        if (fadeMs <= 0L || durationMs <= 0L) return null
+        val fade = min(fadeMs, durationMs / 2).coerceAtLeast(1L)
+        return when {
+            positionMs < fade -> 0L
+            fadeOut -> (durationMs - fade - positionMs).coerceAtLeast(0L)
+            else -> null
+        }
+    }
 }

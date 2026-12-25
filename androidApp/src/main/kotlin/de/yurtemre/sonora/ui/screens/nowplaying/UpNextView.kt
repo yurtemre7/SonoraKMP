@@ -36,6 +36,7 @@ import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -70,6 +71,22 @@ import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
 /**
+ * The move (from, to) that brings [moved] in [queue] to where a drag left it in [shown]: behind the entry above it there.
+ * The queue may have changed since the drag began, so entries that are gone are passed over. Null when there is nothing
+ * to move.
+ */
+internal fun queueMove(queue: List<Long>, shown: List<Long>, moved: Long): Pair<Int, Int>? {
+    val places = HashMap<Long, Int>(queue.size * 2)
+    queue.forEachIndexed { i, uid -> places[uid] = i }
+    val from = places[moved] ?: return null
+    val row = shown.indexOf(moved)
+    if (row < 0) return null // swiped away during the drag
+    val above = (row - 1 downTo 0).firstNotNullOfOrNull { places[shown[it]] } ?: -1
+    val to = if (above < from) above + 1 else above
+    return if (to == from) null else from to to
+}
+
+/**
  * Up Next queue (UI-18, PLAY-06): current item highlighted, drag handle to reorder, swipe to remove
  * (by entry uid, with undo snackbar that re-inserts at the old index), tap to skip, long-press for the song menu
  * (with "Remove from queue" for that very entry), scroll-to-current,
@@ -90,9 +107,14 @@ fun UpNextView(
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
 
-    // Local copy so drag feedback is immediate; resynced on every upstream change.
+    // Local copy so drag feedback is immediate; resynced on every upstream change, after a drag when there is one.
     var items by remember { mutableStateOf(queue.items) }
-    LaunchedEffect(queue.items) { items = queue.items }
+    /** The entry that has been dragged past others and not been let go yet. */
+    var draggedUid by remember { mutableStateOf<Long?>(null) }
+    /** The queue [items] was last taken from. While it is still the newest, [items] is ahead of it by edits on their way. */
+    var synced by remember { mutableStateOf(queue.items) }
+    var beforeDrag by remember { mutableStateOf(queue.items) }
+    LaunchedEffect(queue.items) { if (draggedUid == null) { items = queue.items; synced = queue.items } }
     val currentUid = queue.items.getOrNull(queue.currentIndex)?.entryUid ?: player.currentEntryUid
     // "Play as record": rows carry their side while the queue is that album (RecordModeController tells which).
     val record by recordMode.view.collectAsStateWithLifecycle()
@@ -103,11 +125,10 @@ fun UpNextView(
     // without scrolling. The full history stays in the queue; [offset] maps list rows to queue positions.
     // It is held still during a drag so rows don't shift under the finger.
     var offset by remember { mutableIntStateOf(0) }
-    var dragging by remember { mutableStateOf(false) }
     // Entry the user tapped: once it is current, the list returns to the top so it shows as the 2nd row.
     var scrollToTappedUid by remember { mutableStateOf<Long?>(null) }
-    LaunchedEffect(items, currentUid, dragging) {
-        if (dragging) return@LaunchedEffect
+    LaunchedEffect(items, currentUid, draggedUid) {
+        if (draggedUid != null) return@LaunchedEffect
         offset = (items.indexOfFirst { it.entryUid == currentUid } - 1).coerceAtLeast(0)
         if (scrollToTappedUid != null && scrollToTappedUid == currentUid) {
             scrollToTappedUid = null
@@ -116,14 +137,27 @@ fun UpNextView(
             listState.animateScrollToItem(0)
         }
     }
-    val shown = items.drop(offset)
+    val shown = remember(items, offset) { items.drop(offset) }
 
     val reorderState = rememberReorderableLazyListState(listState) { from, to ->
-        dragging = true
+        if (draggedUid == null) beforeDrag = items
+        draggedUid = from.key as Long
         items = items.toMutableList().apply { add(to.index + offset, removeAt(from.index + offset)) }
-        connection.moveQueueItem(from.index + offset, to.index + offset)
     }
-    LaunchedEffect(reorderState.isAnyItemDragging) { if (!reorderState.isAnyItemDragging) dragging = false }
+    /** The end of a drag, however it came: one queue edit for the whole way, in terms of the queue as it is now. */
+    fun drop() {
+        val uid = draggedUid ?: return
+        draggedUid = null
+        val now = connection.queue.value.items
+        val changed = now != synced
+        val base = if (changed) now else beforeDrag // an earlier edit may still be on its way: the queue does not show it yet
+        val move = queueMove(base.map { it.entryUid }, items.map { it.entryUid }, uid)
+        val moved = if (move == null) base else base.toMutableList().apply { add(move.second, removeAt(move.first)) }
+        if (changed) { items = moved; synced = now }
+        if (move != null) connection.moveQueueItem(uid, moved.getOrNull(move.second - 1)?.entryUid)
+    }
+    LaunchedEffect(reorderState.isAnyItemDragging, draggedUid) { if (!reorderState.isAnyItemDragging) drop() }
+    DisposableEffect(connection) { onDispose { drop() } }
 
     var showSaveDialog by remember { mutableStateOf(false) }
     val savedText = stringResource(R.string.sheets_dialog_saved_queue, "%s")
@@ -258,10 +292,10 @@ fun UpNextView(
                                 accessibilityActions = buildList {
                                     add(SongRowAction(removeLabel) { remove(item, index) })
                                     if (index > 0) add(SongRowAction(upLabel) {
-                                        connection.moveQueueItem(index, index - 1)
+                                        connection.moveQueueItem(item.entryUid, items.getOrNull(index - 2)?.entryUid)
                                     })
                                     if (index < items.lastIndex) add(SongRowAction(downLabel) {
-                                        connection.moveQueueItem(index, index + 1)
+                                        connection.moveQueueItem(item.entryUid, items[index + 1].entryUid)
                                     })
                                 },
                             )

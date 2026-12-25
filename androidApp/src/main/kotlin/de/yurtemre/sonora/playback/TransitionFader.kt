@@ -12,7 +12,9 @@ import kotlinx.coroutines.launch
 /**
  * "Fade between songs": while enabled, follows the player position and sets [VolumeComposer.transition] from
  * [TransitionFade] (fade in at the start of a song, fade out at the end when another one follows). Runs on [scope]'s
- * thread, which must be the player's application thread. Off = the factor stays 1.0 and no timer runs.
+ * thread, which must be the player's application thread. Off = the factor stays 1.0 and no timer runs. Between the two
+ * fades the volume stays as it is, so it sleeps there until the next one is due; anything that moves that moment (a seek,
+ * another song, speed, a changed queue or repeat mode) wakes it to work it out again.
  */
 class TransitionFader(
     private val player: Player,
@@ -25,6 +27,18 @@ class TransitionFader(
 
     private val listener = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) = syncLoop()
+
+        // Not for every event: the fader's own volume steps are events too.
+        override fun onEvents(player: Player, events: Player.Events) {
+            if (events.containsAny(
+                    Player.EVENT_POSITION_DISCONTINUITY,
+                    Player.EVENT_MEDIA_ITEM_TRANSITION,
+                    Player.EVENT_TIMELINE_CHANGED, // the queue, or the length of the song is known now
+                    Player.EVENT_PLAYBACK_PARAMETERS_CHANGED,
+                    Player.EVENT_REPEAT_MODE_CHANGED,
+                )
+            ) syncLoop()
+        }
     }
 
     /** True while the overlapping crossfade owns [VolumeComposer.transition]; ticks then leave it alone. */
@@ -59,15 +73,11 @@ class TransitionFader(
     private fun syncLoop() {
         val shouldRun = fadeMs > 0L && !suspended && player.isPlaying
         if (shouldRun) {
-            if (job?.isActive != true) {
-                job = scope.launch {
-                    while (isActive) {
-                        update()
-                        delay(TICK_MS)
-                    }
+            job?.cancel()
+            job = scope.launch {
+                while (isActive) {
+                    delay(update())
                 }
-            } else {
-                update()
             }
         } else {
             job?.cancel(); job = null
@@ -75,15 +85,22 @@ class TransitionFader(
         }
     }
 
-    private fun update() {
-        if (suspended) return
+    /** Sets the volume and returns after how long to look again. One look for both, or a fade could end between them. */
+    private fun update(): Long {
+        if (suspended) return MAX_SLEEP_MS
         val duration = player.duration
-        if (duration == C.TIME_UNSET || duration <= 0L) { volumes.transition = 1.0; return }
+        if (duration == C.TIME_UNSET || duration <= 0L) { volumes.transition = 1.0; return MAX_SLEEP_MS }
+        val position = player.currentPosition
         val followed = player.hasNextMediaItem() || player.repeatMode != Player.REPEAT_MODE_OFF
-        volumes.transition = TransitionFade.gain(player.currentPosition, duration, fadeMs, followed)
+        volumes.transition = TransitionFade.gain(position, duration, fadeMs, followed)
+        val steadyMs = TransitionFade.steadyForMs(position, duration, fadeMs, followed) ?: return MAX_SLEEP_MS
+        return (steadyMs / player.playbackParameters.speed).toLong().coerceIn(TICK_MS, MAX_SLEEP_MS)
     }
 
     private companion object {
         const val TICK_MS = 100L
+
+        /** The song's clock and the phone's drift apart a little: look again now and then, or a long song fades late. */
+        const val MAX_SLEEP_MS = 10_000L
     }
 }

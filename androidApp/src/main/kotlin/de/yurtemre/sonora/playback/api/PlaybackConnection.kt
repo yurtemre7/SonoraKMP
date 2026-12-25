@@ -44,7 +44,8 @@ interface PlaybackConnection {
 
     // PLAY-06 remove / reorder
     fun removeFromQueue(entryUid: Long)
-    fun moveQueueItem(from: Int, to: Int)
+    /** Moves an entry right behind [aboveUid], or to the top when that is null. */
+    fun moveQueueItem(entryUid: Long, aboveUid: Long?)
     /** Undo of a remove: insert [songId] at play-order position [logicalIndex]. */
     fun insertQueueItem(songId: Long, logicalIndex: Int)
     fun skipToQueueItem(entryUid: Long)
