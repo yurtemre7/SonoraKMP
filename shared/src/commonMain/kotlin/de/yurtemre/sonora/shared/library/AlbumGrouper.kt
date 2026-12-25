@@ -12,14 +12,17 @@ object AlbumGrouper {
 
     /** Display artist that owns [song]'s album: the album-artist tag, else the primary parsed artist. */
     fun albumArtistOf(song: Song): String =
-        song.albumArtist?.trim()?.takeIf { !Placeholders.isUnknownArtist(it) } ?: ArtistParser.parse(song.artist).first()
+        song.albumArtist?.trim()?.takeIf { !Placeholders.isUnknownArtist(it) } ?: ArtistParser.parsed(song.artist).names.first()
+
+    /** Songs with the same key are one album: lower-case album name and [albumArtistOf]. */
+    internal fun bucketOf(song: Song): Pair<String, String> {
+        val tag = song.albumArtist?.trim()?.takeIf { !Placeholders.isUnknownArtist(it) }
+        return song.albumLower to (tag?.lowercase() ?: ArtistParser.parsed(song.artist).keys.first())
+    }
 
     fun build(songs: List<Song>): List<AlbumGroup> {
         val buckets = LinkedHashMap<Pair<String, String>, MutableList<Song>>()
-        for (song in songs) {
-            val name = Placeholders.albumKey(song.album)
-            buckets.getOrPut(name.lowercase() to albumArtistOf(song).lowercase()) { ArrayList() }.add(song)
-        }
+        for (song in songs) buckets.getOrPut(bucketOf(song)) { ArrayList() }.add(song)
         return buckets.values
             .map { AlbumGroup(Placeholders.albumKey(it.first().album), albumArtistOf(it.first()), sortTracks(it)) }
             .sortedBy { it.name.lowercase() }

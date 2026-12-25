@@ -10,9 +10,9 @@ object ArtistGrouper {
         val names = LinkedHashMap<String, String>()
         val songsByArtist = HashMap<String, MutableList<Song>>()
         for (song in songs) {
-            for (artist in ArtistParser.parse(song.artist)) {
-                val lower = artist.lowercase()
-                names.getOrPut(lower) { artist }
+            val parsed = ArtistParser.parsed(song.artist)
+            parsed.keys.forEachIndexed { i, lower ->
+                names.getOrPut(lower) { parsed.names[i] }
                 songsByArtist.getOrPut(lower) { ArrayList() }.add(song)
             }
         }
@@ -34,7 +34,7 @@ object ArtistGrouper {
     /** Lower-case names of everyone on [album]: its own artist and those of its songs. */
     private fun artistsOf(album: AlbumGroup): Set<String> {
         val names = HashSet<String>()
-        album.songs.forEach { s -> ArtistParser.parse(s.artist).forEach { names += it.lowercase() } }
+        album.songs.forEach { names += ArtistParser.parsed(it.artist).keys }
         names += album.artist.lowercase()
         return names
     }
