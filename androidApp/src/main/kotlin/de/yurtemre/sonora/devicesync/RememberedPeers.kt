@@ -115,18 +115,26 @@ private const val PROBE_TIMEOUT_MS = 400
  * Adds the remembered peers that currently answer to this search's list, so a device met before shows up in
  * milliseconds instead of waiting for mDNS. Remembered peers are probed ([probe]) right away and again every
  * [recheckMs] while the flow is collected, so one that went away disappears. A peer that mDNS also reports (same
- * [endpoint]) appears once, as mDNS reported it. The search's own failure is passed on unchanged.
+ * [endpoint]) appears once, as mDNS reported it. The search's own failure is passed on unchanged. While [onLan]
+ * says this phone is on no local network, nothing is probed: over mobile data an attempt only costs battery.
  */
 fun <T : Any> Flow<List<T>>.mergeRemembered(
     peers: () -> List<RememberedPeer>,
     probe: suspend (RememberedPeer) -> Boolean,
     toItem: (RememberedPeer) -> T,
     endpoint: (T) -> Pair<String, Int>,
+    onLan: suspend () -> Boolean = { true },
     recheckMs: Long = RECHECK_MS,
 ): Flow<List<T>> {
     val reachable = flow {
         while (true) {
-            emit(coroutineScope { peers().map { p -> async { p.takeIf { probe(it) } } }.awaitAll().filterNotNull() })
+            val candidates = peers()
+            val answering = if (candidates.isEmpty() || !onLan()) {
+                emptyList()
+            } else {
+                coroutineScope { candidates.map { p -> async { p.takeIf { probe(it) } } }.awaitAll().filterNotNull() }
+            }
+            emit(answering)
             delay(recheckMs)
         }
     }.distinctUntilChanged().onStart { emit(emptyList()) }

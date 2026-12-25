@@ -4,8 +4,12 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.LinkAddress
 import android.net.NetworkCapabilities
+import java.net.Inet4Address
 import java.net.InetAddress
+import java.net.NetworkInterface
 import java.net.Socket
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Sockets to another phone on the same Wi-Fi. A Wi-Fi without internet (a phone's hotspot, a router on its own) is often
@@ -46,6 +50,22 @@ class LanSockets(private val context: Context) {
 
         /** Whether other phones can reach this one through interface [name]: not mobile data, not a VPN. */
         fun isLan(name: String): Boolean = NOT_LAN.none { name.startsWith(it, ignoreCase = true) }
+
+        /**
+         * Whether this phone is on any local network, as a client or as the host of a hotspot (which Android does not
+         * list among its networks, so the interfaces are asked). True when they cannot be read.
+         */
+        suspend fun isOnLan(): Boolean = withContext(Dispatchers.IO) {
+            runCatching {
+                NetworkInterface.getNetworkInterfaces().toList().any { i ->
+                    isLan(i.name) && i.isUp && !i.isLoopback && hasLanAddress(i.inetAddresses.toList())
+                }
+            }.getOrDefault(true)
+        }
+
+        /** An interface that is up without a network has no address, or only a link-local IPv6 one. */
+        fun hasLanAddress(addresses: List<InetAddress>): Boolean =
+            addresses.any { !it.isLoopbackAddress && (it is Inet4Address || !it.isLinkLocalAddress) }
 
         private val NOT_LAN = listOf("rmnet", "v4-", "ccmni", "pdp", "ppp", "tun", "tap", "wg", "ipsec", "clat", "seth", "dummy", "ifb")
     }

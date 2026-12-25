@@ -31,4 +31,14 @@ class LanSocketsTest {
         assertEquals(listOf(WifiManager.WIFI_MODE_FULL_HIGH_PERF, WifiManager.WIFI_MODE_FULL_LOW_LATENCY), JamService.wifiLockModes(33))
         assertEquals(listOf(WifiManager.WIFI_MODE_FULL_LOW_LATENCY), JamService.wifiLockModes(34))
     }
+
+    @Test fun anInterfaceIsOnANetworkOnceItHasARealAddress() {
+        fun on(vararg a: String) = LanSockets.hasLanAddress(a.map(InetAddress::getByName))
+        assertTrue(on("fe80::1", "192.168.43.1")) // hosting a hotspot
+        assertTrue(on("169.254.3.4")) // two phones on a cable or a Wi-Fi without a router
+        assertTrue(on("fe80::1", "fd00::5"))
+        assertFalse(on("fe80::1")) // Wi-Fi on, but not connected
+        assertFalse(on("127.0.0.1", "::1"))
+        assertFalse(on())
+    }
 }
