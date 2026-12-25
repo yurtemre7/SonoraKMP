@@ -17,6 +17,7 @@ import de.yurtemre.sonora.shared.jam.JamRecapTracker
 import de.yurtemre.sonora.shared.jam.JamRepeat
 import de.yurtemre.sonora.shared.jam.JamSettings
 import de.yurtemre.sonora.shared.jam.JamSong
+import de.yurtemre.sonora.shared.jam.JamSongMatcher
 import de.yurtemre.sonora.shared.jam.JamStateFrame
 import de.yurtemre.sonora.shared.jam.apply
 import java.io.IOException
@@ -64,7 +65,9 @@ internal class JamHostSession(
     /** The host's choice: the room opens a moment later, once [commonJob] has hashed the library. */
     private var commonWanted = false
     private var commonJob: Job? = null
-    private val library = JamLibrary(env.library)
+    /** Finds the songs guests ask for; built once per library list. It keeps no answers: guests can ask for anything. */
+    private var matcher = JamSongMatcher(emptyList())
+    private var matcherSource: List<Song>? = null
     private val jobs = mutableListOf<Job>()
     /** Per guest: the songs it asked for, the one on its way first, and the coroutine that sends them. */
     private val fetchQueues = HashMap<String, ArrayDeque<JamSong>>()
@@ -229,6 +232,15 @@ internal class JamHostSession(
         transport.stop()
     }
 
+    private fun matcher(): JamSongMatcher {
+        val songs = env.library()
+        if (songs !== matcherSource) {
+            matcherSource = songs
+            matcher = JamSongMatcher(songs)
+        }
+        return matcher
+    }
+
     /** [items] as the guests see them; mapped once per list, as the player reports far more often than its queue changes. */
     private fun jamSongs(items: List<QueueItemUi>): List<JamSong> {
         if (items !== mappedItems) {
@@ -330,7 +342,7 @@ internal class JamHostSession(
                 val after = now.apply(event)
                 if (after == now) return // guests may not add, or the Jam queue is full
                 // The songs that fit the Jam queue cap; ones the host lacks are left out. One batch is one queue edit.
-                val songs = after.state.queue.drop(now.state.queue.size).mapNotNull(library::match)
+                val songs = after.state.queue.drop(now.state.queue.size).mapNotNull(matcher()::match)
                 if (songs.isNotEmpty()) playback.addToQueue(songs)
             }
             is JamEvent.Control -> {
