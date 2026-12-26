@@ -347,8 +347,7 @@ class AndroidLibraryScanner(
                 val folderImages = HashMap<String, String>() // one look per folder, however many albums it holds
                 val sources = albumSongs.mapValues { (_, s) ->
                     ensureActive()
-                    val (here, away) = s.partition { File(it.filePath).exists() }
-                    ArtworkCache.source((here + away).map { it.filePath to it.id }, folderImages)
+                    ArtworkCache.source(s.map { it.filePath to it.id }, folderImages)
                 }
                 // Albums with a cached cover already carry it from the scan; only the rest need an extraction.
                 // An album whose storage is not there (SD card out) waits: looked at now, it would be marked as having no cover.

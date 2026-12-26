@@ -317,10 +317,27 @@ class QuietSyncTest {
         found = with(null) // the file itself is the same
         repo.sync()
         assertEquals(null to null, db.songDao().getAll().single().let { it.artworkPath to it.seedColor })
+        found = with("/m/cover.jpg")
+        repo.sync()
+        found = with(null).copy(complete = false) // perhaps only the images could not be listed
+        repo.sync()
+        assertEquals("/m/cover.jpg", db.songDao().getAll().single().artworkPath)
         found = with("/data/cache/album_art/art_album_5.x.jpg")
         repo.sync()
         found = with(null) // a cover of the cache is only not looked up yet
         repo.sync()
         assertEquals("/data/cache/album_art/art_album_5.x.jpg", db.songDao().getAll().single().artworkPath)
+    }
+
+    @Test fun theColorGoesWithTheCover() = runBlocking {
+        val dao = db.songDao()
+        dao.upsertAll(listOf(song(1).copy(albumId = 5, artworkPath = "a", seedColor = 7).toEntity()))
+        dao.updateArtworkForAlbum(5, "a")
+        assertEquals(7, dao.getAll().single().seedColor)
+        dao.updateArtworkForAlbum(5, "b")
+        assertNull(dao.getAll().single().seedColor)
+        dao.updateSeedColor(1, 8)
+        dao.clearArtwork(listOf("b"))
+        assertEquals(null to null, dao.getAll().single().let { it.artworkPath to it.seedColor })
     }
 }

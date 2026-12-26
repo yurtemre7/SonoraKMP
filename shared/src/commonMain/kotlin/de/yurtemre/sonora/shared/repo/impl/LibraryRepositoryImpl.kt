@@ -275,7 +275,7 @@ class LibraryRepositoryImpl(
                 keep != null -> retainUnseen(cached.filter(keep), result.songs)
                 else -> result.songs
             }
-            val merged = merge(cached, scanned)
+            val merged = merge(cached, scanned, result.complete)
             val next = merged.map { it.toEntity() }
             // Write only the difference: an unchanged library issues no write, so nothing re-emits and nothing is relinked.
             val oldById = cachedEntities.associateBy { it.id }
@@ -374,7 +374,7 @@ class LibraryRepositoryImpl(
     }
 
     /** LIB-04 unchanged rule; changed rows carry seed colour by path. */
-    private fun merge(cached: List<Song>, scanned: List<Song>): List<Song> {
+    private fun merge(cached: List<Song>, scanned: List<Song>, complete: Boolean): List<Song> {
         val byPath = cached.associateBy { it.filePath }
         val byKey = cached.associateBy { LibraryFilter.normalize(it.filePath) }
         return scanned.map { s ->
@@ -382,8 +382,8 @@ class LibraryRepositoryImpl(
             val unchanged = sameFileTime(old.lastModifiedMs, s.lastModifiedMs) && old.fileSize == s.fileSize
             // Another cover is no other song: only the cover and the color taken from it are new.
             val newCover = s.artworkPath != null && s.artworkPath != old.artworkPath
-            // An image next to the file is looked up in every scan; one of the cover cache only after it.
-            val cover = s.artworkPath ?: old.artworkPath?.takeUnless { ArtworkPolicy.isFolderArtName(it.substringAfterLast('/')) }
+            // An image next to the file is looked up in every complete scan; one of the cover cache only after it.
+            val cover = s.artworkPath ?: old.artworkPath?.takeUnless { complete && ArtworkPolicy.isFolderArtName(it.substringAfterLast('/')) }
             // The day a song came stays: Android starts over when it rebuilds its index or an app replaces the file.
             val added = old.dateAddedMs ?: s.dateAddedMs
             // Android could not read the file at first, and now somebody could.

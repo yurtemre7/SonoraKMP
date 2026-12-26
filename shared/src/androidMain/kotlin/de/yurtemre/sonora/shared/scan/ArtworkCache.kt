@@ -9,6 +9,7 @@ import android.util.Size
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
@@ -65,13 +66,13 @@ class ArtworkCache(private val context: Context) {
      * Extracts one album's thumbnail. Returns its path, or null. A failed regeneration keeps the previous
      * thumbnail (and returns its path); it goes only when the files were read and have none (see [look]).
      */
-    fun extract(albumId: Long, source: Source? = null): String? {
+    fun extract(albumId: Long, source: Source? = null, isActive: () -> Boolean = { true }): String? {
         if (albumId <= 0) return null
         if (!needsExtraction(albumId, source)) return store.cachedPath(albumId)
-        return look(albumId, source)
+        return look(albumId, source, isActive)
     }
 
-    private fun look(albumId: Long, source: Source?): String? {
+    private fun look(albumId: Long, source: Source?, isActive: () -> Boolean): String? {
         val before = store.cachedPath(albumId)
         source?.songs?.firstOrNull()?.let { (path, id) ->
             (store.write(albumId) { fromEmbedded(path, id, it) } ?: store.write(albumId) { fromFolder(path, it) })
@@ -80,18 +81,23 @@ class ArtworkCache(private val context: Context) {
         // It had a cover and its first song has none now: is there one left in the album?
         var noPicture = false
         if (before != null && source != null) {
-            noPicture = source.songs.all { (path, _) -> ArtworkSources.isReadable(path) && ArtworkSources.folderArt(path) == null }
+            val folders = source.songs.distinctBy { it.first.substringBeforeLast('/', "") }
+            noPicture = folders.all { ArtworkSources.folderArt(it.first) == null }
             for ((path, id) in source.songs) {
+                if (!isActive()) return before // nothing noted: the next pass looks again
+                if (!ArtworkSources.isReadable(path)) { noPicture = false; continue }
                 if (ArtworkSources.embeddedPicture(context, path, id) == null) continue
                 noPicture = false // also when it can't be shown: then the old cover stays
                 store.write(albumId) { fromEmbedded(path, id, it) }?.let { return seen(albumId, source, it) }
             }
             // Android can still have its thumbnail of the removed cover. Files SonoraKMP can see for itself count more.
-            if (noPicture && source.songs.map { File(it.first).parentFile }.distinct().all { ArtworkSources.hasNoImages(it) }) {
+            if (noPicture && folders.all { ArtworkSources.hasNoImages(File(it.first).parentFile) }) {
                 store.drop(albumId)
                 return seen(albumId, source, null)
             }
         }
+        // Its thumbnail can be older than the removal, or it fails right now: the next sync asks once more.
+        val again = if (noPicture && source != null && store.seenState(albumId) != source.state + ASK_AGAIN) ASK_AGAIN else ""
         var transientError = false
         val fromAndroid = store.write(albumId) { tmp ->
             try {
@@ -104,9 +110,7 @@ class ArtworkCache(private val context: Context) {
             }
         }
         if (fromAndroid != null) {
-            // Perhaps made before the cover was removed: the next sync asks once more.
-            val again = noPicture && source != null && store.seenState(albumId) != source.state + ASK_AGAIN
-            return seen(albumId, source, fromAndroid, if (again) ASK_AGAIN else "")
+            return seen(albumId, source, fromAndroid, again)
         }
         when {
             // Nothing better exists. Keep an old thumbnail, stamp it so it is not retried every sync.
@@ -114,7 +118,7 @@ class ArtworkCache(private val context: Context) {
             before != null -> store.drop(albumId)
             !transientError || source != null -> store.markNone(albumId)
         }
-        return seen(albumId, source, store.cachedPath(albumId))
+        return seen(albumId, source, store.cachedPath(albumId), if (transientError) again else "")
     }
 
     private fun seen(albumId: Long, source: Source?, path: String?, note: String = ""): String? {
@@ -193,7 +197,7 @@ class ArtworkCache(private val context: Context) {
             withTimeoutOrNull(COLD_TIMEOUT_MS) {
                 withContext(pool) {
                     ids.map { id -> async {
-                        extract(id, sources[id])?.let { found[id] = it }
+                        extract(id, sources[id]) { isActive }?.let { found[id] = it }
                         onProgress(done.incrementAndGet(), ids.size)
                     } }.awaitAll()
                 }
@@ -213,16 +217,17 @@ class ArtworkCache(private val context: Context) {
         /** Marks a state whose cover came from Android although the files have none. */
         private const val ASK_AGAIN = "?"
 
-        /** [songs]: path and id. [folderImages] keeps what was found per folder. */
+        /** [songs]: path and id; files that are not there come last. [folderImages] keeps what was found per folder. */
         fun source(songs: List<Pair<String, Long>>, folderImages: MutableMap<String, String>): Source {
             fun imageIn(dir: String) = folderImages.getOrPut(dir) {
                 ArtworkSources.folderArt("$dir/x")?.let { "${it.name}:${it.lastModified()}:${it.length()}" }.orEmpty()
             }
-            val files = songs.map { (path, _) -> File(path).let { "$path:${it.lastModified()}:${it.length()}" } }
+            val times = songs.associate { (path, _) -> path to File(path).lastModified() } // 0 = not there
+            val files = songs.map { (path, _) -> "$path:${times[path]}:${File(path).length()}" }
             // The folder above counts as well: an album without an image can take that one.
             val images = songs.map { it.first.substringBeforeLast('/', "") }.distinct().map { "${imageIn(it)}|${imageIn(it.substringBeforeLast('/', ""))}" }
             val hash = java.security.MessageDigest.getInstance("SHA-1").digest((files.sorted() + images.sorted()).joinToString("\n").toByteArray())
-            return Source(songs, hash.joinToString("") { "%02x".format(it) })
+            return Source(songs.sortedBy { times[it.first] == 0L }, hash.joinToString("") { "%02x".format(it) })
         }
 
         const val SIZE = ArtworkPolicy.THUMB_SIZE
