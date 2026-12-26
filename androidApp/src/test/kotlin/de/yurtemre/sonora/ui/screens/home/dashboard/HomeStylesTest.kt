@@ -17,14 +17,22 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.rememberNavBackStack
@@ -38,9 +46,14 @@ import de.yurtemre.sonora.playback.api.QueueItemUi
 import de.yurtemre.sonora.playback.api.QueueUiState
 import de.yurtemre.sonora.shared.home.WordMix
 import de.yurtemre.sonora.shared.model.AlbumGroup
+import de.yurtemre.sonora.shared.model.CardsLook
+import de.yurtemre.sonora.shared.model.HomeCard
+import de.yurtemre.sonora.shared.model.HomePartState
 import de.yurtemre.sonora.shared.model.HomeStyle
 import de.yurtemre.sonora.shared.model.NowPlayingStyle
 import de.yurtemre.sonora.shared.model.Song
+import de.yurtemre.sonora.shared.repo.api.FavoritesRepository
+import de.yurtemre.sonora.shared.repo.api.PlaylistRepository
 import de.yurtemre.sonora.shared.repo.api.StatsRepository
 import de.yurtemre.sonora.shared.settings.SettingsRepository
 import de.yurtemre.sonora.shared.stats.PlayEndReason
@@ -210,8 +223,14 @@ class HomeStylesTest {
 
     private fun text(id: Int, vararg args: Any) = app.getString(id, *args)
     private fun waitForText(text: String) = waitFor { compose.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty() }
+    /** Scrolling to something needs a clock that runs by itself. */
+    private fun scrolling(scroll: () -> Unit) {
+        compose.mainClock.autoAdvance = true
+        try { scroll() } finally { compose.mainClock.autoAdvance = false }
+    }
+
     private fun press(text: String) {
-        compose.onNodeWithText(text).performScrollTo()
+        scrolling { compose.onNodeWithText(text).performScrollTo() }
         settle()
         compose.onNodeWithText(text).performClick()
     }
@@ -227,6 +246,44 @@ class HomeStylesTest {
         settle()
         compose.onNodeWithText(text(R.string.home_choose_title)).assertDoesNotExist()
         waitForText("halfway through")
+    }
+
+    /** Whoever chose before the Cards came back is asked once more, and keeps what they have if they want to. */
+    @Test fun homeAsksAgainForANewStyleAndCanKeepTheOldOne() {
+        runBlocking { GlobalContext.get().get<DataStore<Preferences>>().edit { it[stringPreferencesKey("home_style")] = "day" } }
+        show(null)
+        waitForText(text(R.string.home_choose_title))
+        press(text(R.string.home_choose_keep, text(R.string.home_style_day)))
+        waitFor { !runBlocking { settings.settings.first().home.asks } }
+        settle()
+        compose.onNodeWithText(text(R.string.home_choose_title)).assertDoesNotExist()
+        assertEquals(HomeStyle.Day, runBlocking { settings.settings.first().home.style })
+    }
+
+    @Test fun theFirstCardGoesOnWhereTheAlbumWasLeftInEveryLook() {
+        show(HomeStyle.Cards)
+        for (look in CardsLook.entries) {
+            runBlocking { settings.setHomeCardsLook(look) }
+            waitForText("from 2:14")
+            settle()
+            compose.onNode(hasContentDescription(text(R.string.home_jump_play_cd, "Paper Harbour")) and hasClickAction()).performClick()
+            assertEquals("Slow Ferry", playback.calls.last().first?.title)
+        }
+        assertEquals(List(CardsLook.entries.size) { 134_000L }, playback.positions)
+    }
+
+    @Test fun aCardOpensWhatItShowsAndAHiddenOneIsGone() {
+        show(HomeStyle.Cards)
+        waitForText("from 2:14")
+        compose.onNodeWithText("Paper Harbour").performClick()
+        assertEquals(Album("Paper Harbour", "Ines Quill"), stack.last())
+        assertEquals(emptyList<PlayCall>(), playback.calls)
+        compose.runOnUiThread { stack.removeAt(stack.lastIndex) }
+        runBlocking { settings.setHomeCards(HomeCard.entries.map { HomePartState(it, it == HomeCard.Tiles) }) }
+        waitFor { compose.onAllNodes(hasText("from 2:14", substring = true)).fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithText(text(R.string.nav_tab_albums)).assertExists()
+        runBlocking { settings.setHomeCards(HomeCard.entries.map { HomePartState(it, false) }) }
+        waitForText(text(R.string.home_cards_all_off))
     }
 
     @Test fun aRecordIsPulledOutThenOpenedAndNeverStartsByItself() {
@@ -302,6 +359,13 @@ class HomeStylesTest {
     private fun shots(name: String, dark: Boolean = false, styles: () -> List<HomeStyle?>) {
         val folder = System.getenv("HOME_SHOTS")?.takeIf { it.isNotEmpty() }?.let(::File) ?: return
         folder.mkdirs()
+        runBlocking {
+            settings.setUserName("Mira")
+            val favorites = GlobalContext.get().get<FavoritesRepository>()
+            for (id in listOf(101L, 402L, 703L, 903L, 1101L)) favorites.toggleSong(id, songs.first { it.id == id }.filePath)
+            val playlists = GlobalContext.get().get<PlaylistRepository>()
+            for ((name, first) in listOf("Sunday kitchen" to 5, "Long drives" to 2, "Rain" to 9)) playlists.create(name, songs.drop(first * 9).take(14).map { it.id })
+        }
         show(styles().first(), dark)
         fun save(file: String) {
             repeat(6) { settle(); Thread.sleep(60) }
@@ -310,6 +374,16 @@ class HomeStylesTest {
         for (style in styles()) {
             runBlocking { style?.let { settings.setHomeStyle(it) } }
             save(style?.storageName ?: "choice")
+        }
+        // The cards are longer than the screen, so they are drawn again further down, and in their other looks.
+        if (name != "sideways") for (look in CardsLook.entries) {
+            runBlocking { settings.setHomeStyle(HomeStyle.Cards); settings.setHomeCardsLook(look) }
+            save("cards-${look.storageName}")
+            for ((page, row) in if (name == "tablet") listOf(2 to 4) else listOf(2 to 4, 3 to 8)) {
+                scrolling { compose.onAllNodes(hasScrollToIndexAction()).onFirst().performScrollToIndex(row) }
+                save("cards-${look.storageName}-$page")
+            }
+            scrolling { compose.onAllNodes(hasScrollToIndexAction()).onFirst().performScrollToIndex(0) }
         }
         for (style in styles().filterNotNull()) {
             runBlocking { settings.setHomeStyle(style) }

@@ -1,10 +1,14 @@
 package de.yurtemre.sonora.ui.screens.home.dashboard.shelf
 
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import com.materialkolor.hct.Hct
+import de.yurtemre.sonora.shared.model.HomePrefs
 import de.yurtemre.sonora.ui.theme.ContrastMath
 import de.yurtemre.sonora.ui.theme.ThemeContrast
 import kotlin.math.abs
@@ -40,6 +44,15 @@ internal fun themeSpineColors(index: Int, scheme: ColorScheme): SpineColors = wi
 }
 
 internal const val THEME_SPINES = 5
+
+/** The colours for something with the cover colour [seed], or those of the theme when it has none or the user wants them. */
+@Composable
+internal fun colorsOf(seed: Int?, index: Int, prefs: HomePrefs): SpineColors {
+    val scheme = MaterialTheme.colorScheme
+    return remember(seed, index, prefs.spineCoverColours, scheme) {
+        if (prefs.spineCoverColours && seed != null) spineColors(Color(seed), scheme) else themeSpineColors(index, scheme)
+    }
+}
 
 private fun legible(fill: Color, ink: Color): SpineColors =
     SpineColors(fill, if (ContrastMath.ratio(fill, ink) >= ThemeContrast.MIN_TEXT) ink else ThemeContrast.onColorFor(fill))

@@ -220,4 +220,23 @@ class HomeLogicTest {
         assertEquals(stock, Jukebox.parse(Jukebox.serialize(stock)))
         assertTrue(Jukebox.parse(null).all { it == null })
     }
+
+    // ---- cards ----
+
+    private fun rows(cards: String, room: Int) = Cards.rows(cards.toList(), room) { when (it) { 'S' -> 1; 'L' -> 2; else -> Cards.WHOLE_ROW } }.map { it.joinToString("") }
+
+    @Test fun cardsShareARowWhereTheyFitAndKeepTheirOrder() {
+        assertEquals(listOf("SS", "L", "S", "L", "W", "S"), rows("SSLSLWS", 2))
+        assertEquals(listOf("SSL", "SL", "W", "S"), rows("SSLSLWS", 4))
+        assertEquals(listOf("S", "S"), rows("SS", 1))
+        assertEquals(emptyList(), rows("", 2))
+    }
+
+    @Test fun theOrderOfTheDayKeepsTheFirstCardAndEveryOther() {
+        val cards = ('a'..'l').toList()
+        val orders = (1L..20L).map { Cards.orderOfTheDay(cards, it) { c -> "$c" } }
+        orders.forEach { assertEquals('a', it.first()); assertEquals(cards.toSet(), it.toSet()); assertEquals(cards.size, it.size) }
+        assertTrue(orders.toSet().size > 15)
+        assertEquals(orders[4], Cards.orderOfTheDay(cards, 5) { "$it" })
+    }
 }

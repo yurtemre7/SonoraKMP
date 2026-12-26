@@ -40,7 +40,8 @@ components. See [docs/DESIGN.md](docs/DESIGN.md).
   matching with verified exact-file fingerprinting and audio-analysis checks, built-in A/B audio preview with scrubber,
   explicit copy selection, and 30-day *Recently deleted* trash)
 - A weekly mix that refreshes every week from what you play, with a countdown, a "why this?" reason and one-tap save as a playlist
-- A Home screen in four styles to choose from and make your own: *Shelf* (your albums as record spines), *Page* (sentences
+- A Home screen in five styles to choose from and make your own: *Cards* (what you left off, your week, your mixes and more,
+  mixed, classic or compact), *Shelf* (your albums as record spines), *Page* (sentences
   about your music with words you can change), *Day* (what you played today and what fits now) and *Jukebox* (press B, then 2)
 - Edit tags for one song or a batch, with optional cover embedding from a local image; look up an album online
   (MusicBrainz) and optionally embed its Cover Art Archive cover or save it as `folder.jpg` (opt-in, nothing is written

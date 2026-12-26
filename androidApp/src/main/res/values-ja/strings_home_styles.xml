@@ -138,4 +138,26 @@
     <plurals name="home_page_play_songs">
         <item quantity="other">%1$d曲を再生</item>
     </plurals>
+    <!-- Home as cards; home_cards_top_artist: %1$s is an artist, home_cards_listened: %1$s is a length of time. -->
+    <string name="home_style_cards">カード</string>
+    <string name="home_style_cards_desc">聴きかけのアルバム、この7日間、ミックス、お気に入りがカードになります。大きくカラフルに、クラシックに、コンパクトに。</string>
+    <string name="home_choose_keep">「%1$s」のままにする</string>
+    <string name="home_cards_glance">ひと目で</string>
+    <string name="home_cards_listened">約%1$sの音楽</string>
+    <string name="home_cards_top_artist">いちばん聴いたのは%1$s</string>
+    <string name="home_cards_favorite">いちばんのお気に入り</string>
+    <string name="home_cards_today">今日の1枚</string>
+    <string name="home_cards_one_left">まだ聴いていない曲</string>
+    <string name="home_cards_one_left_on">「%1$s」で残っているのはこの1曲だけです</string>
+    <string name="home_cards_all_off">すべてのカードがオフです。鉛筆アイコンから戻せます。</string>
+    <string name="home_cards_look">カード</string>
+    <string name="home_cards_look_mixed">ミックス</string>
+    <string name="home_cards_look_classic">クラシック</string>
+    <string name="home_cards_look_compact">コンパクト</string>
+    <string name="home_cards_daily">毎日並び順を変える</string>
+    <string name="home_cards_daily_subtitle">最初のカードはそのまま、ほかのカードの順番が変わります</string>
+    <string name="home_parts_cards">ホームに表示するもの</string>
+    <string name="home_parts_cards_note">表示するものがないカードは出ません。</string>
+    <string name="home_search_cta">曲を検索</string>
+    <string name="home_see_all">すべて見る</string>
 </resources>

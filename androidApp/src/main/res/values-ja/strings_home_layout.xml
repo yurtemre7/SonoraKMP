@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="home_layout_title">ホーム画面</string>
-    <string name="home_layout_row_subtitle">4つのスタイルから選んで、好みに合わせて変更できます</string>
+    <string name="home_layout_row_subtitle">スタイルを選んで、好みに合わせて変更できます</string>
     <string name="home_layout_drag_handle">ドラッグして並べ替え</string>
     <string name="home_layout_move_up">上へ移動</string>
     <string name="home_layout_move_down">下へ移動</string>

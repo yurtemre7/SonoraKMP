@@ -2,6 +2,12 @@
 
 All notable changes to SonoraKMP. Generated from Conventional Commits.
 
+## Unreleased
+
+### Features
+
+- **home:** The Home with cards is back as a fifth style, *Cards*, with your old order and what you had hidden. It is new too: *Mixed* gives every card its own shape and color, *Classic* looks as before, *Compact* fits the most on a screen. New cards show where you left off, your last seven days, today's record, new albums, what you played a year ago, a song you never played and your playlists; *New order every day* changes their places. Home asks once more which style you like, and you can keep the one you have
+
 ## 1.32.0 - 2026-12-25
 
 ### Features
