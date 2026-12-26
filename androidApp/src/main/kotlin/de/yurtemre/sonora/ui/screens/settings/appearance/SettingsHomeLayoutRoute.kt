@@ -52,6 +52,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.yurtemre.sonora.R
 import de.yurtemre.sonora.shared.library.Placeholders
+import de.yurtemre.sonora.shared.model.CardsLook
+import de.yurtemre.sonora.shared.model.HomeCard
 import de.yurtemre.sonora.shared.model.HomePart
 import de.yurtemre.sonora.shared.model.HomePartState
 import de.yurtemre.sonora.shared.model.HomeParts
@@ -100,11 +102,15 @@ fun SettingsHomeLayoutRoute(onBack: () -> Unit) {
     var renaming by rememberSaveable { mutableStateOf(false) }
 
     fun save(parts: List<HomePartState<HomePart>>) = scope.launch {
-        // Which of the two it is follows from the parts themselves.
-        if (parts.firstOrNull()?.part is HomeShelf) repo.setHomeShelves(parts.map { HomePartState(it.part as HomeShelf, it.visible) })
-        else repo.setHomeSentences(parts.map { HomePartState(it.part as HomeSentence, it.visible) })
+        // Which of them it is follows from the parts themselves.
+        when (parts.firstOrNull()?.part) {
+            is HomeCard -> repo.setHomeCards(parts.map { HomePartState(it.part as HomeCard, it.visible) })
+            is HomeShelf -> repo.setHomeShelves(parts.map { HomePartState(it.part as HomeShelf, it.visible) })
+            is HomeSentence -> repo.setHomeSentences(parts.map { HomePartState(it.part as HomeSentence, it.visible) })
+        }
     }
     val stored: List<HomePartState<HomePart>> = when (style) {
+        HomeStyle.Cards -> prefs.cards.map { HomePartState(it.part, it.visible) }
         HomeStyle.Shelf -> prefs.shelves.map { HomePartState(it.part, it.visible) }
         HomeStyle.Page -> prefs.sentences.map { HomePartState(it.part, it.visible) }
         // These two are one thing each, there is nothing to put in order.
@@ -139,6 +145,23 @@ fun SettingsHomeLayoutRoute(onBack: () -> Unit) {
     SettingsScaffold(stringResource(R.string.home_layout_title), onBack, listState = listState) {
         item(key = "styles") { StylePicker(style, prefs, userName) { scope.launch { repo.setHomeStyle(it) } } }
         when (style) {
+            HomeStyle.Cards -> settingsGroup("look", { stringResource(R.string.home_look_header) }) {
+                row("name") { SettingsRow(stringResource(R.string.settings_name), subtitle = userName, onClick = { renaming = true }) }
+                row("cards_look") {
+                    SegmentedRow(
+                        stringResource(R.string.home_cards_look), CardsLook.entries, prefs.cardsLook, { stringResource(it.labelRes) },
+                        { scope.launch { repo.setHomeCardsLook(it) } },
+                    )
+                }
+                // The other two looks are quiet: they have no colours of their own.
+                if (prefs.cardsLook == CardsLook.Mixed) covers()
+                row("cards_daily") {
+                    SwitchRow(
+                        stringResource(R.string.home_cards_daily), prefs.cardsDaily, { scope.launch { repo.setHomeCardsDaily(it) } },
+                        subtitle = stringResource(R.string.home_cards_daily_subtitle),
+                    )
+                }
+            }
             HomeStyle.Shelf -> settingsGroup("look", { stringResource(R.string.home_look_header) }, { stringResource(R.string.home_look_records_note) }) {
                 row("shelf_name") {
                     SettingsRow(
@@ -208,8 +231,12 @@ fun SettingsHomeLayoutRoute(onBack: () -> Unit) {
             }
         }
         if (parts.isEmpty()) return@SettingsScaffold
-        val shelf = style == HomeStyle.Shelf
-        settingsHeader("parts") { stringResource(if (shelf) R.string.home_parts_shelves else R.string.home_parts_sentences) }
+        val (title, note) = when (style) {
+            HomeStyle.Cards -> R.string.home_parts_cards to R.string.home_parts_cards_note
+            HomeStyle.Shelf -> R.string.home_parts_shelves to R.string.home_parts_shelves_note
+            else -> R.string.home_parts_sentences to R.string.home_parts_sentences_note
+        }
+        settingsHeader("parts") { stringResource(title) }
         itemsIndexed(parts, key = { _, it -> it.part.key }) { index, state ->
             PartRow(
                 state, reorder,
@@ -219,11 +246,14 @@ fun SettingsHomeLayoutRoute(onBack: () -> Unit) {
             )
         }
         item(key = "parts_note") {
-            SettingsNote(stringResource(if (shelf) R.string.home_parts_shelves_note else R.string.home_parts_sentences_note), Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+            SettingsNote(stringResource(note), Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
         }
         item(key = "reset") {
             TextButton(
-                onClick = { change(if (shelf) HomeParts.default(HomeShelf.entries) else HomeParts.default(HomeSentence.entries)) },
+                onClick = {
+                    val all: List<HomePart> = when (style) { HomeStyle.Cards -> HomeCard.entries; HomeStyle.Shelf -> HomeShelf.entries; else -> HomeSentence.entries }
+                    change(HomeParts.default(all))
+                },
                 modifier = Modifier.padding(horizontal = 8.dp),
             ) { Text(stringResource(R.string.home_layout_reset)) }
         }
@@ -302,6 +332,7 @@ private fun LazyItemScope.PartRow(
 
 internal val HomePart.labelRes: Int get() = when (this) {
     is HomeShelf -> shelfLabel
+    is HomeCard -> cardLabel
     HomeSentence.LeftOff -> R.string.home_part_left_off
     HomeSentence.Words -> R.string.home_part_words
     HomeSentence.UsedToLove -> R.string.home_part_used_to_love
@@ -312,6 +343,31 @@ internal val HomePart.labelRes: Int get() = when (this) {
     HomeSentence.YearAgo -> R.string.home_page_year_ago_day
     HomeSentence.Lists -> R.string.home_part_lists
     else -> R.string.home_part_library
+}
+
+private val HomeCard.cardLabel: Int get() = when (this) {
+    HomeCard.LeftOff -> R.string.home_part_left_off
+    HomeCard.JumpBack -> R.string.home_jump_back_in
+    HomeCard.Glance -> R.string.home_cards_glance
+    HomeCard.Week -> R.string.home_part_week
+    HomeCard.Favorite -> R.string.home_cards_favorite
+    HomeCard.Tiles -> R.string.home_part_library
+    HomeCard.Today -> R.string.home_cards_today
+    HomeCard.Favorites -> R.string.home_action_favorites
+    HomeCard.Recommended -> R.string.home_recommended
+    HomeCard.TimeMix -> R.string.home_part_this_hour
+    HomeCard.Weekly -> R.string.weekly_mix_title
+    HomeCard.NewHere -> R.string.home_shelf_new_here
+    HomeCard.YearAgo -> R.string.home_page_year_ago_day
+    HomeCard.OneLeft -> R.string.home_part_one_left
+    HomeCard.Playlists -> R.string.home_shelf_all_playlists
+    HomeCard.DustOff -> R.string.home_dust_off
+}
+
+private val CardsLook.labelRes: Int get() = when (this) {
+    CardsLook.Mixed -> R.string.home_cards_look_mixed
+    CardsLook.Classic -> R.string.home_cards_look_classic
+    CardsLook.Compact -> R.string.home_cards_look_compact
 }
 
 private val SpineWidth.labelRes: Int get() = when (this) {

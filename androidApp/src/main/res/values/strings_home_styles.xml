@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- The two home screens (Shelf and Page) and the page that changes them. -->
+    <!-- The home screens and the page that changes them. -->
     <string name="home_change">Change Home</string>
     <string name="home_style_shelf">Shelf</string>
     <string name="home_style_shelf_desc">Your albums stand side by side like records. Pull one out to play it.</string>
@@ -12,7 +12,7 @@
     <string name="home_style_jukebox_desc">Albums and lists behind big buttons, each with a code. Press B, then 2, and B2 plays.</string>
     <string name="home_choose_title">How should Home look?</string>
     <string name="home_choose_note">The pencil on Home switches the style and changes what is on it, any time.</string>
-    <!-- %1$s is the name of a style: Shelf or Page. -->
+    <!-- %1$s is the name of a style, such as Shelf or Page. -->
     <string name="home_choose_use">Use %1$s</string>
     <string name="home_choose_later">Decide later</string>
     <string name="home_open_library">Open library</string>
@@ -159,4 +159,26 @@
         <item quantity="one">Play %1$d song</item>
         <item quantity="other">Play %1$d songs</item>
     </plurals>
+    <!-- Home as cards; home_cards_top_artist: %1$s is an artist, home_cards_listened: %1$s is a length of time. -->
+    <string name="home_style_cards">Cards</string>
+    <string name="home_style_cards_desc">Where you left off, your week, your mixes and favorites, each on a card. Big and colorful, classic or compact.</string>
+    <string name="home_choose_keep">Keep %1$s</string>
+    <string name="home_cards_glance">At a glance</string>
+    <string name="home_cards_listened">About %1$s of music</string>
+    <string name="home_cards_top_artist">Mostly %1$s</string>
+    <string name="home_cards_favorite">Your favorite</string>
+    <string name="home_cards_today">Today’s record</string>
+    <string name="home_cards_one_left">Never played</string>
+    <string name="home_cards_one_left_on">The only one left on %1$s</string>
+    <string name="home_cards_all_off">Every card is switched off. The pencil brings them back.</string>
+    <string name="home_cards_look">Cards</string>
+    <string name="home_cards_look_mixed">Mixed</string>
+    <string name="home_cards_look_classic">Classic</string>
+    <string name="home_cards_look_compact">Compact</string>
+    <string name="home_cards_daily">New order every day</string>
+    <string name="home_cards_daily_subtitle">The first card stays on top, the others change places</string>
+    <string name="home_parts_cards">What is on Home</string>
+    <string name="home_parts_cards_note">A card is left out while there is nothing to put on it.</string>
+    <string name="home_search_cta">Search your songs</string>
+    <string name="home_see_all">See all</string>
 </resources>

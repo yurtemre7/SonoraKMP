@@ -67,6 +67,8 @@ fun PulseButton(
     isCompleted: Boolean = false,
     container: Color = MaterialTheme.colorScheme.primary,
     content: Color = MaterialTheme.colorScheme.onPrimary,
+    /** Says what would play, instead of only "Play". */
+    playLabel: String? = null,
 ) {
     val s = size.coerceIn(48.dp, 88.dp)
     val morph = remember { Morph(MaterialShapes.Circle, MaterialShapes.Cookie9Sided) }
@@ -81,7 +83,7 @@ fun PulseButton(
     val fast = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
     LaunchedEffect(target, reduce) { if (reduce) progress.snapTo(base) else progress.animateTo(target, fast) }
     LaunchedEffect(pressed, reduce) { if (!reduce) scale.animateTo(if (pressed) 0.9f else 1f, fast) }
-    val label = stringResource(
+    val label = playLabel.takeUnless { isPlaying || isCompleted } ?: stringResource(
         when {
             isPlaying -> R.string.miniplayer_pause
             isCompleted -> R.string.miniplayer_replay

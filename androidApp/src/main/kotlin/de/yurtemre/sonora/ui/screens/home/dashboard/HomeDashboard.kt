@@ -62,6 +62,7 @@ import de.yurtemre.sonora.ui.navigation.Settings
 import de.yurtemre.sonora.ui.navigation.SettingsHomeLayout
 import de.yurtemre.sonora.ui.screens.home.HomeSearchRequest
 import de.yurtemre.sonora.ui.screens.home.NameEditDialog
+import de.yurtemre.sonora.ui.screens.home.dashboard.cards.CardsHome
 import de.yurtemre.sonora.ui.screens.home.dashboard.day.DayHome
 import de.yurtemre.sonora.ui.screens.home.dashboard.jukebox.JukeboxHome
 import de.yurtemre.sonora.ui.screens.home.dashboard.page.PageHome
@@ -183,7 +184,7 @@ fun HomeDashboard(
                 }
             }
         }
-        if (h != null && h.songCount > 0 && p != null && p.style == null) {
+        if (h != null && h.songCount > 0 && p != null && p.asks) {
             HomeStyleChooser(h, words, weekly, userName, p) { scope.launch { settings.setHomeStyle(it) } }
         }
         // Outside the nested-scroll box above so scrolling the results never triggers the swipe up or pull down shortcuts.
@@ -210,6 +211,7 @@ internal fun HomeInStyle(
     style: HomeStyle, home: HomeUi, words: WordMix.Result?, weekly: List<Song>, userName: String, prefs: HomePrefs,
     now: NowLoaded, actions: HomeActions,
 ) = when (style) {
+    HomeStyle.Cards -> CardsHome(home, weekly, userName, prefs, now, actions)
     HomeStyle.Shelf -> ShelfHome(home, weekly, prefs, now, actions)
     HomeStyle.Page -> PageHome(home, words, weekly, userName, prefs, now, actions)
     HomeStyle.Day -> DayHome(home, prefs, now, actions)

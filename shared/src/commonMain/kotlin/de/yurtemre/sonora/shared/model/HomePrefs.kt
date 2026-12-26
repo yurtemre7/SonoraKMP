@@ -5,6 +5,8 @@ import de.yurtemre.sonora.shared.home.WordMix
 
 /** The home screens to choose from (`home_style`), in the order they are offered. */
 enum class HomeStyle(override val storageName: String) : StorageEnum {
+    /** Cards of every size: where an album was left, mixes, the week, favourites. The Home of 1.31 and before, grown up. */
+    Cards("cards"),
     /** Albums as record spines side by side; the one pulled out opens below. */
     Shelf("shelf"),
     /** A few printed sentences about the library; some of their words can be changed. */
@@ -13,6 +15,15 @@ enum class HomeStyle(override val storageName: String) : StorageEnum {
     Day("day"),
     /** Ten or twenty albums and playlists, each with a code to press. */
     Jukebox("jukebox"),
+    ;
+
+    companion object {
+        /**
+         * Counts up when there is something new to choose from; Home then asks once more, also those who chose before.
+         * 1 = the four styles of 1.32.0, 2 = [Cards] came back.
+         */
+        const val OFFER = 2
+    }
 }
 
 /** A part of a home screen that can be moved and hidden; [key] is what is stored. */
@@ -28,6 +39,28 @@ enum class HomeShelf(override val key: String) : HomePart {
 enum class HomeSentence(override val key: String) : HomePart {
     LeftOff("left_off"), Words("words"), UsedToLove("used_to_love"), OneLeft("one_left"), ThisHour("this_hour"),
     Weekly("weekly"), Week("week"), YearAgo("year_ago"), Lists("lists"), Library("library"),
+}
+
+/**
+ * The cards of [HomeStyle.Cards], in their default order. The first Home (`home_layout`) had nine of them under the same
+ * keys, so an arrangement made there still counts.
+ */
+enum class HomeCard(override val key: String) : HomePart {
+    LeftOff("left_off"), JumpBack("jump_back"), Glance("glance"), Week("week"), Favorite("favorite"), Tiles("tiles"),
+    Today("today"), Favorites("favorites"), Recommended("recommended"), TimeMix("time_mix"), Weekly("weekly"),
+    NewHere("new_here"), YearAgo("year_ago"), OneLeft("one_left"), Playlists("playlists"), DustOff("dust_off"),
+}
+
+/** How the cards are drawn (`home_cards_look`). */
+enum class CardsLook(override val storageName: String) : StorageEnum {
+    /** Every card has its own size, shape and colour. */
+    Mixed("mixed"),
+    /** Quiet cards one below the other, as on the first Home. */
+    Classic("classic"),
+    /** One line for each card, most on a screen. */
+    Compact("compact");
+
+    companion object { fun fromStorage(value: String?): CardsLook = enumFromStorage(value, Mixed) }
 }
 
 /** One row of a home screen's arrangement: a [part] and whether it is shown. */
@@ -100,6 +133,12 @@ data class AlbumRef(val name: String, val artist: String) {
 data class HomePrefs(
     /** Null until the user chose one; Home then offers the choice and shows [HomeStyle.Shelf] behind it. */
     val style: HomeStyle? = null,
+    /** The [HomeStyle.OFFER] the user has answered; 0 = none that was noted. */
+    val answeredOffer: Int = 0,
+    val cards: List<HomePartState<HomeCard>> = HomeParts.default(HomeCard.entries),
+    val cardsLook: CardsLook = CardsLook.Mixed,
+    /** The cards below the first one change places every day. */
+    val cardsDaily: Boolean = false,
     val shelves: List<HomePartState<HomeShelf>> = HomeParts.default(HomeShelf.entries),
     val sentences: List<HomePartState<HomeSentence>> = HomeParts.default(HomeSentence.entries),
     /** The shelf's own name; empty = the localized default. */
@@ -124,4 +163,7 @@ data class HomePrefs(
     val jukeboxKeys: Boolean = true,
     /** The jukebox's own name; empty = the localized default. */
     val jukeboxName: String = "",
-)
+) {
+    /** Home asks which style to use. */
+    val asks: Boolean get() = style == null || answeredOffer < HomeStyle.OFFER
+}

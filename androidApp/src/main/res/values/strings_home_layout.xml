@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="home_layout_title">Home screen</string>
-    <string name="home_layout_row_subtitle">Pick one of four styles and make it yours</string>
+    <string name="home_layout_row_subtitle">Pick a style and make it yours</string>
     <string name="home_layout_drag_handle">Drag to reorder</string>
     <string name="home_layout_move_up">Move up</string>
     <string name="home_layout_move_down">Move down</string>
