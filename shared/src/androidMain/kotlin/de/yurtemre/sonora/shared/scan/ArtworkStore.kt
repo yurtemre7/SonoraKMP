@@ -49,6 +49,14 @@ class ArtworkStore(val dir: File, private val version: String = ArtworkCache.MAR
         else -> !isCurrent(albumId)
     }
 
+    private fun stateFile(albumId: Long) = File(dir, "art_album_$albumId.src")
+
+    /** What [rememberState] stored at the last look; null = never, or by an older version. */
+    fun seenState(albumId: Long): String? = runCatching { stateFile(albumId).takeIf { it.isFile }?.readText() }.getOrNull()
+    fun rememberState(albumId: Long, state: String) {
+        runCatching { dir.mkdirs(); stateFile(albumId).writeText(state) }
+    }
+
     /** When the album was last looked at: its thumbnail stored or confirmed, or marked as having none. 0 = never. */
     fun lookedAtMs(albumId: Long): Long = maxOf(versionFile(albumId).lastModified(), noneMarker(albumId).lastModified())
 

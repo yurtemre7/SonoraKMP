@@ -72,19 +72,26 @@ data class LibraryFilter(
         /** The path-only rules (excluded folder or `.nomedia` tree), normalizing [path] once for both. */
         fun dropsPath(path: String): Boolean {
             val p = normalize(path)
-            return inExcludedFolderNormalized(p) || hiddenByNomediaNormalized(p)
+            return isPutAside(p) || inExcludedFolderNormalized(p) || hiddenByNomediaNormalized(p)
         }
 
         /** Folder, length and `.nomedia` rules for one file, normalizing [path] once. */
         fun accepts(path: String, durationMs: Long): Boolean {
             val p = normalize(path)
-            return !inExcludedFolderNormalized(p) && !tooShort(durationMs) && !hiddenByNomediaNormalized(p)
+            return !isPutAside(p) && !inExcludedFolderNormalized(p) && !tooShort(durationMs) && !hiddenByNomediaNormalized(p)
         }
     }
 
     companion object {
         /** No rule at all (the `.nomedia` switch is off too). */
         val None = LibraryFilter(honourNomedia = false)
+
+        /**
+         * Android's own names for files that are no music right now, whatever the rules say: moved to the trash by another
+         * app (`.trashed-<time>-Song.opus`, in the same folder) or still being written (`.pending-<time>-Song.opus`).
+         */
+        private fun isPutAside(normalizedPath: String): Boolean =
+            normalizedPath.substringAfterLast('/').let { it.startsWith(".trashed-") || it.startsWith(".pending-") }
 
         /**
          * One spelling per file: backslashes to slashes, no trailing slash, lower case, and the storage aliases

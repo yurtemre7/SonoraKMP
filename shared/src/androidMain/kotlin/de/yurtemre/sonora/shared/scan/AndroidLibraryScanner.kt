@@ -124,7 +124,7 @@ class AndroidLibraryScanner(
         // behind until MediaStore prunes them lazily, a few at a time. Trusting those rows kept deleted songs in the
         // library across rescans, shrinking slowly and never reaching zero. Only files that still exist count.
         // Neither is what it says about them: after a change by another app it can lag behind, so size and time are
-        // compared with the file, and a file that differs is read here (see [mergeUnindexed]). One stat per file.
+        // compared with the file, and a file that differs is read here (see [refresh]).
         val outdated = HashSet<String>()
         val existing = mediaStore.query(root)?.filter { row ->
             val file = File(row.filePath)
@@ -143,8 +143,10 @@ class AndroidLibraryScanner(
         }
 
         if (!rows.isNullOrEmpty()) {
-            val indexed = refresh(fromMediaStore(rows, cached), root, outdated, cached, filter, scanActive) ?: return null
-            return if (root == null) indexed else mergeUnindexed(indexed, root, treeUri, cached, filter, scanActive)
+            val indexed = refresh(readBlank(fromMediaStore(rows, cached), outdated, cached), root, outdated, cached, filter, scanActive) ?: return null
+            // The walk must not read again what the index has and a rule leaves out.
+            val known = existing.mapTo(HashSet()) { DirectoryScanner.pathKey(it.filePath) }
+            return if (root == null) indexed else mergeUnindexed(indexed, known, root, treeUri, cached, filter, scanActive)
         }
 
         if (root == null) {
@@ -168,7 +170,7 @@ class AndroidLibraryScanner(
     }
 
     private fun canReadMusic(): Boolean {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && Environment.isExternalStorageManager()) return true
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && runCatching { Environment.isExternalStorageManager() }.getOrDefault(false)) return true
         val permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE
         return context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
     }
@@ -178,6 +180,26 @@ class AndroidLibraryScanner(
         val newest = HashMap<String, Long>(rows.size * 2)
         rows.forEach { r -> newest.merge(DirectoryScanner.pathKey(r.filePath), r.id, ::maxOf) }
         return if (newest.size == rows.size) rows else rows.filter { newest[DirectoryScanner.pathKey(it.filePath)] == it.id }
+    }
+
+    /** Files of [readBlank] that were read since the app started: one without tags would come up in every scan. */
+    private val blankRead = HashSet<String>()
+
+    /** Songs Android's index has no artist or no length for, though its size and time are right: it could not read them. */
+    private suspend fun readBlank(indexed: ScanResult, outdated: Set<String>, cached: List<Song>): ScanResult {
+        val known = cached.filter { it.artist.isNotEmpty() && it.durationMs > 0 }.mapTo(HashSet()) { it.filePath }
+        return indexed.copy(songs = indexed.songs.map { s ->
+            if (s.artist.isNotEmpty() && s.durationMs > 0 || s.filePath in outdated || s.filePath in known || !blankRead.add(s.filePath)) return@map s
+            currentCoroutineContext().ensureActive()
+            val tags = runCatching { TagReader.read(File(s.filePath), withPicture = false) }.getOrNull() ?: return@map s
+            val duration = if (s.durationMs > 0) s.durationMs else tags.durationMs ?: 0L
+            val artist = (tags.artist ?: tags.albumArtist)?.trim().orEmpty()
+            if (s.artist.isNotEmpty() || artist.isEmpty()) s.copy(durationMs = duration)
+            else s.copy(
+                title = tags.title ?: s.title, artist = artist, album = tags.album ?: s.album, albumArtist = tags.albumArtist?.trim()?.ifEmpty { null },
+                trackNumber = tags.trackNumber ?: s.trackNumber, discNumber = tags.discNumber ?: s.discNumber, year = tags.year ?: s.year, durationMs = duration,
+            )
+        })
     }
 
     /**
@@ -210,8 +232,7 @@ class AndroidLibraryScanner(
      * shows every song. Files MediaStore knows are skipped (not parsed). If the walk fails, the MediaStore result
      * stands unchanged.
      */
-    private fun mergeUnindexed(indexed: ScanResult, root: String, treeUri: Uri?, cached: List<Song>, filter: LibraryFilter, isActive: () -> Boolean): ScanResult {
-        val known = indexed.songs.mapTo(HashSet()) { DirectoryScanner.pathKey(it.filePath) }
+    private fun mergeUnindexed(indexed: ScanResult, known: Set<String>, root: String, treeUri: Uri?, cached: List<Song>, filter: LibraryFilter, isActive: () -> Boolean): ScanResult {
         val minNextId = maxOf(indexed.songs.maxOfOrNull { it.id } ?: 0L, cached.maxOfOrNull { it.id } ?: 0L) + 1
         val dir = runCatching {
             val shared = sharedTreeFiles(treeUri, filter)
@@ -314,7 +335,11 @@ class AndroidLibraryScanner(
             var inTime = true
             val albumSongs = songs.filter { (it.albumId ?: 0) > 0 }.groupBy { it.albumId!! }
             if (albumSongs.isNotEmpty()) {
-                val sources = albumSongs.mapValues { (_, s) -> (s.firstOrNull { File(it.filePath).exists() } ?: s.first()).let { ArtworkCache.Source(it.filePath, it.id) } }
+                val folderImages = HashMap<String, String>() // one look per folder, however many albums it holds
+                val sources = albumSongs.mapValues { (_, s) ->
+                    ensureActive()
+                    (s.firstOrNull { File(it.filePath).exists() } ?: s.first()).let { ArtworkCache.source(it.filePath, it.id, folderImages) }
+                }
                 // Albums with a cached cover already carry it from the scan; only the rest need an extraction.
                 // An album whose storage is not there (SD card out) waits: looked at now, it would be marked as having no cover.
                 val todo = albumSongs.keys.filter { artworkCache.needsExtraction(it, sources.getValue(it)) && File(sources.getValue(it).filePath).exists() }

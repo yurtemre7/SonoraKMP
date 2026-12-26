@@ -7,6 +7,8 @@ All notable changes to SonoraKMP. Generated from Conventional Commits.
 ### Fixes
 
 - **library:** *Sync now* is reliable: it goes on when you leave the page, notices songs another app edited even when Android has not yet, finds covers that were added or changed later, and applies a setting you change while it runs
+- **library:** Songs you delete in another app, such as Files by Google, no longer come back while they are in Android's trash, and unfinished downloads no longer show up
+- **library:** Songs Android could not read get their title, artist and length from the file, and *Recently added* keeps its order when Android rebuilds its index
 - **library:** A file whose name only changed in upper or lower case no longer shows up twice, and keeps its plays, favorite and playlists
 - **library:** A new cover no longer makes SonoraKMP measure a song's loudness and tempo again
 

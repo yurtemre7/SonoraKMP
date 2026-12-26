@@ -123,4 +123,39 @@ class LibraryScanTest {
         assertNotEquals(red.path, cover(file))
         assertNotEquals(red.path, de.yurtemre.sonora.shared.scan.ArtworkCache(app).cachedPath(5))
     }
+
+    @Test fun whatAndroidPutAsideIsNoSong() {
+        indexed(1, mp3("a.mp3", "One"), "One")
+        mp3(".trashed-1790000000-b.mp3", "Deleted in another app")
+        mp3(".pending-1790000000-c.mp3", "Still downloading")
+        mp3("d.mp3", "Not in the index")
+        assertEquals(setOf("One", "Not in the index"), scan()!!.songs.map { it.title }.toSet())
+    }
+
+    @Test fun aSongAndroidCouldNotReadIsReadBySonora() {
+        val file = mp3("a.mp3", "Real title")
+        val row = FakeMediaStore.Row(1, file.path, file.lastModified() / 1000, file.length(), mapOf(
+            MediaStore.Audio.Media.TITLE to "a", MediaStore.Audio.Media.ARTIST to "<unknown>", MediaStore.Audio.Media.ALBUM to tmp.root.name,
+            MediaStore.Audio.Media.DURATION to 0L, MediaStore.Audio.Media.ALBUM_ID to 5L, MediaStore.Audio.Media.TRACK to 0,
+            MediaStore.Audio.Media.YEAR to 0, MediaStore.Audio.Media.DATE_ADDED to 1L,
+        ))
+        index.rows += row
+        val song = scan()!!.songs.single()
+        assertEquals("Real title" to "Artist", song.title to song.artist)
+        assertEquals(true, song.durationMs > 0)
+    }
+
+    /** A file the index no longer lists has the index's whole seconds in the library and its exact time on the storage. */
+    @Test fun aFileIsNotReadAgainForPartsOfASecond() {
+        val file = mp3("a.mp3", "In the file").apply { setLastModified(1_700_000_000_123) }
+        val known = Song(1, "In the library", "x", "y", 1, file.path, format = "mp3", lastModifiedMs = 1_700_000_000_000, fileSize = file.length())
+        assertEquals("In the library", scan(listOf(known))!!.songs.single().title)
+    }
+
+    @Test fun aCoverWithAnOldFileTimeIsFoundToo() {
+        val file = mp3("a.mp3", "One")
+        assertNull(cover(file))
+        File(tmp.root, "cover.jpg").apply { writeBytes(picture(android.graphics.Color.RED)); setLastModified(1_500_000_000_000) }
+        assertNotNull(cover(file))
+    }
 }

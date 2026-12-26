@@ -111,6 +111,7 @@ class DirectoryScanner(
         }
 
         val byPath = existing.associateBy { it.filePath }
+        val byKey = existing.associateBy { pathKey(it.filePath) }
         var nextId = maxOf(minNextId, (existing.maxOfOrNull { it.id } ?: 0L) + 1)
         // One slot per kept file, in listing order: unchanged songs fill theirs here, parse jobs fill theirs
         // after the parallel pass, so ids and output order match a sequential scan exactly.
@@ -123,10 +124,10 @@ class DirectoryScanner(
             if (skipPaths.isNotEmpty() && pathKey(path) in skipPaths) continue
             if (check.dropsPath(path)) continue
             val (mtime, size) = listing.stats[path] ?: (0L to 0L)
-            val cached = byPath[path]
+            val cached = byPath[path] ?: byKey[pathKey(path)]?.copy(filePath = path)
             // "Added" = first time this path was seen (persisted on the song row); first scan / legacy rows use mtime.
             val added = cached?.dateAddedMs ?: if (cached != null || existing.isEmpty()) mtime else now
-            if (cached != null && cached.lastModifiedMs == mtime && cached.fileSize == size &&
+            if (cached != null && cached.lastModifiedMs?.div(1000) == mtime / 1000 && cached.fileSize == size &&
                 cached.artist != "Local Audio" && cached.album != "Synced Folder" && cached.format != null
             ) {
                 // An unchanged file keeps its row, but a folder cover follows the current folder-art rules and folder
@@ -326,7 +327,7 @@ class DirectoryScanner(
         val title = tags.title ?: name.substringBeforeLast('.')
         var artist = (tags.artist ?: tags.albumArtist)?.trim()
         if (Placeholders.isUnknownArtist(artist)) {
-            artist = if (grandDir.startsWith(root) && grandName.isNotEmpty() && grandName != "music" && grandName != "Download")
+            artist = if (grandDir.startsWith("$root/") && grandName.isNotEmpty() && grandName != "music" && grandName != "Download")
                 grandName else ""
         }
         val album = tags.album?.takeIf { !Placeholders.isUnknownAlbum(it) } ?: parentName

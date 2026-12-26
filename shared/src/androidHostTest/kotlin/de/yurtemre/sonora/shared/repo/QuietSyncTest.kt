@@ -3,6 +3,7 @@ package de.yurtemre.sonora.shared.repo
 import androidx.room.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import de.yurtemre.sonora.shared.audio.replaygain.ByteArraySource
+import de.yurtemre.sonora.shared.db.FavoriteSongEntity
 import de.yurtemre.sonora.shared.db.SonoraDatabase
 import de.yurtemre.sonora.shared.db.toEntity
 import de.yurtemre.sonora.shared.model.Song
@@ -18,6 +19,7 @@ import de.yurtemre.sonora.shared.repo.impl.StatsRepositoryImpl
 import de.yurtemre.sonora.shared.stats.PlayEndReason
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
@@ -236,5 +238,60 @@ class QuietSyncTest {
         assertEquals("/art/new.jpg", now.artworkPath)
         assertNull(now.seedColor)
         assertEquals(listOf<Any?>("Rock", 128, true, 3, -9.5, 120.0), listOf(now.genre, now.bitrate, now.tagsRead, now.trackNumber, now.r128TrackLufs, now.bpm))
+    }
+
+    /** Earlier versions could keep a file under both spellings. The song stays, once, with the data of both. */
+    @Test fun aFileKeptUnderTwoSpellingsBecomesOneSong() = runBlocking {
+        for ((older, newer) in listOf(9L to 1L, 1L to 9L)) {
+            db.songDao().clearAll()
+            // The song as this very scan writes it: nothing about it is new, which is when it was lost.
+            found = ScanResult(listOf(song(newer).copy(filePath = "/m/x.mp3")), null)
+            repo.sync()
+            val row = db.songDao().getAll().single()
+            db.songDao().upsertAll(listOf(row.copy(id = older, filePath = "/m/X.mp3")))
+            db.statsDao().recordPlay(older, "/m/X.mp3", 1, 1, null)
+            db.favoritesDao().upsertSongs(listOf(FavoriteSongEntity(older, "/m/X.mp3", 1)))
+            repo.sync()
+            assertEquals(listOf(newer to "/m/x.mp3"), db.songDao().getAll().map { it.id to it.filePath })
+            assertEquals(listOf(newer), db.statsDao().getAllSongStats().map { it.songId })
+            assertEquals(listOf(newer), db.favoritesDao().getSongs().map { it.songId })
+            db.statsDao().getAllSongStats().forEach { db.relinkDao().deleteStats(it.songId) }
+            db.relinkDao().deleteFavorite(newer)
+        }
+    }
+
+    @Test fun syncsThatWaitAreOne() = runBlocking {
+        val go = CompletableDeferred<Unit>().also { gate = it }
+        val first = launch(Dispatchers.IO) { repo.sync() }
+        started.await()
+        val more = List(5) { launch(Dispatchers.IO, start = CoroutineStart.UNDISPATCHED) { repo.sync() } }
+        go.complete(Unit)
+        (more + first).forEach { it.join() }
+        assertEquals(2, scans, "the running one, and one for whatever changed since")
+        assertFalse(repo.isSyncing.first())
+    }
+
+    @Test fun aSyncTakesWhatTheFileSaysAndKeepsWhatOnlyTheLibraryKnows() = runBlocking {
+        val old = song(1).copy(artist = "", durationMs = 0, genre = "Rock", dateAddedMs = 100, lastModifiedMs = 5_000, fileSize = 1)
+        db.songDao().upsertAll(listOf(old.toEntity()))
+        // Android could not read the file at first; its index was rebuilt since.
+        found = ScanResult(listOf(old.copy(title = "Named", artist = "Now", durationMs = 9_000, genre = null, dateAddedMs = 900)), null)
+        repo.sync()
+        db.songDao().getAll().single().let {
+            assertEquals(listOf<Any?>("Named", "Now", 9_000L, "Rock", 100L), listOf(it.title, it.artist, it.durationMs, it.genre, it.dateAddedMs))
+        }
+        // Another app took the genre out, and the file itself was read.
+        found = ScanResult(listOf(old.copy(artist = "Now", genre = null, tagsRead = true, lastModifiedMs = 9_000, dateAddedMs = 900)), null)
+        repo.sync()
+        assertEquals(null to 100L, db.songDao().getAll().single().let { it.genre to it.dateAddedMs })
+    }
+
+    @Test fun aSongInAndroidsTrashLeavesQuietlyToo() = runBlocking {
+        found = ScanResult(listOf(song(1), song(2).copy(filePath = "/m/.trashed-1790000000-2.mp3")), null)
+        repo.sync()
+        token = "b"
+        found = ScanResult(listOf(song(1)), null)
+        repo.syncIfChanged()
+        assertEquals(setOf(1L), ids())
     }
 }
