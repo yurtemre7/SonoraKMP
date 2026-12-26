@@ -175,6 +175,7 @@ h1 { font-size: clamp(2.5rem, 6vw + 0.5rem, 4.5rem); line-height: 1.02; font-wei
 /* Screenshots */
 .band { background: var(--band); }
 .gallery { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(16px, 3vw, 32px); }
+.gallery-five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .gallery-title { margin: 0 0 20px; }
 .gallery + .gallery-title { margin-top: clamp(40px, 6vw, 64px); }
 .phone { margin: 0; display: grid; gap: 12px; }
@@ -200,7 +201,7 @@ h1 { font-size: clamp(2.5rem, 6vw + 0.5rem, 4.5rem); line-height: 1.02; font-wei
 @media (max-width: 900px) {
   .hero-inner { grid-template-columns: minmax(0, 1fr); }
   .shelf { order: 2; height: clamp(220px, 60vw, 360px); }
-  .gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .gallery, .gallery-five { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .group { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 600px) {
