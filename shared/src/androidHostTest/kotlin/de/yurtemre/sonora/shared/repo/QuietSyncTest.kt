@@ -5,6 +5,7 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import de.yurtemre.sonora.shared.audio.replaygain.ByteArraySource
 import de.yurtemre.sonora.shared.db.FavoriteSongEntity
 import de.yurtemre.sonora.shared.db.SonoraDatabase
+import de.yurtemre.sonora.shared.repo.api.NoMusicAccessException
 import de.yurtemre.sonora.shared.db.toEntity
 import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.shared.repo.api.Clock
@@ -44,6 +45,7 @@ class QuietSyncTest {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var found: ScanResult? = ScanResult(listOf(song(1), song(2)), null)
     private var scans = 0
+    private var failure: Exception? = null
     private val renumbered = mutableListOf<Map<Long, Long>>()
     private var syncingDuringScan = false
     private var token: String? = "a"
@@ -59,6 +61,7 @@ class QuietSyncTest {
             scans++
             syncingDuringScan = repo.isSyncing.first()
             val result = found
+            failure?.let { throw it }
             gate?.also { started.complete(Unit) }?.await()
             return result
         }
@@ -293,5 +296,48 @@ class QuietSyncTest {
         found = ScanResult(listOf(song(1)), null)
         repo.syncIfChanged()
         assertEquals(setOf(1L), ids())
+    }
+
+    @Test fun everyReasonForNoResultIsToldApartAndTheLibraryStays() = runBlocking {
+        repo.sync()
+        found = null
+        assertEquals(SyncOutcome.FolderMissing, repo.sync())
+        failure = NoMusicAccessException()
+        assertEquals(SyncOutcome.NoAccess, repo.sync())
+        failure = IllegalStateException("x")
+        assertIs<SyncOutcome.Failed>(repo.sync())
+        assertEquals(setOf(1L, 2L), ids())
+    }
+
+    @Test fun aFolderImageThatIsGoneLeavesTheSongsToo() = runBlocking {
+        fun with(art: String?) = ScanResult(listOf(song(1).copy(artworkPath = art, lastModifiedMs = 1, fileSize = 1)), null)
+        found = with("/m/cover.jpg")
+        repo.sync()
+        db.songDao().updateSeedColor(1, 7)
+        found = with(null) // the file itself is the same
+        repo.sync()
+        assertEquals(null to null, db.songDao().getAll().single().let { it.artworkPath to it.seedColor })
+        found = with("/m/cover.jpg")
+        repo.sync()
+        found = with(null).copy(complete = false) // perhaps only the images could not be listed
+        repo.sync()
+        assertEquals("/m/cover.jpg", db.songDao().getAll().single().artworkPath)
+        found = with("/data/cache/album_art/art_album_5.x.jpg")
+        repo.sync()
+        found = with(null) // a cover of the cache is only not looked up yet
+        repo.sync()
+        assertEquals("/data/cache/album_art/art_album_5.x.jpg", db.songDao().getAll().single().artworkPath)
+    }
+
+    @Test fun theColorGoesWithTheCover() = runBlocking {
+        val dao = db.songDao()
+        dao.upsertAll(listOf(song(1).copy(albumId = 5, artworkPath = "a", seedColor = 7).toEntity()))
+        dao.updateArtworkForAlbum(5, "a")
+        assertEquals(7, dao.getAll().single().seedColor)
+        dao.updateArtworkForAlbum(5, "b")
+        assertNull(dao.getAll().single().seedColor)
+        dao.updateSeedColor(1, 8)
+        dao.clearArtwork(listOf("b"))
+        assertEquals(null to null, dao.getAll().single().let { it.artworkPath to it.seedColor })
     }
 }

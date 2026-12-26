@@ -21,6 +21,8 @@ class FakeMediaStore(private val app: Application) : ContentProvider() {
         val tags: Map<String, Any>? = null,
     )
     val rows = mutableListOf<Row>()
+    /** The thumbnail Android has for every album, as an image file; null = none. */
+    var albumArt: java.io.File? = null
     /** Uris of every delete request made. */
     val deleteRequests = mutableListOf<List<Uri>>()
 
@@ -54,6 +56,11 @@ class FakeMediaStore(private val app: Application) : ContentProvider() {
         return Bundle().apply {
             putParcelable("result", PendingIntent.getActivity(app, 0, Intent("delete"), PendingIntent.FLAG_IMMUTABLE))
         }
+    }
+
+    override fun openTypedAssetFile(uri: Uri, mimeTypeFilter: String, opts: Bundle?): android.content.res.AssetFileDescriptor {
+        val file = albumArt ?: throw java.io.FileNotFoundException("No album art")
+        return android.content.res.AssetFileDescriptor(android.os.ParcelFileDescriptor.open(file, android.os.ParcelFileDescriptor.MODE_READ_ONLY), 0, -1)
     }
 
     override fun onCreate() = true

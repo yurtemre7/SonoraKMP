@@ -75,6 +75,8 @@ sealed interface SyncOutcome {
      */
     data class Success(val songCount: Int, val durationMs: Long, val idRemap: Map<Long, Long>) : SyncOutcome
     data object FolderMissing : SyncOutcome
+    /** SonoraKMP may not read the music. */
+    data object NoAccess : SyncOutcome
     data class Failed(val error: Throwable) : SyncOutcome
 }
 

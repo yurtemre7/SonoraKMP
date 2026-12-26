@@ -15,7 +15,8 @@
     <plurals name="songs_sync_done">
         <item quantity="other">%1$d曲を同期しました（%2$.1f秒）</item>
     </plurals>
-    <string name="songs_sync_folder_missing">音楽フォルダが見つかりません。ライブラリはそのままです。</string>
+    <string name="songs_sync_folder_missing">音楽フォルダが見つかりません。SDカードにある場合は、カードが入っているか確認してください。ライブラリはそのままです。</string>
+    <string name="songs_sync_no_access">音楽を読み取る許可がありません。アプリの設定で許可してください。ライブラリはそのままです。</string>
     <string name="songs_sync_failed">同期できませんでした。ライブラリはそのままです。</string>
     <string name="songs_banner_title">ライブラリを同期しますか？</string>
     <string name="songs_banner_subtitle">前回の同期から1か月が経ちました。新しい音楽ファイルを取り込むには、今すぐ同期してください。</string>

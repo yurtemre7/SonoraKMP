@@ -9,6 +9,7 @@ import android.util.Size
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
@@ -36,70 +37,93 @@ class ArtworkCache(private val context: Context) {
     /** Cached path (possibly of an older generation, still served), or null (unknown or known to have no art). */
     fun cachedPath(albumId: Long): String? = store.cachedPath(albumId)
 
-    /** True for a stored thumbnail path that is no longer there: Android empties caches when space runs out. */
-    fun isLost(path: String): Boolean = File(path).let { it.parentFile == dir && !it.isFile }
+    /**
+     * True for a stored thumbnail path that is no longer there (Android empties caches when space runs out) or whose
+     * album has no cover any more.
+     */
+    fun isLost(path: String): Boolean = File(path).let { it.parentFile == dir && (!it.isFile || store.isDropped(it)) }
 
-    /** A song of the album whose own file serves as source. */
+    /** The songs of an album whose files serve as source; the first one is asked first. */
     data class Source(
-        val filePath: String, val songId: Long,
-        /** Time and size of the file and of the image in its folder: another one means the cover may be another one. */
-        val state: String? = null,
-        /** When the later of the two changed. */
-        val changedMs: Long = 0,
-    )
+        val songs: List<Pair<String, Long>>,
+        /** Times and sizes of the files and of the images that count for them: another one means the cover may be another one. */
+        val state: String,
+    ) {
+        val filePath get() = songs.first().first
+    }
 
     /** True when the album still needs an extraction (or a regeneration of an older thumbnail). */
     fun needsExtraction(albumId: Long): Boolean = store.needsExtraction(albumId)
 
     /**
-     * Also true when [source] or the image in its folder is not what it was when the album was looked at: another app may
-     * have added or replaced the cover. Albums looked at by an older version have only the time of that look to compare.
+     * Also true when [source] is not what it was when the album was looked at (or nobody noted it): another app may have
+     * added, replaced or removed the cover.
      */
-    fun needsExtraction(albumId: Long, source: Source?): Boolean {
-        if (store.needsExtraction(albumId)) return true
-        if (source?.state == null || albumId <= 0) return false
-        store.seenState(albumId)?.let { return it != source.state }
-        if (source.changedMs > store.lookedAtMs(albumId)) return true
-        store.rememberState(albumId, source.state)
-        return false
-    }
+    fun needsExtraction(albumId: Long, source: Source?): Boolean =
+        store.needsExtraction(albumId) || (source != null && albumId > 0 && store.seenState(albumId) != source.state)
 
     /**
      * Extracts one album's thumbnail. Returns its path, or null. A failed regeneration keeps the previous
-     * thumbnail (and returns its path). The `.none` marker is written only when no source had art.
+     * thumbnail (and returns its path); it goes only when the files were read and have none (see [look]).
      */
-    fun extract(albumId: Long, source: Source? = null): String? {
+    fun extract(albumId: Long, source: Source? = null, isActive: () -> Boolean = { true }): String? {
         if (albumId <= 0) return null
         if (!needsExtraction(albumId, source)) return store.cachedPath(albumId)
-        return look(albumId, source).also { source?.state?.let { store.rememberState(albumId, it) } }
+        return look(albumId, source, isActive)
     }
 
-    private fun look(albumId: Long, source: Source?): String? {
-        var transientError = false
-        val picked = ArtworkPolicy.firstAvailable { src ->
-            val path = store.write(albumId) { tmp ->
-                when (src) {
-                    ArtSource.Embedded -> source != null && fromEmbedded(source, tmp)
-                    ArtSource.FolderFile -> source != null && fromFolder(source, tmp)
-                    ArtSource.MediaStore -> try {
-                        fromMediaStore(albumId, tmp)
-                    } catch (_: FileNotFoundException) {
-                        false
-                    } catch (_: Throwable) {
-                        transientError = true
-                        false
-                    }
-                }
+    private fun look(albumId: Long, source: Source?, isActive: () -> Boolean): String? {
+        val before = store.cachedPath(albumId)
+        source?.songs?.firstOrNull()?.let { (path, id) ->
+            (store.write(albumId) { fromEmbedded(path, id, it) } ?: store.write(albumId) { fromFolder(path, it) })
+                ?.let { return seen(albumId, source, it) }
+        }
+        // It had a cover and its first song has none now: is there one left in the album?
+        var noPicture = false
+        if (before != null && source != null) {
+            val folders = source.songs.distinctBy { it.first.substringBeforeLast('/', "") }
+            noPicture = folders.all { ArtworkSources.folderArt(it.first) == null }
+            for ((path, id) in source.songs) {
+                if (!isActive()) return before // nothing noted: the next pass looks again
+                if (!ArtworkSources.isReadable(path)) { noPicture = false; continue }
+                if (ArtworkSources.embeddedPicture(context, path, id) == null) continue
+                noPicture = false // also when it can't be shown: then the old cover stays
+                store.write(albumId) { fromEmbedded(path, id, it) }?.let { return seen(albumId, source, it) }
             }
-            path
+            // Android can still have its thumbnail of the removed cover. Files SonoraKMP can see for itself count more.
+            if (noPicture && folders.all { ArtworkSources.hasNoImages(File(it.first).parentFile) }) {
+                store.drop(albumId)
+                return seen(albumId, source, null)
+            }
         }
-        if (picked != null) return picked.second
-        val old = store.cachedPath(albumId)
-        if (!transientError || source != null) {
-            // Definitive: nothing better exists. Keep an old thumbnail, stamp it so it is not retried every sync.
-            if (old != null) store.markCurrent(albumId) else store.markNone(albumId)
+        // Its thumbnail can be older than the removal, or it fails right now: the next sync asks once more.
+        val again = if (noPicture && source != null && store.seenState(albumId) != source.state + ASK_AGAIN) ASK_AGAIN else ""
+        var transientError = false
+        val fromAndroid = store.write(albumId) { tmp ->
+            try {
+                fromMediaStore(albumId, tmp)
+            } catch (_: FileNotFoundException) {
+                false
+            } catch (_: Throwable) {
+                transientError = true
+                false
+            }
         }
-        return old
+        if (fromAndroid != null) {
+            return seen(albumId, source, fromAndroid, again)
+        }
+        when {
+            // Nothing better exists. Keep an old thumbnail, stamp it so it is not retried every sync.
+            before != null && (!noPicture || transientError) -> if (!transientError || source != null) store.markCurrent(albumId)
+            before != null -> store.drop(albumId)
+            !transientError || source != null -> store.markNone(albumId)
+        }
+        return seen(albumId, source, store.cachedPath(albumId), if (transientError) again else "")
+    }
+
+    private fun seen(albumId: Long, source: Source?, path: String?, note: String = ""): String? {
+        source?.let { store.rememberState(albumId, it.state + note) }
+        return path
     }
 
     private fun fromMediaStore(albumId: Long, tmp: File): Boolean {
@@ -118,13 +142,13 @@ class ArtworkCache(private val context: Context) {
         return tmp.length() > 0
     }
 
-    private fun fromEmbedded(source: Source, tmp: File): Boolean {
-        val bytes = ArtworkSources.embeddedPicture(context, source.filePath, source.songId) ?: return false
+    private fun fromEmbedded(filePath: String, songId: Long, tmp: File): Boolean {
+        val bytes = ArtworkSources.embeddedPicture(context, filePath, songId) ?: return false
         return writeJpeg(tmp) { opts -> BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts) }
     }
 
-    private fun fromFolder(source: Source, tmp: File): Boolean {
-        val file = ArtworkSources.folderArt(source.filePath) ?: return false
+    private fun fromFolder(filePath: String, tmp: File): Boolean {
+        val file = ArtworkSources.folderArt(filePath) ?: return false
         return writeJpeg(tmp) { opts -> BitmapFactory.decodeFile(file.path, opts) }
     }
 
@@ -173,12 +197,13 @@ class ArtworkCache(private val context: Context) {
             withTimeoutOrNull(COLD_TIMEOUT_MS) {
                 withContext(pool) {
                     ids.map { id -> async {
-                        extract(id, sources[id])?.let { found[id] = it }
+                        extract(id, sources[id]) { isActive }?.let { found[id] = it }
                         onProgress(done.incrementAndGet(), ids.size)
                     } }.awaitAll()
                 }
             }
             result.putAll(found)
+            ids.forEach { if (cachedPath(it) == null) result.remove(it) }
         } finally {
             pool.close()
         }
@@ -189,14 +214,20 @@ class ArtworkCache(private val context: Context) {
     fun prune(keepAlbumIds: Set<Long>) = store.prune(keepAlbumIds)
 
     companion object {
-        /** [folderImages] keeps what was found per folder. */
-        fun source(filePath: String, songId: Long, folderImages: MutableMap<String, String>): Source {
-            val file = File(filePath)
-            val image = folderImages.getOrPut(file.parent.orEmpty()) {
-                ArtworkSources.folderArt(filePath)?.let { "${it.lastModified()}:${it.length()}" }.orEmpty()
+        /** Marks a state whose cover came from Android although the files have none. */
+        private const val ASK_AGAIN = "?"
+
+        /** [songs]: path and id; files that are not there come last. [folderImages] keeps what was found per folder. */
+        fun source(songs: List<Pair<String, Long>>, folderImages: MutableMap<String, String>): Source {
+            fun imageIn(dir: String) = folderImages.getOrPut(dir) {
+                ArtworkSources.folderArt("$dir/x")?.let { "${it.name}:${it.lastModified()}:${it.length()}" }.orEmpty()
             }
-            val changed = file.lastModified()
-            return Source(filePath, songId, "$changed:${file.length()}|$image", maxOf(changed, image.substringBefore(':').toLongOrNull() ?: 0L))
+            val times = songs.associate { (path, _) -> path to File(path).lastModified() } // 0 = not there
+            val files = songs.map { (path, _) -> "$path:${times[path]}:${File(path).length()}" }
+            // The folder above counts as well: an album without an image can take that one.
+            val images = songs.map { it.first.substringBeforeLast('/', "") }.distinct().map { "${imageIn(it)}|${imageIn(it.substringBeforeLast('/', ""))}" }
+            val hash = java.security.MessageDigest.getInstance("SHA-1").digest((files.sorted() + images.sorted()).joinToString("\n").toByteArray())
+            return Source(songs.sortedBy { times[it.first] == 0L }, hash.joinToString("") { "%02x".format(it) })
         }
 
         const val SIZE = ArtworkPolicy.THUMB_SIZE

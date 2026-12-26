@@ -92,6 +92,7 @@ fun SettingsLibraryRoute(onBack: () -> Unit) {
                     )
                 }
                 SyncOutcome.FolderMissing -> contextRes.getString(R.string.settings_library_sync_folder_missing)
+                SyncOutcome.NoAccess -> contextRes.getString(R.string.settings_library_sync_no_access)
                 is SyncOutcome.Failed -> contextRes.getString(R.string.settings_library_sync_failed)
             }
             snackbar.currentSnackbarData?.dismiss()

@@ -57,8 +57,20 @@ class ArtworkStore(val dir: File, private val version: String = ArtworkCache.MAR
         runCatching { dir.mkdirs(); stateFile(albumId).writeText(state) }
     }
 
-    /** When the album was last looked at: its thumbnail stored or confirmed, or marked as having none. 0 = never. */
-    fun lookedAtMs(albumId: Long): Long = maxOf(versionFile(albumId).lastModified(), noneMarker(albumId).lastModified())
+    /** The album had a cover and has none now. Its file stays for a day, like one that was replaced. */
+    fun drop(albumId: Long) {
+        val current = currentFile(albumId)
+        markNone(albumId)
+        versionFile(albumId).delete()
+        legacyFile(albumId).delete()
+        current?.setLastModified(System.currentTimeMillis())
+    }
+
+    /** True for a file of this cache whose album was found to have no cover. */
+    fun isDropped(file: File): Boolean {
+        val id = PRUNE_REGEX.matchEntire(file.name)?.groupValues?.get(1)?.toLongOrNull() ?: return false
+        return cachedPath(id) == null && hasValidMarker(id)
+    }
 
     /**
      * Produces a thumbnail into a unique temp file via [produce], renames it to a new versioned name and points

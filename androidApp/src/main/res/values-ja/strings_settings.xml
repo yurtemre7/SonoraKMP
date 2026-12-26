@@ -16,7 +16,8 @@
     <plurals name="settings_library_sync_done">
         <item quantity="other">%1$d曲を同期しました（%2$.1f秒）</item>
     </plurals>
-    <string name="settings_library_sync_folder_missing">音楽フォルダが見つかりません。もう一度選んでください。</string>
+    <string name="settings_library_sync_folder_missing">音楽フォルダが見つかりません。SDカードにある場合は、カードが入っているか確認してください。それ以外の場合は、フォルダをもう一度選んでください。</string>
+    <string name="settings_library_sync_no_access">音楽を読み取る許可がありません。アプリの設定で許可してください。ライブラリはそのままです。</string>
     <string name="settings_library_sync_failed">同期できませんでした。少し待ってからもう一度お試しください。</string>
     <string name="settings_library_folder_invalid">このフォルダは使えません。端末のストレージ内のフォルダを選んでください。</string>
     <string name="settings_library_exclusions_header">除外</string>

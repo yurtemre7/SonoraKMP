@@ -11,6 +11,7 @@ import android.os.Environment
 import de.yurtemre.sonora.shared.library.LibraryFilter
 import de.yurtemre.sonora.shared.library.TrackNumbers
 import de.yurtemre.sonora.shared.library.sameFileTime
+import de.yurtemre.sonora.shared.repo.api.NoMusicAccessException
 import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.shared.platform.TreeUriPaths
 import de.yurtemre.sonora.shared.repo.api.BackgroundWork
@@ -72,10 +73,8 @@ class AndroidLibraryScanner(
         withContext(Dispatchers.IO) {
             try {
                 scanInternal(folderPath?.takeIf { it.isNotBlank() }, folderUri?.takeIf { it.isNotBlank() }, cached, filter)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Throwable) {
-                null
+            } finally {
+                currentCoroutineContext().ensureActive() // a cancelled scan is no missing folder
             }
         }
 
@@ -118,6 +117,8 @@ class AndroidLibraryScanner(
         val root = folderPath ?: treeUri?.let { TreeUriPaths.treeUriToPath(it) }
         // Missing/unmounted folder → keep cache (LIB-04). A readable SAF tree counts as present.
         if (root != null && !File(root).isDirectory && treeUri == null) return null
+        // Without access everything looks empty. That is no reason to empty the library.
+        if (treeUri == null && !canReadMusic()) throw NoMusicAccessException()
 
         // Blocking path = MediaStore query + row mapping only; the SAF index, lyrics, covers and artist
         // images are resolved in [enrich] after the songs are persisted.
@@ -166,8 +167,11 @@ class AndroidLibraryScanner(
         val shared = runCatching { sharedTreeFiles(treeUri, filter) }.getOrNull()
         val dir = directoryScanner.scan(root, treeUri, cached, minNextId,
             treeFiles = shared?.first, treeFilesComplete = shared?.second ?: true, filter = filter, isActive = scanActive) ?: return null
-        // Without access to the music a folder looks empty. That is no reason to empty the library.
-        if (dir.songs.isEmpty() && cached.isNotEmpty() && treeUri == null && !canReadMusic()) return null
+        // The folder picker's permission does not help when it was withdrawn or its storage is not there.
+        if (dir.songs.isEmpty() && !dir.complete) {
+            if (!File(root).isDirectory) return null
+            if (!canReadMusic()) throw NoMusicAccessException()
+        }
         return ScanResult(dir.songs, null, complete = dir.complete)
     }
 
@@ -343,7 +347,7 @@ class AndroidLibraryScanner(
                 val folderImages = HashMap<String, String>() // one look per folder, however many albums it holds
                 val sources = albumSongs.mapValues { (_, s) ->
                     ensureActive()
-                    (s.firstOrNull { File(it.filePath).exists() } ?: s.first()).let { ArtworkCache.source(it.filePath, it.id, folderImages) }
+                    ArtworkCache.source(s.map { it.filePath to it.id }, folderImages)
                 }
                 // Albums with a cached cover already carry it from the scan; only the rest need an extraction.
                 // An album whose storage is not there (SD card out) waits: looked at now, it would be marked as having no cover.

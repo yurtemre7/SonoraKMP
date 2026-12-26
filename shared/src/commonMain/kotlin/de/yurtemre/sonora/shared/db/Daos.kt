@@ -137,7 +137,7 @@ interface SongDao {
     @Query("SELECT DISTINCT artwork_path FROM songs WHERE artwork_path IS NOT NULL")
     suspend fun getArtworkPaths(): List<String>
 
-    @Query("UPDATE songs SET artwork_path = NULL WHERE artwork_path IN (:paths)")
+    @Query("UPDATE songs SET artwork_path = NULL, seed_color = NULL WHERE artwork_path IN (:paths)")
     suspend fun clearArtwork(paths: List<String>)
 
     /** Songs whose genre, bitrate and sample rate were not read from the file yet. */
@@ -170,8 +170,8 @@ interface SongDao {
     @Query("UPDATE songs SET has_lyrics = :has WHERE id IN (:ids)")
     suspend fun updateHasLyrics(ids: List<Long>, has: Boolean)
 
-    /** Rows already holding [path] are skipped, so a repeat write neither touches nor re-emits the table. */
-    @Query("UPDATE songs SET artwork_path = :path WHERE album_id = :albumId AND artwork_path IS NOT :path")
+    /** The color belongs to the old cover. Rows already holding [path] are skipped, so a repeat write neither touches nor re-emits the table. */
+    @Query("UPDATE songs SET artwork_path = :path, seed_color = NULL WHERE album_id = :albumId AND artwork_path IS NOT :path")
     suspend fun updateArtworkForAlbum(albumId: Long, path: String?)
 
     @Query("DELETE FROM songs")
