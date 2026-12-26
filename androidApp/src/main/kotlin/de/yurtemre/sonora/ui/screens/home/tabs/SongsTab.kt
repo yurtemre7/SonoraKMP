@@ -109,6 +109,7 @@ fun SongsTab(
             val text = when (val r = vm.sync()) {
                 is SyncOutcome.Success -> res.getQuantityString(R.plurals.songs_sync_done, r.songCount, r.songCount, (r.durationMs / 100) / 10.0)
                 SyncOutcome.FolderMissing -> res.getString(R.string.songs_sync_folder_missing)
+                SyncOutcome.NoAccess -> res.getString(R.string.songs_sync_no_access)
                 is SyncOutcome.Failed -> res.getString(R.string.songs_sync_failed)
             }
             snack(text)

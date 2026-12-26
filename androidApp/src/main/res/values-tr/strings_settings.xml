@@ -18,7 +18,8 @@
         <item quantity="one">%2$.1f sn\'de %1$d şarkı eşitlendi</item>
         <item quantity="other">%2$.1f sn\'de %1$d şarkı eşitlendi</item>
     </plurals>
-    <string name="settings_library_sync_folder_missing">Müzik klasörü artık bulunamıyor. Yeniden seç.</string>
+    <string name="settings_library_sync_folder_missing">Müzik klasörü bulunamadı. SD karttaysa kartın takılı olduğundan emin ol. Değilse klasörü yeniden seç.</string>
+    <string name="settings_library_sync_no_access">SonoraKMP\'nin müziklerini okuma izni yok. Uygulama ayarlarından izin ver. Kitaplığın korundu.</string>
     <string name="settings_library_sync_failed">Eşitleme olmadı. Birazdan tekrar dene.</string>
     <string name="settings_library_folder_invalid">Bu klasör kullanılamaz. Cihaz depolamasında bir klasör seç.</string>
     <string name="settings_library_exclusions_header">Hariç tutulanlar</string>

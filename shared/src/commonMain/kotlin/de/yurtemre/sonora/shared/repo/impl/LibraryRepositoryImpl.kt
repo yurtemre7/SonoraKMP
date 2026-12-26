@@ -30,8 +30,10 @@ import de.yurtemre.sonora.shared.repo.api.BackgroundWork.Stage
 import de.yurtemre.sonora.shared.repo.api.Clock
 import de.yurtemre.sonora.shared.repo.api.LibraryRepository
 import de.yurtemre.sonora.shared.repo.api.LibraryScanner
+import de.yurtemre.sonora.shared.repo.api.NoMusicAccessException
 import de.yurtemre.sonora.shared.repo.api.EnrichmentPart
 import de.yurtemre.sonora.shared.repo.api.SyncOutcome
+import de.yurtemre.sonora.shared.scan.ArtworkPolicy
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -260,7 +262,9 @@ class LibraryRepositoryImpl(
             val (path, uri) = settings.scanFolder()
             val result = try {
                 scanner.scan(path, uri, cached, settings.libraryFilter())
-            } catch (c: CancellationException) { throw c } catch (t: Throwable) {
+            } catch (c: CancellationException) { throw c } catch (_: NoMusicAccessException) {
+                return SyncOutcome.NoAccess
+            } catch (t: Throwable) {
                 return SyncOutcome.Failed(t) // D-19: cache untouched
             } ?: return SyncOutcome.FolderMissing
             // A partial scan (part of the tree unlistable) only adds/updates: cached songs it did not see
@@ -378,6 +382,8 @@ class LibraryRepositoryImpl(
             val unchanged = sameFileTime(old.lastModifiedMs, s.lastModifiedMs) && old.fileSize == s.fileSize
             // Another cover is no other song: only the cover and the color taken from it are new.
             val newCover = s.artworkPath != null && s.artworkPath != old.artworkPath
+            // An image next to the file is looked up in every scan; one of the cover cache only after it.
+            val cover = s.artworkPath ?: old.artworkPath?.takeUnless { ArtworkPolicy.isFolderArtName(it.substringAfterLast('/')) }
             // The day a song came stays: Android starts over when it rebuilds its index or an app replaces the file.
             val added = old.dateAddedMs ?: s.dateAddedMs
             // Android could not read the file at first, and now somebody could.
@@ -385,7 +391,7 @@ class LibraryRepositoryImpl(
             if (unchanged) old.copy(id = s.id, filePath = s.filePath, albumId = s.albumId ?: old.albumId, dateAddedMs = added,
                 title = if (named) s.title else old.title, artist = if (named) s.artist else old.artist, album = if (named) s.album else old.album,
                 year = old.year ?: s.year, durationMs = if (old.durationMs <= 0) s.durationMs else old.durationMs,
-                artworkPath = s.artworkPath ?: old.artworkPath, seedColor = if (newCover) s.seedColor else old.seedColor,
+                artworkPath = cover, seedColor = if (newCover) s.seedColor else old.seedColor.takeIf { cover == old.artworkPath },
                 trackNumber = s.trackNumber ?: old.trackNumber, discNumber = s.discNumber ?: old.discNumber,
                 albumArtist = s.albumArtist ?: old.albumArtist, isFavorite = false, favoriteDateMs = null)
             // The MediaStore scan doesn't read genre; keep the one already on the row until the tag pass has read the file.

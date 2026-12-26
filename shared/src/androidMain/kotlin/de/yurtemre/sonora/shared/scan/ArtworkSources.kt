@@ -3,6 +3,8 @@ package de.yurtemre.sonora.shared.scan
 import android.content.ContentUris
 import android.content.Context
 import android.media.MediaMetadataRetriever
+import android.os.Build
+import android.os.Environment
 import java.io.File
 
 /** Readers for the original cover of a song: its embedded picture and the folder image next to the file. */
@@ -36,6 +38,21 @@ object ArtworkSources {
         val best = ArtworkPolicy.pickFolderArt(names) ?: return null
         return File(dir, best).takeIf { it.isFile && it.canRead() && it.length() > 0 }
     }
+
+    /** True when the file can be read right now: only then "it has no picture" means anything. */
+    fun isReadable(filePath: String): Boolean = runCatching { File(filePath).inputStream().use { it.read() >= 0 } }.getOrDefault(false)
+
+    /**
+     * True when [dir] certainly holds no image. From Android 13 on, pictures are hidden from apps that may only read music,
+     * so without All files access the answer is always false.
+     */
+    fun hasNoImages(dir: File?): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !runCatching { Environment.isExternalStorageManager() }.getOrDefault(false)) return false
+        val names = runCatching { dir?.list() }.getOrNull() ?: return false
+        return names.none { it.substringAfterLast('.', "").lowercase() in IMAGES }
+    }
+
+    private val IMAGES = setOf("jpg", "jpeg", "png", "webp", "gif", "bmp", "heic", "heif", "avif")
 
     private fun retrieverPicture(setSource: (MediaMetadataRetriever) -> Unit): ByteArray? {
         val r = MediaMetadataRetriever()

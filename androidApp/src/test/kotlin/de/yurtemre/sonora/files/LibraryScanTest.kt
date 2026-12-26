@@ -6,13 +6,18 @@ import android.provider.MediaStore
 import androidx.test.core.app.ApplicationProvider
 import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.shared.repo.api.EnrichmentPart
+import de.yurtemre.sonora.shared.repo.api.NoMusicAccessException
 import de.yurtemre.sonora.shared.scan.AndroidLibraryScanner
 import de.yurtemre.sonora.testing.FakeMediaStore
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -33,6 +38,8 @@ class LibraryScanTest {
     private val app = ApplicationProvider.getApplicationContext<Application>()
     private val index = FakeMediaStore(app).install()
     private val scanner = AndroidLibraryScanner(app)
+
+    @Before fun access() = shadowOf(app).grantPermissions(android.Manifest.permission.READ_MEDIA_AUDIO)
 
     private fun syncsafe(v: Int) = ByteArray(4) { ((v shr (21 - 7 * it)) and 0x7F).toByte() }
     private fun frame(id: String, body: ByteArray) = id.toByteArray() + syncsafe(body.size) + ByteArray(2) + body
@@ -95,7 +102,9 @@ class LibraryScanTest {
 
     @Test fun withoutAccessToTheMusicTheLibraryStays() {
         val cached = listOf(Song(1, "One", "x", "y", 1, "${tmp.root.path}/gone.mp3"))
-        assertNull(scan(cached))
+        shadowOf(app).denyPermissions(android.Manifest.permission.READ_MEDIA_AUDIO)
+        assertThrows(NoMusicAccessException::class.java) { scan(cached) }
+        assertThrows("also for the whole device", NoMusicAccessException::class.java) { runBlocking { scanner.scan(null, null, cached) } }
         shadowOf(app).grantPermissions(android.Manifest.permission.READ_MEDIA_AUDIO)
         assertEquals("with access, an empty folder is an empty folder", emptyList<Song>(), scan(cached)!!.songs)
     }
@@ -163,5 +172,88 @@ class LibraryScanTest {
         assertNull(cover(file))
         File(tmp.root, "cover.jpg").apply { writeBytes(picture(android.graphics.Color.RED)); setLastModified(1_500_000_000_000) }
         assertNotNull(cover(file))
+    }
+
+    @Test fun aFolderThatIsGoneIsMissingAlsoWithThePermissionOfTheFolderPicker() {
+        val cached = listOf(Song(1, "One", "x", "y", 1, "/storage/1234-5678/Music/one.mp3"))
+        val tree = "content://com.android.externalstorage.documents/tree/1234-5678%3AMusic"
+        assertNull(runBlocking { scanner.scan("/storage/1234-5678/Music", tree, cached) })
+        assertNull(runBlocking { scanner.scan("/storage/1234-5678/Music", null, cached) })
+    }
+
+    private val cache get() = de.yurtemre.sonora.shared.scan.ArtworkCache(app)
+    /** What "All files access" sets on the system page. */
+    private fun allFiles() {
+        org.robolectric.shadows.ShadowEnvironment.addExternalDir("sdcard") // it asks about the first external folder, and Robolectric has none
+        shadowOf(app.getSystemService(android.app.AppOpsManager::class.java)).setMode(
+            "android:manage_external_storage", app.applicationInfo.uid, app.packageName, android.app.AppOpsManager.MODE_ALLOWED,
+        )
+    }
+
+    @Test fun aCoverTakenOutOfTheFileGoes() {
+        val file = mp3("a.mp3", "One", picture(android.graphics.Color.RED))
+        val red = assertNotNull(cover(file)).let { cache.cachedPath(5)!! }
+        assertFalse(scanner.isLostCover(red))
+        mp3("a.mp3", "One")
+        cover(file)
+        assertNull(cache.cachedPath(5))
+        assertTrue("the library forgets it", scanner.isLostCover(red))
+        assertTrue("what still shows it can go on for a day", File(red).exists())
+        assertNull("looked at once", cover(file))
+        // And it can come back.
+        mp3("a.mp3", "One", picture(android.graphics.Color.RED))
+        cover(file)
+        assertNotNull(cache.cachedPath(5))
+        assertFalse(scanner.isLostCover(cache.cachedPath(5)!!))
+    }
+
+    @Test fun aFolderImageThatWasDeletedGoes() {
+        val file = mp3("a.mp3", "One")
+        val image = File(tmp.root, "cover.jpg").apply { writeBytes(picture(android.graphics.Color.RED)) }
+        cover(file)
+        val red = cache.cachedPath(5)!!
+        image.delete()
+        cover(file)
+        assertTrue(scanner.isLostCover(red))
+    }
+
+    @Test fun anotherSongOfTheAlbumStillHasTheCover() {
+        val red = picture(android.graphics.Color.RED)
+        val files = listOf(mp3("a.mp3", "One", red), mp3("b.mp3", "Two", red))
+        fun look() = runBlocking {
+            val songs = files.mapIndexed { i, f -> Song(i + 1L, "x", "x", "y", 1, f.path, lastModifiedMs = f.lastModified(), fileSize = f.length(), albumId = 5) }
+            scanner.enrichIncremental(null, null, songs, { _, _, _ -> }) {}
+        }
+        look()
+        val path = cache.cachedPath(5)!!
+        mp3("a.mp3", "One")
+        look()
+        assertEquals(path, cache.cachedPath(5))
+        mp3("b.mp3", "Two") // the second song's file counts too
+        look()
+        assertNull(cache.cachedPath(5))
+    }
+
+    @Test fun androidsOldThumbnailDoesNotKeepARemovedCover() {
+        allFiles()
+        val file = mp3("a.mp3", "One", picture(android.graphics.Color.RED))
+        cover(file)
+        index.albumArt = tmp.newFile("thumbnail.bin").apply { writeBytes(picture(android.graphics.Color.GREEN)) }
+        mp3("a.mp3", "One")
+        cover(file)
+        assertNull("no picture in the file or next to it", cache.cachedPath(5))
+    }
+
+    /** Without All files access Android hides pictures from SonoraKMP, but may take the cover from one of them. */
+    @Test fun withoutSeeingPicturesAndroidsThumbnailCountsAndIsAskedForAgain() {
+        val file = mp3("a.mp3", "One", picture(android.graphics.Color.RED))
+        cover(file)
+        index.albumArt = tmp.newFile("thumbnail.bin").apply { writeBytes(picture(android.graphics.Color.GREEN)) }
+        mp3("a.mp3", "One")
+        cover(file)
+        assertNotNull(cache.cachedPath(5))
+        index.albumArt = null // Android has looked at the file by now
+        cover(file)
+        assertNull(cache.cachedPath(5))
     }
 }

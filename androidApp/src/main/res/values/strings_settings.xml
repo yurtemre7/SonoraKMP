@@ -19,7 +19,8 @@
         <item quantity="one">Synced %1$d song in %2$.1f s</item>
         <item quantity="other">Synced %1$d songs in %2$.1f s</item>
     </plurals>
-    <string name="settings_library_sync_folder_missing">The music folder can\'t be found any more. Choose it again.</string>
+    <string name="settings_library_sync_folder_missing">Music folder not found. If it\'s on an SD card, check that the card is in. Otherwise choose the folder again.</string>
+    <string name="settings_library_sync_no_access">SonoraKMP isn\'t allowed to read your music. Allow it in the app settings. Your library was kept.</string>
     <string name="settings_library_sync_failed">Sync failed. Try again in a moment.</string>
     <string name="settings_library_folder_invalid">That folder can\'t be used. Pick one on your device storage.</string>
     <string name="settings_library_exclusions_header">Exclusions</string>

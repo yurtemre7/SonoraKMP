@@ -11,6 +11,7 @@ interface LibraryScanner {
     /**
      * Scans [folderPath]/[folderUri] (null = whole device). [cached] supplies existing rows for id
      * allocation (LIB-06) and art reuse. Returns null when the folder is missing/unmounted (LIB-04).
+     * @throws NoMusicAccessException when SonoraKMP may not read the music.
      */
     suspend fun scan(folderPath: String?, folderUri: String?, cached: List<Song>): ScanResult?
 
@@ -50,6 +51,9 @@ interface LibraryScanner {
         onPart(EnrichmentPart.ArtistImages(e.artistImages))
     }
 }
+
+/** The permission to read music is missing: nothing can be said about the library. */
+class NoMusicAccessException : Exception()
 
 /** One finished piece of [LibraryScanner.enrichIncremental]. Artwork parts are additive and may repeat. */
 sealed interface EnrichmentPart {

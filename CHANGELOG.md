@@ -2,6 +2,13 @@
 
 All notable changes to SonoraKMP. Generated from Conventional Commits.
 
+## Unreleased
+
+### Fixes
+
+- **library:** A cover you remove from your files or their folder now goes from SonoraKMP too, instead of staying for good. After the update, the first sync looks at every album's cover once
+- **library:** When a sync can't read your music, SonoraKMP says why: the folder is missing (perhaps its SD card is out), access to music is not allowed, or something else went wrong
+
 ## 1.32.1 - 2026-12-26
 
 ### Features
