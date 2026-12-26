@@ -30,7 +30,7 @@ cd site && python3 -m http.server 8000   # then open http://localhost:8000
 
 ## Screenshots
 
-The gallery shows the PNGs in `assets/screenshots/`: the four Home styles, then the player, the library and the
+The gallery shows the PNGs in `assets/screenshots/`: the five Home styles, then the player, the library and the
 palettes. They are drawn by a test from the real screens with an invented library, so they hold no real covers:
 
 ```sh
