@@ -143,6 +143,12 @@ class LibraryScanTest {
         val song = scan()!!.songs.single()
         assertEquals("Real title" to "Artist", song.title to song.artist)
         assertEquals(true, song.durationMs > 0)
+        // The tags change and Android still cannot read them.
+        mp3("a.mp3", "Another real title")
+        file.setLastModified(file.lastModified() + 5_000)
+        row.modified = file.lastModified() / 1000; row.size = file.length()
+        val changed = scan(listOf(song))!!.songs.single()
+        assertEquals("Another real title" to "Artist", changed.title to changed.artist)
     }
 
     /** A file the index no longer lists has the index's whole seconds in the library and its exact time on the storage. */

@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.Environment
 import de.yurtemre.sonora.shared.library.LibraryFilter
 import de.yurtemre.sonora.shared.library.TrackNumbers
+import de.yurtemre.sonora.shared.library.sameFileTime
 import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.shared.platform.TreeUriPaths
 import de.yurtemre.sonora.shared.repo.api.BackgroundWork
@@ -139,11 +140,12 @@ class AndroidLibraryScanner(
         val rows = existing?.let { all ->
             val noMedia = if (filter.honourNomedia) noMediaDirsOf(all.map { it.filePath }, root) else emptySet()
             val check = filter.prepare(noMedia, root)
-            all.filter { check.accepts(it.filePath, it.durationMs) }
+            // What the index says about the length of a changed file is old: [refresh] looks at it again.
+            all.filter { check.accepts(it.filePath, if (it.filePath in outdated) 0 else it.durationMs) }
         }
 
         if (!rows.isNullOrEmpty()) {
-            val indexed = refresh(readBlank(fromMediaStore(rows, cached), outdated, cached), root, outdated, cached, filter, scanActive) ?: return null
+            val indexed = refresh(readBlank(fromMediaStore(rows, cached), outdated, cached, filter), root, outdated, cached, filter, scanActive) ?: return null
             // The walk must not read again what the index has and a rule leaves out.
             val known = existing.mapTo(HashSet()) { DirectoryScanner.pathKey(it.filePath) }
             return if (root == null) indexed else mergeUnindexed(indexed, known, root, treeUri, cached, filter, scanActive)
@@ -182,24 +184,27 @@ class AndroidLibraryScanner(
         return if (newest.size == rows.size) rows else rows.filter { newest[DirectoryScanner.pathKey(it.filePath)] == it.id }
     }
 
-    /** Files of [readBlank] that were read since the app started: one without tags would come up in every scan. */
+    /** Files of [readBlank], as they were when read since the app started: one without tags would come up in every scan. */
     private val blankRead = HashSet<String>()
 
     /** Songs Android's index has no artist or no length for, though its size and time are right: it could not read them. */
-    private suspend fun readBlank(indexed: ScanResult, outdated: Set<String>, cached: List<Song>): ScanResult {
-        val known = cached.filter { it.artist.isNotEmpty() && it.durationMs > 0 }.mapTo(HashSet()) { it.filePath }
+    private suspend fun readBlank(indexed: ScanResult, outdated: Set<String>, cached: List<Song>, filter: LibraryFilter): ScanResult {
+        val known = cached.filter { it.artist.isNotEmpty() && it.durationMs > 0 }.associateBy { it.filePath }
         return indexed.copy(songs = indexed.songs.map { s ->
-            if (s.artist.isNotEmpty() && s.durationMs > 0 || s.filePath in outdated || s.filePath in known || !blankRead.add(s.filePath)) return@map s
+            if (s.artist.isNotEmpty() && s.durationMs > 0 || s.filePath in outdated) return@map s
+            // Read before, and still the same file: the library has what it says.
+            if (known[s.filePath]?.let { it.fileSize == s.fileSize && sameFileTime(it.lastModifiedMs, s.lastModifiedMs) } == true) return@map s
+            if (!blankRead.add("${s.filePath}:${s.lastModifiedMs}:${s.fileSize}")) return@map s
             currentCoroutineContext().ensureActive()
             val tags = runCatching { TagReader.read(File(s.filePath), withPicture = false) }.getOrNull() ?: return@map s
             val duration = if (s.durationMs > 0) s.durationMs else tags.durationMs ?: 0L
             val artist = (tags.artist ?: tags.albumArtist)?.trim().orEmpty()
-            if (s.artist.isNotEmpty() || artist.isEmpty()) s.copy(durationMs = duration)
+            if (s.artist.isNotEmpty()) s.copy(durationMs = duration)
             else s.copy(
                 title = tags.title ?: s.title, artist = artist, album = tags.album ?: s.album, albumArtist = tags.albumArtist?.trim()?.ifEmpty { null },
                 trackNumber = tags.trackNumber ?: s.trackNumber, discNumber = tags.discNumber ?: s.discNumber, year = tags.year ?: s.year, durationMs = duration,
             )
-        })
+        }.filterNot { filter.tooShort(it.durationMs) })
     }
 
     /**

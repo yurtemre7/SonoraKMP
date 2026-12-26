@@ -5,6 +5,7 @@ import android.net.Uri
 import android.os.Build
 import de.yurtemre.sonora.shared.devicesync.SyncPaths
 import de.yurtemre.sonora.shared.library.LibraryFilter
+import de.yurtemre.sonora.shared.library.sameFileTime
 import de.yurtemre.sonora.shared.library.Placeholders
 import de.yurtemre.sonora.shared.lyrics.LyricsQuality
 import de.yurtemre.sonora.shared.lyrics.SidecarNames
@@ -127,7 +128,7 @@ class DirectoryScanner(
             val cached = byPath[path] ?: byKey[pathKey(path)]?.copy(filePath = path)
             // "Added" = first time this path was seen (persisted on the song row); first scan / legacy rows use mtime.
             val added = cached?.dateAddedMs ?: if (cached != null || existing.isEmpty()) mtime else now
-            if (cached != null && cached.lastModifiedMs?.div(1000) == mtime / 1000 && cached.fileSize == size &&
+            if (cached != null && sameFileTime(cached.lastModifiedMs, mtime) && cached.fileSize == size &&
                 cached.artist != "Local Audio" && cached.album != "Synced Folder" && cached.format != null
             ) {
                 // An unchanged file keeps its row, but a folder cover follows the current folder-art rules and folder

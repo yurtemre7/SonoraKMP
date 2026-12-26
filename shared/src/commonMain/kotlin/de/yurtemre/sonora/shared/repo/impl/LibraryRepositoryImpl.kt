@@ -61,6 +61,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.updateAndGet
 import de.yurtemre.sonora.shared.library.LibraryFilter
+import de.yurtemre.sonora.shared.library.sameFileTime
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
@@ -363,7 +364,7 @@ class LibraryRepositoryImpl(
         val seenPaths = scanned.mapTo(HashSet()) { LibraryFilter.normalize(it.filePath) }
         val usedIds = scanned.mapTo(HashSet()) { it.id }
         var nextId = maxOf(scanned.maxOfOrNull { it.id } ?: 0L, cached.maxOfOrNull { it.id } ?: 0L) + 1
-        val retained = cached.filter { LibraryFilter.normalize(it.filePath) !in seenPaths }
+        val retained = cached.filter { seenPaths.add(LibraryFilter.normalize(it.filePath)) }
             .map { if (usedIds.add(it.id)) it else it.copy(id = nextId++).also { s -> usedIds += s.id } }
         return scanned + retained
     }
@@ -374,8 +375,7 @@ class LibraryRepositoryImpl(
         val byKey = cached.associateBy { LibraryFilter.normalize(it.filePath) }
         return scanned.map { s ->
             val old = byPath[s.filePath] ?: byKey[LibraryFilter.normalize(s.filePath)] ?: return@map s
-            // Android's index has whole seconds, a file read by the folder scan the exact time.
-            val unchanged = old.lastModifiedMs?.div(1000) == s.lastModifiedMs?.div(1000) && old.fileSize == s.fileSize
+            val unchanged = sameFileTime(old.lastModifiedMs, s.lastModifiedMs) && old.fileSize == s.fileSize
             // Another cover is no other song: only the cover and the color taken from it are new.
             val newCover = s.artworkPath != null && s.artworkPath != old.artworkPath
             // The day a song came stays: Android starts over when it rebuilds its index or an app replaces the file.
