@@ -266,7 +266,8 @@ class HomeStylesTest {
             runBlocking { settings.setHomeCardsLook(look) }
             waitForText("from 2:14")
             settle()
-            compose.onNode(hasContentDescription(text(R.string.home_jump_play_cd, "Paper Harbour")) and hasClickAction()).performClick()
+            // Jump back in below has a button for the same album where it is a single line.
+            compose.onAllNodes(hasContentDescription(text(R.string.home_jump_play_cd, "Paper Harbour")) and hasClickAction()).onFirst().performClick()
             assertEquals("Slow Ferry", playback.calls.last().first?.title)
         }
         assertEquals(List(CardsLook.entries.size) { 134_000L }, playback.positions)
