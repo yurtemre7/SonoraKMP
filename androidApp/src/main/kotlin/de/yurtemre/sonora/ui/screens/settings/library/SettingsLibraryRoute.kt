@@ -27,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -73,15 +74,15 @@ fun SettingsLibraryRoute(onBack: () -> Unit) {
     val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
-    var localSyncing by remember { mutableStateOf(false) }
-    val syncing = repoSyncing || localSyncing
+    // A setting changed during a sync needs another one after it, so each is asked for; only the last one tells.
+    var asked by remember { mutableIntStateOf(0) }
+    val syncing = repoSyncing || asked > 0
 
     fun runSync() {
-        if (localSyncing) return
-        localSyncing = true
+        asked++
         scope.launch {
             val outcome = libraryRepository.sync()
-            localSyncing = false
+            if (--asked > 0) return@launch
             val msg = when (outcome) {
                 is SyncOutcome.Success -> {
                     haptics.performHapticFeedback(HapticFeedbackType.Confirm)

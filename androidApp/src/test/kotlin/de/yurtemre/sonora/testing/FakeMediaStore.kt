@@ -15,7 +15,11 @@ import org.robolectric.shadows.ShadowContentResolver
 
 /** The system's index of audio files, as far as SonoraKMP asks it: rows by path, and the delete request. */
 class FakeMediaStore(private val app: Application) : ContentProvider() {
-    class Row(val id: Long, val path: String, var modified: Long = 1, var size: Long = 1)
+    class Row(
+        val id: Long, val path: String, var modified: Long = 1, var size: Long = 1,
+        /** Null = what the test does not care about is the path, as text. */
+        val tags: Map<String, Any>? = null,
+    )
     val rows = mutableListOf<Row>()
     /** Uris of every delete request made. */
     val deleteRequests = mutableListOf<List<Uri>>()
@@ -35,7 +39,8 @@ class FakeMediaStore(private val app: Application) : ContentProvider() {
                         MediaStore.Audio.Media._ID -> row.id
                         MediaStore.Audio.Media.DATE_MODIFIED -> row.modified
                         MediaStore.Audio.Media.SIZE -> row.size
-                        else -> row.path
+                        MediaStore.Audio.Media.DATA -> row.path
+                        else -> if (row.tags == null) row.path else row.tags[it]
                     }
                 })
             }

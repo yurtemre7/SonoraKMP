@@ -40,10 +40,29 @@ class ArtworkCache(private val context: Context) {
     fun isLost(path: String): Boolean = File(path).let { it.parentFile == dir && !it.isFile }
 
     /** A song of the album whose own file serves as source. */
-    data class Source(val filePath: String, val songId: Long)
+    data class Source(
+        val filePath: String, val songId: Long,
+        /** Time and size of the file and of the image in its folder: another one means the cover may be another one. */
+        val state: String? = null,
+        /** When the later of the two changed. */
+        val changedMs: Long = 0,
+    )
 
     /** True when the album still needs an extraction (or a regeneration of an older thumbnail). */
     fun needsExtraction(albumId: Long): Boolean = store.needsExtraction(albumId)
+
+    /**
+     * Also true when [source] or the image in its folder is not what it was when the album was looked at: another app may
+     * have added or replaced the cover. Albums looked at by an older version have only the time of that look to compare.
+     */
+    fun needsExtraction(albumId: Long, source: Source?): Boolean {
+        if (store.needsExtraction(albumId)) return true
+        if (source?.state == null || albumId <= 0) return false
+        store.seenState(albumId)?.let { return it != source.state }
+        if (source.changedMs > store.lookedAtMs(albumId)) return true
+        store.rememberState(albumId, source.state)
+        return false
+    }
 
     /**
      * Extracts one album's thumbnail. Returns its path, or null. A failed regeneration keeps the previous
@@ -51,7 +70,11 @@ class ArtworkCache(private val context: Context) {
      */
     fun extract(albumId: Long, source: Source? = null): String? {
         if (albumId <= 0) return null
-        if (!store.needsExtraction(albumId)) return store.cachedPath(albumId)
+        if (!needsExtraction(albumId, source)) return store.cachedPath(albumId)
+        return look(albumId, source).also { source?.state?.let { store.rememberState(albumId, it) } }
+    }
+
+    private fun look(albumId: Long, source: Source?): String? {
         var transientError = false
         val picked = ArtworkPolicy.firstAvailable { src ->
             val path = store.write(albumId) { tmp ->
@@ -137,7 +160,7 @@ class ArtworkCache(private val context: Context) {
         sources: Map<Long, Source> = emptyMap(),
         onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
     ): Map<Long, String> {
-        val ids = albumIds.filter { needsExtraction(it) }.distinct()
+        val ids = albumIds.filter { needsExtraction(it, sources[it]) }.distinct()
         val result = HashMap<Long, String>()
         albumIds.forEach { id -> cachedPath(id)?.let { result[id] = it } }
         if (ids.isEmpty()) return result
@@ -166,6 +189,16 @@ class ArtworkCache(private val context: Context) {
     fun prune(keepAlbumIds: Set<Long>) = store.prune(keepAlbumIds)
 
     companion object {
+        /** [folderImages] keeps what was found per folder. */
+        fun source(filePath: String, songId: Long, folderImages: MutableMap<String, String>): Source {
+            val file = File(filePath)
+            val image = folderImages.getOrPut(file.parent.orEmpty()) {
+                ArtworkSources.folderArt(filePath)?.let { "${it.lastModified()}:${it.length()}" }.orEmpty()
+            }
+            val changed = file.lastModified()
+            return Source(filePath, songId, "$changed:${file.length()}|$image", maxOf(changed, image.substringBefore(':').toLongOrNull() ?: 0L))
+        }
+
         const val SIZE = ArtworkPolicy.THUMB_SIZE
         const val QUALITY = ArtworkPolicy.THUMB_QUALITY
         /**

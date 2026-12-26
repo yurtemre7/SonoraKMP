@@ -2,11 +2,19 @@
 
 All notable changes to SonoraKMP. Generated from Conventional Commits.
 
-## Unreleased
+## 1.32.1 - 2026-12-26
 
 ### Features
 
 - **home:** The Home with cards is back as a fifth style, *Cards*, with your old order and what you had hidden (new cards come after your own order). It is new too: *Mixed* gives every card its own shape and color, *Classic* stays close to the old look, *Compact* fits the most on a screen. New cards show where you left off, your last seven days, today's record, new albums, what you played a year ago, a song you never played and your playlists; *New order every day* changes their places. Home asks once more which style you like, and you can keep the one you have
+
+### Fixes
+
+- **library:** *Sync now* is reliable: it goes on when you leave the page, notices songs another app edited even when Android has not yet, finds covers that were added or changed later, and applies a setting you change while it runs
+- **library:** Songs you delete in another app, such as Files by Google, no longer come back while they are in Android's trash, and unfinished downloads no longer show up
+- **library:** Songs Android could not read get their title, artist and length from the file, and *Recently added* keeps its order when Android rebuilds its index
+- **library:** A file whose name only changed in upper or lower case no longer shows up twice, and keeps its plays, favorite and playlists
+- **library:** A new cover no longer makes SonoraKMP measure a song's loudness and tempo again
 
 ## 1.32.0 - 2026-12-25
 

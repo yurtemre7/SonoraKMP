@@ -5,6 +5,7 @@ import android.net.Uri
 import android.os.Build
 import de.yurtemre.sonora.shared.devicesync.SyncPaths
 import de.yurtemre.sonora.shared.library.LibraryFilter
+import de.yurtemre.sonora.shared.library.sameFileTime
 import de.yurtemre.sonora.shared.library.Placeholders
 import de.yurtemre.sonora.shared.lyrics.LyricsQuality
 import de.yurtemre.sonora.shared.lyrics.SidecarNames
@@ -111,6 +112,7 @@ class DirectoryScanner(
         }
 
         val byPath = existing.associateBy { it.filePath }
+        val byKey = existing.associateBy { pathKey(it.filePath) }
         var nextId = maxOf(minNextId, (existing.maxOfOrNull { it.id } ?: 0L) + 1)
         // One slot per kept file, in listing order: unchanged songs fill theirs here, parse jobs fill theirs
         // after the parallel pass, so ids and output order match a sequential scan exactly.
@@ -123,10 +125,10 @@ class DirectoryScanner(
             if (skipPaths.isNotEmpty() && pathKey(path) in skipPaths) continue
             if (check.dropsPath(path)) continue
             val (mtime, size) = listing.stats[path] ?: (0L to 0L)
-            val cached = byPath[path]
+            val cached = byPath[path] ?: byKey[pathKey(path)]?.copy(filePath = path)
             // "Added" = first time this path was seen (persisted on the song row); first scan / legacy rows use mtime.
             val added = cached?.dateAddedMs ?: if (cached != null || existing.isEmpty()) mtime else now
-            if (cached != null && cached.lastModifiedMs == mtime && cached.fileSize == size &&
+            if (cached != null && sameFileTime(cached.lastModifiedMs, mtime) && cached.fileSize == size &&
                 cached.artist != "Local Audio" && cached.album != "Synced Folder" && cached.format != null
             ) {
                 // An unchanged file keeps its row, but a folder cover follows the current folder-art rules and folder
@@ -326,7 +328,7 @@ class DirectoryScanner(
         val title = tags.title ?: name.substringBeforeLast('.')
         var artist = (tags.artist ?: tags.albumArtist)?.trim()
         if (Placeholders.isUnknownArtist(artist)) {
-            artist = if (grandDir.startsWith(root) && grandName.isNotEmpty() && grandName != "music" && grandName != "Download")
+            artist = if (grandDir.startsWith("$root/") && grandName.isNotEmpty() && grandName != "music" && grandName != "Download")
                 grandName else ""
         }
         val album = tags.album?.takeIf { !Placeholders.isUnknownAlbum(it) } ?: parentName
@@ -353,12 +355,8 @@ class DirectoryScanner(
     } catch (e: Exception) { null }
 
     companion object {
-        /** One identity for the storage aliases of a file (`/sdcard`, `/storage/self/primary`, `/storage/emulated/0`). */
-        fun pathKey(path: String): String = when {
-            path.startsWith("/sdcard/") -> "/storage/emulated/0" + path.removePrefix("/sdcard")
-            path.startsWith("/storage/self/primary/") -> "/storage/emulated/0" + path.removePrefix("/storage/self/primary")
-            else -> path
-        }
+        /** One identity for a file: Android's storage ignores letter case and has aliases (`/sdcard`, `/storage/self/primary`). */
+        fun pathKey(path: String): String = LibraryFilter.normalize(path)
 
         /** Canonical set lives in commonMain ([SyncPaths.AUDIO_EXTENSIONS]); discovery derives from it. */
         val AUDIO_EXTS: Set<String> = SyncPaths.AUDIO_EXTENSIONS
