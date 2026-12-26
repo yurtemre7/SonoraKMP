@@ -353,12 +353,8 @@ class DirectoryScanner(
     } catch (e: Exception) { null }
 
     companion object {
-        /** One identity for the storage aliases of a file (`/sdcard`, `/storage/self/primary`, `/storage/emulated/0`). */
-        fun pathKey(path: String): String = when {
-            path.startsWith("/sdcard/") -> "/storage/emulated/0" + path.removePrefix("/sdcard")
-            path.startsWith("/storage/self/primary/") -> "/storage/emulated/0" + path.removePrefix("/storage/self/primary")
-            else -> path
-        }
+        /** One identity for a file: Android's storage ignores letter case and has aliases (`/sdcard`, `/storage/self/primary`). */
+        fun pathKey(path: String): String = LibraryFilter.normalize(path)
 
         /** Canonical set lives in commonMain ([SyncPaths.AUDIO_EXTENSIONS]); discovery derives from it. */
         val AUDIO_EXTS: Set<String> = SyncPaths.AUDIO_EXTENSIONS

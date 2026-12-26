@@ -57,6 +57,9 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.updateAndGet
+import de.yurtemre.sonora.shared.library.LibraryFilter
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
@@ -84,7 +87,8 @@ class LibraryRepositoryImpl(
 ) : LibraryRepository {
     private val songDao = db.songDao()
     private val syncMutex = Mutex()
-    private val _isSyncing = MutableStateFlow(false)
+    /** Syncs somebody asked for that are not through yet, also those that wait for another one. */
+    private val syncsAsked = MutableStateFlow(0)
     private var seedJob: Job? = null
     private var enrichJob: Job? = null
     private var rgJob: Job? = null
@@ -130,7 +134,7 @@ class LibraryRepositoryImpl(
     }.keepingSongs().flowOn(Dispatchers.Default).shareHot(scope)
     override val artistImages: Flow<Map<String, String>> =
         db.artistImageDao().observeAll().map { l -> l.associate { it.artistKey to it.path } }
-    override val isSyncing: Flow<Boolean> = _isSyncing.asStateFlow()
+    override val isSyncing: Flow<Boolean> = syncsAsked.map { it > 0 }.distinctUntilChanged()
     private val _renumbered = MutableSharedFlow<Map<Long, Long>>(extraBufferCapacity = 16)
     override val renumbered: SharedFlow<Map<Long, Long>> = _renumbered.asSharedFlow()
 
@@ -184,17 +188,19 @@ class LibraryRepositoryImpl(
     }
     override suspend fun getSongByPath(filePath: String): Song? = songDao.getByPath(filePath)?.let { getSong(it.id) }
 
-    override suspend fun sync(): SyncOutcome = syncMutex.withLock {
-        _isSyncing.value = true
+    /** Runs in the library's own scope: a page that asked for it can be left without cutting the scan off. */
+    override suspend fun sync(): SyncOutcome = scope.async(Dispatchers.Default) { // compares every song: not on the main thread
+        syncsAsked.update { it + 1 }
         report(Stage.Scanning, 0, 0)
         try {
-            val token = mediaIndex?.token(settings.scanFolder().first)
-            withContext(Dispatchers.Default) { scanAndStore(token, keep = null) } // compares every song; the caller may be the main thread
+            syncMutex.withLock {
+                report(Stage.Scanning, 0, 0) // the one before has ended the stage
+                scanAndStore(mediaIndex?.token(settings.scanFolder().first), keep = null)
+            }
         } finally {
-            finish(Stage.Scanning)
-            _isSyncing.value = false
+            if (syncsAsked.updateAndGet { it - 1 } == 0) finish(Stage.Scanning)
         }
-    }
+    }.await()
 
     override suspend fun syncIfChanged(): SyncOutcome? = syncMutex.withLock {
         val index = mediaIndex ?: return null
@@ -206,7 +212,15 @@ class LibraryRepositoryImpl(
             return null
         }
         // Also when the covers of the last scan were cut short or Android removed them: the scan checks that the folder is there first.
-        withContext(Dispatchers.Default) { scanAndStore(token) { song -> !index.isGone(song.filePath) } }
+        val filter = settings.libraryFilter().prepare()
+        val root = settings.scanFolder().first?.let(LibraryFilter::normalize)
+        withContext(Dispatchers.Default) {
+            // A song that no longer belongs to the library (another folder, excluded since) is not kept because its file is there.
+            scanAndStore(token) { song ->
+                (root == null || LibraryFilter.normalize(song.filePath).startsWith("$root/")) &&
+                    filter.accepts(song.filePath, song.durationMs) && !index.isGone(song.filePath)
+            }
+        }
     }
 
     /**
@@ -253,12 +267,18 @@ class LibraryRepositoryImpl(
             // Rows gone or moved to another path go first, so a reused path can't hit the unique file_path index.
             val stale = cachedEntities.filter { nextById[it.id]?.filePath != it.filePath }.map { it.id }
             val changed = next.filter { oldById[it.id] != it }
+            val pathByKey = cached.associate { LibraryFilter.normalize(it.filePath) to it.filePath }
+            val respelled = merged.mapNotNull { s ->
+                pathByKey[LibraryFilter.normalize(s.filePath)]?.takeIf { it != s.filePath }?.let { it to s.filePath }
+            }
             // Once written, whoever keeps song ids must hear of it: a cancelled caller can't stop in between.
             val idRemap = withContext(NonCancellable) {
                 var before = emptyMap<Long, String>()
                 db.useWriterConnection { c ->
                     c.immediateTransaction {
                         val relink = db.relinkDao()
+                        // The same files under another spelling: everything stored for them follows (Android ignores letter case).
+                        respelled.forEach { (old, new) -> relink.remapPath(old, new) }
                         // Read here, not before the scan: a file renamed meanwhile is already known at its new path.
                         before = relink.songPaths().associate { it.id to it.filePath }
                         stale.chunked(DB_CHUNK).forEach { songDao.deleteByIds(it) }
@@ -326,23 +346,27 @@ class LibraryRepositoryImpl(
      * handed out later) is renumbered above every id in play; relinking by path carries its stats over.
      */
     private fun retainUnseen(cached: List<Song>, scanned: List<Song>): List<Song> {
-        val seenPaths = scanned.mapTo(HashSet()) { it.filePath }
+        val seenPaths = scanned.mapTo(HashSet()) { LibraryFilter.normalize(it.filePath) }
         val usedIds = scanned.mapTo(HashSet()) { it.id }
         var nextId = maxOf(scanned.maxOfOrNull { it.id } ?: 0L, cached.maxOfOrNull { it.id } ?: 0L) + 1
-        val retained = cached.filter { it.filePath !in seenPaths }
+        val retained = cached.filter { LibraryFilter.normalize(it.filePath) !in seenPaths }
             .map { if (usedIds.add(it.id)) it else it.copy(id = nextId++).also { s -> usedIds += s.id } }
         return scanned + retained
     }
 
     /** LIB-04 unchanged rule; changed rows carry seed colour by path. */
     private fun merge(cached: List<Song>, scanned: List<Song>): List<Song> {
-        val byPath = cached.associateBy { it.filePath }
+        val byPath = cached.associateBy { LibraryFilter.normalize(it.filePath) }
         return scanned.map { s ->
-            val old = byPath[s.filePath] ?: return@map s
-            val unchanged = old.lastModifiedMs == s.lastModifiedMs && old.fileSize == s.fileSize &&
-                (s.artworkPath == null || s.artworkPath == old.artworkPath)
-            if (unchanged) old.copy(id = s.id, albumId = s.albumId ?: old.albumId, dateAddedMs = s.dateAddedMs ?: old.dateAddedMs,
-                trackNumber = s.trackNumber, discNumber = s.discNumber, albumArtist = s.albumArtist ?: old.albumArtist, isFavorite = false, favoriteDateMs = null)
+            val old = byPath[LibraryFilter.normalize(s.filePath)] ?: return@map s
+            // Android's index has whole seconds, a file read by the folder scan the exact time.
+            val unchanged = old.lastModifiedMs?.div(1000) == s.lastModifiedMs?.div(1000) && old.fileSize == s.fileSize
+            // Another cover is no other song: only the cover and the color taken from it are new.
+            val newCover = s.artworkPath != null && s.artworkPath != old.artworkPath
+            if (unchanged) old.copy(id = s.id, filePath = s.filePath, albumId = s.albumId ?: old.albumId, dateAddedMs = s.dateAddedMs ?: old.dateAddedMs,
+                artworkPath = s.artworkPath ?: old.artworkPath, seedColor = if (newCover) s.seedColor else old.seedColor,
+                trackNumber = s.trackNumber ?: old.trackNumber, discNumber = s.discNumber ?: old.discNumber,
+                albumArtist = s.albumArtist ?: old.albumArtist, isFavorite = false, favoriteDateMs = null)
             // The MediaStore scan doesn't read genre; keep the one already on the row until the tag pass has read the file.
             else s.copy(seedColor = s.seedColor ?: old.seedColor.takeIf { s.artworkPath == old.artworkPath }, genre = s.genre ?: old.genre)
         }

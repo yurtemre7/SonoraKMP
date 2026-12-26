@@ -98,8 +98,11 @@ class FakeLibrary(songs: List<Song>) : LibraryRepository {
     /** How often the library was scanned. */
     var syncs = 0
         private set
+    /** Set: a scan takes until this is done. */
+    var scanning: kotlinx.coroutines.CompletableDeferred<Unit>? = null
     override suspend fun sync(): SyncOutcome {
         syncs++
+        scanning?.await()
         return SyncOutcome.Success(all.value.size, 0, emptyMap())
     }
     override suspend fun updateArtwork(artworkBySongId: Map<Long, String?>) {}

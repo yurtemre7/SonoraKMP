@@ -2,6 +2,14 @@
 
 All notable changes to SonoraKMP. Generated from Conventional Commits.
 
+## Unreleased
+
+### Bug fixes
+
+- **library:** *Sync now* is reliable: it goes on when you leave the page, notices songs another app edited even when Android has not yet, finds covers that were added or changed later, and applies a setting you change while it runs
+- **library:** A file whose name only changed in upper or lower case no longer shows up twice, and keeps its plays, favorite and playlists
+- **library:** A new cover no longer makes SonoraKMP measure a song's loudness and tempo again
+
 ## 1.32.0 - 2026-12-25
 
 ### Features

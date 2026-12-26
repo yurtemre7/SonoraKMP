@@ -1,9 +1,13 @@
 package de.yurtemre.sonora.shared.scan
 
+import android.Manifest
 import android.content.ContentResolver
 import android.content.Context
+import android.content.pm.PackageManager
+import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
+import android.os.Environment
 import de.yurtemre.sonora.shared.library.LibraryFilter
 import de.yurtemre.sonora.shared.library.TrackNumbers
 import de.yurtemre.sonora.shared.model.Song
@@ -119,7 +123,17 @@ class AndroidLibraryScanner(
         // MediaStore is an index, not the truth: a file manager (or any app that deletes files directly) leaves rows
         // behind until MediaStore prunes them lazily, a few at a time. Trusting those rows kept deleted songs in the
         // library across rescans, shrinking slowly and never reaching zero. Only files that still exist count.
-        val existing = mediaStore.query(root)?.filter { File(it.filePath).exists() }
+        // Neither is what it says about them: after a change by another app it can lag behind, so size and time are
+        // compared with the file, and a file that differs is read here (see [mergeUnindexed]). One stat per file.
+        val outdated = HashSet<String>()
+        val existing = mediaStore.query(root)?.filter { row ->
+            val file = File(row.filePath)
+            val modified = file.lastModified()
+            when {
+                modified == 0L -> file.exists() // no time known, or no file
+                else -> true.also { if (modified / 1000 != row.lastModifiedMs / 1000 || file.length() != row.fileSize) outdated += row.filePath }
+            }
+        }?.let(::oneRowPerFile)
         // Exclusions (folders, short tracks, `.nomedia`) drop rows here; the repository then deletes them from the
         // library while their stats rows stay (relinked by path if the folder is included again).
         val rows = existing?.let { all ->
@@ -129,7 +143,7 @@ class AndroidLibraryScanner(
         }
 
         if (!rows.isNullOrEmpty()) {
-            val indexed = fromMediaStore(rows, cached)
+            val indexed = refresh(fromMediaStore(rows, cached), root, outdated, cached, filter, scanActive) ?: return null
             return if (root == null) indexed else mergeUnindexed(indexed, root, treeUri, cached, filter, scanActive)
         }
 
@@ -148,7 +162,46 @@ class AndroidLibraryScanner(
         val shared = runCatching { sharedTreeFiles(treeUri, filter) }.getOrNull()
         val dir = directoryScanner.scan(root, treeUri, cached, minNextId,
             treeFiles = shared?.first, treeFilesComplete = shared?.second ?: true, filter = filter, isActive = scanActive) ?: return null
+        // Without access to the music a folder looks empty. That is no reason to empty the library.
+        if (dir.songs.isEmpty() && cached.isNotEmpty() && treeUri == null && !canReadMusic()) return null
         return ScanResult(dir.songs, null, complete = dir.complete)
+    }
+
+    private fun canReadMusic(): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && Environment.isExternalStorageManager()) return true
+        val permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE
+        return context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
+    }
+
+    /** After a file was renamed in letter case only, the index can have it under both spellings: the newer row counts. */
+    private fun oneRowPerFile(rows: List<MediaStoreRow>): List<MediaStoreRow> {
+        val newest = HashMap<String, Long>(rows.size * 2)
+        rows.forEach { r -> newest.merge(DirectoryScanner.pathKey(r.filePath), r.id, ::maxOf) }
+        return if (newest.size == rows.size) rows else rows.filter { newest[DirectoryScanner.pathKey(it.filePath)] == it.id }
+    }
+
+    /**
+     * Songs whose file changed after Android looked at it ([outdated]) get what the file says; the id stays Android's.
+     * Android is asked to look again, so its index catches up. Null = cancelled.
+     */
+    private fun refresh(indexed: ScanResult, root: String?, outdated: Set<String>, cached: List<Song>, filter: LibraryFilter, isActive: () -> Boolean): ScanResult? {
+        val songs = indexed.songs.filter { it.filePath in outdated }
+        if (songs.isEmpty()) return indexed
+        val files = songs.map { s -> File(s.filePath).let { TreeFile(s.filePath, null, it.lastModified(), it.length()) } }
+        val read = directoryScanner.scan(root ?: "/", null, cached, minNextId = (songs + cached).maxOf { it.id } + 1, treeFiles = files, isActive = isActive)
+            ?.songs?.associateBy { it.filePath } ?: return null
+        runCatching { MediaScannerConnection.scanFile(context, songs.map { it.filePath }.toTypedArray(), null, null) }
+        return indexed.copy(songs = indexed.songs.mapNotNull { s ->
+            val now = read[s.filePath] ?: return@mapNotNull s
+            // Another album: Android's album id, and the cover that goes with it, belong to the old one.
+            val sameAlbum = now.album == s.album
+            val song = now.copy(
+                id = s.id, durationMs = now.durationMs.takeIf { it > 0 } ?: s.durationMs, dateAddedMs = s.dateAddedMs,
+                albumId = s.albumId.takeIf { sameAlbum }, artworkPath = if (sameAlbum) s.artworkPath else now.artworkPath,
+                hasLyrics = s.hasLyrics, // the lyrics pass looks at the files next to it, this read did not
+            )
+            song.takeUnless { filter.tooShort(it.durationMs) }
+        })
     }
 
     /**
@@ -264,7 +317,7 @@ class AndroidLibraryScanner(
                 val sources = albumSongs.mapValues { (_, s) -> (s.firstOrNull { File(it.filePath).exists() } ?: s.first()).let { ArtworkCache.Source(it.filePath, it.id) } }
                 // Albums with a cached cover already carry it from the scan; only the rest need an extraction.
                 // An album whose storage is not there (SD card out) waits: looked at now, it would be marked as having no cover.
-                val todo = albumSongs.keys.filter { artworkCache.needsExtraction(it) && File(sources.getValue(it).filePath).exists() }
+                val todo = albumSongs.keys.filter { artworkCache.needsExtraction(it, sources.getValue(it)) && File(sources.getValue(it).filePath).exists() }
                 var done = 0
                 // One budget for the whole pass (as before), checked between batches: a running batch is never
                 // cancelled, so every cover it finished is still persisted before the pass moves on.

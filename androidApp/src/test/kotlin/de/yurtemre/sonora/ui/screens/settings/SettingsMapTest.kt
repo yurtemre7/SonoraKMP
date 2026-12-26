@@ -61,6 +61,9 @@ import de.yurtemre.sonora.ui.screens.settings.playback.SettingsPlaybackRoute
 import de.yurtemre.sonora.ui.screens.settings.playback.SettingsSoundRoute
 import de.yurtemre.sonora.ui.screens.settings.playback.SettingsTimersRoute
 import de.yurtemre.sonora.ui.theme.SonoraTheme
+import de.yurtemre.sonora.shared.repo.api.LibraryRepository
+import de.yurtemre.sonora.testing.FakeLibrary
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -203,6 +206,20 @@ class SettingsMapTest {
             R.string.settings_hidden_songs_title, R.string.settings_library_cue_scan, R.string.settings_library_cue_single_file,
             R.string.settings_library_m3u_relative,
         )
+    }
+
+    /** A rule changed while the library syncs would else count only after the next sync. */
+    @Test fun aSettingChangedDuringASyncIsSyncedToo() {
+        val library = GlobalContext.get().get<LibraryRepository>() as FakeLibrary
+        library.scanning = CompletableDeferred()
+        show { SettingsLibraryRoute({}) }
+        fun toggle(times: Int) {
+            compose.onNodeWithText(app.getString(R.string.settings_library_nomedia)).performClick()
+            compose.waitUntil(5_000) { library.syncs == times }
+        }
+        toggle(1)
+        toggle(2)
+        library.scanning!!.complete(Unit)
     }
 
     @Test fun names() {

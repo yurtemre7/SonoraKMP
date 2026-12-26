@@ -46,12 +46,23 @@ class ArtworkCache(private val context: Context) {
     fun needsExtraction(albumId: Long): Boolean = store.needsExtraction(albumId)
 
     /**
+     * Also true when [source] or the image in its folder changed since the album was looked at: another app may have
+     * added or replaced the cover. A time in the future (a wrong clock) does not count, or it would be looked at every time.
+     */
+    fun needsExtraction(albumId: Long, source: Source?): Boolean {
+        if (store.needsExtraction(albumId)) return true
+        if (source == null || albumId <= 0) return false
+        val changed = maxOf(File(source.filePath).lastModified(), ArtworkSources.folderArt(source.filePath)?.lastModified() ?: 0L)
+        return changed > store.lookedAtMs(albumId) && changed <= System.currentTimeMillis()
+    }
+
+    /**
      * Extracts one album's thumbnail. Returns its path, or null. A failed regeneration keeps the previous
      * thumbnail (and returns its path). The `.none` marker is written only when no source had art.
      */
     fun extract(albumId: Long, source: Source? = null): String? {
         if (albumId <= 0) return null
-        if (!store.needsExtraction(albumId)) return store.cachedPath(albumId)
+        if (!needsExtraction(albumId, source)) return store.cachedPath(albumId)
         var transientError = false
         val picked = ArtworkPolicy.firstAvailable { src ->
             val path = store.write(albumId) { tmp ->
@@ -137,7 +148,7 @@ class ArtworkCache(private val context: Context) {
         sources: Map<Long, Source> = emptyMap(),
         onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
     ): Map<Long, String> {
-        val ids = albumIds.filter { needsExtraction(it) }.distinct()
+        val ids = albumIds.filter { needsExtraction(it, sources[it]) }.distinct()
         val result = HashMap<Long, String>()
         albumIds.forEach { id -> cachedPath(id)?.let { result[id] = it } }
         if (ids.isEmpty()) return result

@@ -4,6 +4,7 @@ import androidx.room.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import de.yurtemre.sonora.shared.audio.replaygain.ByteArraySource
 import de.yurtemre.sonora.shared.db.SonoraDatabase
+import de.yurtemre.sonora.shared.db.toEntity
 import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.shared.repo.api.Clock
 import de.yurtemre.sonora.shared.repo.api.LibraryScanner
@@ -15,6 +16,7 @@ import de.yurtemre.sonora.shared.repo.impl.LibrarySettings
 import de.yurtemre.sonora.shared.repo.impl.MediaIndex
 import de.yurtemre.sonora.shared.repo.impl.StatsRepositoryImpl
 import de.yurtemre.sonora.shared.stats.PlayEndReason
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -22,7 +24,10 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -40,6 +45,10 @@ class QuietSyncTest {
     private val renumbered = mutableListOf<Map<Long, Long>>()
     private var syncingDuringScan = false
     private var token: String? = "a"
+    /** Set: a scan waits here once it has [started]. */
+    private var gate: CompletableDeferred<Unit>? = null
+    private var started = CompletableDeferred<Unit>()
+    private var folder: String? = null
     private val gone = mutableSetOf<String>()
     private lateinit var repo: LibraryRepositoryImpl
 
@@ -47,7 +56,9 @@ class QuietSyncTest {
         override suspend fun scan(folderPath: String?, folderUri: String?, cached: List<Song>): ScanResult? {
             scans++
             syncingDuringScan = repo.isSyncing.first()
-            return found
+            val result = found
+            gate?.also { started.complete(Unit) }?.await()
+            return result
         }
     }
     private val index = object : MediaIndex {
@@ -57,7 +68,7 @@ class QuietSyncTest {
     private val settings = object : LibrarySettings {
         var synced: Long? = null
         var stored: String? = null
-        override suspend fun scanFolder() = null to null
+        override suspend fun scanFolder() = folder to null
         override suspend fun lastSyncMs() = synced
         override suspend fun postponeUntilMs() = 0L
         override suspend fun colorlessPaths() = emptySet<String>()
@@ -163,5 +174,67 @@ class QuietSyncTest {
         assertEquals(listOf(8L), db.statsDao().getAllSongStats().map { it.songId })
         assertEquals(listOf(8L), db.playEventDao().getAll().map { it.songId })
         assertEquals(8, renumbered.last()[away]) // a queue that held it plays it again
+    }
+
+    /** The page that asked for it may be left while the scan runs. */
+    @Test fun aSyncGoesOnWhenItsPageIsClosed() = runBlocking<Unit> {
+        val go = CompletableDeferred<Unit>().also { gate = it }
+        val page = launch(Dispatchers.IO) { repo.sync() }
+        started.await()
+        page.cancelAndJoin()
+        go.complete(Unit)
+        withTimeoutOrNull(5_000) { repo.songs.first { it.size == 2 } }
+        assertEquals(setOf(1L, 2L), ids())
+        withTimeout(5_000) { repo.isSyncing.first { !it } }
+    }
+
+    /** Pressing the button does something at once, also while the scan of the start still runs. */
+    @Test fun aSyncShowsWhileItWaitsForTheQuietOne() = runBlocking {
+        repo.sync()
+        token = "b"
+        val go = CompletableDeferred<Unit>().also { gate = it }
+        val quiet = launch(Dispatchers.IO) { repo.syncIfChanged() }
+        started.await()
+        val asked = launch(Dispatchers.IO) { repo.sync() }
+        val shown = withTimeoutOrNull(2_000) { repo.isSyncing.first { it } }
+        go.complete(Unit)
+        quiet.join(); asked.join()
+        assertEquals(true, shown)
+        assertFalse(repo.isSyncing.first())
+    }
+
+    /** Android's storage ignores letter case, so the old spelling still "exists". */
+    @Test fun aFileRenamedInLetterCaseIsNotThereTwiceAndKeepsItsData() = runBlocking {
+        repo.sync()
+        db.statsDao().recordPlay(1, "/m/1.mp3", 1, 1, null)
+        token = "b"
+        found = ScanResult(listOf(song(1).copy(filePath = "/M/1.MP3"), song(2)), null)
+        repo.syncIfChanged()
+        assertEquals(setOf("/M/1.MP3", "/m/2.mp3"), db.songDao().getAll().map { it.filePath }.toSet())
+        assertEquals(listOf(1L to "/M/1.MP3"), db.statsDao().getAllSongStats().map { it.songId to it.filePath })
+        found = ScanResult(listOf(song(9).copy(filePath = "/M/1.mp3"), song(2)), null) // and with another id
+        repo.sync()
+        assertEquals(listOf(9L to "/M/1.mp3"), db.statsDao().getAllSongStats().map { it.songId to it.filePath })
+    }
+
+    @Test fun songsOutsideTheMusicFolderDoNotComeBackQuietly() = runBlocking {
+        repo.sync()
+        folder = "/other"
+        token = "b"
+        found = ScanResult(listOf(song(3).copy(filePath = "/other/3.mp3")), null)
+        repo.syncIfChanged()
+        assertEquals(setOf(3L), ids())
+    }
+
+    /** A new cover is no new song: what was worked out about its sound stays. */
+    @Test fun anotherCoverKeepsWhatIsKnownAboutTheSong() = runBlocking {
+        val known = song(1).copy(genre = "Rock", bitrate = 128, tagsRead = true, artworkPath = "/art/old.jpg", seedColor = 7, trackNumber = 3)
+        db.songDao().upsertAll(listOf(known.toEntity().copy(r128TrackLufs = -9.5, r128State = 2, bpm = 120.0)))
+        found = ScanResult(listOf(song(1).copy(artworkPath = "/art/new.jpg")), null)
+        repo.sync()
+        val now = db.songDao().getAll().single()
+        assertEquals("/art/new.jpg", now.artworkPath)
+        assertNull(now.seedColor)
+        assertEquals(listOf<Any?>("Rock", 128, true, 3, -9.5, 120.0), listOf(now.genre, now.bitrate, now.tagsRead, now.trackNumber, now.r128TrackLufs, now.bpm))
     }
 }

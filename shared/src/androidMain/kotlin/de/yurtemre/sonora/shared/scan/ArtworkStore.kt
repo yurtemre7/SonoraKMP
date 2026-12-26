@@ -49,6 +49,9 @@ class ArtworkStore(val dir: File, private val version: String = ArtworkCache.MAR
         else -> !isCurrent(albumId)
     }
 
+    /** When the album was last looked at: its thumbnail stored or confirmed, or marked as having none. 0 = never. */
+    fun lookedAtMs(albumId: Long): Long = maxOf(versionFile(albumId).lastModified(), noneMarker(albumId).lastModified())
+
     /**
      * Produces a thumbnail into a unique temp file via [produce], renames it to a new versioned name and points
      * the `.ver` at it. Returns the new path; on failure the previous thumbnail (if any) is untouched.
@@ -65,6 +68,12 @@ class ArtworkStore(val dir: File, private val version: String = ArtworkCache.MAR
         if (!ok) {
             tmp.delete()
             return null
+        }
+        // Looked again and it is the same picture: keep the name, so nothing that shows it loads it anew.
+        if (previous != null && previous.length() == tmp.length() && previous.readBytes().contentEquals(tmp.readBytes())) {
+            tmp.delete()
+            markCurrent(albumId)
+            return previous.absolutePath
         }
         var target: File
         var n = 0
