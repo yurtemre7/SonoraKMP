@@ -26,6 +26,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.layout.IntrinsicMeasurable
+import androidx.compose.ui.layout.IntrinsicMeasureScope
+import androidx.compose.ui.layout.LayoutModifier
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.MeasureResult
+import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -33,6 +39,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import de.yurtemre.sonora.shared.home.PageFacts
@@ -86,11 +93,24 @@ private fun Texts(info: CardInfo, colors: SpineColors, title: TextStyle, modifie
     info.lines.forEach { Text(it, style = Line, color = colors.ink, maxLines = 2, overflow = TextOverflow.Ellipsis) }
 }
 
-private fun Modifier.card(info: CardInfo, colors: SpineColors) = clip(SleeveShape).background(colors.fill).clickable(onClick = info.tap)
+/**
+ * Says [side] when it is asked how high it would like to be: a cover without a picture is subcomposed and must not be
+ * asked, but the cards of a row have to agree on a height.
+ */
+private data class AsksFor(val side: Dp) : LayoutModifier {
+    override fun MeasureScope.measure(measurable: Measurable, constraints: Constraints): MeasureResult {
+        val placeable = measurable.measure(constraints)
+        return layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+    }
+    override fun IntrinsicMeasureScope.minIntrinsicHeight(measurable: IntrinsicMeasurable, width: Int) = side.roundToPx()
+    override fun IntrinsicMeasureScope.maxIntrinsicHeight(measurable: IntrinsicMeasurable, width: Int) = side.roundToPx()
+    override fun IntrinsicMeasureScope.minIntrinsicWidth(measurable: IntrinsicMeasurable, height: Int) = side.roundToPx()
+    override fun IntrinsicMeasureScope.maxIntrinsicWidth(measurable: IntrinsicMeasurable, height: Int) = side.roundToPx()
+}
 
 /** The largest one: big words on the colour of the cover, the cover itself in the corner. */
 @Composable
-private fun Hero(info: CardInfo, colors: SpineColors, cover: Dp, modifier: Modifier) = Row(modifier.card(info, colors)) {
+private fun Hero(info: CardInfo, colors: SpineColors, cover: Dp, modifier: Modifier) = Row(modifier.card(info, colors.fill)) {
     Column(Modifier.weight(1f).heightIn(min = 200.dp).padding(16.dp)) {
         Texts(info, colors, Huge)
         Spacer(Modifier.height(14.dp))
@@ -102,8 +122,8 @@ private fun Hero(info: CardInfo, colors: SpineColors, cover: Dp, modifier: Modif
 
 /** The cover from edge to edge on the left, like a record held up. */
 @Composable
-private fun Sleeve(info: CardInfo, colors: SpineColors, cover: Dp, modifier: Modifier) = Row(modifier.card(info, colors).height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
-    info.covers.firstOrNull()?.let { Cover(it, Modifier.width(cover).fillMaxHeight().heightIn(min = cover), RectangleShape) }
+private fun Sleeve(info: CardInfo, colors: SpineColors, cover: Dp, modifier: Modifier) = Row(modifier.card(info, colors.fill).height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
+    info.covers.firstOrNull()?.let { Cover(it, Modifier.width(cover).fillMaxHeight().then(AsksFor(cover)), RectangleShape) }
     Texts(info, colors, Big, Modifier.weight(1f).padding(12.dp), titleLines = 2)
     Box(Modifier.padding(end = 12.dp)) { PlayDot(info, colors.ink, colors.fill, 48.dp) }
 }
@@ -113,7 +133,7 @@ private fun plain(): SpineColors = MaterialTheme.colorScheme.let { SpineColors(i
 
 /** The favourite song, its cover round like the label of a single. */
 @Composable
-private fun Round(info: CardInfo, modifier: Modifier) = Row(modifier.card(info, plain()).padding(12.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+private fun Round(info: CardInfo, modifier: Modifier) = Row(modifier.card(info, plain().fill).padding(12.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
     info.covers.firstOrNull()?.let { Cover(it, Modifier.size(88.dp), CircleShape, text = false) }
     Texts(info, plain(), Big, Modifier.weight(1f), titleLines = 2)
     PlayDot(info, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary)
@@ -122,12 +142,12 @@ private fun Round(info: CardInfo, modifier: Modifier) = Row(modifier.card(info, 
 /** A mix: a strip of its covers, then its name. With the whole width the covers stand beside it. */
 @Composable
 private fun Mix(info: CardInfo, colors: SpineColors, wide: Boolean, modifier: Modifier) {
-    if (wide) return Row(modifier.card(info, colors), verticalAlignment = Alignment.CenterVertically) {
+    if (wide) return Row(modifier.card(info, colors.fill), verticalAlignment = Alignment.CenterVertically) {
         Collage(info.covers, 112.dp, RectangleShape)
         Texts(info, colors, Big, Modifier.weight(1f).padding(12.dp), titleLines = 2)
         Box(Modifier.padding(end = 12.dp)) { PlayDot(info, colors.ink, colors.fill) }
     }
-    Column(modifier.card(info, colors)) {
+    Column(modifier.card(info, colors.fill)) {
         Row(Modifier.fillMaxWidth().height(56.dp)) { info.covers.forEach { Cover(it, Modifier.weight(1f).fillMaxHeight(), RectangleShape, text = false) } }
         Texts(info, colors, Big, Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp))
         Corner { PlayDot(info, colors.ink, colors.fill) }
@@ -144,12 +164,12 @@ private fun ColumnScope.Corner(content: @Composable () -> Unit) {
 @Composable
 private fun Small(info: CardInfo, colors: SpineColors, wide: Boolean, modifier: Modifier) {
     if (wide) return Sleeve(info, colors, 96.dp, modifier)
-    Column(modifier.card(info, colors)) {
+    Column(modifier.card(info, colors.fill)) {
         Texts(info, colors, Big, Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp))
         Spacer(Modifier.height(8.dp))
         Spacer(Modifier.weight(1f))
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.Bottom) {
-            info.covers.firstOrNull()?.let { Cover(it, Modifier.size(72.dp), RoundedCornerShape(topEnd = 8.dp)) }
+            info.covers.firstOrNull()?.let { Cover(it, Modifier.size(56.dp), RoundedCornerShape(topEnd = 8.dp)) }
             Box(Modifier.padding(12.dp)) { PlayDot(info, colors.ink, colors.fill) }
         }
     }
@@ -159,7 +179,7 @@ private fun Small(info: CardInfo, colors: SpineColors, wide: Boolean, modifier: 
 private fun Numbers(info: CardInfo, modifier: Modifier) {
     val cs = MaterialTheme.colorScheme
     val colors = SpineColors(cs.secondaryContainer, cs.onSecondaryContainer)
-    Texts(info, colors, Huge, modifier.card(info, colors).heightIn(min = 148.dp).padding(12.dp))
+    Texts(info, colors, Huge, modifier.card(info, colors.fill).heightIn(min = 148.dp).padding(12.dp))
 }
 
 /** The last seven days as bars; today is the coloured one. The words above say the same, so the bars are silent. */
@@ -168,7 +188,7 @@ private fun Week(info: CardInfo, week: PageFacts.Week, modifier: Modifier) {
     val cs = MaterialTheme.colorScheme
     val locale = currentLocale()
     val most = week.perDayMs.max().coerceAtLeast(1)
-    Column(modifier.card(info, plain()).padding(12.dp)) {
+    Column(modifier.card(info, plain().fill).padding(12.dp)) {
         Texts(info, plain(), Big)
         Spacer(Modifier.height(10.dp))
         Spacer(Modifier.weight(1f))

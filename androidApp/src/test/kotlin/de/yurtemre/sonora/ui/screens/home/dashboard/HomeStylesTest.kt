@@ -286,6 +286,35 @@ class HomeStylesTest {
         waitForText(text(R.string.home_cards_all_off))
     }
 
+    /** Covers without a picture are drawn by other code, which a row of cards must not ask for its size. */
+    private fun assertCardsWorkWithoutPictures() {
+        songs = songs.map { it.copy(artworkPath = null, seedColor = null) }
+        start(playback)
+        show(HomeStyle.Cards)
+        for (look in CardsLook.entries) for (card in HomeCard.entries) {
+            runBlocking { settings.setHomeCardsLook(look); settings.setHomeCards(HomeCard.entries.sortedBy { it != card }.map { HomePartState(it) }) }
+            settle()
+        }
+        waitForText("from 2:14")
+    }
+
+    @Test fun cardsWorkWithoutPictures() = assertCardsWorkWithoutPictures()
+    @Test @Config(qualifiers = "w800dp-h1200dp-port-hdpi") fun cardsWorkWithoutPicturesOnATablet() = assertCardsWorkWithoutPictures()
+    @Test @Config(fontScale = 1.6f) fun cardsWorkWithoutPicturesInLargeText() = assertCardsWorkWithoutPictures()
+
+    @Test fun jumpBackInGoesOnWhereTheAlbumWasLeft() {
+        runBlocking {
+            settings.setHomeCardsLook(CardsLook.Compact)
+            settings.setHomeCards(HomeCard.entries.map { HomePartState(it, it == HomeCard.JumpBack) })
+        }
+        show(HomeStyle.Cards)
+        val play = hasContentDescription(text(R.string.home_jump_play_cd, "Paper Harbour")) and hasClickAction()
+        waitFor { compose.onAllNodes(play).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(play).performClick()
+        assertEquals("Slow Ferry", playback.calls.single().first?.title)
+        assertEquals(134_000L, playback.positions.single())
+    }
+
     @Test fun aRecordIsPulledOutThenOpenedAndNeverStartsByItself() {
         show(HomeStyle.Shelf)
         waitFor { compose.onAllNodes(described("Paper Harbour, Ines Quill")).fetchSemanticsNodes().isNotEmpty() }

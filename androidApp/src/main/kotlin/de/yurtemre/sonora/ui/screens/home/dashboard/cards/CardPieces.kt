@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -57,15 +58,18 @@ import de.yurtemre.sonora.ui.theme.SleeveShape
 @Composable
 internal fun PlayDot(info: CardInfo, container: Color, content: Color, size: Dp = 48.dp) {
     val play = info.play ?: return
-    if (info.playing == true) return PulseButton(true, play, size = size, container = container, content = content)
-    PlayDot(stringResource(R.string.home_jump_play_cd, info.title), play, container, content, size)
-}
-
-@Composable
-private fun PlayDot(label: String, onClick: () -> Unit, container: Color, content: Color, size: Dp) =
-    Surface(onClick, Modifier.size(size), shape = CircleShape, color = container, contentColor = content) {
+    val label = stringResource(R.string.home_jump_play_cd, info.plays)
+    // One button for both, so TalkBack does not lose it when the music starts.
+    if (info.playing != null) return PulseButton(info.playing, play, size = size, container = container, content = content, playLabel = label)
+    Surface(play, Modifier.size(size), shape = CircleShape, color = container, contentColor = content) {
         Box(contentAlignment = Alignment.Center) { Icon(Icons.Rounded.PlayArrow, label, Modifier.size(size * 0.55f)) }
     }
+}
+
+/** The ground of a card and its tap. Where the tap starts music, TalkBack says so. */
+@Composable
+internal fun Modifier.card(info: CardInfo, fill: Color): Modifier =
+    clip(SleeveShape).background(fill).clickable(onClickLabel = if (info.open == null) stringResource(R.string.home_jump_play_cd, info.plays) else null, onClick = info.tap)
 
 /** Up to four covers as one square; fewer than four show the first. */
 @Composable
@@ -133,8 +137,10 @@ private fun SeeAll(onClick: () -> Unit, modifier: Modifier, shape: Shape) = Surf
 internal fun LibraryTiles(look: CardsLook, actions: HomeActions, modifier: Modifier = Modifier) {
     val cs = MaterialTheme.colorScheme
     val haptics = LocalHapticFeedback.current
+    // Large words need the whole width.
+    val columns = if (LocalDensity.current.fontScale >= 1.3f) 1 else 2
     Column(modifier, Arrangement.spacedBy(if (look == CardsLook.Compact) 6.dp else 12.dp)) {
-        LibraryTab.entries.chunked(2).forEach { row ->
+        LibraryTab.entries.chunked(columns).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(if (look == CardsLook.Compact) 6.dp else 12.dp)) {
                 row.forEach { tab ->
                     val colors = if (look == CardsLook.Mixed) themeSpineColors(tab.ordinal, cs) else null

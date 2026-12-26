@@ -54,7 +54,7 @@ import de.yurtemre.sonora.ui.screens.home.dashboard.NowLoaded
 import de.yurtemre.sonora.ui.screens.home.greetingRes
 
 /** From this width on two cards that want a whole phone's width stand side by side. */
-private val WideWidth = 600.dp
+private val WideWidth = 680.dp
 private val Gap = 12.dp
 
 /** How many places a card likes to have; an upright phone has two in a row, a wider window four. */
@@ -90,9 +90,10 @@ internal fun CardsHome(home: HomeUi, weekly: List<Song>, userName: String, prefs
     BoxWithConstraints(modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).windowInsetsPadding(SonoraInsets.top)) {
         val low = maxHeight < LowHeight
         val wide = maxWidth >= WideWidth
-        val rows = remember(shown, look, wide, large) {
-            Cards.rows(shown, if (wide) 4 else 2) { if (large) maxOf(it.places(look), 2) else it.places(look) }
-        }
+        val room = if (wide) 4 else 2
+        // With large text no card is a small one.
+        val places = remember(look, room, large) { { card: HomeCard -> card.places(look).coerceIn(if (large) 2 else 1, room) } }
+        val rows = remember(shown, places, room) { Cards.rows(shown, room, places) }
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Row(Modifier.weight(1f).padding(start = 16.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
@@ -126,7 +127,7 @@ internal fun CardsHome(home: HomeUi, weekly: List<Song>, userName: String, prefs
                         Text(stringResource(R.string.home_cards_all_off), Modifier.padding(16.dp), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     items(rows, key = { row -> row.joinToString { it.key } }) { row ->
-                        CardRow(row, if (wide) 4 else 2, look, home, weekly, prefs, now, actions)
+                        CardRow(row, places, look, home, weekly, prefs, now, actions)
                     }
                 }
                 if (!low) HomeDock(actions, Modifier.align(Alignment.BottomEnd).padding(16.dp))
@@ -136,15 +137,14 @@ internal fun CardsHome(home: HomeUi, weekly: List<Song>, userName: String, prefs
 }
 
 @Composable
-private fun CardRow(row: List<HomeCard>, room: Int, look: CardsLook, home: HomeUi, weekly: List<Song>, prefs: HomePrefs, now: NowLoaded, actions: HomeActions) {
+private fun CardRow(row: List<HomeCard>, places: (HomeCard) -> Int, look: CardsLook, home: HomeUi, weekly: List<Song>, prefs: HomePrefs, now: NowLoaded, actions: HomeActions) {
     val single = row.singleOrNull()
     // Covers run out over the edge of the screen, everything else keeps its distance.
     if (single != null && single.isRowOfCovers(look)) return Card(single, true, look, home, weekly, prefs, now, actions, Modifier.fillMaxWidth())
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).then(if (single == null) Modifier.height(IntrinsicSize.Min) else Modifier), Arrangement.spacedBy(Gap)) {
         row.forEach { card ->
-            val places = card.places(look).coerceAtMost(room)
             // A small card that is alone in its row has the width of a large one and is drawn like one.
-            Card(card, places > 1 || single != null, look, home, weekly, prefs, now, actions, Modifier.weight(places.toFloat()).then(if (single == null) Modifier.fillMaxHeight() else Modifier))
+            Card(card, places(card) > 1 || single != null, look, home, weekly, prefs, now, actions, Modifier.weight(places(card).toFloat()).then(if (single == null) Modifier.fillMaxHeight() else Modifier))
         }
     }
 }

@@ -142,7 +142,7 @@
     </plurals>
     <!-- Home as cards; home_cards_top_artist: %1$s is an artist, home_cards_listened: %1$s is a length of time. -->
     <string name="home_style_cards">Kartlar</string>
-    <string name="home_style_cards_desc">Kaldığın yer, haftan, karışımların ve favorilerin, her biri bir kartta. Büyük ve renkli, klasik ya da sıkı.</string>
+    <string name="home_style_cards_desc">Kaldığın yer, haftan, karışımların ve favorilerin, her biri bir kartta. Büyük ve renkli, klasik ya da kompakt.</string>
     <string name="home_choose_keep">%1$s kalsın</string>
     <string name="home_cards_glance">Bir bakışta</string>
     <string name="home_cards_listened">Yaklaşık %1$s müzik</string>
@@ -155,7 +155,7 @@
     <string name="home_cards_look">Kartlar</string>
     <string name="home_cards_look_mixed">Karışık</string>
     <string name="home_cards_look_classic">Klasik</string>
-    <string name="home_cards_look_compact">Sıkı</string>
+    <string name="home_cards_look_compact">Kompakt</string>
     <string name="home_cards_daily">Her gün yeni sıra</string>
     <string name="home_cards_daily_subtitle">İlk kart üstte kalır, diğerleri yer değiştirir</string>
     <string name="home_parts_cards">Ana sayfada ne var</string>

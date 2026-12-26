@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -20,7 +19,6 @@ import androidx.compose.ui.unit.dp
 import de.yurtemre.sonora.R
 import de.yurtemre.sonora.shared.model.CardsLook
 import de.yurtemre.sonora.shared.model.HomeCard
-import de.yurtemre.sonora.ui.theme.SleeveShape
 
 /** [CardsLook.Classic]: rows of covers under a name, and quiet cards all built the same way. */
 @Composable
@@ -30,7 +28,7 @@ internal fun ClassicCard(card: HomeCard, info: CardInfo, modifier: Modifier) {
         TileRow(info, 128.dp)
     }
     val cs = MaterialTheme.colorScheme
-    Surface(info.tap, modifier, shape = SleeveShape, color = cs.surfaceContainerHigh) {
+    Box(modifier.card(info, cs.surfaceContainerHigh)) {
         Row(Modifier.padding(12.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             Picture(info, 72)
             Column(Modifier.weight(1f)) {
@@ -47,7 +45,7 @@ internal fun ClassicCard(card: HomeCard, info: CardInfo, modifier: Modifier) {
 @Composable
 internal fun CompactCard(info: CardInfo, modifier: Modifier) {
     val cs = MaterialTheme.colorScheme
-    Surface(info.tap, modifier, shape = SleeveShape, color = cs.surfaceContainerLow) {
+    Box(modifier.card(info, cs.surfaceContainerLow)) {
         Row(Modifier.heightIn(min = 64.dp).padding(8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             Picture(info, 48)
             Column(Modifier.weight(1f)) {

@@ -151,7 +151,7 @@
     <string name="home_cards_one_left_on">「%1$s」で残っているのはこの1曲だけです</string>
     <string name="home_cards_all_off">すべてのカードがオフです。鉛筆アイコンから戻せます。</string>
     <string name="home_cards_look">カード</string>
-    <string name="home_cards_look_mixed">ミックス</string>
+    <string name="home_cards_look_mixed">いろいろ</string>
     <string name="home_cards_look_classic">クラシック</string>
     <string name="home_cards_look_compact">コンパクト</string>
     <string name="home_cards_daily">毎日並び順を変える</string>

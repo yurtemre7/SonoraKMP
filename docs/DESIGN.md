@@ -228,16 +228,17 @@ Shelf. The pencil on Home leads back to the choice at any time.
 
 | Style | What it is | What a tap does | The user's own |
 |---|---|---|---|
-| **Cards** | One card for each thing: where an album was left, this week, mixes, favorites, the library | Opens what it shows; the round button plays it. A long press on a cover plays it | Which cards and their order (or a new order every day); *Mixed*, *Classic* or *Compact* |
+| **Cards** | One card for each thing: where an album was left, this week, mixes, favorites, the library | Opens what it shows, or plays it where there is no page for it (a favorite song, a mix). Cards for one thing have a round play button; in rows of covers a long press plays | Which cards and their order (or a new order every day); *Mixed*, *Classic* or *Compact* |
 | **Shelf** | Albums as record spines, thicker the longer they are, in the flat colour of their cover | Pulls the record out: it runs into a slab of its own colour with cover, play and *Side B*. A second tap opens it | Name; shelves in any order (*Go on, Mixes, Forgotten, New here, Unheard, By color, Handpicked*); standing or lying; what makes a spine thick |
 | **Page** | Sentences in large type about the user's music | A name opens what it names. A word on a coloured ground can be changed ("Play me *something calm* from *the 1990s*") | Which sentences and their order, the words, large print |
 | **Day** | Today from top to bottom: blocks as tall as they were long, a full-width *now*, what usually comes later; the last seven days below | Plays the block again | Whether *later* shows |
 | **Jukebox** | Ten or twenty plates with codes | Plays it. So do a letter and a number on the keys, without looking | What each code holds, name, 10 or 20, keys on or off |
 
-The Cards are the first Home (up to 1.31), grown up, and keep its keys, so an old arrangement still counts. The look
+The Cards are the first Home (up to 1.31), grown up, and keep its keys, so an old arrangement still counts
+(cards that are new since then come after it). The look
 decides how they are drawn, never what they say (`CardInfo`): **Mixed** gives every kind its own shape (a large card in
 the colour of the cover, a mosaic of the last albums, bars for the week, a numbered list, round covers for *Dust off*),
-**Classic** is the quiet look of the first Home, **Compact** is one line for each. Two small cards share a row; one whose
+**Classic** is close to the quiet look of the first Home, **Compact** is one line for each. Two small cards share a row; one whose
 neighbour has nothing to say takes the whole width (`Cards.rows`). A wide window has four places in a row instead of two.
 
 When a style is added, `HomeStyle.OFFER` counts up and Home asks once more; "Keep" stays with the present one.
