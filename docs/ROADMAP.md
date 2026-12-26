@@ -23,7 +23,7 @@ gone from those rows; read the rank as the order the items were built in.
 (row 49, deferred), bit-perfect output (row 55), USB DAC driver (row 56), AutoEQ profile download (row 60) and
 Wikipedia artist info (row 64).
 
-**Merged after 1.32.1 (not confirmed on a phone):** removed covers go, and a sync says why it could not read the music (D-163).
+**Shipped in 1.32.2 (not confirmed on a phone):** removed covers go, and a sync says why it could not read the music (#299, D-163).
 
 **Shipped in 1.32.1 (not confirmed on a phone):** the first Home is back as a fifth style, *Cards*, in three looks (#296, D-161), and a library sync finds every change and always finishes (#297, D-162).
 

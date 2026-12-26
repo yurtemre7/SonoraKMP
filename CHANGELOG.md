@@ -2,7 +2,7 @@
 
 All notable changes to SonoraKMP. Generated from Conventional Commits.
 
-## Unreleased
+## 1.32.2 - 2026-12-26
 
 ### Fixes
 
