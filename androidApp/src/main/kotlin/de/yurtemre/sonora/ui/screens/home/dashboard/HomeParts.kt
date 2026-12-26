@@ -113,10 +113,10 @@ internal fun NowLoaded.placeIn(record: ShelfRecord): Int = song?.let { s -> reco
 /** Where to go on with [record]; nothing while the player has the album loaded, because it knows better. */
 internal fun ShelfRecord.goOn(now: NowLoaded): Bookmark? = bookmark?.takeIf { now.placeIn(this) < 0 && it.trackIndex in album.songs.indices }
 
-/** Search, change Home and settings: the same three in the same corner of every style. */
+/** Search, change Home and settings: the same three in the same corner of every style; [search] is off where a field does it. */
 @Composable
-internal fun RowScope.HomeIcons(actions: HomeActions) {
-    IconButton(onClick = actions.search) { Icon(Icons.Rounded.Search, stringResource(R.string.home2_search)) }
+internal fun RowScope.HomeIcons(actions: HomeActions, search: Boolean = true) {
+    if (search) IconButton(onClick = actions.search) { Icon(Icons.Rounded.Search, stringResource(R.string.home2_search)) }
     IconButton(onClick = actions.change) { Icon(Icons.Rounded.Edit, stringResource(R.string.home_change)) }
     IconButton(onClick = actions.settings) { Icon(Icons.Rounded.Settings, stringResource(R.string.home_action_settings)) }
 }

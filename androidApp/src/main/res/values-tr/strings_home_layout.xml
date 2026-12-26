@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="home_layout_title">Ana sayfa görünümü</string>
-    <string name="home_layout_row_subtitle">Dört stilden birini seç, kendine göre düzenle</string>
+    <string name="home_layout_row_subtitle">Bir stil seç, kendine göre düzenle</string>
     <string name="home_layout_drag_handle">Sıralamak için sürükle</string>
     <string name="home_layout_move_up">Yukarı taşı</string>
     <string name="home_layout_move_down">Aşağı taşı</string>

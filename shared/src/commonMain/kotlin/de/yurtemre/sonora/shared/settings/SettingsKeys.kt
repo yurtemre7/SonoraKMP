@@ -51,6 +51,10 @@ object SettingsKeys {
     val HOME_LAYOUT = stringPreferencesKey("home_layout")
     /** KMP-only, per device (not in backups), like every `home_*` key below. */
     val HOME_STYLE = stringPreferencesKey("home_style")
+    val HOME_STYLE_OFFER = intPreferencesKey("home_style_offer")
+    val HOME_CARDS = stringPreferencesKey("home_cards")
+    val HOME_CARDS_LOOK = stringPreferencesKey("home_cards_look")
+    val HOME_CARDS_DAILY = booleanPreferencesKey("home_cards_daily")
     val HOME_SHELVES = stringPreferencesKey("home_shelves")
     val HOME_SENTENCES = stringPreferencesKey("home_sentences")
     val HOME_SHELF_NAME = stringPreferencesKey("home_shelf_name")

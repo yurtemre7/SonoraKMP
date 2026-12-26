@@ -28,6 +28,7 @@ import de.yurtemre.sonora.shared.model.HomeShelf
 import de.yurtemre.sonora.shared.model.Playlist
 import de.yurtemre.sonora.shared.repo.api.DIARY_START_LIMIT
 import de.yurtemre.sonora.shared.repo.api.StatsSnapshot
+import de.yurtemre.sonora.shared.stats.HomeGlance
 import de.yurtemre.sonora.shared.stats.ListeningDiary
 import de.yurtemre.sonora.ui.navigation.LibraryTab
 import kotlin.time.Instant
@@ -93,6 +94,8 @@ data class PlaylistUi(val id: String, val name: String, val songs: List<Song>)
 /** What the home screens are made of. */
 data class HomeUi(
     val songCount: Int,
+    /** Plays, listening time, top artist and the favourite song. */
+    val glance: HomeGlance,
     val recordCount: Int,
     val slot: TimeOfDayMix.Slot,
     val shelves: Map<HomeShelf, List<ShelfRecord>>,
@@ -218,12 +221,14 @@ class HomeDashboardViewModel(
         val slot = TimeOfDayMix.slotFor(time.hour)
         val byId = b.songs.associateBy { it.id }
         currentCoroutineContext().ensureActive()
+        val favorites = b.songs.filter { it.id in b.favorites }.sortedByDescending { b.favorites[it.id] ?: 0L }
         return HomeUi(
             songCount = b.songs.size,
+            glance = HomeGlance.from(b.stats, b.songs).let { it.copy(favorite = it.favorite ?: favorites.firstOrNull()) },
             recordCount = records.count { it.isKnown },
             slot = slot,
             shelves = Shelves.sort(records, b.favorites.keys, picked, b.nowMs, day),
-            favorites = b.songs.filter { it.id in b.favorites }.sortedByDescending { b.favorites[it.id] ?: 0L },
+            favorites = favorites,
             recommended = Recommendations.recommended(b.songs, b.stats, b.nowMs),
             timeMix = TimeOfDayMix.songs(b.songs, b.stats, slot, zone, b.nowMs),
             dustOff = DustOff.songs(b.songs, b.stats, b.favorites.keys, b.nowMs),

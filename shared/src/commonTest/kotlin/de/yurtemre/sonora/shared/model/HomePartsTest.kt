@@ -31,6 +31,21 @@ class HomePartsTest {
         assertTrue(HomeParts.fromLegacy(null, all).all { it.visible })
     }
 
+    /** The nine keys of the first Home (`home_layout`, up to 1.31) are part of what is stored on phones. */
+    @Test fun theArrangementOfTheFirstHomeStillCounts() {
+        val old = "weekly:1,tiles:0,jump_back:1,recent:1,glance:1,favorite:0,favorites:1,recommended:1,time_mix:1,dust_off:1"
+        val cards = HomeParts.parse(old, HomeCard.entries)
+        assertEquals(listOf("weekly", "tiles", "jump_back", "glance", "favorite", "favorites", "recommended", "time_mix", "dust_off"), cards.take(9).map { it.part.key })
+        assertEquals(listOf(HomeCard.Tiles, HomeCard.Favorite), cards.filterNot { it.visible }.map { it.part })
+        assertEquals(HomeCard.entries.size, cards.size)
+    }
+
+    @Test fun homeAsksAgainOnceThereIsANewStyle() {
+        assertTrue(HomePrefs().asks)
+        assertTrue(HomePrefs(style = HomeStyle.Day).asks)
+        assertEquals(false, HomePrefs(style = HomeStyle.Day, answeredOffer = HomeStyle.OFFER).asks)
+    }
+
     @Test fun albumRefsKeepNamesWithPunctuation() {
         val refs = listOf(AlbumRef("A, B: C|D", "X; Y"), AlbumRef("夜の港", "青木渚"))
         assertEquals(refs, AlbumRef.parse(AlbumRef.serialize(refs)))

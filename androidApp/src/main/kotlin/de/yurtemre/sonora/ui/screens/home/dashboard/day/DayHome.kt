@@ -79,10 +79,8 @@ import de.yurtemre.sonora.ui.screens.home.dashboard.NowLoaded
 import de.yurtemre.sonora.ui.screens.home.dashboard.goOn
 import de.yurtemre.sonora.ui.screens.home.dashboard.page.sentence
 import de.yurtemre.sonora.ui.screens.home.dashboard.placeIn
-import de.yurtemre.sonora.ui.screens.home.dashboard.shelf.SpineColors
+import de.yurtemre.sonora.ui.screens.home.dashboard.shelf.colorsOf
 import de.yurtemre.sonora.ui.screens.home.dashboard.shelf.mixName
-import de.yurtemre.sonora.ui.screens.home.dashboard.shelf.spineColors
-import de.yurtemre.sonora.ui.screens.home.dashboard.shelf.themeSpineColors
 import de.yurtemre.sonora.ui.theme.sleeveStyle
 import de.yurtemre.sonora.ui.theme.tabular
 import java.time.Instant
@@ -204,14 +202,6 @@ private fun At(time: String, modifier: Modifier = Modifier, block: @Composable (
     } else Row(modifier.fillMaxWidth()) {
         Text(time, Modifier.width(84.dp).padding(start = 16.dp, top = 10.dp), style = Hour, color = color, maxLines = 1, softWrap = false)
         block(Modifier.weight(1f))
-    }
-}
-
-@Composable
-private fun colorsOf(seed: Int?, index: Int, prefs: HomePrefs): SpineColors {
-    val scheme = MaterialTheme.colorScheme
-    return remember(seed, index, prefs.spineCoverColours, scheme) {
-        if (prefs.spineCoverColours && seed != null) spineColors(Color(seed), scheme) else themeSpineColors(index, scheme)
     }
 }
 

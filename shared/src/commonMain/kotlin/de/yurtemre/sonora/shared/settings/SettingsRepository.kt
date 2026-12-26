@@ -131,7 +131,13 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
     }
 
     // ---- Home ----
-    suspend fun setHomeStyle(v: HomeStyle) = put { it[K.HOME_STYLE] = v.storageName }
+    suspend fun setHomeStyle(v: HomeStyle) = put {
+        it[K.HOME_STYLE] = v.storageName
+        it[K.HOME_STYLE_OFFER] = HomeStyle.OFFER
+    }
+    suspend fun setHomeCards(v: List<HomePartState<HomeCard>>) = put { it[K.HOME_CARDS] = HomeParts.serialize(v) }
+    suspend fun setHomeCardsLook(v: CardsLook) = put { it[K.HOME_CARDS_LOOK] = v.storageName }
+    suspend fun setHomeCardsDaily(v: Boolean) = put { it[K.HOME_CARDS_DAILY] = v }
     suspend fun setHomeShelves(v: List<HomePartState<HomeShelf>>) = put { it[K.HOME_SHELVES] = HomeParts.serialize(v) }
     suspend fun setHomeSentences(v: List<HomePartState<HomeSentence>>) = put { it[K.HOME_SENTENCES] = HomeParts.serialize(v) }
     suspend fun setHomeShelfName(v: String) = put { it[K.HOME_SHELF_NAME] = v.trim() }
@@ -308,6 +314,11 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
                 p[key]?.let { HomeParts.parse(it, all) } ?: HomeParts.fromLegacy(p[K.HOME_LAYOUT], all)
             return HomePrefs(
                 style = HomeStyle.entries.firstOrNull { it.storageName == p[K.HOME_STYLE] },
+                answeredOffer = p[K.HOME_STYLE_OFFER] ?: d.answeredOffer,
+                // The first Home had these cards too, so its order and what was hidden there go on as they were.
+                cards = HomeParts.parse(p[K.HOME_CARDS] ?: p[K.HOME_LAYOUT], HomeCard.entries),
+                cardsLook = CardsLook.fromStorage(p[K.HOME_CARDS_LOOK]),
+                cardsDaily = p[K.HOME_CARDS_DAILY] ?: d.cardsDaily,
                 shelves = parts(K.HOME_SHELVES, HomeShelf.entries),
                 sentences = parts(K.HOME_SENTENCES, HomeSentence.entries),
                 shelfName = p[K.HOME_SHELF_NAME] ?: d.shelfName,

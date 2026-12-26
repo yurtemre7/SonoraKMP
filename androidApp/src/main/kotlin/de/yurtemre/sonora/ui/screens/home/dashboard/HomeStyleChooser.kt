@@ -57,12 +57,14 @@ import de.yurtemre.sonora.ui.theme.SleeveShape
 import de.yurtemre.sonora.ui.theme.sleeveStyle
 
 internal val HomeStyle.labelRes: Int get() = when (this) {
+    HomeStyle.Cards -> R.string.home_style_cards
     HomeStyle.Shelf -> R.string.home_style_shelf
     HomeStyle.Page -> R.string.home_style_page
     HomeStyle.Day -> R.string.home_style_day
     HomeStyle.Jukebox -> R.string.home_style_jukebox
 }
 internal val HomeStyle.descriptionRes: Int get() = when (this) {
+    HomeStyle.Cards -> R.string.home_style_cards_desc
     HomeStyle.Shelf -> R.string.home_style_shelf_desc
     HomeStyle.Page -> R.string.home_style_page_desc
     HomeStyle.Day -> R.string.home_style_day_desc
@@ -92,13 +94,14 @@ internal fun HomeMiniature(
     }
 }
 
-/** Shown once over Home until the user has picked a style; putting it off keeps the Shelf. */
+/** Shown over Home until the user has answered (`HomePrefs.asks`); putting it off keeps the style in use, at first the Shelf. */
 @Composable
 internal fun HomeStyleChooser(
     home: HomeUi, words: WordMix.Result?, weekly: List<Song>, userName: String, prefs: HomePrefs, onChoose: (HomeStyle) -> Unit,
 ) {
     val cs = MaterialTheme.colorScheme
-    BackHandler { onChoose(HomeStyle.Shelf) }
+    val current = prefs.style ?: HomeStyle.Shelf
+    BackHandler { onChoose(current) }
     BoxWithConstraints(
         Modifier.fillMaxSize().background(cs.surface)
             // Home below gets no touches while this is open. Consuming them here would also cancel the taps on the cards.
@@ -109,7 +112,7 @@ internal fun HomeStyleChooser(
         val low = maxHeight < LowHeight
         val large = LocalDensity.current.fontScale >= 1.3f
         val room = maxWidth.coerceAtMost(840.dp) - 32.dp
-        val columns = when { large && maxWidth < 600.dp -> 1; maxWidth >= 720.dp && !low -> 4; else -> 2 }
+        val columns = when { large && maxWidth < 600.dp -> 1; maxWidth >= 720.dp && !low -> 3; else -> 2 }
         val card = (room - 12.dp * (columns - 1)) / columns
         // Sideways the picture stands beside its words, so two styles are seen whole at once.
         val picture = when { low -> 116.dp; columns == 1 -> 200.dp; else -> card - 24.dp }
@@ -139,7 +142,9 @@ internal fun HomeStyleChooser(
                     }
                 }
             }
-            TextButton({ onChoose(HomeStyle.Shelf) }) { Text(stringResource(R.string.home_choose_later)) }
+            TextButton({ onChoose(current) }) {
+                Text(prefs.style?.let { stringResource(R.string.home_choose_keep, stringResource(it.labelRes)) } ?: stringResource(R.string.home_choose_later))
+            }
         }
     }
 }

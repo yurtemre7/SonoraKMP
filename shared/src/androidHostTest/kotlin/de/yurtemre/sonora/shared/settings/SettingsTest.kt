@@ -1,6 +1,8 @@
 package de.yurtemre.sonora.shared.settings
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.mutablePreferencesOf
+import androidx.datastore.preferences.core.stringPreferencesKey
 import de.yurtemre.sonora.shared.home.WordMix
 import de.yurtemre.sonora.shared.model.*
 import kotlinx.coroutines.flow.first
@@ -8,6 +10,7 @@ import kotlinx.coroutines.runBlocking
 import okio.Path.Companion.toOkioPath
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class SettingsTest {
     private fun newRepo() = SettingsRepository(PreferenceDataStoreFactory.createWithPath {
@@ -60,6 +63,9 @@ class SettingsTest {
             setStartView(home = false, page = 9)
             assertEquals(3, settings.first().defaultStartPage, "setStartView clamp")
             check("homeStyle", HomeStyle.Page, ::setHomeStyle) { it.home.style!! }
+            check("homeCards", HomeParts.default(HomeCard.entries).reversed().mapIndexed { i, st -> st.copy(visible = i % 2 == 0) }, ::setHomeCards) { it.home.cards }
+            check("homeCardsLook", CardsLook.Classic, ::setHomeCardsLook) { it.home.cardsLook }
+            check("homeCardsDaily", true, ::setHomeCardsDaily) { it.home.cardsDaily }
             check("homeShelves", HomeParts.default(HomeShelf.entries).reversed().mapIndexed { i, st -> st.copy(visible = i % 2 == 0) }, ::setHomeShelves) { it.home.shelves }
             check("homeSentences", HomeParts.default(HomeSentence.entries).reversed().mapIndexed { i, st -> st.copy(visible = i % 2 == 0) }, ::setHomeSentences) { it.home.sentences }
             check("homeShelfName", "Mum's records", ::setHomeShelfName) { it.home.shelfName }
@@ -214,5 +220,19 @@ class SettingsTest {
         assertEquals(true, repo.settings.first().albumLookupMobileData)
         assertEquals(false, "album_lookup_mobile_data" in de.yurtemre.sonora.shared.backup.SettingsWhitelist.exportKeys)
         assertEquals(false, "album_lookup_mobile_data" in de.yurtemre.sonora.shared.backup.SettingsWhitelist.parseKeys)
+    }
+
+    /** What a phone that comes from 1.31 (the first Home) or 1.32.0 (four styles) has stored. */
+    @Test fun homeGoesOnFromEarlierVersions() {
+        fun home(vararg stored: Pair<String, String>) =
+            SettingsRepository.read(mutablePreferencesOf(*stored.map { stringPreferencesKey(it.first) to it.second }.toTypedArray())).home
+        val first = home("home_layout" to "weekly:1,tiles:0")
+        assertEquals(listOf(HomeCard.Weekly to true, HomeCard.Tiles to false), first.cards.take(2).map { it.part to it.visible })
+        assertEquals(null, first.style)
+        assertTrue(first.asks)
+        val four = home("home_layout" to "weekly:1", "home_style" to "page", "home_cards" to "today:1")
+        assertEquals(HomeCard.Today, four.cards.first().part, "the new arrangement wins")
+        assertEquals(HomeStyle.Page, four.style)
+        assertTrue(four.asks, "asked again, there is a new style")
     }
 }
