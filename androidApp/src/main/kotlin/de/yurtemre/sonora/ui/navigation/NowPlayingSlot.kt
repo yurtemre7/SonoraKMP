@@ -115,6 +115,8 @@ fun NowPlayingSlot(
     modifier: Modifier = Modifier,
     snackbarHostState: androidx.compose.material3.SnackbarHostState? = null,
     onNavigate: (NavKey) -> Unit = {},
+    /** True while Driving mode covers the overlay: it stays open, but nothing of it runs. */
+    hidden: Boolean = false,
 ) {
     val spec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
     val containerHeight = LocalWindowInfo.current.containerSize.height.toFloat()
@@ -147,7 +149,8 @@ fun NowPlayingSlot(
         onCollapse = collapse,
         onOpenAlbum = { collapse(); onNavigate(albumKeyOf(it)) },
         onOpenArtist = { collapse(); onNavigate(artistKeyOf(it)) },
-        onJam = { collapse(); onNavigate(it) },
+        onJam = { if (it != DrivingMode) collapse(); onNavigate(it) },
+        hidden = hidden,
         snackbarHostState = snackbarHostState,
         dragModifier = Modifier.nowPlayingDrag(state),
         modifier = modifier
