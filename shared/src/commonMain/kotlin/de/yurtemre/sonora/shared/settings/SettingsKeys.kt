@@ -34,6 +34,8 @@ object SettingsKeys {
     val SEARCH_HISTORY = stringPreferencesKey("search_history")
     /** KMP-only: file paths hidden from library browsing & shuffle. In backups by song (`hiddenSongs`, BAK-07), not as a setting. */
     val HIDDEN_SONG_PATHS = stringSetPreferencesKey("hidden_song_paths")
+    /** Paths of the files the podcast reminder was put off for ("Later"). Not in backups. */
+    val PODCASTS_PUT_OFF = stringSetPreferencesKey("podcasts_put_off")
     /** KMP-only, per device (not in backups): local backup reminder interval & last export time. */
     val BACKUP_REMINDER_INTERVAL = stringPreferencesKey("backup_reminder_interval")
     val LAST_BACKUP_MS = longPreferencesKey("last_backup_ms")

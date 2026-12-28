@@ -44,7 +44,7 @@ fun SettingsCleanupRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {}) 
     val repo: SettingsRepository = koinInject()
     val library: LibraryRepository = koinInject()
     val s by repo.settings.collectAsStateWithLifecycle(AppSettings())
-    val songs by library.songs.collectAsStateWithLifecycle(emptyList())
+    val songs by library.allSongs.collectAsStateWithLifecycle(emptyList())
     val repairs by TagFileAccess.repairs.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     // The repair dialog stays up until it is answered, also when the last file is settled under it.

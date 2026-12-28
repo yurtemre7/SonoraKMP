@@ -100,7 +100,7 @@ class FolderBrowserWorkTest {
     private fun showBrowser(playback: PlaybackConnection, library: List<Song> = counted) {
         startTestKoin(app, playback = playback)
         // The fake library hands out copies; the counted list itself has to reach the screen.
-        loadKoinModules(module { single<LibraryRepository> { object : LibraryRepository by FakeLibrary(emptyList()) { override val songs = flowOf(library) } } })
+        loadKoinModules(module { single<LibraryRepository> { object : LibraryRepository by FakeLibrary(emptyList()) { override val allSongs = flowOf(library) } } })
         compose.setContent { SonoraTheme { FolderBrowserRoute(startPath = "", onBack = {}) } }
         compose.waitUntilAtLeastOneExists(hasText("Folder 8"), 10_000)
         compose.waitForIdle()

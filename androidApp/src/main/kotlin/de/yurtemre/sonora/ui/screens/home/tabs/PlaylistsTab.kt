@@ -126,11 +126,12 @@ fun PlaylistsTab(
     onOpenSmartList: (SmartListKind) -> Unit,
     onOpenSmartRuleList: (String) -> Unit,
     onOpenWeeklyMix: () -> Unit,
+    onOpenPodcasts: () -> Unit,
 ) {
     val repo = koinInject<PlaylistRepository>()
     val settingsRepo = koinInject<de.yurtemre.sonora.shared.settings.SettingsRepository>()
     val library = koinInject<LibraryRepository>()
-    val songs by library.songs.collectAsStateWithLifecycle(emptyList())
+    val songs by library.allSongs.collectAsStateWithLifecycle(emptyList())
     val weeklyRepo = koinInject<WeeklyMixRepository>()
     val clock = koinInject<Clock>()
     val weeklyVm = viewModel { WeeklyMixViewModel(weeklyRepo, library.songs.map { it.isNotEmpty() }, clock) }
@@ -144,7 +145,7 @@ fun PlaylistsTab(
     var smartDelete by remember { mutableStateOf<SmartPlaylist?>(null) }
     val top: @Composable () -> Unit = {
         WeeklyMixCard(weekly, onOpenWeeklyMix)
-        SmartListsRow(onOpenSmartList)
+        SmartListsRow(onOpenSmartList, onOpenPodcasts)
         SmartRulesSection(
             items = smartRules,
             onOpen = { onOpenSmartRuleList(it.id) },

@@ -10,11 +10,11 @@ import kotlinx.coroutines.flow.first
 data class FileSong(val song: Song, val cueTracks: List<Song> = emptyList())
 
 /**
- * The library as files, which is what device sync copies, replaces and deletes. [LibraryRepository.songs] lists the
+ * The library as files, which is what device sync copies, replaces and deletes. [LibraryRepository.allSongs] lists the
  * tracks of a CUE album in place of its file, each with the path of the whole album.
  */
 suspend fun LibraryRepository.fileSongs(): List<FileSong> {
-    val (tracks, files) = songs.first().partition { CueVirtualSongs.isVirtual(it.id) }
+    val (tracks, files) = allSongs.first().partition { CueVirtualSongs.isVirtual(it.id) }
     return files.map { FileSong(it) } +
         tracks.groupBy { it.filePath }.mapNotNull { (path, t) -> getSongByPath(path)?.let { FileSong(it, t) } }
 }

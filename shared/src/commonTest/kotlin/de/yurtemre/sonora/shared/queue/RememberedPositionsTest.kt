@@ -9,33 +9,36 @@ import kotlin.test.assertTrue
 class RememberedPositionsTest {
     private val min = 60_000L
 
-    @Test fun shortSongsAndNeverAreNotRemembered() {
-        assertFalse(ResumeRule.qualifies(19 * min, 20))
-        assertTrue(ResumeRule.qualifies(20 * min, 20))
-        assertFalse(ResumeRule.qualifies(500 * min, 0))
-        assertEquals(PositionDecision.Ignore, ResumeRule.onLeave(5 * min, 10 * min, 20))
-        assertEquals(PositionDecision.Ignore, ResumeRule.onLeave(30 * min, 90 * min, 0))
+    @Test fun aFileIsLongFromTheThresholdOnAndNeverMeansNever() {
+        assertFalse(ResumeRule.isLong(19 * min, 20))
+        assertTrue(ResumeRule.isLong(20 * min, 20))
+        assertFalse(ResumeRule.isLong(500 * min, 0))
+    }
+
+    @Test fun onlyPodcastsAreRememberedWhateverTheirLength() {
+        assertEquals(PositionDecision.Ignore, ResumeRule.onLeave(30 * min, 90 * min, isPodcast = false))
+        assertEquals(PositionDecision.Save(2 * min), ResumeRule.onLeave(2 * min, 4 * min, isPodcast = true))
+        assertNull(ResumeRule.resumeFrom(30 * min, 90 * min, isPodcast = false))
+        assertEquals(2 * min, ResumeRule.resumeFrom(2 * min, 4 * min, isPodcast = true))
     }
 
     @Test fun leaveSavesInTheMiddleIgnoresTheStartAndClearsNearTheEnd() {
         val d = 60 * min
-        assertEquals(PositionDecision.Save(20 * min), ResumeRule.onLeave(20 * min, d, 20))
-        assertEquals(PositionDecision.Ignore, ResumeRule.onLeave(9_999, d, 20))
-        assertEquals(PositionDecision.Save(10_000), ResumeRule.onLeave(10_000, d, 20))
-        assertEquals(PositionDecision.Clear, ResumeRule.onLeave(d - 30_000, d, 20))
-        assertEquals(PositionDecision.Save(d - 30_001), ResumeRule.onLeave(d - 30_001, d, 20))
-        assertEquals(PositionDecision.Clear, ResumeRule.onLeave(d, d, 20))
+        assertEquals(PositionDecision.Save(20 * min), ResumeRule.onLeave(20 * min, d, true))
+        assertEquals(PositionDecision.Ignore, ResumeRule.onLeave(9_999, d, true))
+        assertEquals(PositionDecision.Save(10_000), ResumeRule.onLeave(10_000, d, true))
+        assertEquals(PositionDecision.Clear, ResumeRule.onLeave(d - 30_000, d, true))
+        assertEquals(PositionDecision.Save(d - 30_001), ResumeRule.onLeave(d - 30_001, d, true))
+        assertEquals(PositionDecision.Clear, ResumeRule.onLeave(d, d, true))
     }
 
-    @Test fun resumeSkipsTinyAndFinishedPositionsAndShortSongs() {
+    @Test fun resumeSkipsTinyAndFinishedPositions() {
         val d = 60 * min
-        assertEquals(15 * min, ResumeRule.resumeFrom(15 * min, d, 20))
-        assertNull(ResumeRule.resumeFrom(null, d, 20))
-        assertNull(ResumeRule.resumeFrom(9_000, d, 20))
-        assertNull(ResumeRule.resumeFrom(d - 10_000, d, 20))
-        assertNull(ResumeRule.resumeFrom(15 * min, d, 0))
-        assertNull(ResumeRule.resumeFrom(15 * min, 15 * min + 1, 20))
-        assertEquals(15 * min, ResumeRule.resumeFrom(15 * min, 25 * min, 10))
+        assertEquals(15 * min, ResumeRule.resumeFrom(15 * min, d, true))
+        assertNull(ResumeRule.resumeFrom(null, d, true))
+        assertNull(ResumeRule.resumeFrom(9_000, d, true))
+        assertNull(ResumeRule.resumeFrom(d - 10_000, d, true))
+        assertNull(ResumeRule.resumeFrom(15 * min, 15 * min + 1, true))
     }
 
     @Test fun optionsContainTheDefault() {

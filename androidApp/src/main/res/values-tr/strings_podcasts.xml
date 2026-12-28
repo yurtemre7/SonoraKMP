@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="podcasts_title">Podcast\'ler</string>
+    <string name="podcasts_explainer">Podcast, sesli kitap ve diğer uzun dosyalar. Kitaplığında görünmezler ve kaldığın yerden devam ederler.</string>
+    <string name="podcasts_empty_title">Henüz podcast yok</string>
+    <string name="podcasts_empty_subtitle">Uzun dosyalar burada kendiliğinden görünür. Başka bir dosyayı taşımak için kitaplığında ona uzun bas.</string>
+    <string name="podcasts_check_title">Aralarında şarkı var mı?</string>
+    <string name="podcasts_check_subtitle">Yalnızca uzun oldukları için buradalar.</string>
+    <string name="podcasts_check_song">Bu bir şarkı</string>
+    <string name="podcasts_check_song_cd">Bu bir şarkı: %1$s</string>
+    <string name="podcasts_check_all">Hepsi podcast</string>
+    <string name="podcasts_left">%1$s · Kalan: %2$s</string>
+    <string name="podcasts_move_here">Podcast\'lere taşı</string>
+    <string name="podcasts_move_to_library">Kitaplığa taşı</string>
+    <string name="podcasts_move_to_library_hint">Her seferinde baştan başlar</string>
+    <string name="podcasts_move_here_hint">Kitaplıktan çıkar, konumu hatırlanır</string>
+    <string name="podcasts_undo">Geri al</string>
+    <string name="podcasts_search_all">Tümünü göster (%1$d)</string>
+    <string name="podcasts_notice_text">Uzun dosyalar kitaplığında görünmez. Aralarında şarkı var mı, bir göz at.</string>
+    <string name="podcasts_notice_later">Sonra</string>
+    <string name="podcasts_notice_check">Göz at</string>
+    <plurals name="podcasts_notice_title">
+        <item quantity="one">Podcast\'lerde %1$d yeni dosya</item>
+        <item quantity="other">Podcast\'lerde %1$d yeni dosya</item>
+    </plurals>
+    <plurals name="podcasts_snack_here">
+        <item quantity="one">%1$d dosya podcast\'lere taşındı</item>
+        <item quantity="other">%1$d dosya podcast\'lere taşındı</item>
+    </plurals>
+    <plurals name="podcasts_snack_library">
+        <item quantity="one">%1$d şarkı kitaplığına taşındı</item>
+        <item quantity="other">%1$d şarkı kitaplığına taşındı</item>
+    </plurals>
+    <plurals name="podcasts_snack_kept">
+        <item quantity="one">%1$d dosya podcast olarak kaldı</item>
+        <item quantity="other">%1$d dosya podcast olarak kaldı</item>
+    </plurals>
+</resources>

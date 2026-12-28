@@ -257,6 +257,7 @@ class BackupCodecTest {
         notes = mapOf(NoteKey(2, 77) to BackupNote(1_500, "line one\nline \"two\"")),
         lyricsOffsets = mapOf(2L to -300L),
         hiddenSongs = setOf(2L),
+        podcasts = mapOf(1L to true, 2L to false),
         plays = mapOf(PlayKey(1, 100) to BackupPlay(200, 90, 95, 1)),
     )
 
@@ -287,6 +288,7 @@ class BackupCodecTest {
             """"smartPlaylists":[{"id":"a","name":"b","matchAll":true,"createdAtMs":1}]""", """"cuePoints":[{"id":1}]""",
             """"linerNotes":[{"id":1,"positionMs":1,"createdAtMs":1}]""", """"hiddenSongs":["1"]""",
             """"diary":["1 2 3"]""", """"diary":["1 2 3 4 5 x"]""", """"lyricsOffsets":{"a":1}""",
+            """"podcastChoices":[{"id":1}]""", """"podcastChoices":{"1":true}""",
         )
         for (m in malformed) assertFailsWith<BackupError.Malformed>(m) { BackupCodec.parse(minimal(",$m")) }
     }

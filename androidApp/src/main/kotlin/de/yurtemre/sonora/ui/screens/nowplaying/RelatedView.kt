@@ -14,6 +14,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -28,6 +29,7 @@ import de.yurtemre.sonora.ui.components.SongRow
 import de.yurtemre.sonora.ui.sheets.SongActionsHost
 import de.yurtemre.sonora.ui.sheets.rememberSongActionsState
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
 
@@ -45,7 +47,10 @@ fun RelatedView(
     modifier: Modifier = Modifier,
     library: LibraryRepository = koinInject(),
 ) {
-    val songs by library.songs.collectAsStateWithLifecycle(initialValue = null)
+    // Next to a podcast its other episodes, next to a song other songs.
+    val songs by remember(library, song.id) {
+        combine(library.songs, library.podcasts) { songs, podcasts -> if (podcasts.any { it.id == song.id }) podcasts else songs }
+    }.collectAsStateWithLifecycle(initialValue = null)
     val haptics = LocalHapticFeedback.current
     val actions = rememberSongActionsState()
     AppThemedPopup {

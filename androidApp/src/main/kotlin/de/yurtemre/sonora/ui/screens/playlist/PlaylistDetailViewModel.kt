@@ -59,7 +59,7 @@ class PlaylistDetailViewModel(
     private val writes = Mutex()
 
     val state: StateFlow<PlaylistDetailState> = combine(
-        playlists.playlist(id), library.songs, favorites.favoriteSongs,
+        playlists.playlist(id), library.allSongs, favorites.favoriteSongs,
     ) { p, songs, favs ->
         if (p == null) return@combine PlaylistDetailState.NotFound
         val byId = songs.associateBy { it.id }

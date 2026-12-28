@@ -24,6 +24,7 @@ import de.yurtemre.sonora.shared.db.FavoriteSongEntity
 import de.yurtemre.sonora.shared.db.LinerNoteEntity
 import de.yurtemre.sonora.shared.db.PlayEventEntity
 import de.yurtemre.sonora.shared.db.PlaylistStatsEntity
+import de.yurtemre.sonora.shared.db.PodcastChoiceEntity
 import de.yurtemre.sonora.shared.db.SmartPlaylistEntity
 import de.yurtemre.sonora.shared.db.SongCueEntity
 import de.yurtemre.sonora.shared.db.SongRatingEntity
@@ -95,6 +96,7 @@ internal class BackupDataAccess(
             lyricsOffsets = LyricsOffset.parseMap(prefs[SettingsKeys.LYRICS_OFFSETS])
                 .mapNotNull { (path, ms) -> idByPath[path]?.let { it to ms } }.toMap(),
             hiddenSongs = prefs[SettingsKeys.HIDDEN_SONG_PATHS].orEmpty().mapNotNullTo(LinkedHashSet()) { idByPath[it] },
+            podcasts = db.podcastChoiceDao().getAll().mapNotNull { c -> idByPath[c.filePath]?.let { it to c.isPodcast } }.toMap(),
             plays = db.playEventDao().getAll().associate {
                 PlayKey(it.songId, it.startedAtMs) to BackupPlay(it.endedAtMs, it.playedMs, it.endPositionMs, it.reason)
             },
@@ -236,6 +238,7 @@ internal class BackupDataAccess(
         db.cueDao().upsertAll(u.cues.mapNotNull { (id, c) ->
             pathById[id]?.let { SongCueEntity(id, it, c.startMs, c.endMs, BackupUserData.cueSource(c).storage) }
         })
+        db.podcastChoiceDao().upsertAll(u.podcasts.mapNotNull { (id, isPodcast) -> pathById[id]?.let { PodcastChoiceEntity(it, isPodcast) } })
         if (u.notes.isNotEmpty()) {
             val rowIds = db.linerNoteDao().getAll().associate { NoteKey(it.songId, it.createdAt) to it.id }
             db.linerNoteDao().upsertAll(u.notes.mapNotNull { (k, n) ->

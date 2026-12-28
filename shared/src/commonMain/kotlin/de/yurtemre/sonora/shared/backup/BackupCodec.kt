@@ -161,6 +161,7 @@ object BackupCodec {
         })
         if (u.lyricsOffsets.isNotEmpty()) put("lyricsOffsets", longMap(u.lyricsOffsets.mapKeys { it.key.toString() }))
         section("hiddenSongs", u.hiddenSongs.map(::JsonPrimitive))
+        section("podcastChoices", u.podcasts.map { (id, isPodcast) -> buildJsonObject { put("id", id); put("podcast", isPodcast) } })
         // One string per play: a diary can hold tens of thousands, and pretty-printed objects would take 8 lines each.
         section("diary", u.plays.map { (k, p) ->
             JsonPrimitive("${k.songId} ${k.startedAtMs} ${p.endedAtMs} ${p.playedMs} ${p.endPositionMs} ${p.reason}")
@@ -311,6 +312,10 @@ object BackupCodec {
             }.toMap(),
             lyricsOffsets = idKeyedMap(doc["lyricsOffsets"].orNull(), "lyricsOffsets"),
             hiddenSongs = items("hiddenSongs") { raw, p -> int(raw, p) }.toSet(),
+            podcasts = items("podcastChoices") { raw, p ->
+                val m = obj(raw, p)
+                int(m["id"], "$p.id") to bool(m["podcast"], "$p.podcast")
+            }.toMap(),
             plays = items("diary") { raw, p ->
                 val n = string(raw, p).split(' ').map { it.toLongOrNull() ?: malformed(p) }
                 if (n.size != 6) malformed(p)

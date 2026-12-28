@@ -480,6 +480,17 @@ interface RatingDao {
 }
 
 @Dao
+interface PodcastChoiceDao {
+    @Query("SELECT * FROM podcast_choices") fun observeAll(): Flow<List<PodcastChoiceEntity>>
+    @Query("SELECT * FROM podcast_choices") suspend fun getAll(): List<PodcastChoiceEntity>
+    @Query("SELECT * FROM podcast_choices WHERE file_path = :path") suspend fun get(path: String): PodcastChoiceEntity?
+    @Upsert suspend fun upsert(item: PodcastChoiceEntity)
+    @Upsert suspend fun upsertAll(items: List<PodcastChoiceEntity>)
+    @Query("DELETE FROM podcast_choices WHERE file_path = :path") suspend fun delete(path: String)
+    @Query("DELETE FROM podcast_choices") suspend fun clearAll()
+}
+
+@Dao
 interface CueDao {
     @Query("SELECT * FROM song_cues") suspend fun getAll(): List<SongCueEntity>
     @Query("SELECT * FROM song_cues") fun observeAll(): Flow<List<SongCueEntity>>
@@ -690,6 +701,7 @@ interface RelinkDao {
         repointRatings(oldPath, newPath)
         repointSongCues(oldPath, newPath)
         repointLinerNotes(oldPath, newPath)
+        repointPodcastChoice(oldPath, newPath)
         repointArtwork(oldPath, newPath)
         deleteSongRowAt(newPath, oldPath)
         repointSong(oldPath, newPath)
@@ -715,6 +727,10 @@ interface RelinkDao {
     /** Playlist slots keep their position; only the id changes (a virtual id has no library row to check). */
     @Query("UPDATE playlist_entries SET song_id = :newId WHERE song_id = :oldId")
     suspend fun moveVirtualPlaylistEntries(oldId: Long, newId: Long)
+
+    /** What was chosen for a file that is gone from [newPath] makes way for the moved one's. */
+    @Query("UPDATE OR REPLACE podcast_choices SET file_path = :newPath WHERE file_path = :oldPath")
+    suspend fun repointPodcastChoice(oldPath: String, newPath: String)
 
     @Query("UPDATE favorite_songs SET file_path = :newPath WHERE file_path = :oldPath")
     suspend fun repointFavorites(oldPath: String, newPath: String)

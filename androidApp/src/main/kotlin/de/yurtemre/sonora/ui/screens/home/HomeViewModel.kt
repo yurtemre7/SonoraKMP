@@ -212,9 +212,9 @@ class HomeViewModel(
         }.flowOn(compute).stateIn(viewModelScope, SharingStarted.Eagerly, HomeTabState(LibraryTab.Artists))
     }
 
-    val playlists: StateFlow<HomeTabState> = combine(lib, playlistRepo.playlists, tabQuery, sorts) { l, pls, q, s ->
+    val playlists: StateFlow<HomeTabState> = combine(library.allSongs, playlistRepo.playlists, tabQuery, sorts) { all, pls, q, s ->
         val ts = s.getValue(LibraryTab.Playlists)
-        val ids = l.songs.mapTo(HashSet()) { it.id }
+        val ids = all.mapTo(HashSet()) { it.id }
         // Sort first: the filter ranks by relevance and keeps the sort only between equally relevant playlists.
         val res = LibrarySearchIndex.filterPlaylists(LibrarySorter.sortPlaylists(pls, PlaylistSort.fromStorage(ts.key), ts.ascending, ids), q)
         HomeTabState(LibraryTab.Playlists, q, ts, playlists = res, totalCount = pls.size, loaded = true, librarySongIds = ids)
@@ -247,10 +247,10 @@ class HomeViewModel(
         }
     }
 
-    /** Library songs that appear in any of [pls] (header Shuffle on the Playlists tab). */
+    /** Songs and podcasts that appear in any of [pls] (header Shuffle on the Playlists tab). */
     private suspend fun songsIn(pls: List<Playlist>): List<Song> {
         val ids = pls.flatMapTo(HashSet()) { it.songIds }
-        return library.songs.first().filter { it.id in ids }
+        return library.allSongs.first().filter { it.id in ids }
     }
 
     /**
@@ -284,7 +284,7 @@ class HomeViewModel(
                 LibraryTab.Albums -> l.index.searchAlbums(l.albums, q, AlbumSort.fromStorage(ts.key), ts.ascending).flatMap { it.songs }
                 LibraryTab.Artists -> l.index.searchArtists(l.artists, q, ArtistSort.fromStorage(ts.key), ts.ascending).flatMap { it.songs }
                 LibraryTab.Playlists -> {
-                    val ids = l.songs.mapTo(HashSet()) { it.id }
+                    val ids = library.allSongs.first().mapTo(HashSet()) { it.id }
                     val pls = playlistRepo.playlists.first()
                     songsIn(LibrarySearchIndex.filterPlaylists(LibrarySorter.sortPlaylists(pls, PlaylistSort.fromStorage(ts.key), ts.ascending, ids), q))
                 }

@@ -49,6 +49,7 @@ import de.yurtemre.sonora.shared.library.ScrollSection
 import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.shared.model.SongSort
 import de.yurtemre.sonora.shared.repo.api.FavoritesRepository
+import de.yurtemre.sonora.shared.repo.api.LibraryRepository
 import de.yurtemre.sonora.shared.repo.api.SyncOutcome
 import de.yurtemre.sonora.ui.components.EmptyState
 import de.yurtemre.sonora.ui.components.FastScroller
@@ -64,9 +65,11 @@ import de.yurtemre.sonora.ui.components.SongRow
 import de.yurtemre.sonora.ui.components.SongRowAction
 import de.yurtemre.sonora.ui.components.rememberSelectionState
 import de.yurtemre.sonora.ui.navigation.LibraryTab
+import de.yurtemre.sonora.ui.navigation.Podcasts
 import de.yurtemre.sonora.ui.screens.home.HomeTabReselect
 import de.yurtemre.sonora.ui.screens.home.HomeTabState
 import de.yurtemre.sonora.ui.screens.home.HomeViewModel
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import androidx.navigation3.runtime.NavKey
 import de.yurtemre.sonora.ui.navigation.albumKeyOf
@@ -92,6 +95,8 @@ fun SongsTab(
     var batchTagSongs by remember { mutableStateOf<List<Song>?>(null) }
     val playback = koinInject<PlaybackConnection>()
     val favorites = koinInject<FavoritesRepository>()
+    val library = koinInject<LibraryRepository>()
+    val hasPodcasts by remember(library) { library.podcasts.map { it.isNotEmpty() } }.collectAsStateWithLifecycle(false)
     val player by playback.player.collectAsStateWithLifecycle()
     val showBanner by vm.syncBanner.collectAsStateWithLifecycle()
     val selection = rememberSelectionState()
@@ -136,7 +141,12 @@ fun SongsTab(
                     title = stringResource(R.string.songs_empty_title),
                     subtitle = stringResource(R.string.songs_empty_subtitle),
                     modifier = Modifier.fillMaxSize(),
-                    action = { Button(onClick = sync, enabled = !isSyncing) { Text(stringResource(R.string.songs_rescan)) } },
+                    action = {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Button(onClick = sync, enabled = !isSyncing) { Text(stringResource(R.string.songs_rescan)) }
+                            if (hasPodcasts) TextButton(onClick = { onNavigate(Podcasts) }) { Text(stringResource(R.string.podcasts_title)) }
+                        }
+                    },
                 )
                 songs.isEmpty() -> EmptyState(
                     icon = Icons.Rounded.SearchOff,
@@ -187,6 +197,7 @@ fun SongsTab(
             },
             shareItems = { ids -> pick(ids).map { ShareHelper.Item(it.filePath, it.id, it.format?.let { f -> "audio/$f" }) } },
             onEditTags = { batchTagSongs = pick(it) },
+            songsOf = ::pick,
         )
     }
     SongActionsHost(

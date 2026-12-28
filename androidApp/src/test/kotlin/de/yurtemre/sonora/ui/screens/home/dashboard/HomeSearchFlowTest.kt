@@ -98,4 +98,19 @@ class HomeSearchFlowTest {
         assertEquals(SearchResults("gam", listOf(songs[2])), latest)
         job.cancel()
     }
+
+    @Test fun podcastsAreFoundApartAndOnlyWhenSomethingWasTyped() = runTest {
+        val query = MutableStateFlow("")
+        var latest: SearchResults? = null
+        val job = launch {
+            searchResultsFlow(flowOf(LibrarySearchIndex(songs)), query, MutableStateFlow(true), flowOf(listOf(song(9, "Beta hour"), song(8, "Other show"))))
+                .collect { latest = it }
+        }
+        runCurrent()
+        assertEquals(emptyList<Song>(), latest?.podcasts)
+        query.value = "beta"
+        advanceUntilIdle()
+        assertEquals(listOf(2L) to listOf(9L), latest?.songs?.map { it.id } to latest?.podcasts?.map { it.id })
+        job.cancel()
+    }
 }

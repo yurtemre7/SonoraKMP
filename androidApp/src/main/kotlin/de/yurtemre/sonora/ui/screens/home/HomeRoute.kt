@@ -23,6 +23,7 @@ import de.yurtemre.sonora.ui.navigation.Favorites
 import de.yurtemre.sonora.ui.navigation.Folders
 import de.yurtemre.sonora.ui.navigation.GenresAndDecades
 import de.yurtemre.sonora.ui.navigation.LibraryTab
+import de.yurtemre.sonora.ui.navigation.Podcasts
 import de.yurtemre.sonora.ui.navigation.RecentlyPlayed
 import de.yurtemre.sonora.ui.navigation.Settings
 import de.yurtemre.sonora.ui.navigation.SmartList
@@ -39,12 +40,16 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import de.yurtemre.sonora.ui.navigation.RootView
 import de.yurtemre.sonora.ui.screens.home.dashboard.HomeDashboard
+import de.yurtemre.sonora.ui.screens.podcasts.PodcastNotice
+import de.yurtemre.sonora.ui.screens.podcasts.rememberPodcastsToCheck
 import de.yurtemre.sonora.ui.theme.LocalReduceMotion
 
 /**
@@ -105,23 +110,30 @@ fun HomeRoute(
         onFavorites = { onNavigate(Favorites) },
         onFolders = { onNavigate(Folders()) },
         onGenresAndDecades = { onNavigate(GenresAndDecades) },
+        onPodcasts = { onNavigate(Podcasts) },
         onSettings = { onNavigate(Settings) },
         snackbarHostState = snackbar,
         onShuffle = {
             vm.shuffleTab(tab, playback)
         },
         tabContent = tabContent ?: { t, s ->
-            when (t) {
-                LibraryTab.Songs -> SongsTab(s, vm, header.isSyncing, snackbar, onNavigate)
-                LibraryTab.Albums -> AlbumsTab(s, snackbar) { onNavigate(Album(it.name, it.artist)) }
-                LibraryTab.Artists -> ArtistsTab(s) { onNavigate(Artist(it.name)) }
-                LibraryTab.Playlists -> PlaylistsTab(
-                    s, snackbar,
-                    onOpen = { onNavigate(Playlist(it.id)) },
-                    onOpenSmartList = { onNavigate(SmartList(it.key)) },
-                    onOpenSmartRuleList = { onNavigate(SmartRuleList(it)) },
-                    onOpenWeeklyMix = { onNavigate(WeeklyMix) },
-                )
+            Column {
+                PodcastNotice(rememberPodcastsToCheck(), onCheck = { onNavigate(Podcasts) })
+                Box(Modifier.weight(1f)) {
+                    when (t) {
+                        LibraryTab.Songs -> SongsTab(s, vm, header.isSyncing, snackbar, onNavigate)
+                        LibraryTab.Albums -> AlbumsTab(s, snackbar) { onNavigate(Album(it.name, it.artist)) }
+                        LibraryTab.Artists -> ArtistsTab(s) { onNavigate(Artist(it.name)) }
+                        LibraryTab.Playlists -> PlaylistsTab(
+                            s, snackbar,
+                            onOpen = { onNavigate(Playlist(it.id)) },
+                            onOpenSmartList = { onNavigate(SmartList(it.key)) },
+                            onOpenSmartRuleList = { onNavigate(SmartRuleList(it)) },
+                            onOpenWeeklyMix = { onNavigate(WeeklyMix) },
+                            onOpenPodcasts = { onNavigate(Podcasts) },
+                        )
+                    }
+                }
             }
         },
         onPullToHome = { onViewChange(RootView.Home) },

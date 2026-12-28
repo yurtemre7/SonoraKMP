@@ -111,7 +111,7 @@ val appModule = module {
             backup = get(), settings = get(), scope = get(),
             wipeAll = {
                 AppWiper(
-                    androidContext(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(),
+                    androidContext(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(),
                 ).wipe()
             },
         )
@@ -200,7 +200,7 @@ val appModule = module {
         // Main thread like the player; the Jam client and server stamp with the same monotonic clock.
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         val clock = { android.os.SystemClock.elapsedRealtime() }
-        val library = get<LibraryRepository>().songs.stateIn(scope, SharingStarted.Eagerly, emptyList<Song>())
+        val library = get<LibraryRepository>().allSongs.stateIn(scope, SharingStarted.Eagerly, emptyList<Song>())
         val speakerDelay = jamSpeakerDelay(get<SettingsRepository>().settings, scope)
         val stats = get<StatsRepository>()
         val playlists = get<PlaylistRepository>()

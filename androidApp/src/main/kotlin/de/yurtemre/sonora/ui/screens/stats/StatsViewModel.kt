@@ -62,16 +62,17 @@ class StatsViewModel(
     private val stats: StatsRepository,
 ) : ViewModel() {
     /** The library in groups: the costly part, so it follows the library only and not every play. */
-    private class Groups(val songs: List<Song>, val albums: List<AlbumGroup>, val artists: List<ArtistGroup>) {
-        val byId: Map<Long, Song> = songs.associateBy { it.id }
+    private class Groups(val songs: List<Song>, all: List<Song>, val albums: List<AlbumGroup>, val artists: List<ArtistGroup>) {
+        /** Podcasts too, which a playlist may hold. */
+        val byId: Map<Long, Song> = all.associateBy { it.id }
         val albumOf: Map<Long, String> = buildMap { albums.forEach { a -> a.key().let { key -> a.songs.forEach { put(it.id, key) } } } }
     }
 
     private data class Heard(val groups: Groups, val albumsFinished: Int)
 
-    private val groups: Flow<Groups> = combine(library.songs, library.artistImages, SplitRules.artist) { songs, images, _ ->
+    private val groups: Flow<Groups> = combine(library.songs, library.allSongs, library.artistImages, SplitRules.artist) { songs, all, images, _ ->
         val albums = AlbumGrouper.build(songs)
-        Groups(songs, albums, ArtistGrouper.build(songs, albums, images))
+        Groups(songs, all, albums, ArtistGrouper.build(songs, albums, images))
     }
 
     /** `play_events` is written several times per song, but rarely finishes an album: only that goes on from here. */

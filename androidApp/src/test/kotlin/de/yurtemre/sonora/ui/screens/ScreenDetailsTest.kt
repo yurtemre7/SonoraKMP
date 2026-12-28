@@ -192,7 +192,7 @@ class ScreenDetailsTest {
     // U-18
     @Test fun thePlaylistsTabScrollsWithoutPlaylists() {
         startTestKoin(app, songs = listOf(testSong(1, "One")))
-        showLow { PlaylistsTab(HomeTabState(LibraryTab.Playlists, loaded = true), SnackbarHostState(), {}, {}, {}, {}) }
+        showLow { PlaylistsTab(HomeTabState(LibraryTab.Playlists, loaded = true), SnackbarHostState(), {}, {}, {}, {}, {}) }
         compose.onNodeWithText(text(R.string.library_import_m3u)).performScrollTo().assertIsDisplayed().assertHeightIsAtLeast(40.dp)
     }
 

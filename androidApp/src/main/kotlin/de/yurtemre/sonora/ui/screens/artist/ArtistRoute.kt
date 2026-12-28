@@ -90,15 +90,18 @@ fun ArtistRoute(
     val playback = koinInject<PlaybackConnection>()
     val stats = koinInject<StatsRepository>()
     val songs by library.songs.collectAsStateWithLifecycle(null)
+    val podcasts by library.podcasts.collectAsStateWithLifecycle(null)
     val splitRules by SplitRules.artist.collectAsStateWithLifecycle()
     val images by library.artistImages.collectAsStateWithLifecycle(emptyMap())
     val favArtists by favorites.favoriteArtists.collectAsStateWithLifecycle(emptyMap())
     val snapshot by stats.snapshot.collectAsStateWithLifecycle(null)
     val player by playback.player.collectAsStateWithLifecycle()
-    val detail by produceState<ArtistDetail?>(null, songs, images, name, splitRules) {
+    val detail by produceState<ArtistDetail?>(null, songs, podcasts, images, name, splitRules) {
         val all = songs ?: return@produceState
+        val shows = podcasts ?: return@produceState
         value = withContext(Dispatchers.Default) {
             val g = ArtistGrouper.find(name, all, images)
+                .let { a -> if (a.songs.isEmpty()) ArtistGrouper.find(name, shows, images) else a } // whoever makes a podcast
             ArtistDetail(g, g.albums.flatMap { AlbumGrouper.sortTracks(it.songs) }.ifEmpty { g.songs })
         }
     }

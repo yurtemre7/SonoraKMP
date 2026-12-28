@@ -62,6 +62,7 @@ import de.yurtemre.sonora.shared.repo.api.StatsRepository
 import de.yurtemre.sonora.shared.settings.SettingsRepository
 import de.yurtemre.sonora.ui.components.EmptyState
 import de.yurtemre.sonora.ui.components.SonoraInsets
+import de.yurtemre.sonora.ui.components.SectionHeader
 import de.yurtemre.sonora.ui.components.SongRow
 import de.yurtemre.sonora.ui.components.displayTitle
 import de.yurtemre.sonora.ui.navigation.albumKeyOf
@@ -114,6 +115,10 @@ fun HomeSearchPanel(
     val filtered = remember(current, activeFilters, favIds, playedIds) {
         current?.let { SearchFilters.apply(it.songs, activeFilters, favIds, playedIds) }
     }
+    val podcasts = remember(current, activeFilters, favIds, playedIds) {
+        current?.let { SearchFilters.apply(it.podcasts, activeFilters, favIds, playedIds) }.orEmpty()
+    }
+    var allPodcasts by rememberSaveable(query) { mutableStateOf(false) }
     val stale = current != null && current.query != query
     val countAlpha by animateFloatAsState(if (stale) 0.5f else 1f, label = "searchCountAlpha")
 
@@ -126,6 +131,17 @@ fun HomeSearchPanel(
         val trimmed = query.trim()
         if (trimmed.isNotEmpty()) scope.launch { settingsRepo.addSearchHistory(trimmed) }
     }
+
+    @Composable
+    fun ResultRow(song: Song, list: List<Song>) = SongRow(
+        title = song.displayTitle(),
+        artist = song.artist,
+        durationMs = song.durationMs,
+        artwork = song.artworkPath,
+        showArtwork = true,
+        onClick = { saveQueryIfNeeded(); focus.clearFocus(); playback.playSong(song, list) },
+        onMoreClick = { focus.clearFocus(); actions.show(song) },
+    )
 
     Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
       Box(Modifier.fillMaxSize()) {
@@ -189,7 +205,7 @@ fun HomeSearchPanel(
             }
             if (filtered == null) {
                 // Still loading: no "No results" before the first result.
-            } else if (filtered.isEmpty()) {
+            } else if (filtered.isEmpty() && podcasts.isEmpty()) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     EmptyState(
                         icon = Icons.Rounded.SearchOff,
@@ -197,7 +213,7 @@ fun HomeSearchPanel(
                     )
                 }
             } else {
-                Row(
+                if (filtered.isNotEmpty()) Row(
                     Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -224,17 +240,19 @@ fun HomeSearchPanel(
                     }
                 }
                 LazyColumn(Modifier.fillMaxSize()) {
-                    items(filtered, key = { it.id }) { song ->
-                        SongRow(
-                            title = song.displayTitle(),
-                            artist = song.artist,
-                            durationMs = song.durationMs,
-                            artwork = song.artworkPath,
-                            showArtwork = true,
-                            onClick = { saveQueryIfNeeded(); focus.clearFocus(); playback.playSong(song, filtered) },
-                            onMoreClick = { focus.clearFocus(); actions.show(song) },
-                        )
+                    // First, but only a few: below hundreds of songs nobody would find them.
+                    if (podcasts.isNotEmpty()) {
+                        item(key = "podcasts") {
+                            SectionHeader(stringResource(R.string.podcasts_title), count = podcasts.size, trailing = {
+                                if (podcasts.size > PODCASTS_SHOWN && !allPodcasts) TextButton(onClick = { allPodcasts = true }) {
+                                    Text(stringResource(R.string.podcasts_search_all, podcasts.size))
+                                }
+                            })
+                        }
+                        items(if (allPodcasts) podcasts else podcasts.take(PODCASTS_SHOWN), key = { it.id }) { ResultRow(it, podcasts) }
+                        if (filtered.isNotEmpty()) item(key = "songs") { SectionHeader(stringResource(R.string.nav_tab_songs)) }
                     }
+                    items(filtered, key = { it.id }) { ResultRow(it, filtered) }
                 }
             }
         }
@@ -248,6 +266,9 @@ fun HomeSearchPanel(
         onGoToArtist = { saveQueryIfNeeded(); onNavigate(artistKeyOf(it)) },
     )
 }
+
+/** Podcasts shown above the songs until the user asks for the rest. */
+private const val PODCASTS_SHOWN = 3
 
 @Composable
 private fun searchFilterLabel(filter: SearchQuickFilter): String = stringResource(

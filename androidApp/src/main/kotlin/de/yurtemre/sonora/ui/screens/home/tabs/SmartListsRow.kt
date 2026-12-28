@@ -10,6 +10,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.MusicOff
 import androidx.compose.material.icons.rounded.NewReleases
+import androidx.compose.material.icons.rounded.Podcasts
 import androidx.compose.material.icons.rounded.TrendingUp
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
@@ -41,13 +42,18 @@ fun SmartListKind.icon(): ImageVector = when (this) {
     SmartListKind.MostPlayed -> Icons.Rounded.TrendingUp
 }
 
-/** Chips that open the built-in smart lists (recently added, never played, most played). */
+/** Chips that open Podcasts and the built-in smart lists (recently added, never played, most played). */
 @Composable
-fun SmartListsRow(onOpen: (SmartListKind) -> Unit, modifier: Modifier = Modifier) {
+fun SmartListsRow(onOpen: (SmartListKind) -> Unit, onOpenPodcasts: () -> Unit, modifier: Modifier = Modifier) {
     Row(
         modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        AssistChip(
+            onClick = onOpenPodcasts,
+            label = { Text(stringResource(R.string.podcasts_title)) },
+            leadingIcon = { Icon(Icons.Rounded.Podcasts, contentDescription = null, modifier = Modifier.size(AssistChipDefaults.IconSize)) },
+        )
         SmartListKind.entries.forEach { kind ->
             AssistChip(
                 onClick = { onOpen(kind) },

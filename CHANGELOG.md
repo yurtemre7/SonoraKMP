@@ -2,6 +2,14 @@
 
 All notable changes to SonoraKMP. Generated from Conventional Commits.
 
+## Unreleased
+
+### Features
+
+- **library:** Podcasts have a section of their own: long files leave your library, albums, shuffle and mixes, and pick up where you left off. Open it from the library's ⋮ menu or the Playlists tab
+- **library:** *Move to podcasts* and *Move to library* in a song's menu and in a selection work for files of any length, and your choice always counts more than the length. *Settings › Playback › Treat long files as podcasts* (before: *Remember position*) is only the first guess
+- **library:** When new files land in Podcasts because of their length, Home and the library remind you to check that no song is among them. After the update this includes the long files you already have
+
 ## 1.32.2 - 2026-12-26
 
 ### Fixes

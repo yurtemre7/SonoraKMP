@@ -7,6 +7,7 @@ import de.yurtemre.sonora.shared.library.AlbumGrouper
 import de.yurtemre.sonora.shared.library.DustOff
 import de.yurtemre.sonora.shared.library.LibrarySearchIndex
 import de.yurtemre.sonora.shared.library.Recommendations
+import de.yurtemre.sonora.shared.library.SearchMatcher
 import de.yurtemre.sonora.shared.model.SongSort
 import de.yurtemre.sonora.shared.library.TimeOfDayMix
 import de.yurtemre.sonora.shared.model.Song
@@ -55,6 +56,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -65,7 +67,12 @@ import kotlinx.datetime.TimeZone
 internal const val SEARCH_DEBOUNCE_MS = 250L
 
 /** The Home search results and the query they were matched for (Play and Shuffle check that it is still current). */
-data class SearchResults(val query: String, val songs: List<Song>)
+data class SearchResults(
+    val query: String,
+    val songs: List<Song>,
+    /** Podcasts matching the query, listed apart; none for a blank one. */
+    val podcasts: List<Song> = emptyList(),
+)
 
 /**
  * The Home search pipeline: null while [active] is false and until the first result (so the panel can tell "still
@@ -74,13 +81,17 @@ data class SearchResults(val query: String, val songs: List<Song>)
  * query or index cancels the search in flight.
  */
 @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
-internal fun searchResultsFlow(index: Flow<LibrarySearchIndex>, query: Flow<String>, active: Flow<Boolean>): Flow<SearchResults?> =
+internal fun searchResultsFlow(
+    index: Flow<LibrarySearchIndex>, query: Flow<String>, active: Flow<Boolean>, podcasts: Flow<List<Song>> = flowOf(emptyList()),
+): Flow<SearchResults?> =
     active.distinctUntilChanged().flatMapLatest { on ->
         if (!on) {
             flowOf(null)
         } else {
             val debounced = query.debounce { if (it.isBlank()) 0L else SEARCH_DEBOUNCE_MS }.distinctUntilChanged()
-            combine(index, debounced, ::Pair).mapLatest { (idx, q) -> SearchResults(q, idx.search(q)) }
+            combine(index, debounced, podcasts.map { SearchMatcher.songs(it) }, ::Triple).mapLatest { (idx, q, shows) ->
+                SearchResults(q, idx.search(q), if (q.isBlank()) emptyList() else shows.searchCancellable(q))
+            }
         }
     }
 
@@ -157,7 +168,7 @@ class HomeDashboardViewModel(
      * song, by title, while the query is blank; null while loading or inactive. Typing is debounced by
      * [SEARCH_DEBOUNCE_MS] and superseded searches are cancelled. Uses the repository's shared index.
      */
-    val searchResults: StateFlow<SearchResults?> = searchResultsFlow(library.searchIndex, _query, _searchActive)
+    val searchResults: StateFlow<SearchResults?> = searchResultsFlow(library.searchIndex, _query, _searchActive, library.podcasts)
         .flowOn(compute).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /**
@@ -194,10 +205,10 @@ class HomeDashboardViewModel(
      */
     fun visit() { visits.value++ }
 
-    private class Base(val songs: List<Song>, val favorites: Map<Long, Long>, val stats: StatsSnapshot, val nowMs: Long)
+    private class Base(val songs: List<Song>, val all: List<Song>, val favorites: Map<Long, Long>, val stats: StatsSnapshot, val nowMs: Long)
 
-    private val base: Flow<Base> = combine(library.songs, favorites.favoriteSongs, visits, ::Triple)
-        .mapLatest { (songs, favs, _) -> Base(songs, favs, stats.currentSnapshot(), clock.nowMs()) }
+    private val base: Flow<Base> = combine(library.songs, library.allSongs, favorites.favoriteSongs, visits) { songs, all, favs, _ -> Triple(songs, all, favs) }
+        .mapLatest { (songs, all, favs) -> Base(songs, all, favs, stats.currentSnapshot(), clock.nowMs()) }
         .flowOn(compute).shareIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), replay = 1)
 
     /** Everything on Home except the words and the weekly mix; null until it was worked out for the first time. */
@@ -219,7 +230,7 @@ class HomeDashboardViewModel(
         currentCoroutineContext().ensureActive()
         val records = Shelves.records(albums, b.stats, Bookmarks.find(events, albums.filterNot { Placeholders.isUnknownAlbum(it.name) }))
         val slot = TimeOfDayMix.slotFor(time.hour)
-        val byId = b.songs.associateBy { it.id }
+        val byId = b.all.associateBy { it.id }
         currentCoroutineContext().ensureActive()
         val favorites = b.songs.filter { it.id in b.favorites }.sortedByDescending { b.favorites[it.id] ?: 0L }
         return HomeUi(
@@ -265,7 +276,7 @@ class HomeDashboardViewModel(
             LibraryTab.Artists ->
                 songs.groupBy { it.artist }.values.toList().randomOrNull()?.let { ShuffleTarget(it) }
             LibraryTab.Playlists -> {
-                val byId = songs.associateBy { it.id }
+                val byId = library.allSongs.first().associateBy { it.id }
                 playlists.playlists.first().mapNotNull { p ->
                     val resolved = p.songIds.mapNotNull { byId[it] }
                     if (resolved.isEmpty()) null else ShuffleTarget(resolved, p.id)

@@ -135,8 +135,8 @@
     <string name="settings_keep_playing_subtitle">Uygulamayı son uygulamalardan kaydırsan da müzik sürer</string>
     <string name="settings_restore_last">Son şarkıyı hatırla</string>
     <string name="settings_restore_last_subtitle">Uygulama açılınca son şarkıyı ve sırayı geri getir</string>
-    <string name="settings_remember_position">Konumu hatırla</string>
-    <string name="settings_remember_position_subtitle">Sesli kitap ve podcast gibi uzun şarkılar kaldığın yerden devam eder. Bu süre ve daha uzun şarkılar hatırlanır.</string>
+    <string name="settings_remember_position">Uzun dosyaları podcast say</string>
+    <string name="settings_remember_position_subtitle">Bu süre ve daha uzun dosyalar kitaplık yerine Podcast\'lere gider ve kaldığın yerden devam eder. İstediğin dosyayı elle de taşıyabilirsin.</string>
     <string name="settings_remember_position_never">Hiçbir zaman</string>
     <string name="settings_replay_gain">Ses dengeleme</string>
     <string name="settings_replay_gain_subtitle">ReplayGain etiketlerini veya bu telefondaki analizi (-18 LUFS) kullanarak şarkıları benzer seviyede çalar</string>

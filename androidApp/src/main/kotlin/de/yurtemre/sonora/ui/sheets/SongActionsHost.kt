@@ -5,6 +5,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.Podcasts
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
@@ -36,6 +38,7 @@ import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.shared.repo.api.LibraryRepository
 import de.yurtemre.sonora.shared.repo.api.FavoritesRepository
 import de.yurtemre.sonora.shared.repo.api.RatingsRepository
+import de.yurtemre.sonora.ui.screens.podcasts.rememberPodcastMoves
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -102,6 +105,7 @@ fun SongActionsHost(
     // delete confirmation down with it.
     val scope = rememberCoroutineScope()
     val deletion = rememberSongDeletion(snackbarHostState)
+    val podcastMoves = rememberPodcastMoves(snackbarHostState)
     val song = state.song ?: return
     val selectLabel = androidx.compose.ui.res.stringResource(R.string.home2_select)
     val playback: PlaybackConnection = koinInject()
@@ -162,6 +166,13 @@ fun SongActionsHost(
                 fromQueue.undo { it }
             }
         }
+    }
+    val podcastAction = podcastMoves.target(listOf(song))?.let { toPodcasts ->
+        SongSheetAction(
+            label = resources.getString(if (toPodcasts) R.string.podcasts_move_here else R.string.podcasts_move_to_library),
+            icon = if (toPodcasts) Icons.Rounded.Podcasts else Icons.Rounded.LibraryMusic,
+            supporting = resources.getString(if (toPodcasts) R.string.podcasts_move_here_hint else R.string.podcasts_move_to_library_hint),
+        ) { podcastMoves.move(listOf(song), toPodcasts) }
     }
     val cs = MaterialTheme.colorScheme
     val brand = resources.getString(R.string.app_title)
@@ -244,7 +255,7 @@ fun SongActionsHost(
             },
             extraActions = onSelect?.let { sel ->
                 listOf(SongSheetAction(selectLabel, androidx.compose.material.icons.Icons.Rounded.CheckCircle) { sel(song) })
-            }.orEmpty() + moodAction + sleeveCardAction + hideAction + extraActions(song) + deletion.action(song),
+            }.orEmpty() + moodAction + sleeveCardAction + listOfNotNull(podcastAction) + hideAction + extraActions(song) + deletion.action(song),
         )
         SongActionsState.Mode.Playlist -> PlaylistSelectorSheetHost(
             songIds = listOf(song.id),

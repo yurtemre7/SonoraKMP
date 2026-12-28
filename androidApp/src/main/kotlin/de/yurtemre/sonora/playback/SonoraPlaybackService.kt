@@ -81,6 +81,7 @@ import de.yurtemre.sonora.shared.queue.skipTo
 import de.yurtemre.sonora.shared.queue.toggleShuffle
 import de.yurtemre.sonora.shared.repo.api.CueRepository
 import de.yurtemre.sonora.shared.repo.api.LibraryRepository
+import de.yurtemre.sonora.shared.repo.api.PodcastRepository
 import de.yurtemre.sonora.shared.repo.api.SongStats
 import de.yurtemre.sonora.shared.repo.api.StatsRepository
 import de.yurtemre.sonora.shared.audio.output.OutputProfileRepository
@@ -131,6 +132,7 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
     private val stateStore: PlaybackStateStore by inject()
     private val outputRepo: OutputProfileRepository by inject()
     private val positionStore: RememberedPositionStore by inject()
+    private val podcasts: PodcastRepository by inject()
     private val queueBus: QueueStateBus by inject()
     private val decoderBus: DecoderInfoBus by inject()
     private val jamFetched: JamFetchedSongs by inject()
@@ -215,14 +217,16 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
         player = SonoraForwardingPlayer(exo, scope)
         player.transportInterceptor = ::outsideTransport
         // Hot id → song index: a queue load must not re-read the whole song table (cold Room flow) per tap.
-        val songIndex = library.songs.map { l -> l.associateBy { it.id } }
+        val songIndex = library.allSongs.map { l -> l.associateBy { it.id } }
             .flowOn(Dispatchers.Default)
             .stateIn(scope, SharingStarted.Eagerly, null)
         songIndexState = songIndex
+        val podcastRule = podcasts.rule.stateIn(scope, SharingStarted.Eagerly, null)
         // Latest stats snapshot for smart shuffle; handle() is not suspending, so it reads the cached value.
         statsState = stats.snapshot.map { it.songs }.flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.Eagerly, null)
         queue = QueueController(player, scope, songs = { ids ->
             val index = songIndex.filterNotNull().first()
+            podcastRule.filterNotNull().first() // known before anything plays, or a podcast would start from the beginning
             // User cue points clip playback (D-82), except in a Jam: guests mirror the host's unclipped timeline.
             val cues = if (JamClipPolicy.jamActive || mirroring) emptyMap<Long, CueRange>() else cueRepo.userCues(ids)
             buildMap {
@@ -320,7 +324,7 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
                     ?.let { uid -> queue.state.value.entries.firstOrNull { it.uid == uid }?.songId }
                     ?.let(queue::cachedSong)
             },
-            thresholdMinutes = { settings.rememberPositionMinutes },
+            isPodcast = { podcastRule.value?.isPodcast(it) == true },
             active = { !mirroring },
         )
         fader = TransitionFader(exo, player.volumes, scope)
@@ -1055,7 +1059,7 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
         recorder.pauseRecording()
         try {
             val saved = persistence.loadForRestore() ?: return
-            val known = library.songs.first().mapTo(HashSet()) { it.id }
+            val known = library.allSongs.first().mapTo(HashSet()) { it.id }
             if (saved.songId !in known || userLoaded) return
             val state = QueueState(repeat = settingsRepo.settings.first().repeatMode).restored(saved, known)
             queue.setQueue(state, saved.positionMs, playWhenReady = false).join()

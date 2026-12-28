@@ -67,6 +67,7 @@ fun HomeScreen(
     onShuffle: () -> Unit = {},
     onPullToHome: () -> Unit = {},
     onGenresAndDecades: () -> Unit = {},
+    onPodcasts: () -> Unit = {},
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     tabContent: HomeTabContent = { t, s -> PlaceholderTabContent(t, s) },
 ) {
@@ -103,7 +104,7 @@ fun HomeScreen(
                 onCloseSearch = { onQueryChange(""); searchOpen = false },
                 onSortClick = { sortOpen = true },
                 onShuffle = onShuffle,
-                onRecentlyPlayed = onRecentlyPlayed, onFavorites = onFavorites, onFolders = onFolders, onGenresAndDecades = onGenresAndDecades, onSettings = onSettings, onHome = onPullToHome,
+                onRecentlyPlayed = onRecentlyPlayed, onFavorites = onFavorites, onFolders = onFolders, onGenresAndDecades = onGenresAndDecades, onSettings = onSettings, onHome = onPullToHome, onPodcasts = onPodcasts,
             )
         },
     ) { padding ->
