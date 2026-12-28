@@ -19,6 +19,7 @@ fun NowPlayingTwoPane(
     modifier: Modifier = Modifier,
     snackbarHostState: SnackbarHostState? = null,
     onJam: (androidx.navigation3.runtime.NavKey) -> Unit = {},
+    hidden: Boolean = false,
 ) {
     Row(modifier) {
         NowPlayingOverlay(
@@ -28,6 +29,7 @@ fun NowPlayingTwoPane(
             snackbarHostState = snackbarHostState,
             onJam = onJam,
             fillsWindow = false,
+            hidden = hidden,
             modifier = Modifier.weight(1f).fillMaxHeight(),
         )
     }
