@@ -1,6 +1,10 @@
 package de.yurtemre.sonora.ui.navigation
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -293,9 +297,12 @@ fun SonoraAppShell(
     }
 
     val overlayMode = widthSizeClass != WindowWidthSizeClass.Expanded
-    // Next to a rail Driving mode would only get part of the window, so there it covers everything. The panes keep
-    // showing (and keep the state of) what was open before.
-    val drivingOnTop = widthSizeClass != WindowWidthSizeClass.Compact && backStack.lastOrNull() == DrivingMode
+    // Driving mode covers everything, Now Playing and a rail too. What was open before stays open behind it, so leaving
+    // Driving mode leads back there (D-164).
+    val drivingOnTop = backStack.lastOrNull() == DrivingMode
+    val leaveDriving: () -> Unit = { if (backStack.lastOrNull() == DrivingMode) goBack() } // a second tap while it fades leaves nothing else
+    val drivingShown = remember { MutableTransitionState(drivingOnTop) }.apply { targetState = drivingOnTop }
+    val playerHidden = drivingOnTop && drivingShown.currentState
     val paneStack: List<NavKey> = if (drivingOnTop) backStack.dropLast(1) else backStack
     // One place for what the screens remember (scroll position, selection, typed text), above both layouts: one pane shows
     // these entries in a single NavDisplay, two panes split them over two. A store in each layout lost it at every switch.
@@ -375,7 +382,6 @@ fun SonoraAppShell(
             entry<Licenses> { TextWidth { LicensesRoute(goBack) } }
             entry<Diagnostics> { de.yurtemre.sonora.ui.screens.diagnostics.DiagnosticsRoute(goBack) }
             entry<DebugCaches> { DebugCachesRoute(goBack) }
-            entry<DrivingMode> { de.yurtemre.sonora.ui.screens.driving.DrivingModeRoute(onExit = goBack) }
         },
     )
     // Expanded widths: the detail pane shows only backStack.drop(1); with a single detail entry NavDisplay has nothing
@@ -417,7 +423,7 @@ fun SonoraAppShell(
                 Scaffold(
                     modifier = Modifier.weight(1f)
                         .then(if (sideways) Modifier.consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Start)) else Modifier),
-                    snackbarHost = { if (!sideways && !nowPlaying.expanded) SnackbarHost(snackbar) },
+                    snackbarHost = { if (!sideways && !nowPlaying.expanded && !drivingOnTop) SnackbarHost(snackbar) },
                     bottomBar = {
                         if (sideways) {
                             if (hasMini) Box(Modifier.windowInsetsPadding(railContentBottom())) { mini() }
@@ -498,7 +504,8 @@ fun SonoraAppShell(
                                     onOpenAlbum = { nowPlaying.expanded = false; navigate(albumKeyOf(it)) },
                                     onOpenArtist = { nowPlaying.expanded = false; navigate(artistKeyOf(it)) },
                                     snackbarHostState = snackbar,
-                                    onJam = { nowPlaying.expanded = false; navigate(it) },
+                                    onJam = { if (it != DrivingMode) nowPlaying.expanded = false; navigate(it) },
+                                    hidden = playerHidden,
                                     modifier = Modifier.fillMaxSize()
                                         .background(MaterialTheme.colorScheme.surfaceContainerLow)
                                         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.End)),
@@ -511,21 +518,22 @@ fun SonoraAppShell(
             )
         }
         } }
-        if (drivingOnTop) {
-            BackHandler { goBack() }
-            de.yurtemre.sonora.ui.screens.driving.DrivingModeRoute(onExit = goBack)
+        if (overlayMode) NowPlayingSlot(nowPlaying, snackbarHostState = snackbar, onNavigate = navigate, hidden = playerHidden)
+        // Expanded widths show Now Playing as a pane; back collapses it there. Composed (registered) only while
+        // expanded and after the panes, so it is the topmost callback and beats the list's handlers.
+        if (!overlayMode && nowPlaying.expanded) BackHandler { nowPlaying.expanded = false }
+        // After Now Playing, so it is drawn above it and its back handler wins.
+        if (drivingOnTop) BackHandler { leaveDriving() }
+        AnimatedVisibility(drivingShown, enter = fadeIn(), exit = fadeOut()) {
+            de.yurtemre.sonora.ui.screens.driving.DrivingModeRoute(onExit = leaveDriving)
         }
-        if (overlayMode) NowPlayingSlot(nowPlaying, snackbarHostState = snackbar, onNavigate = navigate)
-        if (widthSizeClass != WindowWidthSizeClass.Compact || nowPlaying.expanded) {
+        if (widthSizeClass != WindowWidthSizeClass.Compact || nowPlaying.expanded || drivingOnTop) {
             SnackbarHost(
                 snackbar,
                 Modifier.align(Alignment.BottomCenter).bottomSafePadding()
                     .padding(bottom = if (!nowPlaying.expanded && player.currentSong != null) 72.dp else 0.dp),
             )
         }
-        // Expanded widths show Now Playing as a pane; back collapses it there. Composed (registered) only while
-        // expanded and after the panes, so it is the topmost callback and beats the list's handlers.
-        if (!overlayMode && nowPlaying.expanded) BackHandler { nowPlaying.expanded = false }
         // Automatic launch update check + update sheet (UPD-05); placed once.
         de.yurtemre.sonora.update.UpdatePromptHost()
         // What a Jam that just ended looked like (who joined, songs played): local only, dismissable.

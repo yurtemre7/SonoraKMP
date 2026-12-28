@@ -21,6 +21,7 @@ import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,6 +45,13 @@ fun TextWidth(content: @Composable () -> Unit) {
 internal fun SamePlace(content: @Composable () -> Unit) {
     val place = remember { movableContentOf { inner: @Composable () -> Unit -> inner() } }
     place(content)
+}
+
+/** Leaves [content] out while it is [hidden]; what it remembers with `rememberSaveable` is there again afterwards. */
+@Composable
+internal fun KeptWhileHidden(hidden: Boolean, content: @Composable () -> Unit) {
+    val holder = rememberSaveableStateHolder()
+    if (!hidden) holder.SaveableStateProvider("content", content)
 }
 
 /**
