@@ -121,7 +121,7 @@ class PlaybackConnectionImpl(
 
     init {
         scope.launch {
-            library.songs
+            library.allSongs
                 .map { it.associateBy(Song::id) }
                 .flowOn(Dispatchers.Default)
                 .combine(fetchedSongs.songs) { index, fetched -> if (fetched.isEmpty()) index else fetched + index }

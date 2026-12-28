@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="podcasts_title">Podcasts</string>
+    <string name="podcasts_explainer">Podcasts, audiobooks and other long files. They stay out of your library and pick up where you left off.</string>
+    <string name="podcasts_empty_title">No podcasts yet</string>
+    <string name="podcasts_empty_subtitle">Long files show up here by themselves. To move any other file here, long-press it in your library.</string>
+    <string name="podcasts_check_title">Is one of these a song?</string>
+    <string name="podcasts_check_subtitle">They are here only because they are long.</string>
+    <string name="podcasts_check_song">It\'s a song</string>
+    <string name="podcasts_check_song_cd">It\'s a song: %1$s</string>
+    <string name="podcasts_check_all">All are podcasts</string>
+    <string name="podcasts_left">%1$s · %2$s left</string>
+    <string name="podcasts_move_here">Move to podcasts</string>
+    <string name="podcasts_move_to_library">Move to library</string>
+    <string name="podcasts_move_to_library_hint">Starts from the beginning each time</string>
+    <string name="podcasts_move_here_hint">Leaves the library and remembers its position</string>
+    <string name="podcasts_undo">Undo</string>
+    <string name="podcasts_search_all">Show all %1$d</string>
+    <string name="podcasts_notice_text">Long files stay out of your library. Take a look in case one is a song.</string>
+    <string name="podcasts_notice_later">Later</string>
+    <string name="podcasts_notice_check">Check</string>
+    <plurals name="podcasts_notice_title">
+        <item quantity="one">%1$d new file in Podcasts</item>
+        <item quantity="other">%1$d new files in Podcasts</item>
+    </plurals>
+    <plurals name="podcasts_snack_here">
+        <item quantity="one">Moved %1$d file to podcasts</item>
+        <item quantity="other">Moved %1$d files to podcasts</item>
+    </plurals>
+    <plurals name="podcasts_snack_library">
+        <item quantity="one">Moved %1$d song to your library</item>
+        <item quantity="other">Moved %1$d songs to your library</item>
+    </plurals>
+    <plurals name="podcasts_snack_kept">
+        <item quantity="one">Kept %1$d file as a podcast</item>
+        <item quantity="other">Kept %1$d files as podcasts</item>
+    </plurals>
+</resources>

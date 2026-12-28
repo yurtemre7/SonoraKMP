@@ -32,6 +32,8 @@ data class BackupUserData(
     val notes: Map<NoteKey, BackupNote> = emptyMap(),
     val lyricsOffsets: Map<Long, Long> = emptyMap(),
     val hiddenSongs: Set<Long> = emptySet(),
+    /** Files the user said are podcasts (true) or songs (false). */
+    val podcasts: Map<Long, Boolean> = emptyMap(),
     /** The listening diary. */
     val plays: Map<PlayKey, BackupPlay> = emptyMap(),
 ) {
@@ -40,7 +42,7 @@ data class BackupUserData(
     val songIds: Set<Long>
         get() = LinkedHashSet<Long>().apply {
             addAll(ratings.keys); addAll(cues.keys); notes.keys.mapTo(this) { it.songId }
-            addAll(lyricsOffsets.keys); addAll(hiddenSongs); plays.keys.mapTo(this) { it.songId }
+            addAll(lyricsOffsets.keys); addAll(hiddenSongs); addAll(podcasts.keys); plays.keys.mapTo(this) { it.songId }
         }
 
     /** Re-keys every song through [newId]; data of songs without a new id is dropped. */
@@ -52,6 +54,7 @@ data class BackupUserData(
             notes = notes.rekey { k -> newId(k.songId)?.let { k.copy(songId = it) } },
             lyricsOffsets = bySong(lyricsOffsets),
             hiddenSongs = hiddenSongs.mapNotNullTo(LinkedHashSet()) { newId(it) },
+            podcasts = bySong(podcasts),
             plays = plays.rekey { k -> newId(k.songId)?.let { k.copy(songId = it) } },
         )
     }
@@ -95,6 +98,7 @@ data class BackupUserData(
             notes = pick(notes, current.notes, last?.notes),
             lyricsOffsets = pick(lyricsOffsets, current.lyricsOffsets, last?.lyricsOffsets),
             hiddenSongs = hiddenSongs - current.hiddenSongs - last?.hiddenSongs.orEmpty(),
+            podcasts = pick(podcasts, current.podcasts, last?.podcasts),
             plays = pick(plays, current.plays, last?.plays),
         )
     }

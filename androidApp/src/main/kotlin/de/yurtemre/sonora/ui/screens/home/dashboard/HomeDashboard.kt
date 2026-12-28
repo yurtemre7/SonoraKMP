@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -17,6 +18,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -58,6 +60,7 @@ import de.yurtemre.sonora.shared.settings.SettingsRepository
 import de.yurtemre.sonora.ui.components.EmptyState
 import de.yurtemre.sonora.ui.components.SonoraInsets
 import de.yurtemre.sonora.ui.navigation.LibraryTab
+import de.yurtemre.sonora.ui.navigation.Podcasts
 import de.yurtemre.sonora.ui.navigation.Settings
 import de.yurtemre.sonora.ui.navigation.SettingsHomeLayout
 import de.yurtemre.sonora.ui.screens.home.HomeSearchRequest
@@ -67,6 +70,8 @@ import de.yurtemre.sonora.ui.screens.home.dashboard.day.DayHome
 import de.yurtemre.sonora.ui.screens.home.dashboard.jukebox.JukeboxHome
 import de.yurtemre.sonora.ui.screens.home.dashboard.page.PageHome
 import de.yurtemre.sonora.ui.screens.home.dashboard.shelf.ShelfHome
+import de.yurtemre.sonora.ui.screens.podcasts.PodcastNotice
+import de.yurtemre.sonora.ui.screens.podcasts.rememberPodcastsToCheck
 import de.yurtemre.sonora.ui.screens.weekly.WeeklyMixViewModel
 import de.yurtemre.sonora.ui.sheets.TextInputDialog
 import kotlinx.coroutines.CoroutineScope
@@ -174,13 +179,20 @@ fun HomeDashboard(
     Box(modifier.fillMaxSize().windowInsetsPadding(SonoraInsets.horizontal)) {
         val h = home
         val p = prefs
-        Box(Modifier.fillMaxSize().nestedScroll(swipeUp).nestedScroll(pullDown)) {
-            if (h == null || p == null || h.songCount == 0) NoMusic(actions, loaded = h != null)
-            else {
-                val style = p.style ?: HomeStyle.Shelf
-                // Each style keeps its own place, also while the other one is used.
-                places.SaveableStateProvider(style.storageName) {
-                    HomeInStyle(style, h, words, weekly, userName, p, now, actions)
+        val toCheck = rememberPodcastsToCheck()
+        Column(Modifier.fillMaxSize()) {
+            PodcastNotice(toCheck, onCheck = { onNavigate(Podcasts) }, Modifier.windowInsetsPadding(SonoraInsets.top))
+            Box(
+                Modifier.weight(1f).fillMaxWidth().then(if (toCheck > 0) Modifier.consumeWindowInsets(SonoraInsets.top) else Modifier)
+                    .nestedScroll(swipeUp).nestedScroll(pullDown),
+            ) {
+                if (h == null || p == null || h.songCount == 0) NoMusic(actions, loaded = h != null)
+                else {
+                    val style = p.style ?: HomeStyle.Shelf
+                    // Each style keeps its own place, also while the other one is used.
+                    places.SaveableStateProvider(style.storageName) {
+                        HomeInStyle(style, h, words, weekly, userName, p, now, actions)
+                    }
                 }
             }
         }
@@ -242,12 +254,19 @@ internal fun HomeNameDialog(style: HomeStyle, userName: String, prefs: HomePrefs
 /** Home without a single song, or before the first look at the library is done. */
 @Composable
 private fun NoMusic(actions: HomeActions, loaded: Boolean) {
+    val library = koinInject<LibraryRepository>()
+    val podcasts by library.podcasts.collectAsStateWithLifecycle(emptyList())
     Column(Modifier.fillMaxSize().windowInsetsPadding(SonoraInsets.top)) {
         Row(Modifier.fillMaxWidth().padding(end = 4.dp), Arrangement.End, Alignment.CenterVertically) { HomeIcons(actions) }
         if (loaded) EmptyState(
             Icons.Rounded.LibraryMusic, stringResource(R.string.songs_empty_title), Modifier.weight(1f),
             subtitle = stringResource(R.string.songs_empty_subtitle),
-            action = { Button(actions.openLibrary) { Text(stringResource(R.string.home_open_library)) } },
+            action = {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Button(actions.openLibrary) { Text(stringResource(R.string.home_open_library)) }
+                    if (podcasts.isNotEmpty()) TextButton({ actions.navigate(Podcasts) }) { Text(stringResource(R.string.podcasts_title)) }
+                }
+            },
         )
     }
 }

@@ -22,6 +22,8 @@ enum class LibraryTab { Songs, Albums, Artists, Playlists;
 @Serializable data class Folders(val path: String = "") : NavKey
 @Serializable data object GenresAndDecades : NavKey
 @Serializable data object RecentlyPlayed : NavKey
+/** The long files the library leaves out. */
+@Serializable data object Podcasts : NavKey
 /** Recommended for you: the full list behind the Home row. */
 @Serializable data object Recommended : NavKey
 /** Jump back in: every recently played album. */

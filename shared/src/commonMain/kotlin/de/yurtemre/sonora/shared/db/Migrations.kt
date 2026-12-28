@@ -128,6 +128,16 @@ val MIGRATION_12_13: Migration = object : Migration(12, 13) {
     }
 }
 
+/** v14 adds `podcast_choices` (what the user said is a podcast or a song). New table, so no existing row is touched. */
+val MIGRATION_13_14: Migration = object : Migration(13, 14) {
+    override fun migrate(connection: SQLiteConnection) {
+        connection.execSQL(
+            "CREATE TABLE IF NOT EXISTS `podcast_choices` (`file_path` TEXT NOT NULL, `is_podcast` INTEGER NOT NULL, " +
+                "PRIMARY KEY(`file_path`))",
+        )
+    }
+}
+
 /** Every schema step since v1; playlists, favourites and stats are never dropped (D-68). */
 val SONORA_MIGRATIONS: Array<Migration> =
-    arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13)
+    arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14)

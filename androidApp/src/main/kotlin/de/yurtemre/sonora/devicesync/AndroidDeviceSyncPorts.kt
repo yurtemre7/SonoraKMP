@@ -190,7 +190,7 @@ class AndroidReceiverLibrary(
         if (paths.isEmpty()) return
         val changed = paths.mapTo(HashSet()) { it.lowercase() }
         // The path stays the same, so neither the scan nor the image loader notices: the next scan finds the new colour.
-        library.songs.first().filter { it.artworkPath?.lowercase() in changed }.forEach { library.updateSeedColor(it.id, null) }
+        library.allSongs.first().filter { it.artworkPath?.lowercase() in changed }.forEach { library.updateSeedColor(it.id, null) }
         SingletonImageLoader.get(context).memoryCache?.clear()
     }
 

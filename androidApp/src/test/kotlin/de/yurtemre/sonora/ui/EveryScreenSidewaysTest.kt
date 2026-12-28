@@ -97,7 +97,7 @@ class EveryScreenSidewaysTest {
 
     private fun destinations(): List<NavKey> = listOf(
         Library, Album("Album 1", "Artist 1"), Artist("Artist 1"), Playlist(playlistId), Favorites, Folders(), GenresAndDecades,
-        RecentlyPlayed, Recommended, JumpBack, SmartList(SmartListKind.entries.first().key), SmartRuleList(smartListId), WeeklyMix, Stats, Diary,
+        RecentlyPlayed, Podcasts, Recommended, JumpBack, SmartList(SmartListKind.entries.first().key), SmartRuleList(smartListId), WeeklyMix, Stats, Diary,
         YearInReview, Ledger, LedgerDuplicates, Settings, SettingsAppearance, SettingsNowPlaying, SettingsHomeLayout, SettingsPlayback,
         SettingsPrivacy, SettingsBackup, SettingsDeviceSync, DeviceSyncMixtape(playlistId, "Road trip", "For you", "Me"), SettingsInfo,
         SettingsLibrary, SettingsNames, SettingsLyrics, SettingsCleanup, SettingsTrash, SettingsFileAccess, SettingsAlbumLookup,

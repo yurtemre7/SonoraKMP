@@ -54,7 +54,7 @@ class SenderManifestBuilder(
         sleeve: MixtapeSleeve,
     ): Pair<Manifest, AndroidSyncFileSource>? = withContext(Dispatchers.IO) {
         val playlist = playlists?.playlist(playlistId)?.first() ?: return@withContext null
-        val byId = library.songs.first().associateBy { it.id }
+        val byId = library.allSongs.first().associateBy { it.id }
         val songs = playlist.songIds.mapNotNull { byId[it] }
         val sources = songs.map { MixtapeSong(it.filePath, it.fileSize ?: File(it.filePath).length(), it.title, it.artist, it.durationMs) }
         val root = commonRoot(sources.map { it.path })

@@ -30,7 +30,7 @@ class PlaybackButtonReceiver : MediaButtonReceiver(), KoinComponent {
         withTimeoutOrNull(READ_TIMEOUT_MS) {
             if (!settings.settings.first().restoreLastPlayedSong) return@withTimeoutOrNull false
             val last = store.load()?.songId ?: return@withTimeoutOrNull false
-            library.songs.first().any { it.id == last } // not getSong: it also finds hidden songs, restore does not
+            library.allSongs.first().any { it.id == last } // not getSong: it also finds hidden songs, restore does not
         } ?: false
     }
 

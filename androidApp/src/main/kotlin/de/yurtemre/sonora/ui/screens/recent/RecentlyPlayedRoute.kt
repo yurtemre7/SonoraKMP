@@ -86,7 +86,7 @@ data class RecentUi(
 )
 
 class RecentlyPlayedViewModel(library: LibraryRepository, stats: StatsRepository) : ViewModel() {
-    val ui: StateFlow<RecentUi> = combine(library.songs, stats.snapshot) { songs, snap ->
+    val ui: StateFlow<RecentUi> = combine(library.allSongs, stats.snapshot) { songs, snap ->
         val recent = StatsAggregates.recentSongs(snap, songs)
         val zone = ZoneId.systemDefault()
         val days = recent.groupBy { Instant.ofEpochMilli(snap.songs[it.id]!!.lastPlayedAtMs!!).atZone(zone).toLocalDate() }

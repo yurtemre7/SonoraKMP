@@ -67,7 +67,7 @@ fun SettingsAlarmRoute(onBack: () -> Unit) {
     val library: LibraryRepository = koinInject()
     val playlistRepo: PlaylistRepository = koinInject()
     val data by store.data.collectAsStateWithLifecycle()
-    val songs by library.songs.collectAsStateWithLifecycle(emptyList<Song>())
+    val songs by library.allSongs.collectAsStateWithLifecycle(emptyList<Song>())
     val playlists by playlistRepo.playlists.collectAsStateWithLifecycle(emptyList<Playlist>())
     val context = LocalContext.current
     val scope = rememberCoroutineScope()

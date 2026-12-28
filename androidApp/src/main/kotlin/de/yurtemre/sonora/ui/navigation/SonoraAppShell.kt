@@ -321,6 +321,7 @@ fun SonoraAppShell(
             entry<Favorites> { FavoritesRoute(goBack, navigate) }
             entry<Folders> { FolderBrowserRoute(it.path, goBack, navigate) }
             entry<GenresAndDecades> { de.yurtemre.sonora.ui.screens.browse.GenreDecadeRoute(goBack, navigate) }
+            entry<Podcasts> { de.yurtemre.sonora.ui.screens.podcasts.PodcastsRoute(goBack, navigate) }
             entry<RecentlyPlayed> { RecentlyPlayedRoute(goBack, navigate) }
             entry<Recommended> { RecommendedRoute(goBack, navigate) }
             entry<JumpBack> { JumpBackRoute(goBack, navigate) }

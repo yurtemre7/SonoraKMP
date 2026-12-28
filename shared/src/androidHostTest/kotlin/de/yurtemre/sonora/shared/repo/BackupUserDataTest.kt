@@ -4,6 +4,7 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.room.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import de.yurtemre.sonora.shared.db.CueTrackEntity
+import de.yurtemre.sonora.shared.db.PodcastChoiceEntity
 import de.yurtemre.sonora.shared.db.SongEntity
 import de.yurtemre.sonora.shared.db.SonoraDatabase
 import de.yurtemre.sonora.shared.devicesync.SyncBundle
@@ -126,6 +127,7 @@ class BackupUserDataTest {
         old.notes.add(1, onePath, 30_000, "the solo", 200_000, now)
         old.settings.setLyricsOffset(twoPath, 700)
         old.settings.hideSong(twoPath)
+        old.db.podcastChoiceDao().upsertAll(listOf(PodcastChoiceEntity(onePath, true), PodcastChoiceEntity(twoPath, false)))
         play(old, 1, now - 5_000_000)
         play(old, 2, now - 1_000_000)
     }
@@ -138,6 +140,7 @@ class BackupUserDataTest {
         assertEquals(listOf(30_000L to "the solo"), d.noteTexts(11))
         assertEquals(700, d.settings.lyricsOffset(newTwo).first())
         assertEquals(setOf(newTwo), d.hidden())
+        assertEquals(mapOf(newOne to true, newTwo to false), d.db.podcastChoiceDao().getAll().associate { it.filePath to it.isPodcast })
         assertEquals(listOf(11L to now - 5_000_000, 12L to now - 1_000_000), d.plays())
     }
 

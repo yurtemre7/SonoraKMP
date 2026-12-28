@@ -5,7 +5,7 @@ import kotlinx.serialization.json.Json
 
 /** What to do with the playback position of a song that is being left (paused, skipped away from, app closed). */
 sealed interface PositionDecision {
-    /** Keep nothing for this song (not long enough, setting off, or too close to the start). */
+    /** Keep nothing for this song (not a podcast, or too close to the start). */
     data object Ignore : PositionDecision
     /** The song was (nearly) finished: forget its remembered position. */
     data object Clear : PositionDecision
@@ -13,11 +13,11 @@ sealed interface PositionDecision {
 }
 
 /**
- * Rules of "remember position" for long tracks (audiobooks, podcasts, DJ sets). Pure, no platform types.
- * `thresholdMinutes` is the setting: a song shorter than it is never remembered; 0 means never.
+ * Rules of "remember position" for podcasts, audiobooks and DJ sets. Pure, no platform types. What counts as one is
+ * `PodcastRule`'s to say: usually a long file, so `thresholdMinutes` is the setting for that; 0 means none by itself.
  */
 object ResumeRule {
-    /** Choices for the setting, in minutes (0 = never). */
+    /** Choices for the setting, in minutes (0 = none by itself). */
     val THRESHOLD_OPTIONS = listOf(10, 20, 45, 0)
     const val DEFAULT_THRESHOLD_MINUTES = 20
 
@@ -27,22 +27,20 @@ object ResumeRule {
     /** Within this distance of the end the song counts as finished. */
     const val FINISHED_WITHIN_MS = 30_000L
 
-    fun qualifies(durationMs: Long, thresholdMinutes: Int): Boolean =
+    fun isLong(durationMs: Long, thresholdMinutes: Int): Boolean =
         thresholdMinutes > 0 && durationMs >= thresholdMinutes * 60_000L
 
     /** Decision when the song is left at [positionMs]. */
-    fun onLeave(positionMs: Long, durationMs: Long, thresholdMinutes: Int): PositionDecision = when {
-        !qualifies(durationMs, thresholdMinutes) -> PositionDecision.Ignore
+    fun onLeave(positionMs: Long, durationMs: Long, isPodcast: Boolean): PositionDecision = when {
+        !isPodcast -> PositionDecision.Ignore
         durationMs - positionMs <= FINISHED_WITHIN_MS -> PositionDecision.Clear
         positionMs < MIN_RESUME_MS -> PositionDecision.Ignore
         else -> PositionDecision.Save(positionMs)
     }
 
     /** Where to resume a song that starts, or null to start from the beginning. */
-    fun resumeFrom(savedMs: Long?, durationMs: Long, thresholdMinutes: Int): Long? =
-        savedMs?.takeIf {
-            qualifies(durationMs, thresholdMinutes) && it >= MIN_RESUME_MS && durationMs - it > FINISHED_WITHIN_MS
-        }
+    fun resumeFrom(savedMs: Long?, durationMs: Long, isPodcast: Boolean): Long? =
+        savedMs?.takeIf { isPodcast && it >= MIN_RESUME_MS && durationMs - it > FINISHED_WITHIN_MS }
 }
 
 /**

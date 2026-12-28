@@ -30,8 +30,8 @@ class LedgerViewModel(
     library: LibraryRepository,
     private val settings: SettingsRepository,
 ) : ViewModel() {
-    private val scan = library.songs
-        .mapLatest { songs -> CollectorsLedger.scan(songs, FileFingerprint.hashSameSizeCandidates(songs)) }
+    private val scan = combine(library.songs, library.allSongs, ::Pair)
+        .mapLatest { (songs, files) -> CollectorsLedger.scan(songs, FileFingerprint.hashSameSizeCandidates(files), files) }
         .flowOn(Dispatchers.IO)
 
     val ui: StateFlow<LedgerUi> = combine(

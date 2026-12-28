@@ -12,8 +12,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 /**
- * "Remember position" for long tracks: keeps where a long song was left (pause, stop, skip away, app exit) and
- * resumes there when that song starts again. The rules live in [ResumeRule]; this only feeds them from the player.
+ * "Remember position" for podcasts: keeps where one was left (pause, stop, skip away, app exit) and resumes there
+ * when it starts again. The rules live in [ResumeRule]; this only feeds them from the player.
  * Writes are in-memory and debounced by [RememberedPositionStore]. All calls on the player's application thread.
  */
 @OptIn(UnstableApi::class)
@@ -23,8 +23,8 @@ class PositionMemory(
     scope: CoroutineScope,
     /** The song behind a queue item, or null when unknown. */
     private val songOf: (MediaItem) -> Song?,
-    /** The "remember position" setting in minutes (0 = never). */
-    private val thresholdMinutes: () -> Int,
+    /** Whether the position of a song is kept at all (`PodcastRule`). */
+    private val isPodcast: (Song) -> Boolean,
     /** False while a Jam guest mirrors the host: that playback is not the listener's own. */
     private val active: () -> Boolean,
 ) : Player.Listener {
@@ -47,7 +47,7 @@ class PositionMemory(
         if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT || !active()) return
         // A start that already has a position (restored session, queue edit) is not a fresh start.
         if (player.currentPosition > FRESH_START_MS) return
-        val resume = ResumeRule.resumeFrom(store.peek(song.filePath), song.playbackDurationMs, thresholdMinutes()) ?: return
+        val resume = ResumeRule.resumeFrom(store.peek(song.filePath), song.playbackDurationMs, isPodcast(song)) ?: return
         player.seekTo(resume)
     }
 
@@ -80,7 +80,7 @@ class PositionMemory(
     private fun leave(song: Song?, positionMs: Long) {
         song ?: return
         if (!active()) return
-        when (val d = ResumeRule.onLeave(positionMs, song.playbackDurationMs, thresholdMinutes())) {
+        when (val d = ResumeRule.onLeave(positionMs, song.playbackDurationMs, isPodcast(song))) {
             is PositionDecision.Save -> store.remember(song.filePath, d.positionMs)
             PositionDecision.Clear -> store.forget(song.filePath)
             PositionDecision.Ignore -> Unit

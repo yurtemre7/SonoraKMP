@@ -78,7 +78,7 @@ fun SettingsFileAccessRoute(onBack: () -> Unit) {
     val snackbar = remember { SnackbarHostState() }
     val library: LibraryRepository = koinInject()
     val playback: PlaybackConnection = koinInject()
-    val songs by library.songs.collectAsStateWithLifecycle(emptyList())
+    val songs by library.allSongs.collectAsStateWithLifecycle(emptyList())
     val player by playback.player.collectAsStateWithLifecycle()
 
     var refresh by remember { mutableIntStateOf(0) }

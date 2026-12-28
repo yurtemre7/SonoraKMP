@@ -66,6 +66,9 @@ interface LibrarySettings {
 
     /** File paths hidden by the user from library views (per-device DataStore setting). */
     fun hiddenSongPaths(): Flow<Set<String>> = flowOf(emptySet())
+
+    /** From how many minutes on a file counts as a podcast by itself; 0 = none does. */
+    fun podcastMinutes(): Flow<Int> = flowOf(0)
 }
 
 fun SettingsRepository.asLibrarySettings(): LibrarySettings = object : LibrarySettings {
@@ -85,6 +88,7 @@ fun SettingsRepository.asLibrarySettings(): LibrarySettings = object : LibrarySe
     override suspend fun cueScanEnabled() = s().cueScan
     override fun cueTracksVisible() = settings.map { it.cueScan && !it.cueSingleFile }.distinctUntilChanged()
     override fun hiddenSongPaths() = this@asLibrarySettings.hiddenSongPaths
+    override fun podcastMinutes() = this@asLibrarySettings.podcastMinutes
     override suspend fun setPostponeUntil(ms: Long) = setPostponeSyncUntil(ms)
     override suspend fun addColorless(paths: Set<String>) {
         if (paths.isNotEmpty()) edit { it[K.COLORLESS_ARTWORK_PATHS] = (it[K.COLORLESS_ARTWORK_PATHS] ?: emptySet()) + paths }

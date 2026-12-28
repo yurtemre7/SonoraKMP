@@ -60,7 +60,7 @@ components. See [docs/DESIGN.md](docs/DESIGN.md).
 - Equalizer with presets, a parametric EQ with AutoEQ-format import and export (no bundled profiles), loudness-preserving
   headphone crossfeed, tail limiter and per-output audio profiles; speed and pitch presets from slowed to nightcore
 - Sleep timer with "finish this song", stop after a number of songs or at the end of the album, and a fade-out
-- Remembers the position of long tracks; quick settings tile; Now Playing with configurable action buttons and backdrops
+- Podcasts in their own section, picking up where you left off; quick settings tile; Now Playing with configurable action buttons and backdrops
 - Tempo (BPM) and energy estimated on the device while charging and idle, for BPM and energy smart-playlist rules and
   a "similar-energy queue" from any song (estimates, never written to your files)
 - Smart shuffle (optional): plays songs you skip less and favourites more, avoids the same artist twice in a row, and eases tempo and energy from song to song

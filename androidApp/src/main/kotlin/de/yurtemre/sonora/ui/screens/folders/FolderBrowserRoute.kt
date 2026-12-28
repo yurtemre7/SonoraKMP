@@ -108,7 +108,7 @@ private data class FolderView(
 fun FolderBrowserRoute(startPath: String, onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {}) {
     val playback: PlaybackConnection = koinInject()
     val library: LibraryRepository = koinInject()
-    val songs by library.songs.collectAsStateWithLifecycle(initialValue = null)
+    val songs by library.allSongs.collectAsStateWithLifecycle(initialValue = null)
     val player by playback.player.collectAsStateWithLifecycle()
     val actions = rememberSongActionsState()
     val snackbar = remember { SnackbarHostState() }

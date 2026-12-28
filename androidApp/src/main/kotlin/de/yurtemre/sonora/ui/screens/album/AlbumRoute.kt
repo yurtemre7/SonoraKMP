@@ -78,12 +78,15 @@ fun AlbumRoute(name: String, artist: String, onBack: () -> Unit, onNavigate: (Na
     val recordMode = koinInject<RecordModeController>()
     val stats = koinInject<StatsRepository>()
     val songs by library.songs.collectAsStateWithLifecycle(null)
+    val podcasts by library.podcasts.collectAsStateWithLifecycle(null)
     val favAlbums by favorites.favoriteAlbums.collectAsStateWithLifecycle(emptyMap())
     val player by playback.player.collectAsStateWithLifecycle()
-    val album by produceState<AlbumGroup?>(null, songs, name, artist) {
+    val album by produceState<AlbumGroup?>(null, songs, podcasts, name, artist) {
         val all = songs ?: return@produceState
+        val shows = podcasts ?: return@produceState
         value = withContext(Dispatchers.Default) {
-            AlbumGrouper.find(name, artist, all).let { AlbumGroup(it.name, it.artist, AlbumGrouper.sortTracks(it.songs)) }
+            // The album of a podcast is its show, which the library does not list.
+            AlbumGrouper.find(name, artist, all).let { a -> if (a.songs.isEmpty()) AlbumGrouper.find(name, artist, shows) else a }.let { AlbumGroup(it.name, it.artist, AlbumGrouper.sortTracks(it.songs)) }
         }
     }
     val snackbar = remember { SnackbarHostState() }
@@ -251,5 +254,6 @@ internal fun DetailSelectionBar(selection: SelectionState, songs: List<Song>, sn
         onFavoriteToggle = { ids, fav -> scope.launch { favorites.setSongsFavorite(pick(ids).associate { it.id to it.filePath }, fav) } },
         shareItems = { ids -> pick(ids).map { ShareHelper.Item(it.filePath, it.id, it.format?.let { f -> "audio/$f" }) } },
         onEditTags = { batchTagSongs = pick(it) },
+        songsOf = ::pick,
     )
 }

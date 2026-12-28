@@ -205,6 +205,17 @@ data class SongRatingEntity(
 )
 
 /**
+ * What the user said a file is: a podcast or a song. No row = nobody said, so its length decides (`PodcastRule`). Keyed
+ * by the file alone, because that is what the choice is about; a rename or move takes it along
+ * ([RelinkDao.remapPath]). In backups and device sync (BAK-07).
+ */
+@Entity(tableName = "podcast_choices")
+data class PodcastChoiceEntity(
+    @PrimaryKey @ColumnInfo(name = "file_path") val filePath: String,
+    @ColumnInfo(name = "is_podcast") val isPodcast: Boolean,
+)
+
+/**
  * Cue points of a song (roadmap rank 42): playback starts at [startMs] and ends at [endMs] (null = the end of the
  * file). [source] is `user` (set by hand) or `suggested` (from skip history, later PR); only `user` cues clip
  * playback. Keyed like ratings: song id plus file path for the D-49 relink. `user` and `dismissed` rows are in backups (BAK-07).

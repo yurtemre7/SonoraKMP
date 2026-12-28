@@ -62,6 +62,14 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
 
     suspend fun unhideAllSongs() = put { it.remove(K.HIDDEN_SONG_PATHS) }
 
+    /** The length from which a file counts as a podcast by itself, in minutes; 0 = none does (see `PodcastRule`). */
+    val podcastMinutes: Flow<Int> get() = settings.map { it.rememberPositionMinutes }.distinctUntilChanged()
+
+    /** Files the podcast reminder was put off for. */
+    val podcastsPutOff: Flow<Set<String>> = dataStore.data.map { it[K.PODCASTS_PUT_OFF].orEmpty() }.distinctUntilChanged()
+
+    suspend fun setPodcastsPutOff(paths: Set<String>) = put { it[K.PODCASTS_PUT_OFF] = paths }
+
     /** Local backup reminder interval and last successful export epoch ms (0 = never). */
     val backupReminderState: Flow<Pair<de.yurtemre.sonora.shared.backup.BackupReminderInterval, Long>> = dataStore.data
         .map { p ->

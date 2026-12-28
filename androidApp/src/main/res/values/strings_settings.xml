@@ -147,8 +147,8 @@
     <string name="settings_keep_playing_subtitle">Music continues after you swipe the app away from recents</string>
     <string name="settings_restore_last">Remember the last song</string>
     <string name="settings_restore_last_subtitle">Restore the last song and queue when the app starts</string>
-    <string name="settings_remember_position">Remember position</string>
-    <string name="settings_remember_position_subtitle">Long songs, like audiobooks and podcasts, pick up where you left off. Songs at least this long are remembered.</string>
+    <string name="settings_remember_position">Treat long files as podcasts</string>
+    <string name="settings_remember_position_subtitle">Files at least this long go to Podcasts instead of your library and pick up where you left off. You can move any file by hand.</string>
     <string name="settings_remember_position_never">Never</string>
     <string name="settings_replay_gain">Volume levelling</string>
     <string name="settings_replay_gain_subtitle">Plays songs at a similar loudness, from ReplayGain tags or this phone\'s own analysis (-18 LUFS)</string>

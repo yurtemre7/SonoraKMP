@@ -51,8 +51,8 @@ class FavoritesViewModel(
     private val hidden = MutableStateFlow<Set<String>>(emptySet())
 
     val ui: StateFlow<FavoritesUi> = combine(
-        library.songs, library.artistImages, favorites.favoriteSongs, favorites.favoriteAlbums, favorites.favoriteArtists,
-    ) { songs, images, favSongs, favAlbums, favArtists -> Raw(songs, images, favSongs, favAlbums, favArtists) }
+        combine(library.songs, library.podcasts, ::Pair), library.artistImages, favorites.favoriteSongs, favorites.favoriteAlbums, favorites.favoriteArtists,
+    ) { (songs, podcasts), images, favSongs, favAlbums, favArtists -> Raw(songs, podcasts, images, favSongs, favAlbums, favArtists) }
         .combine(SplitRules.artist) { raw, _ -> raw } // regroup when the artist split rules change
         .combine(sortState) { raw, sort -> raw to sort }
         .combine(hidden) { (raw, sort), hide -> build(raw, sort.first, sort.second, hide) }
@@ -60,12 +60,12 @@ class FavoritesViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FavoritesUi())
 
     private class Raw(
-        val songs: List<Song>, val images: Map<String, String>,
+        val songs: List<Song>, val podcasts: List<Song>, val images: Map<String, String>,
         val favSongs: Map<Long, Long>, val favAlbums: Map<String, Long>, val favArtists: Map<String, Long>,
     )
 
     private fun build(r: Raw, sort: FavSort, asc: Boolean, hide: Set<String>): FavoritesUi {
-        val favSongs = r.songs.filter { it.id in r.favSongs && songKey(it.id) !in hide }
+        val favSongs = (r.songs + r.podcasts).filter { it.id in r.favSongs && songKey(it.id) !in hide }
         val cmp: Comparator<Song> = when (sort) {
             FavSort.Name -> compareBy<Song>({ it.titleLower }, { it.id })
             FavSort.Duration -> compareBy<Song>({ it.durationMs }, { it.titleLower })

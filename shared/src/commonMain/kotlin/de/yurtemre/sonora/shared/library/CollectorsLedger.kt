@@ -99,10 +99,11 @@ object CollectorsLedger {
 
     private val discFolder = Regex("""^(cd|disc|disk)\s*[-_ ]?\d+\b.*""", RegexOption.IGNORE_CASE)
 
-    fun scan(songs: List<Song>, fileHashes: Map<Long, String> = emptyMap()): LedgerScan = LedgerScan(
+    /** [files]: where duplicates are looked for, podcasts included; the rest is about the music in [songs]. */
+    fun scan(songs: List<Song>, fileHashes: Map<Long, String> = emptyMap(), files: List<Song> = songs): LedgerScan = LedgerScan(
         songCount = songs.size,
         lyricsCount = songs.count { it.hasLyrics },
-        findings = duplicates(songs, fileHashes) + splitAlbums(songs) + trackGaps(songs) +
+        findings = duplicates(files, fileHashes) + splitAlbums(songs) + trackGaps(songs) +
             missingArtwork(songs) + lowBitrate(songs) + noReplayGain(songs),
         computedGainCount = songs.count { it.replayGain?.source == ReplayGainSource.Computed },
     )

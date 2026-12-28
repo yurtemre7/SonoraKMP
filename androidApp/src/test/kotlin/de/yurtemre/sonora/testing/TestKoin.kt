@@ -15,12 +15,14 @@ import de.yurtemre.sonora.playback.api.QueueUiState
 import de.yurtemre.sonora.playback.api.SleepTimerUiState
 import de.yurtemre.sonora.shared.db.SonoraDatabase
 import de.yurtemre.sonora.shared.di.sharedModule
+import de.yurtemre.sonora.shared.library.PodcastRule
 import de.yurtemre.sonora.shared.model.EqPreset
 import de.yurtemre.sonora.shared.model.MfxPreset
 import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.shared.repo.api.BackgroundWork
 import de.yurtemre.sonora.shared.repo.api.LibraryRepository
 import de.yurtemre.sonora.shared.repo.api.SyncOutcome
+import de.yurtemre.sonora.shared.settings.SettingsRepository
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respondError
@@ -54,8 +56,11 @@ private val ignoreClosedKoin = CoroutineExceptionHandler { _, error ->
     }
 }
 
-/** Real shared module with an in-memory DB, a temp DataStore, an offline HTTP client and fake library/playback. */
-fun startTestKoin(context: Context, songs: List<Song> = emptyList(), playback: PlaybackConnection = FakePlayback()) {
+/**
+ * Real shared module with an in-memory DB, a temp DataStore, an offline HTTP client and fake library/playback.
+ * With [podcasts] the library leaves them out like the real one; else every song is music.
+ */
+fun startTestKoin(context: Context, songs: List<Song> = emptyList(), playback: PlaybackConnection = FakePlayback(), podcasts: Boolean = false) {
     stopKoin()
     NativeImages.warmUp()
     val dir = File(context.cacheDir, "koin-${System.nanoTime()}").apply { mkdirs() }
@@ -77,7 +82,10 @@ fun startTestKoin(context: Context, songs: List<Song> = emptyList(), playback: P
                 // The app's own scope ends with Koin: work still waiting in it would fail in the middle of a later test.
                 single<CoroutineScope> { CoroutineScope(SupervisorJob() + Dispatchers.Default + ignoreClosedKoin) } onClose { it?.cancel() }
                 single { HttpClient(MockEngine { respondError(HttpStatusCode.NotFound) }) { expectSuccess = false } }
-                single<LibraryRepository> { FakeLibrary(songs) }
+                single<LibraryRepository> {
+                    if (!podcasts) FakeLibrary(songs)
+                    else FakeLibrary(songs, podcastRuleOf(get<SonoraDatabase>(), get()))
+                }
                 single<PlaybackConnection> { playback }
                 single<PlaybackConnection>(RAW_PLAYBACK) { playback }
                 single { RecordModeController(get(), get()) }
@@ -86,10 +94,17 @@ fun startTestKoin(context: Context, songs: List<Song> = emptyList(), playback: P
     }
 }
 
-class FakeLibrary(songs: List<Song>) : LibraryRepository {
+private fun podcastRuleOf(db: SonoraDatabase, settings: SettingsRepository): Flow<PodcastRule> =
+    combine(db.podcastChoiceDao().observeAll(), settings.podcastMinutes) { rows, minutes -> PodcastRule(rows.associate { it.filePath to it.isPodcast }, minutes) }
+
+class FakeLibrary(songs: List<Song>, podcastRule: Flow<PodcastRule>? = null) : LibraryRepository {
     private val all = MutableStateFlow(songs)
     private val hidden = MutableStateFlow(emptySet<Long>())
-    override val songs: Flow<List<Song>> = combine(all, hidden) { list, ids -> list.filterNot { it.id in ids } }
+    override val allSongs: Flow<List<Song>> = combine(all, hidden) { list, ids -> list.filterNot { it.id in ids } }
+    override val songs: Flow<List<Song>> =
+        if (podcastRule == null) allSongs else combine(allSongs, podcastRule) { list, rule -> list.filterNot(rule::isPodcast) }
+    override val podcasts: Flow<List<Song>> =
+        if (podcastRule == null) flowOf(emptyList()) else combine(allSongs, podcastRule) { list, rule -> list.filter(rule::isPodcast) }
     override val artistImages: Flow<Map<String, String>> = flowOf(emptyMap())
     override val isSyncing: Flow<Boolean> = flowOf(false)
     override val backgroundWork: StateFlow<BackgroundWork?> = MutableStateFlow(null)

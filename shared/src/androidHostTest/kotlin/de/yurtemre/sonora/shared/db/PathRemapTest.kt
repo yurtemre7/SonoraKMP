@@ -52,6 +52,13 @@ class PathRemapTest {
         assertEquals(7, db.statsDao().getAllSongStats().single().plays)
     }
 
+    @Test fun aRenamedFileStaysAPodcastAndAStaleChoiceMakesWay() = withDb { db ->
+        seedAll(db, "/m/a.mp3")
+        db.podcastChoiceDao().upsertAll(listOf(PodcastChoiceEntity("/m/a.mp3", true), PodcastChoiceEntity("/m/b.mp3", false)))
+        PathRemapRepository(db).remap(mapOf("/m/a.mp3" to "/m/b.mp3"))
+        assertEquals(listOf(PodcastChoiceEntity("/m/b.mp3", true)), db.podcastChoiceDao().getAll())
+    }
+
     @Test fun aNewMediaStoreIdAfterTheRescanStillFindsEverything() = withDb { db ->
         seedAll(db, "/m/a.mp3")
         PathRemapRepository(db).remap(mapOf("/m/a.mp3" to "/m/b.mp3"))

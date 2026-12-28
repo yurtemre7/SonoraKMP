@@ -118,7 +118,7 @@ class DiaryViewModel(
                 hasAny = perDayCounts.isNotEmpty(),
             )
         }
-        .combine(library.songs) { b, songs ->
+        .combine(library.allSongs) { b, songs ->
             val byId = songs.associateBy { it.id }
             DiaryUi(
                 loaded = true, today = b.today, year = b.year, firstYear = b.firstYear, grid = b.grid, streaks = b.streaks,
@@ -167,7 +167,7 @@ class DiaryViewModel(
      * from a document the user picked. Returns the number of rows written.
      */
     suspend fun export(out: OutputStream, format: DiaryExportFormat): Int = withContext(Dispatchers.IO) {
-        val byId = library.songs.first().associateBy { it.id }
+        val byId = library.allSongs.first().associateBy { it.id }
         val tz = zone()
         var rows = 0
         out.bufferedWriter(Charsets.UTF_8).use { w ->

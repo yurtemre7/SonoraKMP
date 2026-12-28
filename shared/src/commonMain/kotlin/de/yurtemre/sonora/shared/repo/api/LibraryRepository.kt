@@ -8,11 +8,22 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flowOf
 
 /** Song library cache in Room `songs` (SPEC §5.2, LIB-03..07). */
 interface LibraryRepository {
-    /** All songs with favorite fields joined (LIB-20). Hot and shared: one upstream for all collectors, replays the latest list. */
+    /**
+     * The music library: every song with favorite fields joined (LIB-20), without hidden songs and [podcasts]. Hot and
+     * shared: one upstream for all collectors, replays the latest list.
+     */
     val songs: Flow<List<Song>>
+    /** The files that count as podcasts (LIB-34, `PodcastRule`), in the order of [allSongs]. */
+    val podcasts: Flow<List<Song>> get() = flowOf(emptyList())
+    /**
+     * [songs] and [podcasts] together: for what the user may have put a podcast into (queue, playlists, favorites), what
+     * was played, and everything about files (folders, device sync).
+     */
+    val allSongs: Flow<List<Song>> get() = songs
     /**
      * LIB-13: the search index over [songs], rebuilt per emission off the main thread, reusing the folds of songs
      * whose searchable fields did not change.

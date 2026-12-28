@@ -148,7 +148,7 @@ class AlarmService : Service(), KoinComponent {
             null
         } else {
             withTimeoutOrNull(LIBRARY_TIMEOUT_MS) {
-                AlarmSourceResolver.resolve(alarm.source, library.songs.first(), playlists.playlists.first())
+                AlarmSourceResolver.resolve(alarm.source, library.allSongs.first(), playlists.playlists.first())
             }
         }
         if (resolved != null) {

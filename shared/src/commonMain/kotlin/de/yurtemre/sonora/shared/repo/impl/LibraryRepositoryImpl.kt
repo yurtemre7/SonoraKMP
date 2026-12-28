@@ -132,13 +132,21 @@ class LibraryRepositoryImpl(
     }.keepingSongs()
 
     /** D1: one hot upstream (DB join + entity mapping on [Dispatchers.Default]) shared by every collector; replay = 1. */
-    override val songs: SharedFlow<List<Song>> = combine(
+    override val allSongs: SharedFlow<List<Song>> = combine(
         librarySongs(), db.favoritesDao().observeSongs(), settings.hiddenSongPaths(),
     ) { songs, favs, hiddenPaths ->
         val byId = favs.associateBy { it.songId }
         val shown = if (hiddenPaths.isEmpty()) songs else songs.filterNot { it.filePath in hiddenPaths }
         shown.map { s -> byId[s.id]?.let { s.copy(isFavorite = true, favoriteDateMs = it.favoritedAtMs) } ?: s }
     }.keepingSongs().flowOn(Dispatchers.Default).shareHot(scope)
+
+    /** Music and podcasts: one split for everybody. */
+    private val split: SharedFlow<Pair<List<Song>, List<Song>>> =
+        combine(allSongs, podcastRule(db.podcastChoiceDao(), settings.podcastMinutes())) { songs, rule -> songs.partition { !rule.isPodcast(it) } }
+            .flowOn(Dispatchers.Default).shareHot(scope)
+    override val songs: SharedFlow<List<Song>> =
+        split.map { it.first }.distinctUntilChanged().flowOn(Dispatchers.Default).shareHot(scope)
+    override val podcasts: Flow<List<Song>> = split.map { it.second }.distinctUntilChanged().flowOn(Dispatchers.Default)
     override val artistImages: Flow<Map<String, String>> =
         db.artistImageDao().observeAll().map { l -> l.associate { it.artistKey to it.path } }
     override val isSyncing: Flow<Boolean> = syncsAsked.map { it > 0 }.distinctUntilChanged()
