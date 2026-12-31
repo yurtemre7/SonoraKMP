@@ -8,7 +8,6 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -56,12 +55,16 @@ import de.yurtemre.sonora.shared.library.DurationFormat
 import de.yurtemre.sonora.shared.library.notes.LinerNotes
 import de.yurtemre.sonora.shared.library.notes.NoteTick
 import de.yurtemre.sonora.shared.model.SeekbarStyle
+import de.yurtemre.sonora.shared.model.SongMoment
+import de.yurtemre.sonora.shared.model.Waveform
 import de.yurtemre.sonora.ui.theme.LocalReduceMotion
 import de.yurtemre.sonora.ui.theme.tabular
 
 /** Gap between the active wave and the inactive track; the 4 dp thumb sits centred in it. */
 private val ThumbGap = 14.dp
 private val ThumbSize = DpSize(4.dp, 36.dp)
+/** A little taller, so that the marks of the moments stay clear of the bars. */
+private val WaveformHeight = 44.dp
 private const val HAPTIC_SEGMENTS = 20
 
 /** The indicator takes 500 ms to flatten its wave. */
@@ -75,6 +78,10 @@ private const val WAVE_SETTLE_MS = 600L
  *
  * [markers] (liner notes, D-94) are drawn as tiny ticks in a strip above the bar; a tap or long press on the strip
  * reports the nearest tick's note id through [onMarkerClick]. The strip exists only when there are markers.
+ *
+ * [moments] (D-167, positions as in [positionMs]) are marked along the upper edge of the track, and the next one is named
+ * between the two times; a tap on it calls [onMoments]. [waveform] gives the bars of [SeekbarStyle.Waveform]; without it,
+ * for a song that was not analysed yet, that style is the flat one.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -88,8 +95,12 @@ fun WavySeekBar(
     markers: List<NoteTick> = emptyList(),
     onMarkerClick: (Long) -> Unit = {},
     loopRange: Pair<Float, Float?>? = null,
+    moments: List<SongMoment> = emptyList(),
+    onMoments: () -> Unit = {},
+    waveform: ((Int) -> Waveform?)? = null,
 ) {
-    val flat = style == SeekbarStyle.Flat
+    val flat = style != SeekbarStyle.Wavy
+    val bars = waveform.takeIf { style == SeekbarStyle.Waveform }
     val reduceMotion = LocalReduceMotion.current || flat
     val haptics = LocalHapticFeedback.current
     val duration = durationMs.coerceAtLeast(0)
@@ -144,6 +155,8 @@ fun WavySeekBar(
         waveMoves = waving
     }
     val density = LocalDensity.current
+    val inset = with(density) { ThumbSize.width.toPx() / 2 }
+    val waveformRestCore = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
     val gapPx = with(density) { ThumbGap.roundToPx() }
     val stroke = remember(density) { Stroke(width = with(density) { 5.dp.toPx() }, cap = StrokeCap.Round) }
 
@@ -166,8 +179,11 @@ fun WavySeekBar(
                 SliderDefaults.Thumb(interactionSource = interaction, colors = colors, enabled = duration > 0, thumbSize = ThumbSize)
             },
             track = { s: SliderState ->
-                Box(Modifier.fillMaxWidth().height(ThumbSize.height).clipToBounds(), contentAlignment = Alignment.CenterStart) {
-                    LinearWavyProgressIndicator(
+                Box(Modifier.fillMaxWidth().height(if (bars != null) WaveformHeight else ThumbSize.height).clipToBounds(), contentAlignment = Alignment.CenterStart) {
+                    if (bars != null) WaveformTrack(
+                        waveform = bars, progress = { s.value }, inset = inset, played = colors.activeTrackColor,
+                        rest = colors.inactiveTrackColor, restCore = waveformRestCore,
+                    ) else LinearWavyProgressIndicator(
                         progress = { s.value },
                         // The indicator puts its gap after the active end; shifting it by half a gap centres
                         // the gap on the thumb for every value.
@@ -188,6 +204,7 @@ fun WavySeekBar(
                         wavelength = WavyProgressIndicatorDefaults.LinearDeterminateWavelength,
                         waveSpeed = if (reduceMotion || !waving && !waveMoves) 0.dp else WavyProgressIndicatorDefaults.LinearDeterminateWavelength / 2,
                     )
+                    if (moments.isNotEmpty()) MomentMarks(moments, duration, inset)
                     if (loopRange != null) {
                         Canvas(Modifier.fillMaxWidth().height(ThumbSize.height)) {
                             val inset = ThumbSize.width.toPx() / 2f
@@ -230,7 +247,9 @@ fun WavySeekBar(
                 style = style,
                 color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Spacer(Modifier.weight(1f))
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                momentToShow(moments, shownMs)?.let { MomentLabel(it, onMoments) }
+            }
             Text(
                 "-$remaining",
                 style = style,

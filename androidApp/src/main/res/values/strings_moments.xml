@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="moment_drop">Drop</string>
+    <string name="moment_break">Break</string>
+    <string name="moment_rise">Picks up</string>
+    <string name="moment_part">New part</string>
+    <string name="moments_title">Moments</string>
+    <string name="moments_open">Show all moments</string>
+    <string name="moments_play_from">Play from here</string>
+    <!-- What happens and when, such as "Drop 6:45". -->
+    <string name="moment_label">%1$s %2$s</string>
+    <string name="moment_maybe">Drop?</string>
+    <string name="moments_hint">Found by analysing the sound on this phone. Tap one to play from there. The flag says what is a drop: tap it to correct the app.</string>
+    <string name="moments_hint_no_drop">No clear drop found. Play to it and mark it here.</string>
+    <string name="moments_hint_not_analysed">This song was not analysed yet. You can already mark its drops: play to one and tap the button.</string>
+    <string name="moments_ask">Is this the drop?</string>
+    <string name="moments_yes">Yes</string>
+    <string name="moments_no">No</string>
+    <string name="moments_mark_here">Mark a drop at %1$s</string>
+    <string name="moments_flag">Drop at %1$s</string>
+</resources>

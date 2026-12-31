@@ -5,6 +5,7 @@ import de.yurtemre.sonora.shared.library.cue.CuePoints
 import de.yurtemre.sonora.shared.library.cue.CueRange
 import de.yurtemre.sonora.shared.library.cue.CueSource
 import de.yurtemre.sonora.shared.library.notes.LinerNotes
+import de.yurtemre.sonora.shared.model.DropMarks
 import de.yurtemre.sonora.shared.model.SongEffects
 
 /** A smart playlist; [rulesJson] is kept as text, so rules a newer app wrote survive a round trip. */
@@ -37,6 +38,8 @@ data class BackupUserData(
     val hiddenSongs: Set<Long> = emptySet(),
     /** Files the user said are podcasts (true) or songs (false). */
     val podcasts: Map<Long, Boolean> = emptyMap(),
+    /** What the user said about the drops of a song. */
+    val dropMarks: Map<Long, DropMarks> = emptyMap(),
     /** The listening diary. */
     val plays: Map<PlayKey, BackupPlay> = emptyMap(),
 ) {
@@ -45,7 +48,8 @@ data class BackupUserData(
     val songIds: Set<Long>
         get() = LinkedHashSet<Long>().apply {
             addAll(ratings.keys); addAll(effects.keys); addAll(cues.keys); notes.keys.mapTo(this) { it.songId }
-            addAll(lyricsOffsets.keys); addAll(hiddenSongs); addAll(podcasts.keys); plays.keys.mapTo(this) { it.songId }
+            addAll(lyricsOffsets.keys); addAll(hiddenSongs); addAll(podcasts.keys); addAll(dropMarks.keys)
+            plays.keys.mapTo(this) { it.songId }
         }
 
     /** Re-keys every song through [newId]; data of songs without a new id is dropped. */
@@ -59,6 +63,7 @@ data class BackupUserData(
             lyricsOffsets = bySong(lyricsOffsets),
             hiddenSongs = hiddenSongs.mapNotNullTo(LinkedHashSet()) { newId(it) },
             podcasts = bySong(podcasts),
+            dropMarks = bySong(dropMarks),
             plays = plays.rekey { k -> newId(k.songId)?.let { k.copy(songId = it) } },
         )
     }
@@ -75,6 +80,7 @@ data class BackupUserData(
             (LinerNotes.check(n.text, n.positionMs, durationMs = 0) as? LinerNotes.Check.Ok)?.let { k to BackupNote(it.positionMs, it.text) }
         }.toMap(),
         lyricsOffsets = lyricsOffsets.filterValues { it != 0L },
+        dropMarks = dropMarks.mapValues { it.value.sanitized() }.filterValues { !it.isEmpty },
     )
 
     /**
@@ -105,6 +111,7 @@ data class BackupUserData(
             lyricsOffsets = pick(lyricsOffsets, current.lyricsOffsets, last?.lyricsOffsets),
             hiddenSongs = hiddenSongs - current.hiddenSongs - last?.hiddenSongs.orEmpty(),
             podcasts = pick(podcasts, current.podcasts, last?.podcasts),
+            dropMarks = pick(dropMarks, current.dropMarks, last?.dropMarks),
             plays = pick(plays, current.plays, last?.plays),
         )
     }

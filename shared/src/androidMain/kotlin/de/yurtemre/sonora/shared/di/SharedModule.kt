@@ -68,7 +68,7 @@ val sharedModule = module {
     single { get<SonoraDatabase>().statsDao() }
     single { get<SonoraDatabase>().relinkDao() }
     single<PcmDecoder> { AndroidPcmDecoder() }
-    factory { LoudnessScanRunner(DaoLoudnessStore(get()), get(), nowMs = { System.currentTimeMillis() }) }
+    factory { LoudnessScanRunner(DaoLoudnessStore(get(), get<SonoraDatabase>().songShapeDao()), get(), nowMs = { System.currentTimeMillis() }) }
 
     single { createSettingsDataStore(get<Context>()) }
     single { SettingsRepository(get()) }
@@ -156,6 +156,7 @@ val sharedModule = module {
     }
     single<RatingsRepository> { RatingsRepositoryImpl(get()) }
     single<SongEffectsRepository> { SongEffectsRepositoryImpl(get()) }
+    single<SongShapeRepository> { SongShapeRepositoryImpl(get(), get<PodcastRepository>().rule) }
     single<PodcastRepository> { PodcastRepositoryImpl(get(), get(), get()) }
     single<CueRepository> { CueRepositoryImpl(get()) }
     single<LinerNoteRepository> { LinerNoteRepositoryImpl(get()) }

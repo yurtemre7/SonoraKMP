@@ -3,6 +3,7 @@ package de.yurtemre.sonora.shared.backup
 import de.yurtemre.sonora.shared.model.MfxPreset
 import de.yurtemre.sonora.shared.model.Playlist
 import de.yurtemre.sonora.shared.model.Song
+import de.yurtemre.sonora.shared.model.DropMarks
 import de.yurtemre.sonora.shared.model.SongEffects
 import de.yurtemre.sonora.shared.repo.api.SlotPlays
 import de.yurtemre.sonora.shared.repo.api.StatsSnapshot
@@ -171,6 +172,13 @@ object BackupCodec {
         if (u.lyricsOffsets.isNotEmpty()) put("lyricsOffsets", longMap(u.lyricsOffsets.mapKeys { it.key.toString() }))
         section("hiddenSongs", u.hiddenSongs.map(::JsonPrimitive))
         section("podcastChoices", u.podcasts.map { (id, isPodcast) -> buildJsonObject { put("id", id); put("podcast", isPodcast) } })
+        section("dropMarks", u.dropMarks.map { (id, m) ->
+            buildJsonObject {
+                put("id", id)
+                put("drops", JsonArray(m.drops.map(::JsonPrimitive)))
+                put("notDrops", JsonArray(m.notDrops.map(::JsonPrimitive)))
+            }
+        })
         // One string per play: a diary can hold tens of thousands, and pretty-printed objects would take 8 lines each.
         section("diary", u.plays.map { (k, p) ->
             JsonPrimitive("${k.songId} ${k.startedAtMs} ${p.endedAtMs} ${p.playedMs} ${p.endPositionMs} ${p.reason}")
@@ -336,6 +344,11 @@ object BackupCodec {
             podcasts = items("podcastChoices") { raw, p ->
                 val m = obj(raw, p)
                 int(m["id"], "$p.id") to bool(m["podcast"], "$p.podcast")
+            }.toMap(),
+            dropMarks = items("dropMarks") { raw, p ->
+                val m = obj(raw, p)
+                fun times(key: String) = m[key].orNull()?.let { list(it, "$p.$key").map { t -> int(t, "$p.$key") } }.orEmpty()
+                int(m["id"], "$p.id") to DropMarks(times("drops"), times("notDrops"))
             }.toMap(),
             plays = items("diary") { raw, p ->
                 val n = string(raw, p).split(' ').map { it.toLongOrNull() ?: malformed(p) }

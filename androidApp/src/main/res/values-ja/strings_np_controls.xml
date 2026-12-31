@@ -2,8 +2,10 @@
 <resources>
     <!-- Now playing action buttons and seek bar style (Appearance) -->
     <string name="np_ctrl_seekbar_title">シークバー</string>
-    <string name="np_ctrl_seekbar_wavy">波形</string>
+    <string name="np_ctrl_seekbar_wavy">ウェーブ</string>
     <string name="np_ctrl_seekbar_flat">フラット</string>
+    <string name="np_ctrl_seekbar_waveform">波形</string>
+    <string name="np_ctrl_seekbar_waveform_desc">曲の音量の変化を表示します。濃い部分は低音です。分析が済むまでは直線です。</string>
     <string name="np_ctrl_seekbar_wavy_desc">曲の再生中にバーが波打ちます。</string>
     <string name="np_ctrl_seekbar_flat_desc">動かない直線のバーです。</string>
     <string name="np_ctrl_actions_title">操作ボタン</string>

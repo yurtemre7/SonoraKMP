@@ -62,6 +62,12 @@ class PathRemapTest {
         assertEquals(listOf(PodcastChoiceEntity("/m/b.mp3", true)), db.podcastChoiceDao().getAll())
     }
 
+    @Test fun marksOfDropsFollowTheFile() = withDb { db ->
+        db.dropMarksDao().upsertAll(listOf(DropMarksEntity("/m/a.mp3", "d5000"), DropMarksEntity("/m/b.mp3", "x1")))
+        db.relinkDao().remapPath("/m/a.mp3", "/m/b.mp3")
+        assertEquals(listOf(DropMarksEntity("/m/b.mp3", "d5000")), db.dropMarksDao().getAll())
+    }
+
     @Test fun aNewMediaStoreIdAfterTheRescanStillFindsEverything() = withDb { db ->
         seedAll(db, "/m/a.mp3")
         PathRemapRepository(db).remap(mapOf("/m/a.mp3" to "/m/b.mp3"))

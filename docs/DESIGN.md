@@ -134,7 +134,8 @@ The one bold element. Everything around it stays quiet.
   shows in full, under the cover (Minimalist: above the time), decided before layout so the cover is sized once. The
   former *Title style* setting is gone; Gallery is the style with a plain title under the cover.
 * **Seek bar style and action buttons** (Settings → Now playing, both shown in the live preview): the seek bar
-  is *Wavy* (default; waves while playing) or *Flat* (a straight line, nothing animated; key `seekbar_style`). The
+  is *Wavy* (default; waves while playing), *Flat* (a straight line, nothing animated) or *Waveform* (the song's loudness
+  as bars, its bass as their solid core, not animated; flat until the song was analysed); key `seekbar_style`. The
   secondary buttons beside shuffle/repeat (Favorite, Sound effects, Audio output, Sleep timer) each have a switch and
   move up / down buttons; the shown subset in order is stored as a comma list (`np_actions`, e.g. `favorite,sleep`;
   unknown keys ignored, missing = all four in the old order, empty = none). Both keys are KMP only, per device, not in
@@ -151,7 +152,9 @@ The one bold element. Everything around it stays quiet.
 
 1. **Play button** — the morphing cookie (§3), 56–88 dp.
 2. **Seek bar** — `LinearWavyProgressIndicator` track with a draggable thumb;
-   elapsed/remaining in tabular figures (h:mm:ss when ≥ 1 h).
+   elapsed/remaining in tabular figures (h:mm:ss when ≥ 1 h). Moments of the song
+   are marked along its upper edge (`MomentMarks`: arrowhead in `primary` = drop, only its outline = *Drop?*, dot in `onSurfaceVariant` = any other)
+   and the next one is named between the two times; neither adds height (UI-49).
 3. **Now Playing background** — flat `surfaceContainerLow` tinted 12% toward the
    cover's dominant colour. One colour, no blur. The "Blurred backgrounds"
    setting keeps parity: API 31+ only, blur of the sleeve at 40% behind a flat

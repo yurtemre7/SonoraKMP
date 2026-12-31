@@ -4,14 +4,25 @@ import de.yurtemre.sonora.shared.audio.loudness.LoudnessStore
 import de.yurtemre.sonora.shared.model.AnalysisInfo
 import de.yurtemre.sonora.shared.model.R128Info
 import de.yurtemre.sonora.shared.model.Song
+import de.yurtemre.sonora.shared.model.SongMoment
+import de.yurtemre.sonora.shared.model.SongShape
 
 /**
  * [LoudnessStore] over `songs.r128_*` and `songs.bpm / bpm_confidence / energy / analysis_state`; writes are guarded by
- * path, size and mtime (see [SongDao.writeR128Result], [SongDao.writeAnalysisResult]).
+ * path, size and mtime; shapes go to `song_shapes` (see [SongDao.writeR128Result], [SongDao.writeAnalysisResult]).
  */
-class DaoLoudnessStore(private val dao: SongDao) : LoudnessStore {
+class DaoLoudnessStore(private val dao: SongDao, private val shapes: SongShapeDao) : LoudnessStore {
     override suspend fun pending(limit: Int): List<Song> = dao.getPendingScan(limit).map { it.toModel() }
 
     override suspend fun write(song: Song, loudness: R128Info?, analysis: AnalysisInfo?): Boolean =
         dao.writeScanResult(song.toEntity(), loudness, analysis)
+
+    override suspend fun withoutShape(songs: List<Song>): Set<Long> {
+        val known = shapes.known(songs.map { it.filePath }).toSet()
+        return songs.filter { it.filePath !in known }.mapTo(HashSet()) { it.id }
+    }
+
+    override suspend fun writeShape(song: Song, shape: SongShape) = shapes.upsert(
+        SongShapeEntity(song.filePath, R128Info.fileSig(song.fileSize, song.lastModifiedMs), SongMoment.encode(shape.moments), shape.lengthMs, shape.bands),
+    )
 }

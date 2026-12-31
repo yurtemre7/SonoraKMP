@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="moment_drop">Drop</string>
+    <string name="moment_break">Ara</string>
+    <string name="moment_rise">Yükseliş</string>
+    <string name="moment_part">Yeni bölüm</string>
+    <string name="moments_title">Öne çıkan anlar</string>
+    <string name="moments_open">Tüm anları göster</string>
+    <string name="moments_play_from">Buradan çal</string>
+    <!-- What happens and when, such as "Drop 6:45". -->
+    <string name="moment_label">%1$s %2$s</string>
+    <string name="moment_maybe">Drop mu?</string>
+    <string name="moments_hint">Ses bu telefonda analiz edilerek bulundu. Oradan çalmak için birine dokun. Bayrak neyin drop olduğunu gösterir: düzeltmek için ona dokun.</string>
+    <string name="moments_hint_no_drop">Belirgin bir drop bulunamadı. Drop\'a kadar çal ve burada işaretle.</string>
+    <string name="moments_hint_not_analysed">Bu şarkı henüz analiz edilmedi. Drop\'larını şimdiden işaretleyebilirsin: birine kadar çal ve düğmeye dokun.</string>
+    <string name="moments_ask">Drop bu mu?</string>
+    <string name="moments_yes">Evet</string>
+    <string name="moments_no">Hayır</string>
+    <string name="moments_mark_here">%1$s konumunu drop olarak işaretle</string>
+    <string name="moments_flag">%1$s konumunda drop</string>
+</resources>

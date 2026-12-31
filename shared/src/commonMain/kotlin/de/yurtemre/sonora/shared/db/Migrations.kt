@@ -151,6 +151,17 @@ val MIGRATION_14_15: Migration = object : Migration(14, 15) {
     }
 }
 
+/** v16 adds `song_shapes` (level over time and moments, filled by the analysis) and `drop_marks` (what the user said about them, D-167). */
+val MIGRATION_15_16: Migration = object : Migration(15, 16) {
+    override fun migrate(connection: SQLiteConnection) {
+        connection.execSQL(
+            "CREATE TABLE IF NOT EXISTS `song_shapes` (`file_path` TEXT NOT NULL, `file_sig` TEXT, `moments` TEXT NOT NULL, " +
+                "`length_ms` INTEGER NOT NULL, `bands` BLOB, PRIMARY KEY(`file_path`))",
+        )
+        connection.execSQL("CREATE TABLE IF NOT EXISTS `drop_marks` (`file_path` TEXT NOT NULL, `marks` TEXT NOT NULL, PRIMARY KEY(`file_path`))")
+    }
+}
+
 /** Every schema step since v1; playlists, favourites and stats are never dropped (D-68). */
 val SONORA_MIGRATIONS: Array<Migration> =
-    arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15)
+    arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16)

@@ -6,6 +6,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Upsert
+import de.yurtemre.sonora.shared.model.DropMarks
 import de.yurtemre.sonora.shared.library.cue.CueVirtualSongs
 import de.yurtemre.sonora.shared.model.AnalysisInfo
 import de.yurtemre.sonora.shared.model.R128Info
@@ -53,24 +54,27 @@ interface SongDao {
 
     /**
      * Songs the background scan still has to decode (one pass computes whatever is missing): ReplayGain already looked
-     * at the file (rg_scanned) and either the tempo / energy analysis never ran, or the file is untagged and its
-     * loudness was never measured. Failed rows (state 2) stay out until the file changes; a changed file is rebuilt by
+     * at the file (rg_scanned) and either the tempo / energy analysis never ran, or it ran before shapes were stored
+     * (D-167), or the file is untagged and its loudness was never measured. Failed rows (state 2) stay out until the file changes; a changed file is rebuilt by
      * the sync without these values. Short files first: one too long for a single run must not hold up all the others.
      */
     @Query(
         "SELECT * FROM songs WHERE rg_scanned = 1 AND (analysis_state = 0 OR " +
+            "(analysis_state = 1 AND NOT EXISTS (SELECT 1 FROM song_shapes WHERE song_shapes.file_path = songs.file_path)) OR " +
             "(r128_state = 0 AND rg_track_gain IS NULL AND rg_album_gain IS NULL)) ORDER BY duration_ms, id LIMIT :limit",
     )
     suspend fun getPendingScan(limit: Int): List<SongEntity>
 
     @Query(
         "SELECT COUNT(*) FROM songs WHERE rg_scanned = 1 AND (analysis_state = 0 OR " +
+            "(analysis_state = 1 AND NOT EXISTS (SELECT 1 FROM song_shapes WHERE song_shapes.file_path = songs.file_path)) OR " +
             "(r128_state = 0 AND rg_track_gain IS NULL AND rg_album_gain IS NULL))",
     )
     suspend fun countPendingScan(): Int
 
     @Query(
         "SELECT COUNT(*) FROM songs WHERE rg_scanned = 1 AND (analysis_state = 0 OR " +
+            "(analysis_state = 1 AND NOT EXISTS (SELECT 1 FROM song_shapes WHERE song_shapes.file_path = songs.file_path)) OR " +
             "(r128_state = 0 AND rg_track_gain IS NULL AND rg_album_gain IS NULL))",
     )
     fun observePendingScanCount(): Flow<Int>
@@ -491,6 +495,15 @@ interface SongEffectsDao {
 }
 
 @Dao
+interface SongShapeDao {
+    @Query("SELECT * FROM song_shapes WHERE file_path = :path") fun observe(path: String): Flow<SongShapeEntity?>
+    @Query("SELECT file_path FROM song_shapes WHERE file_path IN (:paths)") suspend fun known(paths: List<String>): List<String>
+    @Upsert suspend fun upsert(item: SongShapeEntity)
+    @Query("DELETE FROM song_shapes WHERE file_path NOT IN (SELECT file_path FROM songs)") suspend fun deleteOrphans()
+    @Query("DELETE FROM song_shapes") suspend fun clearAll()
+}
+
+@Dao
 interface PodcastChoiceDao {
     @Query("SELECT * FROM podcast_choices") fun observeAll(): Flow<List<PodcastChoiceEntity>>
     @Query("SELECT * FROM podcast_choices") suspend fun getAll(): List<PodcastChoiceEntity>
@@ -499,6 +512,23 @@ interface PodcastChoiceDao {
     @Upsert suspend fun upsertAll(items: List<PodcastChoiceEntity>)
     @Query("DELETE FROM podcast_choices WHERE file_path = :path") suspend fun delete(path: String)
     @Query("DELETE FROM podcast_choices") suspend fun clearAll()
+}
+
+@Dao
+interface DropMarksDao {
+    @Query("SELECT * FROM drop_marks WHERE file_path = :path") fun observe(path: String): Flow<DropMarksEntity?>
+    @Query("SELECT * FROM drop_marks") suspend fun getAll(): List<DropMarksEntity>
+    @Query("SELECT * FROM drop_marks WHERE file_path = :path") suspend fun get(path: String): DropMarksEntity?
+    @Upsert suspend fun upsert(item: DropMarksEntity)
+    @Upsert suspend fun upsertAll(items: List<DropMarksEntity>)
+    @Query("DELETE FROM drop_marks WHERE file_path = :path") suspend fun delete(path: String)
+    @Query("DELETE FROM drop_marks") suspend fun clearAll()
+
+    @Transaction
+    suspend fun change(path: String, change: (DropMarks) -> DropMarks) {
+        val now = get(path)?.let { DropMarks.decode(it.marks) } ?: DropMarks()
+        upsert(DropMarksEntity(path, change(now).encode()))
+    }
 }
 
 @Dao
@@ -728,6 +758,8 @@ interface RelinkDao {
         repointSongCues(oldPath, newPath)
         repointLinerNotes(oldPath, newPath)
         repointPodcastChoice(oldPath, newPath)
+        repointShape(oldPath, newPath)
+        repointDropMarks(oldPath, newPath)
         repointArtwork(oldPath, newPath)
         deleteSongRowAt(newPath, oldPath)
         repointSong(oldPath, newPath)
@@ -757,6 +789,12 @@ interface RelinkDao {
     /** What was chosen for a file that is gone from [newPath] makes way for the moved one's. */
     @Query("UPDATE OR REPLACE podcast_choices SET file_path = :newPath WHERE file_path = :oldPath")
     suspend fun repointPodcastChoice(oldPath: String, newPath: String)
+
+    @Query("UPDATE OR REPLACE drop_marks SET file_path = :newPath WHERE file_path = :oldPath")
+    suspend fun repointDropMarks(oldPath: String, newPath: String)
+
+    @Query("UPDATE OR REPLACE song_shapes SET file_path = :newPath WHERE file_path = :oldPath")
+    suspend fun repointShape(oldPath: String, newPath: String)
 
     @Query("UPDATE favorite_songs SET file_path = :newPath WHERE file_path = :oldPath")
     suspend fun repointFavorites(oldPath: String, newPath: String)

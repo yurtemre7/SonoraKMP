@@ -310,6 +310,7 @@ class LibraryRepositoryImpl(
                         before = relink.songPaths().associate { it.id to it.filePath }
                         stale.chunked(DB_CHUNK).forEach { songDao.deleteByIds(it) }
                         if (changed.isNotEmpty()) songDao.upsertAll(changed)
+                        if (stale.isNotEmpty() || changed.isNotEmpty()) db.songShapeDao().deleteOrphans()
                         result.artistImages?.let { m -> replaceArtistImages(m) }
                         if (stale.isNotEmpty() || changed.isNotEmpty()) relink.relinkAll(before) // D-49, D-136
                     }
@@ -671,7 +672,7 @@ class LibraryRepositoryImpl(
     }
 
     override suspend fun clearAll() {
-        songDao.clearAll(); db.artistImageDao().clearAll(); db.cueTrackDao().clearAll()
+        songDao.clearAll(); db.artistImageDao().clearAll(); db.cueTrackDao().clearAll(); db.songShapeDao().clearAll()
         showChangesNow()
     }
 

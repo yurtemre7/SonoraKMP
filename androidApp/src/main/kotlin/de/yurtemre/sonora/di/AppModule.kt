@@ -111,7 +111,7 @@ val appModule = module {
             backup = get(), settings = get(), scope = get(),
             wipeAll = {
                 AppWiper(
-                    androidContext(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(),
+                    androidContext(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(),
                 ).wipe()
             },
         )

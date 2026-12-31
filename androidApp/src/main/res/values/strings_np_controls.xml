@@ -4,6 +4,8 @@
     <string name="np_ctrl_seekbar_title">Seek bar</string>
     <string name="np_ctrl_seekbar_wavy">Wavy</string>
     <string name="np_ctrl_seekbar_flat">Flat</string>
+    <string name="np_ctrl_seekbar_waveform">Waveform</string>
+    <string name="np_ctrl_seekbar_waveform_desc">Shows how loud the song is over time, with the bass as the solid core. Flat until the song has been analysed.</string>
     <string name="np_ctrl_seekbar_wavy_desc">The bar waves while a song plays.</string>
     <string name="np_ctrl_seekbar_flat_desc">A straight bar that never animates.</string>
     <string name="np_ctrl_actions_title">Action buttons</string>

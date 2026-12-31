@@ -4,6 +4,8 @@
     <string name="np_ctrl_seekbar_title">Arama çubuğu</string>
     <string name="np_ctrl_seekbar_wavy">Dalgalı</string>
     <string name="np_ctrl_seekbar_flat">Düz</string>
+    <string name="np_ctrl_seekbar_waveform">Ses dalgası</string>
+    <string name="np_ctrl_seekbar_waveform_desc">Şarkının ses düzeyini zaman içinde gösterir, koyu kısım bastır. Şarkı analiz edilene kadar düz kalır.</string>
     <string name="np_ctrl_seekbar_wavy_desc">Şarkı çalarken çubuk dalgalanır.</string>
     <string name="np_ctrl_seekbar_flat_desc">Hiç hareket etmeyen düz bir çubuk.</string>
     <string name="np_ctrl_actions_title">Eylem düğmeleri</string>

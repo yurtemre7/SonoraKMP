@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.rounded.DirectionsCar
+import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material3.HorizontalDivider
@@ -33,8 +34,8 @@ import de.yurtemre.sonora.ui.screens.jam.JamMenuItems
 import de.yurtemre.sonora.ui.screens.jam.JamPlayerUi
 
 /**
- * Now Playing's single "More options" menu: Song info, Driving mode and A-B loop (each only when a song is
- * playing; A-B loop also only when seeking is allowed), a divider, then the Jam group. The button uses
+ * Now Playing's single "More options" menu: Song info, Driving mode, A-B loop and Moments (each only when a song is
+ * playing; the last two also only when seeking is allowed, Moments not for a podcast), a divider, then the Jam group. The button uses
  * LocalContentColor (readable on cover-led styles); the popup itself uses the real app theme.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -45,6 +46,7 @@ fun NowPlayingMenu(
     onSongInfo: () -> Unit,
     onDrivingMode: () -> Unit,
     onAbLoop: () -> Unit,
+    onMoments: (() -> Unit)?,
     onJamStart: () -> Unit,
     onJamJoin: () -> Unit,
     onJamOpen: () -> Unit,
@@ -67,6 +69,7 @@ fun NowPlayingMenu(
                     AppMenuItem(Icons.Outlined.Info, stringResource(R.string.song_info), { open = false; onSongInfo() })
                     AppMenuItem(Icons.Rounded.DirectionsCar, stringResource(R.string.driving_mode_open), { open = false; onDrivingMode() })
                     if (ui.showSeek) AppMenuItem(Icons.Rounded.Repeat, stringResource(R.string.ab_loop_open), { open = false; onAbLoop() })
+                    if (ui.showSeek && onMoments != null) AppMenuItem(Icons.Rounded.Flag, stringResource(R.string.moments_title), { open = false; onMoments() })
                     HorizontalDivider(Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.outlineVariant)
                 }
                 JamMenuItems(ui, onItemClick = { open = false }, onStart = onJamStart, onJoin = onJamJoin, onOpen = onJamOpen, onLeave = onJamLeave)
