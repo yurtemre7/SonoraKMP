@@ -105,7 +105,27 @@ jobs:
           fi
           echo "args=$args" >> "$GITHUB_OUTPUT"
 
+      # The action downloads git-cliff on every run without trying again, and GitHub sometimes refuses (HTTP 429).
       - name: Generate release notes
+        id: cliff
+        continue-on-error: true
+        uses: orhun/git-cliff-action@v4
+        with:
+          config: cliff.toml
+          args: ${{ steps.cliff_args.outputs.args }}
+        env:
+          OUTPUT: dist/RELEASE_NOTES.md
+          GITHUB_REPO: ${{ github.repository }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Wait before the second try
+        if: steps.cliff.outcome == 'failure'
+        run: |
+          rm -rf "$RUNNER_TEMP/git-cliff" # a half-finished download would count as done
+          sleep 60
+
+      - name: Generate release notes (second try)
+        if: steps.cliff.outcome == 'failure'
         uses: orhun/git-cliff-action@v4
         with:
           config: cliff.toml
