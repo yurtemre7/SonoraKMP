@@ -10,10 +10,8 @@ import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.NotificationsActive
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,6 +39,8 @@ import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.shared.queue.isEmpty
 import de.yurtemre.sonora.shared.repo.api.LibraryRepository
 import de.yurtemre.sonora.shared.repo.api.PlaylistRepository
+import de.yurtemre.sonora.ui.components.DialogAction
+import de.yurtemre.sonora.ui.components.SonoraDialog
 import de.yurtemre.sonora.ui.components.jsonSaver
 import de.yurtemre.sonora.ui.screens.settings.SettingsNote
 import de.yurtemre.sonora.ui.screens.settings.SettingsRow
@@ -212,24 +212,22 @@ fun SettingsAlarmRoute(onBack: () -> Unit) {
 
     rationale?.let { which ->
         val notifications = which == Rationale.Notifications
-        AlertDialog(
+        SonoraDialog(
             onDismissRequest = { rationale = null },
             title = { Text(stringResource(if (notifications) R.string.alarm_perm_notifications_title else R.string.alarm_perm_fullscreen_title)) },
             text = { Text(stringResource(if (notifications) R.string.alarm_perm_notifications_body else R.string.alarm_perm_fullscreen_body)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    rationale = null
-                    if (notifications) {
-                        notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                    } else {
-                        try {
-                            context.startActivity(AlarmPermissions.fullScreenSettingsIntent(context))
-                        } catch (_: ActivityNotFoundException) {
-                        }
+            confirm = DialogAction(stringResource(R.string.alarm_perm_allow)) {
+                rationale = null
+                if (notifications) {
+                    notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                } else {
+                    try {
+                        context.startActivity(AlarmPermissions.fullScreenSettingsIntent(context))
+                    } catch (_: ActivityNotFoundException) {
                     }
-                }) { Text(stringResource(R.string.alarm_perm_allow)) }
+                }
             },
-            dismissButton = { TextButton(onClick = { rationale = null }) { Text(stringResource(R.string.alarm_perm_not_now)) } },
+            dismiss = DialogAction(stringResource(R.string.alarm_perm_not_now)) { rationale = null },
         )
     }
 }

@@ -16,7 +16,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -50,6 +49,8 @@ import de.yurtemre.sonora.shared.library.RuleOp
 import de.yurtemre.sonora.shared.library.SmartPlaylist
 import de.yurtemre.sonora.shared.library.SmartRule
 import de.yurtemre.sonora.shared.library.SmartRules
+import de.yurtemre.sonora.ui.components.ActionButtons
+import de.yurtemre.sonora.ui.components.DialogAction
 import de.yurtemre.sonora.ui.components.jsonSaver
 import de.yurtemre.sonora.ui.sheets.EditorBottomSheet
 
@@ -137,17 +138,14 @@ fun SmartPlaylistEditorSheet(initial: SmartPlaylist?, onDismiss: () -> Unit, onS
                     color = MaterialTheme.colorScheme.error,
                 )
             }
-            Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = { leave(onDismiss) }) { Text(stringResource(R.string.cancel)) }
-                Spacer(Modifier.padding(horizontal = 4.dp))
-                Button(
-                    enabled = canSave,
-                    onClick = {
-                        onSave(SmartPlaylist(initial?.id.orEmpty(), name.trim(), matchAll, rules, initial?.createdAtMs ?: 0L))
-                        onDismiss()
-                    },
-                ) { Text(stringResource(R.string.sheets_dialog_save)) }
-            }
+            ActionButtons(
+                confirm = DialogAction(stringResource(R.string.sheets_dialog_save), enabled = canSave) {
+                    onSave(SmartPlaylist(initial?.id.orEmpty(), name.trim(), matchAll, rules, initial?.createdAtMs ?: 0L))
+                    onDismiss()
+                },
+                dismiss = DialogAction(stringResource(R.string.cancel)) { leave(onDismiss) },
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            )
             Spacer(Modifier.navigationBarsPadding().height(16.dp))
         }
     }

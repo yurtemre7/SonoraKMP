@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -31,6 +30,8 @@ import de.yurtemre.sonora.R
 import de.yurtemre.sonora.devicesync.DeviceSyncState
 import de.yurtemre.sonora.shared.devicesync.MixtapeLimits
 import de.yurtemre.sonora.shared.devicesync.MixtapeSleeve
+import de.yurtemre.sonora.ui.components.DialogAction
+import de.yurtemre.sonora.ui.components.SonoraDialog
 import de.yurtemre.sonora.ui.screens.settings.SettingsNote
 import de.yurtemre.sonora.ui.screens.settings.SettingsRow
 import de.yurtemre.sonora.ui.screens.settings.SettingsScaffold
@@ -148,7 +149,7 @@ fun MixtapeSleeveDialog(defaultTitle: String, onConfirm: (MixtapeSleeve) -> Unit
     var from by rememberSaveable { mutableStateOf("") }
     fun clean(s: String, max: Int, newlines: Boolean = false) =
         s.filter { it.code >= 0x20 && it.code != 0x7F || (newlines && it == '\n') }.take(max)
-    AlertDialog(
+    SonoraDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.mixtape_dialog_title)) },
         text = {
@@ -168,11 +169,9 @@ fun MixtapeSleeveDialog(defaultTitle: String, onConfirm: (MixtapeSleeve) -> Unit
                 )
             }
         },
-        confirmButton = {
-            TextButton(onClick = { onConfirm(MixtapeSleeve(title.trim(), note.trim(), from.trim())) }) {
-                Text(stringResource(R.string.mixtape_dialog_send))
-            }
+        confirm = DialogAction(stringResource(R.string.mixtape_dialog_send)) {
+            onConfirm(MixtapeSleeve(title.trim(), note.trim(), from.trim()))
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        dismiss = DialogAction(stringResource(R.string.cancel), onClick = onDismiss),
     )
 }

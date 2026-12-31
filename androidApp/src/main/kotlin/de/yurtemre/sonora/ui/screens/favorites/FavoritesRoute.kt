@@ -1,5 +1,6 @@
 package de.yurtemre.sonora.ui.screens.favorites
 
+import de.yurtemre.sonora.ui.components.SonoraSheet
 import de.yurtemre.sonora.ui.components.displayArtist
 import de.yurtemre.sonora.jam.ranNow
 import de.yurtemre.sonora.ui.navigation.artistKeyOf
@@ -44,7 +45,6 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
@@ -395,7 +395,7 @@ private fun ArtistStrip(artists: List<ArtistGroup>, onOpen: (ArtistGroup) -> Uni
 @Composable
 private fun FavSortSheet(sort: FavSort, ascending: Boolean, onChange: (FavSort, Boolean) -> Unit, onDismiss: () -> Unit) {
     val haptic = LocalHapticFeedback.current
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    SonoraSheet(onDismissRequest = onDismiss) {
         Text(
             stringResource(R.string.fav_sort_title),
             style = MaterialTheme.typography.titleLarge,

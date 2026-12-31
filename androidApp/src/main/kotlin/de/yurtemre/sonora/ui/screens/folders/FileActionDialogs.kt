@@ -1,11 +1,9 @@
 package de.yurtemre.sonora.ui.screens.folders
 
 import android.content.res.Resources
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -22,6 +20,8 @@ import de.yurtemre.sonora.shared.fileops.Refusal
 import de.yurtemre.sonora.shared.fileops.RenameProblem
 import de.yurtemre.sonora.shared.fileops.RenameResult
 import de.yurtemre.sonora.shared.model.Song
+import de.yurtemre.sonora.ui.components.DialogAction
+import de.yurtemre.sonora.ui.components.SonoraDialog
 
 /** Rename dialog: edits the name without its extension, which stays as it is. Confirm is off for unusable names. */
 @Composable
@@ -31,7 +31,7 @@ fun RenameFileDialog(song: Song, onDismiss: () -> Unit, onConfirm: (String) -> U
     var value by remember(song.filePath) { mutableStateOf(TextFieldValue(base, TextRange(0, base.length))) }
     val check = FileNaming.check(value.text)
     val unchanged = value.text.trim() == base
-    AlertDialog(
+    SonoraDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.fileops_rename_title)) },
         text = {
@@ -50,12 +50,10 @@ fun RenameFileDialog(song: Song, onDismiss: () -> Unit, onConfirm: (String) -> U
                 },
             )
         },
-        confirmButton = {
-            TextButton(onClick = { onConfirm(value.text.trim()) }, enabled = check == FileNaming.NameCheck.Ok && !unchanged) {
-                Text(stringResource(R.string.fileops_rename_confirm))
-            }
+        confirm = DialogAction(stringResource(R.string.fileops_rename_confirm), enabled = check == FileNaming.NameCheck.Ok && !unchanged) {
+            onConfirm(value.text.trim())
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        dismiss = DialogAction(stringResource(R.string.cancel), onClick = onDismiss),
     )
 }
 
@@ -63,16 +61,12 @@ fun RenameFileDialog(song: Song, onDismiss: () -> Unit, onConfirm: (String) -> U
 @Composable
 fun DeleteFilesDialog(songs: List<Song>, onDismiss: () -> Unit, onConfirm: () -> Unit) {
     val what = if (songs.size == 1) FileNaming.fileName(songs.first().filePath) else pluralStringResource(R.plurals.song_count, songs.size, songs.size)
-    AlertDialog(
+    SonoraDialog(
         onDismissRequest = onDismiss,
         title = { Text(pluralStringResource(R.plurals.fileops_delete_title, songs.size, songs.size)) },
         text = { Text(stringResource(R.string.fileops_delete_body, what)) },
-        confirmButton = {
-            TextButton(onClick = onConfirm) {
-                Text(stringResource(R.string.fileops_delete_confirm), color = MaterialTheme.colorScheme.error)
-            }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        confirm = DialogAction(stringResource(R.string.fileops_delete_confirm), destructive = true, onClick = onConfirm),
+        dismiss = DialogAction(stringResource(R.string.cancel), onClick = onDismiss),
     )
 }
 

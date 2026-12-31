@@ -7,13 +7,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.RestoreFromTrash
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -36,8 +34,10 @@ import de.yurtemre.sonora.shared.fileops.RestoreResult
 import de.yurtemre.sonora.shared.fileops.TrashEntry
 import de.yurtemre.sonora.shared.fileops.TrashPolicy
 import de.yurtemre.sonora.shared.queue.isEmpty
+import de.yurtemre.sonora.ui.components.DialogAction
 import de.yurtemre.sonora.ui.components.EmptyState
 import de.yurtemre.sonora.ui.components.ScreenExplainer
+import de.yurtemre.sonora.ui.components.SonoraDialog
 import de.yurtemre.sonora.ui.screens.settings.SettingsRow
 import de.yurtemre.sonora.ui.screens.settings.SettingsScaffold
 import de.yurtemre.sonora.ui.screens.settings.settingsGroup
@@ -90,31 +90,27 @@ fun SettingsTrashRoute(onBack: () -> Unit) {
     LaunchedEffect(Unit) { entries = files.trashed() }
     StorageAccessRationale(access)
     confirmDelete?.let { entry ->
-        AlertDialog(
+        SonoraDialog(
             onDismissRequest = { confirmDelete = null },
             title = { Text(stringResource(R.string.fileops_trash_delete_now_title)) },
             text = { Text(stringResource(R.string.fileops_trash_delete_now_body, entry.title)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmDelete = null
-                    scope.launch { files.deleteForever(entry); entries = files.trashed() }
-                }) { Text(stringResource(R.string.fileops_trash_delete_now), color = MaterialTheme.colorScheme.error) }
+            confirm = DialogAction(stringResource(R.string.fileops_trash_delete_now), destructive = true) {
+                confirmDelete = null
+                scope.launch { files.deleteForever(entry); entries = files.trashed() }
             },
-            dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text(stringResource(R.string.cancel)) } },
+            dismiss = DialogAction(stringResource(R.string.cancel)) { confirmDelete = null },
         )
     }
     if (confirmAll) {
-        AlertDialog(
+        SonoraDialog(
             onDismissRequest = { confirmAll = false },
             title = { Text(stringResource(R.string.fileops_trash_delete_now_title)) },
             text = { Text(stringResource(R.string.fileops_trash_delete_all_body)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmAll = false
-                    scope.launch { files.emptyTrash(); entries = files.trashed() }
-                }) { Text(stringResource(R.string.fileops_trash_delete_all), color = MaterialTheme.colorScheme.error) }
+            confirm = DialogAction(stringResource(R.string.fileops_trash_delete_all), destructive = true) {
+                confirmAll = false
+                scope.launch { files.emptyTrash(); entries = files.trashed() }
             },
-            dismissButton = { TextButton(onClick = { confirmAll = false }) { Text(stringResource(R.string.cancel)) } },
+            dismiss = DialogAction(stringResource(R.string.cancel)) { confirmAll = false },
         )
     }
 

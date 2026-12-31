@@ -3,9 +3,7 @@ package de.yurtemre.sonora.permissions
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
@@ -19,6 +17,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import de.yurtemre.sonora.R
+import de.yurtemre.sonora.ui.components.DialogAction
+import de.yurtemre.sonora.ui.components.SonoraDialog
 
 /**
  * State of the write access the file actions need. [request] shows the in-app rationale first; "Continue" jumps to the
@@ -79,22 +79,18 @@ fun StorageAccessRationale(
 ) {
     if (!state.rationaleVisible) return
     val context = LocalContext.current
-    AlertDialog(
+    SonoraDialog(
         onDismissRequest = { state.rationaleVisible = false; onDeclined() },
         title = { Text(stringResource(title)) },
         text = { Text(stringResource(body)) },
-        confirmButton = {
-            TextButton(onClick = {
-                state.rationaleVisible = false
-                if (StorageAccess.needsSettingsPage) {
-                    state.waitingForSettings = StorageAccess.openAllFilesSettings(context)
-                } else {
-                    state.launchLegacy()
-                }
-            }) { Text(stringResource(R.string.storage_access_continue)) }
+        confirm = DialogAction(stringResource(R.string.storage_access_continue)) {
+            state.rationaleVisible = false
+            if (StorageAccess.needsSettingsPage) {
+                state.waitingForSettings = StorageAccess.openAllFilesSettings(context)
+            } else {
+                state.launchLegacy()
+            }
         },
-        dismissButton = {
-            TextButton(onClick = { state.rationaleVisible = false; onDeclined() }) { Text(stringResource(R.string.storage_access_not_now)) }
-        },
+        dismiss = DialogAction(stringResource(R.string.storage_access_not_now)) { state.rationaleVisible = false; onDeclined() },
     )
 }

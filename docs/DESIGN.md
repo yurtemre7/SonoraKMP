@@ -196,6 +196,28 @@ The one bold element. Everything around it stays quiet.
     state tint because the system sheet owns the state. It opens the system output
     picker (Android 14+) or the volume panel (Android 10 to 13) and is hidden on older
     versions where neither exists.
+9c. **Dialogs and the buttons that end them.** Every dialog is a `SonoraDialog` (`ConfirmDialog` and `TextInputDialog` are
+    built on it), never a bare `AlertDialog` (`SonoraDialogTest` checks). The caller names the role of a button and the
+    role decides its look and place. Editor sheets end in the same row (`ActionButtons`).
+
+    | Role | Look | Place |
+    |---|---|---|
+    | `confirm`: what the dialog is for | filled; error colour when it deletes, overwrites or ends something | end |
+    | `dismiss`: leave without doing it | plain text | before `confirm` |
+    | `other`: a real second choice, only where there is one | outlined; error-coloured label when it deletes something | start, apart from the pair |
+
+    When the labels do not fit on one line (long translations, large text), all of them become full width, one below the
+    other: `confirm`, `other`, `dismiss`. A dialog that only shows something, or closes when a row is picked, has
+    `dismiss` alone. The label of `confirm` says what happens ("Delete", "Move"), not "OK".
+9d. **Sheets.** Every sheet is a `SonoraSheet`, never a bare `ModalBottomSheet`. The window it opens in decides its form:
+
+    | Window | Sheets (menus, editors, pickers) | Dialogs (questions, one field) |
+    |---|---|---|
+    | Phone, also sideways; a folded foldable; a narrow desktop window | bottom sheet | dialog |
+    | From 600 dp wide and 480 dp high: tablet, unfolded foldable, desktop window | centred dialog, at most 560 dp wide | dialog |
+
+    The form stays until it closes, so folding the device or resizing the window keeps what was typed. A tap beside the
+    dialog and Back leave it like a swipe down leaves the sheet, with the same question when something is unsaved.
 10. **Listening diary** (Stats → Overview → Listening diary) — a year heat grid
     of 12 dp cells with 3 dp gaps, GitHub-style, one column per week (week start
     follows the locale). Level 0 is `surfaceContainerHighest`; levels 1 to 4 blend

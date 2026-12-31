@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -43,6 +42,8 @@ import de.yurtemre.sonora.platform.TagFileAccess
 import de.yurtemre.sonora.shared.library.TagEdit
 import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.shared.repo.api.LibraryRepository
+import de.yurtemre.sonora.ui.components.ActionButtons
+import de.yurtemre.sonora.ui.components.DialogAction
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -225,12 +226,14 @@ fun TagEditorSheet(song: Song, onDismiss: () -> Unit, onSaved: () -> Unit) {
                     Text(grantLabel(grant))
                 }
             }
-            Row(Modifier.fillMaxWidth().padding(bottom = 16.dp).navigationBarsPadding(), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = { leave(onDismiss) }, enabled = !saving) { Text(stringResource(R.string.tag_edit_cancel)) }
-                Button(onClick = ::save, enabled = enabled, modifier = Modifier.testTag("tag_editor_save")) {
-                    Text(stringResource(if (saving) R.string.tag_edit_saving else R.string.tag_edit_save))
-                }
-            }
+            ActionButtons(
+                confirm = DialogAction(
+                    stringResource(if (saving) R.string.tag_edit_saving else R.string.tag_edit_save),
+                    enabled = enabled, modifier = Modifier.testTag("tag_editor_save"), onClick = ::save,
+                ),
+                dismiss = DialogAction(stringResource(R.string.tag_edit_cancel), enabled = !saving) { leave(onDismiss) },
+                modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp).navigationBarsPadding(),
+            )
         }
     }
 }

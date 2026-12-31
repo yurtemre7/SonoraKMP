@@ -20,8 +20,6 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -54,6 +52,8 @@ import de.yurtemre.sonora.platform.UrlOpener
 import de.yurtemre.sonora.shared.model.AppSettings
 import de.yurtemre.sonora.shared.settings.SettingsRepository
 import de.yurtemre.sonora.ui.components.DevBadge
+import de.yurtemre.sonora.ui.components.DialogAction
+import de.yurtemre.sonora.ui.components.SonoraDialog
 import de.yurtemre.sonora.ui.navigation.Licenses
 import de.yurtemre.sonora.ui.screens.settings.SettingsRow
 import de.yurtemre.sonora.ui.screens.settings.SettingsScaffold
@@ -180,7 +180,7 @@ private fun AboutDialog(onDismiss: () -> Unit) {
     val contextRes = LocalResources.current
     val icon = remember { runCatching { context.packageManager.getApplicationIcon(context.packageName).toBitmap(192, 192).asImageBitmap() }.getOrNull() }
     val cs = MaterialTheme.colorScheme
-    AlertDialog(
+    SonoraDialog(
         onDismissRequest = onDismiss,
         icon = { if (icon != null) Image(icon, null, Modifier.size(80.dp)) },
         title = {
@@ -198,6 +198,6 @@ private fun AboutDialog(onDismiss: () -> Unit) {
                 Text(stringResource(R.string.settings_about_tech), style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
             }
         },
-        confirmButton = { Button(onClick = onDismiss) { Text(stringResource(R.string.settings_close)) } },
+        dismiss = DialogAction(stringResource(R.string.settings_close), onClick = onDismiss),
     )
 }

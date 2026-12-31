@@ -1,5 +1,6 @@
 package de.yurtemre.sonora.ui.screens.jam
 
+import de.yurtemre.sonora.ui.components.SonoraSheet
 import de.yurtemre.sonora.ui.components.displayArtist
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -22,7 +23,6 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -164,7 +164,7 @@ private fun JamAddSongSheet(onDismiss: () -> Unit, onPick: (Song) -> Unit) {
     // This phone's library through the Home search's matcher, off the main thread: most relevant first, then
     // library order.
     val shown = rememberPickerSearch(songs, query) { SearchMatcher.songs(it) }.orEmpty()
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    SonoraSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding()) {
             Text(
                 stringResource(R.string.jam_add_song),

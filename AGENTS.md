@@ -60,6 +60,7 @@ Note: `androidApp` fetches a pinned LGPL FFmpeg decoder AAR on first build (`gra
 
 ### UI, Themes & Navigation
 - Follow the flat "Sleeve" design system (`docs/DESIGN.md`): Bricolage Grotesque, sentence case, Material 3 Expressive components.
+- Dialogs are `SonoraDialog`, `ConfirmDialog` or `TextInputDialog`, never a bare `AlertDialog`; sheets are `SonoraSheet` (a dialog from 600 dp wide), never a bare `ModalBottomSheet`. Rules in docs/DESIGN.md §6 (9c, 9d).
 - Built-in themes include **Sleeve**, **Greenery**, Material You, album-art, and custom accents. In dark mode with **AMOLED** enabled, keep surfaces true black (`Color.Black`) including `surfaceVariant` and `surfaceTint` overrides.
 - Navigation 3 keys live in `androidApp/.../ui/navigation/NavKeys.kt` and routes in `SonoraAppShell.kt`.
 - Home has five styles the user picks from (`HomeStyle`: Cards, Shelf, Page, Day, Jukebox; docs/DESIGN.md §6b). All read the same `HomeUi`, and in every style **Shuffle all** and the way to the library stay on screen, also during playback (`HomeDock`).

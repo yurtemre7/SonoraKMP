@@ -3,7 +3,6 @@ package de.yurtemre.sonora.ui.sheets
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -15,6 +14,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import de.yurtemre.sonora.R
 import de.yurtemre.sonora.ui.components.ConfirmDialog
+import de.yurtemre.sonora.ui.components.SonoraSheet
 
 /**
  * A full-height bottom sheet with a form in it. While [dirty], every way out (swipe, tap outside, back, and whatever
@@ -52,7 +52,7 @@ internal fun EditorBottomSheet(
         }
     }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = confirmValueChange)
-    ModalBottomSheet(onDismissRequest = { leave { dismiss() } }, sheetState = sheetState) {
+    SonoraSheet(onDismissRequest = { leave { dismiss() } }, sheetState = sheetState) {
         // Ahead of the sheet's own predictive back, which would leave a refused sheet shrunk.
         BackHandler(enabled = dirty || busy) { leave { dismiss() } }
         content(leave)

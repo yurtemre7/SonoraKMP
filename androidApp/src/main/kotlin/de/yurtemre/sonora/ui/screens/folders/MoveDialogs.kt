@@ -17,7 +17,6 @@ import androidx.compose.material.icons.rounded.DriveFileMove
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.SelectAll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -25,7 +24,6 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,9 +44,11 @@ import de.yurtemre.sonora.shared.fileops.MoveProblem
 import de.yurtemre.sonora.shared.fileops.MoveResult
 import de.yurtemre.sonora.shared.library.FolderBrowser
 import de.yurtemre.sonora.shared.model.Song
+import de.yurtemre.sonora.ui.components.DialogAction
 import de.yurtemre.sonora.ui.components.SelectionAction
 import de.yurtemre.sonora.ui.components.SelectionBar
 import de.yurtemre.sonora.ui.components.SelectionState
+import de.yurtemre.sonora.ui.components.SonoraDialog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -90,7 +90,7 @@ fun MoveDestinationDialog(
     val current = shown?.path ?: opened
     val folders = shown?.folders
     val positions = rememberSaveableStateHolder() // one list position per folder, as in the browser
-    AlertDialog(
+    SonoraDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.fileops_move_title)) },
         text = {
@@ -117,30 +117,22 @@ fun MoveDestinationDialog(
                 }
             } }
         },
-        confirmButton = {
-            // Off while a tapped folder is still being read: "here" would be the one before it.
-            TextButton(onClick = { onChoose(current) }, enabled = shown?.path == FolderBrowser.normalize(opened)) {
-                Text(stringResource(R.string.fileops_move_here))
-            }
-        },
-        dismissButton = {
-            Row {
-                TextButton(onClick = onOther) { Text(stringResource(R.string.fileops_move_other)) }
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
-            }
-        },
+        // Off while a tapped folder is still being read: "here" would be the one before it.
+        confirm = DialogAction(stringResource(R.string.fileops_move_here), enabled = shown?.path == FolderBrowser.normalize(opened)) { onChoose(current) },
+        other = DialogAction(stringResource(R.string.fileops_move_other), onClick = onOther),
+        dismiss = DialogAction(stringResource(R.string.cancel), onClick = onDismiss),
     )
 }
 
 /** Move confirmation: the count and the destination. */
 @Composable
 fun ConfirmMoveDialog(count: Int, dest: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
-    AlertDialog(
+    SonoraDialog(
         onDismissRequest = onDismiss,
         title = { Text(pluralStringResource(R.plurals.fileops_move_confirm_title, count, count)) },
         text = { Text(stringResource(R.string.fileops_move_confirm_body, dest)) },
-        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.fileops_move_confirm)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        confirm = DialogAction(stringResource(R.string.fileops_move_confirm), onClick = onConfirm),
+        dismiss = DialogAction(stringResource(R.string.cancel), onClick = onDismiss),
     )
 }
 

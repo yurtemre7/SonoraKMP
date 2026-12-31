@@ -17,7 +17,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.SheetValue
@@ -29,7 +28,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -49,7 +47,10 @@ import de.yurtemre.sonora.permissions.TagAccessDialogs
 import de.yurtemre.sonora.permissions.rememberAskedUpFront
 import de.yurtemre.sonora.permissions.rememberTagAccessFixer
 import de.yurtemre.sonora.platform.TagFileAccess
+import de.yurtemre.sonora.ui.components.ActionButtons
 import de.yurtemre.sonora.ui.components.CheckRow
+import de.yurtemre.sonora.ui.components.DialogAction
+import de.yurtemre.sonora.ui.components.SonoraSheet
 import de.yurtemre.sonora.ui.sheets.SkippedSummary
 import de.yurtemre.sonora.ui.sheets.batchGrant
 import de.yurtemre.sonora.ui.sheets.fixFor
@@ -205,7 +206,7 @@ fun AlbumBatchApplySheet(targets: List<Pair<AlbumReview, AlbumGroup>>, onDismiss
     }
 
     val writing = state is BatchApplyState.Writing
-    ModalBottomSheet(
+    SonoraSheet(
         onDismissRequest = { if (!writing) { applier.dismiss(); onDismiss() } },
         sheetState = sheetState,
     ) {
@@ -239,27 +240,21 @@ fun AlbumBatchApplySheet(targets: List<Pair<AlbumReview, AlbumGroup>>, onDismiss
                     val needAccess = list.sumOf { it.needAccess }
                     if (denied) Text(stringResource(R.string.tag_edit_permission_denied), color = MaterialTheme.colorScheme.error)
                     if (grantError) Text(stringResource(R.string.batch_tag_grant_error), color = MaterialTheme.colorScheme.error)
-                    Row(
-                        Modifier.fillMaxWidth().padding(bottom = 16.dp).navigationBarsPadding(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-                    ) {
-                        TextButton(onClick = onDismiss) { Text(stringResource(R.string.tag_edit_cancel)) }
-                        val canWrite = (total > 0 || folders > 0) && !blocked
-                        val label = if (total == 0) stringResource(R.string.album_lookup_confirm_folder_only)
-                        else pluralStringResource(R.plurals.batch_tag_confirm, total, total)
-                        if (needAccess > 0) {
-                            // What is writable already can go now; the rest follows after the grant and a re-read.
-                            if (canWrite) {
-                                TextButton(onClick = ::confirm, modifier = Modifier.testTag("album_batch_apply_confirm")) { Text(label) }
-                            }
-                            val g = batchGrant(list.flatMap { it.loaded })
-                            Button(onClick = { g?.let { fixer.fixFor(it) } }, enabled = g != null, modifier = Modifier.testTag("album_batch_apply_access")) {
-                                Text(g?.grant?.let { grantLabel(it) } ?: stringResource(R.string.album_lookup_folder_allow))
-                            }
-                        } else {
-                            Button(onClick = ::confirm, enabled = canWrite, modifier = Modifier.testTag("album_batch_apply_confirm")) { Text(label) }
-                        }
-                    }
+                    val canWrite = (total > 0 || folders > 0) && !blocked
+                    val label = if (total == 0) stringResource(R.string.album_lookup_confirm_folder_only)
+                    else pluralStringResource(R.plurals.batch_tag_confirm, total, total)
+                    val write = DialogAction(label, enabled = canWrite, modifier = Modifier.testTag("album_batch_apply_confirm"), onClick = ::confirm)
+                    val g = batchGrant(list.flatMap { it.loaded })
+                    ActionButtons(
+                        confirm = if (needAccess > 0) DialogAction(
+                            g?.grant?.let { grantLabel(it) } ?: stringResource(R.string.album_lookup_folder_allow),
+                            enabled = g != null, modifier = Modifier.testTag("album_batch_apply_access"),
+                        ) { g?.let { fixer.fixFor(it) } } else write,
+                        // What is writable already can go now; the rest follows after the grant and a re-read.
+                        other = write.takeIf { needAccess > 0 && canWrite },
+                        dismiss = DialogAction(stringResource(R.string.tag_edit_cancel), onClick = onDismiss),
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp).navigationBarsPadding(),
+                    )
                 }
             }
         }

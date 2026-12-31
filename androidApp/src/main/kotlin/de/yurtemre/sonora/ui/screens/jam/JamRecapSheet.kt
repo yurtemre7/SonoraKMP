@@ -15,7 +15,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -35,6 +34,7 @@ import de.yurtemre.sonora.R
 import de.yurtemre.sonora.jam.JamController
 import de.yurtemre.sonora.shared.jam.JamRecap
 import de.yurtemre.sonora.shared.jam.JamRecapPerson
+import de.yurtemre.sonora.ui.components.SonoraSheet
 import java.text.DateFormat
 import java.util.Date
 import kotlinx.coroutines.CancellationException
@@ -100,7 +100,7 @@ internal sealed interface SaveResult {
 @Composable
 internal fun JamRecapSheet(recap: JamRecap, saved: SaveResult?, onSave: () -> Unit, onDismiss: () -> Unit) {
     val cs = MaterialTheme.colorScheme
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    SonoraSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         LazyColumn(
             Modifier.fillMaxWidth().navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(4.dp),

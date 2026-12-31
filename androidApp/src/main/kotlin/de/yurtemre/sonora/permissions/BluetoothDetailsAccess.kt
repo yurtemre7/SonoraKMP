@@ -3,9 +3,7 @@ package de.yurtemre.sonora.permissions
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -16,6 +14,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import de.yurtemre.sonora.R
 import de.yurtemre.sonora.playback.BluetoothOutputInfo
+import de.yurtemre.sonora.ui.components.DialogAction
+import de.yurtemre.sonora.ui.components.SonoraDialog
 
 /**
  * "Show Bluetooth details" (ROADMAP 34): BLUETOOTH_CONNECT is asked on API 31+ only when the user taps the row, with
@@ -49,19 +49,15 @@ fun rememberBluetoothDetails(): BluetoothDetailsState {
 @Composable
 fun BluetoothDetailsRationale(state: BluetoothDetailsState) {
     if (!state.rationaleVisible) return
-    AlertDialog(
+    SonoraDialog(
         onDismissRequest = { state.rationaleVisible = false },
         title = { Text(stringResource(R.string.bt_details_rationale_title)) },
         text = { Text(stringResource(R.string.bt_details_rationale_body)) },
-        confirmButton = {
-            TextButton(onClick = {
-                state.rationaleVisible = false
-                state.launch()
-            }) { Text(stringResource(R.string.bt_details_rationale_continue)) }
+        confirm = DialogAction(stringResource(R.string.bt_details_rationale_continue)) {
+            state.rationaleVisible = false
+            state.launch()
         },
-        dismissButton = {
-            TextButton(onClick = { state.rationaleVisible = false }) { Text(stringResource(R.string.storage_access_not_now)) }
-        },
+        dismiss = DialogAction(stringResource(R.string.storage_access_not_now)) { state.rationaleVisible = false },
     )
 }
 
