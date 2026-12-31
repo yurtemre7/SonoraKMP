@@ -105,6 +105,11 @@ val appModule = module {
         )
     }
 
+    factory {
+        val power = androidContext().getSystemService(android.os.PowerManager::class.java)
+        de.yurtemre.sonora.loudness.PlayingSongAnalysis(get(), get<de.yurtemre.sonora.shared.repo.api.PodcastRepository>().rule, get()) { power.isPowerSaveMode }
+    }
+
     // Backup, restore and Delete all data outlive the screen that starts them (D-140).
     single {
         DataJobs(

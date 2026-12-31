@@ -25,11 +25,11 @@ object R128Scheduling {
     const val KEY_MANUAL = "manual"
 
     /**
-     * The analysis decodes whole files, so it waits for charging + idle + battery/storage not low. A manual
-     * "Scan now" drops idle (the person is using the phone) but keeps charging, battery and storage.
+     * The analysis decodes whole files, so it waits for charging + idle + battery/storage not low. "Analyse now" is the
+     * person's own choice to spend battery on it: it drops charging and idle, and only waits while the battery is low.
      */
     fun requirements(manual: Boolean) = ScanRequirements(
-        charging = true, deviceIdle = !manual, batteryNotLow = true, storageNotLow = true,
+        charging = !manual, deviceIdle = !manual, batteryNotLow = true, storageNotLow = true,
     )
 
     internal fun ScanRequirements.toConstraints(): Constraints = Constraints.Builder()

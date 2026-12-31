@@ -59,6 +59,7 @@ import de.yurtemre.sonora.ui.format.DurationFormat
 import de.yurtemre.sonora.shared.library.notes.LinerNote
 import de.yurtemre.sonora.shared.library.notes.LinerNotes
 import de.yurtemre.sonora.shared.repo.api.LinerNoteRepository
+import de.yurtemre.sonora.loudness.PlayingSongAnalysis
 import de.yurtemre.sonora.shared.library.PodcastRule
 import de.yurtemre.sonora.shared.repo.api.PodcastRepository
 import de.yurtemre.sonora.shared.repo.api.SongShapeRepository
@@ -368,6 +369,8 @@ private fun LiveSeekBar(vm: NowPlayingViewModel, durationMs: Long, isPlaying: Bo
     val shape by remember(songId, song?.filePath, song?.fileSize, song?.lastModifiedMs) {
         if (song == null) flowOf(null) else shapes.shape(song)
     }.collectAsStateWithLifecycle(null)
+    val analysis = koinInject<PlayingSongAnalysis>()
+    LaunchedEffect(songId, song?.filePath, song?.lastModifiedMs) { if (song != null) analysis.analyse(song) }
     val moments = remember(shape, duration, clipStart) { shape?.momentsIn(clipStart, duration).orEmpty() }
     val waveform = remember(shape, duration, clipStart) {
         shape?.takeIf { it.points > 0 }?.let { s -> { bars: Int -> s.waveform(clipStart, duration, bars) } }

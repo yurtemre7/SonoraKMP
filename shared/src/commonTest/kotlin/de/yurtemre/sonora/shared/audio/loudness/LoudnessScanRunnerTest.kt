@@ -22,6 +22,7 @@ class LoudnessScanRunnerTest {
     /** In-memory store: pending = songs nothing was written for. [refuse] ids make [write] return false (file changed meanwhile). */
     private class FakeStore(songs: List<Song>, val refuse: Set<Long> = emptySet(), val noShape: Set<Long> = emptySet()) : LoudnessStore {
         val shapes = LinkedHashMap<Long, SongShape>()
+        override suspend fun current(song: Song) = all.firstOrNull { it.id == song.id }
         override suspend fun withoutShape(songs: List<Song>) = noShape
         override suspend fun writeShape(song: Song, shape: SongShape) { shapes[song.id] = shape }
         val results = LinkedHashMap<Long, R128Info>()
@@ -252,5 +253,23 @@ class LoudnessScanRunnerTest {
         assertEquals(AnalysisInfo.STATE_FAILED, a.state)
         assertNull(a.bpm)
         assertNull(a.energy)
+    }
+
+    @Test fun thePlayingSongGetsItsMomentsButNoNewVolume() = runTest {
+        val store = FakeStore(listOf(song(1), song(2)), noShape = setOf(1))
+        val decoder = FakeDecoder()
+        assertTrue(LoudnessScanRunner(store, decoder).runOne(song(1)))
+        assertEquals(setOf(1L), store.shapes.keys)
+        assertEquals(AnalysisInfo.STATE_DONE, store.analyses.getValue(1).state)
+        assertTrue(store.results.isEmpty()) // its loudness would change the volume in the middle of the song
+        assertFalse(LoudnessScanRunner(store, decoder).runOne(song(2))) // has one already
+        assertFalse(LoudnessScanRunner(store, decoder).runOne(song(3))) // not in the library
+        assertEquals(listOf("/m/1.flac"), decoder.opened)
+    }
+
+    @Test fun aPlayingSongOutOfReachIsLeftForLater() = runTest {
+        val store = FakeStore(listOf(song(1)), noShape = setOf(1))
+        assertFalse(LoudnessScanRunner(store, FakeDecoder(away = setOf("/m/1.flac"))).runOne(song(1)))
+        assertTrue(store.shapes.isEmpty() && store.analyses.isEmpty())
     }
 }
