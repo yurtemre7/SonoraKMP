@@ -107,12 +107,13 @@ class R128JobTest {
         }
     }
 
-    @Test fun analyseNowGoesOnWithoutWaitingForIdle() {
+    @Test fun analyseNowGoesOnWithoutWaitingForIdleOrTheCharger() {
         clockStepMs = 60 * 60 * 1000
         R128Scheduling.scanNow(app)
         val next = run().single()
         assertFalse(next.constraints.requiresDeviceIdle())
-        assertTrue(next.constraints.requiresCharging())
+        assertFalse(next.constraints.requiresCharging())
+        assertTrue(next.constraints.requiresBatteryNotLow())
         assertEquals(0, next.runAttemptCount)
     }
 }

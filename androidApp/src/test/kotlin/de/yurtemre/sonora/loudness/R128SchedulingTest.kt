@@ -12,9 +12,10 @@ class R128SchedulingTest {
         )
     }
 
-    @Test fun scanNowDropsIdleButKeepsChargingBatteryAndStorage() {
+    @Test fun analyseNowRunsOnBatteryUnlessItIsLow() {
         val r = R128Scheduling.requirements(manual = true)
         assertEquals(false, r.deviceIdle)
-        assertTrue(r.charging && r.batteryNotLow && r.storageNotLow)
+        assertEquals(false, r.charging)
+        assertTrue(r.batteryNotLow && r.storageNotLow)
     }
 }
