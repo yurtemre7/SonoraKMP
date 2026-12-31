@@ -97,9 +97,11 @@ internal val NowPlayingAction.labelRes: Int get() = when (this) {
 internal val SeekbarStyle.labelRes: Int get() = when (this) {
     SeekbarStyle.Wavy -> R.string.np_ctrl_seekbar_wavy
     SeekbarStyle.Flat -> R.string.np_ctrl_seekbar_flat
+    SeekbarStyle.Waveform -> R.string.np_ctrl_seekbar_waveform
 }
 
 internal val SeekbarStyle.descRes: Int get() = when (this) {
     SeekbarStyle.Wavy -> R.string.np_ctrl_seekbar_wavy_desc
     SeekbarStyle.Flat -> R.string.np_ctrl_seekbar_flat_desc
+    SeekbarStyle.Waveform -> R.string.np_ctrl_seekbar_waveform_desc
 }

@@ -4,6 +4,7 @@ import androidx.room.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import de.yurtemre.sonora.shared.db.toEntity
 import de.yurtemre.sonora.shared.model.SongEffects
+import de.yurtemre.sonora.shared.db.DropMarksEntity
 import de.yurtemre.sonora.shared.db.FavoriteSongEntity
 import de.yurtemre.sonora.shared.db.LinerNoteEntity
 import de.yurtemre.sonora.shared.db.PlayEventEntity
@@ -65,6 +66,7 @@ class KeptCopyDataTest {
         db.songEffectsDao().upsert(SongEffects(speed = 0.85).toEntity(id, path))
         db.cueDao().upsert(SongCueEntity(id, path, 1_000, null, "user"))
         db.podcastChoiceDao().upsert(PodcastChoiceEntity(path, true))
+        db.dropMarksDao().upsert(DropMarksEntity(path, "d5000"))
         db.linerNoteDao().insert(LinerNoteEntity(songId = id, filePath = path, positionMs = 5, text = "note$id", createdAt = 1))
         db.playEventDao().insert(PlayEventEntity(songId = id, startedAtMs = lastPlayed, endedAtMs = lastPlayed + 1, playedMs = 1, endPositionMs = 1, reason = 0))
         db.statsDao().upsertSongStats(listOf(SongStatsEntity(id, path, plays = plays, skips = 1, lastPlayedAtMs = lastPlayed, playsNight = plays)))
@@ -78,7 +80,7 @@ class KeptCopyDataTest {
     /** All user data, to compare before and after. */
     private suspend fun everything(db: SonoraDatabase): List<Any?> = listOf(
         db.favoritesDao().getSongs().sortedBy { it.songId }, db.ratingDao().getAll().sortedBy { it.songId },
-        db.songEffectsDao().getAll().sortedBy { it.songId }, db.cueDao().getAll().sortedBy { it.songId }, db.podcastChoiceDao().getAll().sortedBy { it.filePath }, db.linerNoteDao().getAll(), db.playEventDao().getAll(),
+        db.songEffectsDao().getAll().sortedBy { it.songId }, db.cueDao().getAll().sortedBy { it.songId }, db.podcastChoiceDao().getAll().sortedBy { it.filePath }, db.dropMarksDao().getAll().sortedBy { it.filePath }, db.linerNoteDao().getAll(), db.playEventDao().getAll(),
         db.statsDao().getAllSongStats().sortedBy { it.songId }, db.statsDao().getSummary(),
         db.playlistDao().getPlaylists().map { db.playlistDao().getEntries(it.id) }, ledger.read(),
     )
@@ -100,6 +102,7 @@ class KeptCopyDataTest {
         assertEquals(SongEffects(speed = 0.85).toEntity(2, flac), db.songEffectsDao().get(2))
         assertEquals(SongCueEntity(2, flac, 1_000, null, "user"), db.cueDao().get(2))
         assertEquals(PodcastChoiceEntity(flac, true), db.podcastChoiceDao().get(flac))
+        assertEquals(DropMarksEntity(flac, "d5000"), db.dropMarksDao().get(flac))
         assertEquals(listOf(2L to flac), db.linerNoteDao().getAll().map { it.songId to it.filePath })
         assertEquals(listOf(2L), db.playEventDao().getAll().map { it.songId })
         assertEquals(listOf(SongStatsEntity(2, flac, plays = 10, skips = 1, lastPlayedAtMs = 500, playsNight = 10)), db.statsDao().getAllSongStats())

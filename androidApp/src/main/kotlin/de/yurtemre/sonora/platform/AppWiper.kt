@@ -21,6 +21,7 @@ import de.yurtemre.sonora.shared.repo.api.PlaylistRepository
 import de.yurtemre.sonora.shared.repo.api.CueRepository
 import de.yurtemre.sonora.shared.repo.api.LinerNoteRepository
 import de.yurtemre.sonora.shared.repo.api.PodcastRepository
+import de.yurtemre.sonora.shared.repo.api.SongShapeRepository
 import de.yurtemre.sonora.shared.repo.api.RatingsRepository
 import de.yurtemre.sonora.shared.repo.api.SmartPlaylistRepository
 import de.yurtemre.sonora.shared.repo.api.SongEffectsRepository
@@ -59,6 +60,7 @@ class AppWiper(
     private val cues: CueRepository,
     private val linerNotes: LinerNoteRepository,
     private val podcasts: PodcastRepository,
+    private val songShapes: SongShapeRepository,
     private val lyricsDownload: BatchLyricsController,
     private val positions: RememberedPositionStore,
     private val fingerprints: FingerprintCache,
@@ -77,6 +79,7 @@ class AppWiper(
             cues.clearAll()
             linerNotes.clearAll()
             podcasts.clearAll()
+            songShapes.clearMarks()
             smartPlaylists.clearAll()
             library.clearAll()
 

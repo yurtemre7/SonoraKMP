@@ -98,6 +98,7 @@ import de.yurtemre.sonora.shared.model.SeekbarStyle
 import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.ui.components.Visualizer
 import de.yurtemre.sonora.ui.components.WavySeekBar
+import de.yurtemre.sonora.ui.components.sampleWaveform
 import de.yurtemre.sonora.ui.components.backdrop.DEMO_COVER
 import de.yurtemre.sonora.ui.components.backdrop.PlayerBackdropView
 import de.yurtemre.sonora.ui.screens.nowplaying.ArtLyricsOverlay
@@ -376,6 +377,7 @@ internal fun StylePage(
                             WavySeekBar(
                                 positionMs = positionMs, durationMs = duration, isPlaying = state.isPlaying,
                                 onSeek = {}, modifier = Modifier.fillMaxWidth(), style = seekbarStyle,
+                                waveform = ::sampleWaveform,
                             )
                         },
                         upNext = {},

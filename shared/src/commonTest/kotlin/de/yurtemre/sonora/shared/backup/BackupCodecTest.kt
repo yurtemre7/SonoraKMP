@@ -1,6 +1,7 @@
 package de.yurtemre.sonora.shared.backup
 
 import de.yurtemre.sonora.shared.audio.SpeedPresets
+import de.yurtemre.sonora.shared.model.DropMarks
 import de.yurtemre.sonora.shared.model.MfxPreset
 import de.yurtemre.sonora.shared.model.SongEffects
 import de.yurtemre.sonora.shared.model.Playlist
@@ -265,6 +266,7 @@ class BackupCodecTest {
         lyricsOffsets = mapOf(2L to -300L),
         hiddenSongs = setOf(2L),
         podcasts = mapOf(1L to true, 2L to false),
+        dropMarks = mapOf(2L to DropMarks(listOf(5_000, 90_000), listOf(40_000))),
         plays = mapOf(PlayKey(1, 100) to BackupPlay(200, 90, 95, 1)),
     )
 
@@ -297,6 +299,7 @@ class BackupCodecTest {
             """"diary":["1 2 3"]""", """"diary":["1 2 3 4 5 x"]""", """"lyricsOffsets":{"a":1}""",
             """"songEffects":[{"speed":0.85}]""", """"songEffects":[{"id":1,"speed":"slow"}]""", """"songEffects":[{"id":1,"warmth":1}]""",
             """"podcastChoices":[{"id":1}]""", """"podcastChoices":{"1":true}""",
+            """"dropMarks":[{"drops":[1]}]""", """"dropMarks":[{"id":1,"drops":["x"]}]""",
         )
         for (m in malformed) assertFailsWith<BackupError.Malformed>(m) { BackupCodec.parse(minimal(",$m")) }
     }
@@ -305,11 +308,13 @@ class BackupCodecTest {
         val long = "x".repeat(501)
         val u = BackupCodec.parse(minimal(
             ""","ratings":{"1":9,"2":0,"3":2},"cuePoints":[{"id":1,"startMs":0,"endMs":200},{"id":2,"startMs":5000,"endMs":5100}],
-            "linerNotes":[{"id":1,"positionMs":1,"text":"$long","createdAtMs":1},{"id":1,"positionMs":-4,"text":" ok ","createdAtMs":2}]""",
+            "linerNotes":[{"id":1,"positionMs":1,"text":"$long","createdAtMs":1},{"id":1,"positionMs":-4,"text":" ok ","createdAtMs":2}],
+            "dropMarks":[{"id":1,"drops":[-5]},{"id":2,"drops":[7000,-1,7000]}]""",
         )).userData
         assertEquals(mapOf(3L to 2), u.ratings)
         assertEquals(mapOf(2L to BackupCue(5_000, null)), u.cues)
         assertEquals(mapOf(NoteKey(1, 2) to BackupNote(0, "ok")), u.notes)
+        assertEquals(mapOf(2L to DropMarks(listOf(7_000))), u.dropMarks)
     }
 
     @Test fun impossibleSongEffectsAreBroughtIntoRange() {

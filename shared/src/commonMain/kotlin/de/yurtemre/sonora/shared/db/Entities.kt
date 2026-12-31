@@ -235,6 +235,29 @@ data class PodcastChoiceEntity(
     @ColumnInfo(name = "is_podcast") val isPodcast: Boolean,
 )
 
+/** What the user said about the drops of a file (`DropMarks`, D-167), keyed and carried along like [PodcastChoiceEntity]. */
+@Entity(tableName = "drop_marks")
+data class DropMarksEntity(
+    @PrimaryKey @ColumnInfo(name = "file_path") val filePath: String,
+    val marks: String,
+)
+
+/**
+ * Level over time and moments of a file (`SongShape`, D-167). A table of its own because only the song that plays needs it: in
+ * `songs` it would be read with every reload of the library. Keyed by the file, so new song ids do not matter; a rename or
+ * move takes it along ([RelinkDao.remapPath]). [fileSig] (`size:mtime`) tells whether the file is still the one that was
+ * heard. [bands] is null when it could not be read. Computed again when missing, so never in backups.
+ */
+@Entity(tableName = "song_shapes")
+class SongShapeEntity(
+    @PrimaryKey @ColumnInfo(name = "file_path") val filePath: String,
+    @ColumnInfo(name = "file_sig") val fileSig: String?,
+    /** See `SongMoment.encode`. */
+    val moments: String,
+    @ColumnInfo(name = "length_ms") val lengthMs: Long,
+    val bands: ByteArray?,
+)
+
 /**
  * Cue points of a song (roadmap rank 42): playback starts at [startMs] and ends at [endMs] (null = the end of the
  * file). [source] is `user` (set by hand) or `suggested` (from skip history, later PR); only `user` cues clip

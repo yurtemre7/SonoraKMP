@@ -3,28 +3,36 @@ package de.yurtemre.sonora.shared.repo
 import androidx.room.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import de.yurtemre.sonora.shared.audio.replaygain.ByteArraySource
+import de.yurtemre.sonora.shared.db.DaoLoudnessStore
 import de.yurtemre.sonora.shared.db.SongEntity
+import de.yurtemre.sonora.shared.db.SongShapeEntity
 import de.yurtemre.sonora.shared.db.SonoraDatabase
 import de.yurtemre.sonora.shared.db.toModel
+import de.yurtemre.sonora.shared.library.PodcastRule
 import de.yurtemre.sonora.shared.model.AnalysisInfo
 import de.yurtemre.sonora.shared.model.R128Info
 import de.yurtemre.sonora.shared.model.Song
+import de.yurtemre.sonora.shared.model.SongMoment
+import de.yurtemre.sonora.shared.model.SongShape
 import de.yurtemre.sonora.shared.repo.api.Clock
 import de.yurtemre.sonora.shared.repo.api.LibraryScanner
 import de.yurtemre.sonora.shared.repo.api.ScanResult
 import de.yurtemre.sonora.shared.repo.impl.LibraryPlatform
 import de.yurtemre.sonora.shared.repo.impl.LibraryRepositoryImpl
 import de.yurtemre.sonora.shared.repo.impl.LibrarySettings
+import de.yurtemre.sonora.shared.repo.impl.SongShapeRepositoryImpl
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertNull
 
 class R128StorageTest {
     private fun newDb() = Room.inMemoryDatabaseBuilder<SonoraDatabase>(LibraryHostContext)
@@ -38,11 +46,51 @@ class R128StorageTest {
         lastModifiedMs = 100, fileSize = 5_000,
     )
 
+    @Test fun aSongAnalysedBeforeShapesExistedIsPendingUntilItHasOneAndAStaleOneIsNotShown() = runBlocking {
+        val db = newDb()
+        try {
+            val dao = db.songDao()
+            dao.upsertAll(listOf(entity(1).copy(rgScanned = true, r128State = 1, analysisState = 1, bpm = 120.0)))
+            val store = DaoLoudnessStore(dao, db.songShapeDao())
+            val song = store.pending(10).single()
+            assertEquals(setOf(1L), store.withoutShape(listOf(song)))
+            val moments = listOf(SongMoment(60_000, SongMoment.Kind.Drop), SongMoment(90_000, SongMoment.Kind.Break))
+            store.writeShape(song, SongShape(moments, 120_000, byteArrayOf(1, 2, 3)))
+            assertEquals(emptyList(), store.pending(10))
+            assertEquals(emptySet(), store.withoutShape(listOf(song)))
+
+            val shapes = SongShapeRepositoryImpl(db, flowOf(PodcastRule()))
+            assertEquals(moments, shapes.shape(song).first()!!.moments)
+            assertNull(shapes.shape(song.copy(fileSize = 1)).first()) // the file changed since
+            val podcast = SongShapeRepositoryImpl(db, flowOf(PodcastRule(mapOf(song.filePath to true))))
+            assertEquals(emptyList(), podcast.shape(song).first()!!.moments)
+
+            // What the user says wins, and counts for a song that was not analysed as well.
+            shapes.setDrop(song, 60_500, false)
+            shapes.setDrop(song, 30_000, true)
+            val corrected = listOf(30_000L to SongMoment.Kind.Drop, 60_000L to SongMoment.Kind.Rise, 90_000L to SongMoment.Kind.Break)
+            assertEquals(corrected, shapes.shape(song).first()!!.moments.map { it.positionMs to it.kind })
+            assertEquals(listOf(30_000L), shapes.shape(song.copy(fileSize = 1)).first()!!.moments.map { it.positionMs })
+            assertEquals(emptyList(), podcast.shape(song).first()!!.moments)
+            shapes.clearMarks()
+            assertEquals(moments, shapes.shape(song).first()!!.moments)
+
+            db.relinkDao().remapPath("/m/1.mp3", "/m/new.mp3")
+            assertEquals(listOf("/m/new.mp3"), db.songShapeDao().known(listOf("/m/1.mp3", "/m/new.mp3")))
+            dao.deleteByIds(listOf(1))
+            db.songShapeDao().deleteOrphans()
+            assertEquals(emptyList(), db.songShapeDao().known(listOf("/m/new.mp3")))
+        } finally {
+            db.close()
+        }
+    }
+
     @Test fun pendingQueryListsSongsWithAnythingLeftToCompute() = runBlocking {
         val db = newDb()
         try {
             val dao = db.songDao()
             dao.upsertAll(listOf(1L, 2L, 3L, 4L).map { entity(it) })
+            for (id in 1..4) db.songShapeDao().upsert(SongShapeEntity("/m/$id.mp3", null, "", 0, null))
             // 1 untagged + scanned, 2 tagged, 3 not yet read by the tag scan, 4 untagged but already failed.
             dao.updateReplayGain(1, "/m/1.mp3", null, null, null, null, true)
             dao.updateReplayGain(2, "/m/2.mp3", -6.0, null, null, null, true)

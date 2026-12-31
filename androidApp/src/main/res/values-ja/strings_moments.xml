@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="moment_drop">ドロップ</string>
+    <string name="moment_break">ブレイク</string>
+    <string name="moment_rise">盛り上がり</string>
+    <string name="moment_part">新しいパート</string>
+    <string name="moments_title">聴きどころ</string>
+    <string name="moments_open">聴きどころをすべて表示</string>
+    <string name="moments_play_from">ここから再生</string>
+    <!-- What happens and when, such as "Drop 6:45". -->
+    <string name="moment_label">%1$s %2$s</string>
+    <string name="moment_maybe">ドロップ？</string>
+    <string name="moments_hint">この端末で音を分析して見つけました。タップするとそこから再生します。旗はドロップの印です。違うときは旗をタップして直せます。</string>
+    <string name="moments_hint_no_drop">はっきりしたドロップは見つかりませんでした。その場所まで再生して、ここで印を付けてください。</string>
+    <string name="moments_hint_not_analysed">この曲はまだ分析されていません。ドロップの場所まで再生してボタンをタップすれば、今でも印を付けられます。</string>
+    <string name="moments_ask">ここがドロップですか？</string>
+    <string name="moments_yes">はい</string>
+    <string name="moments_no">いいえ</string>
+    <string name="moments_mark_here">%1$s をドロップにする</string>
+    <string name="moments_flag">%1$s のドロップ</string>
+</resources>

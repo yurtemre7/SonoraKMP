@@ -9,6 +9,9 @@ All notable changes to SonoraKMP. Generated from Conventional Commits.
 - **library:** Podcasts have a section of their own: long files leave your library, albums, shuffle and mixes, and pick up where you left off. Open it from the library's ⋮ menu or the Playlists tab
 - **library:** *Move to podcasts* and *Move to library* in a song's menu and in a selection work for files of any length, and your choice always counts more than the length. *Settings › Playback › Treat long files as podcasts* (before: *Remember position*) is only the first guess
 - **library:** When new files land in Podcasts because of their length, Home and the library remind you to check that no song is among them. After the update this includes the long files you already have
+- **player:** Now playing marks the drops, breaks and new parts of a song on the seek bar and names the next one below it. Tap it for the list of all moments and play from any of them. Songs are analysed on your phone while it charges; ones analysed before are heard once more for this
+- **player:** Tell the app where the drop is: *Mark a drop* in the list of moments (also in Now playing's ⋮ menu), or tap a flag to correct one. When the app is not sure it shows *Drop?* and asks. Your marks are in backups and device sync
+- **player:** New seek bar style *Waveform* shows how loud the song is over time, with its bass. *Settings › Now playing › Seek bar*
 - **playback:** Save sound effects for one song: set speed and filters in Effects and tap *Save for this song*. It plays with them in every queue and playlist, also after a restart, and the next song goes back to what the queue had. *Reset for this song* removes them
 - **playback:** Effects you set for the queue win over saved ones. *Settings › Sound › Saved song effects come first* turns that around
 - **jam:** The host chooses whether songs play with the effects saved for them

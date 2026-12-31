@@ -171,7 +171,7 @@ class LargeLibraryTest {
             }
         }
         await { seen.isNotEmpty() }
-        val store = DaoLoudnessStore(dao)
+        val store = DaoLoudnessStore(dao, db.songShapeDao())
         for (s in found) {
             assertTrue(store.write(s, R128Info(-9.0, 0.5, 10, R128Info.STATE_DONE, "5:100"), AnalysisInfo(120.0, 0.9, 0.5, AnalysisInfo.STATE_DONE)))
         }

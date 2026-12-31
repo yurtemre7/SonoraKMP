@@ -4,6 +4,7 @@ import de.yurtemre.sonora.shared.model.AnalysisInfo
 import de.yurtemre.sonora.shared.model.R128Info
 import de.yurtemre.sonora.shared.model.ReplayGainInfo
 import de.yurtemre.sonora.shared.model.Song
+import de.yurtemre.sonora.shared.model.SongShape
 import kotlinx.coroutines.test.runTest
 import kotlin.math.PI
 import kotlin.math.pow
@@ -19,7 +20,10 @@ class LoudnessScanRunnerTest {
     private fun song(id: Long) = Song(id, "t$id", "a", "b", 1, "/m/$id.flac", fileSize = 1000L + id, lastModifiedMs = 50L)
 
     /** In-memory store: pending = songs nothing was written for. [refuse] ids make [write] return false (file changed meanwhile). */
-    private class FakeStore(songs: List<Song>, val refuse: Set<Long> = emptySet()) : LoudnessStore {
+    private class FakeStore(songs: List<Song>, val refuse: Set<Long> = emptySet(), val noShape: Set<Long> = emptySet()) : LoudnessStore {
+        val shapes = LinkedHashMap<Long, SongShape>()
+        override suspend fun withoutShape(songs: List<Song>) = noShape
+        override suspend fun writeShape(song: Song, shape: SongShape) { shapes[song.id] = shape }
         val results = LinkedHashMap<Long, R128Info>()
         val analyses = LinkedHashMap<Long, AnalysisInfo>()
         private val written = LinkedHashSet<Long>()
@@ -80,6 +84,27 @@ class LoudnessScanRunnerTest {
         assertEquals(0.1, r.peak!!, 0.001)
         assertTrue(r.blocks > 0)
         assertEquals("1003:50", r.fileSig)
+    }
+
+    @Test fun aSongAnalysedEarlierGetsItsShapeAndKeepsItsTempo() = runTest {
+        val analysed = song(1).copy(analysis = AnalysisInfo(128.0, 0.9, 0.5, AnalysisInfo.STATE_DONE), r128 = R128Info(state = R128Info.STATE_DONE))
+        val store = FakeStore(listOf(analysed), noShape = setOf(1))
+        LoudnessScanRunner(store, FakeDecoder(seconds = 3)).run({ false })
+        assertEquals(3_000L, store.shapes.getValue(1).lengthMs)
+        assertTrue(store.analyses.isEmpty() && store.results.isEmpty())
+
+        val broken = FakeStore(listOf(analysed), noShape = setOf(1))
+        LoudnessScanRunner(broken, FakeDecoder(broken = setOf("/m/1.flac"))).run({ false })
+        assertNull(broken.shapes.getValue(1).bands)
+        assertTrue(broken.analyses.isEmpty()) // what was known about the song stays
+    }
+
+    @Test fun aSongCutShortByTheBudgetHasNoShape() = runTest {
+        var clock = 0L
+        val store = FakeStore(listOf(song(1)))
+        LoudnessScanRunner(store, FakeDecoder(seconds = 30, onChunk = { _, _ -> clock += 100 }), nowMs = { clock }).run({ false }, budgetMs = 1_000)
+        assertEquals(AnalysisInfo.STATE_DONE, store.analyses.getValue(1).state)
+        assertNull(store.shapes.getValue(1).bands)
     }
 
     @Test fun stopBetweenSongsKeepsFinishedOnesOnly() = runTest {

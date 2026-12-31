@@ -4,6 +4,7 @@ import de.yurtemre.sonora.shared.audio.analysis.TrackAnalyzer
 import de.yurtemre.sonora.shared.model.AnalysisInfo
 import de.yurtemre.sonora.shared.model.R128Info
 import de.yurtemre.sonora.shared.model.Song
+import de.yurtemre.sonora.shared.model.SongShape
 import kotlinx.coroutines.ensureActive
 import kotlin.coroutines.coroutineContext
 
@@ -29,7 +30,7 @@ fun interface PcmDecoder {
 
 /** Persistence the scan needs; the DAO adapter lives next to the worker, tests use a fake. */
 interface LoudnessStore {
-    /** Songs with something left to compute (loudness of an untagged song, tempo / energy of any), oldest id first. */
+    /** Songs with something left to compute (loudness of an untagged song; tempo, energy and shape of any), shortest first. */
     suspend fun pending(limit: Int): List<Song>
 
     /**
@@ -37,10 +38,16 @@ interface LoudnessStore {
      * pass. False when the row no longer matches the file the scan started on.
      */
     suspend fun write(song: Song, loudness: R128Info?, analysis: AnalysisInfo?): Boolean
+
+    /** Ids of the [songs] whose level over time was never stored, such as those analysed by an older version. */
+    suspend fun withoutShape(songs: List<Song>): Set<Long> = emptySet()
+
+    /** Stores the level over time and the moments of [song]; called after a [write] that was not refused. */
+    suspend fun writeShape(song: Song, shape: SongShape) = Unit
 }
 
 /**
- * Computes EBU R128 loudness and tempo / energy for pending songs in ONE decode pass, one batch after the other.
+ * Computes EBU R128 loudness, tempo / energy and the shape (level over time, moments) for pending songs in ONE decode pass, one batch after the other.
  * Per song only the parts that are missing run: loudness for untagged songs never measured, analysis for songs never
  * analysed; a song with both missing is decoded once. Every song is written the moment it is finished (checkpoint), so
  * stopping at any point loses at most the song in flight. Failed files are stored as state 2 and are not retried until
@@ -73,17 +80,18 @@ class LoudnessScanRunner(
             // A row whose write was refused (file changed meanwhile) stays pending; skip it so the loop ends.
             val batch = store.pending(batchSize + attempted.size).filter { it.id !in attempted }.take(batchSize)
             if (batch.isEmpty()) return Outcome.Done
+            val noShape = store.withoutShape(batch)
             for (song in batch) {
                 if (shouldStop()) return Outcome.Stopped
                 if (nowMs() - start >= budgetMs) return Outcome.BudgetUsed
                 val firstOfRun = attempted.isEmpty()
                 attempted += song.id
-                when (val done = scanOne(song, shouldStop, outOfTime = { nowMs() - start >= budgetMs }, firstOfRun)) {
+                when (val done = scanOne(song, song.id in noShape, shouldStop, outOfTime = { nowMs() - start >= budgetMs }, firstOfRun)) {
                     Attempt.Stopped -> return Outcome.Stopped
                     Attempt.OutOfTime -> return Outcome.BudgetUsed
                     Attempt.NotNow -> Unit
                     is Scanned -> {
-                        store.write(song, done.loudness, done.analysis)
+                        if (store.write(song, done.loudness, done.analysis)) done.shape?.let { store.writeShape(song, it) }
                         onProgress(++scanned)
                     }
                 }
@@ -99,41 +107,49 @@ class LoudnessScanRunner(
     }
 
     /** What one decode pass produced; a null part was not needed. A failed decode is stored as state 2. */
-    private class Scanned(val loudness: R128Info?, val analysis: AnalysisInfo?) : Attempt
+    private class Scanned(val loudness: R128Info?, val analysis: AnalysisInfo?, val shape: SongShape? = null) : Attempt
 
     /** [firstOfRun]: it had the whole time, so another run would get no further. */
-    private suspend fun scanOne(song: Song, shouldStop: () -> Boolean, outOfTime: () -> Boolean, firstOfRun: Boolean): Attempt {
+    private suspend fun scanOne(
+        song: Song, noShape: Boolean, shouldStop: () -> Boolean, outOfTime: () -> Boolean, firstOfRun: Boolean,
+    ): Attempt {
         val sig = R128Info.fileSig(song.fileSize, song.lastModifiedMs)
         val wantLoudness = song.needsLoudness()
         val wantAnalysis = song.analysis.state == AnalysisInfo.STATE_NEVER
-        if (!wantLoudness && !wantAnalysis) return Scanned(null, null)
+        // A song analysed before shapes existed is heard again for its shape alone: tempo and energy stay as they are.
+        val wantShape = wantAnalysis || noShape && song.analysis.isDone
+        if (!wantLoudness && !wantShape) return Scanned(null, null)
         val stream = try {
             decoder.open(song.filePath)
         } catch (t: Throwable) {
             coroutineContext.ensureActive()
-            return if (t is PcmUnavailableException) Attempt.NotNow else failed(wantLoudness, wantAnalysis, sig)
+            return if (t is PcmUnavailableException) Attempt.NotNow else failed(wantLoudness, wantAnalysis, wantShape, sig)
         }
         try {
             // A rate or channel layout the DSP does not support fails that part only.
             val meter = if (wantLoudness) {
                 try { R128Meter(stream.sampleRate, stream.channelCount) } catch (_: IllegalArgumentException) { null }
             } else null
-            val analyzer = if (wantAnalysis) {
+            val analyzer = if (wantShape) {
                 try { TrackAnalyzer(stream.sampleRate, stream.channelCount) } catch (_: IllegalArgumentException) { null }
             } else null
-            if (meter == null && analyzer == null) return failed(wantLoudness, wantAnalysis, sig)
+            if (meter == null && analyzer == null) return failed(wantLoudness, wantAnalysis, wantShape, sig)
+            var cutShort = false
             while (true) {
                 coroutineContext.ensureActive()
                 if (shouldStop()) return Attempt.Stopped
                 if (outOfTime()) {
-                    if (firstOfRun) break
+                    if (firstOfRun) {
+                        cutShort = true
+                        break
+                    }
                     return Attempt.OutOfTime
                 }
                 val chunk: PcmChunk? = try {
                     stream.read()
                 } catch (t: Throwable) {
                     coroutineContext.ensureActive()
-                    return if (t is PcmUnavailableException) Attempt.NotNow else failed(wantLoudness, wantAnalysis, sig)
+                    return if (t is PcmUnavailableException) Attempt.NotNow else failed(wantLoudness, wantAnalysis, wantShape, sig)
                 }
                 if (chunk == null) break
                 meter?.process(chunk.channels, chunk.frames)
@@ -142,7 +158,7 @@ class LoudnessScanRunner(
             val measured = meter?.result()
             // Samples read in a format they are not in: whatever else was computed from them is as wrong.
             if (measured != null && (measured.lufs > MAX_LUFS || measured.lufs.isNaN() || !measured.samplePeak.isFinite())) {
-                return failed(wantLoudness, wantAnalysis, sig)
+                return failed(wantLoudness, wantAnalysis, wantShape, sig)
             }
             val loudness = when {
                 !wantLoudness -> null
@@ -156,15 +172,18 @@ class LoudnessScanRunner(
                     )
                 }
             }
+            val heard = analyzer?.result()
             val analysis = when {
                 !wantAnalysis -> null
-                analyzer == null -> AnalysisInfo(state = AnalysisInfo.STATE_FAILED)
-                else -> {
-                    val a = analyzer.result()
-                    AnalysisInfo(a.bpm, a.bpmConfidence, a.energy, AnalysisInfo.STATE_DONE)
-                }
+                heard == null -> AnalysisInfo(state = AnalysisInfo.STATE_FAILED)
+                else -> AnalysisInfo(heard.bpm, heard.bpmConfidence, heard.energy, AnalysisInfo.STATE_DONE)
             }
-            return Scanned(loudness, analysis)
+            val shape = when {
+                !wantShape -> null
+                heard == null || cutShort -> SongShape.Unreadable // half a song says nothing about where its parts are
+                else -> heard.shape
+            }
+            return Scanned(loudness, analysis, shape)
         } finally {
             runCatching { stream.close() }
         }
@@ -178,8 +197,9 @@ class LoudnessScanRunner(
     private fun Song.needsLoudness(): Boolean =
         r128.state == R128Info.STATE_NEVER && replayGain?.trackGain == null && replayGain?.albumGain == null
 
-    private fun failed(wantLoudness: Boolean, wantAnalysis: Boolean, sig: String?) = Scanned(
+    private fun failed(wantLoudness: Boolean, wantAnalysis: Boolean, wantShape: Boolean, sig: String?) = Scanned(
         if (wantLoudness) R128Info(state = R128Info.STATE_FAILED, fileSig = sig) else null,
         if (wantAnalysis) AnalysisInfo(state = AnalysisInfo.STATE_FAILED) else null,
+        if (wantShape) SongShape.Unreadable else null,
     )
 }

@@ -59,6 +59,10 @@ import de.yurtemre.sonora.ui.format.DurationFormat
 import de.yurtemre.sonora.shared.library.notes.LinerNote
 import de.yurtemre.sonora.shared.library.notes.LinerNotes
 import de.yurtemre.sonora.shared.repo.api.LinerNoteRepository
+import de.yurtemre.sonora.shared.library.PodcastRule
+import de.yurtemre.sonora.shared.repo.api.PodcastRepository
+import de.yurtemre.sonora.shared.repo.api.SongShapeRepository
+import de.yurtemre.sonora.ui.screens.nowplaying.sheets.PlayingMomentsSheet
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.navigation3.runtime.NavKey
@@ -115,6 +119,8 @@ fun NowPlayingOverlay(
     var showSleep by rememberSaveable { mutableStateOf(false) }
     var showAbLoop by rememberSaveable { mutableStateOf(false) }
     var showInfo by rememberSaveable { mutableStateOf(false) }
+    var showMoments by remember(state.currentSong?.id) { mutableStateOf(false) }
+    val podcasts by koinInject<PodcastRepository>().rule.collectAsStateWithLifecycle(PodcastRule())
     var showJamStart by rememberSaveable { mutableStateOf(false) }
     // Jam: a guest's player mirrors the host, so controls that would diverge are hidden or become requests.
     val jamController = koinInject<JamController>()
@@ -138,6 +144,7 @@ fun NowPlayingOverlay(
     // A Jam guest has no effects or sleep timer sheet (one opened before joining closes with the join).
     if (showEffects && jamUi.showMfxControls) EffectsSheet(onDismiss = { showEffects = false }, connection = playback)
     if (showSleep && jamUi.showSleepTimer) SleepTimerSheet(onDismiss = { showSleep = false }, connection = playback)
+    if (showMoments && jamUi.showSeek) PlayingMomentsSheet(vm, onDismiss = { showMoments = false })
     if (showAbLoop && jamUi.showSeek && state.currentSong != null) {
         de.yurtemre.sonora.ui.screens.nowplaying.sheets.AbLoopSheet(
             loop = state.abLoop,
@@ -233,6 +240,7 @@ fun NowPlayingOverlay(
                     onSongInfo = { showInfo = true },
                     onDrivingMode = { onJam(de.yurtemre.sonora.ui.navigation.DrivingMode) },
                     onAbLoop = { showAbLoop = true },
+                    onMoments = song?.takeUnless(podcasts::isPodcast)?.let { { showMoments = true } }, // moments are about music
                     onJamStart = { showJamStart = true },
                     onJamJoin = { onJam(Jam(join = true)) },
                     onJamOpen = { onJam(Jam()) },
@@ -354,6 +362,17 @@ private fun LiveSeekBar(vm: NowPlayingViewModel, durationMs: Long, isPlaying: Bo
     val clipStart = player.clipStartMs.coerceAtLeast(0L)
     val ticks = remember(notes, duration, clipStart) { LinerNotes.ticks(notes, clipStart + duration, clipStart) }
     var shown by remember(songId) { mutableStateOf<LinerNote?>(null) }
+    // Moments and waveform from the background analysis (D-167).
+    val shapes = koinInject<SongShapeRepository>()
+    val song = player.currentSong
+    val shape by remember(songId, song?.filePath, song?.fileSize, song?.lastModifiedMs) {
+        if (song == null) flowOf(null) else shapes.shape(song)
+    }.collectAsStateWithLifecycle(null)
+    val moments = remember(shape, duration, clipStart) { shape?.momentsIn(clipStart, duration).orEmpty() }
+    val waveform = remember(shape, duration, clipStart) {
+        shape?.takeIf { it.points > 0 }?.let { s -> { bars: Int -> s.waveform(clipStart, duration, bars) } }
+    }
+    var showMoments by remember(songId) { mutableStateOf(false) }
     WavySeekBar(
         positionMs = position,
         durationMs = duration,
@@ -363,7 +382,11 @@ private fun LiveSeekBar(vm: NowPlayingViewModel, durationMs: Long, isPlaying: Bo
         markers = ticks,
         onMarkerClick = { id -> shown = notes.firstOrNull { it.id == id } },
         loopRange = player.abLoop?.fractionRange(duration),
+        moments = moments,
+        onMoments = { showMoments = true },
+        waveform = waveform,
     )
+    if (showMoments) AppThemedPopup { PlayingMomentsSheet(vm, onDismiss = { showMoments = false }) }
     shown?.let { note ->
         val time = DurationFormat.clockMs(note.positionMs)
         AppThemedPopup { SonoraDialog(

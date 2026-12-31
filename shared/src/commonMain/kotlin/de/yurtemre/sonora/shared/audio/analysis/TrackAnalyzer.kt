@@ -1,25 +1,32 @@
 package de.yurtemre.sonora.shared.audio.analysis
 
 import de.yurtemre.sonora.shared.audio.spectrum.Fft
+import de.yurtemre.sonora.shared.model.SongMoment
+import de.yurtemre.sonora.shared.model.SongShape
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.ln
 import kotlin.math.log10
 import kotlin.math.max
+import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
-/** Outcome of [TrackAnalyzer]: [bpm] is null without a clear pulse; [energy] is 0..1, null when nothing was fed. */
-data class AnalysisResult(val bpm: Double?, val bpmConfidence: Double, val energy: Double?)
+/**
+ * Outcome of [TrackAnalyzer]: [bpm] is null without a clear pulse; [energy] is 0..1, null when nothing was fed. [shape] is
+ * the song over time, with its moments.
+ */
+class AnalysisResult(val bpm: Double?, val bpmConfidence: Double, val energy: Double?, val shape: SongShape)
 
 /**
- * Tempo and energy of one track, computed from the same decoded PCM the loudness meter reads (one decode pass).
+ * Tempo, energy, moments and level over time of one track, computed from the same decoded PCM the loudness meter reads (one decode pass).
  * Pure Kotlin and streaming: feed planar channels through [process] in any chunk sizes, then read [result].
  *
  * The audio is averaged to mono and decimated to about 22 kHz, cut into Hann-windowed 1024-sample frames every 512
  * samples and transformed with the visualizer's [Fft]. The positive change of the log-compressed spectrum from one
  * frame to the next (spectral flux) is the onset-strength envelope that [TempoEstimator] reads the tempo from. Energy
- * blends the RMS level, the mean spectral flux and the mean spectral centroid (brightness); see [result].
+ * blends the RMS level, the mean spectral flux and the mean spectral centroid (brightness); see [result]. The power of each
+ * frame in octave-wide bands goes to [ShapeRecorder] and [MomentDetector].
  */
 class TrackAnalyzer(val sampleRate: Int, val channelCount: Int) {
     init {
@@ -53,6 +60,13 @@ class TrackAnalyzer(val sampleRate: Int, val channelCount: Int) {
     private var envCount = 0
     private var envSum = 0.0
     private val maxEnvFrames = (MAX_ENVELOPE_SECONDS * framesPerSecond).toInt()
+    // Band limits in Hz, because the width of a bin depends on the sample rate.
+    private val bandEnds = IntArray(MomentDetector.BANDS) { b ->
+        MomentDetector.BAND_LIMITS_HZ.getOrNull(b)?.let { (it * FFT_SIZE / analysisRate).roundToInt() + 1 } ?: BINS
+    }
+    private val power = DoubleArray(MomentDetector.BANDS)
+    private val recorder = ShapeRecorder()
+    private val moments = MomentDetector(framesPerSecond)
     private var centroidSum = 0.0
     private var centroidFrames = 0
 
@@ -95,6 +109,8 @@ class TrackAnalyzer(val sampleRate: Int, val channelCount: Int) {
         var flux = 0.0
         var magSum = 0.0
         var weighted = 0.0
+        power.fill(0.0)
+        var band = 0
         for (b in 0 until BINS) {
             val mag = sqrt((re[b] * re[b] + im[b] * im[b]).toDouble()) / FFT_SIZE
             val c = ln(1.0 + COMPRESSION * mag).toFloat()
@@ -105,7 +121,11 @@ class TrackAnalyzer(val sampleRate: Int, val channelCount: Int) {
             prev[b] = c
             magSum += mag
             weighted += mag * b
+            while (b >= bandEnds[band]) band++
+            if (b > 0) power[band] += mag * mag * FULL_SCALE // a DC offset is not bass
         }
+        recorder.add(power.sumOfRange(0, 3), power.sumOfRange(3, 7), power.sumOfRange(7, power.size))
+        moments.add(power)
         if (magSum > SILENT_MAGNITUDE) {
             centroidSum += weighted / magSum * analysisRate / FFT_SIZE
             centroidFrames++
@@ -118,9 +138,23 @@ class TrackAnalyzer(val sampleRate: Int, val channelCount: Int) {
         havePrev = true
     }
 
+    private fun DoubleArray.sumOfRange(from: Int, to: Int): Double {
+        var sum = 0.0
+        for (i in from until to) sum += this[i]
+        return sum
+    }
+
+    private fun shape(): SongShape {
+        val found = moments.find().map {
+            // A frame hears a sound best when it is in its middle.
+            SongMoment(((it.frame.toLong() * HOP + FFT_SIZE / 2) * 1000.0 / analysisRate).toLong(), it.kind)
+        }
+        return SongShape(found, (samples * 1000.0 / analysisRate).toLong(), recorder.bands())
+    }
+
     /** Result for everything fed so far; non-destructive. Silence is a real result (energy 0, no tempo). */
     fun result(): AnalysisResult {
-        if (samples == 0L) return AnalysisResult(null, 0.0, null)
+        if (samples == 0L) return AnalysisResult(null, 0.0, null, SongShape.Unreadable)
         val rmsDb = 10.0 * log10(max(sumSquares / samples, 1e-12))
         val loud = ((rmsDb - RMS_FLOOR_DB) / (RMS_CEIL_DB - RMS_FLOOR_DB)).coerceIn(0.0, 1.0)
         val meanFlux = if (envCount > 0) envSum / envCount else 0.0
@@ -129,7 +163,7 @@ class TrackAnalyzer(val sampleRate: Int, val channelCount: Int) {
         val bright = ((centroidHz - CENTROID_LOW_HZ) / (CENTROID_HIGH_HZ - CENTROID_LOW_HZ)).coerceIn(0.0, 1.0)
         val energy = (W_LOUD * loud + W_FLUX * flux + W_BRIGHT * bright).coerceIn(0.0, 1.0)
         val tempo = TempoEstimator.estimate(env, envCount, framesPerSecond)
-        return AnalysisResult(tempo.bpm, tempo.confidence, energy)
+        return AnalysisResult(tempo.bpm, tempo.confidence, energy, shape())
     }
 
     companion object {
@@ -140,6 +174,9 @@ class TrackAnalyzer(val sampleRate: Int, val channelCount: Int) {
 
         /** Longer files are analysed over their first 20 minutes only (bounds memory and the autocorrelation). */
         private const val MAX_ENVELOPE_SECONDS = 20 * 60
+
+        /** The power a full-scale sine leaves in the bins of a Hann window, inverted: makes it 1.0. */
+        private const val FULL_SCALE = 32.0 / 3.0
         private const val COMPRESSION = 100.0
         private const val SILENT_MAGNITUDE = 1e-5
 

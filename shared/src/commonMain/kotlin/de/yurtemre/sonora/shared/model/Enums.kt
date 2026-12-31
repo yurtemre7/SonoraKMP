@@ -47,7 +47,9 @@ enum class SeekbarStyle(override val storageName: String) : StorageEnum {
     /** The animated M3 Expressive wave while playing (flat when paused or dragged). */
     Wavy("wavy"),
     /** Always a straight line; nothing is animated. */
-    Flat("flat");
+    Flat("flat"),
+    /** The loudness and bass of the song itself, from the background analysis (D-167); flat until it was analysed. */
+    Waveform("waveform");
 
     companion object {
         fun fromStorage(value: String?): SeekbarStyle = enumFromStorage(value, Wavy)
