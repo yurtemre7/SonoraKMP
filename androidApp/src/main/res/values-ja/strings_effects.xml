@@ -59,4 +59,15 @@
     <string name="effects_eq_classical">クラシック</string>
     <string name="effects_parametric_eq_override">パラメトリックEQが有効なため、こちらのイコライザー設定は無効です。設定 › イコライザーから調整できます。</string>
     <string name="sleep_custom_slider">スリープタイマーの長さ</string>
+    <string name="effects_song_title">この曲</string>
+    <string name="effects_song_none">現在のエフェクトをこの曲に保存します。キューにエフェクトを設定していないときは、この曲はその設定で再生されます。</string>
+    <string name="effects_song_none_always">現在のエフェクトを保存すると、この曲はいつもその設定で再生されます。キューのほかの曲はそのままです。</string>
+    <string name="effects_song_saved">この曲は保存したエフェクトで再生されます。キューのほかの曲には影響しません。</string>
+    <string name="effects_song_changed">変更はこの曲が終わるまで有効です。残すには保存してください。</string>
+    <string name="effects_song_queue_wins">この曲には保存したエフェクトがありますが、キューに設定したエフェクトが優先されています。設定 › サウンドで変更できます。</string>
+    <string name="effects_song_same_as_queue">このエフェクトはこの曲に保存されています。キューにエフェクトを設定していないときに使われます。</string>
+    <string name="effects_song_off_in_jam">この曲には保存したエフェクトがありますが、このJamではオフになっています。</string>
+    <string name="effects_song_save">この曲に保存</string>
+    <string name="effects_song_save_changes">変更を保存</string>
+    <string name="effects_song_reset">この曲の設定をリセット</string>
 </resources>

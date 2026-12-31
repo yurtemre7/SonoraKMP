@@ -48,6 +48,20 @@ class JamControllerHostTest : JamControllerTestBase() {
         assertNoEffects()
     }
 
+    @Test fun theHostDecidesWhetherSavedEffectsPlay() = runTest {
+        val jam = controller()
+        jam.host(JamSettings(songEffects = false))
+        runCurrent()
+        assertEquals(false, playback.songEffectsAllowed.last())
+        jam.setSongEffects(true)
+        assertEquals(true, playback.songEffectsAllowed.last())
+        assertTrue((jam.state.value as JamUiState.Hosting).settings.songEffects)
+        jam.setSongEffects(false)
+        jam.endJam()
+        runCurrent()
+        assertEquals("back to normal after the Jam", true, playback.songEffectsAllowed.last())
+    }
+
     @Test fun hostRepeatModeGoesOutWithTheState() = runTest {
         val jam = controller()
         jam.host(JamSettings())

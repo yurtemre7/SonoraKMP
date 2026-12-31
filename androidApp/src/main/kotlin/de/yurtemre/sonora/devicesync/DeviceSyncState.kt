@@ -140,6 +140,8 @@ sealed interface DeviceSyncState {
         val computing: Boolean = false,
         /** The library does not list what is saved in [destination]. */
         val outsideLibrary: Boolean = false,
+        /** Songs the sender saved sound effects for; the user says whether they come along (DSYNC-19). */
+        val songEffects: Int = 0,
     ) : DeviceSyncState {
         val needsDestination: Boolean get() = destination == null
 

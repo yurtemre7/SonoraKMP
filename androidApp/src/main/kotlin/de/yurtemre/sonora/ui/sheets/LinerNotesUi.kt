@@ -26,6 +26,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import de.yurtemre.sonora.R
+import de.yurtemre.sonora.ui.components.ConfirmDialog
 import de.yurtemre.sonora.ui.components.DialogAction
 import de.yurtemre.sonora.ui.components.SonoraDialog
 import de.yurtemre.sonora.ui.format.DurationFormat
@@ -102,6 +103,7 @@ internal fun LinerNoteDialog(
     }
     var timeText by remember(edit) { mutableStateOf(noteTime(initialMs)) }
     var text by remember(edit) { mutableStateOf((edit as? NoteEdit.Existing)?.note?.text.orEmpty()) }
+    var confirmDelete by remember(edit) { mutableStateOf(false) }
     val parsed = LinerNotes.parseTime(timeText)
     val canSave = parsed != null && text.isNotBlank()
     SonoraDialog(
@@ -132,7 +134,17 @@ internal fun LinerNoteDialog(
             }
         },
         confirm = DialogAction(stringResource(R.string.save), enabled = canSave) { parsed?.let { onSave(it, text) } },
-        other = onDelete?.let { DialogAction(stringResource(R.string.delete), destructive = true, onClick = it) },
+        other = onDelete?.let { DialogAction(stringResource(R.string.delete), destructive = true) { confirmDelete = true } },
         dismiss = DialogAction(stringResource(R.string.cancel), onClick = onDismiss),
     )
+    if (confirmDelete && onDelete != null) {
+        ConfirmDialog(
+            title = stringResource(R.string.notes_delete_title),
+            message = stringResource(R.string.notes_delete_body),
+            onConfirm = onDelete,
+            onDismiss = { confirmDelete = false },
+            confirmLabel = stringResource(R.string.delete),
+            destructive = true,
+        )
+    }
 }

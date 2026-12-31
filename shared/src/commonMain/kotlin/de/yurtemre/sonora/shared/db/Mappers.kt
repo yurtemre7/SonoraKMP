@@ -1,11 +1,13 @@
 package de.yurtemre.sonora.shared.db
 
 import de.yurtemre.sonora.shared.model.AnalysisInfo
+import de.yurtemre.sonora.shared.model.MfxPreset
 import de.yurtemre.sonora.shared.model.Playlist
 import de.yurtemre.sonora.shared.model.R128Info
 import de.yurtemre.sonora.shared.model.ReplayGainInfo
 import de.yurtemre.sonora.shared.model.ReplayGainSource
 import de.yurtemre.sonora.shared.model.Song
+import de.yurtemre.sonora.shared.model.SongEffects
 
 fun SongEntity.toModel(favorite: FavoriteSongEntity? = null): Song = Song(
     id = id, title = title, artist = artist, album = album, durationMs = durationMs, filePath = filePath,
@@ -58,3 +60,12 @@ fun buildPlaylists(playlists: List<PlaylistEntity>, entries: List<PlaylistEntryE
     val byId = entries.groupBy { it.playlistId }
     return playlists.map { it.toModel(byId[it.id].orEmpty()) }
 }
+
+fun SongEffectsEntity.toModel() = SongEffects(
+    preset = MfxPreset.fromStorage(preset), speed = speed, pitch = pitch, bassBoost = bassBoost, warmth = warmth, loFi = loFi,
+    customEq = customEq, customEqGains = customEqGains?.split(' ')?.mapNotNull { it.toDoubleOrNull() },
+)
+
+fun SongEffects.toEntity(songId: Long, filePath: String) = SongEffectsEntity(
+    songId, filePath, preset?.storageName, speed, pitch, bassBoost, warmth, loFi, customEq, customEqGains?.joinToString(" "),
+)

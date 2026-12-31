@@ -82,7 +82,16 @@ interface PlaybackConnection {
     fun setCustomEqEnabled(enabled: Boolean)
     fun setCustomEqBandGain(band: Int, gain: Float)
     fun applyEqPreset(preset: EqPreset)
+    /** Of the queue, or of the current song when it plays with its own ([MfxUiState.songEffects]); then for this turn only. */
     fun resetAllEffects()
+
+    // PLAY-33 effects saved for one song
+    /** Saves what [songId], the current song, plays with now: it plays with that from now on, in every queue. */
+    fun saveSongEffects(songId: Long) {}
+    /** [songId] plays with the effects of the queue again. */
+    fun resetSongEffects(songId: Long) {}
+    /** Jam host: false plays every song with the effects of the queue until it is called with true. */
+    fun allowSongEffects(allowed: Boolean) {}
 
     // PLAY-21 close player (+ undo for mini-player swipe)
     fun closePlayer()

@@ -63,6 +63,7 @@ import de.yurtemre.sonora.shared.model.QueueEntry
 import de.yurtemre.sonora.shared.model.QueueState
 import de.yurtemre.sonora.shared.model.RepeatMode
 import de.yurtemre.sonora.shared.model.Song
+import de.yurtemre.sonora.shared.model.SongEffects
 import de.yurtemre.sonora.shared.queue.add
 import de.yurtemre.sonora.shared.queue.clearUpcoming
 import de.yurtemre.sonora.shared.queue.cleared
@@ -83,6 +84,7 @@ import de.yurtemre.sonora.shared.repo.api.CueRepository
 import de.yurtemre.sonora.shared.repo.api.LibraryRepository
 import de.yurtemre.sonora.shared.repo.api.PodcastRepository
 import de.yurtemre.sonora.shared.repo.api.SongStats
+import de.yurtemre.sonora.shared.repo.api.SongEffectsRepository
 import de.yurtemre.sonora.shared.repo.api.StatsRepository
 import de.yurtemre.sonora.shared.audio.output.OutputProfileRepository
 import de.yurtemre.sonora.shared.settings.PlaybackStateStore
@@ -136,12 +138,15 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
     private val queueBus: QueueStateBus by inject()
     private val decoderBus: DecoderInfoBus by inject()
     private val jamFetched: JamFetchedSongs by inject()
+    private val songEffectsRepo: SongEffectsRepository by inject()
+    private val songEffectsBus: SongEffectsBus by inject()
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private lateinit var exo: ExoPlayer
     private lateinit var player: SonoraForwardingPlayer
     private lateinit var queue: QueueController
     private lateinit var effects: AudioEffects
+    private lateinit var songEffects: SongEffectsController
     private lateinit var crossfeed: CrossfeedController
     private lateinit var outputs: OutputProfileController
     private lateinit var fader: TransitionFader
@@ -340,6 +345,10 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
         effects = AudioEffects(exo, outputs.settings, scope).also { it.start() }
         crossfeed = CrossfeedController(this, outputs.settings, scope).also { it.start() }
         mirrorMode = JamMirrorMode(persistence, applyRate = { speed, pitch -> effects.mirrorRate = if (speed == null || pitch == null) null else speed to pitch }, setSkipSilence = { exo.skipSilenceEnabled = it })
+        songEffects = SongEffectsController(
+            songEffectsRepo.effects, settingsRepo.settings, songEffectsBus, scope,
+            mirroring = { mirroring }, apply = { effects.songEffects = it },
+        )
         focus = AudioFocusController(
             this, exo, settingsRepo.settings, scope,
             pause = { player.pauseImmediately() },
@@ -396,12 +405,17 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
             }
         })
         player.addListener(widget)
-        queue.onCurrentChanged = { effects.reapplySpeed(); persistence.onTrackChanged() }
+        queue.onCurrentChanged = {
+            songEffects.onCurrentChanged(it.currentEntry)
+            effects.reapplySpeed()
+            persistence.onTrackChanged()
+        }
         // A scan gave songs other ids: the loaded queue and the track being counted stay the same songs (D-136).
         scope.launch {
             library.renumbered.collect { changes ->
                 recorder.onSongIdsChanged(changes)
                 queue.onSongIdsChanged(changes)
+                songEffects.onCurrentChanged(queue.state.value.currentEntry)
                 persistence.onTrackChanged()
             }
         }
@@ -573,6 +587,7 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
         crossfade.release()
         fader.stop()
         effects.stop()
+        songEffects.release()
         crossfeed.stop()
         headsetHandler.removeCallbacks(headsetFlush)
         outputs.stop()
@@ -757,37 +772,36 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
                 persist { setVolume(v) }
             }
             C.SET_ALARM_SOUND -> focus.setAlarm(a.getBoolean(C.ARG_ENABLED))
-            C.SET_SPEED -> persist { setSpeed(SpeedPresets.clampSpeed(a.getFloat(C.ARG_VALUE).toDouble())) }
-            C.SET_PITCH -> persist { setPitch(SpeedPresets.clampPitch(a.getFloat(C.ARG_VALUE).toDouble())) }
-            C.SET_MFX_PRESET -> persist {
-                setMfxPreset(SpeedPresets.normalize(MfxPreset.fromStorage(a.getString(C.ARG_NAME))))
+            C.SET_SPEED -> changeEffects { it.copy(speed = SpeedPresets.clampSpeed(a.getFloat(C.ARG_VALUE).toDouble())) }
+            C.SET_PITCH -> changeEffects { it.copy(pitch = SpeedPresets.clampPitch(a.getFloat(C.ARG_VALUE).toDouble())) }
+            C.SET_MFX_PRESET -> changeEffects {
+                it.copy(preset = SpeedPresets.normalize(MfxPreset.fromStorage(a.getString(C.ARG_NAME))))
             }
-            C.SET_BASS_BOOST -> setEqToggle(bass = a.getBoolean(C.ARG_ENABLED))
-            C.SET_WARMTH -> setEqToggle(warmth = a.getBoolean(C.ARG_ENABLED))
-            C.SET_LOFI -> setEqToggle(lofi = a.getBoolean(C.ARG_ENABLED))
-            C.SET_CUSTOM_EQ -> setEqToggle(custom = a.getBoolean(C.ARG_ENABLED))
+            C.SET_BASS_BOOST -> changeEffects { it.withEq(bass = a.getBoolean(C.ARG_ENABLED)) }
+            C.SET_WARMTH -> changeEffects { it.withEq(warmth = a.getBoolean(C.ARG_ENABLED)) }
+            C.SET_LOFI -> changeEffects { it.withEq(loFi = a.getBoolean(C.ARG_ENABLED)) }
+            C.SET_CUSTOM_EQ -> changeEffects { it.withEq(custom = a.getBoolean(C.ARG_ENABLED)) }
             C.SET_EQ_BAND -> {
                 val n = effects.bandCount.value
                 val band = a.getInt(C.ARG_BAND)
                 if (band in 0 until n) {
-                    val gains = (settings.mfxCustomEqGains ?: List(n) { 0.0 }).toMutableList()
-                    while (gains.size < n) gains.add(0.0)
-                    gains[band] = a.getFloat(C.ARG_VALUE).toDouble()
-                    persist { setMfxCustomEqGains(gains) }
-                    setEqToggle(custom = true) // moving a band switches custom EQ on (player_mfx.dart:172)
+                    changeEffects { e ->
+                        val gains = e.customEqGains.orEmpty().toMutableList()
+                        while (gains.size < n) gains.add(0.0)
+                        gains[band] = a.getFloat(C.ARG_VALUE).toDouble()
+                        // moving a band switches custom EQ on (player_mfx.dart:172)
+                        e.copy(customEqGains = gains).withEq(custom = true)
+                    }
                 }
             }
             C.APPLY_EQ_PRESET -> effects.eqInfo.value?.let { eq ->
                 val preset = EqPreset.fromStorage(a.getString(C.ARG_NAME))
                 val gains = EqGains.presetGains(preset, eq.centersHz.size, eq.minMb / 100.0, eq.maxMb / 100.0)
-                persist { setMfxCustomEqGains(gains) }
-                setEqToggle(custom = true)
+                changeEffects { it.copy(customEqGains = gains).withEq(custom = true) }
             }
-            C.RESET_EFFECTS -> persist {
-                setSpeed(1.0); setPitch(1.0); setMfxPreset(null)
-                setMfxBassBoostEnabled(false); setMfxReverbEnabled(false); setMfxLofiEnabled(false)
-                setMfxCustomEqEnabled(false); setMfxCustomEqGains(null)
-            }
+            C.RESET_EFFECTS -> changeEffects { SongEffects() }
+            C.SAVE_SONG_EFFECTS -> saveSongEffects(a.getLong(C.ARG_SONG))
+            C.RESET_SONG_EFFECTS -> scope.launch { songEffectsRepo.reset(a.getLong(C.ARG_SONG)) }
             C.SLEEP_START -> sleepTimer.start(a.getLong(C.ARG_SECONDS), a.getBoolean(C.ARG_FINISH_SONG), a.getInt(C.ARG_FADE))
             C.SLEEP_START_TRACKS -> sleepTimer.startTracks(a.getInt(C.ARG_COUNT, 1), a.getInt(C.ARG_FADE))
             C.SLEEP_EXTEND -> extendTimer(a.getLong(C.ARG_SECONDS, SLEEP_EXTEND_SEC))
@@ -857,20 +871,21 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
         if (remember) persist { setRepeatMode(mode) }
     }
 
-    /**
-     * PLAY-14 (player_mfx.dart:142-180): bass boost, warmth and lo-fi exclude each other but leave
-     * custom EQ as is (precedence decides what is heard); enabling custom EQ turns the three off.
-     */
-    private fun setEqToggle(bass: Boolean? = null, warmth: Boolean? = null, lofi: Boolean? = null, custom: Boolean? = null) =
-        persist {
-            val s = this@SonoraPlaybackService.settings
-            val presetOn = listOf(bass, warmth, lofi).any { it == true }
-            val clearPresets = presetOn || custom == true
-            setMfxBassBoostEnabled(bass ?: (if (clearPresets) false else s.mfxBassBoostEnabled))
-            setMfxReverbEnabled(warmth ?: (if (clearPresets) false else s.mfxReverbEnabled))
-            setMfxLofiEnabled(lofi ?: (if (clearPresets) false else s.mfxLofiEnabled))
-            setMfxCustomEqEnabled(custom ?: s.mfxCustomEqEnabled)
+    /** The effects of the current song when it plays with its own (PLAY-33), else those of the queue. */
+    private fun changeEffects(change: (SongEffects) -> SongEffects) {
+        if (!songEffects.edit(change)) persist { updateEffects(change) }
+    }
+
+    /** Keeps what [songId] plays with now for good; nothing when the player has moved on to another song. */
+    private fun saveSongEffects(songId: Long) {
+        val song = queue.state.value.currentEntry?.songId?.takeIf { it == songId }?.let(queue::cachedSong) ?: return
+        if (mirroring) return
+        val own = songEffects.active
+        scope.launch {
+            // The settings are read through the same queue as changes to them, so one made just before is in.
+            songEffectsRepo.save(song.id, song.filePath, own ?: settingsRepo.updateEffects { it })
         }
+    }
 
     private fun persist(block: suspend SettingsRepository.() -> Unit) {
         scope.launch { settingsRepo.block() }

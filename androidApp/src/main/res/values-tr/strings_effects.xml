@@ -59,4 +59,15 @@
     <string name="effects_eq_classical">Klasik</string>
     <string name="effects_parametric_eq_override">Parametrik EQ açık olduğu için bu ekolayzır kontrollerinin yerini alır. Ayarlar › Ekolayzır bölümünden düzenleyebilirsin.</string>
     <string name="sleep_custom_slider">Uyku sayacının süresi</string>
+    <string name="effects_song_title">Bu şarkı</string>
+    <string name="effects_song_none">Şu anki efektleri bu şarkı için kaydet. Sıra için efekt ayarlamadığında şarkı onlarla çalar.</string>
+    <string name="effects_song_none_always">Şu anki efektleri kaydedersen bu şarkı hep onlarla çalar. Sıranın geri kalanı olduğu gibi kalır.</string>
+    <string name="effects_song_saved">Bu şarkı kayıtlı efektleriyle çalar. Sıranın geri kalanı kendi efektlerini korur.</string>
+    <string name="effects_song_changed">Değişikliklerin bu şarkı bitene kadar geçerli. Kalıcı olması için kaydet.</string>
+    <string name="effects_song_queue_wins">Bu şarkının kayıtlı efektleri var ama onun yerine sıra için ayarladıkların çalıyor. Bunu Ayarlar › Ses bölümünden değiştirebilirsin.</string>
+    <string name="effects_song_same_as_queue">Bu efektler bu şarkı için kayıtlı. Sıra için efekt ayarlamadığında şarkı onlarla çalar.</string>
+    <string name="effects_song_off_in_jam">Bu şarkının kayıtlı efektleri var ama bu Jam\'de kapalı.</string>
+    <string name="effects_song_save">Bu şarkı için kaydet</string>
+    <string name="effects_song_save_changes">Değişiklikleri kaydet</string>
+    <string name="effects_song_reset">Bu şarkı için sıfırla</string>
 </resources>

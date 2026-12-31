@@ -193,10 +193,12 @@ class DeviceSyncControllerTest {
         /** Models the stats baseline: the same bundle from the same sender again adds nothing. */
         private val baseline = HashMap<String, SyncBundle>()
         val relinks = mutableListOf<Map<Long, Long>>()
+        val withSongEffects = mutableListOf<Boolean>()
         override suspend fun deviceId() = "rx-device"
         override suspend fun exportBundle() = error("receiver never exports")
         override suspend fun bundleFor(bundle: SyncBundle, receiverDeviceId: String) = error("receiver never exports")
-        override suspend fun applyBundle(bundle: SyncBundle, senderDeviceId: String): DeviceSyncApplyResult {
+        override suspend fun applyBundle(bundle: SyncBundle, senderDeviceId: String, songEffects: Boolean): DeviceSyncApplyResult {
+            withSongEffects += songEffects
             log += "apply"
             applyError?.let { throw it }
             applied = bundle to senderDeviceId
@@ -653,6 +655,22 @@ class DeviceSyncControllerTest {
             advanceUntilIdle()
             assertEquals(if (remove) listOf("/dest/A/gone.mp3") else emptyList(), deleter.requested)
             assertEquals(if (remove) 1 else 0, finished(c).filesRemoved)
+        }
+    }
+
+    @Test fun theReceiverCanLeaveOutTheSendersSongEffects() = runTest {
+        for (wanted in listOf(true, false)) {
+            val (m, storage, library) = mirrorSetup()
+            val data = FakeData()
+            val c = controller({ FakeClient(m) }, storage, library, data)
+            c.startReceiving()
+            c.connect(target, "123123")
+            advanceUntilIdle()
+            val plan = assertNotNull(assertIs<DeviceSyncState.Planning>(c.state.value).plan)
+            assertTrue(c.startTransfer(plan.defaultSelection(), removeExtras = false, songEffects = wanted))
+            advanceUntilIdle()
+            finished(c)
+            assertTrue(data.withSongEffects.isNotEmpty() && data.withSongEffects.all { it == wanted })
         }
     }
 

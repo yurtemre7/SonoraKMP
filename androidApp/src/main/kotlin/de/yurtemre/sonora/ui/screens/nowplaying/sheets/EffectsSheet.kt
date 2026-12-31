@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -30,15 +31,18 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Timelapse
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderState
 import androidx.compose.material3.SuggestionChip
@@ -80,6 +84,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.yurtemre.sonora.R
 import de.yurtemre.sonora.playback.api.MfxUiState
 import de.yurtemre.sonora.playback.api.PlaybackConnection
+import de.yurtemre.sonora.playback.api.SongEffectsStatus
 import de.yurtemre.sonora.shared.model.AppSettings
 import de.yurtemre.sonora.shared.model.EqMode
 import de.yurtemre.sonora.shared.model.EqPreset
@@ -120,6 +125,11 @@ fun EffectsSheet(
             android.os.SystemClock.uptimeMillis() - pending.second < PENDING_PRESET_MS
         ) remote.copy(preset = pending.first) else remote.also { pendingPreset = null }
     }
+    // The next song may have effects of its own: a pick made for the last one is not held against them.
+    LaunchedEffect(song?.id) {
+        pendingPreset = null
+        mfx = connection.mfx.value
+    }
     val haptics = LocalHapticFeedback.current
     val parametricEqActive = mfx.activeEqMode == EqMode.Parametric
     val hasActiveEffects = !mfx.preset.isNormal ||
@@ -148,6 +158,22 @@ fun EffectsSheet(
                     connection.resetAllEffects()
                 },
             )
+
+            if (song != null) {
+                SongEffectsSection(
+                    status = mfx.songEffects,
+                    alwaysWins = settings.songEffectsOverride,
+                    onSave = {
+                        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                        connection.saveSongEffects(song.id)
+                    },
+                    onReset = {
+                        haptics.performHapticFeedback(HapticFeedbackType.Reject)
+                        pendingPreset = null
+                        connection.resetSongEffects(song.id)
+                    },
+                )
+            }
 
             PresetsSection(
                 mfx = mfx,
@@ -242,6 +268,40 @@ private fun SheetHeader(canReset: Boolean, onReset: () -> Unit) {
             Icon(Icons.Rounded.RestartAlt, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(6.dp))
             Text(stringResource(R.string.effects_reset_short))
+        }
+    }
+}
+
+/** PLAY-33: keep these effects for the current song, or give it the queue's back. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun SongEffectsSection(status: SongEffectsStatus, alwaysWins: Boolean, onSave: () -> Unit, onReset: () -> Unit) {
+    SectionCard(icon = Icons.Rounded.MusicNote, title = stringResource(R.string.effects_song_title)) {
+        Text(
+            text = stringResource(
+                when (status) {
+                    SongEffectsStatus.None -> if (alwaysWins) R.string.effects_song_none_always else R.string.effects_song_none
+                    SongEffectsStatus.Saved -> R.string.effects_song_saved
+                    SongEffectsStatus.Changed -> R.string.effects_song_changed
+                    SongEffectsStatus.QueueWins -> R.string.effects_song_queue_wins
+                    SongEffectsStatus.SameAsQueue -> R.string.effects_song_same_as_queue
+                    SongEffectsStatus.OffInJam -> R.string.effects_song_off_in_jam
+                },
+            ),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (status == SongEffectsStatus.None || status == SongEffectsStatus.Changed || status == SongEffectsStatus.QueueWins) {
+                Button(onClick = onSave, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(stringResource(if (status == SongEffectsStatus.Changed) R.string.effects_song_save_changes else R.string.effects_song_save))
+                }
+            }
+            if (status != SongEffectsStatus.None) {
+                OutlinedButton(onClick = onReset, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(stringResource(R.string.effects_song_reset))
+                }
+            }
         }
     }
 }

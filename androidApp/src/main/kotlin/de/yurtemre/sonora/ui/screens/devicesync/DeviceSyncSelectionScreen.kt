@@ -74,7 +74,7 @@ internal fun DeviceSyncSelectionScreen(
     folderError: Boolean,
     snackbar: SnackbarHostState,
     onPickFolder: () -> Unit,
-    onStart: (Set<Int>, Boolean) -> Unit,
+    onStart: (ids: Set<Int>, removeExtras: Boolean, songEffects: Boolean) -> Unit,
     onBack: () -> Unit,
 ) {
     val plan = planning.plan
@@ -82,6 +82,7 @@ internal fun DeviceSyncSelectionScreen(
     var deselected by rememberSaveable(planning.senderName, stateSaver = IdSetSaver) { mutableStateOf(emptySet<Int>()) }
     // Off by default and per sync: deleting is never a side effect of just pressing Start.
     var removeExtras by rememberSaveable(planning.senderName) { mutableStateOf(false) }
+    var songEffects by rememberSaveable(planning.senderName) { mutableStateOf(true) }
     val selected = remember(plan, deselected) { plan?.let { selectionOf(it, deselected) }.orEmpty() }
     val sections = remember(plan) { plan?.let(::sections).orEmpty() }
     SettingsScaffold(
@@ -90,7 +91,9 @@ internal fun DeviceSyncSelectionScreen(
         snackbar = snackbar,
         bottomBar = {
             if (plan != null && !planning.computing) {
-                StartBar(plan, selected, planning.freeBytes) { onStart(selected, removeExtras && plan.extras.isNotEmpty()) }
+                StartBar(plan, selected, planning.freeBytes) {
+                    onStart(selected, removeExtras && plan.extras.isNotEmpty(), songEffects)
+                }
             }
         },
     ) {
@@ -126,6 +129,11 @@ internal fun DeviceSyncSelectionScreen(
                 }
             }
         }
+        if (planning.songEffects > 0) {
+            item(key = "song_effects", contentType = "song_effects") {
+                SongEffectsCard(planning.songEffects, songEffects) { songEffects = it }
+            }
+        }
         if (plan.extras.isNotEmpty()) {
             item(key = "extras", contentType = "extras") {
                 ExtrasCard(plan, removeExtras) { removeExtras = it }
@@ -135,6 +143,34 @@ internal fun DeviceSyncSelectionScreen(
         }
         sections.forEach { section ->
             sectionItems(section, plan, selected) { deselected = deselectedAfter(plan, deselected, it) }
+        }
+    }
+}
+
+/** DSYNC-19: the other person's sound effects are theirs; this phone says whether it wants them. */
+@Composable
+private fun SongEffectsCard(count: Int, enabled: Boolean, onChange: (Boolean) -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    DeviceSyncCard {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                .toggleable(value = enabled, role = Role.Switch, onValueChange = onChange),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    pluralStringResource(R.plurals.devicesync_song_effects_title, count, count),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = cs.onSurface,
+                )
+                Text(
+                    stringResource(R.string.devicesync_song_effects_body),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = cs.onSurfaceVariant,
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Switch(checked = enabled, onCheckedChange = null)
         }
     }
 }

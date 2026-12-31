@@ -1,7 +1,9 @@
 package de.yurtemre.sonora.shared.backup
 
+import de.yurtemre.sonora.shared.model.MfxPreset
 import de.yurtemre.sonora.shared.model.Playlist
 import de.yurtemre.sonora.shared.model.Song
+import de.yurtemre.sonora.shared.model.SongEffects
 import de.yurtemre.sonora.shared.repo.api.SlotPlays
 import de.yurtemre.sonora.shared.repo.api.StatsSnapshot
 import kotlinx.serialization.ExperimentalSerializationApi
@@ -146,6 +148,13 @@ object BackupCodec {
     private fun JsonObjectBuilder.putUserData(u: BackupUserData) {
         fun section(key: String, items: Collection<JsonElement>) { if (items.isNotEmpty()) put(key, JsonArray(items.toList())) }
         if (u.ratings.isNotEmpty()) put("ratings", longMap(u.ratings.entries.associate { it.key.toString() to it.value.toLong() }))
+        section("songEffects", u.effects.map { (id, e) ->
+            buildJsonObject {
+                put("id", id); put("preset", e.preset?.storageName); put("speed", e.speed); put("pitch", e.pitch)
+                put("bassBoost", e.bassBoost); put("warmth", e.warmth); put("loFi", e.loFi); put("customEq", e.customEq)
+                e.customEqGains?.let { g -> put("customEqGains", JsonArray(g.map(::JsonPrimitive))) }
+            }
+        })
         section("smartPlaylists", u.smartPlaylists.map { (id, p) ->
             buildJsonObject {
                 put("id", id); put("name", p.name); put("matchAll", p.matchAll)
@@ -291,6 +300,18 @@ object BackupCodec {
             doc[key].orNull()?.let { e -> list(e, key).mapIndexed { i, raw -> read(raw, "$key[$i]") } }.orEmpty()
         return BackupUserData(
             ratings = idKeyedMap(doc["ratings"].orNull(), "ratings").mapValues { it.value.coerceIn(0, Int.MAX_VALUE.toLong()).toInt() },
+            effects = items("songEffects") { raw, p ->
+                val m = obj(raw, p)
+                fun flag(key: String) = m[key].orNull()?.let { bool(it, "$p.$key") } ?: false
+                fun factor(key: String) = m[key].orNull()?.let { decimal(it, "$p.$key") } ?: 1.0
+                int(m["id"], "$p.id") to SongEffects(
+                    preset = MfxPreset.fromStorage(str(m["preset"])), speed = factor("speed"), pitch = factor("pitch"),
+                    bassBoost = flag("bassBoost"), warmth = flag("warmth"), loFi = flag("loFi"), customEq = flag("customEq"),
+                    customEqGains = m["customEqGains"].orNull()?.let { g ->
+                        list(g, "$p.customEqGains").map { decimal(it, "$p.customEqGains") }
+                    },
+                )
+            }.toMap(),
             smartPlaylists = items("smartPlaylists") { raw, p ->
                 val m = obj(raw, p)
                 string(m["id"], "$p.id") to BackupSmartPlaylist(
@@ -349,6 +370,9 @@ object BackupCodec {
     private fun list(e: JsonElement?, path: String): JsonArray = e as? JsonArray ?: malformed(path)
     private fun string(e: JsonElement?, path: String): String = str(e) ?: malformed(path)
     private fun int(e: JsonElement?, path: String): Long = intOrNull(e) ?: malformed(path)
+
+    private fun decimal(e: JsonElement?, path: String): Double =
+        (e as? JsonPrimitive)?.takeIf { !it.isString }?.content?.toDoubleOrNull() ?: malformed(path)
 
     private fun bool(e: JsonElement?, path: String): Boolean =
         (e as? JsonPrimitive)?.takeIf { !it.isString }?.content?.toBooleanStrictOrNull() ?: malformed(path)

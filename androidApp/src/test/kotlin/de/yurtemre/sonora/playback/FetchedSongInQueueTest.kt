@@ -38,7 +38,7 @@ class FetchedSongInQueueTest {
         val bus = QueueStateBus()
         val playback = PlaybackConnectionImpl(
             app, FakeLibrary(listOf(testSong(1, "Mine"))),
-            get(de.yurtemre.sonora.shared.settings.SettingsRepository::class.java), bus, fetched,
+            get(de.yurtemre.sonora.shared.settings.SettingsRepository::class.java), bus, fetched, SongEffectsBus(),
         )
         val song = fetched.add { testSong(it, "Fetched") }
         bus.state.value = QueueState().load(listOf(1L, song.id), song.id)

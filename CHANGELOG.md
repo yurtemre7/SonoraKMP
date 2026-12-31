@@ -9,8 +9,13 @@ All notable changes to SonoraKMP. Generated from Conventional Commits.
 - **library:** Podcasts have a section of their own: long files leave your library, albums, shuffle and mixes, and pick up where you left off. Open it from the library's ⋮ menu or the Playlists tab
 - **library:** *Move to podcasts* and *Move to library* in a song's menu and in a selection work for files of any length, and your choice always counts more than the length. *Settings › Playback › Treat long files as podcasts* (before: *Remember position*) is only the first guess
 - **library:** When new files land in Podcasts because of their length, Home and the library remind you to check that no song is among them. After the update this includes the long files you already have
+- **playback:** Save sound effects for one song: set speed and filters in Effects and tap *Save for this song*. It plays with them in every queue and playlist, also after a restart, and the next song goes back to what the queue had. *Reset for this song* removes them
+- **playback:** Effects you set for the queue win over saved ones. *Settings › Sound › Saved song effects come first* turns that around
+- **jam:** The host chooses whether songs play with the effects saved for them
+- **sync:** Device sync can bring the effects saved for songs along, and the receiving phone can leave them out
 - **ui:** All dialogs share one set of buttons: the main action is filled (red when it deletes or replaces something), Cancel is plain text and a third choice is outlined. Long labels and large text get full-width buttons instead of being squeezed. The tag, alarm, smart playlist and duplicates sheets end the same way
 - **ui:** On tablets, unfolded foldables and desktop windows, menus and editors open as a dialog in the middle of the screen instead of a sheet at the bottom. Phones keep the sheets
+- **ui:** Deleting a liner note asks first, and restoring a backup is marked in red, because it replaces your settings and statistics
 
 ## 1.32.2 - 2026-12-26
 

@@ -5,6 +5,7 @@ import de.yurtemre.sonora.shared.library.cue.CuePoints
 import de.yurtemre.sonora.shared.library.cue.CueRange
 import de.yurtemre.sonora.shared.library.cue.CueSource
 import de.yurtemre.sonora.shared.library.notes.LinerNotes
+import de.yurtemre.sonora.shared.model.SongEffects
 
 /** A smart playlist; [rulesJson] is kept as text, so rules a newer app wrote survive a round trip. */
 data class BackupSmartPlaylist(val name: String, val matchAll: Boolean, val rulesJson: String, val createdAtMs: Long)
@@ -26,6 +27,8 @@ data class BackupPlay(val endedAtMs: Long, val playedMs: Long, val endPositionMs
  */
 data class BackupUserData(
     val ratings: Map<Long, Int> = emptyMap(),
+    /** Sound effects saved for single songs. */
+    val effects: Map<Long, SongEffects> = emptyMap(),
     /** By list id, in display order. */
     val smartPlaylists: Map<String, BackupSmartPlaylist> = emptyMap(),
     val cues: Map<Long, BackupCue> = emptyMap(),
@@ -41,7 +44,7 @@ data class BackupUserData(
 
     val songIds: Set<Long>
         get() = LinkedHashSet<Long>().apply {
-            addAll(ratings.keys); addAll(cues.keys); notes.keys.mapTo(this) { it.songId }
+            addAll(ratings.keys); addAll(effects.keys); addAll(cues.keys); notes.keys.mapTo(this) { it.songId }
             addAll(lyricsOffsets.keys); addAll(hiddenSongs); addAll(podcasts.keys); plays.keys.mapTo(this) { it.songId }
         }
 
@@ -50,6 +53,7 @@ data class BackupUserData(
         fun <V> bySong(m: Map<Long, V>): Map<Long, V> = m.rekey(newId)
         return copy(
             ratings = bySong(ratings),
+            effects = bySong(effects),
             cues = bySong(cues),
             notes = notes.rekey { k -> newId(k.songId)?.let { k.copy(songId = it) } },
             lyricsOffsets = bySong(lyricsOffsets),
@@ -62,6 +66,7 @@ data class BackupUserData(
     /** Drops or repairs values the app itself would never store (hand-edited files, untrusted peers). */
     fun sanitized(): BackupUserData = copy(
         ratings = ratings.filterValues { it in 1..SmartRules.MAX_RATING },
+        effects = effects.mapValues { it.value.sanitized() },
         cues = cues.mapNotNull { (id, c) ->
             if (c.dismissed) id to c
             else CuePoints.clipOf(CueRange(c.startMs, c.endMs), durationMs = 0)?.let { id to BackupCue(it.startMs, it.endMs) }
@@ -93,6 +98,7 @@ data class BackupUserData(
         val last = lastReceived
         return BackupUserData(
             ratings = pick(ratings, current.ratings, last?.ratings),
+            effects = pick(effects, current.effects, last?.effects),
             smartPlaylists = pick(smartPlaylists, current.smartPlaylists, last?.smartPlaylists),
             cues = pick(cues, current.cues, last?.cues),
             notes = pick(notes, current.notes, last?.notes),

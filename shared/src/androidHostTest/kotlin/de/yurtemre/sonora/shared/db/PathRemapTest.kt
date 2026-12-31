@@ -3,6 +3,7 @@ package de.yurtemre.sonora.shared.db
 import androidx.room.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import de.yurtemre.sonora.shared.library.cue.CueVirtualSongs
+import de.yurtemre.sonora.shared.model.SongEffects
 import de.yurtemre.sonora.shared.repo.LibraryHostContext
 import de.yurtemre.sonora.shared.repo.impl.PathRemapRepository
 import kotlinx.coroutines.Dispatchers
@@ -33,6 +34,7 @@ class PathRemapTest {
         db.playlistDao().insertEntries(listOf(PlaylistEntryEntity("p", 0, id, path)))
         db.statsDao().upsertSongStats(listOf(SongStatsEntity(id, path, plays = 7)))
         db.ratingDao().upsert(SongRatingEntity(id, path, 4))
+        db.songEffectsDao().upsert(SongEffects(speed = 0.85, warmth = true).toEntity(id, path))
         db.cueDao().upsert(SongCueEntity(id, path, 1_000, null, "user"))
         db.linerNoteDao().insert(LinerNoteEntity(songId = id, filePath = path, positionMs = 5, text = "n", createdAt = 1))
     }
@@ -45,6 +47,7 @@ class PathRemapTest {
         assertEquals(listOf<String?>("/m/b.mp3"), db.playlistDao().getEntries("p").map { it.filePath })
         assertEquals(listOf<String?>("/m/b.mp3"), db.statsDao().getAllSongStats().map { it.filePath })
         assertEquals(listOf("/m/b.mp3"), db.ratingDao().getAll().map { it.filePath })
+        assertEquals(listOf(SongEffects(speed = 0.85, warmth = true).toEntity(5, "/m/b.mp3")), db.songEffectsDao().getAll())
         assertEquals("/m/b.mp3", db.cueDao().get(5)?.filePath)
         assertEquals(listOf("/m/b.mp3"), db.linerNoteDao().observe(5).first().map { it.filePath })
         // The user data stays on the same song id.
@@ -69,6 +72,7 @@ class PathRemapTest {
         assertEquals(listOf(9L), db.favoritesDao().getSongs().map { it.songId })
         assertEquals(listOf(9L), db.ratingDao().getAll().map { it.songId })
         assertEquals(listOf(9L), db.statsDao().getAllSongStats().map { it.songId })
+        assertEquals(listOf(SongEffects(speed = 0.85, warmth = true).toEntity(9, "/m/b.mp3")), db.songEffectsDao().getAll())
         assertEquals(9L, db.cueDao().get(9)?.songId)
         assertEquals(listOf(9L), db.playlistDao().getEntries("p").map { it.songId })
     }
@@ -113,12 +117,14 @@ class PathRemapTest {
         )
         db.favoritesDao().upsertSongs(listOf(FavoriteSongEntity(oldId, "/m/a.flac", 100)))
         db.ratingDao().upsert(SongRatingEntity(oldId, "/m/a.flac", 5))
+        db.songEffectsDao().upsert(SongEffects(speed = 0.85, warmth = true).toEntity(oldId, "/m/a.flac"))
         db.statsDao().upsertSongStats(listOf(SongStatsEntity(oldId, "/m/a.flac", plays = 3)))
         db.playlistDao().insertPlaylist(PlaylistEntity("p", "P", createdAtMs = 1, position = 0))
         db.playlistDao().insertEntries(listOf(PlaylistEntryEntity("p", 0, oldId, "/m/a.flac")))
         PathRemapRepository(db).remap(mapOf("/m/a.flac" to "/m/b.flac"))
         assertEquals(listOf(newId), db.favoritesDao().getSongs().map { it.songId })
         assertEquals(listOf(newId), db.ratingDao().getAll().map { it.songId })
+        assertEquals(listOf(newId), db.songEffectsDao().getAll().map { it.songId })
         assertEquals(listOf(newId), db.statsDao().getAllSongStats().map { it.songId })
         assertEquals(listOf(newId), db.playlistDao().getEntries("p").map { it.songId })
     }

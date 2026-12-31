@@ -208,7 +208,7 @@ The one bold element. Everything around it stays quiet.
 
     When the labels do not fit on one line (long translations, large text), all of them become full width, one below the
     other: `confirm`, `other`, `dismiss`. A dialog that only shows something, or closes when a row is picked, has
-    `dismiss` alone. The label of `confirm` says what happens ("Delete", "Move"), not "OK".
+    `dismiss` alone. What cannot be brought back asks first in a dialog of its own, also from a red `other`. The label of `confirm` says what happens ("Delete", "Move"), not "OK".
 9d. **Sheets.** Every sheet is a `SonoraSheet`, never a bare `ModalBottomSheet`. The window it opens in decides its form:
 
     | Window | Sheets (menus, editors, pickers) | Dialogs (questions, one field) |

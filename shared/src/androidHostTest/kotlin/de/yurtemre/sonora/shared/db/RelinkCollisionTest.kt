@@ -2,6 +2,7 @@ package de.yurtemre.sonora.shared.db
 
 import androidx.room.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import de.yurtemre.sonora.shared.model.SongEffects
 import de.yurtemre.sonora.shared.repo.LibraryHostContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -54,6 +55,19 @@ class RelinkCollisionTest {
         db.ratingDao().upsert(SongRatingEntity(5, "/m/a.mp3", 4))
         db.relinkDao().relinkAll()
         assertEquals(listOf(SongRatingEntity(9, "/m/a.mp3", 4)), db.ratingDao().getAll())
+    }
+
+    @Test fun savedEffectsOnBothIdsKeepTheNewOnes() = withDb { db ->
+        db.songEffectsDao().upsert(SongEffects(speed = 0.5).toEntity(5, "/m/a.mp3"))
+        db.songEffectsDao().upsert(SongEffects(speed = 1.5).toEntity(9, "/m/a.mp3"))
+        db.relinkDao().relinkAll()
+        assertEquals(listOf(SongEffects(speed = 1.5).toEntity(9, "/m/a.mp3")), db.songEffectsDao().getAll())
+    }
+
+    @Test fun savedEffectsOnlyOnTheOldIdMove() = withDb { db ->
+        db.songEffectsDao().upsert(SongEffects(speed = 0.5).toEntity(5, "/m/a.mp3"))
+        db.relinkDao().relinkAll()
+        assertEquals(listOf(SongEffects(speed = 0.5).toEntity(9, "/m/a.mp3")), db.songEffectsDao().getAll())
     }
 
     @Test fun statsOnBothIdsAreSummed() = withDb { db ->

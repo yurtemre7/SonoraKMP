@@ -12,6 +12,9 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -23,6 +26,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.width
 import androidx.test.core.app.ApplicationProvider
 import de.yurtemre.sonora.R
+import de.yurtemre.sonora.shared.library.notes.LinerNote
+import de.yurtemre.sonora.ui.sheets.LinerNoteDialog
+import de.yurtemre.sonora.ui.sheets.NoteEdit
 import de.yurtemre.sonora.ui.sheets.PlaylistSelectorSheet
 import de.yurtemre.sonora.ui.theme.SonoraTheme
 import org.junit.Assert.assertEquals
@@ -85,6 +91,19 @@ class SonoraDialogTest {
         }
         listOf("Save", "Cancel", "Delete").forEach { compose.onNodeWithText(it).performClick() }
         compose.runOnIdle { assertEquals(listOf("Save", "Cancel", "Delete"), clicked) }
+    }
+
+    @Test fun deletingALinerNoteAsksFirst() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val note = NoteEdit.Existing(LinerNote(id = 1, songId = 1, positionMs = 83_000, text = "Solo", createdAtMs = 0))
+        compose.setContent { SonoraTheme { LinerNoteDialog(note, { _, _ -> }, onDelete = { clicked += "deleted" }, onDismiss = {}) } }
+        fun deletes() = compose.onAllNodesWithText(app.getString(R.string.delete))
+        deletes().onFirst().performClick()
+        compose.onNodeWithText(app.getString(R.string.notes_delete_title)).assertExists()
+        compose.runOnIdle { assertTrue(clicked.isEmpty()) }
+        deletes().onLast().performClick()
+        compose.runOnIdle { assertEquals(listOf("deleted"), clicked) }
+        compose.onNodeWithText(app.getString(R.string.notes_delete_title)).assertDoesNotExist()
     }
 
     @Test fun aDisabledActionDoesNothing() {

@@ -111,7 +111,7 @@ val appModule = module {
             backup = get(), settings = get(), scope = get(),
             wipeAll = {
                 AppWiper(
-                    androidContext(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(),
+                    androidContext(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(),
                 ).wipe()
             },
         )
@@ -193,6 +193,7 @@ val appModule = module {
     }
 
     single { de.yurtemre.sonora.jam.JamFetchedSongs() }
+    single { de.yurtemre.sonora.playback.SongEffectsBus() }
     // Jam: synchronized playback over the LAN. A guest's own playback waits for a choice (JamPlaybackGuard).
     single { JamPlaybackGuard(get<JamController>(), CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)) }
     single {

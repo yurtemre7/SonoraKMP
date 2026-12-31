@@ -179,6 +179,7 @@ fun SettingsBackupRoute(onBack: () -> Unit) {
             title = stringResource(R.string.settings_backup_confirm_title),
             message = stringResource(R.string.settings_backup_confirm_body),
             confirmLabel = stringResource(R.string.backup_restore_action),
+            destructive = true, // settings and listening stats are replaced
             onDismiss = { pendingRestore = null },
             onConfirm = {
                 pendingRestore = null
