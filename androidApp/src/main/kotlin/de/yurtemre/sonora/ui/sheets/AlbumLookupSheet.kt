@@ -15,7 +15,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -62,6 +61,7 @@ import de.yurtemre.sonora.shared.net.OnlineFeature
 import de.yurtemre.sonora.shared.net.allowsOnline
 import de.yurtemre.sonora.shared.settings.SettingsRepository
 import de.yurtemre.sonora.ui.components.CheckRow
+import de.yurtemre.sonora.ui.components.SonoraSheet
 import de.yurtemre.sonora.ui.navigation.LocalOpenOnlineSettings
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -244,7 +244,7 @@ fun AlbumLookupSheet(
         }
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    SonoraSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).testTag("album_lookup_sheet"),
             verticalArrangement = Arrangement.spacedBy(8.dp),

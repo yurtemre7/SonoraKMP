@@ -16,7 +16,6 @@ import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -29,6 +28,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import de.yurtemre.sonora.R
 import de.yurtemre.sonora.shared.jam.JamSettings
+import de.yurtemre.sonora.ui.components.SonoraSheet
 import de.yurtemre.sonora.ui.screens.settings.SwitchRow
 
 /**
@@ -44,7 +44,7 @@ fun JamStartSheet(onDismiss: () -> Unit, onStart: (JamSettings) -> Unit) {
     var canControl by rememberSaveable { mutableStateOf(defaults.guestsCanControl) }
     var allowFetch by rememberSaveable { mutableStateOf(defaults.allowGuestFetch) }
     var songEffects by rememberSaveable { mutableStateOf(defaults.songEffects) }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    SonoraSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 16.dp).navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(8.dp),

@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
@@ -27,6 +26,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import de.yurtemre.sonora.R
+import de.yurtemre.sonora.ui.components.ConfirmDialog
+import de.yurtemre.sonora.ui.components.DialogAction
+import de.yurtemre.sonora.ui.components.SonoraDialog
 import de.yurtemre.sonora.ui.format.DurationFormat
 import de.yurtemre.sonora.shared.library.notes.LinerNote
 import de.yurtemre.sonora.shared.library.notes.LinerNotes
@@ -101,9 +103,10 @@ internal fun LinerNoteDialog(
     }
     var timeText by remember(edit) { mutableStateOf(noteTime(initialMs)) }
     var text by remember(edit) { mutableStateOf((edit as? NoteEdit.Existing)?.note?.text.orEmpty()) }
+    var confirmDelete by remember(edit) { mutableStateOf(false) }
     val parsed = LinerNotes.parseTime(timeText)
     val canSave = parsed != null && text.isNotBlank()
-    AlertDialog(
+    SonoraDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(stringResource(if (edit is NoteEdit.Existing) R.string.notes_dialog_edit else R.string.notes_dialog_new))
@@ -130,14 +133,18 @@ internal fun LinerNoteDialog(
                 )
             }
         },
-        confirmButton = {
-            TextButton(onClick = { parsed?.let { onSave(it, text) } }, enabled = canSave) { Text(stringResource(R.string.save)) }
-        },
-        dismissButton = {
-            Row {
-                if (onDelete != null) TextButton(onClick = onDelete) { Text(stringResource(R.string.delete)) }
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
-            }
-        },
+        confirm = DialogAction(stringResource(R.string.save), enabled = canSave) { parsed?.let { onSave(it, text) } },
+        other = onDelete?.let { DialogAction(stringResource(R.string.delete), destructive = true) { confirmDelete = true } },
+        dismiss = DialogAction(stringResource(R.string.cancel), onClick = onDismiss),
     )
+    if (confirmDelete && onDelete != null) {
+        ConfirmDialog(
+            title = stringResource(R.string.notes_delete_title),
+            message = stringResource(R.string.notes_delete_body),
+            onConfirm = onDelete,
+            onDismiss = { confirmDelete = false },
+            confirmLabel = stringResource(R.string.delete),
+            destructive = true,
+        )
+    }
 }

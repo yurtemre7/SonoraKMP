@@ -7,11 +7,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,6 +25,8 @@ import de.yurtemre.sonora.shared.library.AlbumGrouper
 import de.yurtemre.sonora.shared.library.SearchMatcher
 import de.yurtemre.sonora.shared.model.Playlist
 import de.yurtemre.sonora.shared.model.Song
+import de.yurtemre.sonora.ui.components.DialogAction
+import de.yurtemre.sonora.ui.components.SonoraDialog
 import de.yurtemre.sonora.ui.components.rememberPickerSearch
 
 /** Most rows shown at once: the search field narrows a long library down. */
@@ -63,7 +63,7 @@ internal fun AlarmSourcePicker(
         SourceKind.Default -> emptyList()
     }
 
-    AlertDialog(
+    SonoraDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(title)) },
         text = {
@@ -103,6 +103,6 @@ internal fun AlarmSourcePicker(
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        dismiss = DialogAction(stringResource(R.string.cancel), onClick = onDismiss),
     )
 }

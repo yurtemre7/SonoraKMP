@@ -11,7 +11,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearWavyProgressIndicator
@@ -32,6 +31,8 @@ import de.yurtemre.sonora.BuildConfig
 import de.yurtemre.sonora.R
 import de.yurtemre.sonora.platform.UrlOpener
 import de.yurtemre.sonora.shared.update.UpdateCheckResult
+import de.yurtemre.sonora.ui.components.DialogAction
+import de.yurtemre.sonora.ui.components.SonoraDialog
 import de.yurtemre.sonora.ui.screens.changelog.MarkdownParser
 import de.yurtemre.sonora.ui.screens.changelog.MdDocument
 import de.yurtemre.sonora.ui.screens.changelog.SleeveMarkdown
@@ -64,35 +65,28 @@ fun UpdateDialog(
     val notes = remember(update.notesMarkdown) { MarkdownParser.parse(update.notesMarkdown) }
     val install = (state as? UpdateUiState.Install)?.takeIf { it.update == update }
     val openRelease = { onDismiss(); UrlOpener.openOrSay(context, releasePage) }
-    val later = @Composable { TextButton(onClick = onDismiss) { Text(stringResource(R.string.update_action_later)) } }
+    val running = install is UpdateUiState.Downloading || install is UpdateUiState.Verifying ||
+        install is UpdateUiState.ReadyToInstall || install is UpdateUiState.Installing
 
-    AlertDialog(
+    SonoraDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.update_sheet_title)) },
         text = { UpdateBody(update, notes, install, installSupported, onBrowser = openRelease) },
-        confirmButton = {
-            when {
-                !installSupported -> TextButton(onClick = openRelease) { Text(stringResource(R.string.update2_open_release)) }
-                install == null || install is UpdateUiState.Installed -> TextButton(onClick = {
-                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                    onInstall()
-                }) { Text(stringResource(R.string.update_action_install)) }
-                install is UpdateUiState.NeedsPermission -> TextButton(onClick = onOpenPermissionSettings) {
-                    Text(stringResource(R.string.update2_open_settings))
-                }
-                install is UpdateUiState.InstallFailed -> TextButton(onClick = onRetry) { Text(stringResource(R.string.update_action_retry)) }
-                install is UpdateUiState.Downloading || install is UpdateUiState.Verifying ||
-                    install is UpdateUiState.ReadyToInstall || install is UpdateUiState.Installing -> TextButton(onClick = {
-                    haptics.performHapticFeedback(HapticFeedbackType.Reject)
-                    onCancel()
-                }) { Text(stringResource(R.string.update2_cancel)) }
+        confirm = when {
+            !installSupported -> DialogAction(stringResource(R.string.update2_open_release), onClick = openRelease)
+            running -> null
+            install is UpdateUiState.NeedsPermission ->
+                DialogAction(stringResource(R.string.update2_open_settings), onClick = onOpenPermissionSettings)
+            install is UpdateUiState.InstallFailed -> DialogAction(stringResource(R.string.update_action_retry), onClick = onRetry)
+            else -> DialogAction(stringResource(R.string.update_action_install)) {
+                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                onInstall()
             }
         },
-        dismissButton = {
-            val running = install is UpdateUiState.Downloading || install is UpdateUiState.Verifying ||
-                install is UpdateUiState.ReadyToInstall || install is UpdateUiState.Installing
-            if (!running) later()
-        },
+        dismiss = if (running && installSupported) DialogAction(stringResource(R.string.update2_cancel)) {
+            haptics.performHapticFeedback(HapticFeedbackType.Reject)
+            onCancel()
+        } else DialogAction(stringResource(R.string.update_action_later), onClick = onDismiss),
     )
 }
 

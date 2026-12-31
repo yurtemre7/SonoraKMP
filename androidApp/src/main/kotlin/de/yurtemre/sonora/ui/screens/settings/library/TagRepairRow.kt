@@ -9,11 +9,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Healing
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,6 +31,8 @@ import de.yurtemre.sonora.permissions.TagAccessDialogs
 import de.yurtemre.sonora.permissions.TagAccessFixer
 import de.yurtemre.sonora.permissions.rememberTagAccessFixer
 import de.yurtemre.sonora.shared.fileops.RepairItem
+import de.yurtemre.sonora.ui.components.DialogAction
+import de.yurtemre.sonora.ui.components.SonoraDialog
 import de.yurtemre.sonora.ui.screens.settings.SettingsRow
 import kotlinx.coroutines.launch
 
@@ -103,7 +103,7 @@ fun TagRepairRow(snackbar: SnackbarHostState, onOpenChange: (Boolean) -> Unit = 
         onClick = { if (repairs.isNotEmpty()) show(repairs) },
     )
     val items = shown ?: return
-    AlertDialog(
+    SonoraDialog(
         onDismissRequest = { if (!busy) show(null) },
         title = { Text(pluralStringResource(R.plurals.tag_repair_title, items.size, items.size)) },
         text = {
@@ -120,28 +120,22 @@ fun TagRepairRow(snackbar: SnackbarHostState, onOpenChange: (Boolean) -> Unit = 
                 }
             }
         },
-        confirmButton = {
-            TextButton(enabled = !busy, onClick = {
-                busy = true
-                if (Build.VERSION.SDK_INT >= 30 && !fixer.fileAccessGranted) {
-                    pendingRestore = true
-                    fixer.requestFileAccess()
-                } else {
-                    proceed()
-                }
-            }) { Text(stringResource(R.string.tag_repair_restore)) }
-        },
-        dismissButton = {
-            Column {
-                TextButton(enabled = !busy, onClick = {
-                    busy = true
-                    scope.launch {
-                        TagFileAccess.keepRepairs(context, items)
-                        finish(null)
-                    }
-                }) { Text(stringResource(R.string.tag_repair_keep)) }
-                TextButton(enabled = !busy, onClick = { show(null) }) { Text(stringResource(R.string.tag_repair_later)) }
+        confirm = DialogAction(stringResource(R.string.tag_repair_restore), enabled = !busy) {
+            busy = true
+            if (Build.VERSION.SDK_INT >= 30 && !fixer.fileAccessGranted) {
+                pendingRestore = true
+                fixer.requestFileAccess()
+            } else {
+                proceed()
             }
         },
+        other = DialogAction(stringResource(R.string.tag_repair_keep), enabled = !busy) {
+            busy = true
+            scope.launch {
+                TagFileAccess.keepRepairs(context, items)
+                finish(null)
+            }
+        },
+        dismiss = DialogAction(stringResource(R.string.tag_repair_later), enabled = !busy) { show(null) },
     )
 }

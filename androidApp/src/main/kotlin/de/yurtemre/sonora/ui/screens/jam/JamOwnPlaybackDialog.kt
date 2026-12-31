@@ -1,9 +1,6 @@
 package de.yurtemre.sonora.ui.screens.jam
 
-import androidx.compose.foundation.layout.Row
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.res.stringResource
@@ -12,6 +9,8 @@ import de.yurtemre.sonora.R
 import de.yurtemre.sonora.jam.JamController
 import de.yurtemre.sonora.jam.JamPlaybackGuard
 import de.yurtemre.sonora.jam.JamUiState
+import de.yurtemre.sonora.ui.components.DialogAction
+import de.yurtemre.sonora.ui.components.SonoraDialog
 import org.koin.compose.koinInject
 
 /**
@@ -28,7 +27,8 @@ fun JamOwnPlaybackDialog(onSentToJam: (sent: Int) -> Unit = {}) {
     val p = pending ?: return
     val joined = state as? JamUiState.Joined
     val addable = guard.canAddToJam(p)
-    AlertDialog(
+    val leave = DialogAction(stringResource(R.string.jam_own_leave), onClick = guard::leaveAndPlay)
+    SonoraDialog(
         onDismissRequest = guard::stay,
         title = { Text(stringResource(R.string.jam_own_title)) },
         text = {
@@ -37,15 +37,8 @@ fun JamOwnPlaybackDialog(onSentToJam: (sent: Int) -> Unit = {}) {
                 else stringResource(R.string.jam_own_body, joined?.hostName.orEmpty()),
             )
         },
-        confirmButton = {
-            if (addable) TextButton(onClick = { onSentToJam(guard.addToJam()) }) { Text(stringResource(R.string.jam_own_add)) }
-            else TextButton(onClick = guard::leaveAndPlay) { Text(stringResource(R.string.jam_own_leave)) }
-        },
-        dismissButton = {
-            Row {
-                if (addable) TextButton(onClick = guard::leaveAndPlay) { Text(stringResource(R.string.jam_own_leave)) }
-                TextButton(onClick = guard::stay) { Text(stringResource(R.string.jam_own_stay)) }
-            }
-        },
+        confirm = if (addable) DialogAction(stringResource(R.string.jam_own_add)) { onSentToJam(guard.addToJam()) } else leave,
+        other = leave.takeIf { addable },
+        dismiss = DialogAction(stringResource(R.string.jam_own_stay), onClick = guard::stay),
     )
 }

@@ -11,7 +11,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.FontDownload
 import androidx.compose.material.icons.rounded.Memory
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -19,7 +18,6 @@ import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -35,7 +33,9 @@ import androidx.compose.ui.unit.dp
 import com.mikepenz.aboutlibraries.ui.compose.android.produceLibraries
 import com.mikepenz.aboutlibraries.ui.compose.m3.LibrariesContainer
 import de.yurtemre.sonora.R
+import de.yurtemre.sonora.ui.components.DialogAction
 import de.yurtemre.sonora.ui.components.SectionHeader
+import de.yurtemre.sonora.ui.components.SonoraDialog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -108,7 +108,7 @@ private fun LicenseDialog(title: String, asset: String, note: String?, onDismiss
                 .getOrDefault("")
         }
     }
-    AlertDialog(
+    SonoraDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
@@ -118,6 +118,6 @@ private fun LicenseDialog(title: String, asset: String, note: String?, onDismiss
                 modifier = Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState()),
             )
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.info2_close)) } },
+        dismiss = DialogAction(stringResource(R.string.info2_close), onClick = onDismiss),
     )
 }

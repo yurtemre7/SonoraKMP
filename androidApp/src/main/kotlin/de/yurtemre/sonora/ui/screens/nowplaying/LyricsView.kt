@@ -11,7 +11,6 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.graphics.toArgb
@@ -19,6 +18,7 @@ import androidx.compose.ui.platform.LocalContext
 import de.yurtemre.sonora.platform.LyricCardShare
 import de.yurtemre.sonora.platform.LyricCardStyle
 import de.yurtemre.sonora.shared.lyrics.LyricCard
+import de.yurtemre.sonora.ui.components.SonoraSheet
 import de.yurtemre.sonora.ui.components.displayArtist
 import de.yurtemre.sonora.ui.components.displayTitle
 import kotlinx.coroutines.launch
@@ -505,7 +505,7 @@ private fun PlainLyrics(lyrics: Lyrics, modifier: Modifier) {
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun LyricLineSheet(line: String, canShare: Boolean, onReplay: () -> Unit, onShare: () -> Unit, onDismiss: () -> Unit) {
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState()) {
+    SonoraSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState()) {
         Column(Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
             Text(
                 line,

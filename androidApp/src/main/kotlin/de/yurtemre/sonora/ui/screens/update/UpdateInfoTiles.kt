@@ -15,7 +15,6 @@ import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.NewReleases
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.WarningAmber
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -23,7 +22,6 @@ import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,6 +43,8 @@ import de.yurtemre.sonora.R
 import de.yurtemre.sonora.platform.UrlOpener
 import de.yurtemre.sonora.shared.model.UpdateChannel
 import de.yurtemre.sonora.shared.update.UpdateFailure
+import de.yurtemre.sonora.ui.components.DialogAction
+import de.yurtemre.sonora.ui.components.SonoraDialog
 import de.yurtemre.sonora.ui.format.DateFormats
 import de.yurtemre.sonora.ui.format.currentLocale
 import de.yurtemre.sonora.ui.screens.settings.SegmentedRow
@@ -132,17 +132,13 @@ fun UpdateCheckTile(modifier: Modifier = Modifier, viewModel: UpdateViewModel = 
 @Composable
 fun RateLimitDialog(resetAtMs: Long, onDismiss: () -> Unit) {
     val context = LocalContext.current
-    AlertDialog(
+    SonoraDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Rounded.WarningAmber, null) },
         title = { Text(stringResource(R.string.update_rate_limit_title)) },
         text = { Text(stringResource(R.string.update_rate_limit_message, formatWhen(resetAtMs))) },
-        confirmButton = {
-            TextButton(onClick = { onDismiss(); UrlOpener.openOrSay(context, UpdateViewModel.releasesUrl) }) {
-                Text(stringResource(R.string.update_action_browser))
-            }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.info2_close)) } },
+        confirm = DialogAction(stringResource(R.string.update_action_browser)) { onDismiss(); UrlOpener.openOrSay(context, UpdateViewModel.releasesUrl) },
+        dismiss = DialogAction(stringResource(R.string.info2_close), onClick = onDismiss),
     )
 }
 

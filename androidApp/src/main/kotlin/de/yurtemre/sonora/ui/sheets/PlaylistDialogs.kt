@@ -2,10 +2,8 @@ package de.yurtemre.sonora.ui.sheets
 
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -24,6 +22,8 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.tooling.preview.Preview
 import de.yurtemre.sonora.R
+import de.yurtemre.sonora.ui.components.DialogAction
+import de.yurtemre.sonora.ui.components.SonoraDialog
 import de.yurtemre.sonora.ui.theme.SonoraTheme
 
 /**
@@ -49,7 +49,7 @@ fun TextInputDialog(
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     val canSubmit = allowBlank || value.text.isNotBlank()
     val submit = { if (canSubmit) { onSubmit(value.text.trim()); onDismiss() } }
-    AlertDialog(
+    SonoraDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
@@ -69,12 +69,8 @@ fun TextInputDialog(
                 modifier = Modifier.focusRequester(focus).testTag("text_input_field"),
             )
         },
-        confirmButton = {
-            TextButton(onClick = submit, enabled = canSubmit) { Text(confirmLabel) }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.sheets_dialog_cancel)) }
-        },
+        confirm = DialogAction(confirmLabel, enabled = canSubmit, onClick = submit),
+        dismiss = DialogAction(stringResource(R.string.sheets_dialog_cancel), onClick = onDismiss),
     )
 }
 

@@ -14,12 +14,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -39,6 +37,8 @@ import de.yurtemre.sonora.playback.api.SleepTimerUiState
 import de.yurtemre.sonora.shared.model.MfxPreset
 import de.yurtemre.sonora.shared.model.PlayerBackdrop
 import de.yurtemre.sonora.shared.model.Song
+import de.yurtemre.sonora.ui.components.DialogAction
+import de.yurtemre.sonora.ui.components.SonoraDialog
 import de.yurtemre.sonora.ui.navigation.SamePlace
 import de.yurtemre.sonora.ui.navigation.KeptWhileHidden
 import de.yurtemre.sonora.ui.components.MfxBadge
@@ -366,16 +366,14 @@ private fun LiveSeekBar(vm: NowPlayingViewModel, durationMs: Long, isPlaying: Bo
     )
     shown?.let { note ->
         val time = DurationFormat.clockMs(note.positionMs)
-        AppThemedPopup { AlertDialog(
+        AppThemedPopup { SonoraDialog(
             onDismissRequest = { shown = null },
             title = { Text(stringResource(R.string.notes_tick_title, time)) },
             text = { Text(note.text) },
-            confirmButton = {
-                TextButton(onClick = { vm.seekTo(LinerNotes.clipRelativeMs(note.positionMs, clipStart).coerceAtLeast(0L)); shown = null }) {
-                    Text(stringResource(R.string.notes_jump))
-                }
+            confirm = DialogAction(stringResource(R.string.notes_jump)) {
+                vm.seekTo(LinerNotes.clipRelativeMs(note.positionMs, clipStart).coerceAtLeast(0L)); shown = null
             },
-            dismissButton = { TextButton(onClick = { shown = null }) { Text(stringResource(R.string.notes_close)) } },
+            dismiss = DialogAction(stringResource(R.string.notes_close)) { shown = null },
         ) }
     }
 }

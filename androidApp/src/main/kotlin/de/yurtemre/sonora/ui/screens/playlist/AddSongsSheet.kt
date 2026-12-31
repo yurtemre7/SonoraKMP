@@ -19,6 +19,7 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
+import de.yurtemre.sonora.ui.components.SonoraSheet
 import de.yurtemre.sonora.ui.theme.PillShape
 import de.yurtemre.sonora.ui.components.displayTitle
 import androidx.compose.foundation.layout.Column
@@ -33,7 +34,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -70,7 +70,7 @@ internal fun AddSongsSheet(existing: Set<Long>, onAdd: (List<Long>) -> Unit, onD
         SearchMatcher.songs(all.filter { it.id !in hidden })
     }
     val visible = shown.orEmpty()
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    SonoraSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(Modifier.fillMaxWidth()) {
             Text(
                 stringResource(R.string.playlist_add_title),

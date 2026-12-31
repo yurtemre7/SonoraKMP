@@ -1,5 +1,6 @@
 package de.yurtemre.sonora.ui.sheets
 
+import de.yurtemre.sonora.ui.components.SonoraSheet
 import de.yurtemre.sonora.ui.components.displayAlbum
 import de.yurtemre.sonora.ui.components.displayArtist
 import android.content.ClipData
@@ -26,7 +27,6 @@ import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.SnackbarHostState
@@ -239,7 +239,7 @@ fun SongInfoSheet(song: Song, onDismiss: () -> Unit) {
         chapters = if (song.id < 0) emptyList() else withContext(Dispatchers.IO) { FileChapters.read(song.filePath, song.durationMs) }
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    SonoraSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Box {
             LazyColumn(Modifier.fillMaxWidth().testTag("song_info_sheet")) {
                 item(key = "header") { Header(song) }

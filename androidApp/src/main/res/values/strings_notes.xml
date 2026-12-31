@@ -12,6 +12,8 @@
     <string name="notes_counter">%1$d / %2$d</string>
     <string name="notes_time_invalid">Enter a time like 1:23</string>
     <string name="notes_saved">Note saved</string>
+    <string name="notes_delete_title">Delete this note?</string>
+    <string name="notes_delete_body">This can’t be undone.</string>
     <string name="notes_deleted">Note deleted</string>
     <string name="notes_limit">Could not save the note. A song holds at most %1$d notes.</string>
     <string name="notes_edit_action">Edit note at %1$s</string>

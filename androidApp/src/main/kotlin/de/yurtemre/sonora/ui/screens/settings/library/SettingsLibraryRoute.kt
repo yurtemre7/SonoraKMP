@@ -18,7 +18,6 @@ import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.MusicOff
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.VisibilityOff
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -51,6 +50,8 @@ import de.yurtemre.sonora.shared.queue.isEmpty
 import de.yurtemre.sonora.shared.repo.api.LibraryRepository
 import de.yurtemre.sonora.shared.repo.api.SyncOutcome
 import de.yurtemre.sonora.shared.settings.SettingsRepository
+import de.yurtemre.sonora.ui.components.DialogAction
+import de.yurtemre.sonora.ui.components.SonoraDialog
 import de.yurtemre.sonora.ui.screens.settings.ChipsRow
 import de.yurtemre.sonora.ui.screens.settings.LibrarySyncCard
 import de.yurtemre.sonora.ui.screens.settings.SettingsRow
@@ -261,7 +262,7 @@ fun SettingsLibraryRoute(onBack: () -> Unit) {
 
 @Composable
 private fun HiddenSongsDialog(paths: Set<String>, onUnhide: (String) -> Unit, onUnhideAll: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
+    SonoraDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.settings_hidden_songs_title)) },
         text = {
@@ -280,7 +281,7 @@ private fun HiddenSongsDialog(paths: Set<String>, onUnhide: (String) -> Unit, on
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onUnhideAll) { Text(stringResource(R.string.settings_hidden_songs_unhide_all)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.settings_hidden_songs_close)) } },
+        confirm = DialogAction(stringResource(R.string.settings_hidden_songs_unhide_all), onClick = onUnhideAll),
+        dismiss = DialogAction(stringResource(R.string.settings_hidden_songs_close), onClick = onDismiss),
     )
 }

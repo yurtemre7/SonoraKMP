@@ -14,7 +14,6 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -35,6 +34,7 @@ import de.yurtemre.sonora.shared.model.AlbumSort
 import de.yurtemre.sonora.shared.model.ArtistSort
 import de.yurtemre.sonora.shared.model.PlaylistSort
 import de.yurtemre.sonora.shared.model.SongSort
+import de.yurtemre.sonora.ui.components.SonoraSheet
 import de.yurtemre.sonora.ui.navigation.LibraryTab
 import de.yurtemre.sonora.ui.navigation.labelRes
 
@@ -79,7 +79,7 @@ fun SortSheet(
     onDismiss: () -> Unit,
 ) {
     val haptic = LocalHapticFeedback.current
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    SonoraSheet(onDismissRequest = onDismiss) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),

@@ -25,12 +25,10 @@ import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SwapHoriz
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -72,6 +70,8 @@ import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.ui.components.AppDropdownMenu
 import de.yurtemre.sonora.ui.components.AppMenuItem
 import de.yurtemre.sonora.ui.components.DevBadge
+import de.yurtemre.sonora.ui.components.DialogAction
+import de.yurtemre.sonora.ui.components.SonoraDialog
 import de.yurtemre.sonora.ui.components.SonoraInsets
 import de.yurtemre.sonora.ui.components.rememberPickerSearch
 import de.yurtemre.sonora.ui.screens.home.dashboard.HomeActions
@@ -280,7 +280,7 @@ private fun PlatePicker(code: String, lists: List<ShelfItem>, home: HomeUi, onPi
         lists.map { Pick(it.key, it.title, it.subtitle) } + home.records.filter { it.isKnown }.map { Pick(it.key, it.album.name, it.album.artist) }
     }
     val rows = rememberPickerSearch(all, query) { picks -> SearchMatcher(picks) { SearchTarget.album(AlbumGroup(it.title, it.subtitle, emptyList())) } }
-    AlertDialog(
+    SonoraDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.home_jukebox_pick, code)) },
         text = {
@@ -300,6 +300,6 @@ private fun PlatePicker(code: String, lists: List<ShelfItem>, home: HomeUi, onPi
                 }
             }
         },
-        confirmButton = { TextButton(onDismiss) { Text(stringResource(R.string.cancel)) } },
+        dismiss = DialogAction(stringResource(R.string.cancel), onClick = onDismiss),
     )
 }

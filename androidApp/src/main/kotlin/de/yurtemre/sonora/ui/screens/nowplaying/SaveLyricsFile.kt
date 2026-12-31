@@ -1,10 +1,8 @@
 package de.yurtemre.sonora.ui.screens.nowplaying
 
 import android.widget.Toast
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -21,6 +19,8 @@ import de.yurtemre.sonora.shared.fileops.AccessGrant
 import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.shared.scan.FetchedLyricsStore
 import de.yurtemre.sonora.shared.scan.LyricsResolver
+import de.yurtemre.sonora.ui.components.DialogAction
+import de.yurtemre.sonora.ui.components.SonoraDialog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -94,14 +94,12 @@ internal fun rememberLyricsFileSaver(
             onDeclined = { waiting = null },
         )
         question?.let { q ->
-            AlertDialog(
+            SonoraDialog(
                 onDismissRequest = { question = null },
                 title = { Text(stringResource(R.string.lyrics_save_exists_title)) },
                 text = { Text(stringResource(R.string.lyrics_save_exists_body, q.name)) },
-                confirmButton = {
-                    TextButton(onClick = { question = null; save(q.song, q.name, null) }) { Text(stringResource(R.string.lyrics_save_replace)) }
-                },
-                dismissButton = { TextButton(onClick = { question = null }) { Text(stringResource(R.string.lyrics_save_keep)) } },
+                confirm = DialogAction(stringResource(R.string.lyrics_save_replace), destructive = true) { question = null; save(q.song, q.name, null) },
+                dismiss = DialogAction(stringResource(R.string.lyrics_save_keep)) { question = null },
             )
         }
     }

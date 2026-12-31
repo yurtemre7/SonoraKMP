@@ -58,6 +58,8 @@ import de.yurtemre.sonora.shared.library.CoverImage
 import de.yurtemre.sonora.shared.library.FileOutcome
 import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.shared.repo.api.LibraryRepository
+import de.yurtemre.sonora.ui.components.ActionButtons
+import de.yurtemre.sonora.ui.components.DialogAction
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
@@ -273,12 +275,14 @@ fun BatchTagEditSheet(
                     cover?.let { Text(stringResource(R.string.batch_tag_cover_chosen, Formatter.formatShortFileSize(LocalContext.current, it.size.toLong())), style = MaterialTheme.typography.bodySmall) }
                     coverProblem?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
                     formMessage?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
-                    Row(Modifier.fillMaxWidth().padding(bottom = 16.dp).navigationBarsPadding(), horizontalArrangement = Arrangement.End) {
-                        TextButton(onClick = { leave(onDismiss) }, enabled = enabled) { Text(stringResource(R.string.tag_edit_cancel)) }
-                        Button(onClick = ::review, enabled = enabled, modifier = Modifier.testTag("batch_tag_review")) {
-                            Text(stringResource(if (enabled) R.string.batch_tag_review else R.string.batch_tag_reading))
-                        }
-                    }
+                    ActionButtons(
+                        confirm = DialogAction(
+                            stringResource(if (enabled) R.string.batch_tag_review else R.string.batch_tag_reading),
+                            enabled = enabled, modifier = Modifier.testTag("batch_tag_review"), onClick = ::review,
+                        ),
+                        dismiss = DialogAction(stringResource(R.string.tag_edit_cancel), enabled = enabled) { leave(onDismiss) },
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp).navigationBarsPadding(),
+                    )
                 }
                 Phase.Preview -> {
                     val p = plan ?: return@Column
@@ -295,29 +299,23 @@ fun BatchTagEditSheet(
                     }
                     if (denied) Text(stringResource(R.string.tag_edit_permission_denied), color = MaterialTheme.colorScheme.error)
                     if (grantError) Text(stringResource(R.string.batch_tag_grant_error), color = MaterialTheme.colorScheme.error)
-                    Row(Modifier.fillMaxWidth().padding(bottom = 16.dp).navigationBarsPadding(), horizontalArrangement = Arrangement.End) {
+                    val g = grantFor
+                    val write = DialogAction(confirmLabel(p.toWrite.size), modifier = Modifier.testTag("batch_tag_confirm"), onClick = ::confirm)
+                    ActionButtons(
+                        confirm = when (action) {
+                            BatchTagEdit.PreviewAction.AskAccess -> DialogAction(
+                                g?.grant?.let { grantLabel(it) } ?: stringResource(R.string.album_lookup_folder_allow),
+                                enabled = g != null, modifier = Modifier.testTag("batch_tag_allow_access"),
+                            ) { g?.let { fixer.fixFor(it) } }
+                            BatchTagEdit.PreviewAction.Write -> write
+                            BatchTagEdit.PreviewAction.Nothing ->
+                                DialogAction(stringResource(R.string.batch_tag_close), modifier = Modifier.testTag("batch_tag_close"), onClick = onDismiss)
+                        },
+                        other = write.takeIf { action == BatchTagEdit.PreviewAction.AskAccess && (p.toWrite.isNotEmpty() || folder != null) },
                         // A lookup prefill has no form to go back to: Back would show empty fields.
-                        if (prefill == null) TextButton(onClick = { phase = Phase.Form }) { Text(stringResource(R.string.batch_tag_back)) }
-                        when (action) {
-                            BatchTagEdit.PreviewAction.AskAccess -> {
-                                if (p.toWrite.isNotEmpty() || folder != null) {
-                                    TextButton(onClick = ::confirm, modifier = Modifier.testTag("batch_tag_confirm")) {
-                                        Text(confirmLabel(p.toWrite.size))
-                                    }
-                                }
-                                val g = grantFor
-                                Button(onClick = { g?.let { fixer.fixFor(it) } }, enabled = g != null, modifier = Modifier.testTag("batch_tag_allow_access")) {
-                                    Text(g?.grant?.let { grantLabel(it) } ?: stringResource(R.string.album_lookup_folder_allow))
-                                }
-                            }
-                            BatchTagEdit.PreviewAction.Write -> Button(onClick = ::confirm, modifier = Modifier.testTag("batch_tag_confirm")) {
-                                Text(confirmLabel(p.toWrite.size))
-                            }
-                            BatchTagEdit.PreviewAction.Nothing -> Button(onClick = onDismiss, modifier = Modifier.testTag("batch_tag_close")) {
-                                Text(stringResource(R.string.batch_tag_close))
-                            }
-                        }
-                    }
+                        dismiss = if (prefill == null) DialogAction(stringResource(R.string.batch_tag_back)) { phase = Phase.Form } else null,
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp).navigationBarsPadding(),
+                    )
                 }
                 Phase.Writing -> {
                     Text(stringResource(R.string.batch_tag_title_writing), style = MaterialTheme.typography.titleLarge)

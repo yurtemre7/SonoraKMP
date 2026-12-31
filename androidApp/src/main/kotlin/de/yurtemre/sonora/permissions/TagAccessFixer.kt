@@ -4,9 +4,7 @@ import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -21,6 +19,8 @@ import de.yurtemre.sonora.R
 import de.yurtemre.sonora.platform.WriteGrant
 import de.yurtemre.sonora.platform.rememberWriteGrant
 import de.yurtemre.sonora.shared.fileops.AccessGrant
+import de.yurtemre.sonora.ui.components.DialogAction
+import de.yurtemre.sonora.ui.components.SonoraDialog
 
 /**
  * D-121: the one way the tag editors (single, batch, album batch apply, repair) and the diagnostics screen ask for
@@ -100,18 +100,12 @@ fun TagAccessDialogs(
         onDeclined = onDeclined,
     )
     if (fixer.restartVisible) {
-        AlertDialog(
+        SonoraDialog(
             onDismissRequest = { fixer.restartVisible = false; onDeclined() },
             title = { Text(stringResource(R.string.file_access_restart_title)) },
             text = { Text(stringResource(R.string.file_access_restart_body)) },
-            confirmButton = {
-                TextButton(onClick = { fixer.restartVisible = false; StorageAccess.restartApp(context) }) {
-                    Text(stringResource(R.string.file_access_restart))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { fixer.restartVisible = false; onDeclined() }) { Text(stringResource(R.string.storage_access_not_now)) }
-            },
+            confirm = DialogAction(stringResource(R.string.file_access_restart)) { fixer.restartVisible = false; StorageAccess.restartApp(context) },
+            dismiss = DialogAction(stringResource(R.string.storage_access_not_now)) { fixer.restartVisible = false; onDeclined() },
         )
     }
 }

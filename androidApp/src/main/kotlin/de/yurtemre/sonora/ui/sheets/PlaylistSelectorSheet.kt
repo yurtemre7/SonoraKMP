@@ -26,7 +26,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -59,6 +58,7 @@ import de.yurtemre.sonora.R
 import de.yurtemre.sonora.shared.model.Playlist
 import de.yurtemre.sonora.shared.repo.api.PlaylistRepository
 import de.yurtemre.sonora.ui.components.AlbumArt
+import de.yurtemre.sonora.ui.components.SonoraSheet
 import de.yurtemre.sonora.ui.theme.SleeveRowShape
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
@@ -111,7 +111,7 @@ fun PlaylistSelectorSheet(
         else snack(res.getString(R.string.sheets_selector_added, name))
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    SonoraSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Box {
             Column(Modifier.fillMaxWidth()) {
                 Text(

@@ -5,22 +5,17 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimeInput
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberTimePickerState
@@ -42,6 +37,9 @@ import de.yurtemre.sonora.shared.alarm.AlarmSource
 import de.yurtemre.sonora.shared.alarm.AlarmSourceResolver
 import de.yurtemre.sonora.shared.model.Playlist
 import de.yurtemre.sonora.shared.model.Song
+import de.yurtemre.sonora.ui.components.ActionButtons
+import de.yurtemre.sonora.ui.components.DialogAction
+import de.yurtemre.sonora.ui.components.SonoraDialog
 import de.yurtemre.sonora.ui.components.jsonSaver
 import de.yurtemre.sonora.ui.format.appLocale
 import de.yurtemre.sonora.ui.screens.settings.ChoiceRow
@@ -189,18 +187,12 @@ internal fun AlarmEditorSheet(
                 onSelect = { draft = draft.copy(snoozeMinutes = it) },
             )
 
-            Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (onDelete != null) {
-                    TextButton(onClick = { confirmDelete = true }) {
-                        Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error)
-                    }
-                }
-                Spacer(Modifier.weight(1f))
-                TextButton(onClick = { leave(onDismiss) }) { Text(stringResource(R.string.cancel)) }
-                Button(onClick = { onSave(draft.copy(hour = time.hour, minute = time.minute, enabled = true)) }) {
-                    Text(stringResource(R.string.save))
-                }
-            }
+            ActionButtons(
+                confirm = DialogAction(stringResource(R.string.save)) { onSave(draft.copy(hour = time.hour, minute = time.minute, enabled = true)) },
+                other = onDelete?.let { DialogAction(stringResource(R.string.delete), destructive = true) { confirmDelete = true } },
+                dismiss = DialogAction(stringResource(R.string.cancel)) { leave(onDismiss) },
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            )
         }
     }
 
@@ -218,16 +210,11 @@ internal fun AlarmEditorSheet(
     }
 
     if (confirmDelete && onDelete != null) {
-        AlertDialog(
+        SonoraDialog(
             onDismissRequest = { confirmDelete = false },
             title = { Text(stringResource(R.string.alarm_delete_title)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmDelete = false
-                    onDelete()
-                }) { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) }
-            },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.cancel)) } },
+            confirm = DialogAction(stringResource(R.string.delete), destructive = true) { confirmDelete = false; onDelete() },
+            dismiss = DialogAction(stringResource(R.string.cancel)) { confirmDelete = false },
         )
     }
 }

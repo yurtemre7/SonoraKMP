@@ -18,8 +18,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
@@ -27,7 +25,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -63,6 +60,9 @@ import de.yurtemre.sonora.shared.library.DuplicateSignal
 import de.yurtemre.sonora.shared.library.LedgerFinding
 import de.yurtemre.sonora.shared.library.Placeholders
 import de.yurtemre.sonora.shared.model.Song
+import de.yurtemre.sonora.ui.components.ActionButtons
+import de.yurtemre.sonora.ui.components.DialogAction
+import de.yurtemre.sonora.ui.components.SonoraSheet
 import de.yurtemre.sonora.ui.format.DurationFormat
 import de.yurtemre.sonora.ui.format.currentLocale
 import de.yurtemre.sonora.ui.format.fileSizeText
@@ -170,7 +170,7 @@ fun DuplicateResolveSheet(
 
     val matchReasonText = formatMatchReasons(finding.details)
 
-    ModalBottomSheet(
+    SonoraSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
     ) {
@@ -271,42 +271,23 @@ fun DuplicateResolveSheet(
             }
 
             HorizontalDivider()
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                TextButton(
-                    onClick = {
-                        previewPlayer.stop()
-                        onIgnore()
-                    },
+            ActionButtons(
+                confirm = DialogAction(
+                    stringResource(R.string.duplicates_delete_action, selectedIds.size),
+                    enabled = selectedIds.isNotEmpty(), destructive = true,
                 ) {
-                    Text(stringResource(R.string.duplicates_not_duplicate))
-                }
-                Spacer(Modifier.weight(1f))
-                TextButton(onClick = onDismiss) {
-                    Text(stringResource(R.string.duplicates_cancel))
-                }
-                Button(
-                    onClick = {
-                        previewPlayer.stop()
-                        previewPlayer.clearMediaItems()
-                        val toDelete = ordered.filter { it.id in selectedIds }
-                        onDelete(toDelete)
-                        onDismiss()
-                    },
-                    enabled = selectedIds.isNotEmpty(),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.error,
-                        contentColor = MaterialTheme.colorScheme.onError,
-                    ),
-                ) {
-                    Text(stringResource(R.string.duplicates_delete_action, selectedIds.size))
-                }
-            }
+                    previewPlayer.stop()
+                    previewPlayer.clearMediaItems()
+                    onDelete(ordered.filter { it.id in selectedIds })
+                    onDismiss()
+                },
+                other = DialogAction(stringResource(R.string.duplicates_not_duplicate)) {
+                    previewPlayer.stop()
+                    onIgnore()
+                },
+                dismiss = DialogAction(stringResource(R.string.duplicates_cancel), onClick = onDismiss),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+            )
         }
     }
 }
