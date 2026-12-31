@@ -26,6 +26,7 @@ import de.yurtemre.sonora.playback.api.PlaybackConnection
 import de.yurtemre.sonora.playback.api.PlaybackErrorUi
 import de.yurtemre.sonora.ui.components.LocalAudioPlaying
 import de.yurtemre.sonora.ui.components.MiniPlayer
+import de.yurtemre.sonora.ui.components.SonoraInsets
 import de.yurtemre.sonora.ui.components.bottomSafePadding
 import de.yurtemre.sonora.ui.components.padAndConsume
 import androidx.compose.foundation.layout.PaddingValues
@@ -430,7 +431,15 @@ fun SonoraAppShell(
                         } else {
                             // Home is a full-screen dashboard: the bar only shows with the Library (and animates in/out with the swap).
                             val barVisible = showNav && rootView == RootView.Library
-                            Column(if (barVisible) Modifier else Modifier.bottomSafePadding()) {
+                            // The keyboard on Home belongs to the search on top of it, which makes its own room. Moving the bar
+                            // with it made Home shorter, and its buttons jumped to where a short screen has them. The pages
+                            // further in have no room of their own for it.
+                            val clearance = when {
+                                barVisible -> Modifier
+                                showNav -> Modifier.windowInsetsPadding(SonoraInsets.bottomBehindKeyboard)
+                                else -> Modifier.bottomSafePadding()
+                            }
+                            Column(clearance) {
                                 mini()
                                 androidx.compose.animation.AnimatedVisibility(
                                     barVisible,
