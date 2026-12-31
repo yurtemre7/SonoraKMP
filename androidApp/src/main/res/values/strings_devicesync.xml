@@ -216,4 +216,9 @@
     <string name="devicesync_search_stopped">Stopped searching. Search again, or enter the address shown on the other phone.</string>
     <string name="devicesync_local_network_denied">Device sync needs access to devices on your local network to find and reach the other phone. Allow it in the app settings.</string>
     <string name="devicesync_open_settings">Open settings</string>
+    <plurals name="devicesync_song_effects_title">
+        <item quantity="one">Sound effects for %1$d song</item>
+        <item quantity="other">Sound effects for %1$d songs</item>
+    </plurals>
+    <string name="devicesync_song_effects_body">Saved on the other phone. Off: your songs keep sounding as they do now. Effects you saved yourself always stay.</string>
 </resources>

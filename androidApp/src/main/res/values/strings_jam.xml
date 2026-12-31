@@ -183,4 +183,6 @@
         <item quantity="other">%1$d songs everyone has, compared across %2$d phones</item>
     </plurals>
     <string name="jam_common_queue">Queue them all</string>
+    <string name="jam_song_effects">Use effects saved for songs</string>
+    <string name="jam_song_effects_subtitle">Songs with their own speed play at it for everyone. Off: every song plays with the effects of the queue</string>
 </resources>

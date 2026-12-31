@@ -480,6 +480,17 @@ interface RatingDao {
 }
 
 @Dao
+interface SongEffectsDao {
+    @Query("SELECT * FROM song_effects") fun observeAll(): Flow<List<SongEffectsEntity>>
+    @Query("SELECT * FROM song_effects") suspend fun getAll(): List<SongEffectsEntity>
+    @Query("SELECT * FROM song_effects WHERE song_id = :songId") suspend fun get(songId: Long): SongEffectsEntity?
+    @Upsert suspend fun upsert(item: SongEffectsEntity)
+    @Upsert suspend fun upsertAll(items: List<SongEffectsEntity>)
+    @Query("DELETE FROM song_effects WHERE song_id = :songId") suspend fun delete(songId: Long)
+    @Query("DELETE FROM song_effects") suspend fun clearAll()
+}
+
+@Dao
 interface PodcastChoiceDao {
     @Query("SELECT * FROM podcast_choices") fun observeAll(): Flow<List<PodcastChoiceEntity>>
     @Query("SELECT * FROM podcast_choices") suspend fun getAll(): List<PodcastChoiceEntity>
@@ -617,6 +628,16 @@ interface RelinkDao {
     @Query("DELETE FROM song_ratings WHERE song_id = :id")
     suspend fun deleteRating(id: Long)
 
+    /** Collision rule as for ratings: the effects saved under [newId] stay, the stale [oldId] ones are dropped. */
+    @Transaction
+    suspend fun relinkEffects(oldId: Long, newId: Long) {
+        moveEffectsIfFree(oldId, newId)
+        deleteEffects(listOf(oldId))
+    }
+
+    @Query("UPDATE OR IGNORE song_effects SET song_id = :newId WHERE song_id = :oldId")
+    suspend fun moveEffectsIfFree(oldId: Long, newId: Long)
+
     /** Collision rule as for ratings: the [newId] cue stays, the stale [oldId] cue is dropped. */
     @Transaction
     suspend fun relinkCue(oldId: Long, newId: Long) {
@@ -659,6 +680,9 @@ interface RelinkDao {
     @Query("UPDATE liner_notes SET file_path = (SELECT file_path FROM songs WHERE songs.id = liner_notes.song_id) WHERE song_id IN (:ids) AND song_id IN (SELECT id FROM songs)")
     suspend fun refreshLinerNotePaths(ids: List<Long>)
 
+    @Query("UPDATE song_effects SET file_path = (SELECT file_path FROM songs WHERE songs.id = song_effects.song_id) WHERE song_id IN (:ids) AND song_id IN (SELECT id FROM songs)")
+    suspend fun refreshEffectsPaths(ids: List<Long>)
+
     /** Fills missing paths of playlist entries / stats from the current library. */
     @Query("UPDATE playlist_entries SET file_path = (SELECT file_path FROM songs WHERE songs.id = playlist_entries.song_id) WHERE file_path IS NULL")
     suspend fun backfillPlaylistPaths()
@@ -683,6 +707,7 @@ interface RelinkDao {
             relinkFavorite(oldId, newId)
             relinkStats(oldId, newId)
             relinkRating(oldId, newId)
+            relinkEffects(oldId, newId)
             relinkCue(oldId, newId)
             relinkLinerNotes(oldId, newId)
             moveVirtualPlaylistEntries(oldId, newId)
@@ -699,6 +724,7 @@ interface RelinkDao {
         repointPlaylistEntries(oldPath, newPath)
         repointStats(oldPath, newPath)
         repointRatings(oldPath, newPath)
+        repointEffects(oldPath, newPath)
         repointSongCues(oldPath, newPath)
         repointLinerNotes(oldPath, newPath)
         repointPodcastChoice(oldPath, newPath)
@@ -743,6 +769,9 @@ interface RelinkDao {
 
     @Query("UPDATE song_ratings SET file_path = :newPath WHERE file_path = :oldPath")
     suspend fun repointRatings(oldPath: String, newPath: String)
+
+    @Query("UPDATE song_effects SET file_path = :newPath WHERE file_path = :oldPath")
+    suspend fun repointEffects(oldPath: String, newPath: String)
 
     @Query("UPDATE song_cues SET file_path = :newPath WHERE file_path = :oldPath")
     suspend fun repointSongCues(oldPath: String, newPath: String)
@@ -801,6 +830,9 @@ interface RelinkDao {
     @Query("SELECT * FROM song_ratings WHERE song_id > 0")
     suspend fun ratingRows(): List<SongRatingEntity>
 
+    @Query("SELECT * FROM song_effects WHERE song_id > 0")
+    suspend fun effectsRows(): List<SongEffectsEntity>
+
     @Query("SELECT * FROM song_cues WHERE song_id > 0")
     suspend fun cueRows(): List<SongCueEntity>
 
@@ -828,12 +860,16 @@ interface RelinkDao {
     @Query("DELETE FROM song_ratings WHERE song_id IN (:ids)")
     suspend fun deleteRatings(ids: List<Long>)
 
+    @Query("DELETE FROM song_effects WHERE song_id IN (:ids)")
+    suspend fun deleteEffects(ids: List<Long>)
+
     @Query("DELETE FROM song_cues WHERE song_id IN (:ids)")
     suspend fun deleteCues(ids: List<Long>)
 
     @Insert suspend fun insertFavorites(rows: List<FavoriteSongEntity>)
     @Insert suspend fun insertStatsRows(rows: List<SongStatsEntity>)
     @Insert suspend fun insertRatings(rows: List<SongRatingEntity>)
+    @Insert suspend fun insertEffects(rows: List<SongEffectsEntity>)
     @Insert suspend fun insertCues(rows: List<SongCueEntity>)
 
     /** One file's rows only: rows of another song that share [oldId] stay where they are. */
@@ -852,7 +888,7 @@ interface RelinkDao {
      * [before] is the library just before it changed (id to path): it says whose the rows without a path are, above all
      * the diary's.
      *
-     * Collision rules, for two rows of the *same* file: a favorite, rating or cue already under the current id stays (it
+     * Collision rules, for two rows of the *same* file: a favorite, rating, saved effects or cue already under the current id stays (it
      * is the newer one), counters are added up. Nothing the user set is lost.
      */
     @Transaction
@@ -875,6 +911,11 @@ interface RelinkDao {
             ratings, { it.songId }, { it.filePath }, now, { row, id -> row.copy(songId = id) },
             merge = { current, _ -> current }, delete = { deleteRatings(it) }, write = { insertRatings(it) },
         )
+        val effects = effectsRows()
+        relinkRows(
+            effects, { it.songId }, { it.filePath }, now, { row, id -> row.copy(songId = id) },
+            merge = { current, _ -> current }, delete = { deleteEffects(it) }, write = { insertEffects(it) },
+        )
         val cues = cueRows()
         relinkRows(
             cues, { it.songId }, { it.filePath }, now, { row, id -> row.copy(songId = id) },
@@ -890,6 +931,7 @@ interface RelinkDao {
         entries.forEach { owners[it.id] = it.filePath }
         notes.forEach { owners[it.id] = it.filePath }
         cues.forEach { owners[it.songId] = it.filePath }
+        effects.forEach { owners[it.songId] = it.filePath }
         ratings.forEach { owners[it.songId] = it.filePath }
         favorites.forEach { owners[it.songId] = it.filePath }
         stats.forEach { row -> row.filePath?.let { owners[row.songId] = it } }

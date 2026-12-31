@@ -2,14 +2,15 @@ package de.yurtemre.sonora.shared.db
 
 import androidx.room.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import de.yurtemre.sonora.shared.model.SongEffects
 import de.yurtemre.sonora.shared.repo.LibraryHostContext
 import de.yurtemre.sonora.shared.repo.impl.PathRemapRepository
+import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import kotlin.test.Test
-import kotlin.test.assertEquals
 
 /**
  * Android rebuilt its media index, so ids that belonged to one song now belong to another (D-49). Everything the user
@@ -32,6 +33,7 @@ class RenumberTest {
         db.favoritesDao().upsertSongs(listOf(FavoriteSongEntity(id, path, n.toLong())))
         db.statsDao().upsertSongStats(listOf(SongStatsEntity(id, path, plays = n)))
         db.ratingDao().upsert(SongRatingEntity(id, path, n))
+        db.songEffectsDao().upsert(SongEffects(speed = 1.0 + n).toEntity(id, path))
         db.cueDao().upsert(SongCueEntity(id, path, n.toLong(), null, "user"))
         db.linerNoteDao().insert(LinerNoteEntity(songId = id, filePath = path, positionMs = 5, text = "n$n", createdAt = 1))
         db.playEventDao().insert(event(id, n.toLong()))
@@ -46,13 +48,14 @@ class RenumberTest {
         "favorite" to db.favoritesDao().getSongs().filter { it.songId == id }.map { it.favoritedAtMs.toInt() },
         "plays" to db.statsDao().getAllSongStats().filter { it.songId == id }.map { it.plays },
         "rating" to db.ratingDao().getAll().filter { it.songId == id }.map { it.rating },
+        "effects" to db.songEffectsDao().getAll().filter { it.songId == id }.map { it.speed.toInt() - 1 },
         "cue" to db.cueDao().getAll().filter { it.songId == id }.map { it.startMs.toInt() },
         "note" to db.linerNoteDao().getAll().filter { it.songId == id }.map { it.text.drop(1).toInt() },
         "diary" to db.playEventDao().getAll().filter { it.songId == id }.map { it.startedAtMs.toInt() },
         "playlist" to db.playlistDao().getEntries("p").filter { it.songId == id }.map { it.position },
     )
 
-    private fun all(n: Int) = listOf("favorite", "plays", "rating", "cue", "note", "diary", "playlist").associateWith { listOf(n) }
+    private fun all(n: Int) = listOf("favorite", "plays", "rating", "effects", "cue", "note", "diary", "playlist").associateWith { listOf(n) }
     private val nothing = all(0).mapValues { emptyList<Int>() }
 
     @Test fun aChainOfIdsKeepsEverySongsData() = withDb { db ->

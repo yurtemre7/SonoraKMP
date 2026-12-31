@@ -1,5 +1,8 @@
 package de.yurtemre.sonora.shared.backup
 
+import de.yurtemre.sonora.shared.audio.SpeedPresets
+import de.yurtemre.sonora.shared.model.MfxPreset
+import de.yurtemre.sonora.shared.model.SongEffects
 import de.yurtemre.sonora.shared.model.Playlist
 import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.shared.repo.api.SlotPlays
@@ -252,6 +255,10 @@ class BackupCodecTest {
 
     private val userData = BackupUserData(
         ratings = mapOf(1L to 5),
+        effects = mapOf(
+            1L to SongEffects(MfxPreset.Slowed, 0.85, 0.9, warmth = true),
+            2L to SongEffects(speed = 1.25, customEq = true, customEqGains = listOf(-3.0, 0.5)),
+        ),
         smartPlaylists = mapOf("9" to BackupSmartPlaylist("New rules", true, """[{"field":"FromTheFuture","op":"Is","value":"x"}]""", 9)),
         cues = mapOf(1L to BackupCue(1_000, null), 2L to BackupCue(4_000, null, dismissed = true)),
         notes = mapOf(NoteKey(2, 77) to BackupNote(1_500, "line one\nline \"two\"")),
@@ -288,6 +295,7 @@ class BackupCodecTest {
             """"smartPlaylists":[{"id":"a","name":"b","matchAll":true,"createdAtMs":1}]""", """"cuePoints":[{"id":1}]""",
             """"linerNotes":[{"id":1,"positionMs":1,"createdAtMs":1}]""", """"hiddenSongs":["1"]""",
             """"diary":["1 2 3"]""", """"diary":["1 2 3 4 5 x"]""", """"lyricsOffsets":{"a":1}""",
+            """"songEffects":[{"speed":0.85}]""", """"songEffects":[{"id":1,"speed":"slow"}]""", """"songEffects":[{"id":1,"warmth":1}]""",
             """"podcastChoices":[{"id":1}]""", """"podcastChoices":{"1":true}""",
         )
         for (m in malformed) assertFailsWith<BackupError.Malformed>(m) { BackupCodec.parse(minimal(",$m")) }
@@ -302,6 +310,14 @@ class BackupCodecTest {
         assertEquals(mapOf(3L to 2), u.ratings)
         assertEquals(mapOf(2L to BackupCue(5_000, null)), u.cues)
         assertEquals(mapOf(NoteKey(1, 2) to BackupNote(0, "ok")), u.notes)
+    }
+
+    @Test fun impossibleSongEffectsAreBroughtIntoRange() {
+        val u = BackupCodec.parse(minimal(""","songEffects":[{"id":1,"speed":99,"pitch":-1,"customEqGains":[900]},{"id":2,"preset":"fromTheFuture"}]""")).userData
+        val e = u.effects.getValue(1)
+        assertEquals(SpeedPresets.clampSpeed(99.0) to SpeedPresets.clampPitch(-1.0), e.speed to e.pitch)
+        assertEquals(listOf(30.0), e.customEqGains)
+        assertEquals(SongEffects(), u.effects.getValue(2))
     }
 
     private fun flutterFixtureReEncodesStably() {

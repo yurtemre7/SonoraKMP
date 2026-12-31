@@ -114,11 +114,12 @@ internal class JamGuestPlayer(
         val seeked = rejoin || lastSeekCount?.let { it != s.seekCount } ?: false
         rejoin = false
         lastSeekCount = s.seekCount
-        mirror.setRate(s.speed, s.pitch)
         val now = env.nowMs()
         val v = mirror.view()
         val current = s.queue.getOrNull(s.index)?.let(library::match)
         val sameSong = mirror.active && current != null && v.songId == current.id
+        // Songs can have a speed of their own: the one before it finishes at its own.
+        if (sameSong || !finishesPrevious(s, v)) mirror.setRate(s.speed, s.pitch)
         val actual = if (sameSong) v.positionMs else null
         val c = clock()
         val plan = synchronized(c) { planPlayback(s, library::match, c, now, actual) }
@@ -176,11 +177,13 @@ internal class JamGuestPlayer(
     }
 
     private fun onNewSong(s: JamState, plan: GuestPlan.Play, v: LocalView, now: Long) {
-        val previous = previousSong(s)
         val remaining = v.remainingMs ?: Long.MAX_VALUE
-        if (s.playing && v.playing && v.songId != null && v.songId == previous?.id && remaining < TAIL_WAIT_MS) {
+        if (finishesPrevious(s, v)) {
             // In sync, our player moves on by itself (gapless). Otherwise our song finishes first, uncut.
-            if (!mirror.trimmed && nextInRun(v) == plan.song.id && remaining < NATURAL_END_MS) return
+            if (!mirror.trimmed && nextInRun(v) == plan.song.id && remaining < NATURAL_END_MS) {
+                takeRateAfter(v.songId)
+                return
+            }
             mirror.trimToCurrent(v) // else the player would roll on into the next song from 0 by itself
             awaitSongEnd(v.songId)
             return
@@ -246,7 +249,20 @@ internal class JamGuestPlayer(
     private fun previousSong(s: JamState) =
         s.queue.getOrNull(if (s.index == 0 && s.repeat == JamRepeat.All) s.queue.lastIndex else s.index - 1)?.let(library::match)
 
-    private fun awaitSongEnd(songId: Long) {
+    /** The host has moved on, and the song before is still about to end here: it is not cut. */
+    private fun finishesPrevious(s: JamState, v: LocalView): Boolean =
+        mirror.active && s.playing && v.playing && v.songId != null && v.songId == previousSong(s)?.id &&
+            (v.remainingMs ?: Long.MAX_VALUE) < TAIL_WAIT_MS
+
+    /** The player rolls on from [songId] by itself; the next song plays at the host's current rate. */
+    private fun takeRateAfter(songId: Long?) {
+        tailJob = scope.launch {
+            playback.player.first { it.currentSong?.id != songId }
+            latest?.let { mirror.setRate(it.speed, it.pitch) }
+        }
+    }
+
+    private fun awaitSongEnd(songId: Long?) {
         tailJob = scope.launch {
             playback.player.first { !it.isPlaying || it.currentSong?.id != songId }
             latest?.let(::onState)

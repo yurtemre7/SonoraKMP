@@ -84,6 +84,22 @@ sealed interface SleepTimerUiState {
     data class Tracks(val remaining: Int, val fadeSeconds: Int) : SleepTimerUiState
 }
 
+/** Where the effects of the current song come from (PLAY-33). */
+enum class SongEffectsStatus {
+    /** Nothing is saved for it: the effects of the queue. */
+    None,
+    /** Its saved ones. */
+    Saved,
+    /** Its saved ones with changes that are not saved: gone when the song is over. */
+    Changed,
+    /** It has saved ones, but the queue has effects of its own and those win. */
+    QueueWins,
+    /** Like [QueueWins], and what the queue plays is exactly what is saved. */
+    SameAsQueue,
+    /** It has saved ones, but this phone hosts a Jam that leaves them out. */
+    OffInJam,
+}
+
 /** Speed/pitch/EQ effects (PLAY-12..16). */
 data class MfxUiState(
     val preset: MfxPreset = MfxPreset.entries.first { it.isNormal },
@@ -101,6 +117,7 @@ data class MfxUiState(
     val eqMaxLevelMb: Int = 0,
     val isEqAvailable: Boolean = false,
     val activeEqMode: EqMode = EqMode.Off,
+    val songEffects: SongEffectsStatus = SongEffectsStatus.None,
 ) {
     val effectiveSpeed: Float get() = if (preset.isNormal) customSpeed else preset.speed
     val effectivePitch: Float get() = if (preset.isNormal) customPitch else preset.pitch

@@ -32,6 +32,8 @@ interface JamControls {
     fun setGuestsCanControl(allowed: Boolean)
     /** Host: allow guests to fetch missing queue songs temporarily over the encrypted Jam channel. */
     fun setAllowGuestFetch(allowed: Boolean) {}
+    /** Host: songs play with the effects saved for them, for everyone. */
+    fun setSongEffects(enabled: Boolean) {}
     fun kick(guestId: String)
 
     /** Host: hand queue control (add songs, play, pause, skip) to [guestId]; a previous holder loses it. */

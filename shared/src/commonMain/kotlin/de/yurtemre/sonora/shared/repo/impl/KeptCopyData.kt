@@ -9,7 +9,7 @@ import de.yurtemre.sonora.shared.devicesync.PlayLedger
 /**
  * Removing duplicates (D-140): what the user attached to a deleted copy goes to the copy that stays.
  *
- * Favorite, rating, cue points and the choice of podcast or song are copied, unless the kept song has its own; the deleted
+ * Favorite, rating, saved effects, cue points and the choice of podcast or song are copied, unless the kept song has its own; the deleted
  * file's rows stay, so it has them again when it is restored. Plays, the diary, notes and playlist places exist only once,
  * so they move; a playlist that holds both copies keeps the one entry of the kept song.
  */
@@ -24,6 +24,7 @@ class KeptCopyData(private val db: SonoraDatabase, private val ledger: PlayLedge
         val keptId: Long,
         val favorite: Boolean,
         val rating: Boolean,
+        val effects: Boolean,
         val cue: Boolean,
         val podcastChoice: Boolean,
         val notes: List<Long>,
@@ -78,6 +79,8 @@ class KeptCopyData(private val db: SonoraDatabase, private val ledger: PlayLedge
         val ratings = db.ratingDao().getAll().associateBy { it.songId }
         val rating = ratings[id]?.takeIf { keptId !in ratings }
         rating?.let { db.ratingDao().upsert(it.copy(songId = keptId, filePath = keptPath)) }
+        val effects = db.songEffectsDao().get(id)?.takeIf { db.songEffectsDao().get(keptId) == null }
+        effects?.let { db.songEffectsDao().upsert(it.copy(songId = keptId, filePath = keptPath)) }
         val cue = db.cueDao().get(id)?.takeIf { db.cueDao().get(keptId) == null }
         cue?.let { db.cueDao().upsert(it.copy(songId = keptId, filePath = keptPath)) }
 
@@ -98,7 +101,7 @@ class KeptCopyData(private val db: SonoraDatabase, private val ledger: PlayLedge
         if (firstPlayed) relink.relinkFirstPlayedSong(id, keptId)
         stats.getSongStats(keptId)?.let { stats.upsertSongStats(listOf(it.copy(filePath = keptPath))) }
         return MovedSong(
-            path, id, keptPath, keptId, favorite != null, rating != null, cue != null, choice != null, notes, plays, playlists,
+            path, id, keptPath, keptId, favorite != null, rating != null, effects != null, cue != null, choice != null, notes, plays, playlists,
             counters, keptBefore to stats.getSongStats(keptId)?.lastPlayedAtMs, firstPlayed,
         )
     }
@@ -106,6 +109,7 @@ class KeptCopyData(private val db: SonoraDatabase, private val ledger: PlayLedge
     private suspend fun giveBack(m: MovedSong, path: String, keptId: Long) {
         if (m.favorite) db.favoritesDao().deleteSongs(listOf(keptId))
         if (m.rating) db.ratingDao().delete(keptId)
+        if (m.effects) db.songEffectsDao().delete(keptId)
         if (m.cue) db.cueDao().delete(keptId)
         if (m.podcastChoice) db.podcastChoiceDao().delete(m.keptPath)
         m.notes.chunked(CHUNK).forEach { relink.assignLinerNotes(it, m.id, path) }

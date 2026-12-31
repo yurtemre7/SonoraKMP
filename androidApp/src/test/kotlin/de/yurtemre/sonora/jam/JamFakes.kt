@@ -48,6 +48,9 @@ class RecordingPlayback(private val nowMs: () -> Long) : PlaybackConnection {
     /** Every setMirrorRate call: (speed, pitch). */
     val mirrorRates = mutableListOf<Pair<Float, Float>>()
     val restored = mutableListOf<QueueSnapshot?>()
+    /** Every allowSongEffects call. */
+    val songEffectsAllowed = mutableListOf<Boolean>()
+    override fun allowSongEffects(allowed: Boolean) { songEffectsAllowed += allowed }
     /** Local time of every play() call. */
     val playAt = mutableListOf<Long>()
     var snapshot: QueueSnapshot? = QueueSnapshot(QueueState(currentIndex = 0), 12_345L)

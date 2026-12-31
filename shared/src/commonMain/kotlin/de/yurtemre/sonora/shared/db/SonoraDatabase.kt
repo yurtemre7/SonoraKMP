@@ -15,8 +15,9 @@ import kotlinx.coroutines.IO
         SongStatsEntity::class, PlaylistStatsEntity::class, WeekdayStatsEntity::class, StatsSummaryEntity::class,
         PlayEventEntity::class, SongRatingEntity::class, SmartPlaylistEntity::class,
         SongCueEntity::class, CueTrackEntity::class, LinerNoteEntity::class, PodcastChoiceEntity::class,
+        SongEffectsEntity::class,
     ],
-    version = 14,
+    version = 15,
     exportSchema = true,
 )
 @ConstructedBy(SonoraDatabaseConstructor::class)
@@ -34,6 +35,7 @@ abstract class SonoraDatabase : RoomDatabase() {
     abstract fun cueTrackDao(): CueTrackDao
     abstract fun linerNoteDao(): LinerNoteDao
     abstract fun podcastChoiceDao(): PodcastChoiceDao
+    abstract fun songEffectsDao(): SongEffectsDao
 
     companion object {
         const val FILE_NAME = "sonora.db"

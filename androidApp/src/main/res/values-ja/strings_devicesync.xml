@@ -194,4 +194,8 @@
     <string name="devicesync_search_stopped">検索を停止しました。もう一度探すか、相手のスマートフォンに表示されたアドレスを入力してください。</string>
     <string name="devicesync_local_network_denied">相手のスマートフォンを見つけて接続するには、ローカルネットワーク上のデバイスへのアクセスが必要です。アプリの設定で許可してください。</string>
     <string name="devicesync_open_settings">設定を開く</string>
+    <plurals name="devicesync_song_effects_title">
+        <item quantity="other">%1$d曲のサウンドエフェクト</item>
+    </plurals>
+    <string name="devicesync_song_effects_body">相手のスマートフォンで保存されたものです。オフにすると、曲の聞こえ方は今のまま変わりません。自分で保存したエフェクトは常に残ります。</string>
 </resources>

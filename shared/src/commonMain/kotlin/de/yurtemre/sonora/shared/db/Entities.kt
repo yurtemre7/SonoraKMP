@@ -205,6 +205,26 @@ data class SongRatingEntity(
 )
 
 /**
+ * Sound effects saved for one song (PLAY-33); songs without a row play with the effects of the queue. Keyed like ratings:
+ * song id plus file path for the D-49 relink. In backups and device sync (BAK-07).
+ */
+@Entity(tableName = "song_effects", indices = [Index("file_path")])
+data class SongEffectsEntity(
+    @PrimaryKey @ColumnInfo(name = "song_id") val songId: Long,
+    @ColumnInfo(name = "file_path") val filePath: String,
+    /** Storage name of the speed preset; null = none. */
+    val preset: String?,
+    val speed: Double,
+    val pitch: Double,
+    @ColumnInfo(name = "bass_boost") val bassBoost: Boolean,
+    val warmth: Boolean,
+    @ColumnInfo(name = "lo_fi") val loFi: Boolean,
+    @ColumnInfo(name = "custom_eq") val customEq: Boolean,
+    /** Gains in dB per band, separated by spaces; null = never set. */
+    @ColumnInfo(name = "custom_eq_gains") val customEqGains: String?,
+)
+
+/**
  * What the user said a file is: a podcast or a song. No row = nobody said, so its length decides (`PodcastRule`). Keyed
  * by the file alone, because that is what the choice is about; a rename or move takes it along
  * ([RelinkDao.remapPath]). In backups and device sync (BAK-07).

@@ -13,6 +13,7 @@ import de.yurtemre.sonora.shared.audio.eq.AutoEqParser
 import de.yurtemre.sonora.shared.audio.eq.EqProfile
 import de.yurtemre.sonora.shared.model.AppSettings
 import de.yurtemre.sonora.shared.model.EqMode
+import de.yurtemre.sonora.shared.model.SongEffects
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
@@ -81,6 +82,14 @@ class AudioEffects(
     var mirrorRate: Pair<Float, Float>? = null
         set(value) { field = value; reapplySpeed() }
 
+    /** Effects saved for the current song, played instead of the ones in the settings; null = none (PLAY-33). */
+    var songEffects: SongEffects? = null
+        set(value) {
+            if (field == value) return
+            field = value
+            current?.let { applySpeed(it); applyEq(it) }
+        }
+
     /** Re-apply speed/pitch (call per track, PLAY-13). */
     fun reapplySpeed() { current?.let(::applySpeed) }
 
@@ -122,7 +131,8 @@ class AudioEffects(
         parametric.profile = if (s.parametricEqEnabled) AutoEqParser.parseForPlayback(s.parametricEqProfile.orEmpty()) else EqProfile()
     }
 
-    private fun applySpeed(s: AppSettings) {
+    private fun applySpeed(settings: AppSettings) {
+        val s = songEffects?.applyTo(settings) ?: settings
         val (speed, pitch) = mirrorRate?.let { (s, p) -> s.toDouble() to p.toDouble() } ?: SpeedPresets.playbackParameters(
             s.mfxPreset,
             SpeedPresets.clampSpeed(s.speed),
@@ -132,8 +142,9 @@ class AudioEffects(
         if (player.playbackParameters != params) player.playbackParameters = params
     }
 
-    private fun applyEq(s: AppSettings) {
+    private fun applyEq(settings: AppSettings) {
         val eq = equalizer ?: return
+        val s = songEffects?.applyTo(settings) ?: settings
         try {
             val mode = EqGains.mode(
                 s.mfxLofiEnabled, s.mfxReverbEnabled, s.mfxBassBoostEnabled, s.mfxCustomEqEnabled, s.parametricEqEnabled,

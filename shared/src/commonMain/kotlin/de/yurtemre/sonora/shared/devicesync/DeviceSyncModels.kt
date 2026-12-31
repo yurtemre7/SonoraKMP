@@ -61,9 +61,12 @@ data class SyncOrigins(
     val legacy: SyncStats? = null,
 )
 
-/** [origins] is null when the sender's version predates it. */
+/**
+ * [origins] is null when the sender's version predates it. [songEffects]: how many songs with saved effects are in
+ * [backupJson], so the receiver can ask about them without reading it.
+ */
 @Serializable
-data class SyncBundle(val backupJson: String, val stats: SyncStats, val origins: SyncOrigins? = null)
+data class SyncBundle(val backupJson: String, val stats: SyncStats, val origins: SyncOrigins? = null, val songEffects: Int = 0)
 
 @Serializable
 data class Hello(

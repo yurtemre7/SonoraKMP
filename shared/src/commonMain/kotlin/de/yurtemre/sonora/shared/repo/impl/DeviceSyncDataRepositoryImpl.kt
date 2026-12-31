@@ -85,7 +85,7 @@ class DeviceSyncDataRepositoryImpl(
         }
         val pathById = library.associate { it.id to it.filePath }
         val origins = ledger.read().locatedIn(library).export(deviceId(), pathById.values.toSet())
-        return SyncBundle(BackupCodec.encode(doc), SyncStats.fromSnapshot(snapshot, pathById::get), origins)
+        return SyncBundle(BackupCodec.encode(doc), SyncStats.fromSnapshot(snapshot, pathById::get), origins, songEffects = doc.userData.effects.size)
     }
 
     override suspend fun bundleFor(bundle: SyncBundle, receiverDeviceId: String): SyncBundle {
@@ -94,10 +94,11 @@ class DeviceSyncDataRepositoryImpl(
         return PlayLedger.forReceiver(bundle, receiverDeviceId, legacy)
     }
 
-    override suspend fun applyBundle(bundle: SyncBundle, senderDeviceId: String): DeviceSyncApplyResult {
+    override suspend fun applyBundle(bundle: SyncBundle, senderDeviceId: String, songEffects: Boolean): DeviceSyncApplyResult {
         if (!isValidId(senderDeviceId)) throw DeviceSyncDataException.InvalidPeerId()
         val doc = try {
-            BackupCodec.parse(bundle.backupJson)
+            // Left out as if never sent, so a later sync that wants them still gets them all.
+            BackupCodec.parse(bundle.backupJson).let { if (songEffects) it else it.copy(userData = it.userData.copy(effects = emptyMap())) }
         } catch (e: BackupError) {
             throw DeviceSyncDataException.InvalidBundle(e)
         }
@@ -227,6 +228,7 @@ class DeviceSyncDataRepositoryImpl(
                     relinkDao.relinkFavorite(old, new)
                     playlistDao.relinkSongId(old, new)
                     relinkDao.relinkRating(old, new)
+                    relinkDao.relinkEffects(old, new)
                     relinkDao.relinkCue(old, new)
                     relinkDao.relinkLinerNotes(old, new)
                     relinkDao.relinkPlayEvents(old, new)
@@ -238,6 +240,7 @@ class DeviceSyncDataRepositoryImpl(
                     relinkDao.refreshPlaylistPaths(chunk)
                     relinkDao.refreshStatsPaths(chunk)
                     relinkDao.refreshRatingPaths(chunk)
+                    relinkDao.refreshEffectsPaths(chunk)
                     relinkDao.refreshCuePaths(chunk)
                     relinkDao.refreshLinerNotePaths(chunk)
                 }

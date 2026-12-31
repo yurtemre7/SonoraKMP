@@ -205,4 +205,9 @@
     <string name="devicesync_search_stopped">Arama durdu. Tekrar ara ya da diğer telefondaki adresi gir.</string>
     <string name="devicesync_local_network_denied">Cihaz eşitleme, diğer telefonu bulup ulaşmak için yerel ağdaki cihazlara erişmek ister. Uygulama ayarlarından izin ver.</string>
     <string name="devicesync_open_settings">Ayarları aç</string>
+    <plurals name="devicesync_song_effects_title">
+        <item quantity="one">%1$d şarkı için ses efektleri</item>
+        <item quantity="other">%1$d şarkı için ses efektleri</item>
+    </plurals>
+    <string name="devicesync_song_effects_body">Diğer telefonda kaydedilmiş. Kapatırsan şarkıların şu anki gibi duyulur. Kendi kaydettiğin efektler her zaman kalır.</string>
 </resources>

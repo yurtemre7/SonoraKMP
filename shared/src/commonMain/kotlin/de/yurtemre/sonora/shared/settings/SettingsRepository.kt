@@ -181,6 +181,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
     suspend fun setSleepTimerFadeOutSeconds(v: Int) = put { it[K.SLEEP_TIMER_FADE_OUT_SECONDS] = v }
     suspend fun setSleepTimerFinishSong(v: Boolean) = put { it[K.SLEEP_TIMER_FINISH_SONG] = v }
     suspend fun setHiResOutput(v: Boolean) = put { it[K.HI_RES_OUTPUT] = v }
+    suspend fun setSongEffectsOverride(v: Boolean) = put { it[K.SONG_EFFECTS_OVERRIDE] = v }
     suspend fun setSkipSilence(v: Boolean) = put { it[K.SKIP_SILENCE] = v }
     suspend fun setRecordFlipPause(v: Boolean) = put { it[K.RECORD_FLIP_PAUSE] = v }
     suspend fun setSmartShuffle(v: Boolean) = put { it[K.SMART_SHUFFLE] = v }
@@ -196,6 +197,28 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
     }
     suspend fun setRepeatMode(v: RepeatMode) = put { it[K.REPEAT_MODE] = v.storageName }
     suspend fun setVolume(v: Double) = put { it[K.VOLUME] = v }
+    /**
+     * Changes the effects of the queue in one step, on top of every change asked for before, and returns the result.
+     * The identity just reads them.
+     */
+    suspend fun updateEffects(change: (SongEffects) -> SongEffects): SongEffects {
+        var after = SongEffects()
+        put { p ->
+            val before = SongEffects.of(read(p))
+            after = change(before)
+            if (after == before) return@put
+            p[K.SPEED] = after.speed
+            p[K.PITCH] = after.pitch
+            after.preset.let { if (it == null) p.remove(K.MFX_PRESET_NAME) else p[K.MFX_PRESET_NAME] = it.storageName }
+            p[K.MFX_BASS_BOOST_ENABLED] = after.bassBoost
+            p[K.MFX_REVERB_ENABLED] = after.warmth
+            p[K.MFX_LOFI_ENABLED] = after.loFi
+            p[K.MFX_CUSTOM_EQ_ENABLED] = after.customEq
+            after.customEqGains.let { if (it == null) p.remove(K.MFX_CUSTOM_EQ_GAINS) else p[K.MFX_CUSTOM_EQ_GAINS] = json.encodeToString(it) }
+        }
+        return after
+    }
+
     suspend fun setSpeed(v: Double) = put { it[K.SPEED] = v }
     suspend fun setPitch(v: Double) = put { it[K.PITCH] = v }
     suspend fun setMfxPreset(v: MfxPreset?) = put {
@@ -391,6 +414,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
                     ?.let { AppSettings.nearestOption(AppSettings.SLEEP_TIMER_FADE_OPTIONS, it) } ?: d.sleepTimerFadeOutSeconds,
                 sleepTimerFinishSong = p[K.SLEEP_TIMER_FINISH_SONG] ?: d.sleepTimerFinishSong,
                 hiResOutput = p[K.HI_RES_OUTPUT] ?: d.hiResOutput,
+                songEffectsOverride = p[K.SONG_EFFECTS_OVERRIDE] ?: d.songEffectsOverride,
                 skipSilence = p[K.SKIP_SILENCE] ?: d.skipSilence,
                 recordFlipPause = p[K.RECORD_FLIP_PAUSE] ?: d.recordFlipPause,
                 smartShuffle = p[K.SMART_SHUFFLE] ?: d.smartShuffle,

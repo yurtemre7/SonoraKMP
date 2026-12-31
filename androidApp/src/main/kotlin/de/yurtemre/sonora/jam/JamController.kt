@@ -243,6 +243,10 @@ class JamController(
         hostSession?.let { it.setSettings(it.settings.copy(allowGuestFetch = allowed)) }
     }
 
+    override fun setSongEffects(enabled: Boolean) {
+        hostSession?.let { it.setSettings(it.settings.copy(songEffects = enabled)) }
+    }
+
     override fun kick(guestId: String) {
         hostSession?.kick(guestId)
     }

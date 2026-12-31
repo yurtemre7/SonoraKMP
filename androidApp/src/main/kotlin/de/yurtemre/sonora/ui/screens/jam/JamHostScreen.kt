@@ -64,6 +64,7 @@ internal fun JamHostScreen(
     onCanAdd: (Boolean) -> Unit,
     onCanControl: (Boolean) -> Unit,
     onAllowFetch: (Boolean) -> Unit = {},
+    onSongEffects: (Boolean) -> Unit = {},
     onNewCode: () -> Unit,
     onCommonGround: (Boolean) -> Unit,
     onQueueCommon: () -> Unit,
@@ -145,6 +146,8 @@ internal fun JamHostScreen(
                 onCanControl = onCanControl,
                 allowFetch = state.settings.allowGuestFetch,
                 onAllowFetch = onAllowFetch,
+                songEffects = state.settings.songEffects,
+                onSongEffects = onSongEffects,
             )
         }
 

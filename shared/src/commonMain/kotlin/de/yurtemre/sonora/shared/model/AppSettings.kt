@@ -52,6 +52,11 @@ data class AppSettings(
     val replayGainPreampDb: Double = 0.0,
     /** Play songs with more than 16 bits as floats (KMP-only key `hi_res_output`, per device, not in backups). */
     val hiResOutput: Boolean = false,
+    /**
+     * Effects saved for a song also play when the queue has effects of its own (KMP-only key `song_effects_override`,
+     * per device, not in backups). Off: the effects set for the queue win.
+     */
+    val songEffectsOverride: Boolean = false,
     val pauseOnDuck: Boolean = false,
     val pauseOnDisconnect: Boolean = true,
     val resumeOnConnect: Boolean = false,

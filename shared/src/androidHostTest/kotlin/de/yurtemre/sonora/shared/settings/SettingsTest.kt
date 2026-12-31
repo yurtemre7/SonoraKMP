@@ -17,6 +17,19 @@ class SettingsTest {
         java.io.File.createTempFile("settings", ".preferences_pb").also { it.delete() }.toOkioPath()
     })
 
+    @Test fun effectsChangeTogetherAndLeaveTheRest() = runBlocking {
+        val repo = newRepo()
+        repo.setUserName("Emi")
+        repo.updateEffects { it.copy(preset = MfxPreset.Slowed, speed = 0.85, customEqGains = listOf(1.0, 2.0)).withEq(bass = true) }
+        val after = repo.updateEffects { it.withEq(warmth = true) }
+        assertEquals(SongEffects(MfxPreset.Slowed, 0.85, warmth = true, customEqGains = listOf(1.0, 2.0)), after)
+        assertEquals(after, SongEffects.of(repo.settings.first()))
+        assertEquals("Emi", repo.settings.first().userName)
+        assertEquals(SongEffects(customEq = true), SongEffects(loFi = true).withEq(custom = true), "custom EQ turns the others off")
+        repo.updateEffects { SongEffects() }
+        assertEquals(AppSettings(userName = "Emi"), repo.settings.first())
+    }
+
     @Test fun defaultsAndEverySetterRoundTrip() = runBlocking {
         val repo = newRepo()
         val fresh = repo.settings.first()
@@ -105,6 +118,8 @@ class SettingsTest {
             check("sleepTimerFinishSong", true, ::setSleepTimerFinishSong) { it.sleepTimerFinishSong }
             assertEquals(false, settings.first().hiResOutput, "hi-res output is off until switched on")
             check("hiResOutput", true, ::setHiResOutput) { it.hiResOutput }
+            assertEquals(false, settings.first().songEffectsOverride, "the queue's effects win until switched on")
+            check("songEffectsOverride", true, ::setSongEffectsOverride) { it.songEffectsOverride }
             check("skipSilence", true, ::setSkipSilence) { it.skipSilence }
             check("recordFlipPause", true, ::setRecordFlipPause) { it.recordFlipPause }
             check("smartShuffle", true, ::setSmartShuffle) { it.smartShuffle }

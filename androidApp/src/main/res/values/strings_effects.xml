@@ -59,4 +59,15 @@
     <string name="effects_eq_classical">Classical</string>
     <string name="effects_parametric_eq_override">Parametric EQ is active and replaces these equalizer controls. Adjust it in Settings › Equalizer.</string>
     <string name="sleep_custom_slider">Sleep timer length</string>
+    <string name="effects_song_title">This song</string>
+    <string name="effects_song_none">Save the current effects for this song. It then plays with them whenever you have set none for the queue.</string>
+    <string name="effects_song_none_always">Save the current effects, and this song always plays with them. The rest of the queue stays as it is.</string>
+    <string name="effects_song_saved">This song plays with its saved effects. The rest of the queue keeps its own.</string>
+    <string name="effects_song_changed">Your changes last until this song ends. Save them to keep them.</string>
+    <string name="effects_song_queue_wins">This song has saved effects, but the ones you set for the queue play instead. You can change this in Settings › Sound.</string>
+    <string name="effects_song_same_as_queue">These effects are saved for this song. It plays with them whenever you have set none for the queue.</string>
+    <string name="effects_song_off_in_jam">This song has saved effects, but they are off in this Jam.</string>
+    <string name="effects_song_save">Save for this song</string>
+    <string name="effects_song_save_changes">Save changes</string>
+    <string name="effects_song_reset">Reset for this song</string>
 </resources>
