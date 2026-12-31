@@ -3,6 +3,9 @@ package de.yurtemre.sonora.shared.repo
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.room.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import de.yurtemre.sonora.shared.model.SongEffects
+import de.yurtemre.sonora.shared.repo.impl.SongEffectsRepositoryImpl
+import de.yurtemre.sonora.shared.model.MfxPreset
 import de.yurtemre.sonora.shared.db.CueTrackEntity
 import de.yurtemre.sonora.shared.db.PodcastChoiceEntity
 import de.yurtemre.sonora.shared.db.SongEntity
@@ -72,6 +75,7 @@ class BackupUserDataTest {
         val playlists = PlaylistRepositoryImpl(db, files, clock)
         val favorites = FavoritesRepositoryImpl(db, clock)
         val ratings = RatingsRepositoryImpl(db)
+        val effects = SongEffectsRepositoryImpl(db)
         val smart = SmartPlaylistRepositoryImpl(db, clock)
         val cues = CueRepositoryImpl(db)
         val notes = LinerNoteRepositoryImpl(db)
@@ -119,8 +123,11 @@ class BackupUserDataTest {
     private suspend fun play(d: Device, songId: Long, atMs: Long) =
         d.stats.recordPlayEvent(songId, atMs, atMs + 180_000, 170_000, 180_000, PlayEndReason.Completed)
 
+    private val slowed = SongEffects(preset = MfxPreset.Slowed, speed = 0.85, pitch = 0.9, warmth = true, customEqGains = listOf(1.5, -2.0))
+
     private suspend fun seedOldPhone() {
         seedLibraries()
+        old.effects.save(1, onePath, slowed)
         old.ratings.setRating(1, onePath, 4)
         old.smart.save(SmartPlaylist("", "Rocky", false, rock))
         old.cues.setUserCue(1, onePath, CueRange(12_000, 150_000))
@@ -134,6 +141,7 @@ class BackupUserDataTest {
 
     private suspend fun assertArrived(d: Device) {
         assertEquals(mapOf(11L to 4), d.ratings.ratings.first())
+        assertEquals(mapOf(11L to slowed), d.effects.effects.first())
         val list = d.smart.playlists.first().single()
         assertEquals(Triple("Rocky", false, rock), Triple(list.name, list.matchAll, list.rules))
         assertEquals(mapOf(11L to CueRange(12_000, 150_000)), d.cues.userCues.first())
@@ -145,6 +153,24 @@ class BackupUserDataTest {
     }
 
     private suspend fun sync() = new.sync.applyBundle(old.sync.exportBundle(), "old-phone")
+
+    @Test fun declinedEffectsAreLeftOutAndCanStillComeLater() = runBlocking {
+        seedOldPhone()
+        val own = SongEffects(speed = 1.5)
+        old.effects.save(2, twoPath, slowed)
+        new.effects.save(12, newTwo, own)
+        val bundle = old.sync.exportBundle()
+        assertEquals(2, bundle.songEffects)
+        new.sync.applyBundle(bundle, "old-phone", songEffects = false)
+        assertEquals(mapOf(12L to own), new.effects.effects.first())
+        assertEquals(mapOf(11L to 4), new.ratings.ratings.first(), "everything else arrives")
+        new.sync.applyBundle(bundle, "old-phone")
+        assertEquals(mapOf(11L to slowed, 12L to own), new.effects.effects.first(), "the receiver's own stay")
+        // Reset here: the same phone does not bring them back.
+        new.effects.reset(11)
+        new.sync.applyBundle(old.sync.exportBundle(), "old-phone")
+        assertEquals(mapOf(12L to own), new.effects.effects.first())
+    }
 
     // ── Backup ──────────────────────────────────────────────────────────────
 

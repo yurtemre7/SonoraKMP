@@ -42,6 +42,8 @@ data class JamSettings(
     val guestsCanAdd: Boolean = true,
     val guestsCanControl: Boolean = false,
     val allowGuestFetch: Boolean = false,
+    /** Songs play with the effects the host saved for them (speed and pitch reach the guests); off = the queue's for all. */
+    val songEffects: Boolean = true,
 )
 
 data class GuestInfo(val name: String)

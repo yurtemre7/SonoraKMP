@@ -78,6 +78,10 @@ join as guests (8 phones in all).
 - A Jam keeps running with the screen off (a notification shows while it runs).
 - Guests follow the host's speed and pitch (Slowed, Nightcore, custom speed) for as long as the Jam lasts. Skip silence
   is not copied: guests play the silence and fall behind until the next song; the host screen says so.
+- **Use effects saved for songs** (host, on by default, can be changed during the Jam): a song the host saved effects
+  for plays at its own speed for everyone. Off, every song plays with the effects of the queue. Effects set for the
+  queue win either way, unless the host turned on *Saved song effects come first*. Equalizer and filters are heard on
+  the host's phone only, and what a guest saved for a song does not play during a Jam.
 - The host's repeat mode is followed. On **Repeat One** each guest loops the song
   in its own player (no reload, no cut at each loop); on Repeat All the last song
   finishes before the first one starts again.

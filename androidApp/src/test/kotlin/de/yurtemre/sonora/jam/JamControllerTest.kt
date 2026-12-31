@@ -227,6 +227,21 @@ class JamControllerTest : JamControllerTestBase() {
         assertNoEffects() // the user's own effect settings are never touched
     }
 
+    /** Songs can have a speed of their own: the end of the one before keeps its speed. */
+    @Test fun theNextSongsSpeedWaitsForTheEndOfThisSong() = runTest {
+        val jam = controller()
+        val link = joined(jam)
+        link.deliver(JamStateFrame(state(a, b, positionMs = 0, speed = 1f, pitch = 1f)))
+        runCurrent()
+        playback.position = a.durationMs - 300
+        link.deliver(JamStateFrame(state(a, b, index = 1, positionMs = 0, speed = 0.85f, pitch = 0.85f)))
+        runCurrent()
+        assertEquals(1f to 1f, playback.mirrorRates.last())
+        playback.player.value = playback.player.value.copy(currentSong = b)
+        runCurrent()
+        assertEquals(0.85f to 0.85f, playback.mirrorRates.last())
+    }
+
     @Test fun smallDriftIsLeftAlone() = runTest {
         val jam = controller()
         val link = joined(jam)

@@ -85,6 +85,7 @@ internal class BackupDataAccess(
             ratings = db.ratingDao().getAll().associate { it.songId to it.rating },
             smartPlaylists = db.smartPlaylistDao().getAll()
                 .associate { it.id to BackupSmartPlaylist(it.name, it.matchAll, it.rulesJson, it.createdAtMs) },
+            effects = db.songEffectsDao().getAll().associate { it.songId to it.toModel() },
             cues = db.cueDao().getAll().mapNotNull { c ->
                 when (CueSource.fromStorage(c.source)) {
                     CueSource.User -> c.songId to BackupCue(c.startMs, c.endMs)
@@ -235,6 +236,7 @@ internal class BackupDataAccess(
     /** Inside the caller's transaction. */
     private suspend fun applyUserData(u: BackupUserData, pathById: Map<Long, String>) {
         db.ratingDao().upsertAll(u.ratings.mapNotNull { (id, r) -> pathById[id]?.let { SongRatingEntity(id, it, r) } })
+        db.songEffectsDao().upsertAll(u.effects.mapNotNull { (id, e) -> pathById[id]?.let { e.toEntity(id, it) } })
         db.cueDao().upsertAll(u.cues.mapNotNull { (id, c) ->
             pathById[id]?.let { SongCueEntity(id, it, c.startMs, c.endMs, BackupUserData.cueSource(c).storage) }
         })

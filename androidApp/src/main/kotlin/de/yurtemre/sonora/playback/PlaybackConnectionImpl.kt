@@ -58,6 +58,7 @@ class PlaybackConnectionImpl(
     settingsRepo: SettingsRepository,
     queueBus: QueueStateBus,
     fetchedSongs: JamFetchedSongs,
+    private val songEffects: SongEffectsBus,
 ) : PlaybackConnection {
     private val app = context.applicationContext
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -129,6 +130,7 @@ class PlaybackConnectionImpl(
         }
         scope.launch { queueBus.state.collect { queueState = it; recompute() } }
         scope.launch { settingsRepo.settings.collect { settings = it; recomputeMfx() } }
+        scope.launch { songEffects.now.collect { recomputeMfx() } }
         scope.launch {
             ProcessLifecycleOwner.get().lifecycle.addObserver(
                 LifecycleEventObserver { _, e ->
@@ -261,7 +263,8 @@ class PlaybackConnectionImpl(
     }
 
     private fun recomputeMfx() {
-        val s = settings
+        val song = songEffects.now.value
+        val s = song.effects?.applyTo(settings) ?: settings
         val eq = extras.eq
         val n = eq?.centersHz?.size ?: 0
         _mfx.value = MfxUiState(
@@ -280,6 +283,7 @@ class PlaybackConnectionImpl(
             activeEqMode = EqGains.mode(
                 s.mfxLofiEnabled, s.mfxReverbEnabled, s.mfxBassBoostEnabled, s.mfxCustomEqEnabled, extras.parametricEqActive,
             ),
+            songEffects = song.status,
         )
     }
 
@@ -405,6 +409,9 @@ class PlaybackConnectionImpl(
         send(C.SET_EQ_BAND, Bundle().apply { putInt(C.ARG_BAND, band); putFloat(C.ARG_VALUE, gain) })
     override fun applyEqPreset(preset: EqPreset) = send(C.APPLY_EQ_PRESET, name(preset.storageName))
     override fun resetAllEffects() = send(C.RESET_EFFECTS)
+    override fun saveSongEffects(songId: Long) = send(C.SAVE_SONG_EFFECTS, Bundle().apply { putLong(C.ARG_SONG, songId) })
+    override fun resetSongEffects(songId: Long) = send(C.RESET_SONG_EFFECTS, Bundle().apply { putLong(C.ARG_SONG, songId) })
+    override fun allowSongEffects(allowed: Boolean) { songEffects.allowed.value = allowed }
 
     override fun closePlayer() {
         scope.launch {

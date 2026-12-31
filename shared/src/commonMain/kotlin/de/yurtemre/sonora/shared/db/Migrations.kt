@@ -138,6 +138,19 @@ val MIGRATION_13_14: Migration = object : Migration(13, 14) {
     }
 }
 
+/** v15 adds `song_effects` (sound effects saved for single songs). New table, so no existing row is touched. */
+val MIGRATION_14_15: Migration = object : Migration(14, 15) {
+    override fun migrate(connection: SQLiteConnection) {
+        connection.execSQL(
+            "CREATE TABLE IF NOT EXISTS `song_effects` (`song_id` INTEGER NOT NULL, `file_path` TEXT NOT NULL, " +
+                "`preset` TEXT, `speed` REAL NOT NULL, `pitch` REAL NOT NULL, `bass_boost` INTEGER NOT NULL, " +
+                "`warmth` INTEGER NOT NULL, `lo_fi` INTEGER NOT NULL, `custom_eq` INTEGER NOT NULL, " +
+                "`custom_eq_gains` TEXT, PRIMARY KEY(`song_id`))",
+        )
+        connection.execSQL("CREATE INDEX IF NOT EXISTS `index_song_effects_file_path` ON `song_effects` (`file_path`)")
+    }
+}
+
 /** Every schema step since v1; playlists, favourites and stats are never dropped (D-68). */
 val SONORA_MIGRATIONS: Array<Migration> =
-    arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14)
+    arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15)

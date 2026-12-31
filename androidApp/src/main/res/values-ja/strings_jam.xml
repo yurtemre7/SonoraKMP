@@ -177,4 +177,6 @@
         <item quantity="other">%2$d台で比べて、みんなが持っている曲は%1$d曲</item>
     </plurals>
     <string name="jam_common_queue">すべてキューに追加</string>
+    <string name="jam_song_effects">曲ごとに保存したエフェクトを使う</string>
+    <string name="jam_song_effects_subtitle">速度を保存した曲は、全員がその速度で再生します。オフのときは、すべての曲をキューのエフェクトで再生します</string>
 </resources>

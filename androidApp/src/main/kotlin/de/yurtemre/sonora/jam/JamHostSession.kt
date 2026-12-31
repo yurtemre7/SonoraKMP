@@ -91,6 +91,7 @@ internal class JamHostSession(
     fun start() {
         // First thing: the mDNS probe and announce take 1-2 s after this call, so nothing may delay it.
         advertisement = runCatching { env.advertise(port, env.deviceName()) }.getOrNull() // manual IP:port still works
+        playback.allowSongEffects(settings.songEffects)
         publishUi()
         jobs += scope.launch {
             combine(playback.queue, playback.player, playback.mfx) { q, p, mfx ->
@@ -122,6 +123,7 @@ internal class JamHostSession(
     }
 
     fun setSettings(settings: JamSettings) {
+        playback.allowSongEffects(settings.songEffects)
         hostState = hostState.apply(JamEvent.HostAction(HostAction.SetSettings(settings)))
         if (!settings.allowGuestFetch) {
             fetchQueues.keys.toList().forEach { cancelFetches(it, "disabled") }
@@ -225,6 +227,7 @@ internal class JamHostSession(
     }
 
     fun end() {
+        playback.allowSongEffects(true)
         fetchQueues.keys.toList().forEach(::cancelFetches)
         jobs.forEach { it.cancel() }
         commonJob?.cancel()

@@ -24,9 +24,11 @@ interface DeviceSyncDataRepository {
      * baseline) is skipped and the counts are 0. "No matching songs" is not an error either: the bundle is applied
      * and unmatched song references are dropped, as for partly matching backups.
      *
+     * [songEffects] false leaves out the effects the sender saved for single songs (the receiver's choice, DSYNC-19).
+     *
      * @throws DeviceSyncDataException on an invalid sender id, an unreadable bundle or a write failure.
      */
-    suspend fun applyBundle(bundle: SyncBundle, senderDeviceId: String): DeviceSyncApplyResult
+    suspend fun applyBundle(bundle: SyncBundle, senderDeviceId: String, songEffects: Boolean = true): DeviceSyncApplyResult
 
     /** D-72: moves favorites, playlist entries and stats from each old song id to its new one, in one transaction. */
     suspend fun relinkReplaced(oldToNew: Map<Long, Long>)

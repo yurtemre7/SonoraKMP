@@ -80,6 +80,7 @@ object SettingsKeys {
     /** KMP-only, per device (not in backups): user preamp of the gain stage in dB (-12..+12, 0.5 steps); absent = 0. */
     val REPLAY_GAIN_PREAMP_DB = doublePreferencesKey("replay_gain_preamp_db")
     val HI_RES_OUTPUT = booleanPreferencesKey("hi_res_output")
+    val SONG_EFFECTS_OVERRIDE = booleanPreferencesKey("song_effects_override")
     val PAUSE_ON_DUCK = booleanPreferencesKey("pause_on_duck")
     val PAUSE_ON_DISCONNECT = booleanPreferencesKey("pause_on_disconnect")
     val RESUME_ON_CONNECT = booleanPreferencesKey("resume_on_connect")

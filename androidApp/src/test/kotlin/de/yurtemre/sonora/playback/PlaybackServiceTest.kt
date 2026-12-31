@@ -18,6 +18,9 @@ import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import androidx.test.core.app.ApplicationProvider
 import de.yurtemre.sonora.jam.JamPlaybackGuard
 import de.yurtemre.sonora.playback.api.SleepTimerUiState
+import de.yurtemre.sonora.playback.api.SongEffectsStatus
+import de.yurtemre.sonora.shared.model.SongEffects
+import de.yurtemre.sonora.shared.repo.api.SongEffectsRepository
 import de.yurtemre.sonora.shared.model.HeadsetAction
 import de.yurtemre.sonora.shared.model.QueueState
 import de.yurtemre.sonora.shared.model.RepeatMode
@@ -93,7 +96,7 @@ class PlaybackServiceTest {
         // The tracks of a CUE album have negative ids and share one file.
         startTestKoin(app, list + (1L..cueTracks).map { list.first().copy(id = -it, title = "Track $it") })
         loadKoinModules(
-            module { single { QueueStateBus() }; single { DecoderInfoBus() }; single { JamPlaybackGuard(FakeJamControls()) } },
+            module { single { QueueStateBus() }; single { DecoderInfoBus() }; single { SongEffectsBus() }; single { JamPlaybackGuard(FakeJamControls()) } },
         )
         runBlocking { before() }
         startService()
@@ -823,6 +826,113 @@ class PlaybackServiceTest {
         assertEquals(2L, current())
         assertFalse(controller.playWhenReady)
         assertEquals(1f, controller.playbackParameters.speed)
+    }
+
+    // ---- effects saved for one song (PLAY-33) ----
+
+    private val songEffects get() = get<SongEffectsBus>(SongEffectsBus::class.java).now.value
+    private val speed get() = controller.playbackParameters.speed
+    private fun queueEffects() = runBlocking { SongEffects.of(settings.settings.first()) }
+    private fun setSpeed(value: Float) = send(C.SET_SPEED) { putFloat(C.ARG_VALUE, value) }
+    private fun skipTo(song: Long) {
+        send(C.SKIP_TO) { putLong(C.ARG_UID, uid(song)) }
+        waitFor("song $song") { current() == song && controller.mediaMetadata.title == "Song $song" }
+    }
+    private suspend fun savedFor(song: Long, effects: SongEffects) =
+        get<SongEffectsRepository>(SongEffectsRepository::class.java).save(song, File(app.cacheDir, "$song.wav").path, effects)
+
+    @Test fun savedEffectsPlayOnlyOnTheirSongAndAfterARestart() {
+        start { savedFor(2, SongEffects(speed = 0.85, warmth = true)) }
+        play(1, 2, 3)
+        settle()
+        assertEquals(1f, speed)
+        skipTo(2)
+        waitFor("the saved speed") { speed == 0.85f && songEffects.status == SongEffectsStatus.Saved }
+        controller.pause()
+        settle()
+        restart()
+        waitFor("the saved speed again") { current() == 2L && speed == 0.85f }
+        skipTo(3)
+        waitFor("the queue's speed") { speed == 1f }
+        assertEquals(SongEffects(), queueEffects())
+    }
+
+    @Test fun effectsSetForTheQueueWinUnlessTheSettingSaysOtherwise() {
+        start { savedFor(2, SongEffects(speed = 0.85)) }
+        play(1, 2, 3)
+        setSpeed(1.2f)
+        waitFor("the queue's speed") { speed == 1.2f }
+        skipTo(2)
+        settle()
+        assertEquals(1.2f, speed)
+        assertEquals(SongEffectsStatus.QueueWins, songEffects.status)
+        setSpeed(1f) // on the way to another value: the saved ones do not jump in
+        settle()
+        assertEquals(1f, speed)
+        setSpeed(1.2f)
+        settle()
+        runBlocking { settings.setSongEffectsOverride(true) }
+        waitFor("the saved speed") { speed == 0.85f }
+        skipTo(3)
+        waitFor("the queue's speed again") { speed == 1.2f }
+        skipTo(2)
+        waitFor("the saved speed again") { speed == 0.85f }
+    }
+
+    @Test fun whatTheQueuePlaysCanBeSavedForOneSong() {
+        start()
+        play(1, 2)
+        setSpeed(0.85f)
+        send(C.SET_WARMTH) { putBoolean(C.ARG_ENABLED, true) }
+        send(C.SAVE_SONG_EFFECTS) { putLong(C.ARG_SONG, 2) } // not the song that plays
+        send(C.SAVE_SONG_EFFECTS) { putLong(C.ARG_SONG, 1) }
+        waitFor("saved") { songEffects.status == SongEffectsStatus.SameAsQueue }
+        val all = runBlocking { get<SongEffectsRepository>(SongEffectsRepository::class.java).effects.first() }
+        assertEquals(setOf(1L), all.keys)
+        assertEquals(0.85, all.getValue(1).speed, 0.001)
+        assertTrue(all.getValue(1).warmth)
+        skipTo(2)
+        assertEquals("the queue goes on with its own", 0.85f, speed)
+        send(C.RESET_EFFECTS)
+        waitFor("no effects") { speed == 1f && queueEffects() == SongEffects() }
+        skipTo(1)
+        waitFor("the saved ones") { speed == 0.85f }
+        send(C.RESET_SONG_EFFECTS) { putLong(C.ARG_SONG, 1) }
+        waitFor("none again") { speed == 1f && songEffects.status == SongEffectsStatus.None }
+    }
+
+    @Test fun changesToASongsEffectsLastForThisTurnUntilSaved() {
+        start { savedFor(1, SongEffects(speed = 0.85)) }
+        play(1, 2)
+        waitFor("the saved speed") { speed == 0.85f }
+        setSpeed(1.3f)
+        waitFor("the change") { speed == 1.3f && songEffects.status == SongEffectsStatus.Changed }
+        assertEquals("the queue is not touched", SongEffects(), queueEffects())
+        skipTo(2)
+        waitFor("the queue's speed") { speed == 1f }
+        skipTo(1)
+        waitFor("the saved speed again") { speed == 0.85f }
+        setSpeed(1.3f)
+        send(C.SAVE_SONG_EFFECTS) { putLong(C.ARG_SONG, 1) }
+        waitFor("saved") { songEffects.status == SongEffectsStatus.Saved && speed == 1.3f }
+    }
+
+    @Test fun aJamCanLeaveSavedEffectsOut() {
+        start { savedFor(1, SongEffects(speed = 0.85)) }
+        play(1, 2)
+        waitFor("the saved speed") { speed == 0.85f }
+        val bus = get<SongEffectsBus>(SongEffectsBus::class.java)
+        bus.allowed.value = false
+        waitFor("the queue's speed") { speed == 1f && songEffects.status == SongEffectsStatus.OffInJam }
+        bus.allowed.value = true
+        waitFor("the saved speed again") { speed == 0.85f }
+        // As a guest: the host's speed, whatever is saved here.
+        send(C.SET_MIRROR) { putLongArray(C.ARG_IDS, longArrayOf(1, 3)); putInt(C.ARG_INDEX, 0); putBoolean(C.ARG_PLAY, true) }
+        waitFor("the host's queue") { ids() == listOf(1L, 3L) }
+        send(C.SET_MIRROR_RATE) { putFloat(C.ARG_VALUE, 1.5f); putFloat(C.ARG_PITCH, 1f) }
+        waitFor("the host's speed") { speed == 1.5f }
+        settle()
+        assertEquals(SongEffectsStatus.None, songEffects.status)
     }
 
     /** What Android tells the app that has the audio: another app takes it for a moment, or gives it back. */

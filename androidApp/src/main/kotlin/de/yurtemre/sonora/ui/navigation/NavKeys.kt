@@ -92,6 +92,7 @@ enum class LibraryTab { Songs, Albums, Artists, Playlists;
     val guestsCanAdd: Boolean = true,
     val guestsCanControl: Boolean = false,
     val allowGuestFetch: Boolean = false,
+    val songEffects: Boolean = true,
 ) : NavKey {
     companion object {
         fun hosting(settings: de.yurtemre.sonora.shared.jam.JamSettings) =
@@ -100,6 +101,7 @@ enum class LibraryTab { Songs, Albums, Artists, Playlists;
                 guestsCanAdd = settings.guestsCanAdd,
                 guestsCanControl = settings.guestsCanControl,
                 allowGuestFetch = settings.allowGuestFetch,
+                songEffects = settings.songEffects,
             )
     }
 }

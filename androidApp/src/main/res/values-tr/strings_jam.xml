@@ -169,4 +169,6 @@
         <item quantity="other">%2$d telefon karşılaştırıldı, herkeste olan %1$d şarkı</item>
     </plurals>
     <string name="jam_common_queue">Hepsini sıraya ekle</string>
+    <string name="jam_song_effects">Şarkılara kaydedilen efektleri kullan</string>
+    <string name="jam_song_effects_subtitle">Kendi hızı olan şarkılar herkeste o hızla çalar. Kapalıyken her şarkı sıranın efektleriyle çalar</string>
 </resources>

@@ -4,6 +4,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.HighQuality
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material3.SnackbarHostState
@@ -69,6 +70,14 @@ fun SettingsSoundRoute(onBack: () -> Unit) {
                     moreLabel = stringResource(R.string.settings_preamp_more),
                     icon = Icons.AutoMirrored.Rounded.VolumeUp,
                     subtitle = stringResource(R.string.settings_replay_gain_preamp_subtitle),
+                )
+            }
+        }
+        settingsGroup("song_effects") {
+            row("song_effects_override") {
+                SwitchRow(
+                    stringResource(R.string.settings_song_effects_title), s.songEffectsOverride, { save { setSongEffectsOverride(it) } },
+                    icon = Icons.Rounded.MusicNote, subtitle = stringResource(R.string.settings_song_effects_subtitle),
                 )
             }
         }

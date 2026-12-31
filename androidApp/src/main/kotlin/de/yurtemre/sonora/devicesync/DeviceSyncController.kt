@@ -212,7 +212,7 @@ class DeviceSyncController(
      * for a writable destination is ready and the selection fits the free space with the 200 MB margin. An empty
      * selection fetches nothing but still applies the bundle (data-only device sync).
      */
-    fun startTransfer(selectedIds: Set<Int>, removeExtras: Boolean = false): Boolean {
+    fun startTransfer(selectedIds: Set<Int>, removeExtras: Boolean = false, songEffects: Boolean = true): Boolean {
         synchronized(lock) {
             val planning = _state.value as? DeviceSyncState.Planning ?: return false
             val plan = planning.plan ?: return false
@@ -228,7 +228,7 @@ class DeviceSyncController(
                 TransferProgress(-1, 0, 0, 0, plan.bytesNeeded(selectedIds), 0, ids.size, 0),
             )
             val gen = generation
-            launchWorkLocked(gen) { receive(gen, plan, index, items, dest, removeExtras) }
+            launchWorkLocked(gen) { receive(gen, plan, index, items, dest, removeExtras, songEffects) }
         }
         service.ensureRunning()
         return true
@@ -504,7 +504,9 @@ class DeviceSyncController(
                 if (destination == dest) {
                     planInFlight = false
                     plannedIndex = scan.index
-                    _state.value = DeviceSyncState.Planning(m.deviceName, dest, plan, free, outsideLibrary = outside)
+                    _state.value = DeviceSyncState.Planning(
+                        m.deviceName, dest, plan, free, outsideLibrary = outside, songEffects = m.bundle.songEffects,
+                    )
                     return
                 }
             }
@@ -513,6 +515,7 @@ class DeviceSyncController(
 
     private suspend fun receive(
         gen: Int, plan: TransferPlan, index: ReceiverIndex, items: List<PlanItem>, dest: Uri, removeExtras: Boolean,
+        songEffects: Boolean,
     ) {
         val (m, c) = synchronized(lock) {
             if (gen != generation) return
@@ -530,7 +533,7 @@ class DeviceSyncController(
             val committed = sink?.committed.orEmpty()
             // Storage that did not take everything is no moment to delete songs from it.
             val allSaved = DeviceSyncClient.FAILURE_WRITE !in result.failed.values
-            val summary = afterTransfer(gen, m, plan, index, items, dest, committed, removeExtras && allSaved)
+            val summary = afterTransfer(gen, m, plan, index, items, dest, committed, removeExtras && allSaved, songEffects)
             // DONE only now, after a successful transfer and apply: the sender then reports "sent" and shows a
             // new code. Any failure before this leaves without DONE (onFailure → abort).
             c.close()
@@ -559,6 +562,7 @@ class DeviceSyncController(
         dest: Uri,
         committed: Map<Int, String>,
         removeExtras: Boolean,
+        songEffects: Boolean,
     ): DeviceSyncSummary {
         val root = storage.rootPath(dest)?.trimEnd('/')
         fun absolute(rel: String) = "$root/$rel"
@@ -643,7 +647,7 @@ class DeviceSyncController(
         val notInLibrary = if (root == null) 0 else storageStep { audio.count { library.songIdByPath(absolute(it)) == null } }
 
         set(gen, DeviceSyncState.Applying(ApplyStep.Data))
-        val applied = dataStep { data.applyBundle(m.bundle, m.deviceId) }
+        val applied = dataStep { data.applyBundle(m.bundle, m.deviceId, songEffects) }
         val bytes = plan.items.filter { it.file.id in committed }.sumOf { it.file.size }
         return DeviceSyncSummary(
             filesCopied = committed.size - replaceItems.size - updated.size,
