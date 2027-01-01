@@ -266,7 +266,7 @@ class BackupCodecTest {
         lyricsOffsets = mapOf(2L to -300L),
         hiddenSongs = setOf(2L),
         podcasts = mapOf(1L to true, 2L to false),
-        dropMarks = mapOf(2L to DropMarks(listOf(5_000, 90_000), listOf(40_000))),
+        dropMarks = mapOf(2L to DropMarks(listOf(5_000, 90_000), listOf(40_000), introEnd = 12_000, outroStart = DropMarks.NONE)),
         plays = mapOf(PlayKey(1, 100) to BackupPlay(200, 90, 95, 1)),
     )
 

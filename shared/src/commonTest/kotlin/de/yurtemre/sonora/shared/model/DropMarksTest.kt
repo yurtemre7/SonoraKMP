@@ -31,4 +31,19 @@ class DropMarksTest {
         assertEquals(DropMarks(listOf(5)), DropMarks.decode("d5,z9,dx,,"))
         assertEquals(DropMarks(), DropMarks.decode(""))
     }
+
+    @Test fun theIntroAndOutroStandForTheChangeTheyBelongToButNotForADrop() {
+        val moments = listOf(SongMoment(20_000, Kind.Rise), SongMoment(60_000, Kind.Break), SongMoment(180_000, Kind.Drop))
+        fun ends(marks: DropMarks, intro: Long?, outro: Long?) = marks.withEnds(moments, intro, outro).map { it.positionMs to it.kind }
+        val rest = listOf(60_000L to Kind.Break, 180_000L to Kind.Drop)
+        assertEquals(listOf(20_000L to Kind.Intro) + rest + (180_000L to Kind.Outro), ends(DropMarks(), 22_000, 178_000))
+        assertEquals(moments.map { it.positionMs to it.kind }, ends(DropMarks(), null, null))
+        // What the user said counts more, to the second.
+        assertEquals(listOf(21_000L to Kind.Intro) + rest, ends(DropMarks().withIntroEnd(21_000).withOutroStart(null), 40_000, 178_000))
+        val marks = DropMarks(listOf(5)).withIntroEnd(21_000).withOutroStart(null)
+        assertEquals(marks, DropMarks.decode(marks.encode()))
+        assertEquals(marks, marks.sanitized())
+        assertEquals(listOf(5L, 90_000L), marks.withDrop(90_000).drops)
+        assertEquals(21_000, marks.withDrop(90_000).introEnd)
+    }
 }

@@ -14,6 +14,10 @@ data class SongMoment(val positionMs: Long, val kind: Kind) {
         Part('p'),
         /** Perhaps a drop, but not clearly: only the user can tell ([DropMarks]). */
         Maybe('q'),
+        /** Where the intro ends. Never stored with the moments, like [Outro]: both come from the level over time (D-172). */
+        Intro('i'),
+        /** Where the outro begins. */
+        Outro('o'),
     }
 
     companion object {

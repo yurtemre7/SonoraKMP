@@ -143,6 +143,7 @@ val SettingsIndex: List<SettingsEntry> = buildIndex {
         setting(R.string.analysis_retry_title)
         setting(R.string.analysis_start_over_title, R.string.analysis_start_over_subtitle)
         setting(R.string.settings_loudness_scan_title, R.string.settings_loudness_scan_subtitle)
+        setting(R.string.analysis_moments_title)
     }
     page(SettingsCleanup, R.string.settings_hub_cleanup_title, R.string.settings_hub_cleanup_subtitle) {
         setting(R.string.ledger_title, R.string.ledger_settings_subtitle, opens = Ledger)

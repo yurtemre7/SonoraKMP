@@ -177,6 +177,8 @@ object BackupCodec {
                 put("id", id)
                 put("drops", JsonArray(m.drops.map(::JsonPrimitive)))
                 put("notDrops", JsonArray(m.notDrops.map(::JsonPrimitive)))
+                m.introEnd?.let { put("introEnd", it) }
+                m.outroStart?.let { put("outroStart", it) }
             }
         })
         // One string per play: a diary can hold tens of thousands, and pretty-printed objects would take 8 lines each.
@@ -348,7 +350,8 @@ object BackupCodec {
             dropMarks = items("dropMarks") { raw, p ->
                 val m = obj(raw, p)
                 fun times(key: String) = m[key].orNull()?.let { list(it, "$p.$key").map { t -> int(t, "$p.$key") } }.orEmpty()
-                int(m["id"], "$p.id") to DropMarks(times("drops"), times("notDrops"))
+                fun time(key: String) = m[key].orNull()?.let { int(it, "$p.$key") }
+                int(m["id"], "$p.id") to DropMarks(times("drops"), times("notDrops"), time("introEnd"), time("outroStart"))
             }.toMap(),
             plays = items("diary") { raw, p ->
                 val n = string(raw, p).split(' ').map { it.toLongOrNull() ?: malformed(p) }

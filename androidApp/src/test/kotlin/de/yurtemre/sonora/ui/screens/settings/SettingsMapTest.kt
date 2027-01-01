@@ -197,7 +197,7 @@ class SettingsMapTest {
         show { SettingsAnalysisRoute({}) }
         assertShows(
             R.string.settings_loudness_now_title, R.string.analysis_retry_title, R.string.analysis_start_over_title,
-            R.string.settings_loudness_scan_title,
+            R.string.settings_loudness_scan_title, R.string.analysis_moments_title, R.string.moment_part_about, R.string.moment_outro_about,
         )
     }
 
