@@ -44,7 +44,7 @@
     <string name="settings_hub_on">Açık</string>
     <string name="settings_hub_general_subtitle">Dil, açılış sayfası, Ana sayfa ve kaydırmalar</string>
     <string name="settings_hub_playback_subtitle">Geçişler, sıra, devam etme ve arka plan</string>
-    <string name="settings_hub_sound_subtitle">Ses dengeleme, ön yükseltme ve analiz</string>
+    <string name="settings_hub_sound_subtitle">Ses dengeleme, ön yükseltme ve yüksek çözünürlüklü çıkış</string>
     <string name="settings_hub_equalizer_title">Ekolayzır</string>
     <string name="settings_hub_headphones_subtitle">Bağlanma, düğmeler, çapraz besleme ve profiller</string>
     <string name="settings_hub_timers_title">Uyku sayacı ve alarm</string>
@@ -60,7 +60,8 @@
     <string name="settings_section_resume">Kaldığın yerden devam</string>
     <string name="settings_section_background">Arka plan ve diğer uygulamalar</string>
     <string name="settings_section_volume">Ses düzeyi</string>
-    <string name="settings_section_analysis">Analiz</string>
+    <string name="settings_section_analysis">Şarkı analizi</string>
+    <string name="settings_hub_analysis_subtitle">Drop\'lar, ses dalgası, ses yüksekliği ve tempo</string>
     <string name="settings_section_connecting">Kulaklık bağlanınca veya ayrılınca</string>
     <string name="settings_section_genres">Türler</string>
     <string name="settings_section_cleanup">Bul ve düzelt</string>

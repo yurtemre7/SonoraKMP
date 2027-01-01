@@ -22,5 +22,5 @@
     <string name="moments_bar_unreadable">Analiz edilemiyor</string>
     <string name="moments_hint_analysing">Bu şarkı şu anda analiz ediliyor. Anları birkaç saniye içinde burada görünür.</string>
     <string name="moments_hint_unreadable">Uygulama bu dosyayı analiz için okuyamadı. Yine de drop\'larını işaretleyebilirsin: birine kadar çal ve düğmeye dokun.</string>
-    <string name="moments_hint_not_analysed">Bu şarkı henüz analiz edilmedi. Ayarlar › Ses bölümünde analiz kapalı ya da pil tasarrufu açık değilse, çaldığında analiz edilir. Drop\'larını şimdiden işaretleyebilirsin: birine kadar çal ve düğmeye dokun.</string>
+    <string name="moments_hint_not_analysed">Bu şarkı henüz analiz edilmedi. Ayarlar › Şarkı analizi bölümünde analiz kapalı ya da pil tasarrufu açık değilse, çaldığında analiz edilir. Drop\'larını şimdiden işaretleyebilirsin: birine kadar çal ve düğmeye dokun.</string>
 </resources>

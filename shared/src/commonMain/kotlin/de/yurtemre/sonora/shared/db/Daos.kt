@@ -59,25 +59,56 @@ interface SongDao {
      * the sync without these values. Short files first: one too long for a single run must not hold up all the others.
      */
     @Query(
-        "SELECT * FROM songs WHERE rg_scanned = 1 AND (analysis_state = 0 OR " +
-            "(analysis_state = 1 AND NOT EXISTS (SELECT 1 FROM song_shapes WHERE song_shapes.file_path = songs.file_path AND NOT ($SHAPE_OUTDATED))) OR " +
-            "(r128_state = 0 AND rg_track_gain IS NULL AND rg_album_gain IS NULL)) ORDER BY duration_ms, id LIMIT :limit",
+        "SELECT * FROM songs WHERE $SCAN_PENDING ORDER BY duration_ms, id LIMIT :limit",
     )
     suspend fun getPendingScan(limit: Int): List<SongEntity>
 
     @Query(
-        "SELECT COUNT(*) FROM songs WHERE rg_scanned = 1 AND (analysis_state = 0 OR " +
-            "(analysis_state = 1 AND NOT EXISTS (SELECT 1 FROM song_shapes WHERE song_shapes.file_path = songs.file_path AND NOT ($SHAPE_OUTDATED))) OR " +
-            "(r128_state = 0 AND rg_track_gain IS NULL AND rg_album_gain IS NULL))",
+        "SELECT COUNT(*) FROM songs WHERE $SCAN_PENDING",
     )
     suspend fun countPendingScan(): Int
 
     @Query(
-        "SELECT COUNT(*) FROM songs WHERE rg_scanned = 1 AND (analysis_state = 0 OR " +
-            "(analysis_state = 1 AND NOT EXISTS (SELECT 1 FROM song_shapes WHERE song_shapes.file_path = songs.file_path AND NOT ($SHAPE_OUTDATED))) OR " +
-            "(r128_state = 0 AND rg_track_gain IS NULL AND rg_album_gain IS NULL))",
+        "SELECT COUNT(*) FROM songs WHERE $SCAN_PENDING",
     )
     fun observePendingScanCount(): Flow<Int>
+
+    /** How far the analysis is. Songs whose tags were not read yet count as waiting: they are next after the sync. */
+    @Query(
+        "SELECT COUNT(*) AS total, COALESCE(SUM(rg_scanned = 0 OR $SCAN_PENDING), 0) AS waiting, " +
+            "COALESCE(SUM(NOT (rg_scanned = 0 OR $SCAN_PENDING) AND $SCAN_FAILED), 0) AS failed FROM songs",
+    )
+    fun observeScanCounts(): Flow<ScanCounts>
+
+    @Query("UPDATE songs SET analysis_state = 0 WHERE analysis_state = 2")
+    suspend fun forgetFailedAnalysis()
+
+    @Query("UPDATE songs SET r128_state = 0 WHERE r128_state = 2")
+    suspend fun forgetFailedLoudness()
+
+    @Query("DELETE FROM song_shapes WHERE bands IS NULL")
+    suspend fun forgetUnreadableShapes()
+
+    @Query("UPDATE song_shapes SET moments = '$SHAPE_AGAIN,' || moments WHERE moments NOT LIKE '$SHAPE_AGAIN%'")
+    suspend fun markShapesForAnotherLook()
+
+    /** Songs that could not be analysed wait again. */
+    @Transaction
+    suspend fun retryFailedScans() {
+        forgetFailedAnalysis()
+        forgetFailedLoudness()
+        forgetUnreadableShapes()
+    }
+
+    /**
+     * Every song waits again. What is known stays in use until the song is done again, and a measured loudness stays for
+     * good: the same file always gives the same one.
+     */
+    @Transaction
+    suspend fun restartScan() {
+        retryFailedScans()
+        markShapesForAnotherLook()
+    }
 
     /** Same guard as [writeR128Result]: only while the row still describes the file the decode began on. */
     @Query(
@@ -494,15 +525,33 @@ interface SongEffectsDao {
     @Query("DELETE FROM song_effects") suspend fun clearAll()
 }
 
+/** In front of the stored moments, where `SongMoment.decode` skips it. */
+internal const val SHAPE_VERSION = "v2"
+
+/** In front of moments that stay in use until the song was heard again (D-171). */
+internal const val SHAPE_AGAIN = "again"
+
 /**
  * A shape from before the analysis looked for small changes too (D-170), with fewer than three moments: worth hearing the
  * song once more. Newer ones start with [SHAPE_VERSION]; null bands = the file could not be read.
  */
 internal const val SHAPE_OUTDATED =
-    "song_shapes.bands IS NOT NULL AND song_shapes.moments NOT LIKE 'v2%' AND song_shapes.moments NOT LIKE '%,%,%'"
+    "song_shapes.bands IS NOT NULL AND (song_shapes.moments LIKE '$SHAPE_AGAIN%' OR " +
+        "(song_shapes.moments NOT LIKE '$SHAPE_VERSION%' AND song_shapes.moments NOT LIKE '%,%,%'))"
 
-/** In front of the stored moments, where `SongMoment.decode` skips it. */
-internal const val SHAPE_VERSION = "v2"
+/** A song of `songs` with something left to compute. */
+internal const val SCAN_PENDING = "(rg_scanned = 1 AND (analysis_state = 0 OR " +
+    "(analysis_state = 1 AND NOT EXISTS (SELECT 1 FROM song_shapes WHERE song_shapes.file_path = songs.file_path AND NOT ($SHAPE_OUTDATED))) OR " +
+    "(r128_state = 0 AND rg_track_gain IS NULL AND rg_album_gain IS NULL)))"
+
+/** A song of `songs` that misses something because its file could not be read. */
+internal const val SCAN_FAILED = "(analysis_state = 2 OR (r128_state = 2 AND rg_track_gain IS NULL AND rg_album_gain IS NULL) OR " +
+    "EXISTS (SELECT 1 FROM song_shapes WHERE song_shapes.file_path = songs.file_path AND song_shapes.bands IS NULL))"
+
+/** How many songs the library has, how many wait for the analysis, and how many could not be analysed. */
+data class ScanCounts(val total: Int, val waiting: Int, val failed: Int) {
+    val done: Int get() = total - waiting - failed
+}
 
 @Dao
 interface SongShapeDao {

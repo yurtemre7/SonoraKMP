@@ -14,6 +14,7 @@ import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.DeveloperMode
 import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.rounded.Equalizer
+import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Headset
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.LibraryMusic
@@ -52,6 +53,7 @@ import de.yurtemre.sonora.shared.repo.api.LibraryRepository
 import de.yurtemre.sonora.shared.settings.SettingsRepository
 import de.yurtemre.sonora.ui.navigation.DebugCaches
 import de.yurtemre.sonora.ui.navigation.Diagnostics
+import de.yurtemre.sonora.ui.navigation.SettingsAnalysis
 import de.yurtemre.sonora.ui.navigation.SettingsAppearance
 import de.yurtemre.sonora.ui.navigation.SettingsBackup
 import de.yurtemre.sonora.ui.navigation.SettingsCleanup
@@ -159,6 +161,9 @@ fun SettingsRoute(onBack: () -> Unit, onNavigate: (NavKey) -> Unit = {}) {
             }
             row("lyrics") {
                 HubRow(R.string.settings_library_lyrics_header, Icons.Rounded.Lyrics, tone, stringResource(R.string.settings_hub_lyrics_subtitle)) { onNavigate(SettingsLyrics) }
+            }
+            row("analysis") {
+                HubRow(R.string.settings_section_analysis, Icons.Rounded.GraphicEq, tone, stringResource(R.string.settings_hub_analysis_subtitle)) { onNavigate(SettingsAnalysis) }
             }
             row("cleanup") {
                 HubRow(R.string.settings_hub_cleanup_title, Icons.Rounded.CleaningServices, tone, stringResource(R.string.settings_hub_cleanup_subtitle)) { onNavigate(SettingsCleanup) }

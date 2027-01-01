@@ -16,9 +16,11 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.navigation3.runtime.NavKey
 import androidx.test.core.app.ApplicationProvider
+import androidx.work.WorkManager
 import de.yurtemre.sonora.R
 import de.yurtemre.sonora.testing.startTestKoin
 import de.yurtemre.sonora.testing.testSong
+import de.yurtemre.sonora.ui.navigation.SettingsAnalysis
 import de.yurtemre.sonora.ui.navigation.SettingsAppearance
 import de.yurtemre.sonora.ui.navigation.SettingsBackup
 import de.yurtemre.sonora.ui.navigation.SettingsCleanup
@@ -46,6 +48,7 @@ import de.yurtemre.sonora.ui.screens.settings.data.SettingsDataRoute
 import de.yurtemre.sonora.ui.screens.settings.general.SettingsGeneralRoute
 import de.yurtemre.sonora.ui.screens.settings.info.SettingsInfoRoute
 import de.yurtemre.sonora.ui.screens.settings.info.SettingsUpdatesRoute
+import de.yurtemre.sonora.ui.screens.settings.library.SettingsAnalysisRoute
 import de.yurtemre.sonora.ui.screens.settings.library.SettingsCleanupRoute
 import de.yurtemre.sonora.ui.screens.settings.library.SettingsLibraryRoute
 import de.yurtemre.sonora.ui.screens.settings.library.SettingsLyricsRoute
@@ -82,7 +85,10 @@ class SettingsSearchTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private val app = ApplicationProvider.getApplicationContext<Application>()
 
-    @Before fun setUp() = startTestKoin(app, songs = listOf(testSong(1, "One")))
+    @Before fun setUp() {
+        if (!WorkManager.isInitialized()) WorkManager.initialize(app, androidx.work.Configuration.Builder().build())
+        startTestKoin(app, songs = listOf(testSong(1, "One")))
+    }
     @After fun tearDown() = stopKoin()
 
     private fun search(query: String, language: String = "en"): List<SettingsEntry> {
@@ -143,6 +149,7 @@ class SettingsSearchTest {
         SettingsLibrary to { SettingsLibraryRoute({}) },
         SettingsNames to { SettingsNamesRoute({}) },
         SettingsLyrics to { SettingsLyricsRoute({}) },
+        SettingsAnalysis to { SettingsAnalysisRoute({}) },
         SettingsCleanup to { SettingsCleanupRoute({}) },
         SettingsConnect to { SettingsConnectRoute({}) },
         SettingsOnline to { SettingsOnlineRoute({}) },

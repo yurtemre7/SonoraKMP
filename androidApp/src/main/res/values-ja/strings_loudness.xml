@@ -3,7 +3,35 @@
     <string name="settings_loudness_scan_title">充電中に曲を分析</string>
     <string name="settings_loudness_scan_subtitle">充電中かつ待機中に、この端末上で1曲につき一度だけ実行します。ReplayGainタグのない曲のラウドネスを測定し、スマートプレイリストや似たエネルギーのキューのためにテンポ（BPM）とエネルギーを推定します。再生中の画面に表示するドロップ、ブレイク、波形も調べます。まだ調べていない曲は、再生中の画面で開くとバッテリー駆動中でも分析します。ファイルには何も書き込みません。</string>
     <string name="settings_loudness_now_title">今すぐ分析</string>
-    <string name="settings_loudness_now_subtitle">充電していなくてもすぐに開始し、バッテリー残量が少ない間は一時停止します。曲が多いとバッテリーを多く消費します。待機中の曲：%1$d</string>
+    <string name="settings_loudness_now_subtitle">充電していなくてもすぐに開始し、バッテリー残量が少ない間は一時停止します。曲が多いとバッテリーを多く消費します。</string>
     <string name="settings_loudness_now_none">分析を待っている曲はありません。</string>
-    <string name="settings_loudness_now_queued">分析を開始しました。バッテリー残量が少ない間は一時停止します。</string>
+    <string name="analysis_state_running">曲を分析中</string>
+    <string name="analysis_state_starting">開始しています</string>
+    <string name="analysis_state_starting_text">バッテリー残量または空き容量が少ない間は待機します。</string>
+    <string name="analysis_state_charger">充電を待っています</string>
+    <string name="analysis_state_charger_text">端末が充電中かつ待機中になると自動で続行します。</string>
+    <string name="analysis_state_paused">一時停止中</string>
+    <string name="analysis_state_paused_text">下のスイッチがオフのため、自動では実行されません。</string>
+    <string name="analysis_state_done">すべての曲が完了しました</string>
+    <string name="analysis_state_empty">曲がまだありません</string>
+    <string name="analysis_count_done">%2$d曲中%1$d曲を分析済み</string>
+    <string name="analysis_count_waiting">待機中 %1$d</string>
+    <string name="analysis_count_failed">失敗 %1$d</string>
+    <string name="analysis_pause_title">一時停止</string>
+    <string name="analysis_pause_subtitle">完了した曲はそのまま残ります。</string>
+    <string name="analysis_retry_title">失敗した曲を再試行</string>
+    <string name="analysis_retry_none">失敗した曲はありません。</string>
+    <string name="analysis_start_over_title">最初からやり直す</string>
+    <string name="analysis_start_over_subtitle">すべての曲をもう一度分析します。自分で付けたドロップの印は残ります。</string>
+    <string name="analysis_start_over_confirm_title">すべての曲をもう一度分析しますか？</string>
+    <string name="analysis_start_over_confirm_message">充電していなくてもすぐに開始し、曲が多いと数時間かかることがあります。曲の分析が終わるまでは、前回の結果を表示します。自分で付けたドロップの印と測定済みのラウドネスは残ります。</string>
+    <string name="analysis_song">今すぐ分析</string>
+    <string name="analysis_song_again">もう一度分析</string>
+    <string name="analysis_song_busy">現在分析中です</string>
+    <string name="analysis_song_started">「%1$s」を分析しています…</string>
+    <string name="analysis_song_done">「%1$s」を分析しました</string>
+    <string name="analysis_song_failed">「%1$s」を読み取れませんでした</string>
+    <plurals name="analysis_retry_subtitle">
+        <item quantity="other">%1$d曲を読み取れませんでした。</item>
+    </plurals>
 </resources>

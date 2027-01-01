@@ -20,13 +20,19 @@ class R128ScanWorker(context: Context, params: WorkerParameters) : CoroutineWork
     override suspend fun doWork(): Result {
         val koin = GlobalContext.getOrNull() ?: return Result.success()
         val settings = koin.get<SettingsRepository>()
-        if (!settings.settings.first().scanLoudness) return Result.success()
+        val manual = inputData.getBoolean(R128Scheduling.KEY_MANUAL, false)
+        if (!manual && !settings.settings.first().scanLoudness) return Result.success()
         val runner = koin.get<LoudnessScanRunner>()
         // Decoding is blocking CPU work.
-        val outcome = withContext(Dispatchers.IO) { runner.run({ isStopped }, BUDGET_MS) }
+        val library = koin.get<LibraryAnalysis>()
+        val outcome = try {
+            withContext(Dispatchers.IO) { runner.run({ isStopped }, BUDGET_MS, onSong = { library.current.value = it.title }) }
+        } finally {
+            library.current.value = null
+        }
         // JobScheduler ends a job after about ten minutes: finish early and come back for the rest.
         if (outcome == LoudnessScanRunner.Outcome.BudgetUsed) {
-            R128Scheduling.continueAfter(applicationContext, manual = inputData.getBoolean(R128Scheduling.KEY_MANUAL, false))
+            R128Scheduling.continueAfter(applicationContext, manual)
         }
         return Result.success()
     }

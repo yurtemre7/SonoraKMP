@@ -2,6 +2,7 @@ package de.yurtemre.sonora.shared.repo
 
 import androidx.room.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import de.yurtemre.sonora.shared.db.ScanCounts
 import de.yurtemre.sonora.shared.audio.replaygain.ByteArraySource
 import de.yurtemre.sonora.shared.db.DaoLoudnessStore
 import de.yurtemre.sonora.shared.db.SongEntity
@@ -102,6 +103,35 @@ class R128StorageTest {
             assertEquals(1, dao.countPendingScan())
             assertEquals(listOf(1L, 3L, 4L), (1L..5L).filter { store.wantsShape(song(it)) })
             assertEquals(emptyList(), SongShapeRepositoryImpl(db, flowOf(PodcastRule())).shape(song(5)).first()!!.moments)
+        } finally { db.close() }
+    }
+
+    @Test fun failedSongsCanBeRetriedAndStartingOverKeepsWhatIsKnownUntilThen() = runBlocking {
+        val db = newDb()
+        try {
+            val dao = db.songDao()
+            val store = DaoLoudnessStore(dao, db.songShapeDao())
+            val readable = SongShape(listOf(SongMoment(60_000, SongMoment.Kind.Drop)), 120_000, byteArrayOf(1, 2, 3))
+            val done = entity(1).copy(rgScanned = true, r128State = 1, r128TrackLufs = -9.0, analysisState = 1, energy = 0.5)
+            dao.upsertAll(listOf(done, done.copy(id = 2, filePath = "/m/2.mp3", analysisState = 2, r128State = 2), done.copy(id = 3, filePath = "/m/3.mp3"), entity(4)))
+            store.writeShape(song(1), readable)
+            store.writeShape(song(2), SongShape.Unreadable)
+            store.writeShape(song(3), SongShape.Unreadable)
+            // 4 waits for its tags to be read.
+            assertEquals(ScanCounts(total = 4, waiting = 1, failed = 2), dao.observeScanCounts().first())
+
+            dao.retryFailedScans()
+            assertEquals(ScanCounts(4, waiting = 3, failed = 0), dao.observeScanCounts().first())
+            assertEquals(listOf(2L, 3L), store.pending(10).map { it.id })
+
+            repeat(2) { dao.restartScan() }
+            assertEquals(ScanCounts(4, waiting = 4, failed = 0), dao.observeScanCounts().first())
+            val waiting = dao.getById(1)!!
+            assertEquals(listOf<Any?>(1, -9.0, 0.5), listOf(waiting.r128State, waiting.r128TrackLufs, waiting.energy))
+            assertEquals(readable.moments, SongShapeRepositoryImpl(db, flowOf(PodcastRule())).shape(song(1)).first()!!.moments)
+            assertEquals(setOf(1L), store.withoutShape(listOf(song(1))))
+            store.writeShape(song(1), readable)
+            assertEquals(1, dao.observeScanCounts().first().done)
         } finally { db.close() }
     }
 

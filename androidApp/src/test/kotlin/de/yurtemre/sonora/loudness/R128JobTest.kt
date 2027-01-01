@@ -13,6 +13,9 @@ import de.yurtemre.sonora.shared.model.AnalysisInfo
 import de.yurtemre.sonora.shared.model.R128Info
 import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.testing.startTestKoin
+import de.yurtemre.sonora.shared.settings.SettingsRepository
+import kotlinx.coroutines.flow.first
+import org.koin.core.context.GlobalContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -115,5 +118,30 @@ class R128JobTest {
         assertFalse(next.constraints.requiresCharging())
         assertTrue(next.constraints.requiresBatteryNotLow())
         assertEquals(0, next.runAttemptCount)
+    }
+
+    @Test fun thePageSeesWhatTheJobDoesAndPausingGoesBackToWaiting() = runBlocking {
+        val library = GlobalContext.get().get<LibraryAnalysis>()
+        val settings = GlobalContext.get().get<SettingsRepository>()
+        assertEquals(LibraryAnalysis.Run.None, library.run.first())
+        R128Scheduling.schedule(app)
+        assertEquals(LibraryAnalysis.Run.WaitsForCharger, library.run.first())
+        library.start()
+        assertEquals(LibraryAnalysis.Run.Starting, library.run.first())
+        library.pause()
+        assertEquals(LibraryAnalysis.Run.WaitsForCharger, library.run.first())
+        settings.setScanLoudness(false)
+        library.start()
+        R128Scheduling.cancelAutomatic(app)
+        assertEquals("the switch is only about what runs by itself", LibraryAnalysis.Run.Starting, library.run.first())
+        library.pause()
+        assertEquals(LibraryAnalysis.Run.None, library.run.first())
+    }
+
+    @Test fun analyseNowWorksWithTheAutomaticAnalysisOff() {
+        runBlocking { GlobalContext.get().get<SettingsRepository>().setScanLoudness(false) }
+        R128Scheduling.scanNow(app)
+        assertTrue(run().isEmpty())
+        assertTrue(pending.isEmpty())
     }
 }

@@ -1,0 +1,142 @@
+package de.yurtemre.sonora.ui.screens.settings.library
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import de.yurtemre.sonora.R
+import de.yurtemre.sonora.loudness.LibraryAnalysis
+import de.yurtemre.sonora.loudness.LibraryAnalysis.Run
+import de.yurtemre.sonora.shared.db.ScanCounts
+import de.yurtemre.sonora.shared.model.AppSettings
+import de.yurtemre.sonora.shared.settings.SettingsRepository
+import de.yurtemre.sonora.ui.components.ConfirmDialog
+import de.yurtemre.sonora.ui.screens.settings.SettingsRow
+import de.yurtemre.sonora.ui.screens.settings.SettingsScaffold
+import de.yurtemre.sonora.ui.screens.settings.SwitchRow
+import de.yurtemre.sonora.ui.screens.settings.settingsGroup
+import de.yurtemre.sonora.ui.theme.tabular
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.launch
+import org.koin.compose.koinInject
+
+/** Song analysis (D-171): how far it is, go on or pause, try failed songs again, start over, and whether it runs by itself. */
+@Composable
+fun SettingsAnalysisRoute(onBack: () -> Unit) {
+    val repo: SettingsRepository = koinInject()
+    val analysis: LibraryAnalysis = koinInject()
+    val settings by repo.settings.collectAsStateWithLifecycle(AppSettings())
+    val loaded by analysis.counts.collectAsStateWithLifecycle(null)
+    val runFlow = remember(analysis) { analysis.run }
+    val run by runFlow.collectAsStateWithLifecycle(Run.None)
+    val current by analysis.current.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    var confirmStartOver by rememberSaveable { mutableStateOf(false) }
+    val counts = loaded ?: ScanCounts(0, 0, 0)
+    // Leaving the screen right after a tap must not stop it halfway.
+    fun act(block: suspend LibraryAnalysis.() -> Unit) { scope.launch(NonCancellable) { analysis.block() } }
+
+    SettingsScaffold(stringResource(R.string.settings_section_analysis), onBack) {
+        settingsGroup("analysis_progress") {
+            if (loaded != null) row("analysis_progress") { AnalysisProgress(counts, run, current, settings.scanLoudness) }
+            row("scan_loudness_now") {
+                if (run == Run.Running || run == Run.Starting) {
+                    SettingsRow(
+                        stringResource(R.string.analysis_pause_title), icon = Icons.Rounded.Pause,
+                        subtitle = stringResource(R.string.analysis_pause_subtitle), onClick = { act { pause() } },
+                    )
+                } else {
+                    SettingsRow(
+                        stringResource(R.string.settings_loudness_now_title), icon = Icons.Rounded.PlayArrow,
+                        subtitle = stringResource(if (counts.waiting > 0) R.string.settings_loudness_now_subtitle else R.string.settings_loudness_now_none),
+                        enabled = counts.waiting > 0, onClick = { act { start() } },
+                    )
+                }
+            }
+            row("analysis_retry") {
+                SettingsRow(
+                    stringResource(R.string.analysis_retry_title), icon = Icons.Rounded.Refresh,
+                    subtitle = if (counts.failed > 0) pluralStringResource(R.plurals.analysis_retry_subtitle, counts.failed, counts.failed)
+                    else stringResource(R.string.analysis_retry_none),
+                    enabled = counts.failed > 0, onClick = { act { retryFailed() } },
+                )
+            }
+            row("analysis_start_over") {
+                SettingsRow(
+                    stringResource(R.string.analysis_start_over_title), icon = Icons.Rounded.RestartAlt,
+                    subtitle = stringResource(R.string.analysis_start_over_subtitle),
+                    enabled = counts.total > 0, onClick = { confirmStartOver = true },
+                )
+            }
+        }
+        settingsGroup("analysis_automatic", note = { stringResource(R.string.settings_loudness_scan_subtitle) }) {
+            row("scan_loudness") {
+                SwitchRow(
+                    stringResource(R.string.settings_loudness_scan_title), settings.scanLoudness, { on -> scope.launch { repo.setScanLoudness(on) } },
+                    icon = Icons.Rounded.Speed,
+                )
+            }
+        }
+    }
+    if (confirmStartOver) {
+        ConfirmDialog(
+            title = stringResource(R.string.analysis_start_over_confirm_title),
+            message = stringResource(R.string.analysis_start_over_confirm_message),
+            confirmLabel = stringResource(R.string.analysis_start_over_title),
+            onConfirm = { act { startOver() } },
+            onDismiss = { confirmStartOver = false },
+        )
+    }
+}
+
+/** What the analysis does right now, and why it does not go on; [current] is the title it works on. */
+@Composable
+internal fun AnalysisProgress(counts: ScanCounts, run: Run, current: String?, automatic: Boolean) {
+    val (title, text) = when {
+        run == Run.Running -> stringResource(R.string.analysis_state_running) to current
+        run == Run.Starting -> stringResource(R.string.analysis_state_starting) to stringResource(R.string.analysis_state_starting_text)
+        counts.total == 0 -> stringResource(R.string.analysis_state_empty) to null
+        counts.waiting == 0 -> stringResource(R.string.analysis_state_done) to null
+        automatic -> stringResource(R.string.analysis_state_charger) to stringResource(R.string.analysis_state_charger_text)
+        else -> stringResource(R.string.analysis_state_paused) to stringResource(R.string.analysis_state_paused_text)
+    }
+    Column(Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
+        SettingsRow(title, icon = Icons.Rounded.GraphicEq, subtitle = text)
+        if (counts.total == 0) return@Column
+        LinearProgressIndicator(
+            progress = { (counts.total - counts.waiting).toFloat() / counts.total },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        )
+        Text(
+            listOfNotNull(
+                stringResource(R.string.analysis_count_done, counts.done, counts.total),
+                stringResource(R.string.analysis_count_waiting, counts.waiting).takeIf { counts.waiting > 0 },
+                stringResource(R.string.analysis_count_failed, counts.failed).takeIf { counts.failed > 0 },
+            ).joinToString(" · "),
+            Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
+            style = MaterialTheme.typography.bodyMedium.tabular(),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}

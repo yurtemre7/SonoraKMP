@@ -101,7 +101,7 @@ class EveryScreenSidewaysTest {
         YearInReview, Ledger, LedgerDuplicates, Settings, SettingsAppearance, SettingsNowPlaying, SettingsHomeLayout, SettingsPlayback,
         SettingsPrivacy, SettingsBackup, SettingsDeviceSync, DeviceSyncMixtape(playlistId, "Road trip", "For you", "Me"), SettingsInfo,
         SettingsLibrary, SettingsNames, SettingsLyrics, SettingsCleanup, SettingsTrash, SettingsFileAccess, SettingsAlbumLookup,
-        SettingsCueSuggestions, AlbumLookupReview, SettingsSound, SettingsOutputProfiles, SettingsEqualizer, SettingsHeadphones,
+        SettingsCueSuggestions, AlbumLookupReview, SettingsSound, SettingsAnalysis, SettingsOutputProfiles, SettingsEqualizer, SettingsHeadphones,
         SettingsTimers, SettingsBattery, SettingsAlarm, SettingsGeneral, SettingsConnect, SettingsData, SettingsUpdates, SettingsOnline,
         Jam(), Jam(join = true), Changelog, Licenses, Diagnostics, DebugCaches, DrivingMode,
     )

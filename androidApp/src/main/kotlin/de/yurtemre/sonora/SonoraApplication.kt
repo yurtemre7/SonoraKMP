@@ -121,7 +121,7 @@ class SonoraApplication : Application(), SingletonImageLoader.Factory, Configura
             combine(settings.settings.map { it.scanLoudness }, songDao.observePendingScanCount().map { it > 0 }) { on, pending -> on && pending }
                 .distinctUntilChanged()
                 .collect { wanted ->
-                    runCatching { if (wanted) R128Scheduling.schedule(this@SonoraApplication) else R128Scheduling.cancel(this@SonoraApplication) }
+                    runCatching { if (wanted) R128Scheduling.schedule(this@SonoraApplication) else R128Scheduling.cancelAutomatic(this@SonoraApplication) }
                         .onFailure { android.util.Log.w("SonoraAnalysis", "Song analysis not scheduled", it) }
                 }
         }

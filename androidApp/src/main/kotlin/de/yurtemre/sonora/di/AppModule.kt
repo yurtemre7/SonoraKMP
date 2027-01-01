@@ -110,6 +110,8 @@ val appModule = module {
         de.yurtemre.sonora.loudness.PlayingSongAnalysis(get(), get<de.yurtemre.sonora.shared.repo.api.PodcastRepository>().rule, get(), CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)) { power.isPowerSaveMode }
     }
 
+    single { de.yurtemre.sonora.loudness.LibraryAnalysis(androidContext(), get(), get()) }
+
     // Backup, restore and Delete all data outlive the screen that starts them (D-140).
     single {
         DataJobs(

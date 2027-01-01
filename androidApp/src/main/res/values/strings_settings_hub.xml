@@ -49,7 +49,7 @@
     <string name="settings_hub_on">On</string>
     <string name="settings_hub_general_subtitle">Language, start page, Home and swipes</string>
     <string name="settings_hub_playback_subtitle">Fades, queue, resume and background</string>
-    <string name="settings_hub_sound_subtitle">Volume levelling, preamp and analysis</string>
+    <string name="settings_hub_sound_subtitle">Volume levelling, preamp and hi-res output</string>
     <string name="settings_hub_equalizer_title">Equalizer</string>
     <string name="settings_hub_headphones_subtitle">Connecting, buttons, crossfeed and profiles</string>
     <string name="settings_hub_timers_title">Sleep timer and alarm</string>
@@ -65,7 +65,8 @@
     <string name="settings_section_resume">Pick up where you left off</string>
     <string name="settings_section_background">Background and other apps</string>
     <string name="settings_section_volume">Volume</string>
-    <string name="settings_section_analysis">Analysis</string>
+    <string name="settings_section_analysis">Song analysis</string>
+    <string name="settings_hub_analysis_subtitle">Drops, waveform, loudness and tempo</string>
     <string name="settings_section_connecting">When headphones connect or disconnect</string>
     <string name="settings_section_genres">Genres</string>
     <string name="settings_section_cleanup">Find and fix</string>

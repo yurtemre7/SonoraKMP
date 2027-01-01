@@ -10,7 +10,9 @@ All notable changes to SonoraKMP. Generated from Conventional Commits.
 - **library:** *Move to podcasts* and *Move to library* in a song's menu and in a selection work for files of any length, and your choice always counts more than the length. *Settings › Playback › Treat long files as podcasts* (before: *Remember position*) is only the first guess
 - **library:** When new files land in Podcasts because of their length, Home and the library remind you to check that no song is among them. After the update this includes the long files you already have
 - **player:** Now playing marks the drops, breaks and new parts of a song on the seek bar and names the next one below it. Tap it for the list of all moments and play from any of them. The song you open is analysed right away; the rest of the library while the phone charges. Songs analysed before are heard once more for this
-- **library:** *Settings › Sound › Analyse now* no longer waits for the charger. It runs on battery and pauses while the battery is low
+- **library:** New page *Settings › Song analysis*: see how many songs are done, waiting or failed, pause and continue, try failed songs again, or start over. Your own drop marks stay
+- **library:** *Analyse now* and *Analyse again* in a song's menu analyse just that song
+- **library:** *Settings › Song analysis › Analyse now* no longer waits for the charger. It runs on battery and pauses while the battery is low
 - **player:** Tell the app where the drop is: *Mark a drop* in the list of moments (also in Now playing's ⋮ menu), or tap a flag to correct one. When the app is not sure it shows *Drop?* and asks. Your marks are in backups and device sync
 - **player:** More songs get moments: smaller changes count in songs that are equally full all the way, the next song is analysed ahead of time, and songs that failed or were edited are tried again. When there are none, the seek bar says why
 - **player:** New seek bar style *Waveform* shows how loud the song is over time, with its bass. *Settings › Now playing › Seek bar*
