@@ -130,6 +130,7 @@ import de.yurtemre.sonora.ui.screens.settings.library.SettingsLibraryRoute
 import de.yurtemre.sonora.ui.screens.settings.library.SettingsFileAccessRoute
 import de.yurtemre.sonora.ui.screens.settings.library.SettingsTrashRoute
 import de.yurtemre.sonora.ui.screens.settings.library.SettingsAlbumLookupRoute
+import de.yurtemre.sonora.ui.screens.settings.library.SettingsAnalysisRoute
 import de.yurtemre.sonora.ui.screens.settings.library.AlbumLookupReviewRoute
 import de.yurtemre.sonora.ui.screens.settings.library.CueSuggestionsRoute
 import de.yurtemre.sonora.ui.screens.settings.playback.SettingsBatteryRoute
@@ -340,6 +341,7 @@ fun SonoraAppShell(
             entry<SettingsHomeLayout> { TextWidth { SettingsHomeLayoutRoute(goBack) } }
             entry<SettingsPlayback> { TextWidth { SettingsPlaybackRoute(goBack, navigate) } }
             entry<SettingsSound> { TextWidth { SettingsSoundRoute(goBack) } }
+            entry<SettingsAnalysis> { TextWidth { SettingsAnalysisRoute(goBack) } }
             entry<SettingsEqualizer> { TextWidth { SettingsEqualizerRoute(goBack) } }
             entry<SettingsHeadphones> { TextWidth { SettingsHeadphonesRoute(goBack, navigate) } }
             entry<SettingsTimers> { TextWidth { SettingsTimersRoute(goBack, navigate) } }

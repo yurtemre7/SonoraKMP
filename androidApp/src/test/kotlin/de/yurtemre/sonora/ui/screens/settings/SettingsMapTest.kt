@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavKey
 import androidx.test.core.app.ApplicationProvider
+import androidx.work.WorkManager
 import de.yurtemre.sonora.R
 import de.yurtemre.sonora.shared.model.CrossfeedStrength
 import de.yurtemre.sonora.shared.model.NowPlayingStyle
@@ -29,6 +30,7 @@ import de.yurtemre.sonora.testing.startTestKoin
 import de.yurtemre.sonora.testing.testSong
 import de.yurtemre.sonora.ui.navigation.DebugCaches
 import de.yurtemre.sonora.ui.navigation.Diagnostics
+import de.yurtemre.sonora.ui.navigation.SettingsAnalysis
 import de.yurtemre.sonora.ui.navigation.SettingsAppearance
 import de.yurtemre.sonora.ui.navigation.SettingsBackup
 import de.yurtemre.sonora.ui.navigation.SettingsCleanup
@@ -52,6 +54,7 @@ import de.yurtemre.sonora.ui.screens.nowplaying.ignoresBackdrop
 import de.yurtemre.sonora.ui.screens.settings.appearance.SettingsAppearanceRoute
 import de.yurtemre.sonora.ui.screens.settings.appearance.SettingsNowPlayingRoute
 import de.yurtemre.sonora.ui.screens.settings.general.SettingsGeneralRoute
+import de.yurtemre.sonora.ui.screens.settings.library.SettingsAnalysisRoute
 import de.yurtemre.sonora.ui.screens.settings.library.SettingsCleanupRoute
 import de.yurtemre.sonora.ui.screens.settings.library.SettingsLibraryRoute
 import de.yurtemre.sonora.ui.screens.settings.library.SettingsLyricsRoute
@@ -87,7 +90,10 @@ class SettingsMapTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private val app = ApplicationProvider.getApplicationContext<Application>()
 
-    @Before fun setUp() = startTestKoin(app, songs = listOf(testSong(1, "One")))
+    @Before fun setUp() {
+        if (!WorkManager.isInitialized()) WorkManager.initialize(app, androidx.work.Configuration.Builder().build())
+        startTestKoin(app, songs = listOf(testSong(1, "One")))
+    }
     @After fun tearDown() = stopKoin()
 
     private fun show(content: @Composable () -> Unit) {
@@ -115,6 +121,7 @@ class SettingsMapTest {
             R.string.settings_section_library to SettingsLibrary,
             R.string.settings_library_artists_header to SettingsNames,
             R.string.settings_library_lyrics_header to SettingsLyrics,
+            R.string.settings_section_analysis to SettingsAnalysis,
             R.string.settings_hub_cleanup_title to SettingsCleanup,
             R.string.settings_stats_title to Stats,
             R.string.settings_hub_connect_title to SettingsConnect,
@@ -183,7 +190,14 @@ class SettingsMapTest {
         assertShows(
             R.string.settings_replay_gain, R.string.settings_replay_gain_preamp, R.string.settings_hi_res_title,
             R.string.settings_song_effects_title,
-            R.string.settings_loudness_scan_title, R.string.settings_loudness_now_title,
+        )
+    }
+
+    @Test fun analysis() {
+        show { SettingsAnalysisRoute({}) }
+        assertShows(
+            R.string.settings_loudness_now_title, R.string.analysis_retry_title, R.string.analysis_start_over_title,
+            R.string.settings_loudness_scan_title,
         )
     }
 

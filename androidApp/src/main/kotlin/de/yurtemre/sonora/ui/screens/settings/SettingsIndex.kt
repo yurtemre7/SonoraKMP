@@ -12,6 +12,7 @@ import de.yurtemre.sonora.ui.navigation.LedgerDuplicates
 import de.yurtemre.sonora.ui.navigation.Licenses
 import de.yurtemre.sonora.ui.navigation.SettingsAlarm
 import de.yurtemre.sonora.ui.navigation.SettingsAlbumLookup
+import de.yurtemre.sonora.ui.navigation.SettingsAnalysis
 import de.yurtemre.sonora.ui.navigation.SettingsAppearance
 import de.yurtemre.sonora.ui.navigation.SettingsBackup
 import de.yurtemre.sonora.ui.navigation.SettingsBattery
@@ -92,8 +93,6 @@ val SettingsIndex: List<SettingsEntry> = buildIndex {
         setting(R.string.settings_replay_gain_preamp, R.string.settings_replay_gain_preamp_subtitle)
         setting(R.string.settings_song_effects_title, R.string.settings_song_effects_subtitle)
         setting(R.string.settings_hi_res_title, R.string.settings_hi_res_subtitle)
-        setting(R.string.settings_loudness_scan_title, R.string.settings_loudness_scan_subtitle)
-        setting(R.string.settings_loudness_now_title, R.string.settings_loudness_now_subtitle)
     }
     page(SettingsEqualizer, R.string.settings_hub_equalizer_title) {
         setting(R.string.eq_switch_title, R.string.eq_switch_subtitle)
@@ -138,6 +137,12 @@ val SettingsIndex: List<SettingsEntry> = buildIndex {
     page(SettingsLyrics, R.string.settings_library_lyrics_header, R.string.settings_hub_lyrics_subtitle) {
         setting(R.string.batch_lyrics_title)
         setting(R.string.settings_lyrics_restore_title)
+    }
+    page(SettingsAnalysis, R.string.settings_section_analysis, R.string.settings_hub_analysis_subtitle) {
+        setting(R.string.settings_loudness_now_title, R.string.settings_loudness_now_subtitle)
+        setting(R.string.analysis_retry_title)
+        setting(R.string.analysis_start_over_title, R.string.analysis_start_over_subtitle)
+        setting(R.string.settings_loudness_scan_title, R.string.settings_loudness_scan_subtitle)
     }
     page(SettingsCleanup, R.string.settings_hub_cleanup_title, R.string.settings_hub_cleanup_subtitle) {
         setting(R.string.ledger_title, R.string.ledger_settings_subtitle, opens = Ledger)

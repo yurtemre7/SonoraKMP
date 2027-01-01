@@ -21,8 +21,9 @@ data class ScanRequirements(
 object R128Scheduling {
     const val UNIQUE = "r128_scan"
 
-    /** Input of [R128ScanWorker]: started by "Analyse now". */
+    /** Input of [R128ScanWorker]: started by "Analyse now". Also the tag of such a job, for [LibraryAnalysis]. */
     const val KEY_MANUAL = "manual"
+    private const val TAG_AUTOMATIC = "r128_scan_automatic"
 
     /**
      * The analysis decodes whole files, so it waits for charging + idle + battery/storage not low. "Analyse now" is the
@@ -44,6 +45,7 @@ object R128Scheduling {
         val request = OneTimeWorkRequestBuilder<R128ScanWorker>()
             .setConstraints(requirements(manual).toConstraints())
             .setInputData(workDataOf(KEY_MANUAL to manual))
+            .addTag(if (manual) KEY_MANUAL else TAG_AUTOMATIC)
             .build()
         return WorkManager.getInstance(context).enqueueUniqueWork(UNIQUE, policy, request)
     }
@@ -62,7 +64,14 @@ object R128Scheduling {
         enqueue(context, manual, ExistingWorkPolicy.APPEND_OR_REPLACE).await()
     }
 
-    fun cancel(context: Context) {
-        WorkManager.getInstance(context).cancelUniqueWork(UNIQUE)
+    /** Stops what runs; with [goOnLater] the rest waits for the charger again. */
+    fun pause(context: Context, goOnLater: Boolean) {
+        if (goOnLater) enqueue(context, manual = false, policy = ExistingWorkPolicy.REPLACE)
+        else WorkManager.getInstance(context).cancelUniqueWork(UNIQUE)
+    }
+
+    /** Takes back what [schedule] queued. "Analyse now" is the person's own choice and goes on. */
+    fun cancelAutomatic(context: Context) {
+        WorkManager.getInstance(context).cancelAllWorkByTag(TAG_AUTOMATIC)
     }
 }

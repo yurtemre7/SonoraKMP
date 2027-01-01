@@ -22,5 +22,5 @@
     <string name="moments_bar_unreadable">分析できません</string>
     <string name="moments_hint_analysing">この曲を分析しています。数秒後にここに聴きどころが表示されます。</string>
     <string name="moments_hint_unreadable">このファイルは読み取れず、分析できませんでした。ドロップの場所まで再生してボタンをタップすれば、印を付けられます。</string>
-    <string name="moments_hint_not_analysed">この曲はまだ分析されていません。再生すると分析しますが、「設定 › サウンド」で分析をオフにしているときや、バッテリーセーバーがオンのときは行いません。ドロップの場所まで再生してボタンをタップすれば、今でも印を付けられます。</string>
+    <string name="moments_hint_not_analysed">この曲はまだ分析されていません。再生すると分析しますが、「設定 › 曲の分析」で分析をオフにしているときや、バッテリーセーバーがオンのときは行いません。ドロップの場所まで再生してボタンをタップすれば、今でも印を付けられます。</string>
 </resources>

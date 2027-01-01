@@ -14,7 +14,7 @@
     <string name="rule_hint_energy">0 = calm, 100 = intense. Songs not analysed yet never match.</string>
 
     <string name="mood_queue_action">Start a similar-energy queue</string>
-    <string name="mood_queue_unavailable">Not analysed yet. This happens while the phone charges and sits idle.</string>
+    <string name="mood_queue_unavailable">Not analysed yet. Choose Analyse now in this menu, or wait until the phone charges and sits idle.</string>
     <string name="mood_queue_empty">No similar songs have been analysed yet.</string>
     <string name="mood_queue_started">Started a similar-energy queue with %1$d songs</string>
 </resources>

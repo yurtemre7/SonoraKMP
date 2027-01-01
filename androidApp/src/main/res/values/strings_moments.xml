@@ -22,5 +22,5 @@
     <string name="moments_bar_unreadable">Can\'t be analysed</string>
     <string name="moments_hint_analysing">This song is being analysed right now. Its moments appear here in a few seconds.</string>
     <string name="moments_hint_unreadable">The app could not read this file to analyse it. You can still mark its drops: play to one and tap the button.</string>
-    <string name="moments_hint_not_analysed">This song was not analysed yet. That happens when you play it, unless the analysis is switched off in Settings › Sound or battery saver is on. You can already mark its drops: play to one and tap the button.</string>
+    <string name="moments_hint_not_analysed">This song was not analysed yet. That happens when you play it, unless the analysis is switched off in Settings › Song analysis or battery saver is on. You can already mark its drops: play to one and tap the button.</string>
 </resources>

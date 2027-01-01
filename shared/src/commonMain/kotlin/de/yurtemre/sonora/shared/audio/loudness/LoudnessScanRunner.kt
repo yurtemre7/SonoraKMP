@@ -79,6 +79,7 @@ class LoudnessScanRunner(
     suspend fun run(
         shouldStop: () -> Boolean,
         budgetMs: Long = Long.MAX_VALUE,
+        onSong: (Song) -> Unit = {},
         onProgress: (scanned: Int) -> Unit = {},
     ): Outcome {
         val start = nowMs()
@@ -95,6 +96,7 @@ class LoudnessScanRunner(
                 if (nowMs() - start >= budgetMs) return Outcome.BudgetUsed
                 val firstOfRun = attempted.isEmpty()
                 attempted += song.id
+                onSong(song)
                 when (val done = scanOne(song, song.id in noShape, shouldStop, outOfTime = { nowMs() - start >= budgetMs }, firstOfRun)) {
                     Attempt.Stopped -> return Outcome.Stopped
                     Attempt.OutOfTime -> return Outcome.BudgetUsed
@@ -109,7 +111,7 @@ class LoudnessScanRunner(
     }
 
     /**
-     * Hears [song] now, for its moments and waveform (and tempo and energy, when it has none yet); does nothing when they
+     * Hears [song] now, for its moments and waveform, tempo and energy; does nothing when they
      * are known. A song that failed before is tried again: it plays, so the file may be fine after all. Its loudness is left to [run]: storing that would change the volume while it plays.
      * [onStart] is called when there is something to do. True when something was stored; cancelling stops it.
      */
@@ -122,6 +124,22 @@ class LoudnessScanRunner(
         if (!store.write(now, null, done.analysis)) return false
         store.writeShape(now, shape)
         return true
+    }
+
+    /**
+     * Hears [song] now and replaces what is known about it, whether it was analysed before or not (D-171). Missing
+     * loudness is measured only [withLoudness]: storing it changes the volume of a song that plays. False when the file
+     * could not be read; what was known about a song analysed before stays then.
+     */
+    suspend fun analyseAgain(song: Song, withLoudness: Boolean): Boolean {
+        val now = store.current(song) ?: return false
+        val done = scanOne(now, true, { false }, outOfTime = { false }, firstOfRun = true, playing = true, withLoudness = withLoudness) as? Scanned ?: return false
+        val shape = done.shape
+        val readable = shape != null && shape.bands != null
+        if (!readable && now.analysis.isDone) return false
+        if (!store.write(now, done.loudness, done.analysis)) return false
+        if (shape != null) store.writeShape(now, shape)
+        return readable
     }
 
     private sealed interface Attempt {
@@ -137,12 +155,12 @@ class LoudnessScanRunner(
     /** [firstOfRun]: it had the whole time, so another run would get no further. */
     private suspend fun scanOne(
         song: Song, noShape: Boolean, shouldStop: () -> Boolean, outOfTime: () -> Boolean, firstOfRun: Boolean,
-        playing: Boolean = false,
+        playing: Boolean = false, withLoudness: Boolean = !playing,
     ): Attempt {
         val sig = R128Info.fileSig(song.fileSize, song.lastModifiedMs)
-        val wantLoudness = !playing && song.needsLoudness()
+        val wantLoudness = withLoudness && song.needsLoudness()
         val wantAnalysis = song.analysis.state == AnalysisInfo.STATE_NEVER || playing && !song.analysis.isDone
-        // A song analysed before shapes existed is heard again for its shape alone: tempo and energy stay as they are.
+        // A song that is only heard again keeps its tempo and energy when that fails.
         val wantShape = wantAnalysis || noShape && song.analysis.isDone
         if (!wantLoudness && !wantShape) return Scanned(null, null)
         val stream = try {
@@ -200,7 +218,7 @@ class LoudnessScanRunner(
             }
             val heard = analyzer?.result()
             val analysis = when {
-                !wantAnalysis -> null
+                !wantAnalysis && (!wantShape || heard == null || cutShort) -> null
                 heard == null -> AnalysisInfo(state = AnalysisInfo.STATE_FAILED)
                 else -> AnalysisInfo(heard.bpm, heard.bpmConfidence, heard.energy, AnalysisInfo.STATE_DONE)
             }

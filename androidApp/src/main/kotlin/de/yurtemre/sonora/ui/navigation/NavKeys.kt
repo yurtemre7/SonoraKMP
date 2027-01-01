@@ -69,6 +69,8 @@ enum class LibraryTab { Songs, Albums, Artists, Playlists;
 /** The batch album lookup's review list: one row per album, Apply / Skip / Other release. */
 @Serializable data object AlbumLookupReview : NavKey
 @Serializable data object SettingsSound : NavKey
+/** Song analysis: progress, go on, try again, start over (D-171). */
+@Serializable data object SettingsAnalysis : NavKey
 @Serializable data object SettingsOutputProfiles : NavKey
 @Serializable data object SettingsEqualizer : NavKey
 @Serializable data object SettingsHeadphones : NavKey

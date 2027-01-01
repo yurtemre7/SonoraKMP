@@ -88,12 +88,13 @@ class LoudnessScanRunnerTest {
         assertEquals("1003:50", r.fileSig)
     }
 
-    @Test fun aSongAnalysedEarlierGetsItsShapeAndKeepsItsTempo() = runTest {
+    @Test fun aSongHeardAgainGetsItsShapeAndAFreshTempoButLosesNothingWhenThatFails() = runTest {
         val analysed = song(1).copy(analysis = AnalysisInfo(128.0, 0.9, 0.5, AnalysisInfo.STATE_DONE), r128 = R128Info(state = R128Info.STATE_DONE))
         val store = FakeStore(listOf(analysed), noShape = setOf(1))
         LoudnessScanRunner(store, FakeDecoder(seconds = 3)).run({ false })
         assertEquals(3_000L, store.shapes.getValue(1).lengthMs)
-        assertTrue(store.analyses.isEmpty() && store.results.isEmpty())
+        assertEquals(AnalysisInfo.STATE_DONE, store.analyses.getValue(1).state)
+        assertTrue(store.results.isEmpty()) // the loudness of a file never changes
 
         val broken = FakeStore(listOf(analysed), noShape = setOf(1))
         LoudnessScanRunner(broken, FakeDecoder(broken = setOf("/m/1.flac"))).run({ false })
@@ -280,5 +281,23 @@ class LoudnessScanRunnerTest {
         val store = FakeStore(listOf(song(1)), noShape = setOf(1))
         assertFalse(LoudnessScanRunner(store, FakeDecoder(away = setOf("/m/1.flac"))).runOne(song(1)))
         assertTrue(store.shapes.isEmpty() && store.analyses.isEmpty())
+    }
+
+    @Test fun aSongIsAnalysedAgainOnRequestAndKeepsWhatIsKnownWhenThatFails() = runTest {
+        val known = song(1).copy(analysis = AnalysisInfo(120.0, 0.9, 0.4, AnalysisInfo.STATE_DONE))
+        val store = FakeStore(listOf(known, song(2)))
+        assertTrue(LoudnessScanRunner(store, FakeDecoder()).analyseAgain(known, withLoudness = false))
+        assertTrue(store.results.isEmpty()) // its volume stays while it plays
+        assertEquals(AnalysisInfo.STATE_DONE, store.analyses.getValue(1).state)
+        assertNotNull(store.shapes.getValue(1).bands)
+        assertTrue(LoudnessScanRunner(store, FakeDecoder()).analyseAgain(known, withLoudness = true))
+        assertEquals(R128Info.STATE_DONE, store.results.getValue(1).state)
+
+        val before = store.shapes.getValue(1)
+        val broken = LoudnessScanRunner(store, FakeDecoder(broken = setOf("/m/1.flac", "/m/2.flac")))
+        assertFalse(broken.analyseAgain(known, withLoudness = false))
+        assertEquals(before, store.shapes.getValue(1))
+        assertFalse(broken.analyseAgain(song(2), withLoudness = false))
+        assertEquals(AnalysisInfo.STATE_FAILED, store.analyses.getValue(2).state)
     }
 }

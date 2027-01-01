@@ -5,8 +5,10 @@ import de.yurtemre.sonora.shared.library.PodcastRule
 import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.shared.settings.SettingsRepository
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -52,6 +54,19 @@ class PlayingSongAnalysis(
                 analyse(song)
                 running = null
             }
+        }
+    }
+
+    /**
+     * Analyses [song] because the person asked for it in its menu, whatever is known about it, the switch and the battery
+     * saver say (D-171). The result is false when the file could not be read. [playing]: its volume must not change now.
+     */
+    fun analyseNow(song: Song, playing: Boolean): Deferred<Boolean> = scope.async {
+        try {
+            _analysing.value = song.filePath
+            withContext(Dispatchers.IO) { runner.analyseAgain(song, withLoudness = !playing) }
+        } finally {
+            _analysing.compareAndSet(song.filePath, null)
         }
     }
 

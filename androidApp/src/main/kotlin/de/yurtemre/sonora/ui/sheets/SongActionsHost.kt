@@ -4,6 +4,7 @@ import de.yurtemre.sonora.jam.ranNow
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Podcasts
@@ -32,6 +33,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.yurtemre.sonora.R
 import de.yurtemre.sonora.platform.ShareHelper
+import de.yurtemre.sonora.loudness.PlayingSongAnalysis
 import de.yurtemre.sonora.playback.api.PlaybackConnection
 import de.yurtemre.sonora.shared.library.MoodQueue
 import de.yurtemre.sonora.shared.model.Song
@@ -146,6 +148,28 @@ fun SongActionsHost(
             }
         }
     }
+    // Analyse this one song now (D-171). A track of a CUE sheet has no analysis of its own.
+    val songAnalysis: PlayingSongAnalysis = koinInject()
+    val analysing by songAnalysis.analysing.collectAsStateWithLifecycle()
+    val analyseAction = if (song.id < 0) null else {
+        val busy = analysing == song.filePath
+        SongSheetAction(
+            label = resources.getString(if (song.analysis.isDone) R.string.analysis_song_again else R.string.analysis_song),
+            icon = Icons.Rounded.GraphicEq,
+            enabled = !busy,
+            supporting = if (busy) resources.getString(R.string.analysis_song_busy) else null,
+        ) {
+            if (busy) return@SongSheetAction
+            val result = songAnalysis.analyseNow(song, playing = playback.player.value.currentSong?.filePath == song.filePath)
+            scope.launch(NonCancellable) {
+                val started = snack(resources.getString(R.string.analysis_song_started, song.title))
+                val text = if (result.await()) R.string.analysis_song_done else R.string.analysis_song_failed
+                started.cancel()
+                snackbarHostState.currentSnackbarData?.dismiss()
+                snackbarHostState.showSnackbar(resources.getString(text, song.title))
+            }
+        }
+    }
     val hideAction = SongSheetAction(
         label = resources.getString(R.string.hide_song_action),
         icon = Icons.Rounded.VisibilityOff,
@@ -255,7 +279,7 @@ fun SongActionsHost(
             },
             extraActions = onSelect?.let { sel ->
                 listOf(SongSheetAction(selectLabel, androidx.compose.material.icons.Icons.Rounded.CheckCircle) { sel(song) })
-            }.orEmpty() + moodAction + sleeveCardAction + listOfNotNull(podcastAction) + hideAction + extraActions(song) + deletion.action(song),
+            }.orEmpty() + moodAction + listOfNotNull(analyseAction) + sleeveCardAction + listOfNotNull(podcastAction) + hideAction + extraActions(song) + deletion.action(song),
         )
         SongActionsState.Mode.Playlist -> PlaylistSelectorSheetHost(
             songIds = listOf(song.id),

@@ -44,7 +44,7 @@
     <string name="settings_hub_on">オン</string>
     <string name="settings_hub_general_subtitle">言語、開始ページ、ホーム、スワイプ操作</string>
     <string name="settings_hub_playback_subtitle">フェード、キュー、再開、バックグラウンド再生</string>
-    <string name="settings_hub_sound_subtitle">音量の均一化、プリアンプ、分析</string>
+    <string name="settings_hub_sound_subtitle">音量の均一化、プリアンプ、ハイレゾ出力</string>
     <string name="settings_hub_equalizer_title">イコライザー</string>
     <string name="settings_hub_headphones_subtitle">接続時の動作、ボタン、クロスフィード、プロファイル</string>
     <string name="settings_hub_timers_title">スリープタイマーとアラーム</string>
@@ -60,7 +60,8 @@
     <string name="settings_section_resume">続きから再生</string>
     <string name="settings_section_background">バックグラウンドと他のアプリ</string>
     <string name="settings_section_volume">音量</string>
-    <string name="settings_section_analysis">分析</string>
+    <string name="settings_section_analysis">曲の分析</string>
+    <string name="settings_hub_analysis_subtitle">ドロップ、波形、音量、テンポ</string>
     <string name="settings_section_connecting">ヘッドホンの接続・切断時</string>
     <string name="settings_section_genres">ジャンル</string>
     <string name="settings_section_cleanup">見つけて直す</string>

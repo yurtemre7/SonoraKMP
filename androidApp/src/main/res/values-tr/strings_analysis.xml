@@ -14,7 +14,7 @@
     <string name="rule_hint_energy">0 = sakin, 100 = yoğun. Henüz analiz edilmemiş şarkılar eşleşmez.</string>
 
     <string name="mood_queue_action">Benzer enerjili sıra başlat</string>
-    <string name="mood_queue_unavailable">Henüz analiz edilmedi. Telefon şarjdayken ve boştayken yapılır.</string>
+    <string name="mood_queue_unavailable">Henüz analiz edilmedi. Bu menüde Şimdi analiz et\'i seç ya da telefonun şarjda ve boşta olmasını bekle.</string>
     <string name="mood_queue_empty">Henüz analiz edilmiş benzer şarkı yok.</string>
     <string name="mood_queue_started">%1$d şarkılık benzer enerjili sıra başlatıldı</string>
 </resources>
