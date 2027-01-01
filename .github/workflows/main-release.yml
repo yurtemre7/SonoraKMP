@@ -235,11 +235,20 @@ jobs:
           SHA: ${{ needs.prepare.outputs.sha }}
         run: |
           set -euo pipefail
-          gh release delete main-build --cleanup-tag --yes 2>/dev/null || true
-          gh api -X DELETE "repos/$GH_REPO/git/refs/tags/main-build" >/dev/null 2>&1 || true
-          gh release create main-build dist/*.apk dist/*.apk.sha256 \
-            --target "$SHA" \
-            --title "SonoraKMP main $DATE ($SHORT)" \
-            --notes-file notes/NOTES.md \
-            --prerelease \
-            --latest=false
+          # GitHub may answer 500 after the old release is gone, which would leave none for the updater until the next
+          # merge. Every try cleans up first, since a failed one can leave a tag or a draft.
+          for wait in 15 60 120 0; do
+            gh release delete main-build --cleanup-tag --yes 2>/dev/null || true
+            gh api -X DELETE "repos/$GH_REPO/git/refs/tags/main-build" >/dev/null 2>&1 || true
+            if gh release create main-build dist/*.apk dist/*.apk.sha256 \
+              --target "$SHA" \
+              --title "SonoraKMP main $DATE ($SHORT)" \
+              --notes-file notes/NOTES.md \
+              --prerelease \
+              --latest=false; then
+              exit 0
+            fi
+            echo "::warning::The release could not be created."
+            sleep "$wait"
+          done
+          exit 1
