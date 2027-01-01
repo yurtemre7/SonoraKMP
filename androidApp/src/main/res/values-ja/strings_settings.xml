@@ -107,8 +107,10 @@
     <string name="settings_np_style_minimalist">ミニマル</string>
     <string name="settings_local_artist_images">ローカルのアーティスト画像</string>
     <string name="settings_local_artist_images_subtitle">音楽フォルダ内の artist.jpg などの画像を使います</string>
+    <string name="settings_np_motion">音楽に合わせて動かす</string>
+    <string name="settings_np_motion_subtitle">ジャケットが低音に合わせて脈打ち、ドロップの前に高まり、ドロップの瞬間に弾けます。バッテリーセーバー中と動きを減らす設定では動きません。</string>
     <string name="settings_visualizer">ビジュアライザー</string>
-    <string name="settings_visualizer_subtitle">再生中の音楽からスペクトラムを表示します。マイクは使いません。次の曲から反映されます。</string>
+    <string name="settings_visualizer_subtitle">再生中の音楽からスペクトラムを表示します。マイクは使いません。</string>
     <string name="settings_name">あなたの名前</string>
     <string name="settings_name_dialog_title">お名前を教えてください</string>
 

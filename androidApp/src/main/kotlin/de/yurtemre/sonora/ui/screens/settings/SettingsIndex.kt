@@ -64,6 +64,7 @@ val SettingsIndex: List<SettingsEntry> = buildIndex {
         setting(R.string.settings_np_style_title)
         setting(R.string.settings_backdrop_title)
         setting(R.string.np_ctrl_seekbar_title)
+        setting(R.string.settings_np_motion, R.string.settings_np_motion_subtitle)
         setting(R.string.settings_visualizer, R.string.settings_visualizer_subtitle)
         setting(R.string.np_ctrl_actions_title, R.string.np_ctrl_actions_explainer)
     }

@@ -83,9 +83,9 @@ class SonoraApplication : Application(), SingletonImageLoader.Factory, Configura
         // Artist and genre splitting is applied while grouping: feed the saved rules to the groupers, which regroup
         // (no rescan) whenever they change.
         val settings: SettingsRepository by inject()
-        // The audio visualizer tap is part of the chain only while the setting is on (read when the sink is configured).
+        // The audio tap does something only while one of the settings that draw with it is on.
         CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
-            settings.settings.map { it.showVisualizer }.distinctUntilChanged().collect { SpectrumBus.shared.enabled = it }
+            settings.settings.map { it.showVisualizer || it.moveWithMusic }.distinctUntilChanged().collect { SpectrumBus.shared.enabled = it }
         }
         CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
             settings.settings.map { it.hiResOutput }.distinctUntilChanged().collect { HiResOutput.enabled = it }

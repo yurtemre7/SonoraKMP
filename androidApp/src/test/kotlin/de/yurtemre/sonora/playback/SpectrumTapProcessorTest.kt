@@ -121,6 +121,28 @@ class SpectrumTapProcessorTest {
         assertTrue(bus.sample(early, now + 250_000_000L) <= 250_000_000L)
     }
 
+    /** Ten seconds of playback, the sink always half a second ahead: what is heard must stay what is drawn. */
+    @Test
+    fun staysInTimeAtOtherSpeeds() {
+        bus.register()
+        for (speed in listOf(0.5f, 1f, 2f)) {
+            bus.speed = speed
+            val p = processor()
+            val out = FloatArray(SpectrumBus.BANDS)
+            val step = 0.1f
+            repeat(5) { p.queueInput(sine16(step * speed, 1000f)) }
+            repeat(100) {
+                now += 100_000_000L
+                p.queueInput(sine16(step * speed, if (it == 89) 4000f else 1000f))
+            }
+            // The one high note went in 1 s ago, at the end of a queue of 0.4 to 0.5 s.
+            val highBand = 23
+            val heardAt = (0..20).map { now - 1_000_000_000L + it * 50_000_000L }.maxBy { bus.sample(out, it); out[highBand] }
+            val ahead = (heardAt - (now - 1_000_000_000L)) / 1e9
+            assertTrue("speed $speed: $ahead s", ahead in 0.35..0.7)
+        }
+    }
+
     @Test
     fun flushDropsFramesThatWereNotHeardYet() {
         bus.register()

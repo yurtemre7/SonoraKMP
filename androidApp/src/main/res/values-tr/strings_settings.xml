@@ -108,8 +108,10 @@
     <string name="settings_np_style_minimalist">Minimalist</string>
     <string name="settings_local_artist_images">Yerel sanatçı görselleri</string>
     <string name="settings_local_artist_images_subtitle">Müzik klasörlerindeki artist.jpg gibi görselleri kullan</string>
+    <string name="settings_np_motion">Müzikle hareket et</string>
+    <string name="settings_np_motion_subtitle">Kapak basla birlikte atar, drop öncesinde gerilir ve drop geldiğinde patlar. Pil tasarrufunda ve azaltılmış harekette durur.</string>
     <string name="settings_visualizer">Görselleştirici</string>
-    <string name="settings_visualizer_subtitle">Müziğin kendisinden canlı spektrum çubukları, mikrofon yok. Sonraki şarkıdan itibaren geçerli.</string>
+    <string name="settings_visualizer_subtitle">Müziğin kendisinden canlı spektrum çubukları, mikrofon yok.</string>
     <string name="settings_name">Adın</string>
     <string name="settings_name_dialog_title">Sana ne diyelim?</string>
     <string name="settings_formatting_original">Özgün</string>

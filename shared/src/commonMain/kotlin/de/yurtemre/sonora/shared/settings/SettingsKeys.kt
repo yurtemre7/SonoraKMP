@@ -43,6 +43,7 @@ object SettingsKeys {
     val LYRICS_OFFSETS = stringPreferencesKey("lyrics_offsets")
     val PREFER_LOCAL_ARTIST_IMAGES = booleanPreferencesKey("prefer_local_artist_images")
     val SHOW_VISUALIZER = booleanPreferencesKey("show_visualizer")
+    val NP_MOTION = booleanPreferencesKey("np_motion")
     val IMMERSIVE_MODE = booleanPreferencesKey("immersive_mode")
     val USE_GREETING_TITLE = booleanPreferencesKey("use_greeting_title")
     val USER_NAME = stringPreferencesKey("user_name")

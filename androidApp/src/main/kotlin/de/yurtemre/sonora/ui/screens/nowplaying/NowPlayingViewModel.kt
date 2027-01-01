@@ -53,6 +53,12 @@ class NowPlayingViewModel(
     val showVisualizer: StateFlow<Boolean> = settings.settings.map { it.showVisualizer }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), false)
 
+    val moveWithMusic: StateFlow<Boolean> = settings.settings.map { it.moveWithMusic }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), false)
+
+    /** Where the player is now, for what is drawn every frame. */
+    fun currentPositionMs(): Long = playback.currentPositionMs()
+
     fun togglePlayPause() = playback.togglePlayPause()
     fun next() = playback.skipToNext()
     fun previous() = playback.skipToPrevious()

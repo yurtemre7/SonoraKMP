@@ -10,13 +10,17 @@ import java.util.concurrent.atomic.AtomicInteger
  * audio should come out of the speaker (the tap's own model of the sink queue), so the UI can [sample] "what is heard
  * now" instead of "what was just decoded".
  *
- * [enabled] (the "Audio visualizer" setting) decides whether the tap joins the audio chain at all; the chain reads it
- * when the sink is configured, so a change applies from the next track. [register]/[unregister] mark the visualizer as
- * visible: while nobody is registered the tap only copies the audio through and runs no FFT.
+ * [enabled] (the settings "Visualizer" and "Move with the music") decides whether the tap does anything at all; a change
+ * applies at once. [register]/[unregister] mark the visualizer as visible: while nobody is registered the tap only copies
+ * the audio through and runs no FFT.
  */
 class SpectrumBus(private val clock: () -> Long = System::nanoTime) {
     @Volatile
     var enabled: Boolean = false
+
+    /** Playback speed: the tap sits before the stage that changes it, so a second of its audio is heard for `1 / speed` s. */
+    @Volatile
+    var speed: Float = 1f
 
     private val consumers = AtomicInteger(0)
 

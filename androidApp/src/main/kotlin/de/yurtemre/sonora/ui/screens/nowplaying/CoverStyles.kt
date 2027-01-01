@@ -456,7 +456,7 @@ internal fun CoverLayer(song: Song, mode: CoverMode, modifier: Modifier = Modifi
         when (mode) {
             CoverMode.None -> Unit
             CoverMode.Poster -> {
-                AlbumArt(song.artworkPath, song.album, Modifier.fillMaxSize(), RectangleShape, decorative = true, artist = song.artist, fullRes = song.fullArt(), placeholderText = false)
+                FullBleedCover(song)
                 // The theme's surface fades in: at the top for the header, at the bottom (or the right in landscape) from where the text starts.
                 HeaderScrim(s)
                 TextScrim(s, vertical = !landscape, alpha = s.bottomPeak)
@@ -467,7 +467,7 @@ internal fun CoverLayer(song: Song, mode: CoverMode, modifier: Modifier = Modifi
             CoverMode.Polaroid -> PolaroidLayer(song, s)
             CoverMode.Cinema -> {
                 Box(Modifier.fillMaxSize().background(s.scrim))
-                AlbumArt(song.artworkPath, song.album, Modifier.fillMaxWidth().fillMaxHeight(CoverBands.CINEMA_COVER).align(Alignment.TopCenter), RectangleShape, decorative = true, artist = song.artist, fullRes = song.fullArt(), placeholderText = false)
+                AlbumArt(song.artworkPath, song.album, Modifier.fillMaxWidth().fillMaxHeight(CoverBands.CINEMA_COVER).align(Alignment.TopCenter).movingFullCover(LocalMusicMotion.current), RectangleShape, decorative = true, artist = song.artist, fullRes = song.fullArt(), placeholderText = false)
                 // The solved stops (not fixed ones): the header holds its alpha, the title the text alpha, then solid into the surface below the cover.
                 Box(
                     Modifier.fillMaxWidth().fillMaxHeight(CoverBands.CINEMA_COVER).align(Alignment.TopCenter).background(
@@ -534,7 +534,7 @@ internal fun CoverPlayer(
         if (asGallery) {
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().paneFade(fade)) {
                 val side = minOf(maxWidth, maxHeight - 8.dp).coerceAtLeast(0.dp)
-                Box(Modifier.align(Alignment.Center).size(side).shadow(28.dp, SleeveShape, ambientColor = Color.Black, spotColor = Color.Black)) {
+                Box(Modifier.align(Alignment.Center).size(side).movingCard(LocalMusicMotion.current).shadow(28.dp, SleeveShape, ambientColor = Color.Black, spotColor = Color.Black)) {
                     ArtworkArea(song, immersive, actions.onToggleImmersive, Modifier.fillMaxSize(), queue, onSkipTo)
                     if (lyricsOnArt) Box(Modifier.matchParentSize().clip(SleeveShape)) { artLyrics() }
                 }
@@ -566,6 +566,8 @@ internal fun CoverTapArea(
     onLongPress: (() -> Unit)? = null,
     tapLabel: String? = null,
     longPressLabel: String? = null,
+    /** False when a print lies on it: what is drawn for a drop then starts at the print. */
+    isCover: Boolean = true,
 ) {
     val jam = LocalJamPlayerUi.current
     var drag by remember { mutableFloatStateOf(0f) }
@@ -575,6 +577,7 @@ internal fun CoverTapArea(
     val label = tapLabel ?: stringResource(if (immersive) R.string.np_immersive_exit else R.string.np_immersive_enter)
     Box(
         modifier
+            .then(if (isCover) Modifier.coverOf(LocalMusicMotion.current, card = false) else Modifier)
             .pointerInput(jam.showSkip) {
                 detectHorizontalDragGestures(
                     onDragStart = { drag = 0f },
@@ -661,7 +664,7 @@ internal fun CoverControls(c: CoverPaneContext, extras: Boolean = !c.immersive) 
 /** The cover cropped over the whole layer (no rounding), the base of every full-bleed look. */
 @Composable
 internal fun FullBleedCover(song: Song, modifier: Modifier = Modifier) {
-    AlbumArt(song.artworkPath, song.album, modifier.fillMaxSize(), RectangleShape, decorative = true, artist = song.artist, fullRes = song.fullArt(), placeholderText = false)
+    AlbumArt(song.artworkPath, song.album, modifier.fillMaxSize().movingFullCover(LocalMusicMotion.current), RectangleShape, decorative = true, artist = song.artist, fullRes = song.fullArt(), placeholderText = false)
 }
 
 /** How far a scrim takes to ease out above the text (fraction of the cover's view). */

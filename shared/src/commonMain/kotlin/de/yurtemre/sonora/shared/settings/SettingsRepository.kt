@@ -122,6 +122,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
     suspend fun setNotificationAction(v: NotificationAction) = put { it[K.NOTIFICATION_ACTION] = v.storageName }
     suspend fun setPreferLocalArtistImages(v: Boolean) = put { it[K.PREFER_LOCAL_ARTIST_IMAGES] = v }
     suspend fun setShowVisualizer(v: Boolean) = put { it[K.SHOW_VISUALIZER] = v }
+    suspend fun setMoveWithMusic(v: Boolean) = put { it[K.NP_MOTION] = v }
     suspend fun setImmersiveMode(v: Boolean) = put { it[K.IMMERSIVE_MODE] = v }
     suspend fun setUseGreetingTitle(v: Boolean) = put { it[K.USE_GREETING_TITLE] = v }
     suspend fun setUserName(v: String) = put { it[K.USER_NAME] = v }
@@ -390,6 +391,7 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
                 notificationAction = NotificationAction.fromStorage(p[K.NOTIFICATION_ACTION]),
                 preferLocalArtistImages = p[K.PREFER_LOCAL_ARTIST_IMAGES] ?: d.preferLocalArtistImages,
                 showVisualizer = p[K.SHOW_VISUALIZER] ?: d.showVisualizer,
+                moveWithMusic = p[K.NP_MOTION] ?: d.moveWithMusic,
                 immersiveMode = p[K.IMMERSIVE_MODE] ?: d.immersiveMode,
                 useGreetingTitle = p[K.USE_GREETING_TITLE] ?: d.useGreetingTitle,
                 userName = p[K.USER_NAME] ?: d.userName,

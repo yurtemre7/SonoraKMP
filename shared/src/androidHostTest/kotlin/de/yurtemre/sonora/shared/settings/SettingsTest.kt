@@ -63,6 +63,7 @@ class SettingsTest {
             check("nowPlayingActionsNone", emptyList(), ::setNowPlayingActions) { it.nowPlayingActions }
             check("preferLocalArtistImages", false, ::setPreferLocalArtistImages) { it.preferLocalArtistImages }
             check("showVisualizer", true, ::setShowVisualizer) { it.showVisualizer }
+            check("moveWithMusic", false, ::setMoveWithMusic) { it.moveWithMusic }
             check("immersiveMode", true, ::setImmersiveMode) { it.immersiveMode }
             check("useGreetingTitle", true, ::setUseGreetingTitle) { it.useGreetingTitle }
             check("userName", "Emi", ::setUserName) { it.userName }

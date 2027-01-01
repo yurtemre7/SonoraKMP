@@ -140,6 +140,7 @@ class AudioEffects(
         )
         val params = PlaybackParameters(speed.toFloat(), pitch.toFloat())
         if (player.playbackParameters != params) player.playbackParameters = params
+        SpectrumBus.shared.speed = params.speed
     }
 
     private fun applyEq(settings: AppSettings) {

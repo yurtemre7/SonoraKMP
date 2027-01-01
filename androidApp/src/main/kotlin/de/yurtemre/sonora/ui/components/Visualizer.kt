@@ -117,10 +117,10 @@ private fun LiveSpectrum(isPlaying: Boolean, modifier: Modifier, height: Dp) {
 }
 
 /** Frames older than this (the tap delivers about every 25 ms) count as "no audio reaching the tap". */
-private const val STALE_NS = 250_000_000L
+internal const val STALE_NS = 250_000_000L
 
 @Composable
-private fun rememberLifecycleStarted(): Boolean {
+internal fun rememberLifecycleStarted(): Boolean {
     val owner = LocalLifecycleOwner.current
     var started by remember(owner) { mutableStateOf(owner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) }
     DisposableEffect(owner) {
@@ -133,7 +133,7 @@ private fun rememberLifecycleStarted(): Boolean {
 
 /** Battery saver: the live analysis stays off and the bars rest. Uses only the system's power-save broadcast. */
 @Composable
-private fun rememberPowerSaveMode(): Boolean {
+internal fun rememberPowerSaveMode(): Boolean {
     val context = LocalContext.current
     val pm = remember(context) { context.getSystemService(PowerManager::class.java) }
     var saving by remember(pm) { mutableStateOf(pm?.isPowerSaveMode == true) }

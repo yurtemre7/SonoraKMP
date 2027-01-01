@@ -33,7 +33,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import de.yurtemre.sonora.R
+import de.yurtemre.sonora.playback.api.PlayerUiState
 import de.yurtemre.sonora.playback.api.SleepTimerUiState
+import de.yurtemre.sonora.shared.model.DropTiming
 import de.yurtemre.sonora.shared.model.MfxPreset
 import de.yurtemre.sonora.shared.model.PlayerBackdrop
 import de.yurtemre.sonora.shared.model.Song
@@ -112,6 +114,7 @@ fun NowPlayingOverlay(
     val immersive by vm.immersive.collectAsStateWithLifecycle()
     val style by vm.style.collectAsStateWithLifecycle()
     val backdrop by vm.backdrop.collectAsStateWithLifecycle()
+    val moveWithMusic by vm.moveWithMusic.collectAsStateWithLifecycle()
     val showVisualizer by vm.showVisualizer.collectAsStateWithLifecycle()
     var view by rememberSaveable { mutableStateOf(NowPlayingView.Player) }
     // Lyrics over the cover, the middle state of the Lyrics button (LyricsButtonState.OnCover).
@@ -191,7 +194,9 @@ fun NowPlayingOverlay(
     ) {
         // The backdrop is not a Surface, so icons would default to black in dark theme.
         val coverMetrics = remember { CoverTextMetrics() }
+        val motion = if (moveWithMusic && song != null) remember { MusicMotion() } else null
         androidx.compose.runtime.CompositionLocalProvider(
+            LocalMusicMotion provides motion,
             androidx.compose.material3.LocalContentColor provides androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
             LocalCoverTextMetrics provides coverMetrics,
         ) {
@@ -204,6 +209,15 @@ fun NowPlayingOverlay(
         // The panel's controls stand where the player's do, on the same cover layer plus the veil: the accent is judged there (D-119).
         val panelScrims = rememberPanelScrims(song, coverMode, widthDp, heightDp, playerScrims.layerUnder)
         val scrims = if (panel) panelScrims else playerScrims
+        if (motion != null && song != null) {
+            // Lyrics and lists are there to be read: nothing moves around them. A voice has bass too, but no beat.
+            NowPlayingMotion(motion, vm, song, state, mfx.effectiveSpeed, active = state.isPlaying && !panel && !lyricsOnArt && !podcasts.isPodcast(song))
+            val cs = baseColorScheme()
+            val band = if (coverMode == CoverMode.None || coverMode == CoverMode.Polaroid) null else playerScrims.motionBand(landscape = widthDp > heightDp)
+            // On a picture white and the accent together: one of them stands out on any cover.
+            if (band == null) MusicMotionLayer(motion, cs.primary, cs.tertiary, band)
+            else MusicMotionLayer(motion, Color.White, cs.primary, band)
+        }
         val reduceMotion = de.yurtemre.sonora.ui.theme.LocalReduceMotion.current
         // The veil is a State read only while drawing, so its 450 ms fade does not recompose the overlay.
         val veil = androidx.compose.animation.core.animateFloatAsState(
@@ -347,6 +361,24 @@ fun NowPlayingOverlay(
         }
     }
 } }
+
+/** The drops of [song] as the user corrected them (D-167), for [motion]. */
+@Composable
+private fun NowPlayingMotion(motion: MusicMotion, vm: NowPlayingViewModel, song: Song, player: PlayerUiState, speed: Float, active: Boolean) {
+    val shapes = koinInject<SongShapeRepository>()
+    val shape by remember(song.id, song.filePath, song.fileSize, song.lastModifiedMs) { shapes.shape(song) }.collectAsStateWithLifecycle(null)
+    val timing = remember(shape, player.durationMs, player.clipStartMs) {
+        DropTiming(shape?.momentsIn(player.clipStartMs, player.durationMs).orEmpty())
+    }
+    MusicMotionEffect(motion, active, timing, speed, vm::currentPositionMs)
+}
+
+/** The free part of a cover that fills the screen: between the header and where the text starts. */
+private fun CoverScrims.motionBand(landscape: Boolean): MotionBand = when {
+    !landscape -> MotionBand(headerHold, textHold, vertical = true, outside = 0f)
+    textAtStart -> MotionBand(textHold, 1f, vertical = false, outside = 0f)
+    else -> MotionBand(0f, textHold, vertical = false, outside = 0f)
+}
 
 /** Wavy seek bar fed by the live 200 ms position ticker (PLAY-25). */
 @Composable

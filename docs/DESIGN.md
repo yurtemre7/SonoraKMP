@@ -109,12 +109,15 @@ Rules:
 
 * `MotionScheme.expressive()`; motion answers the user (open, expand, reorder,
   confirm) and shows what changed.
-* Only two ambient motions, both meaning "this is playing": the wavy seek bar
-  (amplitude 0 when paused) and the equalizer bars on the current row.
+* Ambient motion always means "this is playing": the wavy seek bar (amplitude 0
+  when paused), the equalizer bars on the current row, and on Now playing the cover,
+  which pulses with the kick and gathers and bursts around a drop (D-169). What is
+  drawn there stays behind text and controls, uses the accent colours, and never
+  flashes: at most three beats a second, each a small change of brightness.
 * Navigation: shared-axis X for push; predictive back scales the outgoing scene
   to 0.94 with 28 dp corners.
 * Mini player → Now Playing: shared element on the sleeve and title.
-* Reduce motion (animator scale 0): wave and bars freeze, transitions become fades.
+* Reduce motion (animator scale 0): wave, bars and cover freeze, transitions become fades.
 
 ## 5. Signature: the Spine
 

@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.room.Room
 import androidx.sqlite.driver.AndroidSQLiteDriver
 import de.yurtemre.sonora.di.appModule
+import de.yurtemre.sonora.playback.SpectrumBus
 import de.yurtemre.sonora.playback.api.MfxUiState
 import de.yurtemre.sonora.playback.RAW_PLAYBACK
 import de.yurtemre.sonora.playback.RecordModeController
@@ -89,6 +90,7 @@ fun startTestKoin(context: Context, songs: List<Song> = emptyList(), playback: P
                 single<PlaybackConnection> { playback }
                 single<PlaybackConnection>(RAW_PLAYBACK) { playback }
                 single { RecordModeController(get(), get()) }
+                single { SpectrumBus() }
             },
         )
     }

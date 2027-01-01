@@ -135,8 +135,9 @@ fun PlayerView(
     onLyricsChange: (LyricsButtonState) -> Unit = { onViewChange(it.view) },
 ) {
     // Always wrapped in the same Box, so toggling the lyrics overlay never recreates the cover (and its pager).
+    val motion = LocalMusicMotion.current
     val art: @Composable (Modifier) -> Unit = { m ->
-        Box(m) {
+        Box(m.movingCard(motion)) {
             val fill = Modifier.fillMaxSize()
             if (style == NowPlayingStyle.Vinyl) VinylArtwork(song, state.isPlaying, immersive, actions.onToggleImmersive, fill, queue, onSkipTo)
             else ArtworkArea(song, immersive, actions.onToggleImmersive, fill, queue, onSkipTo)

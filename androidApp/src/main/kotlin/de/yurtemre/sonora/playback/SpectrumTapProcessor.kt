@@ -24,7 +24,8 @@ import java.nio.ByteBuffer
  * Frames are stamped with the time the audio is due out of the speaker: the tap models the sink as a FIFO that plays
  * what was queued back to back (ExoPlayer fills the AudioTrack ahead of the playhead, so a hop is due "queued audio
  * ahead of it" after it was handed over). A long gap between buffers (pause) keeps the lead the queue had when it
- * stopped. Not modelled: playback speed (Sonic runs after this tap), Bluetooth/output latency, underruns.
+ * stopped. Sonic runs after this tap, so audio counts with the length it is heard for ([SpectrumBus.speed]). Not modelled:
+ * Bluetooth/output latency, underruns.
  *
  * Not reachable: when ExoPlayer plays through audio offload or passthrough, PCM never reaches the app, no processor
  * runs and the visualizer shows its idle profile.
@@ -89,8 +90,9 @@ class SpectrumTapProcessor(
             0L
         }
         val start = if (lead > 0L) now + lead else maxOf(queueEndNs, now)
-        if (bus.hasConsumers) analyse(inputBuffer, start, frames)
-        queueEndNs = start + frames * NANOS / sampleRate
+        val heardRate = sampleRate * bus.speed.toDouble().coerceAtLeast(0.1)
+        if (bus.hasConsumers) analyse(inputBuffer, start, frames, heardRate)
+        queueEndNs = start + (frames * NANOS / heardRate).toLong()
         lastBufferNs = now
         val out = replaceOutputBuffer(size)
         out.put(inputBuffer)
@@ -98,7 +100,7 @@ class SpectrumTapProcessor(
     }
 
     /** Reads [inputBuffer] without touching its position (absolute reads, the buffer keeps its own byte order). */
-    private fun analyse(inputBuffer: ByteBuffer, startNs: Long, frames: Int) {
+    private fun analyse(inputBuffer: ByteBuffer, startNs: Long, frames: Int, heardRate: Double) {
         val a = analyzer ?: SpectrumAnalyzer(sampleRate).also { analyzer = it }
         var index = inputBuffer.position()
         val inv = 1f / channels
@@ -109,7 +111,7 @@ class SpectrumTapProcessor(
             } else {
                 for (c in 0 until channels) { sum += inputBuffer.getFloat(index); index += 4 }
             }
-            if (a.feed(sum * inv)) bus.publish(a.bands, startNs + (f + 1) * NANOS / sampleRate)
+            if (a.feed(sum * inv)) bus.publish(a.bands, startNs + ((f + 1) * NANOS / heardRate).toLong())
         }
     }
 

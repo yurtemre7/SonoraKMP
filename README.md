@@ -68,6 +68,7 @@ components. See [docs/DESIGN.md](docs/DESIGN.md).
   a 6-digit code or a QR code, no internet or account needed ([how it works](docs/JAM.md)); a session recap,
   "pass the aux" and an opt-in "Songs we all have" list (salted hashes only, off in every new Jam) are included
 - Wake-up alarm: wake to a song, playlist or album from your library, with fade-in and snooze
+- Now playing moves with the music: the cover pulses with the bass, builds up before a drop and bursts when it lands
 - A real spectrum visualizer on Now Playing (off by default); it analyses the audio the app plays and needs no
   microphone permission
 - Home-screen widgets (now playing, quick start, jump back in) and app shortcuts

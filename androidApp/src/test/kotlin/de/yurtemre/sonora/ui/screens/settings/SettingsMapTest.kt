@@ -140,7 +140,7 @@ class SettingsMapTest {
         compose.mainClock.autoAdvance = false
         compose.setContent { SonoraTheme { SettingsNowPlayingRoute({}) } }
         compose.mainClock.advanceTimeBy(500)
-        assertShows(R.string.np_ctrl_seekbar_title, R.string.settings_visualizer, R.string.np_ctrl_actions_title)
+        assertShows(R.string.np_ctrl_seekbar_title, R.string.settings_np_motion, R.string.settings_visualizer, R.string.np_ctrl_actions_title)
     }
 
     @Test fun backgroundIsOfferedOnlyForStylesThatShowIt() {

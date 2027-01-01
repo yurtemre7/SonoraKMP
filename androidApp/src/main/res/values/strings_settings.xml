@@ -114,8 +114,10 @@
     <string name="settings_np_style_minimalist">Minimalist</string>
     <string name="settings_local_artist_images">Local artist images</string>
     <string name="settings_local_artist_images_subtitle">Use images like artist.jpg from your music folders</string>
+    <string name="settings_np_motion">Move with the music</string>
+    <string name="settings_np_motion_subtitle">The cover pulses with the bass, builds up before a drop and bursts when it lands. Rests with Battery saver and reduced motion.</string>
     <string name="settings_visualizer">Visualizer</string>
-    <string name="settings_visualizer_subtitle">Live spectrum bars from the music itself, no microphone. Applies from the next song.</string>
+    <string name="settings_visualizer_subtitle">Live spectrum bars from the music itself, no microphone.</string>
     <string name="settings_name">Your name</string>
     <string name="settings_name_dialog_title">What should we call you?</string>
 

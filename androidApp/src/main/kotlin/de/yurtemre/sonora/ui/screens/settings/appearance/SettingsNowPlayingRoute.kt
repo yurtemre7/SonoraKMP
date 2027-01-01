@@ -2,6 +2,7 @@ package de.yurtemre.sonora.ui.screens.settings.appearance
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.LinearScale
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -63,6 +64,12 @@ fun SettingsNowPlayingRoute(onBack: () -> Unit) {
                     onSelect = { save { setSeekbarStyle(it) } },
                     icon = Icons.Rounded.LinearScale,
                     subtitle = stringResource(settings.seekbarStyle.descRes),
+                )
+            }
+            row("np_motion") {
+                SwitchRow(
+                    stringResource(R.string.settings_np_motion), settings.moveWithMusic, { save { setMoveWithMusic(it) } },
+                    icon = Icons.Rounded.GraphicEq, subtitle = stringResource(R.string.settings_np_motion_subtitle),
                 )
             }
             row("visualizer") {

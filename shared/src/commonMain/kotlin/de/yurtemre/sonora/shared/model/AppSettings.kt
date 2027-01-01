@@ -28,6 +28,8 @@ data class AppSettings(
     val notificationAction: NotificationAction = NotificationAction.Close,
     val preferLocalArtistImages: Boolean = true,
     val showVisualizer: Boolean = false,
+    /** Now playing moves with the bass and the drops (KMP-only key `np_motion`, per device, not in backups). */
+    val moveWithMusic: Boolean = true,
     val immersiveMode: Boolean = false,
     val useGreetingTitle: Boolean = false,
     /** Empty = default; the UI shows the localized default name (legacy "User" is treated the same). */
