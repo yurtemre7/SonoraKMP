@@ -16,6 +16,12 @@ interface SongShapeRepository {
     /** The user says that [positionMs] (file time) is a drop, or that the one there is none ([DropMarks]). */
     suspend fun setDrop(song: Song, positionMs: Long, isDrop: Boolean)
 
+    /** The user says where the intro ends (file time), or with null that the song has none. */
+    suspend fun setIntroEnd(song: Song, positionMs: Long?)
+
+    /** The same for where the outro begins. */
+    suspend fun setOutroStart(song: Song, positionMs: Long?)
+
     /** Forgets all of the user's marks. */
     suspend fun clearMarks()
 }

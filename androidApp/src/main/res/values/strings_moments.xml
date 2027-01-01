@@ -23,4 +23,19 @@
     <string name="moments_hint_analysing">This song is being analysed right now. Its moments appear here in a few seconds.</string>
     <string name="moments_hint_unreadable">The app could not read this file to analyse it. You can still mark its drops: play to one and tap the button.</string>
     <string name="moments_hint_not_analysed">This song was not analysed yet. That happens when you play it, unless the analysis is switched off in Settings › Song analysis or battery saver is on. You can already mark its drops: play to one and tap the button.</string>
+    <string name="moment_intro">Intro ends</string>
+    <string name="moment_outro">Outro</string>
+    <string name="moments_intro_here">Intro ends here</string>
+    <string name="moments_outro_here">Outro starts here</string>
+    <string name="moments_no_intro">This song has no intro</string>
+    <string name="moments_no_outro">This song has no outro</string>
+    <string name="analysis_moments_title">What the moments mean</string>
+    <string name="analysis_moments_note">These are estimates from the sound alone. In the list of moments on Now playing you can correct drops, the intro and the outro.</string>
+    <string name="moment_intro_about">Up to here the song is clearly emptier than the rest of it. Songs that start right away have none.</string>
+    <string name="moment_rise_about">The music gets noticeably fuller, but not strongly or suddenly enough for a drop.</string>
+    <string name="moment_part_about">The sound changes, for example from verse to chorus, without getting much fuller or emptier. The app can\'t tell which section it is.</string>
+    <string name="moment_break_about">Much of the music drops away, often shortly before a drop.</string>
+    <string name="moment_drop_about">Beat and bass come in suddenly and the song stays at its strongest.</string>
+    <string name="moment_maybe_about">It could be a drop, but the app is not sure. Tell it in the list of moments.</string>
+    <string name="moment_outro_about">From here to the end the song is clearly emptier. Fading out alone does not count.</string>
 </resources>

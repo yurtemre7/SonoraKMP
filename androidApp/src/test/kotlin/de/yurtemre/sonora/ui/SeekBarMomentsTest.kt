@@ -63,7 +63,7 @@ class SeekBarMomentsTest {
 
     @Test fun aTapInTheListPlaysFromThere() {
         val jumps = mutableListOf<Long>()
-        compose.setContent { SonoraTheme { MomentsSheet(moments, MomentsStatus.Known, 0, onJump = { jumps += it }, onSetDrop = { _, _ -> }, onDismiss = {}) } }
+        compose.setContent { SonoraTheme { MomentsSheet(moments, MomentsStatus.Known, 0, onJump = { jumps += it }, onSetDrop = { _, _ -> }, onSetEnd = { _, _ -> }, onDismiss = {}) } }
         compose.onNodeWithText(res.getString(R.string.moment_drop)).performClick()
         compose.runOnIdle { assertEquals(listOf(90_000L), jumps) }
     }
@@ -73,7 +73,7 @@ class SeekBarMomentsTest {
         val shown = mutableStateOf(moments)
         val position = mutableLongStateOf(120_400)
         compose.setContent {
-            SonoraTheme { MomentsSheet(shown.value, MomentsStatus.Known, position.longValue, onJump = {}, onSetDrop = { at, yes -> said += at to yes }, onDismiss = {}) }
+            SonoraTheme { MomentsSheet(shown.value, MomentsStatus.Known, position.longValue, onJump = {}, onSetDrop = { at, yes -> said += at to yes }, onSetEnd = { _, _ -> }, onDismiss = {}) }
         }
         compose.onNodeWithContentDescription(res.getString(R.string.moments_flag, "1:30")).performClick()
         compose.onNodeWithContentDescription(res.getString(R.string.moments_flag, "1:00")).performClick()
@@ -88,9 +88,22 @@ class SeekBarMomentsTest {
         }
     }
 
+    @Test fun introAndOutroCanBeTakenAwayAndMoved() {
+        val said = mutableListOf<Pair<Kind, Long?>>()
+        val ends = listOf(SongMoment(20_000, Kind.Intro), SongMoment(160_000, Kind.Outro))
+        compose.setContent {
+            SonoraTheme { MomentsSheet(ends, MomentsStatus.Known, 30_000, onJump = {}, onSetDrop = { _, _ -> }, onSetEnd = { kind, at -> said += kind to at }, onDismiss = {}) }
+        }
+        compose.onNodeWithContentDescription(res.getString(R.string.moments_no_intro)).performClick()
+        compose.onNodeWithContentDescription(res.getString(R.string.moments_no_outro)).performClick()
+        compose.onNodeWithText(res.getString(R.string.moments_intro_here)).performClick()
+        compose.onNodeWithText(res.getString(R.string.moments_outro_here)).performClick()
+        compose.runOnIdle { assertEquals(listOf(Kind.Intro to null, Kind.Outro to null, Kind.Intro to 30_000L, Kind.Outro to 30_000L), said) }
+    }
+
     @Test fun theListSaysWhyItIsEmpty() {
         val status = mutableStateOf(MomentsStatus.Known)
-        compose.setContent { SonoraTheme { MomentsSheet(emptyList(), status.value, 0, onJump = {}, onSetDrop = { _, _ -> }, onDismiss = {}) } }
+        compose.setContent { SonoraTheme { MomentsSheet(emptyList(), status.value, 0, onJump = {}, onSetDrop = { _, _ -> }, onSetEnd = { _, _ -> }, onDismiss = {}) } }
         for ((now, hint) in listOf(
             MomentsStatus.Known to R.string.moments_hint_no_drop, MomentsStatus.Analysing to R.string.moments_hint_analysing,
             MomentsStatus.Unreadable to R.string.moments_hint_unreadable, MomentsStatus.NotAnalysed to R.string.moments_hint_not_analysed,

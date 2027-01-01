@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,8 +16,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.HelpOutline
+import androidx.compose.material.icons.automirrored.rounded.Login
+import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.automirrored.rounded.TrendingDown
 import androidx.compose.material.icons.automirrored.rounded.TrendingUp
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.KeyboardDoubleArrowDown
 import androidx.compose.material.icons.rounded.MusicNote
@@ -24,6 +28,7 @@ import androidx.compose.material.icons.rounded.OutlinedFlag
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -61,12 +66,14 @@ import kotlin.math.abs
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
-private val SongMoment.Kind.icon: ImageVector get() = when (this) {
+internal val SongMoment.Kind.icon: ImageVector get() = when (this) {
     SongMoment.Kind.Drop -> Icons.Rounded.KeyboardDoubleArrowDown
     SongMoment.Kind.Break -> Icons.AutoMirrored.Rounded.TrendingDown
     SongMoment.Kind.Rise -> Icons.AutoMirrored.Rounded.TrendingUp
     SongMoment.Kind.Part -> Icons.Rounded.MusicNote
     SongMoment.Kind.Maybe -> Icons.AutoMirrored.Rounded.HelpOutline
+    SongMoment.Kind.Intro -> Icons.AutoMirrored.Rounded.Login
+    SongMoment.Kind.Outro -> Icons.AutoMirrored.Rounded.Logout
 }
 
 /** Tapping "mark" on a moment that was found means that moment, not the instant of the tap. */
@@ -89,13 +96,17 @@ fun PlayingMomentsSheet(vm: NowPlayingViewModel, onDismiss: () -> Unit) {
         positionMs = position,
         onJump = vm::seekTo,
         onSetDrop = { at, isDrop -> scope.launch { repo.setDrop(song, clipStart + at, isDrop) } },
+        onSetEnd = { kind, at ->
+            scope.launch { if (kind == SongMoment.Kind.Intro) repo.setIntroEnd(song, at?.plus(clipStart)) else repo.setOutroStart(song, at?.plus(clipStart)) }
+        },
         onDismiss = onDismiss,
     )
 }
 
 /**
  * All moments of the playing song (D-167). A tap plays from there and leaves the list open, to try the next one. The flag
- * says what is a drop, and the button marks one at [positionMs]; where the app is not sure, it asks.
+ * says what is a drop, and the button marks one at [positionMs]; where the app is not sure, it asks. [onSetEnd] moves the
+ * end of the intro or the start of the outro there, or takes it away with null (D-172).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -105,10 +116,11 @@ fun MomentsSheet(
     positionMs: Long,
     onJump: (Long) -> Unit,
     onSetDrop: (positionMs: Long, isDrop: Boolean) -> Unit,
+    onSetEnd: (kind: SongMoment.Kind, positionMs: Long?) -> Unit,
     onDismiss: () -> Unit,
 ) {
     SonoraSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        MomentsContent(moments, status, positionMs, onJump, onSetDrop)
+        MomentsContent(moments, status, positionMs, onJump, onSetDrop, onSetEnd)
     }
 }
 
@@ -119,6 +131,7 @@ internal fun ColumnScope.MomentsContent(
     positionMs: Long,
     onJump: (Long) -> Unit,
     onSetDrop: (positionMs: Long, isDrop: Boolean) -> Unit,
+    onSetEnd: (kind: SongMoment.Kind, positionMs: Long?) -> Unit,
 ) {
     Text(
         stringResource(R.string.moments_title),
@@ -140,20 +153,28 @@ internal fun ColumnScope.MomentsContent(
         modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 8.dp),
     )
     Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-        for (m in moments) MomentRow(m, onJump, onSetDrop)
+        for (m in moments) MomentRow(m, onJump, onSetDrop, onSetEnd)
     }
-    FilledTonalButton(
-        onClick = { onSetDrop(moments.firstOrNull { abs(it.positionMs - positionMs) <= SNAP_MS }?.positionMs ?: positionMs, true) },
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp).navigationBarsPadding(),
-    ) {
-        Icon(Icons.Rounded.Flag, null, Modifier.size(18.dp))
-        Spacer(Modifier.width(8.dp))
-        Text(stringResource(R.string.moments_mark_here, DurationFormat.position(positionMs)), style = MaterialTheme.typography.labelLarge.tabular())
+    // Close to a moment that was found, that one is meant.
+    val here = moments.firstOrNull { abs(it.positionMs - positionMs) <= SNAP_MS }?.positionMs ?: positionMs
+    Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 16.dp, bottom = 8.dp).navigationBarsPadding()) {
+        FilledTonalButton(onClick = { onSetDrop(here, true) }, modifier = Modifier.fillMaxWidth()) {
+            Icon(Icons.Rounded.Flag, null, Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.moments_mark_here, DurationFormat.position(positionMs)), style = MaterialTheme.typography.labelLarge.tabular())
+        }
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+            TextButton(onClick = { onSetEnd(SongMoment.Kind.Intro, here) }) { Text(stringResource(R.string.moments_intro_here)) }
+            TextButton(onClick = { onSetEnd(SongMoment.Kind.Outro, here) }) { Text(stringResource(R.string.moments_outro_here)) }
+        }
     }
 }
 
 @Composable
-private fun MomentRow(m: SongMoment, onJump: (Long) -> Unit, onSetDrop: (Long, Boolean) -> Unit) {
+private fun MomentRow(
+    m: SongMoment, onJump: (Long) -> Unit, onSetDrop: (Long, Boolean) -> Unit, onSetEnd: (SongMoment.Kind, Long?) -> Unit,
+) {
+    val isEnd = m.kind == SongMoment.Kind.Intro || m.kind == SongMoment.Kind.Outro
     val drop = m.kind == SongMoment.Kind.Drop
     val asks = m.kind == SongMoment.Kind.Maybe
     val color = if (drop || asks) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
@@ -174,7 +195,9 @@ private fun MomentRow(m: SongMoment, onJump: (Long) -> Unit, onSetDrop: (Long, B
         trailingContent = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(momentTime(m), style = MaterialTheme.typography.labelLarge.tabular(), color = color)
-                if (!asks) IconToggleButton(checked = drop, onCheckedChange = { onSetDrop(m.positionMs, it) }) {
+                if (isEnd) IconButton(onClick = { onSetEnd(m.kind, null) }) {
+                    Icon(Icons.Rounded.Close, stringResource(if (m.kind == SongMoment.Kind.Intro) R.string.moments_no_intro else R.string.moments_no_outro))
+                } else if (!asks) IconToggleButton(checked = drop, onCheckedChange = { onSetDrop(m.positionMs, it) }) {
                     Icon(
                         if (drop) Icons.Rounded.Flag else Icons.Rounded.OutlinedFlag,
                         stringResource(R.string.moments_flag, momentTime(m)),

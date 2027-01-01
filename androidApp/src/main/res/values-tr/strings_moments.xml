@@ -23,4 +23,19 @@
     <string name="moments_hint_analysing">Bu şarkı şu anda analiz ediliyor. Anları birkaç saniye içinde burada görünür.</string>
     <string name="moments_hint_unreadable">Uygulama bu dosyayı analiz için okuyamadı. Yine de drop\'larını işaretleyebilirsin: birine kadar çal ve düğmeye dokun.</string>
     <string name="moments_hint_not_analysed">Bu şarkı henüz analiz edilmedi. Ayarlar › Şarkı analizi bölümünde analiz kapalı ya da pil tasarrufu açık değilse, çaldığında analiz edilir. Drop\'larını şimdiden işaretleyebilirsin: birine kadar çal ve düğmeye dokun.</string>
+    <string name="moment_intro">İntro bitişi</string>
+    <string name="moment_outro">Outro</string>
+    <string name="moments_intro_here">İntro burada bitiyor</string>
+    <string name="moments_outro_here">Outro burada başlıyor</string>
+    <string name="moments_no_intro">Bu şarkının introsu yok</string>
+    <string name="moments_no_outro">Bu şarkının outrosu yok</string>
+    <string name="analysis_moments_title">Anların anlamı</string>
+    <string name="analysis_moments_note">Bunlar yalnızca sesten yapılan tahminlerdir. Drop\'ları, introyu ve outroyu Şimdi çalıyor ekranındaki anlar listesinde düzeltebilirsin.</string>
+    <string name="moment_intro_about">Şarkı buraya kadar geri kalanından belirgin biçimde daha boştur. Hemen başlayan şarkılarda yoktur.</string>
+    <string name="moment_rise_about">Müzik belirgin biçimde dolgunlaşır, ama drop sayılacak kadar güçlü ya da ani değildir.</string>
+    <string name="moment_part_about">Ses, çok dolgunlaşmadan ya da boşalmadan değişir; örneğin kıtadan nakarata geçerken. Uygulama hangi bölüm olduğunu bilemez.</string>
+    <string name="moment_break_about">Müziğin büyük kısmı çekilir; çoğu zaman bir drop\'tan hemen önce.</string>
+    <string name="moment_drop_about">Ritim ve bas aniden girer, şarkı en güçlü hâlinde kalır.</string>
+    <string name="moment_maybe_about">Drop olabilir, ama uygulama emin değil. Anlar listesinde ona söyle.</string>
+    <string name="moment_outro_about">Şarkı buradan sonuna kadar belirgin biçimde daha boştur. Yalnızca sesin kısılarak bitmesi sayılmaz.</string>
 </resources>

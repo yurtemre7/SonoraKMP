@@ -30,8 +30,11 @@ import de.yurtemre.sonora.loudness.LibraryAnalysis
 import de.yurtemre.sonora.loudness.LibraryAnalysis.Run
 import de.yurtemre.sonora.shared.db.ScanCounts
 import de.yurtemre.sonora.shared.model.AppSettings
+import de.yurtemre.sonora.shared.model.SongMoment
 import de.yurtemre.sonora.shared.settings.SettingsRepository
 import de.yurtemre.sonora.ui.components.ConfirmDialog
+import de.yurtemre.sonora.ui.components.labelRes
+import de.yurtemre.sonora.ui.screens.nowplaying.sheets.icon
 import de.yurtemre.sonora.ui.screens.settings.SettingsRow
 import de.yurtemre.sonora.ui.screens.settings.SettingsScaffold
 import de.yurtemre.sonora.ui.screens.settings.SwitchRow
@@ -40,6 +43,17 @@ import de.yurtemre.sonora.ui.theme.tabular
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
+
+/** What each kind of moment on Now playing means, in the order of a song. */
+private val MomentsExplained = listOf(
+    SongMoment.Kind.Intro to R.string.moment_intro_about,
+    SongMoment.Kind.Rise to R.string.moment_rise_about,
+    SongMoment.Kind.Part to R.string.moment_part_about,
+    SongMoment.Kind.Break to R.string.moment_break_about,
+    SongMoment.Kind.Drop to R.string.moment_drop_about,
+    SongMoment.Kind.Maybe to R.string.moment_maybe_about,
+    SongMoment.Kind.Outro to R.string.moment_outro_about,
+)
 
 /** Song analysis (D-171): how far it is, go on or pause, try failed songs again, start over, and whether it runs by itself. */
 @Composable
@@ -96,6 +110,11 @@ fun SettingsAnalysisRoute(onBack: () -> Unit) {
                     stringResource(R.string.settings_loudness_scan_title), settings.scanLoudness, { on -> scope.launch { repo.setScanLoudness(on) } },
                     icon = Icons.Rounded.Speed,
                 )
+            }
+        }
+        settingsGroup("analysis_moments", { stringResource(R.string.analysis_moments_title) }, { stringResource(R.string.analysis_moments_note) }) {
+            for ((kind, about) in MomentsExplained) row("moment_$kind") {
+                SettingsRow(stringResource(kind.labelRes), icon = kind.icon, subtitle = stringResource(about))
             }
         }
     }

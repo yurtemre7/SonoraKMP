@@ -17,6 +17,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
@@ -38,6 +39,8 @@ internal val SongMoment.Kind.labelRes: Int get() = when (this) {
     SongMoment.Kind.Rise -> R.string.moment_rise
     SongMoment.Kind.Part -> R.string.moment_part
     SongMoment.Kind.Maybe -> R.string.moment_maybe
+    SongMoment.Kind.Intro -> R.string.moment_intro
+    SongMoment.Kind.Outro -> R.string.moment_outro
 }
 
 /** Why a song may show no moments (D-170). */
@@ -67,7 +70,7 @@ internal fun momentToShow(moments: List<SongMoment>, positionMs: Long): SongMome
 
 /**
  * Marks along the upper edge of the seek bar (D-167): an arrowhead at each drop, only its outline where the app is not sure, a dot at every
- * other moment.
+ * other moment, and a line along the intro and the outro (D-172).
  */
 @Composable
 internal fun MomentMarks(moments: List<SongMoment>, durationMs: Long, inset: Float) {
@@ -78,6 +81,11 @@ internal fun MomentMarks(moments: List<SongMoment>, durationMs: Long, inset: Flo
         val usable = size.width - 2 * inset
         for (m in moments) {
             val x = inset + (m.positionMs.toFloat() / durationMs).coerceIn(0f, 1f) * usable
+            if (m.kind == SongMoment.Kind.Intro || m.kind == SongMoment.Kind.Outro) {
+                val end = if (m.kind == SongMoment.Kind.Intro) inset else size.width - inset
+                drawLine(others, Offset(x, 4.dp.toPx()), Offset(end, 4.dp.toPx()), 1.5.dp.toPx(), StrokeCap.Round)
+                continue
+            }
             if (m.kind != SongMoment.Kind.Drop && m.kind != SongMoment.Kind.Maybe) {
                 drawCircle(others, 1.75.dp.toPx(), Offset(x, 4.dp.toPx()))
                 continue

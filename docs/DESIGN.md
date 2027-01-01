@@ -153,7 +153,7 @@ The one bold element. Everything around it stays quiet.
 1. **Play button** — the morphing cookie (§3), 56–88 dp.
 2. **Seek bar** — `LinearWavyProgressIndicator` track with a draggable thumb;
    elapsed/remaining in tabular figures (h:mm:ss when ≥ 1 h). Moments of the song
-   are marked along its upper edge (`MomentMarks`: arrowhead in `primary` = drop, only its outline = *Drop?*, dot in `onSurfaceVariant` = any other)
+   are marked along its upper edge (`MomentMarks`: a line = intro and outro (D-172), arrowhead in `primary` = drop, only its outline = *Drop?*, dot in `onSurfaceVariant` = any other)
    and the next one is named between the two times; neither adds height (UI-49).
 3. **Now Playing background** — flat `surfaceContainerLow` tinted 12% toward the
    cover's dominant colour. One colour, no blur. The "Blurred backgrounds"
