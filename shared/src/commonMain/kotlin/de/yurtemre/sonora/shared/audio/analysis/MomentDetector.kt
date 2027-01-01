@@ -93,6 +93,13 @@ internal class MomentDetector(private val fps: Double) {
             if (borders.none { abs(it - i) < EDGE }) borders += i
         }
 
+        // A song as full at the start as at the end changes less from part to part: take the clearest of its small changes.
+        val wanted = max(MIN_WANTED, (n * blockSeconds / 60 * WANTED_PER_MINUTE).roundToInt())
+        for (i in (EDGE..n - EDGE).sortedByDescending { novelty[it] }) {
+            if (borders.size >= wanted || novelty[i] < max(MIN_SMALL_NOVELTY, usual * SMALL_NOVELTY_OVER_USUAL)) break
+            if (borders.none { abs(it - i) < EDGE }) borders += i
+        }
+
         val intro = max(INTRO, (n * INTRO_SHARE).toInt())
         val found = HashMap<Int, SongMoment.Kind>()
         var closest = MAYBE_DROP_SCORE
@@ -114,8 +121,10 @@ internal class MomentDetector(private val fps: Double) {
                 else -> SongMoment.Kind.Part
             }
             // The border is where both sides differ most, which can be a few beats off the step itself.
-            val direction = if (kind == SongMoment.Kind.Break) -1 else 1
-            val at = if (kind == SongMoment.Kind.Part) border else around.maxBy { direction * edge(all, it) }
+            // Heard band by band: where the bass goes on, the level hardly shows that all else came in.
+            val at = around.maxBy { i ->
+                bands.sumOf { band -> edge(band, i).let { if (kind == SongMoment.Kind.Break) -it else if (kind == SongMoment.Kind.Part) abs(it) else it } }
+            }
             found[at] = kind
             if (best >= closest && kind != SongMoment.Kind.Break) {
                 closest = best
@@ -230,6 +239,10 @@ internal class MomentDetector(private val fps: Double) {
         private const val MOMENTS_PER_MINUTE = 1.5
         private const val MIN_NOVELTY = 4.0
         private const val NOVELTY_OVER_USUAL = 1.6
+        private const val MIN_WANTED = 3
+        private const val WANTED_PER_MINUTE = 1.25
+        private const val MIN_SMALL_NOVELTY = 3.0
+        private const val SMALL_NOVELTY_OVER_USUAL = 1.25
         /** The first 15 s, or tenth of the song, are an intro: music that sets in there does not drop. */
         private const val INTRO = 60
         private const val INTRO_SHARE = 0.1

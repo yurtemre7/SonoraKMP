@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import de.yurtemre.sonora.R
 import de.yurtemre.sonora.shared.library.DurationFormat
 import de.yurtemre.sonora.shared.model.SongMoment
+import de.yurtemre.sonora.shared.model.SongShape
 import de.yurtemre.sonora.shared.model.Waveform
 import de.yurtemre.sonora.ui.theme.tabular
 import kotlin.math.abs
@@ -37,6 +38,24 @@ internal val SongMoment.Kind.labelRes: Int get() = when (this) {
     SongMoment.Kind.Rise -> R.string.moment_rise
     SongMoment.Kind.Part -> R.string.moment_part
     SongMoment.Kind.Maybe -> R.string.moment_maybe
+}
+
+/** Why a song may show no moments (D-170). */
+enum class MomentsStatus { Known, Analysing, Unreadable, NotAnalysed }
+
+internal fun momentsStatus(shape: SongShape?, analysing: Boolean): MomentsStatus = when {
+    shape != null && shape.points > 0 -> MomentsStatus.Known
+    analysing -> MomentsStatus.Analysing
+    shape != null && shape.moments.isEmpty() -> MomentsStatus.Unreadable
+    else -> MomentsStatus.NotAnalysed
+}
+
+/** What the seek bar says instead of a moment; nothing about a song that is not analysed yet, the list explains it. */
+internal val MomentsStatus.barRes: Int? get() = when (this) {
+    MomentsStatus.Known -> R.string.moments_bar_none
+    MomentsStatus.Analysing -> R.string.moments_bar_analysing
+    MomentsStatus.Unreadable -> R.string.moments_bar_unreadable
+    MomentsStatus.NotAnalysed -> null
 }
 
 /** Rounded, unlike the running time: a drop at 6:44.98 is at 6:45. */
@@ -80,10 +99,14 @@ internal fun MomentMarks(moments: List<SongMoment>, durationMs: Long, inset: Flo
 
 /** "Drop 6:45" between the two times; opens the list of all moments. */
 @Composable
-internal fun MomentLabel(moment: SongMoment, onClick: () -> Unit) {
-    val name = stringResource(moment.kind.labelRes)
+internal fun MomentLabel(moment: SongMoment, onClick: () -> Unit) =
+    MomentLabel(stringResource(R.string.moment_label, stringResource(moment.kind.labelRes), momentTime(moment)), onClick)
+
+/** The same place when there is no moment to name: [text] says why. */
+@Composable
+internal fun MomentLabel(text: String, onClick: () -> Unit) {
     Text(
-        stringResource(R.string.moment_label, name, momentTime(moment)),
+        text,
         style = MaterialTheme.typography.labelLarge.tabular(),
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         maxLines = 1,

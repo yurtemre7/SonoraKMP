@@ -63,6 +63,8 @@ import de.yurtemre.sonora.loudness.PlayingSongAnalysis
 import de.yurtemre.sonora.shared.library.PodcastRule
 import de.yurtemre.sonora.shared.repo.api.PodcastRepository
 import de.yurtemre.sonora.shared.repo.api.SongShapeRepository
+import de.yurtemre.sonora.ui.components.barRes
+import de.yurtemre.sonora.ui.components.momentsStatus
 import de.yurtemre.sonora.ui.screens.nowplaying.sheets.PlayingMomentsSheet
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.rememberUpdatedState
@@ -370,7 +372,11 @@ private fun LiveSeekBar(vm: NowPlayingViewModel, durationMs: Long, isPlaying: Bo
         if (song == null) flowOf(null) else shapes.shape(song)
     }.collectAsStateWithLifecycle(null)
     val analysis = koinInject<PlayingSongAnalysis>()
-    LaunchedEffect(songId, song?.filePath, song?.lastModifiedMs) { if (song != null) analysis.analyse(song) }
+    val next by vm.nextSong.collectAsStateWithLifecycle(null)
+    LaunchedEffect(songId, song?.filePath, song?.lastModifiedMs, next?.filePath) { if (song != null) analysis.request(listOfNotNull(song, next)) }
+    val analysing by analysis.analysing.collectAsStateWithLifecycle()
+    val podcasts by koinInject<PodcastRepository>().rule.collectAsStateWithLifecycle(null)
+    val isMusic = song != null && podcasts?.isPodcast(song) == false
     val moments = remember(shape, duration, clipStart) { shape?.momentsIn(clipStart, duration).orEmpty() }
     val waveform = remember(shape, duration, clipStart) {
         shape?.takeIf { it.points > 0 }?.let { s -> { bars: Int -> s.waveform(clipStart, duration, bars) } }
@@ -387,6 +393,7 @@ private fun LiveSeekBar(vm: NowPlayingViewModel, durationMs: Long, isPlaying: Bo
         loopRange = player.abLoop?.fractionRange(duration),
         moments = moments,
         onMoments = { showMoments = true },
+        noMoments = if (isMusic) momentsStatus(shape, analysing == song?.filePath).barRes?.let { stringResource(it) } else null,
         waveform = waveform,
     )
     if (showMoments) AppThemedPopup { PlayingMomentsSheet(vm, onDismiss = { showMoments = false }) }

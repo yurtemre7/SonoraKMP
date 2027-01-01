@@ -12,10 +12,15 @@
     <string name="moment_maybe">Drop?</string>
     <string name="moments_hint">Found by analysing the sound on this phone. Tap one to play from there. The flag says what is a drop: tap it to correct the app.</string>
     <string name="moments_hint_no_drop">No clear drop found. Play to it and mark it here.</string>
-    <string name="moments_hint_not_analysed">This song was not analysed yet. You can already mark its drops: play to one and tap the button.</string>
     <string name="moments_ask">Is this the drop?</string>
     <string name="moments_yes">Yes</string>
     <string name="moments_no">No</string>
     <string name="moments_mark_here">Mark a drop at %1$s</string>
     <string name="moments_flag">Drop at %1$s</string>
+    <string name="moments_bar_analysing">Finding moments…</string>
+    <string name="moments_bar_none">No moments</string>
+    <string name="moments_bar_unreadable">Can\'t be analysed</string>
+    <string name="moments_hint_analysing">This song is being analysed right now. Its moments appear here in a few seconds.</string>
+    <string name="moments_hint_unreadable">The app could not read this file to analyse it. You can still mark its drops: play to one and tap the button.</string>
+    <string name="moments_hint_not_analysed">This song was not analysed yet. That happens when you play it, unless the analysis is switched off in Settings › Sound or battery saver is on. You can already mark its drops: play to one and tap the button.</string>
 </resources>

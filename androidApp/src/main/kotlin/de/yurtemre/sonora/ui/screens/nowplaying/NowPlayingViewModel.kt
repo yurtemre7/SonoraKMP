@@ -1,5 +1,8 @@
 package de.yurtemre.sonora.ui.screens.nowplaying
 
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.Flow
+import de.yurtemre.sonora.shared.model.Song
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import de.yurtemre.sonora.playback.api.PlaybackConnection
@@ -31,6 +34,9 @@ class NowPlayingViewModel(
      */
     val positionMs: StateFlow<Long> = playback.positionMs
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), 0L)
+
+    /** The song after the one that plays. */
+    val nextSong: Flow<Song?> = playback.queue.map { it.items.getOrNull(it.currentIndex + 1)?.song }.distinctUntilChanged()
 
     /** Optimistic favourite (song id → value) shown until the repository write lands (P5-26). */
     private val favoriteOverride = MutableStateFlow<Pair<Long, Boolean>?>(null)

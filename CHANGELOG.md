@@ -12,6 +12,7 @@ All notable changes to SonoraKMP. Generated from Conventional Commits.
 - **player:** Now playing marks the drops, breaks and new parts of a song on the seek bar and names the next one below it. Tap it for the list of all moments and play from any of them. The song you open is analysed right away; the rest of the library while the phone charges. Songs analysed before are heard once more for this
 - **library:** *Settings › Sound › Analyse now* no longer waits for the charger. It runs on battery and pauses while the battery is low
 - **player:** Tell the app where the drop is: *Mark a drop* in the list of moments (also in Now playing's ⋮ menu), or tap a flag to correct one. When the app is not sure it shows *Drop?* and asks. Your marks are in backups and device sync
+- **player:** More songs get moments: smaller changes count in songs that are equally full all the way, the next song is analysed ahead of time, and songs that failed or were edited are tried again. When there are none, the seek bar says why
 - **player:** New seek bar style *Waveform* shows how loud the song is over time, with its bass. *Settings › Now playing › Seek bar*
 - **playback:** Save sound effects for one song: set speed and filters in Effects and tap *Save for this song*. It plays with them in every queue and playlist, also after a restart, and the next song goes back to what the queue had. *Reset for this song* removes them
 - **playback:** Effects you set for the queue win over saved ones. *Settings › Sound › Saved song effects come first* turns that around

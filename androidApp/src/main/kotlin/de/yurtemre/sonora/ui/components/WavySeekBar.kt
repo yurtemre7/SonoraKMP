@@ -97,6 +97,7 @@ fun WavySeekBar(
     loopRange: Pair<Float, Float?>? = null,
     moments: List<SongMoment> = emptyList(),
     onMoments: () -> Unit = {},
+    noMoments: String? = null,
     waveform: ((Int) -> Waveform?)? = null,
 ) {
     val flat = style != SeekbarStyle.Wavy
@@ -248,7 +249,9 @@ fun WavySeekBar(
                 color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                momentToShow(moments, shownMs)?.let { MomentLabel(it, onMoments) }
+                val moment = momentToShow(moments, shownMs)
+                if (moment != null) MomentLabel(moment, onMoments)
+                else if (noMoments != null) MomentLabel(noMoments, onMoments)
             }
             Text(
                 "-$remaining",

@@ -49,7 +49,10 @@ import de.yurtemre.sonora.R
 import de.yurtemre.sonora.shared.library.DurationFormat
 import de.yurtemre.sonora.shared.model.SongMoment
 import de.yurtemre.sonora.shared.repo.api.SongShapeRepository
+import de.yurtemre.sonora.loudness.PlayingSongAnalysis
+import de.yurtemre.sonora.ui.components.MomentsStatus
 import de.yurtemre.sonora.ui.components.SonoraSheet
+import de.yurtemre.sonora.ui.components.momentsStatus
 import de.yurtemre.sonora.ui.components.labelRes
 import de.yurtemre.sonora.ui.components.momentTime
 import de.yurtemre.sonora.ui.screens.nowplaying.NowPlayingViewModel
@@ -77,11 +80,12 @@ fun PlayingMomentsSheet(vm: NowPlayingViewModel, onDismiss: () -> Unit) {
     val position by vm.positionMs.collectAsStateWithLifecycle()
     val repo = koinInject<SongShapeRepository>()
     val shape by remember(song.filePath, song.fileSize, song.lastModifiedMs) { repo.shape(song) }.collectAsStateWithLifecycle(null)
+    val analysing by koinInject<PlayingSongAnalysis>().analysing.collectAsStateWithLifecycle()
     val clipStart = player.clipStartMs.coerceAtLeast(0L)
     val scope = rememberCoroutineScope()
     MomentsSheet(
         moments = remember(shape, clipStart, player.durationMs) { shape?.momentsIn(clipStart, player.durationMs).orEmpty() },
-        analysed = shape.let { it != null && it.points > 0 },
+        status = momentsStatus(shape, analysing == song.filePath),
         positionMs = position,
         onJump = vm::seekTo,
         onSetDrop = { at, isDrop -> scope.launch { repo.setDrop(song, clipStart + at, isDrop) } },
@@ -97,21 +101,21 @@ fun PlayingMomentsSheet(vm: NowPlayingViewModel, onDismiss: () -> Unit) {
 @Composable
 fun MomentsSheet(
     moments: List<SongMoment>,
-    analysed: Boolean,
+    status: MomentsStatus,
     positionMs: Long,
     onJump: (Long) -> Unit,
     onSetDrop: (positionMs: Long, isDrop: Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
     SonoraSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        MomentsContent(moments, analysed, positionMs, onJump, onSetDrop)
+        MomentsContent(moments, status, positionMs, onJump, onSetDrop)
     }
 }
 
 @Composable
 internal fun ColumnScope.MomentsContent(
     moments: List<SongMoment>,
-    analysed: Boolean,
+    status: MomentsStatus,
     positionMs: Long,
     onJump: (Long) -> Unit,
     onSetDrop: (positionMs: Long, isDrop: Boolean) -> Unit,
@@ -125,7 +129,9 @@ internal fun ColumnScope.MomentsContent(
         stringResource(
             when {
                 moments.any { it.kind == SongMoment.Kind.Drop || it.kind == SongMoment.Kind.Maybe } -> R.string.moments_hint
-                analysed -> R.string.moments_hint_no_drop
+                status == MomentsStatus.Known -> R.string.moments_hint_no_drop
+                status == MomentsStatus.Analysing -> R.string.moments_hint_analysing
+                status == MomentsStatus.Unreadable -> R.string.moments_hint_unreadable
                 else -> R.string.moments_hint_not_analysed
             },
         ),

@@ -12,10 +12,15 @@
     <string name="moment_maybe">Drop mu?</string>
     <string name="moments_hint">Ses bu telefonda analiz edilerek bulundu. Oradan çalmak için birine dokun. Bayrak neyin drop olduğunu gösterir: düzeltmek için ona dokun.</string>
     <string name="moments_hint_no_drop">Belirgin bir drop bulunamadı. Drop\'a kadar çal ve burada işaretle.</string>
-    <string name="moments_hint_not_analysed">Bu şarkı henüz analiz edilmedi. Drop\'larını şimdiden işaretleyebilirsin: birine kadar çal ve düğmeye dokun.</string>
     <string name="moments_ask">Drop bu mu?</string>
     <string name="moments_yes">Evet</string>
     <string name="moments_no">Hayır</string>
     <string name="moments_mark_here">%1$s konumunu drop olarak işaretle</string>
     <string name="moments_flag">%1$s konumunda drop</string>
+    <string name="moments_bar_analysing">Anlar aranıyor…</string>
+    <string name="moments_bar_none">An yok</string>
+    <string name="moments_bar_unreadable">Analiz edilemiyor</string>
+    <string name="moments_hint_analysing">Bu şarkı şu anda analiz ediliyor. Anları birkaç saniye içinde burada görünür.</string>
+    <string name="moments_hint_unreadable">Uygulama bu dosyayı analiz için okuyamadı. Yine de drop\'larını işaretleyebilirsin: birine kadar çal ve düğmeye dokun.</string>
+    <string name="moments_hint_not_analysed">Bu şarkı henüz analiz edilmedi. Ayarlar › Ses bölümünde analiz kapalı ya da pil tasarrufu açık değilse, çaldığında analiz edilir. Drop\'larını şimdiden işaretleyebilirsin: birine kadar çal ve düğmeye dokun.</string>
 </resources>

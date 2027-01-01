@@ -45,6 +45,12 @@ interface LoudnessStore {
     /** The stored state of [song], null when its file changed since or it is not in the library. */
     suspend fun current(song: Song): Song? = null
 
+    /**
+     * Whether hearing [song] now could give it a better shape than it has: it has none, or one of an older file or
+     * version, or it could not be read the last time.
+     */
+    suspend fun wantsShape(song: Song): Boolean = false
+
     /** Stores the level over time and the moments of [song]; called after a [write] that was not refused. */
     suspend fun writeShape(song: Song, shape: SongShape) = Unit
 }
@@ -104,13 +110,14 @@ class LoudnessScanRunner(
 
     /**
      * Hears [song] now, for its moments and waveform (and tempo and energy, when it has none yet); does nothing when they
-     * are known or it can't be read. Its loudness is left to [run]: storing that would change the volume while it plays.
-     * True when something was stored; cancelling stops it.
+     * are known. A song that failed before is tried again: it plays, so the file may be fine after all. Its loudness is left to [run]: storing that would change the volume while it plays.
+     * [onStart] is called when there is something to do. True when something was stored; cancelling stops it.
      */
-    suspend fun runOne(song: Song): Boolean {
+    suspend fun runOne(song: Song, onStart: () -> Unit = {}): Boolean {
         val now = store.current(song) ?: return false
-        if (now.id !in store.withoutShape(listOf(now))) return false
-        val done = scanOne(now, true, { false }, outOfTime = { false }, firstOfRun = true, withLoudness = false) as? Scanned ?: return false
+        if (!store.wantsShape(now)) return false
+        onStart()
+        val done = scanOne(now, true, { false }, outOfTime = { false }, firstOfRun = true, playing = true) as? Scanned ?: return false
         val shape = done.shape ?: return false
         if (!store.write(now, null, done.analysis)) return false
         store.writeShape(now, shape)
@@ -130,11 +137,11 @@ class LoudnessScanRunner(
     /** [firstOfRun]: it had the whole time, so another run would get no further. */
     private suspend fun scanOne(
         song: Song, noShape: Boolean, shouldStop: () -> Boolean, outOfTime: () -> Boolean, firstOfRun: Boolean,
-        withLoudness: Boolean = true,
+        playing: Boolean = false,
     ): Attempt {
         val sig = R128Info.fileSig(song.fileSize, song.lastModifiedMs)
-        val wantLoudness = withLoudness && song.needsLoudness()
-        val wantAnalysis = song.analysis.state == AnalysisInfo.STATE_NEVER
+        val wantLoudness = !playing && song.needsLoudness()
+        val wantAnalysis = song.analysis.state == AnalysisInfo.STATE_NEVER || playing && !song.analysis.isDone
         // A song analysed before shapes existed is heard again for its shape alone: tempo and energy stay as they are.
         val wantShape = wantAnalysis || noShape && song.analysis.isDone
         if (!wantLoudness && !wantShape) return Scanned(null, null)
