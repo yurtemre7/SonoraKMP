@@ -19,7 +19,10 @@ import de.yurtemre.sonora.R
 import de.yurtemre.sonora.shared.model.SeekbarStyle
 import de.yurtemre.sonora.shared.model.SongMoment
 import de.yurtemre.sonora.shared.model.SongMoment.Kind
+import de.yurtemre.sonora.shared.model.SongShape
+import de.yurtemre.sonora.ui.components.MomentsStatus
 import de.yurtemre.sonora.ui.components.WavySeekBar
+import de.yurtemre.sonora.ui.components.momentsStatus
 import de.yurtemre.sonora.ui.components.sampleWaveform
 import de.yurtemre.sonora.ui.screens.nowplaying.sheets.MomentsSheet
 import de.yurtemre.sonora.ui.theme.SonoraTheme
@@ -60,7 +63,7 @@ class SeekBarMomentsTest {
 
     @Test fun aTapInTheListPlaysFromThere() {
         val jumps = mutableListOf<Long>()
-        compose.setContent { SonoraTheme { MomentsSheet(moments, true, 0, onJump = { jumps += it }, onSetDrop = { _, _ -> }, onDismiss = {}) } }
+        compose.setContent { SonoraTheme { MomentsSheet(moments, MomentsStatus.Known, 0, onJump = { jumps += it }, onSetDrop = { _, _ -> }, onDismiss = {}) } }
         compose.onNodeWithText(res.getString(R.string.moment_drop)).performClick()
         compose.runOnIdle { assertEquals(listOf(90_000L), jumps) }
     }
@@ -70,7 +73,7 @@ class SeekBarMomentsTest {
         val shown = mutableStateOf(moments)
         val position = mutableLongStateOf(120_400)
         compose.setContent {
-            SonoraTheme { MomentsSheet(shown.value, true, position.longValue, onJump = {}, onSetDrop = { at, yes -> said += at to yes }, onDismiss = {}) }
+            SonoraTheme { MomentsSheet(shown.value, MomentsStatus.Known, position.longValue, onJump = {}, onSetDrop = { at, yes -> said += at to yes }, onDismiss = {}) }
         }
         compose.onNodeWithContentDescription(res.getString(R.string.moments_flag, "1:30")).performClick()
         compose.onNodeWithContentDescription(res.getString(R.string.moments_flag, "1:00")).performClick()
@@ -85,12 +88,29 @@ class SeekBarMomentsTest {
         }
     }
 
-    @Test fun asksToMarkTheDropWhenNoneWasFound() {
-        val shown = mutableStateOf(true)
-        compose.setContent { SonoraTheme { MomentsSheet(emptyList(), shown.value, 0, onJump = {}, onSetDrop = { _, _ -> }, onDismiss = {}) } }
-        compose.onNodeWithText(res.getString(R.string.moments_hint_no_drop)).assertIsDisplayed()
-        shown.value = false
-        compose.onNodeWithText(res.getString(R.string.moments_hint_not_analysed)).assertIsDisplayed()
+    @Test fun theListSaysWhyItIsEmpty() {
+        val status = mutableStateOf(MomentsStatus.Known)
+        compose.setContent { SonoraTheme { MomentsSheet(emptyList(), status.value, 0, onJump = {}, onSetDrop = { _, _ -> }, onDismiss = {}) } }
+        for ((now, hint) in listOf(
+            MomentsStatus.Known to R.string.moments_hint_no_drop, MomentsStatus.Analysing to R.string.moments_hint_analysing,
+            MomentsStatus.Unreadable to R.string.moments_hint_unreadable, MomentsStatus.NotAnalysed to R.string.moments_hint_not_analysed,
+        )) {
+            status.value = now
+            compose.onNodeWithText(res.getString(hint)).assertIsDisplayed()
+        }
+    }
+
+    @Test fun notAnalysedFailedAndNothingFoundAreDifferentThings() {
+        val quiet = SongShape(emptyList(), 1_000, ByteArray(3))
+        assertEquals(MomentsStatus.NotAnalysed, momentsStatus(null, false))
+        assertEquals(MomentsStatus.Analysing, momentsStatus(null, true))
+        assertEquals(MomentsStatus.Analysing, momentsStatus(SongShape.Unreadable, true))
+        assertEquals(MomentsStatus.Unreadable, momentsStatus(SongShape.Unreadable, false))
+        assertEquals(MomentsStatus.Known, momentsStatus(quiet, false))
+        var opened = 0
+        compose.setContent { SonoraTheme { WavySeekBar(0, 180_000, false, {}, style = SeekbarStyle.Flat, onMoments = { opened++ }, noMoments = "why") } }
+        compose.onNodeWithText("why").performClick()
+        compose.runOnIdle { assertEquals(1, opened) }
     }
 
     @Test fun waveformStyleWorksWithAndWithoutAnAnalysedSong() {

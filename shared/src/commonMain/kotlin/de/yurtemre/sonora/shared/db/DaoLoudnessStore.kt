@@ -26,7 +26,12 @@ class DaoLoudnessStore(private val dao: SongDao, private val shapes: SongShapeDa
         it.filePath == song.filePath && it.fileSize == song.fileSize && it.lastModifiedMs == song.lastModifiedMs
     }
 
+    override suspend fun wantsShape(song: Song): Boolean {
+        val row = shapes.get(song.filePath) ?: return true
+        return row.bands == null || row.fileSig != R128Info.fileSig(song.fileSize, song.lastModifiedMs) || song.filePath !in shapes.known(listOf(song.filePath))
+    }
+
     override suspend fun writeShape(song: Song, shape: SongShape) = shapes.upsert(
-        SongShapeEntity(song.filePath, R128Info.fileSig(song.fileSize, song.lastModifiedMs), SongMoment.encode(shape.moments), shape.lengthMs, shape.bands),
+        SongShapeEntity(song.filePath, R128Info.fileSig(song.fileSize, song.lastModifiedMs), "$SHAPE_VERSION," + SongMoment.encode(shape.moments), shape.lengthMs, shape.bands),
     )
 }

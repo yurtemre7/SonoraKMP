@@ -10,10 +10,14 @@ import de.yurtemre.sonora.shared.model.R128Info
 import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.shared.settings.SettingsRepository
 import de.yurtemre.sonora.testing.startTestKoin
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -31,7 +35,7 @@ class PlayingSongAnalysisTest {
     private val store = object : LoudnessStore {
         override suspend fun pending(limit: Int) = emptyList<Song>()
         override suspend fun current(song: Song) = song
-        override suspend fun withoutShape(songs: List<Song>) = songs.map { it.id }.toSet()
+        override suspend fun wantsShape(song: Song) = true
         override suspend fun write(song: Song, loudness: R128Info?, analysis: AnalysisInfo?) = true
     }
     private val settings get() = GlobalContext.get().get<SettingsRepository>()
@@ -39,18 +43,38 @@ class PlayingSongAnalysisTest {
     @Before fun setUp() { startTestKoin(ApplicationProvider.getApplicationContext()) }
     @After fun tearDown() = stopKoin()
 
-    private fun analysis(podcasts: PodcastRule = PodcastRule(), batterySaver: Boolean = false) =
-        PlayingSongAnalysis(settings, flowOf(podcasts), LoudnessScanRunner(store, { opened += it; error("not audio") })) { batterySaver }
+    private suspend fun ask(vararg songs: Song, podcasts: PodcastRule = PodcastRule(), batterySaver: Boolean = false) {
+        val scope = CoroutineScope(Job() + Dispatchers.Unconfined)
+        val analysis = PlayingSongAnalysis(settings, flowOf(podcasts), LoudnessScanRunner(store, { opened += it; error("not audio") }), scope) { batterySaver }
+        analysis.request(songs.toList())
+        scope.coroutineContext[Job]!!.children.forEach { it.join() }
+        assertNull(analysis.analysing.value)
+    }
 
-    @Test fun onlyMusicWithTheAnalysisOnAndNoBatterySaver() = runTest {
-        analysis(batterySaver = true).analyse(song)
-        analysis(PodcastRule(mapOf(song.filePath to true))).analyse(song)
-        analysis().analyse(song.copy(id = -5)) // a track of a CUE sheet
+    @Test fun onlyMusicWithTheAnalysisOnAndNoBatterySaver() = runBlocking {
+        ask(song, batterySaver = true)
+        ask(song, podcasts = PodcastRule(mapOf(song.filePath to true)))
+        ask(song.copy(id = -5)) // a track of a CUE sheet
         assertEquals(emptyList<String>(), opened)
-        analysis().analyse(song)
+        ask(song)
         assertEquals(listOf(song.filePath), opened)
         settings.setScanLoudness(false)
-        analysis().analyse(song)
+        ask(song)
         assertEquals(1, opened.size)
+    }
+
+    @Test fun theNextSongIsReadyBeforeItStarts() = runBlocking {
+        ask(song, Song(2, "t", "a", "b", 1, "/m/2.mp3"))
+        assertEquals(listOf("/m/1.mp3", "/m/2.mp3"), opened)
+    }
+
+    @Test fun aSongSkippedPastIsNotDecodedAndOneStillWantedGoesOn() = runBlocking {
+        val scope = CoroutineScope(Job() + Dispatchers.Unconfined)
+        val second = Song(2, "t", "a", "b", 1, "/m/2.mp3")
+        val analysis = PlayingSongAnalysis(settings, flowOf(PodcastRule()), LoudnessScanRunner(store, { opened += it; error("not audio") }), scope) { false }
+        analysis.request(listOf(song))
+        analysis.request(listOf(second))
+        scope.coroutineContext[Job]!!.children.forEach { it.join() }
+        assertEquals(listOf("/m/2.mp3"), opened)
     }
 }

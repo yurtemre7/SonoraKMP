@@ -472,7 +472,7 @@ class MigrationTest {
             try {
                 assertEquals(128.0, db.songDao().getById(7)!!.bpm)
                 assertEquals(1, db.songDao().countPendingScan())
-                db.songShapeDao().upsert(SongShapeEntity("/music/song.mp3", null, "d61000", 180_000, byteArrayOf(1, 2, 3)))
+                db.songShapeDao().upsert(SongShapeEntity("/music/song.mp3", null, "v2,d61000", 180_000, byteArrayOf(1, 2, 3)))
                 assertEquals(0, db.songDao().countPendingScan())
                 db.dropMarksDao().change("/music/song.mp3") { it.withDrop(61_000) }
                 assertEquals("d61000", db.dropMarksDao().get("/music/song.mp3")!!.marks)

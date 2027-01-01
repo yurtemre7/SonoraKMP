@@ -77,6 +77,16 @@ class MomentDetectorTest {
         assertMoments(listOf(40 to Kind.Break, 60 to Kind.Maybe), moments)
     }
 
+    /** Rock that is loud all the way: only an instrument more or less tells verse from chorus. */
+    @Test fun smallChangesCountWhenASongHasNoBigOnes() {
+        val verse = Section(30, pad = 0.1, beat = 0.6, hats = 0.1)
+        val chorus = Section(30, pad = 0.2, beat = 0.6, hats = 0.15)
+        val moments = analyse(verse, chorus, verse, chorus).moments
+        assertEquals(3, moments.size, "$moments")
+        for ((e, m) in listOf(30, 60, 90).zip(moments)) assertTrue(abs(e * 1000 - m.positionMs) <= 5_000, "$moments")
+        assertTrue(moments.none { it.kind == Kind.Drop || it.kind == Kind.Maybe }, "$moments")
+    }
+
     @Test fun musicThatStaysTheSameHasNoMoments() {
         assertEquals(emptyList(), analyse(Section(100, beat = 0.6, hats = 0.2)).moments)
     }

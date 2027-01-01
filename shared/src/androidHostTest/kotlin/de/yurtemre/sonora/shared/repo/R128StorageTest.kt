@@ -85,6 +85,26 @@ class R128StorageTest {
         }
     }
 
+    @Test fun anotherLookIsTakenAtOldSparseFailedAndEditedSongs() = runBlocking {
+        val db = newDb()
+        try {
+            val dao = db.songDao()
+            val store = DaoLoudnessStore(dao, db.songShapeDao())
+            dao.upsertAll((1L..5L).map { entity(it).copy(rgScanned = true, r128State = 1, analysisState = 1) })
+            suspend fun old(id: Long, moments: String, sig: String = "5000:100", bands: ByteArray? = byteArrayOf(1, 2, 3)) =
+                db.songShapeDao().upsert(SongShapeEntity("/m/$id.mp3", sig, moments, 120_000, bands))
+            old(1, "") // found nothing, before small changes counted
+            old(2, "p1000,d60000,b90000") // enough
+            old(3, "", bands = null) // could not be read
+            old(4, "p1000,d60000,b90000", sig = "4000:90") // the file was edited since
+            store.writeShape(song(5), SongShape(emptyList(), 120_000, byteArrayOf(1, 2, 3))) // really has none
+            assertEquals(listOf(1L), store.pending(10).map { it.id })
+            assertEquals(1, dao.countPendingScan())
+            assertEquals(listOf(1L, 3L, 4L), (1L..5L).filter { store.wantsShape(song(it)) })
+            assertEquals(emptyList(), SongShapeRepositoryImpl(db, flowOf(PodcastRule())).shape(song(5)).first()!!.moments)
+        } finally { db.close() }
+    }
+
     @Test fun pendingQueryListsSongsWithAnythingLeftToCompute() = runBlocking {
         val db = newDb()
         try {
