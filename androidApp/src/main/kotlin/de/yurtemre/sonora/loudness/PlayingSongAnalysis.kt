@@ -59,12 +59,12 @@ class PlayingSongAnalysis(
 
     /**
      * Analyses [song] because the person asked for it in its menu, whatever is known about it, the switch and the battery
-     * saver say (D-171). The result is false when the file could not be read. [playing]: its volume must not change now.
+     * saver say (D-171). The result is false when the file could not be read.
      */
-    fun analyseNow(song: Song, playing: Boolean): Deferred<Boolean> = scope.async {
+    fun analyseNow(song: Song): Deferred<Boolean> = scope.async {
         try {
             _analysing.value = song.filePath
-            withContext(Dispatchers.IO) { runner.analyseAgain(song, withLoudness = !playing) }
+            withContext(Dispatchers.IO) { runner.analyseAgain(song) }
         } finally {
             _analysing.compareAndSet(song.filePath, null)
         }

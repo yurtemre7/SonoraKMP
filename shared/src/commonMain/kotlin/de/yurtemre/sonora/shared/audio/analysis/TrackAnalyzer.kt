@@ -1,6 +1,6 @@
 package de.yurtemre.sonora.shared.audio.analysis
 
-import de.yurtemre.sonora.shared.audio.spectrum.Fft
+import de.yurtemre.sonora.shared.audio.spectrum.RealFft
 import de.yurtemre.sonora.shared.model.SongMoment
 import de.yurtemre.sonora.shared.model.SongShape
 import kotlin.math.PI
@@ -19,11 +19,11 @@ import kotlin.math.sqrt
 class AnalysisResult(val bpm: Double?, val bpmConfidence: Double, val energy: Double?, val shape: SongShape)
 
 /**
- * Tempo, energy, moments and level over time of one track, computed from the same decoded PCM the loudness meter reads (one decode pass).
+ * Tempo, energy, moments and level over time of one track, computed from its decoded PCM.
  * Pure Kotlin and streaming: feed planar channels through [process] in any chunk sizes, then read [result].
  *
  * The audio is averaged to mono and decimated to about 22 kHz, cut into Hann-windowed 1024-sample frames every 512
- * samples and transformed with the visualizer's [Fft]. The positive change of the log-compressed spectrum from one
+ * samples and transformed with [RealFft]. The positive change of the log-compressed spectrum from one
  * frame to the next (spectral flux) is the onset-strength envelope that [TempoEstimator] reads the tempo from. Energy
  * blends the RMS level, the mean spectral flux and the mean spectral centroid (brightness); see [result]. The power of each
  * frame in octave-wide bands goes to [ShapeRecorder] and [MomentDetector].
@@ -40,11 +40,12 @@ class TrackAnalyzer(val sampleRate: Int, val channelCount: Int) {
     /** Onset-envelope frames per second. */
     val framesPerSecond: Double = analysisRate / HOP
 
-    private val fft = Fft(FFT_SIZE)
+    private val fft = RealFft(FFT_SIZE)
     private val window = FloatArray(FFT_SIZE) { (0.5 - 0.5 * cos(2.0 * PI * it / FFT_SIZE)).toFloat() }
     private val ring = FloatArray(FFT_SIZE)
-    private val re = FloatArray(FFT_SIZE)
-    private val im = FloatArray(FFT_SIZE)
+    private val windowed = FloatArray(FFT_SIZE)
+    private val re = FloatArray(BINS)
+    private val im = FloatArray(BINS)
     private val prev = FloatArray(BINS)
     private var havePrev = false
     private var writePos = 0
@@ -101,11 +102,11 @@ class TrackAnalyzer(val sampleRate: Int, val channelCount: Int) {
     }
 
     private fun frame() {
-        for (k in 0 until FFT_SIZE) {
-            re[k] = ring[(writePos + k) % FFT_SIZE] * window[k]
-            im[k] = 0f
-        }
-        fft.transform(re, im)
+        // The ring holds the oldest sample at writePos.
+        val tail = FFT_SIZE - writePos
+        for (k in 0 until tail) windowed[k] = ring[writePos + k] * window[k]
+        for (k in tail until FFT_SIZE) windowed[k] = ring[k - tail] * window[k]
+        fft.transform(windowed, re, im)
         var flux = 0.0
         var magSum = 0.0
         var weighted = 0.0

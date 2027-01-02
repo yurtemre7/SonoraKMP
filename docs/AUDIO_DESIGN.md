@@ -67,8 +67,8 @@ in the PR description and CHANGELOG ("needs device check"). Never claim on-devic
   per sample rate), 400 ms blocks 75% overlap, absolute gate -70 LUFS, relative gate -10 LU, sample peak. Test against EBU tech 3341
   signals generated in the test (1 kHz at -23 dBFS => -23.0 +-0.1 LUFS).
 - `androidMain` `PcmDecoder` (MediaExtractor + MediaCodec, platform decoders only). `R128ScanWorker : CoroutineWorker`, unique work KEEP,
-  constraints charging + device idle + battery not low + storage not low; batches, checkpoint each result, check `isStopped`; manual
-  "Scan now" drops idle but keeps charging.
+  constraints charging + device idle + battery not low + storage not low; batches, checkpoint each result, check `isStopped`. "Analyse now"
+  never measures loudness (D-175): that is left to the idle job, which decodes a song once for the analysis and the loudness.
 - Room v7: `songs` columns `r128_track_lufs`, `r128_peak`, `r128_blocks`, `r128_state` (0 never,1 done,2 failed), `r128_file_sig` (size+mtime).
   Album loudness = energy mean weighted by blocks. `ReplayGainMath`: tag first, else computed (`gain = -18 - LUFS`); source enum for display.
   Never write tags to files.

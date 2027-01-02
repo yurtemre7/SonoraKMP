@@ -273,7 +273,12 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
     }
     suspend fun setMinTrackLengthSeconds(v: Int) = put { it[K.MIN_TRACK_LENGTH_SECONDS] = v.coerceAtLeast(0) }
     suspend fun setHonourNomedia(v: Boolean) = put { it[K.HONOUR_NOMEDIA] = v }
-    suspend fun setScanLoudness(v: Boolean) = put { it[K.SCAN_LOUDNESS] = v }
+    suspend fun setScanLoudness(v: Boolean) = put {
+        // Until the loudness has a choice of its own it follows this one: keep it where it is.
+        if (it[K.MEASURE_LOUDNESS] == null) it[K.MEASURE_LOUDNESS] = it[K.SCAN_LOUDNESS] ?: true
+        it[K.SCAN_LOUDNESS] = v
+    }
+    suspend fun setMeasureLoudness(v: Boolean) = put { it[K.MEASURE_LOUDNESS] = v }
     suspend fun setM3uRelativePaths(v: Boolean) = put { it[K.M3U_RELATIVE_PATHS] = v }
     suspend fun setCueScan(v: Boolean) = put { it[K.CUE_SCAN] = v }
     suspend fun setCueSingleFile(v: Boolean) = put { it[K.CUE_SINGLE_FILE] = v }
@@ -477,6 +482,8 @@ class SettingsRepository(private val dataStore: DataStore<Preferences>) {
                 minTrackLengthSeconds = (p[K.MIN_TRACK_LENGTH_SECONDS] ?: d.minTrackLengthSeconds).coerceAtLeast(0),
                 honourNomedia = p[K.HONOUR_NOMEDIA] ?: d.honourNomedia,
                 scanLoudness = p[K.SCAN_LOUDNESS] ?: d.scanLoudness,
+                // One switch was for both before (D-175): who had turned it off gets neither.
+                measureLoudness = p[K.MEASURE_LOUDNESS] ?: p[K.SCAN_LOUDNESS] ?: d.measureLoudness,
                 m3uRelativePaths = p[K.M3U_RELATIVE_PATHS] ?: d.m3uRelativePaths,
                 cueScan = p[K.CUE_SCAN] ?: d.cueScan,
                 cueSingleFile = p[K.CUE_SINGLE_FILE] ?: d.cueSingleFile,

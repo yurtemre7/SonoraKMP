@@ -189,7 +189,7 @@ class SettingsMapTest {
         show { SettingsSoundRoute({}) }
         assertShows(
             R.string.settings_replay_gain, R.string.settings_replay_gain_preamp, R.string.settings_hi_res_title,
-            R.string.settings_song_effects_title,
+            R.string.settings_measure_loudness_title, R.string.settings_song_effects_title,
         )
     }
 

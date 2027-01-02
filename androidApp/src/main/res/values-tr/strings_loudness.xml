@@ -1,10 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="settings_loudness_scan_title">Şarjdayken şarkıları analiz et</string>
-    <string name="settings_loudness_scan_subtitle">Telefon şarjdayken ve boştayken, her şarkı için bir kez bu telefonda çalışır. ReplayGain etiketi olmayan şarkıların ses yüksekliğini ölçer; akıllı listeler ve benzer enerjili sıralar için tempo (BPM) ve enerjiyi tahmin eder. Şimdi çalıyor ekranındaki drop, ara ve ses dalgasını da bulur. Bunları olmayan bir şarkı, Şimdi çalıyor ekranında açtığında pildeyken de analiz edilir. Dosyalarına hiçbir şey yazılmaz.</string>
+    <string name="settings_loudness_scan_subtitle">Telefon şarjdayken ve boştayken, her şarkı için bir kez bu telefonda çalışır. Şimdi çalıyor ekranındaki drop, ara ve ses dalgasını bulur; akıllı listeler ve benzer enerjili sıralar için tempo (BPM) ve enerjiyi tahmin eder. Bunları olmayan bir şarkı, Şimdi çalıyor ekranında açtığında pildeyken de analiz edilir. Dosyalarına hiçbir şey yazılmaz. Ses yüksekliğinin Ses sayfasında kendi anahtarı var.</string>
     <string name="settings_loudness_now_title">Şimdi analiz et</string>
     <string name="settings_loudness_now_subtitle">Pildeyken de hemen çalışır, pil azken duraklar. Büyük bir kitaplık çok pil harcar.</string>
     <string name="settings_loudness_now_none">Analiz bekleyen şarkı yok.</string>
+    <string name="settings_measure_loudness_title">Şarjdayken ses yüksekliğini ölç</string>
+    <string name="settings_measure_loudness_subtitle">ReplayGain etiketi olmayan şarkılar için, şarkı başına bir kez ve yalnızca telefon şarjdayken ve boştayken. Dosyalarına hiçbir şey yazılmaz.</string>
+    <string name="settings_measure_loudness_none">Bekleyen şarkı yok.</string>
+    <plurals name="settings_measure_loudness_waiting">
+        <item quantity="one">%1$d şarkı bekliyor.</item>
+        <item quantity="other">%1$d şarkı bekliyor.</item>
+    </plurals>
     <string name="analysis_state_running">Şarkılar analiz ediliyor</string>
     <string name="analysis_state_starting">Başlıyor</string>
     <string name="analysis_state_starting_text">Pil ya da depolama alanı azken bekler.</string>

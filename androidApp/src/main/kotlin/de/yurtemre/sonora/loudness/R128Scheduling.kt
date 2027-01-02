@@ -9,7 +9,7 @@ import androidx.work.WorkManager
 import androidx.work.await
 import androidx.work.workDataOf
 
-/** What the background analysis (loudness, tempo, energy) needs from the device before it may run. */
+/** What the background work (song analysis, loudness) needs from the device before it may run. */
 data class ScanRequirements(
     val charging: Boolean,
     val deviceIdle: Boolean,
@@ -26,8 +26,9 @@ object R128Scheduling {
     private const val TAG_AUTOMATIC = "r128_scan_automatic"
 
     /**
-     * The analysis decodes whole files, so it waits for charging + idle + battery/storage not low. "Analyse now" is the
+     * Both decode whole files, so the job waits for charging + idle + battery/storage not low. "Analyse now" is the
      * person's own choice to spend battery on it: it drops charging and idle, and only waits while the battery is low.
+     * Loudness is never part of that one (D-175).
      */
     fun requirements(manual: Boolean) = ScanRequirements(
         charging = !manual, deviceIdle = !manual, batteryNotLow = true, storageNotLow = true,

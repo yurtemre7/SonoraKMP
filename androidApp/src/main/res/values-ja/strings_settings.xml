@@ -132,7 +132,7 @@
     <string name="settings_remember_position_subtitle">この長さ以上のファイルはライブラリではなくポッドキャストに入り、前回の続きから再生します。どのファイルも手動で移動できます。</string>
     <string name="settings_remember_position_never">しない</string>
     <string name="settings_replay_gain">音量の均一化</string>
-    <string name="settings_replay_gain_subtitle">ReplayGainタグまたはこの端末での分析（-18 LUFS）を使い、曲ごとの音量差を抑えます</string>
+    <string name="settings_replay_gain_subtitle">ReplayGainタグまたはこの端末で測定したラウドネス（-18 LUFS）を使い、曲ごとの音量差を抑えます</string>
     <string name="settings_replay_gain_off">オフ</string>
     <string name="settings_replay_gain_track">トラック</string>
     <string name="settings_replay_gain_album">アルバム</string>

@@ -5,12 +5,15 @@ import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.yurtemre.sonora.R
+import de.yurtemre.sonora.loudness.LibraryAnalysis
 import de.yurtemre.sonora.shared.audio.GainMath
 import de.yurtemre.sonora.shared.model.AppSettings
 import de.yurtemre.sonora.shared.model.ReplayGainMode
@@ -23,11 +26,13 @@ import de.yurtemre.sonora.ui.screens.settings.settingsGroup
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
-/** Sound: volume levelling with its preamp, effects saved for songs, and the output quality. */
+/** Sound: volume levelling with its preamp and the loudness it needs, effects saved for songs, and the output quality. */
 @Composable
 fun SettingsSoundRoute(onBack: () -> Unit) {
     val repo: SettingsRepository = koinInject()
     val s by repo.settings.collectAsStateWithLifecycle(AppSettings())
+    val analysis: LibraryAnalysis = koinInject()
+    val unmeasured by analysis.loudnessWaiting.collectAsStateWithLifecycle(null)
     val scope = rememberCoroutineScope()
     fun save(block: suspend SettingsRepository.() -> Unit) { scope.launch { repo.block() } }
 
@@ -57,6 +62,17 @@ fun SettingsSoundRoute(onBack: () -> Unit) {
                     moreLabel = stringResource(R.string.settings_preamp_more),
                     icon = Icons.AutoMirrored.Rounded.VolumeUp,
                     subtitle = stringResource(R.string.settings_replay_gain_preamp_subtitle),
+                )
+            }
+            row("measure_loudness") {
+                val about = stringResource(R.string.settings_measure_loudness_subtitle)
+                val waiting = unmeasured?.let {
+                    if (it > 0) pluralStringResource(R.plurals.settings_measure_loudness_waiting, it, it)
+                    else stringResource(R.string.settings_measure_loudness_none)
+                }
+                SwitchRow(
+                    stringResource(R.string.settings_measure_loudness_title), s.measureLoudness, { save { setMeasureLoudness(it) } },
+                    icon = Icons.Rounded.Speed, subtitle = listOfNotNull(about, waiting).joinToString("\n"),
                 )
             }
         }

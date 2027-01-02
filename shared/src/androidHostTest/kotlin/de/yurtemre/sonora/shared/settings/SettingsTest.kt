@@ -30,6 +30,21 @@ class SettingsTest {
         assertEquals(AppSettings(userName = "Emi"), repo.settings.first())
     }
 
+    /** One switch was for the analysis and the loudness until D-175. */
+    @Test fun whoHadTheAnalysisOffGetsNoLoudnessEitherUntilTheyChoose() = runBlocking {
+        val old = newRepo()
+        old.edit { it[SettingsKeys.SCAN_LOUDNESS] = false }
+        assertEquals(false, old.settings.first().measureLoudness)
+        old.setScanLoudness(true)
+        assertEquals(listOf(true, false), old.settings.first().let { listOf(it.scanLoudness, it.measureLoudness) })
+
+        val fresh = newRepo()
+        fresh.setScanLoudness(false)
+        assertEquals(true, fresh.settings.first().measureLoudness)
+        fresh.setMeasureLoudness(false)
+        assertEquals(false, fresh.settings.first().measureLoudness)
+    }
+
     @Test fun defaultsAndEverySetterRoundTrip() = runBlocking {
         val repo = newRepo()
         val fresh = repo.settings.first()
