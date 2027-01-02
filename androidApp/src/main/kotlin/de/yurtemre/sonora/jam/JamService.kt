@@ -158,7 +158,7 @@ class JamService : Service() {
         ensureChannel()
         val ctx = withAppLocale()
         val b = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_launcher_monochrome)
+            .setSmallIcon(R.drawable.ic_notification)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setSilent(true)

@@ -26,7 +26,7 @@ class SleepTimerNotifier(
     /** Shared look of the ongoing notification; [extendLabel] is "+1 min" for a countdown, "+1 song" for a song count. */
     private fun builder(extendLabel: String): NotificationCompat.Builder =
         NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_launcher_monochrome)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(context.withAppLocale().getString(R.string.sleep_timer_notification_title))
             .setOngoing(true)
             .setOnlyAlertOnce(true)

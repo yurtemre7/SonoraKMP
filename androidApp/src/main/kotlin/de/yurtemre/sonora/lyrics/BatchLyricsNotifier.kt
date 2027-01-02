@@ -105,7 +105,7 @@ object BatchLyricsNotifier {
     private fun base(context: Context, ongoing: Boolean): NotificationCompat.Builder {
         ensureChannel(context)
         val b = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_launcher_monochrome)
+            .setSmallIcon(R.drawable.ic_notification)
             .setOngoing(ongoing)
             .setOnlyAlertOnce(true)
             .setSilent(true)

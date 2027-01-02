@@ -95,7 +95,7 @@ class AlbumApplyService : Service() {
         val ctx = withAppLocale()
         AlbumLookupNotifier.ensureChannel(this)
         val b = NotificationCompat.Builder(this, AlbumLookupNotifier.CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_launcher_monochrome)
+            .setSmallIcon(R.drawable.ic_notification)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setSilent(true)

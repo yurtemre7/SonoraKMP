@@ -2,6 +2,12 @@
 
 All notable changes to SonoraKMP. Generated from Conventional Commits.
 
+## Unreleased
+
+### Features
+
+- **ui:** The app icon has a mark of its own: two lines between the ear cups, a build-up and the drop. The icon in the status bar matches and is larger
+
 ## 1.33.1 - 2027-01-02
 
 ### Features
