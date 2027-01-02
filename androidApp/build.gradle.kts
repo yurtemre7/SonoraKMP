@@ -291,4 +291,6 @@ dependencies {
 // BaselineProfileTest reads it: without this, a change to the profile alone would reuse the old test result.
 tasks.withType<Test>().configureEach {
     inputs.file("src/main/baseline-prof.txt").withPathSensitivity(PathSensitivity.RELATIVE)
+    // The reason of a failure, not only its line: the release and main builds keep no test report.
+    testLogging.exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
 }

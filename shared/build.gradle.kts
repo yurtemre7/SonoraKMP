@@ -81,6 +81,8 @@ val extractHostSqliteNatives by tasks.registering(Sync::class) {
 
 tasks.withType<Test>().configureEach {
     dependsOn(extractHostSqliteNatives)
+    // The reason of a failure, not only its line: the release and main builds keep no test report.
+    testLogging.exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
     systemProperty(
         "java.library.path",
         hostSqliteDir.get().asFile.resolve("natives/$hostSqlitePlatform").absolutePath,
