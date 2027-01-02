@@ -327,7 +327,7 @@ page's name below, in one card.
 - **Music collection**: Library (folder and sync card; exclusions; CUE sheets and M3U. The M3U switch `m3u_relative_paths`
   is KMP-only, on by default and not in backups: paths are written relative to the music folder and stay absolute for
   songs outside it); Titles, artists and genres (title formatting with its preview, artist delimiters, never-split names,
-  local artist images, genre splitting); Lyrics (fetch missing, restore hidden); Song analysis (progress, pause, try failed
+  local artist images, genre splitting); Lyrics (fetch missing, restore hidden); Song analysis (progress with speed and time left, pause, try failed
   songs again, start over, the automatic switch); Cleanup and files (Collector's ledger,
   duplicates, album lookup, suggested cue points; unfinished repairs, All files access, diagnostics, Recently deleted);
   Statistics.

@@ -17,6 +17,15 @@
     <string name="analysis_count_done">%2$d şarkıdan %1$d tanesi analiz edildi</string>
     <string name="analysis_count_waiting">%1$d bekliyor</string>
     <string name="analysis_count_failed">%1$d başarısız</string>
+    <string name="analysis_speed_unknown">Hız ölçülüyor</string>
+    <string name="analysis_speed">dakikada %1$s şarkı</string>
+    <string name="analysis_left_under_minute">bir dakikadan az kaldı</string>
+    <string name="analysis_left_minutes">yaklaşık %1$d dk kaldı</string>
+    <string name="analysis_left_hours">yaklaşık %1$d sa %2$d dk kaldı</string>
+    <plurals name="analysis_state_running_songs">
+        <item quantity="one">%1$d şarkı analiz ediliyor</item>
+        <item quantity="other">Aynı anda %1$d şarkı analiz ediliyor</item>
+    </plurals>
     <string name="analysis_pause_title">Duraklat</string>
     <string name="analysis_pause_subtitle">Biten şarkılar korunur.</string>
     <string name="analysis_retry_title">Başarısız şarkıları yeniden dene</string>

@@ -1,5 +1,6 @@
 package de.yurtemre.sonora.ui.screens.settings.library
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -21,13 +22,16 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.yurtemre.sonora.R
 import de.yurtemre.sonora.loudness.LibraryAnalysis
 import de.yurtemre.sonora.loudness.LibraryAnalysis.Run
+import de.yurtemre.sonora.shared.audio.loudness.ScanPace
 import de.yurtemre.sonora.shared.db.ScanCounts
 import de.yurtemre.sonora.shared.model.AppSettings
 import de.yurtemre.sonora.shared.model.SongMoment
@@ -43,6 +47,8 @@ import de.yurtemre.sonora.ui.theme.tabular
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
+import kotlin.math.ceil
+import kotlin.math.roundToInt
 
 /** What each kind of moment on Now playing means, in the order of a song. */
 private val MomentsExplained = listOf(
@@ -65,6 +71,7 @@ fun SettingsAnalysisRoute(onBack: () -> Unit) {
     val runFlow = remember(analysis) { analysis.run }
     val run by runFlow.collectAsStateWithLifecycle(Run.None)
     val current by analysis.current.collectAsStateWithLifecycle()
+    val speed by analysis.speed.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var confirmStartOver by rememberSaveable { mutableStateOf(false) }
     val counts = loaded ?: ScanCounts(0, 0, 0)
@@ -73,7 +80,7 @@ fun SettingsAnalysisRoute(onBack: () -> Unit) {
 
     SettingsScaffold(stringResource(R.string.settings_section_analysis), onBack) {
         settingsGroup("analysis_progress") {
-            if (loaded != null) row("analysis_progress") { AnalysisProgress(counts, run, current, settings.scanLoudness) }
+            if (loaded != null) row("analysis_progress") { AnalysisProgress(counts, run, current, speed, settings.scanLoudness) }
             row("scan_loudness_now") {
                 if (run == Run.Running || run == Run.Starting) {
                     SettingsRow(
@@ -129,22 +136,25 @@ fun SettingsAnalysisRoute(onBack: () -> Unit) {
     }
 }
 
-/** What the analysis does right now, and why it does not go on; [current] is the title it works on. */
+/** What the analysis does right now, and why it does not go on; [current] are the titles it works on. */
 @Composable
-internal fun AnalysisProgress(counts: ScanCounts, run: Run, current: String?, automatic: Boolean) {
+internal fun AnalysisProgress(counts: ScanCounts, run: Run, current: List<String>, speed: ScanPace.Speed?, automatic: Boolean) {
     val (title, text) = when {
-        run == Run.Running -> stringResource(R.string.analysis_state_running) to current
+        run == Run.Running -> runningTitle(current.size) to speedText(speed, counts.waitingMs)
         run == Run.Starting -> stringResource(R.string.analysis_state_starting) to stringResource(R.string.analysis_state_starting_text)
         counts.total == 0 -> stringResource(R.string.analysis_state_empty) to null
         counts.waiting == 0 -> stringResource(R.string.analysis_state_done) to null
         automatic -> stringResource(R.string.analysis_state_charger) to stringResource(R.string.analysis_state_charger_text)
         else -> stringResource(R.string.analysis_state_paused) to stringResource(R.string.analysis_state_paused_text)
     }
+    val share by animateFloatAsState(
+        if (counts.total == 0) 0f else (counts.total - counts.waiting).toFloat() / counts.total, label = "analysisShare",
+    )
     Column(Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
         SettingsRow(title, icon = Icons.Rounded.GraphicEq, subtitle = text)
         if (counts.total == 0) return@Column
         LinearProgressIndicator(
-            progress = { (counts.total - counts.waiting).toFloat() / counts.total },
+            progress = { share },
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
         )
         Text(
@@ -157,5 +167,37 @@ internal fun AnalysisProgress(counts: ScanCounts, run: Run, current: String?, au
             style = MaterialTheme.typography.bodyMedium.tabular(),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        // Always two lines: titles come and go every few seconds, and the rows below must stay where they are.
+        if (run == Run.Running) Text(
+            current.joinToString(" · "),
+            Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun runningTitle(songs: Int): String =
+    if (songs == 0) stringResource(R.string.analysis_state_running) else pluralStringResource(R.plurals.analysis_state_running_songs, songs, songs)
+
+/** "24 songs per minute · about 12 min left". */
+@Composable
+private fun speedText(speed: ScanPace.Speed?, waitingMs: Long): String {
+    if (speed == null) return stringResource(R.string.analysis_speed_unknown)
+    val perMinute = if (speed.songsPerMinute >= 10) speed.songsPerMinute.roundToInt().toString()
+    else String.format(LocalConfiguration.current.locales[0], "%.1f", speed.songsPerMinute)
+    return listOfNotNull(stringResource(R.string.analysis_speed, perMinute), speed.msFor(waitingMs)?.let { leftText(it) }).joinToString(" · ")
+}
+
+@Composable
+private fun leftText(ms: Long): String {
+    val minutes = ceil(ms / 60_000.0).toInt()
+    return when {
+        minutes <= 1 -> stringResource(R.string.analysis_left_under_minute)
+        minutes < 60 -> stringResource(R.string.analysis_left_minutes, minutes)
+        // The minutes are a guess by then: in steps of ten.
+        else -> (minutes / 10 * 10).let { stringResource(R.string.analysis_left_hours, it / 60, it % 60) }
     }
 }

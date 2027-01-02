@@ -73,7 +73,23 @@ internal class AndroidPcmStream(path: String) : PcmStream {
             it.isTransient || it.isRecoverable || it.errorCode == MediaCodec.CodecException.ERROR_INSUFFICIENT_RESOURCE ||
                 it.errorCode == MediaCodec.CodecException.ERROR_RECLAIMED
         }
-        ?.let { PcmUnavailableException("no decoder right now", it) }
+        ?.let { PcmUnavailableException("no decoder right now", it, noDecoder = true) }
+
+    /** Hands the codec all it takes, so that it goes on decoding while the last chunk is being listened to. */
+    private fun feed(c: MediaCodec) {
+        while (!inputDone) {
+            val i = c.dequeueInputBuffer(0)
+            if (i < 0) return
+            val n = extractor.readSampleData(c.getInputBuffer(i)!!, 0)
+            if (n < 0) {
+                c.queueInputBuffer(i, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                inputDone = true
+            } else {
+                c.queueInputBuffer(i, 0, n, extractor.sampleTime, 0)
+                extractor.advance()
+            }
+        }
+    }
 
     /** Feeds the codec until it yields PCM; null once the stream ended. */
     private fun pump(): PcmChunk? {
@@ -81,20 +97,7 @@ internal class AndroidPcmStream(path: String) : PcmStream {
         var idle = 0 // consecutive rounds without progress; a codec that never answers must not hang the worker
         while (!outputDone) {
             if (++idle > MAX_IDLE_ROUNDS) error("decoder stalled")
-            if (!inputDone) {
-                val i = c.dequeueInputBuffer(TIMEOUT_US)
-                if (i >= 0) {
-                    val buf = c.getInputBuffer(i)!!
-                    val n = extractor.readSampleData(buf, 0)
-                    if (n < 0) {
-                        c.queueInputBuffer(i, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
-                        inputDone = true
-                    } else {
-                        c.queueInputBuffer(i, 0, n, extractor.sampleTime, 0)
-                        extractor.advance()
-                    }
-                }
-            }
+            feed(c)
             val o = c.dequeueOutputBuffer(info, TIMEOUT_US)
             when {
                 o == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> { applyFormat(c.outputFormat); idle = 0 }

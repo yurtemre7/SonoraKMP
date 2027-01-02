@@ -118,14 +118,15 @@ class R128StorageTest {
             store.writeShape(song(2), SongShape.Unreadable)
             store.writeShape(song(3), SongShape.Unreadable)
             // 4 waits for its tags to be read.
-            assertEquals(ScanCounts(total = 4, waiting = 1, failed = 2), dao.observeScanCounts().first())
+            assertEquals(ScanCounts(total = 4, waiting = 1, failed = 2), dao.observeScanCounts().first().copy(waitingMs = 0))
 
             dao.retryFailedScans()
-            assertEquals(ScanCounts(4, waiting = 3, failed = 0), dao.observeScanCounts().first())
+            assertEquals(ScanCounts(4, waiting = 3, failed = 0), dao.observeScanCounts().first().copy(waitingMs = 0))
             assertEquals(listOf(2L, 3L), store.pending(10).map { it.id })
+            assertEquals(3 * done.durationMs, dao.observeScanCounts().first().waitingMs)
 
             repeat(2) { dao.restartScan() }
-            assertEquals(ScanCounts(4, waiting = 4, failed = 0), dao.observeScanCounts().first())
+            assertEquals(ScanCounts(4, waiting = 4, failed = 0), dao.observeScanCounts().first().copy(waitingMs = 0))
             val waiting = dao.getById(1)!!
             assertEquals(listOf<Any?>(1, -9.0, 0.5), listOf(waiting.r128State, waiting.r128TrackLufs, waiting.energy))
             assertEquals(readable.moments, SongShapeRepositoryImpl(db, flowOf(PodcastRule())).shape(song(1)).first()!!.moments)

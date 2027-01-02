@@ -1,15 +1,24 @@
 package de.yurtemre.sonora.loudness
 
 import android.content.Context
+import android.os.SystemClock
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import de.yurtemre.sonora.shared.audio.loudness.ScanPace
 import de.yurtemre.sonora.shared.db.ScanCounts
 import de.yurtemre.sonora.shared.db.SongDao
+import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.shared.settings.SettingsRepository
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.transformLatest
 
 /** The analysis of the whole library, as Settings › Song analysis shows and steers it (D-171). */
 class LibraryAnalysis(private val context: Context, private val songs: SongDao, private val settings: SettingsRepository) {
@@ -25,15 +34,59 @@ class LibraryAnalysis(private val context: Context, private val songs: SongDao, 
 
     val counts: Flow<ScanCounts> = songs.observeScanCounts()
 
-    val run: Flow<Run> get() = WorkManager.getInstance(context).getWorkInfosForUniqueWorkFlow(R128Scheduling.UNIQUE).map { runOf(it) }
+    /** A long analysis is a chain of jobs; between two of them it still counts as running, for [HANDOVER_MS]. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val run: Flow<Run> get() = WorkManager.getInstance(context).getWorkInfosForUniqueWorkFlow(R128Scheduling.UNIQUE)
+        .map { runOf(it) }.distinctUntilChanged()
+        .transformLatest {
+            if (it != Run.Running && isHandover()) {
+                emit(Run.Running)
+                delay(HANDOVER_MS)
+            }
+            emit(it)
+        }.distinctUntilChanged()
 
-    /** Title of the song that is being analysed. */
-    val current = MutableStateFlow<String?>(null)
+    private val _current = MutableStateFlow<List<String>>(emptyList())
+    /** Titles of the songs that are being analysed. */
+    val current: StateFlow<List<String>> = _current.asStateFlow()
+
+    private val _speed = MutableStateFlow<ScanPace.Speed?>(null)
+    /** How fast it goes, null until that is known. */
+    val speed: StateFlow<ScanPace.Speed?> = _speed.asStateFlow()
+
+    private val pace = ScanPace()
+    /** A job has ended, and the next one of the same analysis should start before this time. */
+    @Volatile private var nextJobByMs = 0L
+
+    private fun isHandover() = SystemClock.elapsedRealtime() < nextJobByMs
+
+    internal fun begin() {
+        if (!isHandover()) {
+            pace.reset()
+            _speed.value = null
+        }
+        nextJobByMs = 0L
+        pace.start(SystemClock.elapsedRealtime())
+    }
+
+    internal fun active(songs: List<Song>) { if (songs.isNotEmpty()) _current.value = songs.map { it.title } }
+
+    internal fun finished(song: Song) { _speed.value = pace.finished(SystemClock.elapsedRealtime(), song.durationMs) }
+
+    /** [continues]: what is shown stays until the next job takes over. */
+    internal fun end(continues: Boolean) {
+        nextJobByMs = if (continues) SystemClock.elapsedRealtime() + HANDOVER_MS else 0L
+        pace.stop(SystemClock.elapsedRealtime())
+        if (!continues) _current.value = emptyList()
+    }
 
     /** Analyses what waits, now and also on battery. */
     fun start() { R128Scheduling.scanNow(context) }
 
-    suspend fun pause() = R128Scheduling.pause(context, goOnLater = settings.settings.first().scanLoudness)
+    suspend fun pause() {
+        nextJobByMs = 0L
+        R128Scheduling.pause(context, goOnLater = settings.settings.first().scanLoudness)
+    }
 
     suspend fun retryFailed() {
         songs.retryFailedScans()
@@ -53,5 +106,9 @@ class LibraryAnalysis(private val context: Context, private val songs: SongDao, 
             open.any { R128Scheduling.KEY_MANUAL in it.tags } -> Run.Starting
             else -> Run.WaitsForCharger
         }
+    }
+
+    private companion object {
+        const val HANDOVER_MS = 5_000L
     }
 }

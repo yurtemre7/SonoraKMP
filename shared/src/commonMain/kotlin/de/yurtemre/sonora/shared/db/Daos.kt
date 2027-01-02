@@ -76,7 +76,8 @@ interface SongDao {
     /** How far the analysis is. Songs whose tags were not read yet count as waiting: they are next after the sync. */
     @Query(
         "SELECT COUNT(*) AS total, COALESCE(SUM(rg_scanned = 0 OR $SCAN_PENDING), 0) AS waiting, " +
-            "COALESCE(SUM(NOT (rg_scanned = 0 OR $SCAN_PENDING) AND $SCAN_FAILED), 0) AS failed FROM songs",
+            "COALESCE(SUM(NOT (rg_scanned = 0 OR $SCAN_PENDING) AND $SCAN_FAILED), 0) AS failed, " +
+            "COALESCE(SUM(CASE WHEN rg_scanned = 0 OR $SCAN_PENDING THEN duration_ms ELSE 0 END), 0) AS waitingMs FROM songs",
     )
     fun observeScanCounts(): Flow<ScanCounts>
 
@@ -548,8 +549,11 @@ internal const val SCAN_PENDING = "(rg_scanned = 1 AND (analysis_state = 0 OR " 
 internal const val SCAN_FAILED = "(analysis_state = 2 OR (r128_state = 2 AND rg_track_gain IS NULL AND rg_album_gain IS NULL) OR " +
     "EXISTS (SELECT 1 FROM song_shapes WHERE song_shapes.file_path = songs.file_path AND song_shapes.bands IS NULL))"
 
-/** How many songs the library has, how many wait for the analysis, and how many could not be analysed. */
-data class ScanCounts(val total: Int, val waiting: Int, val failed: Int) {
+/**
+ * How many songs the library has, how many wait for the analysis, and how many could not be analysed. [waitingMs]: how
+ * long the waiting ones play together.
+ */
+data class ScanCounts(val total: Int, val waiting: Int, val failed: Int, val waitingMs: Long = 0) {
     val done: Int get() = total - waiting - failed
 }
 
