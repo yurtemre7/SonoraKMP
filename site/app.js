@@ -1,14 +1,6 @@
-/* SonoraKMP landing page: language, theme and latest-release download link. No dependencies. */
+/* SonoraKMP landing page: language and theme. No dependencies. */
 (function () {
   'use strict';
-
-  var REPO = 'yurtemre7/SonoraKMP';
-  var API = 'https://api.github.com/repos/' + REPO + '/releases?per_page=20';
-  var FALLBACK = 'https://github.com/' + REPO + '/releases';
-  var MAIN_BUILD_PAGE = 'https://github.com/' + REPO + '/releases/tag/main-build';
-  var APK_RE = /^sonora-.*\.apk$/i;
-  var CACHE_KEY = 'sonora-release-v3';
-  var CACHE_TTL = 10 * 60 * 1000;
 
   var I18N = {
     en: {
@@ -25,7 +17,7 @@
       heroLede: "SonoraKMP is a music player for Android that plays the files on your phone. No account, no analytics, no uploads.",
       download: "Download for Android",
       github: "Source on GitHub",
-      releaseFallback: "Free and open source under the MIT License.",
+      licenseLine: "Free and open source under the MIT License.",
       featTitle: "What it does",
       gLib: "Library",
       gPlay: "Playback",
@@ -92,26 +84,15 @@
       capCards: "Cards",
       capShelf: "Shelf",
       dlTitle: "Download",
-      dlBody: "Download the APK from GitHub and open it on your phone. Android may ask you once to allow installs from your browser. After that, SonoraKMP updates itself from inside the app.",
-      downloadApk: "Download APK",
+      dlBody: "The button opens the newest release on GitHub. Download the file ending in .apk there and open it on your phone. Android may ask you once to allow installs from your browser. After that, SonoraKMP updates itself from inside the app.",
+      downloadApk: "Download the latest version",
       allReleases: "All releases",
       dlReq: "Needs Android 7.0 or newer.",
       footLicense: "SonoraKMP is free and open-source software, released under the <a href=\"https://github.com/yurtemre7/SonoraKMP/blob/main/LICENSE\">MIT License</a>.",
       footSource: "Source code",
       footReleases: "Releases",
       footIssues: "Report an issue",
-      footPrivacy: "This site uses no cookies and no tracking. It only asks GitHub for the latest release.",
-      relVersion: "Version {v}",
-      relSize: "{size}",
-      relDate: "released {date}",
-      relJoin: ", ",
-      relEnd: ".",
-      relDetail: "{file}, {size}.",
-      relSha: "SHA-256 checksum",
-      relError: "Couldn’t reach GitHub just now. The button opens the releases page.",
-      mainBuild: "Main builds",
-      relMainBuild: "No stable release yet. Main builds of the latest code are available.",
-      relNone: "No release yet. Follow the releases page for the first build."
+      footPrivacy: "This site uses no cookies and no tracking, and asks no other server for anything."
     },
     ja: {
       title: "SonoraKMP：手元の音楽を、そのまま聴く",
@@ -127,7 +108,7 @@
       heroLede: "SonoraKMP は、スマートフォンの中の音楽ファイルを再生する Android 向けプレーヤーです。アカウント登録も、利用データの収集も、アップロードもありません。",
       download: "Android 版をダウンロード",
       github: "GitHub でソースを見る",
-      releaseFallback: "MIT ライセンスの無料オープンソースです。",
+      licenseLine: "MIT ライセンスの無料オープンソースです。",
       featTitle: "できること",
       gLib: "ライブラリ",
       gPlay: "再生",
@@ -194,26 +175,15 @@
       capCards: "カード",
       capShelf: "棚",
       dlTitle: "ダウンロード",
-      dlBody: "GitHub から APK をダウンロードして、スマートフォンで開いてください。初回のみ、ブラウザからのインストールを許可するよう求められることがあります。以降のアップデートはアプリ内で行えます。",
-      downloadApk: "APK をダウンロード",
+      dlBody: "ボタンから GitHub の最新リリースを開けます。末尾が .apk のファイルをダウンロードして、スマートフォンで開いてください。初回のみ、ブラウザからのインストールを許可するよう求められることがあります。以降のアップデートはアプリ内で行えます。",
+      downloadApk: "最新版をダウンロード",
       allReleases: "すべてのリリース",
       dlReq: "Android 7.0 以降に対応しています。",
       footLicense: "SonoraKMP は <a href=\"https://github.com/yurtemre7/SonoraKMP/blob/main/LICENSE\">MIT ライセンス</a>で公開されている、無料のオープンソースソフトウェアです。",
       footSource: "ソースコード",
       footReleases: "リリース一覧",
       footIssues: "不具合を報告",
-      footPrivacy: "このサイトは Cookie もトラッキングも使用していません。通信するのは、GitHub から最新リリースの情報を取得するときだけです。",
-      relVersion: "バージョン {v}",
-      relSize: "{size}",
-      relDate: "{date} 公開",
-      relJoin: "、",
-      relEnd: "",
-      relDetail: "{file}（{size}）",
-      relSha: "SHA-256 チェックサム",
-      relError: "GitHub に接続できませんでした。ボタンからはリリース一覧を開けます。",
-      mainBuild: "Main ビルド",
-      relMainBuild: "安定版はまだありません。最新コードの Main ビルドを利用できます。",
-      relNone: "まだリリースはありません。最初のビルドはリリース一覧で公開されます。"
+      footPrivacy: "このサイトは Cookie もトラッキングも使用せず、ほかのサーバーとの通信も行いません。"
     },
     tr: {
       title: "SonoraKMP: sahip olduğun müziği çal",
@@ -229,7 +199,7 @@
       heroLede: "SonoraKMP, telefonundaki müzik dosyalarını çalan bir Android müzik çalardır. Hesap yok, analiz yok, yükleme yok.",
       download: "Android için indir",
       github: "GitHub kaynak kodu",
-      releaseFallback: "MIT Lisansı altında ücretsiz ve açık kaynaklıdır.",
+      licenseLine: "MIT Lisansı altında ücretsiz ve açık kaynaklıdır.",
       featTitle: "Neler yapar",
       gLib: "Kitaplık",
       gPlay: "Oynatma",
@@ -296,52 +266,36 @@
       capCards: "Kartlar",
       capShelf: "Raf",
       dlTitle: "İndir",
-      dlBody: "GitHub’dan APK’yı indir ve telefonunda aç. Android bir kez tarayıcıdan kuruluma izin vermeni isteyebilir. Sonrasında SonoraKMP kendini uygulama içinden günceller.",
-      downloadApk: "APK indir",
+      dlBody: "Düğme GitHub’daki en yeni sürümü açar. Oradan .apk ile biten dosyayı indir ve telefonunda aç. Android bir kez tarayıcıdan kuruluma izin vermeni isteyebilir. Sonrasında SonoraKMP kendini uygulama içinden günceller.",
+      downloadApk: "En son sürümü indir",
       allReleases: "Tüm sürümler",
       dlReq: "Android 7.0 veya üzeri gerekir.",
       footLicense: "SonoraKMP, <a href=\"https://github.com/yurtemre7/SonoraKMP/blob/main/LICENSE\">MIT Lisansı</a> ile yayınlanan ücretsiz ve açık kaynaklı bir yazılımdır.",
       footSource: "Kaynak kodu",
       footReleases: "Sürümler",
       footIssues: "Sorun bildir",
-      footPrivacy: "Bu site çerez veya izleme kullanmaz. Yalnızca en son sürüm için GitHub’a sorar.",
-      relVersion: "Sürüm {v}",
-      relSize: "{size}",
-      relDate: "{date} tarihinde yayınlandı",
-      relJoin: ", ",
-      relEnd: ".",
-      relDetail: "{file}, {size}.",
-      relSha: "SHA-256 sağlama toplamı",
-      relError: "Şu anda GitHub’a ulaşılamadı. Düğme sürümler sayfasını açar.",
-      mainBuild: "Main derlemeleri",
-      relMainBuild: "Henüz kararlı sürüm yok. En son kodun Main derlemeleri mevcut.",
-      relNone: "Henüz sürüm yok. İlk derleme için sürümler sayfasını takip et."
+      footPrivacy: "Bu site çerez veya izleme kullanmaz, başka hiçbir sunucuya da istek göndermez."
     }
   };
 
   var root = document.documentElement;
   var lang = 'en';
-  var release = null;      // parsed release info, or null
-  var releaseFailed = false;
 
-  function store(kind, key, value) {
+  function store(key, value) {
     try {
-      var s = kind === 'session' ? window.sessionStorage : window.localStorage;
-      if (value === undefined) return s.getItem(key);
-      s.setItem(key, value);
+      if (value === undefined) return window.localStorage.getItem(key);
+      window.localStorage.setItem(key, value);
     } catch (e) { /* storage blocked: ignore */ }
     return null;
   }
 
-  function t(key, vars) {
-    var str = (I18N[lang] && I18N[lang][key]) || I18N.en[key] || '';
-    if (vars) str = str.replace(/\{(\w+)\}/g, function (_, k) { return vars[k] != null ? vars[k] : ''; });
-    return str;
+  function t(key) {
+    return (I18N[lang] && I18N[lang][key]) || I18N.en[key] || '';
   }
 
   /* ---------- Language ---------- */
   function detectLang() {
-    var saved = store('local', 'sonora-lang');
+    var saved = store('sonora-lang');
     if (saved === 'en' || saved === 'ja' || saved === 'tr') return saved;
     var langs = navigator.languages || [navigator.language || 'en'];
     for (var i = 0; i < langs.length; i++) {
@@ -375,7 +329,6 @@
     document.querySelectorAll('[data-lang]').forEach(function (btn) {
       btn.setAttribute('aria-pressed', String(btn.getAttribute('data-lang') === lang));
     });
-    renderRelease();
   }
 
   /* ---------- Theme ---------- */
@@ -398,138 +351,12 @@
     var system = darkQuery && darkQuery.matches ? 'dark' : 'light';
     if (next === system) {
       root.removeAttribute('data-theme');
-      store('local', 'sonora-theme', 'system');
+      store('sonora-theme', 'system');
     } else {
       root.setAttribute('data-theme', next);
-      store('local', 'sonora-theme', next);
+      store('sonora-theme', next);
     }
     syncThemeButton();
-  }
-
-  /* ---------- Latest release ---------- */
-  function formatSize(bytes) {
-    if (!bytes) return '';
-    var mb = bytes / (1024 * 1024);
-    return (mb >= 10 ? mb.toFixed(0) : mb.toFixed(1)) + ' MB';
-  }
-
-  function formatDate(iso) {
-    if (!iso) return '';
-    try {
-      var locale = lang === 'ja' ? 'ja-JP' : (lang === 'tr' ? 'tr-TR' : 'en');
-      return new Intl.DateTimeFormat(locale, { year: 'numeric', month: 'short', day: 'numeric' })
-        .format(new Date(iso));
-    } catch (e) { return iso.slice(0, 10); }
-  }
-
-  function pickApk(assets) {
-    var apks = assets.filter(function (a) { return APK_RE.test(a.name); });
-    if (apks.length < 2) return apks[0] || null;
-    var abi = /(armeabi|arm64|x86)/i;
-    return apks.filter(function (a) { return /universal/i.test(a.name); })[0] ||
-      apks.filter(function (a) { return !abi.test(a.name); })[0] ||
-      apks.filter(function (a) { return /arm64-v8a/i.test(a.name); })[0] ||
-      apks[0];
-  }
-
-  function parseRelease(json) {
-    var assets = Array.isArray(json.assets) ? json.assets : [];
-    var apk = pickApk(assets);
-    var sha = null;
-    if (apk) {
-      sha = assets.filter(function (a) { return a.name === apk.name + '.sha256'; })[0] ||
-        assets.filter(function (a) { return /^sonora-.*\.sha256$/i.test(a.name); })[0] || null;
-    }
-    return {
-      version: String(json.tag_name || json.name || '').replace(/^v/i, ''),
-      date: json.published_at || '',
-      page: json.html_url || FALLBACK,
-      apk: apk ? { name: apk.name, url: apk.browser_download_url, size: apk.size } : null,
-      sha: sha ? { url: sha.browser_download_url } : null
-    };
-  }
-
-  function renderRelease() {
-    var meta = document.getElementById('release-meta');
-    var detail = document.getElementById('release-detail');
-    var buttons = [document.getElementById('download-btn'), document.getElementById('download-btn-2')];
-
-    if (!release) {
-      if (meta) meta.textContent = releaseFailed ? t('relError') : t('releaseFallback');
-      return;
-    }
-    if (release.none || release.mainBuild) {
-      // No stable release: point at the rolling main-build pre-release page (or all releases), never at a 404.
-      buttons.forEach(function (b) {
-        if (!b) return;
-        b.href = release.mainBuild ? MAIN_BUILD_PAGE : FALLBACK;
-        b.removeAttribute('download');
-        var label = b.querySelector('[data-i18n]');
-        if (label && release.mainBuild) label.textContent = t('mainBuild');
-      });
-      if (meta) meta.textContent = release.mainBuild ? t('relMainBuild') : t('relNone');
-      if (detail) detail.textContent = '';
-      return;
-    }
-    var href = release.apk ? release.apk.url : release.page;
-    buttons.forEach(function (b) {
-      if (!b) return;
-      b.href = href;
-      if (release.apk) b.setAttribute('download', release.apk.name); else b.removeAttribute('download');
-    });
-    var size = release.apk ? formatSize(release.apk.size) : '';
-    if (meta) {
-      var parts = [];
-      if (release.version) parts.push(t('relVersion', { v: release.version }));
-      if (size) parts.push(t('relSize', { size: size }));
-      if (release.date) parts.push(t('relDate', { date: formatDate(release.date) }));
-      meta.textContent = parts.length ? parts.join(t('relJoin')) + t('relEnd') : t('releaseFallback');
-    }
-    if (detail) {
-      detail.textContent = '';
-      if (release.apk) detail.appendChild(document.createTextNode(t('relDetail', { file: release.apk.name, size: size }) + ' '));
-      if (release.sha) {
-        var a = document.createElement('a');
-        a.href = release.sha.url;
-        a.textContent = t('relSha');
-        detail.appendChild(a);
-      }
-    }
-  }
-
-  function loadRelease() {
-    var cached = store('session', CACHE_KEY);
-    if (cached) {
-      try {
-        var c = JSON.parse(cached);
-        if (c && c.at && Date.now() - c.at < CACHE_TTL && c.release) {
-          release = c.release;
-          renderRelease();
-          return;
-        }
-      } catch (e) { /* bad cache: refetch */ }
-    }
-    if (!window.fetch) return;
-    fetch(API, { headers: { Accept: 'application/vnd.github+json' } })
-      .then(function (r) {
-        if (!r.ok) throw new Error('HTTP ' + r.status);
-        return r.json();
-      })
-      .then(function (list) {
-        if (!Array.isArray(list)) return;
-        var stable = list.filter(function (x) { return !x.draft && !x.prerelease; })[0];
-        var mainBuild = list.filter(function (x) { return x.tag_name === 'main-build'; })[0];
-        // No stable release yet: fall back to the rolling main-build pre-release, else all releases.
-        var json = stable || (mainBuild ? { mainBuild: true } : { none: true });
-        release = (json.none || json.mainBuild) ? json : parseRelease(json);
-        store('session', CACHE_KEY, JSON.stringify({ at: Date.now(), release: release }));
-        renderRelease();
-      })
-      .catch(function () {
-        // Rate limited or offline: keep the /releases fallback link.
-        releaseFailed = true;
-        renderRelease();
-      });
   }
 
   /* ---------- Init ---------- */
@@ -537,7 +364,7 @@
     document.querySelectorAll('[data-lang]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         var next = btn.getAttribute('data-lang');
-        store('local', 'sonora-lang', next);
+        store('sonora-lang', next);
         applyLang(next);
       });
     });
@@ -550,7 +377,6 @@
     }
     syncThemeButton();
     applyLang(detectLang());
-    loadRelease();
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
