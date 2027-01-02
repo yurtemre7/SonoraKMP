@@ -20,10 +20,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.AfterTest
@@ -71,7 +73,7 @@ class FileDetailsPassTest {
         db, scanner, settings,
         LibraryPlatform({ ByteArraySource(ByteArray(0)) }, { null }, readDetails = { path ->
             read += path
-            gate?.await()
+            withContext(NonCancellable) { gate?.await() } // reading a file can't be interrupted
             files[path]
         }),
         Clock { 5_000 }, scope, mediaIndex = index,
@@ -120,6 +122,17 @@ class FileDetailsPassTest {
         repo.sync()
         await { row(3).genre == "Rock" }
         assertEquals(listOf("/m/1.opus", "/m/2.opus", "/m/3.opus"), read.sorted())
+    }
+
+    @Test fun aSyncThatCutsThePassShortKeepsWhatWasRead() = runBlocking {
+        gate = CompletableDeferred()
+        repo.sync()
+        await { read.size == 2 }
+        repo.sync() // replaces the pass that is reading both files
+        gate!!.complete(Unit)
+        await { dao.getUnreadTags().isEmpty() }
+        assertEquals(listOf("/m/1.opus", "/m/2.opus"), read.sorted())
+        assertEquals("Jazz", row(1).genre)
     }
 
     @Test fun aChangedFileIsReadAgainAndTheFileWins() = runBlocking {
