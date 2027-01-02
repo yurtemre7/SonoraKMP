@@ -27,7 +27,7 @@ class AlarmNotifier(private val context: Context) {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_launcher_monochrome)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(alarm.label.ifBlank { localized.getString(R.string.alarm_notification_title) })
             .setContentText(AlarmFormat.time(context, alarm.hour, alarm.minute))
             .setCategory(NotificationCompat.CATEGORY_ALARM)

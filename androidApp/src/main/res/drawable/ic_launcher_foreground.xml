@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Headphones with a build-up and a drop between the ear cups. Also the themed icon. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="1"
+        android:scaleY="1"
+        android:translateX="18"
+        android:translateY="17.1">
+        <!-- Headband -->
+        <path
+            android:pathData="M20,42V38a16,16 0 0 1 32,0V42"
+            android:strokeWidth="4.4"
+            android:strokeColor="#FFFFFFFF" />
+        <!-- Left ear cup -->
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M21,39h2.6a3.2,3.2 0 0 1 3.2,3.2v8.6a3.2,3.2 0 0 1 -3.2,3.2h-2.6a3.2,3.2 0 0 1 -3.2,-3.2v-8.6a3.2,3.2 0 0 1 3.2,-3.2z" />
+        <!-- Right ear cup -->
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M48.4,39h2.6a3.2,3.2 0 0 1 3.2,3.2v8.6a3.2,3.2 0 0 1 -3.2,3.2h-2.6a3.2,3.2 0 0 1 -3.2,-3.2v-8.6a3.2,3.2 0 0 1 3.2,-3.2z" />
+        <!-- The build-up -->
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M32.2,42h0a2.3,2.3 0 0 1 2.3,2.3v4.4a2.3,2.3 0 0 1 -2.3,2.3h-0a2.3,2.3 0 0 1 -2.3,-2.3v-4.4a2.3,2.3 0 0 1 2.3,-2.3z" />
+        <!-- The drop -->
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M39.8,34h0a2.3,2.3 0 0 1 2.3,2.3v15.4a2.3,2.3 0 0 1 -2.3,2.3h-0a2.3,2.3 0 0 1 -2.3,-2.3v-15.4a2.3,2.3 0 0 1 2.3,-2.3z" />
+    </group>
+</vector>

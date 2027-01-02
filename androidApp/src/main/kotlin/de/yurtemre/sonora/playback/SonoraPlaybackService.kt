@@ -434,7 +434,7 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
                 .setChannelId(CHANNEL_ID)
                 .setChannelName(R.string.playback_channel_name)
                 .build()
-                .apply { setSmallIcon(R.drawable.ic_launcher_monochrome) },
+                .apply { setSmallIcon(R.drawable.ic_notification) },
         )
         updateButtons(false)
         recorder.start()
@@ -526,7 +526,7 @@ class SonoraPlaybackService : MediaLibraryService(), KoinComponent {
         )
         val state = WidgetStateStore.load(this)
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_launcher_monochrome)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(state.title ?: getString(R.string.app_name))
             .setContentText(state.artist)
             .setSilent(true)
