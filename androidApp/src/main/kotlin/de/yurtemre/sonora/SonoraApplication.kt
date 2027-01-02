@@ -114,14 +114,16 @@ class SonoraApplication : Application(), SingletonImageLoader.Factory, Configura
         // Wake-up alarm: arm the next one again at every start (cheap and idempotent), e.g. after "force stop".
         val alarmScheduler: AlarmScheduler by inject()
         CoroutineScope(SupervisorJob() + Dispatchers.Default).launch { runCatching { alarmScheduler.reschedule() } }
-        // Songs still to analyse (loudness of untagged ones, tempo / energy of all; after any library sync, or at start):
-        // queue the background scan, which waits for charging + idle. Switching the setting off cancels it. KEEP makes repeats harmless.
+        // Songs still to analyse, or without a ReplayGain tag and not measured yet (after any library sync, or at start):
+        // queue the background scan, which waits for charging + idle. Switching both settings off cancels it. KEEP makes repeats harmless.
         val songDao: SongDao by inject()
         CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
-            combine(settings.settings.map { it.scanLoudness }, songDao.observePendingScanCount().map { it > 0 }) { on, pending -> on && pending }
+            combine(settings.settings, songDao.observePendingAnalysis(), songDao.observePendingLoudness()) { on, songs, unmeasured ->
+                (on.scanLoudness && songs > 0) to (on.measureLoudness && unmeasured > 0)
+            }
                 .distinctUntilChanged()
-                .collect { wanted ->
-                    runCatching { if (wanted) R128Scheduling.schedule(this@SonoraApplication) else R128Scheduling.cancelAutomatic(this@SonoraApplication) }
+                .collect { (analyse, measure) ->
+                    runCatching { if (analyse || measure) R128Scheduling.schedule(this@SonoraApplication) else R128Scheduling.cancelAutomatic(this@SonoraApplication) }
                         .onFailure { android.util.Log.w("SonoraAnalysis", "Song analysis not scheduled", it) }
                 }
         }

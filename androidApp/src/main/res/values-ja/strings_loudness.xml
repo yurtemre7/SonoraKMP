@@ -1,10 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="settings_loudness_scan_title">充電中に曲を分析</string>
-    <string name="settings_loudness_scan_subtitle">充電中かつ待機中に、この端末上で1曲につき一度だけ実行します。ReplayGainタグのない曲のラウドネスを測定し、スマートプレイリストや似たエネルギーのキューのためにテンポ（BPM）とエネルギーを推定します。再生中の画面に表示するドロップ、ブレイク、波形も調べます。まだ調べていない曲は、再生中の画面で開くとバッテリー駆動中でも分析します。ファイルには何も書き込みません。</string>
+    <string name="settings_loudness_scan_subtitle">充電中かつ待機中に、この端末上で1曲につき一度だけ実行します。再生中の画面に表示するドロップ、ブレイク、波形を調べ、スマートプレイリストや似たエネルギーのキューのためにテンポ（BPM）とエネルギーを推定します。まだ調べていない曲は、再生中の画面で開くとバッテリー駆動中でも分析します。ファイルには何も書き込みません。ラウドネスの測定は「サウンド」で切り替えられます。</string>
     <string name="settings_loudness_now_title">今すぐ分析</string>
     <string name="settings_loudness_now_subtitle">充電していなくてもすぐに開始し、バッテリー残量が少ない間は一時停止します。曲が多いとバッテリーを多く消費します。</string>
     <string name="settings_loudness_now_none">分析を待っている曲はありません。</string>
+    <string name="settings_measure_loudness_title">充電中にラウドネスを測定</string>
+    <string name="settings_measure_loudness_subtitle">ReplayGainタグのない曲を、充電中かつ待機中にのみ、1曲につき一度だけ測定します。ファイルには何も書き込みません。</string>
+    <string name="settings_measure_loudness_none">待機中の曲はありません。</string>
+    <plurals name="settings_measure_loudness_waiting">
+        <item quantity="other">%1$d曲が待機中です。</item>
+    </plurals>
     <string name="analysis_state_running">曲を分析中</string>
     <string name="analysis_state_starting">開始しています</string>
     <string name="analysis_state_starting_text">バッテリー残量または空き容量が少ない間は待機します。</string>

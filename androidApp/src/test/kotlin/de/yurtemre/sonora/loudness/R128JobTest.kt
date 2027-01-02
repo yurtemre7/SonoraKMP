@@ -9,6 +9,10 @@ import androidx.work.testing.SynchronousExecutor
 import androidx.work.testing.WorkManagerTestInitHelper
 import de.yurtemre.sonora.shared.audio.loudness.LoudnessScanRunner
 import de.yurtemre.sonora.shared.audio.loudness.LoudnessStore
+import de.yurtemre.sonora.shared.audio.loudness.PcmDecoder
+import de.yurtemre.sonora.shared.db.DaoLoudnessStore
+import de.yurtemre.sonora.shared.db.SongEntity
+import de.yurtemre.sonora.shared.db.SonoraDatabase
 import de.yurtemre.sonora.shared.model.AnalysisInfo
 import de.yurtemre.sonora.shared.model.R128Info
 import de.yurtemre.sonora.shared.model.Song
@@ -131,6 +135,7 @@ class R128JobTest {
         library.pause()
         assertEquals(LibraryAnalysis.Run.WaitsForCharger, library.run.first())
         settings.setScanLoudness(false)
+        settings.setMeasureLoudness(false)
         library.start()
         R128Scheduling.cancelAutomatic(app)
         assertEquals("the switch is only about what runs by itself", LibraryAnalysis.Run.Starting, library.run.first())
@@ -143,5 +148,58 @@ class R128JobTest {
         R128Scheduling.scanNow(app)
         assertTrue(run().isEmpty())
         assertTrue(pending.isEmpty())
+    }
+
+    private val db get() = GlobalContext.get().get<SonoraDatabase>()
+    private val opened = mutableListOf<String>()
+
+    /** The real library: 1 needs everything, 2 was analysed and has no loudness yet. No file can be read, so each is tried once. */
+    private fun useTheDatabase() = runBlocking {
+        val decoder = PcmDecoder { synchronized(opened) { opened += it }; error("not audio") }
+        loadKoinModules(module { factory { LoudnessScanRunner(DaoLoudnessStore(db.songDao(), db.songShapeDao()), decoder) } })
+        fun row(id: Long) = SongEntity(id = id, title = "t", artist = "a", album = "b", durationMs = 1, filePath = "/m/$id.mp3", rgScanned = true)
+        db.songDao().upsertAll(listOf(row(1), row(2).copy(analysisState = AnalysisInfo.STATE_FAILED)))
+    }
+
+    private fun waitingForLoudness() = runBlocking { db.songDao().countPendingLoudness() }
+
+    @Test fun analyseNowLeavesTheLoudnessToAJobThatWaitsForChargerAndIdle() {
+        useTheDatabase()
+        R128Scheduling.scanNow(app)
+        val next = run().single()
+        assertEquals(listOf("/m/1.mp3"), opened)
+        assertEquals(2, waitingForLoudness())
+        assertTrue(next.constraints.requiresDeviceIdle() && next.constraints.requiresCharging())
+        assertTrue(run().isEmpty())
+        assertEquals(0, waitingForLoudness())
+    }
+
+    @Test fun theIdleJobMeasuresWhatItAnalysesInOneGoAndThenTheRest() {
+        useTheDatabase()
+        R128Scheduling.schedule(app)
+        assertEquals(1, run().size)
+        assertEquals(1, waitingForLoudness())
+        assertTrue(run().isEmpty())
+        assertEquals(listOf("/m/1.mp3", "/m/2.mp3"), opened)
+        assertEquals(0, waitingForLoudness())
+    }
+
+    @Test fun eachOfTheTwoSwitchesIsForItself() {
+        useTheDatabase()
+        val settings = GlobalContext.get().get<SettingsRepository>()
+        runBlocking { settings.setMeasureLoudness(false) }
+        R128Scheduling.schedule(app)
+        assertTrue(run().isEmpty())
+        assertEquals(listOf("/m/1.mp3"), opened)
+        assertEquals(2, waitingForLoudness())
+        runBlocking {
+            settings.setMeasureLoudness(true)
+            settings.setScanLoudness(false)
+            db.songDao().retryFailedScans()
+        }
+        R128Scheduling.schedule(app)
+        assertTrue(run().isEmpty())
+        assertEquals(0, waitingForLoudness())
+        assertEquals("the analysis is off", 2, runBlocking { db.songDao().countPendingAnalysis() })
     }
 }

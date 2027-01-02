@@ -12,7 +12,9 @@ import de.yurtemre.sonora.shared.model.SongShape
  * path, size and mtime; shapes go to `song_shapes` (see [SongDao.writeR128Result], [SongDao.writeAnalysisResult]).
  */
 class DaoLoudnessStore(private val dao: SongDao, private val shapes: SongShapeDao) : LoudnessStore {
-    override suspend fun pending(limit: Int): List<Song> = dao.getPendingScan(limit).map { it.toModel() }
+    override suspend fun pending(limit: Int): List<Song> = dao.getPendingAnalysis(limit).map { it.toModel() }
+
+    override suspend fun pendingLoudness(limit: Int): List<Song> = dao.getPendingLoudness(limit).map { it.toModel() }
 
     override suspend fun write(song: Song, loudness: R128Info?, analysis: AnalysisInfo?): Boolean =
         dao.writeScanResult(song.toEntity(), loudness, analysis)

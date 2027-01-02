@@ -6,6 +6,7 @@ All notable changes to SonoraKMP. Generated from Conventional Commits.
 
 ### Features
 
+- **library:** The song analysis is now only about moments, waveform, tempo and energy, so *Analyse now* gets through songs without a ReplayGain tag faster. Loudness for volume levelling is measured separately, only while the phone charges and sits idle, with its own switch: *Settings › Sound › Measure loudness while charging*. What was measured before stays
 - **ui:** The app icon has a mark of its own: two lines between the ear cups, a build-up and the drop. The icon in the status bar matches and is larger
 
 ### Fixes

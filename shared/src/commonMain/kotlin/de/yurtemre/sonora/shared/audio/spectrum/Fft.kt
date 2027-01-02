@@ -60,3 +60,35 @@ class Fft(val size: Int) {
         }
     }
 }
+
+/**
+ * Spectrum of [size] real samples, a power of two: half the work of an [Fft] of that size. The even samples become the real
+ * and the odd ones the imaginary part of a transform of half the size, and the two are taken apart again afterwards.
+ */
+class RealFft(val size: Int) {
+    private val bins = size / 2
+    private val half = Fft(bins)
+    private val zr = FloatArray(bins)
+    private val zi = FloatArray(bins)
+    private val cosTable = FloatArray(bins) { cos(2.0 * PI * it / size).toFloat() }
+    private val sinTable = FloatArray(bins) { -sin(2.0 * PI * it / size).toFloat() }
+
+    /** Writes bins 0 until [size] / 2 of [x] to [re] and [im]; [x] is left as it is. */
+    fun transform(x: FloatArray, re: FloatArray, im: FloatArray) {
+        require(x.size >= size && re.size >= bins && im.size >= bins)
+        for (i in 0 until bins) {
+            zr[i] = x[2 * i]
+            zi[i] = x[2 * i + 1]
+        }
+        half.transform(zr, zi)
+        for (k in 0 until bins) {
+            val m = (bins - k) and (bins - 1)
+            val evenRe = (zr[k] + zr[m]) * 0.5f
+            val evenIm = (zi[k] - zi[m]) * 0.5f
+            val oddRe = (zi[k] + zi[m]) * 0.5f
+            val oddIm = (zr[m] - zr[k]) * 0.5f
+            re[k] = evenRe + cosTable[k] * oddRe - sinTable[k] * oddIm
+            im[k] = evenIm + cosTable[k] * oddIm + sinTable[k] * oddRe
+        }
+    }
+}

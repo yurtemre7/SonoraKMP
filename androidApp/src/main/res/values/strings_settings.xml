@@ -151,7 +151,7 @@
     <string name="settings_remember_position_subtitle">Files at least this long go to Podcasts instead of your library and pick up where you left off. You can move any file by hand.</string>
     <string name="settings_remember_position_never">Never</string>
     <string name="settings_replay_gain">Volume levelling</string>
-    <string name="settings_replay_gain_subtitle">Plays songs at a similar loudness, from ReplayGain tags or this phone\'s own analysis (-18 LUFS)</string>
+    <string name="settings_replay_gain_subtitle">Plays songs at a similar loudness, from ReplayGain tags or what this phone measured (-18 LUFS)</string>
     <string name="settings_replay_gain_off">Off</string>
     <string name="settings_replay_gain_track">Track</string>
     <string name="settings_replay_gain_album">Album</string>

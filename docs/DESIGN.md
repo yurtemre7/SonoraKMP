@@ -322,7 +322,7 @@ page's name below, in one card.
   swipes, notification action).
 - **Listening**: Playback (between songs; queue; pick up where you left off, with remember position for long songs;
   background and other apps, with Keep playback alive: battery-optimisation status, the system exemption request and
-  per-maker steps); Sound (volume levelling, preamp, saved song effects, hi-res output); Equalizer (parametric EQ); Headphones and Bluetooth
+  per-maker steps); Sound (volume levelling, preamp, loudness while charging, saved song effects, hi-res output); Equalizer (parametric EQ); Headphones and Bluetooth
   (connecting, headset buttons, crossfeed, Bluetooth patch, output profiles); Sleep timer and alarm.
 - **Music collection**: Library (folder and sync card; exclusions; CUE sheets and M3U. The M3U switch `m3u_relative_paths`
   is KMP-only, on by default and not in backups: paths are written relative to the music folder and stay absolute for
