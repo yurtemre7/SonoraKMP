@@ -6,7 +6,7 @@ planning purposes (that file stays the status board for shipped work). Last revi
 
 ## Status as of 2027-01-02
 
-This covers `main` up to #317. The latest stable release is 1.33.0 (2027-01-02).
+This covers `main` up to #320. The latest stable release is 1.33.1 (2027-01-02).
 
 Everything marked **Done** below is merged to `main` and was built and tested in CI. **Only one
 feature has a recorded check on a real phone:** editing the tags of a single Opus song (#222), confirmed by the owner on
@@ -22,6 +22,8 @@ gone from those rows; read the rank as the order the items were built in.
 **Not built yet in the table:** QuickTime chapters and chapters as virtual songs (row 46), Jam delay calibration
 (row 49, deferred), bit-perfect output (row 55), USB DAC driver (row 56), AutoEQ profile download (row 60) and
 Wikipedia artist info (row 64).
+
+**Shipped in 1.33.1 (not confirmed on a phone):** the song analysis no longer measures loudness, which has its own switch and runs only while the phone charges and sits idle (#320, D-175), and a new sync keeps the file details already read (#319).
 
 **Shipped in 1.33.0 (not confirmed on a phone):** podcasts have their own section, and long files that are songs can go back to the library (#302, D-165); sound effects can be saved for single songs (#304, D-166); drops, other moments, intro, outro and a waveform on the seek bar (#306, #310, #312, #315, D-167, D-170, D-172, D-173); the song analysis has a settings page, runs without a charger and does several songs at once (#307, #311, #316, D-168, D-171, D-174); one set of dialog buttons, and sheets that become dialogs on wide screens (#303); Driving mode leads back to Now playing (#301, D-164); the Home buttons stay in place when search closes (#308).
 
