@@ -46,6 +46,9 @@ data class DropMarks(
     /**
      * [moments] with the end of the intro and the start of the outro: where the user put them, else as found. A found one
      * moves to the change it belongs to, which was placed more exactly, and stands for it, unless that is a drop.
+     *
+     * What leads straight into a drop is its build-up and no intro (D-173): a found intro that ends at a drop ends where
+     * the build-up starts instead, at the first place before it where the music gets fuller, and without one there is none.
      */
     fun withEnds(moments: List<SongMoment>, foundIntroEnd: Long?, foundOutroStart: Long?): List<SongMoment> {
         var all = moments
@@ -56,7 +59,10 @@ data class DropMarks(
             if (same != null && same.kind !in DROPS) all = all - same
             all = all + SongMoment(if (said != null || same == null) at else same.positionMs, kind)
         }
-        add(SongMoment.Kind.Intro, introEnd, foundIntroEnd, SongMoment.Kind.Rise)
+        val drop = foundIntroEnd?.let { at -> moments.firstOrNull { it.kind in DROPS && near(it.positionMs, at) } }
+        val intro = if (drop == null) foundIntroEnd
+        else moments.firstOrNull { it.kind == SongMoment.Kind.Rise && it.positionMs < drop.positionMs }?.positionMs
+        add(SongMoment.Kind.Intro, introEnd, intro, SongMoment.Kind.Rise)
         add(SongMoment.Kind.Outro, outroStart, foundOutroStart, SongMoment.Kind.Break)
         // At the same time the drop comes first: it is the one to name.
         return all.sortedWith(compareBy({ it.positionMs }, { it.kind !in DROPS }))
