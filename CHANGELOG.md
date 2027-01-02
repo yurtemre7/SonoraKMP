@@ -12,6 +12,7 @@ All notable changes to SonoraKMP. Generated from Conventional Commits.
 - **player:** Now playing marks the drops, breaks and new parts of a song on the seek bar and names the next one below it. Tap it for the list of all moments and play from any of them. The song you open is analysed right away; the rest of the library while the phone charges. Songs analysed before are heard once more for this
 - **library:** New page *Settings › Song analysis*: see how many songs are done, waiting or failed, pause and continue, try failed songs again, or start over. Your own drop marks stay
 - **library:** *Analyse now* and *Analyse again* in a song's menu analyse just that song
+- **library:** The song analysis is faster: it works on several songs at once, fewer while music plays or when the phone gets warm. *Settings › Song analysis* shows how many songs it does per minute and about how long the rest takes
 - **library:** *Settings › Song analysis › Analyse now* no longer waits for the charger. It runs on battery and pauses while the battery is low
 - **player:** Tell the app where the drop is: *Mark a drop* in the list of moments (also in Now playing's ⋮ menu), or tap a flag to correct one. When the app is not sure it shows *Drop?* and asks. Your marks are in backups and device sync
 - **player:** More songs get moments: smaller changes count in songs that are equally full all the way, the next song is analysed ahead of time, and songs that failed or were edited are tried again. When there are none, the seek bar says why

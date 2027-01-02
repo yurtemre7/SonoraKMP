@@ -5,14 +5,22 @@ import de.yurtemre.sonora.shared.model.AnalysisInfo
 import de.yurtemre.sonora.shared.model.R128Info
 import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.shared.model.SongShape
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.onTimeout
+import kotlinx.coroutines.selects.select
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.coroutines.coroutineContext
 
 /** One block of decoded audio: planar float channels in -1..1, of which the first [frames] samples are valid. */
 class PcmChunk(val channels: Array<FloatArray>, val frames: Int)
 
-/** The file cannot be read at the moment (its card is out, the phone has no decoder free): worth another try later. */
-class PcmUnavailableException(message: String, cause: Throwable? = null) : Exception(message, cause)
+/** The file cannot be read at the moment (its card is out, the phone has no decoder free): worth another try later. [noDecoder]: the phone has none left. */
+class PcmUnavailableException(message: String, cause: Throwable? = null, val noDecoder: Boolean = false) : Exception(message, cause)
 
 /** Decoded audio of one file; blocking, so call it from an IO dispatcher. [close] releases the codec. */
 interface PcmStream : AutoCloseable {
@@ -56,10 +64,10 @@ interface LoudnessStore {
 }
 
 /**
- * Computes EBU R128 loudness, tempo / energy and the shape (level over time, moments) for pending songs in ONE decode pass, one batch after the other.
+ * Computes EBU R128 loudness, tempo / energy and the shape (level over time, moments) for pending songs in ONE decode pass per song, several songs at once.
  * Per song only the parts that are missing run: loudness for untagged songs never measured, analysis for songs never
  * analysed; a song with both missing is decoded once. Every song is written the moment it is finished (checkpoint), so
- * stopping at any point loses at most the song in flight. Failed files are stored as state 2 and are not retried until
+ * stopping at any point loses at most the songs in flight. Failed files are stored as state 2 and are not retried until
  * the file changes; one that is only out of reach ([PcmUnavailableException]) stays pending. A song that does not fit
  * into what is left of the run waits for the next one; one too long for a whole run is judged by what was heard.
  */
@@ -71,42 +79,96 @@ class LoudnessScanRunner(
 ) {
     enum class Outcome { Done, Stopped, BudgetUsed }
 
+    private class Queued(val song: Song, val noShape: Boolean)
+
     /**
      * Runs until nothing is pending ([Outcome.Done]), [shouldStop] turns true ([Outcome.Stopped]) or [budgetMs]
      * has passed ([Outcome.BudgetUsed], so the caller can reschedule before the platform's job limit). The decode
-     * of the song in flight is abandoned on stop without writing anything.
+     * of a song in flight is abandoned on stop without writing anything.
+     *
+     * Up to [workers] songs are in flight at once, each on a thread of [workerContext] (D-174). A song that is done makes
+     * room for the next one at once. [workers] is asked each time, and every [RESIZE_MS]: with fewer than before, the songs in
+     * flight are finished and no new ones start. When the phone has no decoder left for one more, the run goes on with as
+     * many as it got. [onActive] gets the songs in flight, [onFinished] each one that was heard.
      */
+    @OptIn(ExperimentalCoroutinesApi::class) // onTimeout
     suspend fun run(
         shouldStop: () -> Boolean,
         budgetMs: Long = Long.MAX_VALUE,
-        onSong: (Song) -> Unit = {},
+        workers: () -> Int = { 1 },
+        workerContext: CoroutineContext = EmptyCoroutineContext,
+        onActive: (List<Song>) -> Unit = {},
+        onFinished: (Song) -> Unit = {},
         onProgress: (scanned: Int) -> Unit = {},
-    ): Outcome {
+    ): Outcome = coroutineScope {
         val start = nowMs()
+        val outOfTime = { nowMs() - start >= budgetMs }
+        val ended = Channel<Pair<Queued, Attempt>>(Channel.UNLIMITED)
+        val queue = ArrayDeque<Queued>()
+        val active = ArrayList<Queued>()
         val attempted = HashSet<Long>()
+        var decoders = Int.MAX_VALUE
+        var anyEnded = false
         var scanned = 0
+        var outcome: Outcome? = null
         while (true) {
-            if (shouldStop()) return Outcome.Stopped
-            // A row whose write was refused (file changed meanwhile) stays pending; skip it so the loop ends.
-            val batch = store.pending(batchSize + attempted.size).filter { it.id !in attempted }.take(batchSize)
-            if (batch.isEmpty()) return Outcome.Done
-            val noShape = store.withoutShape(batch)
-            for (song in batch) {
-                if (shouldStop()) return Outcome.Stopped
-                if (nowMs() - start >= budgetMs) return Outcome.BudgetUsed
-                val firstOfRun = attempted.isEmpty()
-                attempted += song.id
-                onSong(song)
-                when (val done = scanOne(song, song.id in noShape, shouldStop, outOfTime = { nowMs() - start >= budgetMs }, firstOfRun)) {
-                    Attempt.Stopped -> return Outcome.Stopped
-                    Attempt.OutOfTime -> return Outcome.BudgetUsed
-                    Attempt.NotNow -> Unit
-                    is Scanned -> {
-                        if (store.write(song, done.loudness, done.analysis)) done.shape?.let { store.writeShape(song, it) }
-                        onProgress(++scanned)
-                    }
+            while (outcome == null && active.size < workers().coerceIn(1, decoders)) {
+                if (shouldStop()) {
+                    outcome = Outcome.Stopped
+                    break
+                }
+                if (queue.isEmpty()) queue += nextBatch(attempted)
+                val next = queue.firstOrNull() ?: break
+                if (outOfTime()) {
+                    outcome = Outcome.BudgetUsed
+                    break
+                }
+                queue.removeFirst()
+                attempted += next.song.id
+                active += next
+                val firstOfRun = !anyEnded
+                launch(workerContext) {
+                    val done = scanOne(next.song, next.noShape, shouldStop, outOfTime, firstOfRun)
+                    if (done is Scanned && store.write(next.song, done.loudness, done.analysis)) done.shape?.let { store.writeShape(next.song, it) }
+                    ended.send(next to done)
                 }
             }
+            onActive(active.map { it.song })
+            if (active.isEmpty()) break
+            val (song, done) = select<Pair<Queued, Attempt>?> {
+                ended.onReceive { it }
+                onTimeout(RESIZE_MS) { null }
+            } ?: continue
+            active -= song
+            anyEnded = true
+            when (done) {
+                Attempt.Stopped -> outcome = Outcome.Stopped
+                Attempt.OutOfTime -> outcome = outcome ?: Outcome.BudgetUsed
+                is Attempt.NotNow -> if (done.noDecoder && active.isNotEmpty()) {
+                    decoders = active.size
+                    queue.addFirst(song)
+                }
+                is Scanned -> {
+                    onFinished(song.song)
+                    onProgress(++scanned)
+                }
+            }
+        }
+        outcome ?: Outcome.Done
+    }
+
+    /** The next songs that this run has not tried. Those it tried and could not store stay pending and are passed over. */
+    private suspend fun nextBatch(attempted: Set<Long>): List<Queued> {
+        var limit = batchSize
+        while (true) {
+            val page = store.pending(limit)
+            val batch = page.filter { it.id !in attempted }.take(batchSize)
+            if (batch.isEmpty() && page.size >= limit) {
+                limit *= 2
+                continue
+            }
+            val noShape = store.withoutShape(batch)
+            return batch.map { Queued(it, it.id in noShape) }
         }
     }
 
@@ -146,13 +208,13 @@ class LoudnessScanRunner(
         data object Stopped : Attempt
         data object OutOfTime : Attempt
         /** The file or a decoder is out of reach: nothing is stored, a later run tries again. */
-        data object NotNow : Attempt
+        class NotNow(val noDecoder: Boolean) : Attempt
     }
 
     /** What one decode pass produced; a null part was not needed. A failed decode is stored as state 2. */
     private class Scanned(val loudness: R128Info?, val analysis: AnalysisInfo?, val shape: SongShape? = null) : Attempt
 
-    /** [firstOfRun]: it had the whole time, so another run would get no further. */
+    /** [firstOfRun]: it had the whole time, alone or next to others, so another run would get no further. */
     private suspend fun scanOne(
         song: Song, noShape: Boolean, shouldStop: () -> Boolean, outOfTime: () -> Boolean, firstOfRun: Boolean,
         playing: Boolean = false, withLoudness: Boolean = !playing,
@@ -167,7 +229,7 @@ class LoudnessScanRunner(
             decoder.open(song.filePath)
         } catch (t: Throwable) {
             coroutineContext.ensureActive()
-            return if (t is PcmUnavailableException) Attempt.NotNow else failed(wantLoudness, wantAnalysis, wantShape, sig)
+            return if (t is PcmUnavailableException) Attempt.NotNow(t.noDecoder) else failed(wantLoudness, wantAnalysis, wantShape, sig)
         }
         try {
             // A rate or channel layout the DSP does not support fails that part only.
@@ -193,7 +255,7 @@ class LoudnessScanRunner(
                     stream.read()
                 } catch (t: Throwable) {
                     coroutineContext.ensureActive()
-                    return if (t is PcmUnavailableException) Attempt.NotNow else failed(wantLoudness, wantAnalysis, wantShape, sig)
+                    return if (t is PcmUnavailableException) Attempt.NotNow(t.noDecoder) else failed(wantLoudness, wantAnalysis, wantShape, sig)
                 }
                 if (chunk == null) break
                 meter?.process(chunk.channels, chunk.frames)
@@ -236,6 +298,9 @@ class LoudnessScanRunner(
     private companion object {
         /** Music at full scale all the time stays near 0 LUFS. */
         const val MAX_LUFS = 5.0
+
+        /** How often the number of songs in flight is looked at again while none of them ends. */
+        const val RESIZE_MS = 2_000L
     }
 
     private fun Song.needsLoudness(): Boolean =

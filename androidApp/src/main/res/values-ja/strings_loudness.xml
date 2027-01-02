@@ -17,6 +17,14 @@
     <string name="analysis_count_done">%2$d曲中%1$d曲を分析済み</string>
     <string name="analysis_count_waiting">待機中 %1$d</string>
     <string name="analysis_count_failed">失敗 %1$d</string>
+    <string name="analysis_speed_unknown">速度を測定中</string>
+    <string name="analysis_speed">1分あたり%1$s曲</string>
+    <string name="analysis_left_under_minute">残り1分未満</string>
+    <string name="analysis_left_minutes">残り約%1$d分</string>
+    <string name="analysis_left_hours">残り約%1$d時間%2$d分</string>
+    <plurals name="analysis_state_running_songs">
+        <item quantity="other">%1$d曲を同時に分析中</item>
+    </plurals>
     <string name="analysis_pause_title">一時停止</string>
     <string name="analysis_pause_subtitle">完了した曲はそのまま残ります。</string>
     <string name="analysis_retry_title">失敗した曲を再試行</string>

@@ -17,6 +17,15 @@
     <string name="analysis_count_done">%1$d of %2$d analysed</string>
     <string name="analysis_count_waiting">%1$d waiting</string>
     <string name="analysis_count_failed">%1$d failed</string>
+    <string name="analysis_speed_unknown">Working out the speed</string>
+    <string name="analysis_speed">%1$s songs per minute</string>
+    <string name="analysis_left_under_minute">less than a minute left</string>
+    <string name="analysis_left_minutes">about %1$d min left</string>
+    <string name="analysis_left_hours">about %1$d h %2$d min left</string>
+    <plurals name="analysis_state_running_songs">
+        <item quantity="one">Analysing %1$d song</item>
+        <item quantity="other">Analysing %1$d songs at once</item>
+    </plurals>
     <string name="analysis_pause_title">Pause</string>
     <string name="analysis_pause_subtitle">Songs that are done stay done.</string>
     <string name="analysis_retry_title">Try failed songs again</string>
