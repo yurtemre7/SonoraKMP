@@ -8,6 +8,10 @@ All notable changes to SonoraKMP. Generated from Conventional Commits.
 
 - **library:** The song analysis is now only about moments, waveform, tempo and energy, so *Analyse now* gets through songs without a ReplayGain tag faster. Loudness for volume levelling is measured separately, only while the phone charges and sits idle, with its own switch: *Settings › Sound › Measure loudness while charging*. What was measured before stays
 
+### Fixes
+
+- **library:** A sync that starts while SonoraKMP reads genres and bitrates no longer makes it read some files twice
+
 ## 1.33.0 - 2027-01-02
 
 ### Features
