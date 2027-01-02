@@ -558,29 +558,40 @@ class LibraryRepositoryImpl(
         try {
             val gate = Semaphore(2)
             for (batch in pending.chunked(TAG_BATCH)) {
-                val read = batch.map { s ->
-                    async {
-                        gate.withPermit {
-                            val details = runCatching { platform.readDetails(s.filePath) }
-                                .onFailure { if (it is CancellationException) throw it }.getOrNull()
-                            advance(Stage.Tags, pending.size)
-                            details?.let { s to it }
+                val read = arrayOfNulls<FileDetails>(batch.size)
+                try {
+                    coroutineScope {
+                        batch.forEachIndexed { i, s ->
+                            launch {
+                                gate.withPermit {
+                                    read[i] = runCatching { platform.readDetails(s.filePath) }
+                                        .onFailure { if (it is CancellationException) throw it }.getOrNull()
+                                    advance(Stage.Tags, pending.size)
+                                }
+                            }
                         }
                     }
-                }.awaitAll().filterNotNull()
-                if (read.isEmpty()) continue
-                db.useWriterConnection { c ->
-                    c.immediateTransaction {
-                        read.forEach { (s, d) ->
-                            songDao.writeFileDetails(
-                                s.id, s.filePath, s.fileSize, s.lastModifiedMs, genre = if (d.known) d.genre else s.genre,
-                                bitrate = d.bitrate ?: s.bitrate, sampleRate = d.sampleRate ?: s.sampleRate,
-                            )
-                        }
-                    }
+                } finally {
+                    // Also when a new sync cuts this pass short: the next one need not read these files again.
+                    withContext(NonCancellable) { storeDetails(batch, read) }
                 }
             }
         } finally { finish(Stage.Tags) }
+    }
+
+    private suspend fun storeDetails(songs: List<SongEntity>, details: Array<FileDetails?>) {
+        if (details.all { it == null }) return
+        db.useWriterConnection { c ->
+            c.immediateTransaction {
+                songs.forEachIndexed { i, s ->
+                    val d = details[i] ?: return@forEachIndexed
+                    songDao.writeFileDetails(
+                        s.id, s.filePath, s.fileSize, s.lastModifiedMs, genre = if (d.known) d.genre else s.genre,
+                        bitrate = d.bitrate ?: s.bitrate, sampleRate = d.sampleRate ?: s.sampleRate,
+                    )
+                }
+            }
+        }
     }
 
     /** LIB-22: background seed pass, 3 s after load, 100 ms between images, one batch write. */

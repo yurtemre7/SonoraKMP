@@ -2,6 +2,12 @@
 
 All notable changes to SonoraKMP. Generated from Conventional Commits.
 
+## Unreleased
+
+### Fixes
+
+- **library:** A sync that starts while SonoraKMP reads genres and bitrates no longer makes it read some files twice
+
 ## 1.33.0 - 2027-01-02
 
 ### Features
