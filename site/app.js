@@ -1,14 +1,6 @@
-/* SonoraKMP landing page: language, theme and latest-release download link. No dependencies. */
+/* SonoraKMP landing page: language and theme. No dependencies. */
 (function () {
   'use strict';
-
-  var REPO = 'yurtemre7/SonoraKMP';
-  var API = 'https://api.github.com/repos/' + REPO + '/releases?per_page=20';
-  var FALLBACK = 'https://github.com/' + REPO + '/releases';
-  var MAIN_BUILD_PAGE = 'https://github.com/' + REPO + '/releases/tag/main-build';
-  var APK_RE = /^sonora-.*\.apk$/i;
-  var CACHE_KEY = 'sonora-release-v3';
-  var CACHE_TTL = 10 * 60 * 1000;
 
   var I18N = {
     en: {
@@ -25,7 +17,7 @@
       heroLede: "SonoraKMP is a music player for Android that plays the files on your phone. No account, no analytics, no uploads.",
       download: "Download for Android",
       github: "Source on GitHub",
-      releaseFallback: "Free and open source under the MIT License.",
+      licenseLine: "Free and open source under the MIT License.",
       featTitle: "What it does",
       gLib: "Library",
       gPlay: "Playback",
@@ -40,6 +32,8 @@
       f10d: "Spot duplicates, track gaps, split albums and missing art. Compare duplicate copies with built-in A/B audio preview and choose which files to delete.",
       f18t: "Tag editor and online lookup",
       f18d: "Edit single or batch tags and embed local covers, or opt in to look up albums and cover art from MusicBrainz and Cover Art Archive.",
+      f22t: "Podcasts and audiobooks",
+      f22d: "Long files get a section of their own, away from your songs and shuffle, and pick up where you left off. Move any file there or back by hand.",
       f2t: "Background playback and controls",
       f2d: "Keeps playing with the screen off, with lock-screen controls, remappable headset multi-press actions, a quick settings tile and a wake-up alarm.",
       f17t: "Gapless, hi-res and many formats",
@@ -47,11 +41,15 @@
       f20t: "Smart shuffle",
       f20d: "Plays the songs you skip less and your favourites more often, keeps the same artist apart, and eases tempo and energy from song to song.",
       f5t: "ReplayGain, loudness and tempo analysis",
-      f5d: "Track or album levelling with a soft-knee limiter, plus on-device EBU R128 loudness, BPM and energy analysis while charging and idle.",
+      f5d: "Track or album levelling with a soft-knee limiter, plus on-device EBU R128 loudness, BPM and energy analysis. It runs by itself while charging and idle, or whenever you start it.",
+      f23t: "Drops, intros and a waveform",
+      f23d: "See where the intro ends, where the drops and breaks are and where the outro begins, right on the seek bar, and jump to any of them from a list. Found on your phone, and you can correct drops, intro and outro. The seek bar can show the song as a waveform too.",
       f6t: "Synced lyrics and batch fetch",
       f6d: "Reads .lrc, .txt and embedded ID3 SYLT lyrics with word-level highlight and lyric cards, plus opt-in single or batch lyrics fetching from LRCLIB that you can save next to your songs.",
       f4t: "Parametric EQ, crossfeed and output profiles",
       f4d: "10-band parametric EQ with AutoEQ import/export, loudness-preserving headphone crossfeed, per-output profiles, and speed and pitch moods.",
+      f24t: "Effects for single songs",
+      f24d: "Save speed, pitch and filters such as bass boost or lo-fi for one song, and it plays with them in every queue while the rest stays as it is.",
       f7t: "Sleep timer and cue points",
       f7d: "Stop after a timer, a track count or the end of the album with a gentle fade, remember position on long tracks and set per-song cue points.",
       f13t: "Wi-Fi Jam and visualizer",
@@ -92,26 +90,15 @@
       capCards: "Cards",
       capShelf: "Shelf",
       dlTitle: "Download",
-      dlBody: "Download the APK from GitHub and open it on your phone. Android may ask you once to allow installs from your browser. After that, SonoraKMP updates itself from inside the app.",
-      downloadApk: "Download APK",
+      dlBody: "The button opens the newest release on GitHub. Download the file ending in .apk there and open it on your phone. Android may ask you once to allow installs from your browser. After that, SonoraKMP updates itself from inside the app.",
+      downloadApk: "Download the latest version",
       allReleases: "All releases",
       dlReq: "Needs Android 7.0 or newer.",
       footLicense: "SonoraKMP is free and open-source software, released under the <a href=\"https://github.com/yurtemre7/SonoraKMP/blob/main/LICENSE\">MIT License</a>.",
       footSource: "Source code",
       footReleases: "Releases",
       footIssues: "Report an issue",
-      footPrivacy: "This site uses no cookies and no tracking. It only asks GitHub for the latest release.",
-      relVersion: "Version {v}",
-      relSize: "{size}",
-      relDate: "released {date}",
-      relJoin: ", ",
-      relEnd: ".",
-      relDetail: "{file}, {size}.",
-      relSha: "SHA-256 checksum",
-      relError: "Couldn’t reach GitHub just now. The button opens the releases page.",
-      mainBuild: "Main builds",
-      relMainBuild: "No stable release yet. Main builds of the latest code are available.",
-      relNone: "No release yet. Follow the releases page for the first build."
+      footPrivacy: "This site uses no cookies and no tracking, and asks no other server for anything."
     },
     ja: {
       title: "SonoraKMP：手元の音楽を、そのまま聴く",
@@ -127,7 +114,7 @@
       heroLede: "SonoraKMP は、スマートフォンの中の音楽ファイルを再生する Android 向けプレーヤーです。アカウント登録も、利用データの収集も、アップロードもありません。",
       download: "Android 版をダウンロード",
       github: "GitHub でソースを見る",
-      releaseFallback: "MIT ライセンスの無料オープンソースです。",
+      licenseLine: "MIT ライセンスの無料オープンソースです。",
       featTitle: "できること",
       gLib: "ライブラリ",
       gPlay: "再生",
@@ -142,6 +129,8 @@
       f10d: "重複曲やトラック欠番、分割アルバム、カバー欠落を一覧表示。重複候補はアプリ内で聴き比べて、削除するファイルを自分で選べます。",
       f18t: "タグ編集とオンライン検索",
       f18d: "単曲・一括のタグ編集とローカル画像の埋め込みに対応。希望すれば MusicBrainz や Cover Art Archive からアルバム情報とカバーも取得できます。",
+      f22t: "ポッドキャストとオーディオブック",
+      f22d: "長いファイルは専用のセクションにまとまり、曲やシャッフルには混ざらず、前回の続きから再生できます。どのファイルも手動で移動したり戻したりできます。",
       f2t: "バックグラウンド再生と操作",
       f2d: "画面を消しても再生を継続。ロック画面操作、ヘッドセット複数回押しの割り当て、クイック設定タイル、目覚ましアラームを備えています。",
       f17t: "ギャップレス・ハイレゾ・幅広い形式",
@@ -149,11 +138,15 @@
       f20t: "スマートシャッフル",
       f20d: "スキップの少ない曲やお気に入りを優先し、同じアーティストが続かないようにして、テンポとエネルギーをなめらかにつなぎます。",
       f5t: "ReplayGain・ラウドネス・テンポ解析",
-      f5d: "ソフトニーリミッター付きのトラック／アルバム音量揃えに加え、充電中のアイドル時に端末内で EBU R128 音量・BPM・エネルギーを解析します。",
+      f5d: "ソフトニーリミッター付きのトラック／アルバム音量揃えに加え、端末内で EBU R128 音量・BPM・エネルギーを解析します。充電中のアイドル時に自動で進み、好きなときに始めることもできます。",
+      f23t: "ドロップ・イントロ・波形表示",
+      f23d: "イントロの終わり、ドロップやブレイク、アウトロの始まりをシークバーに表示し、一覧から選んでそこから再生できます。検出は端末内で行い、ドロップ・イントロ・アウトロは自分で直せます。シークバーを波形にすることもできます。",
       f6t: "同期歌詞と一括取得",
       f6d: ".lrc / .txt や埋め込み ID3 SYLT の歌詞表示、単語単位のハイライト、歌詞カード共有に対応。希望すれば LRCLIB から単曲・一括で取得し、曲の隣に保存できます。",
       f4t: "パラメトリック EQ・クロスフィード・出力プロファイル",
       f4d: "AutoEQ の入出力に対応した 10 バンドパラメトリック EQ、音量を保つヘッドホン用クロスフィード、出力ごとのプロファイル、速度・ピッチ変更が使えます。",
+      f24t: "曲ごとのエフェクト",
+      f24d: "速度・ピッチや、低音ブースト、ローファイなどのフィルターを 1 曲だけに保存できます。その曲はどのキューでも保存したエフェクトで再生され、ほかの曲はそのままです。",
       f7t: "スリープタイマーとキューポイント",
       f7d: "時間・曲数・アルバム終了での停止とフェードアウト、長尺トラックの再生位置記憶、曲ごとのキューポイント設定に対応しています。",
       f13t: "Wi-Fi Jam・ビジュアライザー",
@@ -194,26 +187,15 @@
       capCards: "カード",
       capShelf: "棚",
       dlTitle: "ダウンロード",
-      dlBody: "GitHub から APK をダウンロードして、スマートフォンで開いてください。初回のみ、ブラウザからのインストールを許可するよう求められることがあります。以降のアップデートはアプリ内で行えます。",
-      downloadApk: "APK をダウンロード",
+      dlBody: "ボタンから GitHub の最新リリースを開けます。末尾が .apk のファイルをダウンロードして、スマートフォンで開いてください。初回のみ、ブラウザからのインストールを許可するよう求められることがあります。以降のアップデートはアプリ内で行えます。",
+      downloadApk: "最新版をダウンロード",
       allReleases: "すべてのリリース",
       dlReq: "Android 7.0 以降に対応しています。",
       footLicense: "SonoraKMP は <a href=\"https://github.com/yurtemre7/SonoraKMP/blob/main/LICENSE\">MIT ライセンス</a>で公開されている、無料のオープンソースソフトウェアです。",
       footSource: "ソースコード",
       footReleases: "リリース一覧",
       footIssues: "不具合を報告",
-      footPrivacy: "このサイトは Cookie もトラッキングも使用していません。通信するのは、GitHub から最新リリースの情報を取得するときだけです。",
-      relVersion: "バージョン {v}",
-      relSize: "{size}",
-      relDate: "{date} 公開",
-      relJoin: "、",
-      relEnd: "",
-      relDetail: "{file}（{size}）",
-      relSha: "SHA-256 チェックサム",
-      relError: "GitHub に接続できませんでした。ボタンからはリリース一覧を開けます。",
-      mainBuild: "Main ビルド",
-      relMainBuild: "安定版はまだありません。最新コードの Main ビルドを利用できます。",
-      relNone: "まだリリースはありません。最初のビルドはリリース一覧で公開されます。"
+      footPrivacy: "このサイトは Cookie もトラッキングも使用せず、ほかのサーバーとの通信も行いません。"
     },
     tr: {
       title: "SonoraKMP: sahip olduğun müziği çal",
@@ -229,7 +211,7 @@
       heroLede: "SonoraKMP, telefonundaki müzik dosyalarını çalan bir Android müzik çalardır. Hesap yok, analiz yok, yükleme yok.",
       download: "Android için indir",
       github: "GitHub kaynak kodu",
-      releaseFallback: "MIT Lisansı altında ücretsiz ve açık kaynaklıdır.",
+      licenseLine: "MIT Lisansı altında ücretsiz ve açık kaynaklıdır.",
       featTitle: "Neler yapar",
       gLib: "Kitaplık",
       gPlay: "Oynatma",
@@ -244,6 +226,8 @@
       f10d: "Yinelenen şarkıları, eksik parçaları, bölünmüş albümleri ve eksik kapakları gör. Kopyaları dahili A/B önizlemeyle dinleyip hangisinin silineceğini kendin seç.",
       f18t: "Etiket düzenleyici ve çevrimiçi arama",
       f18d: "Tekli veya toplu etiket düzenle, yerel kapak göm veya istersen MusicBrainz ve Cover Art Archive üzerinden albüm bilgisi ve kapak ara.",
+      f22t: "Podcast’ler ve sesli kitaplar",
+      f22d: "Uzun dosyalar şarkılarından ve karıştırmadan ayrı, kendi bölümünde durur ve kaldığın yerden devam eder. İstediğin dosyayı oraya kendin taşı veya geri al.",
       f2t: "Arka planda oynatma ve kontroller",
       f2d: "Ekran kapalıyken çalmaya devam eder; kilit ekranı kontrolleri, özelleştirilebilir kulaklık çoklu basma tuşları, hızlı ayar kutucuğu ve uyandırma alarmı sunar.",
       f17t: "Aralıksız, hi-res ve birçok format",
@@ -251,11 +235,15 @@
       f20t: "Akıllı karıştırma",
       f20d: "Az atladığın şarkıları ve favorilerini daha sık çalar, aynı sanatçıyı art arda getirmez, tempo ve enerjiyi şarkıdan şarkıya yumuşatır.",
       f5t: "ReplayGain, ses yüksekliği ve tempo analizi",
-      f5d: "Yumuşak sınırlayıcılı parça/albüm ses dengeleme ve şarjda boşta beklerken cihaz içi EBU R128 ses yüksekliği, BPM ve enerji analizi.",
+      f5d: "Yumuşak sınırlayıcılı parça/albüm ses dengeleme ve cihaz içi EBU R128 ses yüksekliği, BPM ve enerji analizi. Şarjda boştayken kendiliğinden, istersen hemen çalışır.",
+      f23t: "Drop’lar, introlar ve ses dalgası",
+      f23d: "İntronun bittiği, drop ve araların geldiği ve outronun başladığı yeri ilerleme çubuğunda gör, listeden istediğine atla. Hepsi telefonunda bulunur; drop, intro ve outroyu düzeltebilirsin. Çubuk şarkıyı ses dalgası olarak da gösterebilir.",
       f6t: "Eşzamanlı şarkı sözleri ve toplu indirme",
       f6d: ".lrc, .txt ve gömülü ID3 SYLT sözleri, kelime vurgusu ve söz kartı paylaşımı; istersen sözleri LRCLIB’den tekli veya toplu indirip şarkının yanına kaydet.",
       f4t: "Parametrik EQ, crossfeed ve çıkış profilleri",
       f4d: "AutoEQ içe/dışa aktarmalı 10 bant parametrik EQ, ses seviyesini koruyan kulaklık crossfeed’i, çıkışa özel profiller ve hız/perde modları.",
+      f24t: "Tek şarkıya özel efektler",
+      f24d: "Hız, perde ve bas artırma ya da lo-fi gibi filtreleri tek bir şarkı için kaydet; o şarkı her sırada bunlarla çalar, diğerleri olduğu gibi kalır.",
       f7t: "Uyku sayacı ve kesim noktaları",
       f7d: "Süre, şarkı sayısı veya albüm sonunda yumuşak kısılmayla durdur, uzun parçalarda kaldığın yeri hatırla ve şarkı içi kesim noktaları ekle.",
       f13t: "Wi-Fi Jam ve görselleştirici",
@@ -296,52 +284,36 @@
       capCards: "Kartlar",
       capShelf: "Raf",
       dlTitle: "İndir",
-      dlBody: "GitHub’dan APK’yı indir ve telefonunda aç. Android bir kez tarayıcıdan kuruluma izin vermeni isteyebilir. Sonrasında SonoraKMP kendini uygulama içinden günceller.",
-      downloadApk: "APK indir",
+      dlBody: "Düğme GitHub’daki en yeni sürümü açar. Oradan .apk ile biten dosyayı indir ve telefonunda aç. Android bir kez tarayıcıdan kuruluma izin vermeni isteyebilir. Sonrasında SonoraKMP kendini uygulama içinden günceller.",
+      downloadApk: "En son sürümü indir",
       allReleases: "Tüm sürümler",
       dlReq: "Android 7.0 veya üzeri gerekir.",
       footLicense: "SonoraKMP, <a href=\"https://github.com/yurtemre7/SonoraKMP/blob/main/LICENSE\">MIT Lisansı</a> ile yayınlanan ücretsiz ve açık kaynaklı bir yazılımdır.",
       footSource: "Kaynak kodu",
       footReleases: "Sürümler",
       footIssues: "Sorun bildir",
-      footPrivacy: "Bu site çerez veya izleme kullanmaz. Yalnızca en son sürüm için GitHub’a sorar.",
-      relVersion: "Sürüm {v}",
-      relSize: "{size}",
-      relDate: "{date} tarihinde yayınlandı",
-      relJoin: ", ",
-      relEnd: ".",
-      relDetail: "{file}, {size}.",
-      relSha: "SHA-256 sağlama toplamı",
-      relError: "Şu anda GitHub’a ulaşılamadı. Düğme sürümler sayfasını açar.",
-      mainBuild: "Main derlemeleri",
-      relMainBuild: "Henüz kararlı sürüm yok. En son kodun Main derlemeleri mevcut.",
-      relNone: "Henüz sürüm yok. İlk derleme için sürümler sayfasını takip et."
+      footPrivacy: "Bu site çerez veya izleme kullanmaz, başka hiçbir sunucuya da istek göndermez."
     }
   };
 
   var root = document.documentElement;
   var lang = 'en';
-  var release = null;      // parsed release info, or null
-  var releaseFailed = false;
 
-  function store(kind, key, value) {
+  function store(key, value) {
     try {
-      var s = kind === 'session' ? window.sessionStorage : window.localStorage;
-      if (value === undefined) return s.getItem(key);
-      s.setItem(key, value);
+      if (value === undefined) return window.localStorage.getItem(key);
+      window.localStorage.setItem(key, value);
     } catch (e) { /* storage blocked: ignore */ }
     return null;
   }
 
-  function t(key, vars) {
-    var str = (I18N[lang] && I18N[lang][key]) || I18N.en[key] || '';
-    if (vars) str = str.replace(/\{(\w+)\}/g, function (_, k) { return vars[k] != null ? vars[k] : ''; });
-    return str;
+  function t(key) {
+    return (I18N[lang] && I18N[lang][key]) || I18N.en[key] || '';
   }
 
   /* ---------- Language ---------- */
   function detectLang() {
-    var saved = store('local', 'sonora-lang');
+    var saved = store('sonora-lang');
     if (saved === 'en' || saved === 'ja' || saved === 'tr') return saved;
     var langs = navigator.languages || [navigator.language || 'en'];
     for (var i = 0; i < langs.length; i++) {
@@ -375,7 +347,6 @@
     document.querySelectorAll('[data-lang]').forEach(function (btn) {
       btn.setAttribute('aria-pressed', String(btn.getAttribute('data-lang') === lang));
     });
-    renderRelease();
   }
 
   /* ---------- Theme ---------- */
@@ -398,138 +369,12 @@
     var system = darkQuery && darkQuery.matches ? 'dark' : 'light';
     if (next === system) {
       root.removeAttribute('data-theme');
-      store('local', 'sonora-theme', 'system');
+      store('sonora-theme', 'system');
     } else {
       root.setAttribute('data-theme', next);
-      store('local', 'sonora-theme', next);
+      store('sonora-theme', next);
     }
     syncThemeButton();
-  }
-
-  /* ---------- Latest release ---------- */
-  function formatSize(bytes) {
-    if (!bytes) return '';
-    var mb = bytes / (1024 * 1024);
-    return (mb >= 10 ? mb.toFixed(0) : mb.toFixed(1)) + ' MB';
-  }
-
-  function formatDate(iso) {
-    if (!iso) return '';
-    try {
-      var locale = lang === 'ja' ? 'ja-JP' : (lang === 'tr' ? 'tr-TR' : 'en');
-      return new Intl.DateTimeFormat(locale, { year: 'numeric', month: 'short', day: 'numeric' })
-        .format(new Date(iso));
-    } catch (e) { return iso.slice(0, 10); }
-  }
-
-  function pickApk(assets) {
-    var apks = assets.filter(function (a) { return APK_RE.test(a.name); });
-    if (apks.length < 2) return apks[0] || null;
-    var abi = /(armeabi|arm64|x86)/i;
-    return apks.filter(function (a) { return /universal/i.test(a.name); })[0] ||
-      apks.filter(function (a) { return !abi.test(a.name); })[0] ||
-      apks.filter(function (a) { return /arm64-v8a/i.test(a.name); })[0] ||
-      apks[0];
-  }
-
-  function parseRelease(json) {
-    var assets = Array.isArray(json.assets) ? json.assets : [];
-    var apk = pickApk(assets);
-    var sha = null;
-    if (apk) {
-      sha = assets.filter(function (a) { return a.name === apk.name + '.sha256'; })[0] ||
-        assets.filter(function (a) { return /^sonora-.*\.sha256$/i.test(a.name); })[0] || null;
-    }
-    return {
-      version: String(json.tag_name || json.name || '').replace(/^v/i, ''),
-      date: json.published_at || '',
-      page: json.html_url || FALLBACK,
-      apk: apk ? { name: apk.name, url: apk.browser_download_url, size: apk.size } : null,
-      sha: sha ? { url: sha.browser_download_url } : null
-    };
-  }
-
-  function renderRelease() {
-    var meta = document.getElementById('release-meta');
-    var detail = document.getElementById('release-detail');
-    var buttons = [document.getElementById('download-btn'), document.getElementById('download-btn-2')];
-
-    if (!release) {
-      if (meta) meta.textContent = releaseFailed ? t('relError') : t('releaseFallback');
-      return;
-    }
-    if (release.none || release.mainBuild) {
-      // No stable release: point at the rolling main-build pre-release page (or all releases), never at a 404.
-      buttons.forEach(function (b) {
-        if (!b) return;
-        b.href = release.mainBuild ? MAIN_BUILD_PAGE : FALLBACK;
-        b.removeAttribute('download');
-        var label = b.querySelector('[data-i18n]');
-        if (label && release.mainBuild) label.textContent = t('mainBuild');
-      });
-      if (meta) meta.textContent = release.mainBuild ? t('relMainBuild') : t('relNone');
-      if (detail) detail.textContent = '';
-      return;
-    }
-    var href = release.apk ? release.apk.url : release.page;
-    buttons.forEach(function (b) {
-      if (!b) return;
-      b.href = href;
-      if (release.apk) b.setAttribute('download', release.apk.name); else b.removeAttribute('download');
-    });
-    var size = release.apk ? formatSize(release.apk.size) : '';
-    if (meta) {
-      var parts = [];
-      if (release.version) parts.push(t('relVersion', { v: release.version }));
-      if (size) parts.push(t('relSize', { size: size }));
-      if (release.date) parts.push(t('relDate', { date: formatDate(release.date) }));
-      meta.textContent = parts.length ? parts.join(t('relJoin')) + t('relEnd') : t('releaseFallback');
-    }
-    if (detail) {
-      detail.textContent = '';
-      if (release.apk) detail.appendChild(document.createTextNode(t('relDetail', { file: release.apk.name, size: size }) + ' '));
-      if (release.sha) {
-        var a = document.createElement('a');
-        a.href = release.sha.url;
-        a.textContent = t('relSha');
-        detail.appendChild(a);
-      }
-    }
-  }
-
-  function loadRelease() {
-    var cached = store('session', CACHE_KEY);
-    if (cached) {
-      try {
-        var c = JSON.parse(cached);
-        if (c && c.at && Date.now() - c.at < CACHE_TTL && c.release) {
-          release = c.release;
-          renderRelease();
-          return;
-        }
-      } catch (e) { /* bad cache: refetch */ }
-    }
-    if (!window.fetch) return;
-    fetch(API, { headers: { Accept: 'application/vnd.github+json' } })
-      .then(function (r) {
-        if (!r.ok) throw new Error('HTTP ' + r.status);
-        return r.json();
-      })
-      .then(function (list) {
-        if (!Array.isArray(list)) return;
-        var stable = list.filter(function (x) { return !x.draft && !x.prerelease; })[0];
-        var mainBuild = list.filter(function (x) { return x.tag_name === 'main-build'; })[0];
-        // No stable release yet: fall back to the rolling main-build pre-release, else all releases.
-        var json = stable || (mainBuild ? { mainBuild: true } : { none: true });
-        release = (json.none || json.mainBuild) ? json : parseRelease(json);
-        store('session', CACHE_KEY, JSON.stringify({ at: Date.now(), release: release }));
-        renderRelease();
-      })
-      .catch(function () {
-        // Rate limited or offline: keep the /releases fallback link.
-        releaseFailed = true;
-        renderRelease();
-      });
   }
 
   /* ---------- Init ---------- */
@@ -537,7 +382,7 @@
     document.querySelectorAll('[data-lang]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         var next = btn.getAttribute('data-lang');
-        store('local', 'sonora-lang', next);
+        store('sonora-lang', next);
         applyLang(next);
       });
     });
@@ -550,7 +395,6 @@
     }
     syncThemeButton();
     applyLang(detectLang());
-    loadRelease();
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

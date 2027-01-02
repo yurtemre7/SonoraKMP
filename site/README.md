@@ -8,7 +8,7 @@ Plain HTML, CSS and vanilla JS: no framework, no build step.
 | --- | --- |
 | `index.html` | Markup. English copy is inline so the page works without JS. |
 | `styles.css` | Sleeve tokens (docs/DESIGN.md §1, §9) as flat CSS custom properties, light/dark, layout. No gradients, glows or blur. |
-| `app.js` | EN/JA/TR dictionary, theme toggle, latest-release lookup. |
+| `app.js` | EN/JA/TR dictionary, theme toggle. |
 | `favicon.svg` | Flat Cobalt sleeve with two spines (Fog, Label). |
 | `assets/fonts/bricolage-grotesque-latin.woff2` | Bricolage Grotesque, the only family; Latin subset (see below). |
 | `assets/screenshots/` | Phone screenshots (PNGs shipped in-repo). |
@@ -43,13 +43,9 @@ change what a screen shows, update the matching `alt*` strings in `app.js` and t
 
 ## Download button
 
-`app.js` calls `https://api.github.com/repos/yurtemre7/SonoraKMP/releases?per_page=20`,
-picks the latest stable release (or falls back to the rolling `main-build` pre-release),
-selects the asset matching `/^sonora-.*\.apk$/` (preferring a universal build if
-several exist), shows version, size and date, and links the matching `.sha256`.
-The response is cached in `sessionStorage` for 10 minutes. Without JS, or when
-the API fails or is rate limited, both buttons keep their static href
-`https://github.com/yurtemre7/SonoraKMP/releases`.
+Both buttons link to `https://github.com/yurtemre7/SonoraKMP/releases/latest`. GitHub sends that address to the
+newest stable release and skips pre-releases such as `main-build`, so the site names no version and needs no change
+for a release. It cannot link the APK itself, because the file name contains the version.
 
 ## Languages
 

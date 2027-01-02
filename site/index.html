@@ -67,7 +67,7 @@
         <h1 id="hero-title" data-i18n="heroTitle">Play the music you own.</h1>
         <p class="lede" data-i18n="heroLede">SonoraKMP is a music player for Android that plays the files on your phone. No account, no analytics, no uploads.</p>
         <div class="cta">
-          <a class="btn btn-primary" id="download-btn" href="https://github.com/yurtemre7/SonoraKMP/releases">
+          <a class="btn btn-primary" href="https://github.com/yurtemre7/SonoraKMP/releases/latest">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 20h16"/></svg>
             <span data-i18n="download">Download for Android</span>
           </a>
@@ -76,7 +76,7 @@
             <span data-i18n="github">Source on GitHub</span>
           </a>
         </div>
-        <p class="release-meta" id="release-meta" aria-live="polite" data-i18n="releaseFallback">Free and open source under the MIT License.</p>
+        <p class="fine" data-i18n="licenseLine">Free and open source under the MIT License.</p>
       </div>
     </div>
   </section>
@@ -92,6 +92,7 @@
           <div><dt data-i18n="f9t">Favourites, diary and weekly mix</dt><dd data-i18n="f9d">Heart your favourites, browse a yearly listening diary and stats dashboard, and get a local weekly mix with a "why this?" note.</dd></div>
           <div><dt data-i18n="f10t">Collector’s ledger and duplicate finder</dt><dd data-i18n="f10d">Spot duplicates, track gaps, split albums and missing art. Compare duplicate copies with built-in A/B audio preview and choose which files to delete.</dd></div>
           <div><dt data-i18n="f18t">Tag editor and online lookup</dt><dd data-i18n="f18d">Edit single or batch tags and embed local covers, or opt in to look up albums and cover art from MusicBrainz and Cover Art Archive.</dd></div>
+          <div><dt data-i18n="f22t">Podcasts and audiobooks</dt><dd data-i18n="f22d">Long files get a section of their own, away from your songs and shuffle, and pick up where you left off. Move any file there or back by hand.</dd></div>
         </dl>
       </div>
       <div class="group">
@@ -100,9 +101,11 @@
           <div><dt data-i18n="f2t">Background playback and controls</dt><dd data-i18n="f2d">Keeps playing with the screen off, with lock-screen controls, remappable headset multi-press actions, a quick settings tile and a wake-up alarm.</dd></div>
           <div><dt data-i18n="f17t">Gapless, hi-res and many formats</dt><dd data-i18n="f17d">Play live albums and mixes without gaps across MP3, FLAC, Opus, WAV, AIFF and an LGPL FFmpeg fallback for ALAC, AC-3, DTS and TrueHD. An experimental hi-res output keeps 24-bit songs at full quality.</dd></div>
           <div><dt data-i18n="f20t">Smart shuffle</dt><dd data-i18n="f20d">Plays the songs you skip less and your favourites more often, keeps the same artist apart, and eases tempo and energy from song to song.</dd></div>
-          <div><dt data-i18n="f5t">ReplayGain, loudness and tempo analysis</dt><dd data-i18n="f5d">Track or album levelling with a soft-knee limiter, plus on-device EBU R128 loudness, BPM and energy analysis while charging and idle.</dd></div>
+          <div><dt data-i18n="f5t">ReplayGain, loudness and tempo analysis</dt><dd data-i18n="f5d">Track or album levelling with a soft-knee limiter, plus on-device EBU R128 loudness, BPM and energy analysis. It runs by itself while charging and idle, or whenever you start it.</dd></div>
+          <div><dt data-i18n="f23t">Drops, intros and a waveform</dt><dd data-i18n="f23d">See where the intro ends, where the drops and breaks are and where the outro begins, right on the seek bar, and jump to any of them from a list. Found on your phone, and you can correct drops, intro and outro. The seek bar can show the song as a waveform too.</dd></div>
           <div><dt data-i18n="f6t">Synced lyrics and batch fetch</dt><dd data-i18n="f6d">Reads .lrc, .txt and embedded ID3 SYLT lyrics with word-level highlight and lyric cards, plus opt-in single or batch lyrics fetching from LRCLIB that you can save next to your songs.</dd></div>
           <div><dt data-i18n="f4t">Parametric EQ, crossfeed and output profiles</dt><dd data-i18n="f4d">10-band parametric EQ with AutoEQ import/export, loudness-preserving headphone crossfeed, per-output profiles, and speed and pitch moods.</dd></div>
+          <div><dt data-i18n="f24t">Effects for single songs</dt><dd data-i18n="f24d">Save speed, pitch and filters such as bass boost or lo-fi for one song, and it plays with them in every queue while the rest stays as it is.</dd></div>
           <div><dt data-i18n="f7t">Sleep timer and cue points</dt><dd data-i18n="f7d">Stop after a timer, a track count or the end of the album with a gentle fade, remember position on long tracks and set per-song cue points.</dd></div>
           <div><dt data-i18n="f13t">Wi-Fi Jam and visualizer</dt><dd data-i18n="f13d">Play the same queue in sync on up to 8 phones over Wi-Fi with a QR code, and turn on a real FFT visualizer on Now Playing. It needs no microphone.</dd></div>
         </dl>
@@ -145,15 +148,14 @@
 
   <section class="section download" id="download" aria-labelledby="download-title">
     <h2 id="download-title" data-i18n="dlTitle">Download</h2>
-    <p data-i18n="dlBody">Download the APK from GitHub and open it on your phone. Android may ask you once to allow installs from your browser. After that, SonoraKMP updates itself from inside the app.</p>
+    <p data-i18n="dlBody">The button opens the newest release on GitHub. Download the file ending in .apk there and open it on your phone. Android may ask you once to allow installs from your browser. After that, SonoraKMP updates itself from inside the app.</p>
     <div class="cta">
-      <a class="btn btn-primary" id="download-btn-2" href="https://github.com/yurtemre7/SonoraKMP/releases">
+      <a class="btn btn-primary" href="https://github.com/yurtemre7/SonoraKMP/releases/latest">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 20h16"/></svg>
-        <span data-i18n="downloadApk">Download APK</span>
+        <span data-i18n="downloadApk">Download the latest version</span>
       </a>
       <a class="btn btn-secondary" href="https://github.com/yurtemre7/SonoraKMP/releases" data-i18n="allReleases">All releases</a>
     </div>
-    <p class="release-detail" id="release-detail" aria-live="polite"></p>
     <p class="fine" data-i18n="dlReq">Needs Android 7.0 or newer.</p>
   </section>
 </main>
@@ -165,7 +167,7 @@
     <li><a href="https://github.com/yurtemre7/SonoraKMP/releases" data-i18n="footReleases">Releases</a></li>
     <li><a href="https://github.com/yurtemre7/SonoraKMP/issues" data-i18n="footIssues">Report an issue</a></li>
   </ul>
-  <p class="fine" data-i18n="footPrivacy">This site uses no cookies and no tracking. It only asks GitHub for the latest release.</p>
+  <p class="fine" data-i18n="footPrivacy">This site uses no cookies and no tracking, and asks no other server for anything.</p>
 </footer>
 </body>
 </html>
