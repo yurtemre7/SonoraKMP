@@ -9,6 +9,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
 import androidx.compose.material3.windowsizeclass.WindowSizeClass
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -44,6 +45,8 @@ import de.yurtemre.sonora.playback.api.PlaybackConnection
 import de.yurtemre.sonora.playback.api.PlayerUiState
 import de.yurtemre.sonora.playback.api.QueueItemUi
 import de.yurtemre.sonora.playback.api.QueueUiState
+import de.yurtemre.sonora.shared.db.SongShapeEntity
+import de.yurtemre.sonora.shared.db.SonoraDatabase
 import de.yurtemre.sonora.shared.home.WordMix
 import de.yurtemre.sonora.shared.model.AlbumGroup
 import de.yurtemre.sonora.shared.model.CardsLook
@@ -51,7 +54,11 @@ import de.yurtemre.sonora.shared.model.HomeCard
 import de.yurtemre.sonora.shared.model.HomePartState
 import de.yurtemre.sonora.shared.model.HomeStyle
 import de.yurtemre.sonora.shared.model.NowPlayingStyle
+import de.yurtemre.sonora.shared.model.R128Info
+import de.yurtemre.sonora.shared.model.SeekbarStyle
 import de.yurtemre.sonora.shared.model.Song
+import de.yurtemre.sonora.shared.model.SongMoment
+import de.yurtemre.sonora.shared.model.SongShape
 import de.yurtemre.sonora.shared.repo.api.FavoritesRepository
 import de.yurtemre.sonora.shared.repo.api.PlaylistRepository
 import de.yurtemre.sonora.shared.repo.api.StatsRepository
@@ -61,6 +68,8 @@ import de.yurtemre.sonora.testing.FakePlayback
 import de.yurtemre.sonora.testing.PlayCall
 import de.yurtemre.sonora.testing.RecordingPlayback
 import de.yurtemre.sonora.testing.startTestKoin
+import de.yurtemre.sonora.ui.components.DisplayPrefs
+import de.yurtemre.sonora.ui.components.LocalDisplayPrefs
 import de.yurtemre.sonora.ui.navigation.Album
 import de.yurtemre.sonora.ui.navigation.Library
 import de.yurtemre.sonora.ui.navigation.LibraryTab
@@ -436,20 +445,22 @@ class HomeStylesTest {
         runBlocking {
             settings.setGridColumns(2)
             settings.setUserName("Mira")
+            GlobalContext.get().get<SonoraDatabase>().songShapeDao().upsert(analysed(song))
         }
         var source by mutableStateOf(ThemeColorSourceUi.Sleeve)
         var mode by mutableStateOf(ThemeModeUi.Light)
         var home by mutableStateOf(true)
+        var seekbar by mutableStateOf(SeekbarStyle.Wavy)
         lateinit var slot: NowPlayingSlotState
         compose.mainClock.autoAdvance = false
         compose.activityRule.scenario.onActivity { activity ->
             activity.setContent {
                 SonoraTheme(source, mode, seedColor = Color(song.seedColor!!), loaded = false) {
-                    key(home) {
+                    CompositionLocalProvider(LocalDisplayPrefs provides DisplayPrefs(seekbarStyle = seekbar)) { key(home) {
                         stack = rememberNavBackStack(Library)
                         slot = rememberNowPlayingSlotState()
                         SonoraAppShell(WindowSizeClass.calculateFromSize(DpSize(360.dp, 800.dp)), LibraryTab.Albums, startOnHome = home, backStack = stack, nowPlaying = slot)
-                    }
+                    } }
                 }
             }
         }
@@ -478,9 +489,28 @@ class HomeStylesTest {
         compose.runOnUiThread { slot.expanded = true }
         save("now-playing")
         runBlocking { settings.setNowPlayingStyle(NowPlayingStyle.Vinyl) }
+        seekbar = SeekbarStyle.Waveform
         source = ThemeColorSourceUi.Ultraviolet
         mode = ThemeModeUi.Dark
         save("now-playing-dark")
+    }
+
+    /** What the song analysis would store for [song]: an intro, two drops with a break between them, and an outro. */
+    private fun analysed(song: Song): SongShapeEntity {
+        val bands = ByteArray(SongShape.MIN_POINTS * SongShape.BANDS) { b ->
+            val point = b / SongShape.BANDS
+            val at = song.durationMs * point / SongShape.MIN_POINTS
+            val (bass, rest) = when {
+                at < 20_000 || at >= 250_000 -> 120 to 195
+                at in 62_000..<108_000 || at in 158_000..<215_000 -> 246 to 236
+                at in 108_000..<158_000 -> 150 to 212
+                else -> 222 to 222
+            }
+            val beat = (point * 7 % 5 + point * 3 % 4) * 3
+            ((if (b % SongShape.BANDS == 0) bass else rest) - beat).toByte()
+        }
+        val moments = listOf(62_000L to SongMoment.Kind.Drop, 108_000L to SongMoment.Kind.Break, 158_000L to SongMoment.Kind.Drop)
+        return SongShapeEntity(song.filePath, R128Info.fileSig(song.fileSize, song.lastModifiedMs), SongMoment.encode(moments.map { (at, kind) -> SongMoment(at, kind) }), song.durationMs, bands)
     }
 
     private fun savePicture(file: File) = compose.activityRule.scenario.onActivity { a ->
