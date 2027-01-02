@@ -2,7 +2,7 @@
 
 All notable changes to SonoraKMP. Generated from Conventional Commits.
 
-## Unreleased
+## 1.33.0 - 2027-01-02
 
 ### Features
 
@@ -26,6 +26,11 @@ All notable changes to SonoraKMP. Generated from Conventional Commits.
 - **ui:** All dialogs share one set of buttons: the main action is filled (red when it deletes or replaces something), Cancel is plain text and a third choice is outlined. Long labels and large text get full-width buttons instead of being squeezed. The tag, alarm, smart playlist and duplicates sheets end the same way
 - **ui:** On tablets, unfolded foldables and desktop windows, menus and editors open as a dialog in the middle of the screen instead of a sheet at the bottom. Phones keep the sheets
 - **ui:** Deleting a liner note asks first, and restoring a backup is marked in red, because it replaces your settings and statistics
+
+### Fixes
+
+- **player:** Leaving Driving mode returns to Now playing when you opened it from there, instead of the screen underneath
+- **home:** The Library and Shuffle buttons no longer jump beside the title for a moment when you close the search on Home
 
 ## 1.32.2 - 2026-12-26
 
