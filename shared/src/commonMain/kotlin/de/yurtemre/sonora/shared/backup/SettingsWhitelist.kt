@@ -81,7 +81,7 @@ object SettingsWhitelist {
     // `hi_res_output` too: whether it works depends on the phone.
     // `song_effects_override` too: whoever takes over effects saved for songs decides on this phone when they play.
     // `home_style` and the other `home_*` keys are absent, as `home_layout` before them: KMP-only and per device.
-    // `scan_loudness` is absent as well: KMP-only and per device (it depends on this phone's charging habits).
+    // `scan_loudness` and `measure_loudness` are absent as well: KMP-only and per device (they depend on this phone's charging habits).
     // `excluded_folders`, `min_track_length_seconds` and `honour_nomedia` are absent too: the excluded paths belong to this
     // device's storage layout, and the Flutter backup format has no such keys.
     // `artist_delimiters`, `artist_exceptions`, `genre_split_enabled` and `genre_delimiters` are absent as well: they are

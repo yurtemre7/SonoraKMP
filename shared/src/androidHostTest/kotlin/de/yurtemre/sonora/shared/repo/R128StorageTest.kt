@@ -100,7 +100,7 @@ class R128StorageTest {
             old(4, "p1000,d60000,b90000", sig = "4000:90") // the file was edited since
             store.writeShape(song(5), SongShape(emptyList(), 120_000, byteArrayOf(1, 2, 3))) // really has none
             assertEquals(listOf(1L), store.pending(10).map { it.id })
-            assertEquals(1, dao.countPendingScan())
+            assertEquals(1, dao.countPendingAnalysis())
             assertEquals(listOf(1L, 3L, 4L), (1L..5L).filter { store.wantsShape(song(it)) })
             assertEquals(emptyList(), SongShapeRepositoryImpl(db, flowOf(PodcastRule())).shape(song(5)).first()!!.moments)
         } finally { db.close() }
@@ -149,16 +149,18 @@ class R128StorageTest {
             dao.writeR128Result(4, "/m/4.mp3", 5_000, 100, null, null, 0, R128Info.STATE_FAILED, "5000:100")
             dao.writeAnalysisResult(4, "/m/4.mp3", 5_000, 100, null, 0.0, null, AnalysisInfo.STATE_FAILED)
             // 1 needs both parts, 2 is tagged but never analysed, 3 is not tag-scanned yet, 4 failed for good.
-            assertEquals(listOf(1L, 2L), dao.getPendingScan(10).map { it.id })
-            assertEquals(2, dao.countPendingScan())
+            assertEquals(listOf(1L, 2L), dao.getPendingAnalysis(10).map { it.id })
+            assertEquals(2, dao.countPendingAnalysis())
             dao.writeAnalysisResult(2, "/m/2.mp3", 5_000, 100, 120.0, 0.8, 0.5, AnalysisInfo.STATE_DONE)
-            assertEquals(listOf(1L), dao.getPendingScan(10).map { it.id })
-            // Analysed but never measured (untagged): still pending until the loudness is in.
+            assertEquals(listOf(1L), dao.getPendingAnalysis(10).map { it.id })
+            // Analysed but never measured (untagged): done for the analysis, and waits for its loudness alone (D-175).
             dao.writeAnalysisResult(1, "/m/1.mp3", 5_000, 100, null, 0.1, 0.3, AnalysisInfo.STATE_DONE)
-            assertEquals(listOf(1L), dao.getPendingScan(10).map { it.id })
+            assertEquals(emptyList(), dao.getPendingAnalysis(10).map { it.id })
+            assertEquals(listOf(1L), dao.getPendingLoudness(10).map { it.id })
+            assertEquals(1, dao.countPendingLoudness())
             dao.writeR128Result(1, "/m/1.mp3", 5_000, 100, -12.0, 0.8, 5, R128Info.STATE_DONE, "5000:100")
-            assertEquals(emptyList(), dao.getPendingScan(10).map { it.id })
-            assertEquals(0, dao.countPendingScan())
+            assertEquals(0, dao.countPendingLoudness())
+            assertEquals(0, dao.countPendingAnalysis())
         } finally { db.close() }
     }
 
@@ -168,7 +170,7 @@ class R128StorageTest {
         try {
             val dao = db.songDao()
             dao.upsertAll(listOf(entity(1).copy(durationMs = 36_000_000), entity(2), entity(3)).map { it.copy(rgScanned = true) })
-            assertEquals(listOf(2L, 3L, 1L), dao.getPendingScan(10).map { it.id })
+            assertEquals(listOf(2L, 3L, 1L), dao.getPendingAnalysis(10).map { it.id })
         } finally { db.close() }
     }
 

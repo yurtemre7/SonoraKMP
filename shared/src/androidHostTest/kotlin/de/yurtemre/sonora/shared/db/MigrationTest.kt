@@ -322,17 +322,17 @@ class MigrationTest {
                 assertEquals(0.0, song.bpmConfidence)
                 assertEquals(null, song.energy)
                 assertEquals(0, song.analysisState)
-                assertEquals(0, db.songDao().countPendingScan()) // rg_scanned = 0: not pending yet
+                assertEquals(0, db.songDao().countPendingAnalysis()) // rg_scanned = 0: not pending yet
                 db.songDao().updateReplayGain(7, "/music/song.mp3", -6.0, null, null, null, true)
-                assertEquals(1, db.songDao().countPendingScan())
+                assertEquals(1, db.songDao().countPendingAnalysis())
                 db.songDao().writeAnalysisResult(7, "/music/song.mp3", null, null, 128.5, 0.8, 0.6, 1)
                 val done = db.songDao().getById(7)!!
                 assertEquals(128.5, done.bpm)
                 assertEquals(0.6, done.energy)
                 assertEquals(1, done.analysisState)
-                assertEquals(1, db.songDao().countPendingScan()) // no shape yet (v16)
+                assertEquals(1, db.songDao().countPendingAnalysis()) // no shape yet (v16)
                 db.songShapeDao().upsert(SongShapeEntity("/music/song.mp3", null, "", 0, null))
-                assertEquals(0, db.songDao().countPendingScan())
+                assertEquals(0, db.songDao().countPendingAnalysis())
             } finally {
                 db.close()
             }
@@ -471,9 +471,9 @@ class MigrationTest {
                 .build()
             try {
                 assertEquals(128.0, db.songDao().getById(7)!!.bpm)
-                assertEquals(1, db.songDao().countPendingScan())
+                assertEquals(1, db.songDao().countPendingAnalysis())
                 db.songShapeDao().upsert(SongShapeEntity("/music/song.mp3", null, "v2,d61000", 180_000, byteArrayOf(1, 2, 3)))
-                assertEquals(0, db.songDao().countPendingScan())
+                assertEquals(0, db.songDao().countPendingAnalysis())
                 db.dropMarksDao().change("/music/song.mp3") { it.withDrop(61_000) }
                 assertEquals("d61000", db.dropMarksDao().get("/music/song.mp3")!!.marks)
             } finally {

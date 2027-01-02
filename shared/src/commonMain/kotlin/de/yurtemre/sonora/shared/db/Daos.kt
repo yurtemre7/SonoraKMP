@@ -53,31 +53,36 @@ interface SongDao {
     suspend fun updateReplayGain(id: Long, filePath: String, trackGain: Double?, albumGain: Double?, trackPeak: Double?, albumPeak: Double?, scanned: Boolean)
 
     /**
-     * Songs the background scan still has to decode (one pass computes whatever is missing): ReplayGain already looked
-     * at the file (rg_scanned) and either the tempo / energy analysis never ran, or it ran before shapes were stored
-     * (D-167), or the file is untagged and its loudness was never measured. Failed rows (state 2) stay out until the file changes; a changed file is rebuilt by
+     * Songs the song analysis still has to hear: ReplayGain already looked at the file (rg_scanned) and either the
+     * moments, tempo and energy were never looked for, or that was before shapes were stored (D-167). Failed rows (state 2) stay out until the file changes; a changed file is rebuilt by
      * the sync without these values. Short files first: one too long for a single run must not hold up all the others.
      */
     @Query(
-        "SELECT * FROM songs WHERE $SCAN_PENDING ORDER BY duration_ms, id LIMIT :limit",
+        "SELECT * FROM songs WHERE $ANALYSIS_PENDING ORDER BY duration_ms, id LIMIT :limit",
     )
-    suspend fun getPendingScan(limit: Int): List<SongEntity>
+    suspend fun getPendingAnalysis(limit: Int): List<SongEntity>
 
-    @Query(
-        "SELECT COUNT(*) FROM songs WHERE $SCAN_PENDING",
-    )
-    suspend fun countPendingScan(): Int
+    @Query("SELECT COUNT(*) FROM songs WHERE $ANALYSIS_PENDING")
+    suspend fun countPendingAnalysis(): Int
 
-    @Query(
-        "SELECT COUNT(*) FROM songs WHERE $SCAN_PENDING",
-    )
-    fun observePendingScanCount(): Flow<Int>
+    @Query("SELECT COUNT(*) FROM songs WHERE $ANALYSIS_PENDING")
+    fun observePendingAnalysis(): Flow<Int>
 
-    /** How far the analysis is. Songs whose tags were not read yet count as waiting: they are next after the sync. */
+    /** Songs without a ReplayGain tag whose loudness was never measured (D-175), in the order of [getPendingAnalysis]. */
+    @Query("SELECT * FROM songs WHERE $LOUDNESS_PENDING ORDER BY duration_ms, id LIMIT :limit")
+    suspend fun getPendingLoudness(limit: Int): List<SongEntity>
+
+    @Query("SELECT COUNT(*) FROM songs WHERE $LOUDNESS_PENDING")
+    suspend fun countPendingLoudness(): Int
+
+    @Query("SELECT COUNT(*) FROM songs WHERE $LOUDNESS_PENDING")
+    fun observePendingLoudness(): Flow<Int>
+
+    /** How far the song analysis is; the loudness is not part of it. Songs whose tags were not read yet count as waiting: they are next after the sync. */
     @Query(
-        "SELECT COUNT(*) AS total, COALESCE(SUM(rg_scanned = 0 OR $SCAN_PENDING), 0) AS waiting, " +
-            "COALESCE(SUM(NOT (rg_scanned = 0 OR $SCAN_PENDING) AND $SCAN_FAILED), 0) AS failed, " +
-            "COALESCE(SUM(CASE WHEN rg_scanned = 0 OR $SCAN_PENDING THEN duration_ms ELSE 0 END), 0) AS waitingMs FROM songs",
+        "SELECT COUNT(*) AS total, COALESCE(SUM(rg_scanned = 0 OR $ANALYSIS_PENDING), 0) AS waiting, " +
+            "COALESCE(SUM(NOT (rg_scanned = 0 OR $ANALYSIS_PENDING) AND $ANALYSIS_FAILED), 0) AS failed, " +
+            "COALESCE(SUM(CASE WHEN rg_scanned = 0 OR $ANALYSIS_PENDING THEN duration_ms ELSE 0 END), 0) AS waitingMs FROM songs",
     )
     fun observeScanCounts(): Flow<ScanCounts>
 
@@ -540,13 +545,15 @@ internal const val SHAPE_OUTDATED =
     "song_shapes.bands IS NOT NULL AND (song_shapes.moments LIKE '$SHAPE_AGAIN%' OR " +
         "(song_shapes.moments NOT LIKE '$SHAPE_VERSION%' AND song_shapes.moments NOT LIKE '%,%,%'))"
 
-/** A song of `songs` with something left to compute. */
-internal const val SCAN_PENDING = "(rg_scanned = 1 AND (analysis_state = 0 OR " +
-    "(analysis_state = 1 AND NOT EXISTS (SELECT 1 FROM song_shapes WHERE song_shapes.file_path = songs.file_path AND NOT ($SHAPE_OUTDATED))) OR " +
-    "(r128_state = 0 AND rg_track_gain IS NULL AND rg_album_gain IS NULL)))"
+/** A song of `songs` that the song analysis did not hear yet. */
+internal const val ANALYSIS_PENDING = "(rg_scanned = 1 AND (analysis_state = 0 OR " +
+    "(analysis_state = 1 AND NOT EXISTS (SELECT 1 FROM song_shapes WHERE song_shapes.file_path = songs.file_path AND NOT ($SHAPE_OUTDATED)))))"
 
-/** A song of `songs` that misses something because its file could not be read. */
-internal const val SCAN_FAILED = "(analysis_state = 2 OR (r128_state = 2 AND rg_track_gain IS NULL AND rg_album_gain IS NULL) OR " +
+/** A song of `songs` without a ReplayGain tag and without a measured loudness. */
+internal const val LOUDNESS_PENDING = "(rg_scanned = 1 AND r128_state = 0 AND rg_track_gain IS NULL AND rg_album_gain IS NULL)"
+
+/** A song of `songs` that misses something because the analysis could not read its file. */
+internal const val ANALYSIS_FAILED = "(analysis_state = 2 OR " +
     "EXISTS (SELECT 1 FROM song_shapes WHERE song_shapes.file_path = songs.file_path AND song_shapes.bands IS NULL))"
 
 /**

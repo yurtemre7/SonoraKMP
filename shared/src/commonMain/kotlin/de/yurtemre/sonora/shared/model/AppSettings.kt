@@ -151,8 +151,10 @@ data class AppSettings(
     val minTrackLengthSeconds: Int = 0,
     /** Leave out folders that hold a `.nomedia` file (and everything below them). */
     val honourNomedia: Boolean = true,
-    /** Scan the loudness (EBU R128) of songs without a ReplayGain tag while charging and idle (KMP-only `scan_loudness`, per device, not in backups). */
+    /** Analyse songs (moments, waveform, tempo, energy) while charging and idle (KMP-only `scan_loudness`, per device, not in backups). */
     val scanLoudness: Boolean = true,
+    /** Measure the loudness (EBU R128) of songs without a ReplayGain tag while charging and idle (KMP-only `measure_loudness`, per device, not in backups). */
+    val measureLoudness: Boolean = true,
     /** Write M3U entries relative to the music root (KMP-only key `m3u_relative_paths`, per device, not in backups). */
     val m3uRelativePaths: Boolean = true,
     /** Read `.cue` sheets in the picked SAF folder at sync; their tracks replace the audio file (KMP-only `cue_scan`, per device, not in backups). */

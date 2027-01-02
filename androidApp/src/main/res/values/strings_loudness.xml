@@ -1,10 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="settings_loudness_scan_title">Analyse songs while charging</string>
-    <string name="settings_loudness_scan_subtitle">Runs on this phone while it charges and sits idle, once per song. It measures loudness where a ReplayGain tag is missing and estimates tempo (BPM) and energy for smart playlists and similar-energy queues. It also finds the drops, breaks and waveform that Now playing shows. A song without them is analysed when you open it in Now playing, also on battery. Nothing is written to your files.</string>
+    <string name="settings_loudness_scan_subtitle">Runs on this phone while it charges and sits idle, once per song. It finds the drops, breaks and waveform that Now playing shows, and estimates tempo (BPM) and energy for smart playlists and similar-energy queues. A song without them is analysed when you open it in Now playing, also on battery. Nothing is written to your files. Loudness has its own switch in Sound.</string>
     <string name="settings_loudness_now_title">Analyse now</string>
     <string name="settings_loudness_now_subtitle">Runs right away, also on battery, and pauses while the battery is low. A big library takes a lot of battery.</string>
     <string name="settings_loudness_now_none">No songs are waiting for analysis.</string>
+    <string name="settings_measure_loudness_title">Measure loudness while charging</string>
+    <string name="settings_measure_loudness_subtitle">For songs without a ReplayGain tag, once per song and only while the phone charges and sits idle. Nothing is written to your files.</string>
+    <string name="settings_measure_loudness_none">No songs are waiting.</string>
+    <plurals name="settings_measure_loudness_waiting">
+        <item quantity="one">%1$d song is waiting.</item>
+        <item quantity="other">%1$d songs are waiting.</item>
+    </plurals>
     <string name="analysis_state_running">Analysing songs</string>
     <string name="analysis_state_starting">Starting</string>
     <string name="analysis_state_starting_text">Waits while the battery or the storage is low.</string>

@@ -38,8 +38,11 @@ fun interface PcmDecoder {
 
 /** Persistence the scan needs; the DAO adapter lives next to the worker, tests use a fake. */
 interface LoudnessStore {
-    /** Songs with something left to compute (loudness of an untagged song; tempo, energy and shape of any), shortest first. */
+    /** Songs whose moments, tempo and energy are missing, shortest first. */
     suspend fun pending(limit: Int): List<Song>
+
+    /** Songs without a ReplayGain tag whose loudness was never measured, shortest first. */
+    suspend fun pendingLoudness(limit: Int): List<Song> = emptyList()
 
     /**
      * Stores what the pass computed for [song]: [loudness] and/or [analysis], each null when it was not part of this
@@ -64,9 +67,9 @@ interface LoudnessStore {
 }
 
 /**
- * Computes EBU R128 loudness, tempo / energy and the shape (level over time, moments) for pending songs in ONE decode pass per song, several songs at once.
- * Per song only the parts that are missing run: loudness for untagged songs never measured, analysis for songs never
- * analysed; a song with both missing is decoded once. Every song is written the moment it is finished (checkpoint), so
+ * Hears pending songs, several at once. Two things can be computed, and [Task] says which (D-175): the song analysis
+ * (moments, level over time, tempo and energy) and the EBU R128 loudness of songs without a ReplayGain tag. Per song only what is
+ * missing runs, and a song that needs both in the same run is decoded once. Every song is written the moment it is finished (checkpoint), so
  * stopping at any point loses at most the songs in flight. Failed files are stored as state 2 and are not retried until
  * the file changes; one that is only out of reach ([PcmUnavailableException]) stays pending. A song that does not fit
  * into what is left of the run waits for the next one; one too long for a whole run is judged by what was heard.
@@ -78,6 +81,16 @@ class LoudnessScanRunner(
     private val nowMs: () -> Long = { 0L },
 ) {
     enum class Outcome { Done, Stopped, BudgetUsed }
+
+    /** What a run computes. */
+    enum class Task(internal val analysis: Boolean, internal val loudness: Boolean) {
+        /** Somebody waits for it: nothing but the song analysis. */
+        Analysis(true, false),
+        /** The song analysis, and the loudness of the same songs while they are decoded anyway. */
+        AnalysisWithLoudness(true, true),
+        /** Only the loudness, of the songs the analysis is done with. */
+        Loudness(false, true),
+    }
 
     private class Queued(val song: Song, val noShape: Boolean)
 
@@ -94,6 +107,7 @@ class LoudnessScanRunner(
     @OptIn(ExperimentalCoroutinesApi::class) // onTimeout
     suspend fun run(
         shouldStop: () -> Boolean,
+        task: Task = Task.Analysis,
         budgetMs: Long = Long.MAX_VALUE,
         workers: () -> Int = { 1 },
         workerContext: CoroutineContext = EmptyCoroutineContext,
@@ -117,7 +131,7 @@ class LoudnessScanRunner(
                     outcome = Outcome.Stopped
                     break
                 }
-                if (queue.isEmpty()) queue += nextBatch(attempted)
+                if (queue.isEmpty()) queue += nextBatch(task, attempted)
                 val next = queue.firstOrNull() ?: break
                 if (outOfTime()) {
                     outcome = Outcome.BudgetUsed
@@ -128,7 +142,7 @@ class LoudnessScanRunner(
                 active += next
                 val firstOfRun = !anyEnded
                 launch(workerContext) {
-                    val done = scanOne(next.song, next.noShape, shouldStop, outOfTime, firstOfRun)
+                    val done = scanOne(next.song, next.noShape, task, shouldStop, outOfTime, firstOfRun)
                     if (done is Scanned && store.write(next.song, done.loudness, done.analysis)) done.shape?.let { store.writeShape(next.song, it) }
                     ended.send(next to done)
                 }
@@ -158,30 +172,30 @@ class LoudnessScanRunner(
     }
 
     /** The next songs that this run has not tried. Those it tried and could not store stay pending and are passed over. */
-    private suspend fun nextBatch(attempted: Set<Long>): List<Queued> {
+    private suspend fun nextBatch(task: Task, attempted: Set<Long>): List<Queued> {
         var limit = batchSize
         while (true) {
-            val page = store.pending(limit)
+            val page = if (task.analysis) store.pending(limit) else store.pendingLoudness(limit)
             val batch = page.filter { it.id !in attempted }.take(batchSize)
             if (batch.isEmpty() && page.size >= limit) {
                 limit *= 2
                 continue
             }
-            val noShape = store.withoutShape(batch)
+            val noShape = if (task.analysis) store.withoutShape(batch) else emptySet()
             return batch.map { Queued(it, it.id in noShape) }
         }
     }
 
     /**
      * Hears [song] now, for its moments and waveform, tempo and energy; does nothing when they
-     * are known. A song that failed before is tried again: it plays, so the file may be fine after all. Its loudness is left to [run]: storing that would change the volume while it plays.
+     * are known. A song that failed before is tried again: it plays, so the file may be fine after all. Its loudness is left to [run].
      * [onStart] is called when there is something to do. True when something was stored; cancelling stops it.
      */
     suspend fun runOne(song: Song, onStart: () -> Unit = {}): Boolean {
         val now = store.current(song) ?: return false
         if (!store.wantsShape(now)) return false
         onStart()
-        val done = scanOne(now, true, { false }, outOfTime = { false }, firstOfRun = true, playing = true) as? Scanned ?: return false
+        val done = scanOne(now, true, Task.Analysis, { false }, outOfTime = { false }, firstOfRun = true, asked = true) as? Scanned ?: return false
         val shape = done.shape ?: return false
         if (!store.write(now, null, done.analysis)) return false
         store.writeShape(now, shape)
@@ -189,17 +203,16 @@ class LoudnessScanRunner(
     }
 
     /**
-     * Hears [song] now and replaces what is known about it, whether it was analysed before or not (D-171). Missing
-     * loudness is measured only [withLoudness]: storing it changes the volume of a song that plays. False when the file
+     * Hears [song] now and replaces what is known about it, whether it was analysed before or not (D-171). False when the file
      * could not be read; what was known about a song analysed before stays then.
      */
-    suspend fun analyseAgain(song: Song, withLoudness: Boolean): Boolean {
+    suspend fun analyseAgain(song: Song): Boolean {
         val now = store.current(song) ?: return false
-        val done = scanOne(now, true, { false }, outOfTime = { false }, firstOfRun = true, playing = true, withLoudness = withLoudness) as? Scanned ?: return false
+        val done = scanOne(now, true, Task.Analysis, { false }, outOfTime = { false }, firstOfRun = true, asked = true) as? Scanned ?: return false
         val shape = done.shape
         val readable = shape != null && shape.bands != null
         if (!readable && now.analysis.isDone) return false
-        if (!store.write(now, done.loudness, done.analysis)) return false
+        if (!store.write(now, null, done.analysis)) return false
         if (shape != null) store.writeShape(now, shape)
         return readable
     }
@@ -214,14 +227,14 @@ class LoudnessScanRunner(
     /** What one decode pass produced; a null part was not needed. A failed decode is stored as state 2. */
     private class Scanned(val loudness: R128Info?, val analysis: AnalysisInfo?, val shape: SongShape? = null) : Attempt
 
-    /** [firstOfRun]: it had the whole time, alone or next to others, so another run would get no further. */
+    /** [firstOfRun]: it had the whole time, alone or next to others, so another run would get no further. [asked]: for this very song, so it is tried even if it failed before. */
     private suspend fun scanOne(
-        song: Song, noShape: Boolean, shouldStop: () -> Boolean, outOfTime: () -> Boolean, firstOfRun: Boolean,
-        playing: Boolean = false, withLoudness: Boolean = !playing,
+        song: Song, noShape: Boolean, task: Task, shouldStop: () -> Boolean, outOfTime: () -> Boolean, firstOfRun: Boolean,
+        asked: Boolean = false,
     ): Attempt {
         val sig = R128Info.fileSig(song.fileSize, song.lastModifiedMs)
-        val wantLoudness = withLoudness && song.needsLoudness()
-        val wantAnalysis = song.analysis.state == AnalysisInfo.STATE_NEVER || playing && !song.analysis.isDone
+        val wantLoudness = task.loudness && song.needsLoudness()
+        val wantAnalysis = task.analysis && (song.analysis.state == AnalysisInfo.STATE_NEVER || asked && !song.analysis.isDone)
         // A song that is only heard again keeps its tempo and energy when that fails.
         val wantShape = wantAnalysis || noShape && song.analysis.isDone
         if (!wantLoudness && !wantShape) return Scanned(null, null)

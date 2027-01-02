@@ -15,9 +15,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.transformLatest
 
 /** The analysis of the whole library, as Settings › Song analysis shows and steers it (D-171). */
@@ -34,10 +34,27 @@ class LibraryAnalysis(private val context: Context, private val songs: SongDao, 
 
     val counts: Flow<ScanCounts> = songs.observeScanCounts()
 
+    /** How many songs wait for their loudness, which is measured after the analysis and only while charging and idle (D-175). */
+    val loudnessWaiting: Flow<Int> = songs.observePendingLoudness()
+
+    /** The job measures loudness: it runs, but the song analysis does not. */
+    private val measuring = MutableStateFlow(false)
+
+    internal suspend fun loudnessWaits() = songs.countPendingLoudness() > 0
+
+    internal suspend fun <T> measuring(block: suspend () -> T): T {
+        measuring.value = true
+        try {
+            return block()
+        } finally {
+            measuring.value = false
+        }
+    }
+
     /** A long analysis is a chain of jobs; between two of them it still counts as running, for [HANDOVER_MS]. */
     @OptIn(ExperimentalCoroutinesApi::class)
     val run: Flow<Run> get() = WorkManager.getInstance(context).getWorkInfosForUniqueWorkFlow(R128Scheduling.UNIQUE)
-        .map { runOf(it) }.distinctUntilChanged()
+        .combine(measuring) { jobs, measuring -> runOf(jobs, measuring) }.distinctUntilChanged()
         .transformLatest {
             if (it != Run.Running && isHandover()) {
                 emit(Run.Running)
@@ -85,7 +102,7 @@ class LibraryAnalysis(private val context: Context, private val songs: SongDao, 
 
     suspend fun pause() {
         nextJobByMs = 0L
-        R128Scheduling.pause(context, goOnLater = settings.settings.first().scanLoudness)
+        R128Scheduling.pause(context, goOnLater = settings.settings.first().let { it.scanLoudness || it.measureLoudness })
     }
 
     suspend fun retryFailed() {
@@ -98,10 +115,11 @@ class LibraryAnalysis(private val context: Context, private val songs: SongDao, 
         start()
     }
 
-    private fun runOf(jobs: List<WorkInfo>): Run {
+    private fun runOf(jobs: List<WorkInfo>, measuring: Boolean): Run {
         val open = jobs.filter { !it.state.isFinished }
         return when {
             open.isEmpty() -> Run.None
+            measuring && open.any { it.state == WorkInfo.State.RUNNING } -> Run.None
             open.any { it.state == WorkInfo.State.RUNNING } -> Run.Running
             open.any { R128Scheduling.KEY_MANUAL in it.tags } -> Run.Starting
             else -> Run.WaitsForCharger

@@ -65,7 +65,7 @@ class LoudnessScanParallelTest {
         val active = mutableListOf<Int>()
         val finished = mutableListOf<Long>()
         val out = LoudnessScanRunner(store, decoder, batchSize = 3).run(
-            { false }, workers = { 4 }, workerContext = Dispatchers.IO, onActive = { active += it.size }, onFinished = { finished += it.id },
+            { false }, LoudnessScanRunner.Task.AnalysisWithLoudness, workers = { 4 }, workerContext = Dispatchers.IO, onActive = { active += it.size }, onFinished = { finished += it.id },
         )
         assertEquals(LoudnessScanRunner.Outcome.Done, out)
         assertEquals((1L..25L).toList(), finished.sorted())
@@ -80,7 +80,7 @@ class LoudnessScanParallelTest {
         var workers = 4
         val active = mutableListOf<Int>()
         LoudnessScanRunner(store, Decoder(together = 4)).run(
-            { false }, workers = { workers }, workerContext = Dispatchers.IO, onActive = { active += it.size }, onFinished = { workers = 1 },
+            { false }, LoudnessScanRunner.Task.AnalysisWithLoudness, workers = { workers }, workerContext = Dispatchers.IO, onActive = { active += it.size }, onFinished = { workers = 1 },
         )
         assertEquals(12, store.results.size)
         assertEquals(listOf(4, 3, 2) + List(9) { 1 } + 0, active)
@@ -89,7 +89,7 @@ class LoudnessScanParallelTest {
     @Test fun aPhoneWithoutEnoughDecodersGoesOnWithThoseItHas() = runBlocking {
         val store = Store(10)
         val decoder = Decoder(together = 2, available = 2)
-        LoudnessScanRunner(store, decoder).run({ false }, workers = { 5 }, workerContext = Dispatchers.IO)
+        LoudnessScanRunner(store, decoder).run({ false }, LoudnessScanRunner.Task.AnalysisWithLoudness, workers = { 5 }, workerContext = Dispatchers.IO)
         // The songs that got no decoder at first are not lost for this run.
         assertEquals(10, store.results.size)
         assertEquals(2, decoder.most.get())

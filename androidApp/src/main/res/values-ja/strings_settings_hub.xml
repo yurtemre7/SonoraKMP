@@ -61,7 +61,7 @@
     <string name="settings_section_background">バックグラウンドと他のアプリ</string>
     <string name="settings_section_volume">音量</string>
     <string name="settings_section_analysis">曲の分析</string>
-    <string name="settings_hub_analysis_subtitle">ドロップ、波形、音量、テンポ</string>
+    <string name="settings_hub_analysis_subtitle">ドロップ、波形、テンポ、エネルギー</string>
     <string name="settings_section_connecting">ヘッドホンの接続・切断時</string>
     <string name="settings_section_genres">ジャンル</string>
     <string name="settings_section_cleanup">見つけて直す</string>

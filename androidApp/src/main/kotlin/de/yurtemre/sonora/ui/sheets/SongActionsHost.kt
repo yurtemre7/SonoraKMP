@@ -160,7 +160,7 @@ fun SongActionsHost(
             supporting = if (busy) resources.getString(R.string.analysis_song_busy) else null,
         ) {
             if (busy) return@SongSheetAction
-            val result = songAnalysis.analyseNow(song, playing = playback.player.value.currentSong?.filePath == song.filePath)
+            val result = songAnalysis.analyseNow(song)
             scope.launch(NonCancellable) {
                 val started = snack(resources.getString(R.string.analysis_song_started, song.title))
                 val text = if (result.await()) R.string.analysis_song_done else R.string.analysis_song_failed

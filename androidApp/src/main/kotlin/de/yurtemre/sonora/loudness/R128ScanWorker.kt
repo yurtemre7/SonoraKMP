@@ -5,7 +5,10 @@ import android.os.Process
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import de.yurtemre.sonora.shared.audio.loudness.LoudnessScanRunner
+import de.yurtemre.sonora.shared.audio.loudness.LoudnessScanRunner.Outcome
+import de.yurtemre.sonora.shared.audio.loudness.LoudnessScanRunner.Task
 import de.yurtemre.sonora.shared.audio.loudness.ScanWorkers
+import de.yurtemre.sonora.shared.model.Song
 import de.yurtemre.sonora.shared.settings.SettingsRepository
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.flow.first
@@ -13,8 +16,9 @@ import org.koin.core.context.GlobalContext
 import java.util.concurrent.Executors
 
 /**
- * Decodes songs once while the phone charges and idles and computes what is missing: the EBU R128 loudness of songs
- * without a ReplayGain tag, and the tempo (BPM) and energy of every song (D-108). Every song is stored as soon as it is
+ * Two kinds of work in one job, so that they never compete for the phone (D-175). First the song analysis: moments, waveform,
+ * tempo and energy. Then, only in the automatic job while the phone charges and sits idle, the EBU R128 loudness of
+ * songs without a ReplayGain tag; a song that still needs both there is decoded once. Every song is stored as soon as it is
  * done, so a stop (constraints lost, app update, time budget) costs at most the songs in flight; the next run continues
  * with what is still pending. Several songs are in flight at once, as many as [ScanWorkers] allows at the moment (D-174).
  * Nothing is ever written to the audio files.
@@ -24,25 +28,44 @@ class R128ScanWorker(context: Context, params: WorkerParameters) : CoroutineWork
         val koin = GlobalContext.getOrNull() ?: return Result.success()
         val settings = koin.get<SettingsRepository>()
         val manual = inputData.getBoolean(R128Scheduling.KEY_MANUAL, false)
-        if (!manual && !settings.settings.first().scanLoudness) return Result.success()
+        val chosen = settings.settings.first()
+        val loudness = !manual && chosen.measureLoudness
         val runner = koin.get<LoudnessScanRunner>()
         val library = koin.get<LibraryAnalysis>()
         val load = PhoneLoad(applicationContext)
-        library.begin()
-        var goesOn = false
-        try {
-            // Decoding is blocking CPU work.
-            val outcome = Executors.newFixedThreadPool(ScanWorkers.MAX, ::backgroundThread).asCoroutineDispatcher().use { threads ->
-                runner.run(
-                    { isStopped }, BUDGET_MS, workers = { ScanWorkers.count(load.now()) }, workerContext = threads,
-                    onActive = library::active, onFinished = library::finished,
-                )
+        // Decoding is blocking CPU work.
+        Executors.newFixedThreadPool(ScanWorkers.MAX, ::backgroundThread).asCoroutineDispatcher().use { threads ->
+            suspend fun run(task: Task, onActive: (List<Song>) -> Unit = {}, onFinished: (Song) -> Unit = {}) = runner.run(
+                { isStopped }, task, BUDGET_MS, workers = { ScanWorkers.count(load.now()) }, workerContext = threads,
+                onActive = onActive, onFinished = onFinished,
+            )
+
+            if (manual || chosen.scanLoudness) {
+                var heard = 0
+                var goesOn = false
+                library.begin()
+                try {
+                    val outcome = run(if (loudness) Task.AnalysisWithLoudness else Task.Analysis, library::active) {
+                        heard++
+                        library.finished(it)
+                    }
+                    // JobScheduler ends a job after about ten minutes: finish early and come back for the rest.
+                    goesOn = outcome == Outcome.BudgetUsed
+                    if (goesOn) R128Scheduling.continueAfter(applicationContext, manual)
+                } finally {
+                    library.end(goesOn)
+                }
+                if (goesOn || isStopped) return Result.success()
+                // The loudness gets a job of its own after this one: with the whole time, and from "Analyse now" only on the charger.
+                if (manual || heard > 0) {
+                    if (chosen.measureLoudness && library.loudnessWaits()) R128Scheduling.continueAfter(applicationContext, manual = false)
+                    return Result.success()
+                }
             }
-            // JobScheduler ends a job after about ten minutes: finish early and come back for the rest.
-            goesOn = outcome == LoudnessScanRunner.Outcome.BudgetUsed
-            if (goesOn) R128Scheduling.continueAfter(applicationContext, manual)
-        } finally {
-            library.end(goesOn)
+            if (loudness) {
+                val outcome = library.measuring { run(Task.Loudness) }
+                if (outcome == Outcome.BudgetUsed) R128Scheduling.continueAfter(applicationContext, manual = false)
+            }
         }
         return Result.success()
     }
