@@ -145,6 +145,10 @@ Release builds need these repository secrets:
 | `SONORA_KEY_ALIAS`         | Key alias                                     |
 | `SONORA_KEY_PASSWORD`      | Key password                                  |
 
+Create a keystore with
+`keytool -genkeypair -keystore sonora-release.jks -alias sonora -keyalg RSA -keysize 4096 -validity 10000`
+and back it up: losing it means existing installs can't be updated.
+
 Locally, put the same values in an untracked `keystore.properties` (`storeFile`, `storePassword`,
 `keyAlias`, `keyPassword`); without it release builds fall back to debug signing.
 

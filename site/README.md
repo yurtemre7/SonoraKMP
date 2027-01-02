@@ -38,7 +38,8 @@ SITE_SHOTS=/some/folder ./gradlew :androidApp:testDebugUnitTest --tests '*HomeSt
 ```
 
 A debug build shows a "Dev" badge; set the default of `show` in `DevBadge.kt` to `false` for the run and do not commit
-it. Compress the pictures to 256 colours (`pngquant`) before copying them here and to `images/` (README). If you
+it. Compress the pictures to 256 colours (`pngquant`) before copying them here and to `images/` (README, where
+`now-playing-dark.png` is called `now-playing-waveform.png`). If you
 change what a screen shows, update the matching `alt*` strings in `app.js` and the `alt` attributes in `index.html`.
 
 ## Download button
