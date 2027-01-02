@@ -46,4 +46,15 @@ class DropMarksTest {
         assertEquals(listOf(5L, 90_000L), marks.withDrop(90_000).drops)
         assertEquals(21_000, marks.withDrop(90_000).introEnd)
     }
+
+    @Test fun whatLeadsStraightIntoADropIsNoIntro() {
+        fun ends(marks: DropMarks, vararg moments: SongMoment) = marks.withEnds(moments.toList(), 34_000, null).map { it.positionMs to it.kind }
+        val drop = SongMoment(35_000, Kind.Drop)
+        assertEquals(listOf(35_000L to Kind.Drop), ends(DropMarks(), drop))
+        assertEquals(listOf(35_000L to Kind.Maybe), ends(DropMarks(), drop.copy(kind = Kind.Maybe)))
+        // An intro before the build-up is one.
+        assertEquals(listOf(18_000L to Kind.Intro, 35_000L to Kind.Drop), ends(DropMarks(), SongMoment(18_000, Kind.Rise), drop))
+        // The user knows better.
+        assertEquals(listOf(34_000L to Kind.Intro, 35_000L to Kind.Drop), ends(DropMarks().withIntroEnd(34_000), drop))
+    }
 }
